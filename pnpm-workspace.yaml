@@ -1,0 +1,8 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+
+# Build scripts are blocked by default (supply-chain protection).
+# Only well-known, required toolchain packages are allowed through, one at a time.
+allowBuilds:
+  esbuild: true
