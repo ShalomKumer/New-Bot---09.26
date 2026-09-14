@@ -2,20 +2,33 @@ import 'dotenv/config';
 import { createApp } from './app.js';
 import { parseEnv } from './platform/env.js';
 import { createLogger } from './platform/logger.js';
+import {
+  connectToDatabase,
+  disconnectFromDatabase,
+  isDatabaseConnected,
+} from './platform/db/connection.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
-const start = (): void => {
+const start = async (): Promise<void> => {
   // Throws and stops the process if anything is missing or malformed.
   const env = parseEnv(process.env);
   const logger = createLogger(env);
-  const app = createApp({ env, logger });
+
+  // Connect before listening: a process that accepts trading requests it
+  // cannot persist is worse than one that is briefly unavailable.
+  await connectToDatabase({ env, logger });
+
+  const app = createApp({ env, logger, isDatabaseConnected });
 
   const server = app.listen(env.PORT, () => {
     logger.info({ port: env.PORT, nodeEnv: env.NODE_ENV }, 'API listening');
   });
 
+  let shuttingDown = false;
   const shutdown = (signal: string): void => {
+    if (shuttingDown) return;
+    shuttingDown = true;
     logger.info({ signal }, 'Shutting down');
 
     const forceExit = setTimeout(() => {
@@ -24,13 +37,20 @@ const start = (): void => {
     }, SHUTDOWN_TIMEOUT_MS);
     forceExit.unref();
 
-    server.close((error) => {
-      if (error) {
-        logger.error({ err: error }, 'Error while closing server');
-        process.exit(1);
-      }
-      logger.info('Shutdown complete');
-      process.exit(0);
+    // Stop accepting new requests, let in-flight ones finish, then close the DB.
+    server.close((closeError) => {
+      void (async () => {
+        if (closeError) {
+          logger.error({ err: closeError }, 'Error while closing server');
+        }
+        try {
+          await disconnectFromDatabase();
+        } catch (error) {
+          logger.error({ err: error }, 'Error while closing database connection');
+        }
+        logger.info('Shutdown complete');
+        process.exit(closeError ? 1 : 0);
+      })();
     });
   };
 
@@ -48,9 +68,7 @@ const start = (): void => {
   });
 };
 
-try {
-  start();
-} catch (error) {
+start().catch((error: unknown) => {
   console.error(error instanceof Error ? error.message : error);
   process.exit(1);
-}
+});

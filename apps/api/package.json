@@ -9,6 +9,8 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "start:worker": "node dist/worker.js",
+    "db:ping": "tsx src/scripts/db-ping.ts",
+    "db:indexes": "tsx src/scripts/db-indexes.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest",
     "test:run": "vitest run --passWithNoTests"

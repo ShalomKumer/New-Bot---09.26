@@ -12,7 +12,14 @@ const env = parseEnv({
   ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
 });
 
-const app = createApp({ env, logger: createLogger(env) });
+const app = createApp({ env, logger: createLogger(env), isDatabaseConnected: () => true });
+
+/** An app whose database is down, for testing the readiness probe. */
+const appWithoutDatabase = createApp({
+  env,
+  logger: createLogger(env),
+  isDatabaseConnected: () => false,
+});
 
 describe('GET /health', () => {
   it('reports that the service is alive', async () => {
@@ -30,6 +37,35 @@ describe('GET /health', () => {
     expect(body).not.toMatch(/version/i);
     expect(body).not.toMatch(/hostname/i);
     expect(Object.keys(response.body).sort()).toEqual(['status', 'timestamp', 'uptime']);
+  });
+});
+
+describe('GET /health/ready', () => {
+  it('reports ready when the database is connected', async () => {
+    const response = await request(app).get('/health/ready');
+
+    expect(response.status).toBe(200);
+    expect(response.body.status).toBe('ready');
+    expect(response.body.database).toBe('connected');
+  });
+
+  it('reports 503 when the database is unreachable', async () => {
+    // A load balancer must stop sending trading requests to a process that
+    // cannot persist them, rather than letting each one fail.
+    const response = await request(appWithoutDatabase).get('/health/ready');
+
+    expect(response.status).toBe(503);
+    expect(response.body.status).toBe('not_ready');
+    expect(response.body.database).toBe('disconnected');
+  });
+
+  it('stays alive on /health even while not ready', async () => {
+    // Liveness must not depend on the database, or a brief DB blip would get
+    // the whole process killed and restarted for no reason.
+    const response = await request(appWithoutDatabase).get('/health');
+
+    expect(response.status).toBe(200);
+    expect(response.body.status).toBe('ok');
   });
 });
 

@@ -1,6 +1,9 @@
 import mongoose from 'mongoose';
 import type { Env } from '../env.js';
 import type { Logger } from '../logger.js';
+// Importing the model registry here guarantees every schema is registered
+// before the first query or index sync, whichever entry point connects.
+import './models.js';
 
 export interface DatabaseOptions {
   readonly env: Env;
@@ -10,10 +13,10 @@ export interface DatabaseOptions {
 /**
  * Open the MongoDB connection.
  *
- * `autoIndex` is deliberately off in production: building indexes implicitly on
- * boot can lock a busy collection at the worst possible moment. In development
- * and test we let Mongoose create them so the unique constraints that protect
- * real money are always active without a manual step.
+ * Works unchanged against a local mongod or MongoDB Atlas - the only difference
+ * is the URI. `autoIndex` is deliberately off in production: building indexes
+ * implicitly on boot can lock a busy collection at the worst possible moment,
+ * so production creates them explicitly via `pnpm db:indexes`.
  */
 export const connectToDatabase = async ({ env, logger }: DatabaseOptions): Promise<void> => {
   mongoose.set('strictQuery', true);
@@ -38,7 +41,7 @@ export const connectToDatabase = async ({ env, logger }: DatabaseOptions): Promi
     socketTimeoutMS: 20_000,
   });
 
-  logger.info('MongoDB connected');
+  logger.info({ database: mongoose.connection.name }, 'MongoDB connected');
 };
 
 export const disconnectFromDatabase = async (): Promise<void> => {
@@ -46,9 +49,26 @@ export const disconnectFromDatabase = async (): Promise<void> => {
 };
 
 /**
+ * Whether the driver currently has a usable connection.
+ * Used by the readiness probe: the API is alive but not ready without a DB.
+ */
+export const isDatabaseConnected = (): boolean => mongoose.connection.readyState === 1;
+
+/** Round-trip the connection. Throws if the server cannot be reached. */
+export const pingDatabase = async (): Promise<void> => {
+  const admin = mongoose.connection.db?.admin();
+  if (admin === undefined) {
+    throw new Error('Not connected to MongoDB');
+  }
+  await admin.ping();
+};
+
+/**
  * Create every index declared on the registered models.
+ *
  * Run explicitly (deploy step or `pnpm db:indexes`) rather than on boot, so
- * production controls exactly when index builds happen.
+ * production controls exactly when index builds happen. These indexes are not
+ * cosmetic - the unique ones are what physically prevent double-trading.
  */
 export const syncIndexes = async (): Promise<void> => {
   await Promise.all(Object.values(mongoose.models).map((model) => model.syncIndexes()));
