@@ -1,0 +1,83 @@
+import { model, Schema, Types, type InferSchemaType, type Model } from 'mongoose';
+import { exchangeIdSchema } from '@app/shared';
+
+/** Storage shape of an AES-256-GCM encrypted value. Never readable as-is. */
+const encryptedSecretSchema = new Schema(
+  {
+    v: { type: Number, required: true, default: 1 },
+    iv: { type: String, required: true },
+    ciphertext: { type: String, required: true },
+    tag: { type: String, required: true },
+  },
+  { _id: false },
+);
+
+/**
+ * One exchange sub-account belonging to one user, with its API credentials.
+ *
+ * Both credential fields are `select: false`: loading an account for display
+ * must never pull the secrets into memory. They are read explicitly, only by
+ * the worker, only at the moment an order is placed.
+ */
+const exchangeAccountSchema = new Schema(
+  {
+    userId: { type: Types.ObjectId, ref: 'User', required: true, index: true },
+
+    exchange: { type: String, required: true, enum: exchangeIdSchema.options },
+
+    /** What the user calls it, e.g. "BTC bot sub-account". */
+    label: { type: String, required: true, trim: true, maxlength: 80 },
+
+    /**
+     * The sub-account identifier as the exchange names it. Exchanges differ
+     * here (email on one, uid on another), so it is stored as free text and
+     * interpreted by that exchange's adapter.
+     */
+    subAccountRef: { type: String, required: true, trim: true, maxlength: 200 },
+
+    apiKeyEncrypted: { type: encryptedSecretSchema, required: true, select: false },
+    apiSecretEncrypted: { type: encryptedSecretSchema, required: true, select: false },
+
+    /**
+     * Recorded at connect time after we interrogate the key.
+     * `canWithdraw` must be false - we refuse any key that can move funds out.
+     */
+    permissions: {
+      canTrade: { type: Boolean, required: true, default: false },
+      canWithdraw: { type: Boolean, required: true, default: false },
+      verifiedAt: { type: Date },
+    },
+
+    /** Set false when the exchange starts rejecting the key, so we stop retrying. */
+    isUsable: { type: Boolean, required: true, default: true },
+    lastVerifiedAt: { type: Date },
+    lastErrorAt: { type: Date },
+  },
+  {
+    timestamps: true,
+    toJSON: {
+      transform: (_doc, ret: Record<string, unknown>) => {
+        delete ret['apiKeyEncrypted'];
+        delete ret['apiSecretEncrypted'];
+        delete ret['__v'];
+        return ret;
+      },
+    },
+  },
+);
+
+// A user cannot register the same sub-account twice on the same exchange.
+exchangeAccountSchema.index({ userId: 1, exchange: 1, subAccountRef: 1 }, { unique: true });
+
+exchangeAccountSchema.pre('validate', function preValidate() {
+  if (this.permissions?.canWithdraw === true) {
+    // The single most important money-safety rule in the platform.
+    throw new Error('Refusing to store an API key that has withdrawal permission');
+  }
+});
+
+export type ExchangeAccount = InferSchemaType<typeof exchangeAccountSchema>;
+export const ExchangeAccountModel: Model<ExchangeAccount> = model<ExchangeAccount>(
+  'ExchangeAccount',
+  exchangeAccountSchema,
+);

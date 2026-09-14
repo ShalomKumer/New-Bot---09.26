@@ -5,4 +5,8 @@ packages:
 # Build scripts are blocked by default (supply-chain protection).
 # Only well-known, required toolchain packages are allowed through, one at a time.
 allowBuilds:
+  # Bundler used by Vite/Vitest; its install script fetches the platform binary.
   esbuild: true
+  # Test-only: downloads a real mongod binary so integration tests run against
+  # a genuine MongoDB instead of a mock. Never shipped to production.
+  mongodb-memory-server: true

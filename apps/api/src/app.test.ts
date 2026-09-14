@@ -8,6 +8,8 @@ const env = parseEnv({
   NODE_ENV: 'test',
   LOG_LEVEL: 'silent',
   CORS_ORIGINS: 'http://localhost:5173',
+  MONGODB_URI: 'mongodb://127.0.0.1:27017/trading-test',
+  ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
 });
 
 const app = createApp({ env, logger: createLogger(env) });

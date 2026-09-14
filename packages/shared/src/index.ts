@@ -1,3 +1,5 @@
 export * from './domain/exchange.js';
 export * from './domain/signal.js';
 export * from './domain/order.js';
+export * from './domain/user.js';
+export * from './domain/bot.js';

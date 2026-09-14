@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+/** AES-256 requires a 32-byte key. */
+const ENCRYPTION_KEY_BYTES = 32;
+
 /** Split a comma-separated env value into trimmed, non-empty entries. */
 const commaSeparated = (value: string): string[] =>
   value
@@ -28,6 +31,28 @@ export const envSchema = z.object({
     .string()
     .transform(commaSeparated)
     .pipe(z.array(z.string().url()).min(1, 'at least one origin is required')),
+
+  /** MongoDB connection string. No default - a wrong database is worse than none. */
+  MONGODB_URI: z
+    .string()
+    .min(1)
+    .refine(
+      (uri) => uri.startsWith('mongodb://') || uri.startsWith('mongodb+srv://'),
+      'must start with mongodb:// or mongodb+srv://',
+    ),
+
+  /**
+   * Master key for encrypting exchange API credentials at rest.
+   * Base64-encoded 32 bytes (AES-256). Generate with:
+   *   node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+   */
+  ENCRYPTION_KEY: z
+    .string()
+    .min(1)
+    .refine(
+      (value) => Buffer.from(value, 'base64').length === ENCRYPTION_KEY_BYTES,
+      `must be base64 that decodes to exactly ${ENCRYPTION_KEY_BYTES} bytes`,
+    ),
 });
 
 export type Env = Readonly<z.infer<typeof envSchema>>;

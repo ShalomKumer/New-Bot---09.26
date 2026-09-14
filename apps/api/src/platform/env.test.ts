@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { EnvValidationError, parseEnv } from './env.js';
 
-const valid = { CORS_ORIGINS: 'http://localhost:5173' } satisfies NodeJS.ProcessEnv;
+const valid = {
+  CORS_ORIGINS: 'http://localhost:5173',
+  MONGODB_URI: 'mongodb://127.0.0.1:27017/trading-test',
+  ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
+} satisfies NodeJS.ProcessEnv;
 
 describe('parseEnv', () => {
   it('applies safe defaults for optional settings', () => {
@@ -22,13 +26,45 @@ describe('parseEnv', () => {
   it('refuses to start without an origin allowlist', () => {
     // The old platform defaulted to allowing every origin. That must be impossible now.
     expect(() => parseEnv({})).toThrow(EnvValidationError);
-    expect(() => parseEnv({ CORS_ORIGINS: '' })).toThrow(EnvValidationError);
-    expect(() => parseEnv({ CORS_ORIGINS: '  ,  ,' })).toThrow(EnvValidationError);
+    expect(() => parseEnv({ ...valid, CORS_ORIGINS: '' })).toThrow(EnvValidationError);
+    expect(() => parseEnv({ ...valid, CORS_ORIGINS: '  ,  ,' })).toThrow(EnvValidationError);
   });
 
   it('rejects origins that are not real URLs', () => {
-    expect(() => parseEnv({ CORS_ORIGINS: 'not-a-url' })).toThrow(EnvValidationError);
-    expect(() => parseEnv({ CORS_ORIGINS: 'http://ok.com,nope' })).toThrow(EnvValidationError);
+    expect(() => parseEnv({ ...valid, CORS_ORIGINS: 'not-a-url' })).toThrow(EnvValidationError);
+    expect(() => parseEnv({ ...valid, CORS_ORIGINS: 'http://ok.com,nope' })).toThrow(
+      EnvValidationError,
+    );
+  });
+
+  it('requires a MongoDB connection string that looks like one', () => {
+    expect(() => parseEnv({ ...valid, MONGODB_URI: undefined })).toThrow(EnvValidationError);
+    expect(() => parseEnv({ ...valid, MONGODB_URI: '' })).toThrow(EnvValidationError);
+    expect(() => parseEnv({ ...valid, MONGODB_URI: 'postgres://localhost/db' })).toThrow(
+      EnvValidationError,
+    );
+    expect(() => parseEnv({ ...valid, MONGODB_URI: 'localhost:27017' })).toThrow(
+      EnvValidationError,
+    );
+
+    expect(parseEnv({ ...valid, MONGODB_URI: 'mongodb+srv://host/db' }).MONGODB_URI).toBe(
+      'mongodb+srv://host/db',
+    );
+  });
+
+  it('requires an encryption key of exactly the right size', () => {
+    // A short key would silently weaken every stored exchange credential.
+    expect(() => parseEnv({ ...valid, ENCRYPTION_KEY: undefined })).toThrow(EnvValidationError);
+    expect(() => parseEnv({ ...valid, ENCRYPTION_KEY: '' })).toThrow(EnvValidationError);
+    expect(() =>
+      parseEnv({ ...valid, ENCRYPTION_KEY: Buffer.alloc(16).toString('base64') }),
+    ).toThrow(EnvValidationError);
+    expect(() =>
+      parseEnv({ ...valid, ENCRYPTION_KEY: Buffer.alloc(64).toString('base64') }),
+    ).toThrow(EnvValidationError);
+    expect(() => parseEnv({ ...valid, ENCRYPTION_KEY: 'not-base64-!!!' })).toThrow(
+      EnvValidationError,
+    );
   });
 
   it('rejects out-of-range and non-numeric ports', () => {
