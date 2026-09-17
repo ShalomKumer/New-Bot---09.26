@@ -1,0 +1,16 @@
+/**
+ * Importing this module registers every Mongoose model.
+ *
+ * Models must be registered before `syncIndexes()` runs and before any query
+ * populates a `ref`, so both entry points and the test harness import this once.
+ */
+export { UserModel, type User } from '../../modules/users/user.model.js';
+export {
+  ExchangeAccountModel,
+  type ExchangeAccount,
+} from '../../modules/exchange-accounts/exchange-account.model.js';
+export { BotModel, type Bot } from '../../modules/bots/bot.model.js';
+export { ConnectionModel, type Connection } from '../../modules/connections/connection.model.js';
+export { SignalModel, type Signal } from '../../modules/signals/signal.model.js';
+export { OrderModel, type Order } from '../../modules/orders/order.model.js';
+export { AuditLogModel, type AuditLog } from '../../modules/audit/audit-log.model.js';

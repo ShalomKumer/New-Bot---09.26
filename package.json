@@ -18,7 +18,9 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:run"
+    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:run",
+    "db:ping": "pnpm --filter @app/api db:ping",
+    "db:indexes": "pnpm --filter @app/api db:indexes"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",

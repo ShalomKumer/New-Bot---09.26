@@ -13,6 +13,8 @@ import { createHealthRouter } from './modules/health/health.routes.js';
 export interface AppDependencies {
   readonly env: Env;
   readonly logger: Logger;
+  /** Reports database health for the readiness probe. */
+  readonly isDatabaseConnected: () => boolean;
 }
 
 /**
@@ -22,7 +24,7 @@ export interface AppDependencies {
  * Middleware order matters: identify and rate-limit before parsing a body, so a
  * flood of oversized requests is rejected before we spend work on it.
  */
-export const createApp = ({ env, logger }: AppDependencies): Express => {
+export const createApp = ({ env, logger, isDatabaseConnected }: AppDependencies): Express => {
   const app = express();
 
   // Never advertise the framework.
@@ -38,7 +40,7 @@ export const createApp = ({ env, logger }: AppDependencies): Express => {
   // A trading API never receives large payloads; cap the body hard.
   app.use(express.json({ limit: '100kb' }));
 
-  app.use('/health', createHealthRouter());
+  app.use('/health', createHealthRouter({ isDatabaseConnected }));
 
   app.use(notFoundHandler);
   app.use(createErrorHandler(logger));
