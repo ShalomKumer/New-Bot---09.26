@@ -33,3 +33,4 @@ Thumbs.db
 
 # Local reference material (old codebase) — never part of this repo
 _reference/
+.claude/settings.local.json

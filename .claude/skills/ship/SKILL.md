@@ -1,0 +1,64 @@
+---
+name: ship
+description: Finish the current feature branch - secret check, full verify, conventional commit, push, PR link to dev, then hand off for merge + /compact. Use at the end of EVERY feature.
+---
+
+# /ship
+
+Run every step in order. Stop and report on the first failure — a red step is never skipped.
+
+## 1. Right branch
+
+```bash
+git branch --show-current
+```
+
+Must be a `feature/*`, `fix/*`, or `chore/*` branch. On `dev` or `main`: stop — nothing is ever
+committed there directly.
+
+## 2. Nothing sensitive staged
+
+```bash
+git status --porcelain
+git diff --stat
+```
+
+Stop if any of these appear: `.env`, `.env.*` (except `.env.example`), `_reference/`,
+`node_modules/`, `dist/`, or any file that looks like a key/credential dump. Also grep the diff
+for accidental secrets (`grep -iE 'mongodb\+srv://[^<]|AKIA|BEGIN (RSA|EC|OPENSSH) PRIVATE|sk_live_|api[_-]?secret\s*[:=]\s*[\x27"][^\x27"<]{8,}'` on `git diff`).
+
+## 3. Verify (what CI runs)
+
+```bash
+pnpm --filter @app/shared build
+pnpm verify
+```
+
+Read the tail of the output. If anything is red: fix it, then rerun `pnpm verify` — do not
+commit until it is fully green. Report the test count to the user.
+
+## 4. Commit
+
+- Stage only the files that belong to this feature (`git add -A` is fine after step 2 passed).
+- Conventional commit in English: `feat(scope): ...`, `fix(scope): ...`, `chore: ...`,
+  `docs: ...`, `test: ...`. Subject ≤ 72 chars, body explains the _why_ when it is not obvious.
+- End the message with the attribution line required by the session.
+
+## 5. Push and hand off
+
+```bash
+git push -u origin $(git branch --show-current)
+git log --oneline -1
+```
+
+Then reply in Hebrew with exactly:
+
+1. What shipped (1–3 lines) and the test count.
+2. The PR link: `https://github.com/ShalomKumer/New-Bot---09.26/compare/dev...<branch>?expand=1`
+   (base is **dev**, never main).
+3. The hand-off checklist for the user:
+   - Open the PR and merge it into `dev` (wait for CI to be green).
+   - Say "מוזג" so the merge can be verified.
+   - Run `/compact` (or open a new session) — required before the next feature starts.
+
+Do not start any new work until the user confirms the merge and the context was compacted.

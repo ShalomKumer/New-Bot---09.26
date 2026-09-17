@@ -48,6 +48,18 @@ mongodb-memory-server. Apple.com-style minimalist UI, Hebrew RTL, light default 
 - Auth: httpOnly SameSite=Lax cookies, rotating refresh tokens with reuse detection,
   `requireAuth` reloads the user from the DB (never trust the token's role).
 
+## Feature lifecycle (use the repo skills, every time)
+
+1. `/new-feature <feature/x>` — verifies the previous branch was merged, syncs `dev`, branches,
+   then plans. Wait for the user's approval before coding.
+2. Build in small chunks with tests.
+3. `/ship` — secret check, `pnpm verify`, conventional commit, push, PR link (base `dev`).
+4. User merges the PR and says "מוזג" → verify the merge → user runs `/compact` (or opens a new
+   session).
+
+Never start the next feature before the previous one is pushed, merged, and the context was
+compacted.
+
 ## Working style
 
 - Plan → confirm with the user → build in small chunks → tests → PR. Ask when unclear.

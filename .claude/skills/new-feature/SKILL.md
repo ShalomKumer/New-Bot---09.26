@@ -1,0 +1,59 @@
+---
+name: new-feature
+description: Start a new feature branch from a fresh dev. Verifies the previous branch was merged, syncs dev, creates the branch, then plans before coding. Use at the start of EVERY feature.
+---
+
+# /new-feature <branch-name>
+
+Branch name: `$ARGUMENTS`. Must match `(feature|fix|chore)/<kebab-case>`. If missing or
+invalid, ask the user for a name and stop.
+
+Run every step in order. Stop and report on the first failure — never "work around" a red step.
+
+## 1. Clean slate
+
+```bash
+git status --porcelain
+```
+
+If anything is listed, stop: tell the user what is uncommitted and ask whether to `/ship` it
+first or discard it. Never stash silently.
+
+## 2. Verify the previous feature landed
+
+```bash
+git fetch --prune
+git branch -r --merged origin/dev
+git branch -r --no-merged origin/dev
+```
+
+- If any `origin/feature/*`, `origin/fix/*`, or `origin/chore/*` branch is NOT merged into
+  `origin/dev`, stop and show the user the open PR link
+  `https://github.com/ShalomKumer/New-Bot---09.26/compare/dev...<branch>?expand=1`.
+  Rule: the next feature does not start until the previous one is merged.
+- Confirm `origin/main` was not touched: `git log --oneline -1 origin/main` must still be the
+  last production merge. If `main` moved unexpectedly, stop and tell the user.
+
+## 3. Sync dev and branch
+
+```bash
+git checkout dev
+git pull --ff-only
+git checkout -b $ARGUMENTS
+git branch --show-current
+```
+
+Delete local branches already merged into dev (`git branch --merged dev`, excluding
+`main`/`dev`) — they are closed and must never be reused.
+
+## 4. Plan before code
+
+Reply in Hebrew with a short plan (max ~15 lines):
+
+- Goal in one sentence.
+- Files to add/change (paths).
+- Tests to write (including edge cases).
+- Security/money-safety points that apply.
+- Open questions, if any.
+
+Wait for the user's approval ("מאשר") before writing any code.
