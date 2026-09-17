@@ -53,6 +53,13 @@ export const envSchema = z.object({
       (value) => Buffer.from(value, 'base64').length === ENCRYPTION_KEY_BYTES,
       `must be base64 that decodes to exactly ${ENCRYPTION_KEY_BYTES} bytes`,
     ),
+
+  /**
+   * Signs access tokens. At least 32 characters of real randomness - a short or
+   * guessable value lets anyone forge a session for any user. No default. Generate:
+   *   node -e "console.log(require('crypto').randomBytes(48).toString('base64'))"
+   */
+  JWT_SECRET: z.string().min(32, 'must be at least 32 characters'),
 });
 
 export type Env = Readonly<z.infer<typeof envSchema>>;

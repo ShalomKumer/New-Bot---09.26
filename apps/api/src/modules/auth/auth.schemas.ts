@@ -1,0 +1,32 @@
+import { z } from 'zod';
+import { passwordContainsEmail, passwordSchema } from './password.js';
+
+const emailSchema = z.string().trim().toLowerCase().email().max(254);
+
+export const registerSchema = z
+  .object({
+    email: emailSchema,
+    password: passwordSchema,
+    displayName: z.string().trim().min(2).max(80),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (passwordContainsEmail(value.password, value.email)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['password'],
+        message: 'must not contain your email address',
+      });
+    }
+  });
+export type RegisterInput = z.infer<typeof registerSchema>;
+
+export const loginSchema = z
+  .object({
+    email: emailSchema,
+    // Deliberately NOT the policy schema: a legacy or weak password must still
+    // be able to log in. Only the length cap applies, to protect the hasher.
+    password: z.string().min(1).max(128),
+  })
+  .strict();
+export type LoginInput = z.infer<typeof loginSchema>;

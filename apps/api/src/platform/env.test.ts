@@ -5,6 +5,7 @@ const valid = {
   CORS_ORIGINS: 'http://localhost:5173',
   MONGODB_URI: 'mongodb://127.0.0.1:27017/trading-test',
   ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
+  JWT_SECRET: 'test-only-jwt-secret-that-is-at-least-32-chars-long',
 } satisfies NodeJS.ProcessEnv;
 
 describe('parseEnv', () => {

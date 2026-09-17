@@ -1,0 +1,354 @@
+import { describe, expect, it } from 'vitest';
+import request from 'supertest';
+import { createApp } from '../../app.js';
+import { createTestEnv, createTestLogger, useMemoryMongo } from '../../test/helpers.js';
+import { AuditLogModel } from '../audit/audit-log.model.js';
+import { UserModel } from '../users/user.model.js';
+import { RefreshSessionModel } from './refresh-session.model.js';
+import { LOCKOUT_MINUTES, MAX_FAILED_LOGINS } from './auth.service.js';
+
+useMemoryMongo();
+
+const env = createTestEnv();
+const app = createApp({ env, logger: createTestLogger(env), isDatabaseConnected: () => true });
+
+const VALID = {
+  email: 'shalom@example.com',
+  password: 'correct horse battery staple',
+  displayName: 'Shalom',
+};
+
+const register = (body: Record<string, unknown> = VALID) =>
+  request(app).post('/api/auth/register').send(body);
+const login = (body: Record<string, unknown>) => request(app).post('/api/auth/login').send(body);
+
+/** Pull the Set-Cookie header into a map of name -> full cookie string. */
+const cookiesOf = (res: request.Response): Record<string, string> => {
+  const raw = res.headers['set-cookie'];
+  const list: string[] = Array.isArray(raw) ? raw : typeof raw === 'string' ? [raw] : [];
+  return Object.fromEntries(list.map((c) => [c.split('=')[0]!, c]));
+};
+
+/** The `Cookie` request header a browser would send back. */
+const cookieHeader = (res: request.Response): string =>
+  Object.values(cookiesOf(res))
+    .map((c) => c.split(';')[0]!)
+    .join('; ');
+
+describe('POST /api/auth/register', () => {
+  it('creates the account, signs the user in, and never returns the hash', async () => {
+    const res = await register();
+
+    expect(res.status).toBe(201);
+    expect(res.body.user).toMatchObject({
+      email: VALID.email,
+      displayName: VALID.displayName,
+      role: 'user',
+      status: 'active',
+      emailVerified: false,
+    });
+    expect(res.body.user.passwordHash).toBeUndefined();
+    expect(JSON.stringify(res.body)).not.toContain('argon2');
+
+    const cookies = cookiesOf(res);
+    expect(cookies['at']).toMatch(/HttpOnly/);
+    expect(cookies['rt']).toMatch(/HttpOnly/);
+    expect(cookies['at']).toMatch(/SameSite=Lax/);
+    expect(cookies['rt']).toMatch(/Path=\/api\/auth/);
+  });
+
+  it('stores the email lowercased and trimmed', async () => {
+    await register({ ...VALID, email: '  Shalom@Example.COM ' });
+    const user = await UserModel.findOne({ email: 'shalom@example.com' });
+    expect(user).not.toBeNull();
+  });
+
+  it('rejects a duplicate email, regardless of case', async () => {
+    await register();
+    const res = await register({ ...VALID, email: 'SHALOM@example.com' });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('EMAIL_TAKEN');
+  });
+
+  it('rejects a weak password with a useful message', async () => {
+    const res = await register({ ...VALID, password: 'short' });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    expect(res.body.error.details).toEqual([expect.objectContaining({ path: 'password' })]);
+  });
+
+  it('rejects a password that contains the email', async () => {
+    const res = await register({ ...VALID, password: 'shalom-is-my-password' });
+    expect(res.status).toBe(400);
+    expect(res.body.error.details[0].path).toBe('password');
+  });
+
+  it('rejects an invalid email and a missing display name', async () => {
+    expect((await register({ ...VALID, email: 'nope' })).status).toBe(400);
+    const { displayName: _omit, ...noName } = VALID;
+    expect((await register(noName)).status).toBe(400);
+  });
+
+  it('rejects unexpected fields so nobody can self-assign a role', async () => {
+    const res = await register({ ...VALID, role: 'admin' });
+    expect(res.status).toBe(400);
+    expect(await UserModel.countDocuments()).toBe(0);
+  });
+
+  it('rejects a non-JSON body (CSRF posture)', async () => {
+    const res = await request(app)
+      .post('/api/auth/register')
+      .type('form')
+      .send('email=a@b.com&password=correct+horse+battery&displayName=x');
+    expect(res.status).toBe(415);
+  });
+});
+
+describe('POST /api/auth/login', () => {
+  it('signs in with the right password', async () => {
+    await register();
+    const res = await login({ email: VALID.email, password: VALID.password });
+
+    expect(res.status).toBe(200);
+    expect(res.body.user.email).toBe(VALID.email);
+    expect(cookiesOf(res)['at']).toBeDefined();
+    expect(cookiesOf(res)['rt']).toBeDefined();
+  });
+
+  it('is case-insensitive on the email', async () => {
+    await register();
+    const res = await login({ email: 'SHALOM@EXAMPLE.COM', password: VALID.password });
+    expect(res.status).toBe(200);
+  });
+
+  it('gives the same answer for a wrong password and an unknown email', async () => {
+    await register();
+    const wrongPassword = await login({ email: VALID.email, password: 'wrong password here' });
+    const unknownEmail = await login({
+      email: 'nobody@example.com',
+      password: 'wrong password here',
+    });
+
+    expect(wrongPassword.status).toBe(401);
+    expect(unknownEmail.status).toBe(401);
+    expect(wrongPassword.body).toEqual(unknownEmail.body);
+    expect(wrongPassword.body.error.code).toBe('INVALID_CREDENTIALS');
+    expect(cookiesOf(wrongPassword)['at']).toBeUndefined();
+  });
+
+  it(`locks the account after ${MAX_FAILED_LOGINS} failures, even for the right password`, async () => {
+    await register();
+
+    for (let i = 0; i < MAX_FAILED_LOGINS; i += 1) {
+      expect((await login({ email: VALID.email, password: 'wrong password here' })).status).toBe(
+        401,
+      );
+    }
+
+    const locked = await login({ email: VALID.email, password: VALID.password });
+    expect(locked.status).toBe(429);
+    expect(locked.body.error.code).toBe('ACCOUNT_LOCKED');
+  });
+
+  it(`unlocks after ${LOCKOUT_MINUTES} minutes`, async () => {
+    await register();
+    await UserModel.updateOne(
+      { email: VALID.email },
+      { $set: { failedLoginCount: MAX_FAILED_LOGINS, lockedUntil: new Date(Date.now() - 1000) } },
+    );
+    const res = await login({ email: VALID.email, password: VALID.password });
+    expect(res.status).toBe(200);
+  });
+
+  it('resets the failure counter after a successful login', async () => {
+    await register();
+    await login({ email: VALID.email, password: 'wrong password here' });
+    await login({ email: VALID.email, password: 'wrong password here' });
+    await login({ email: VALID.email, password: VALID.password });
+
+    const user = await UserModel.findOne({ email: VALID.email }).select('+failedLoginCount');
+    expect(user?.failedLoginCount).toBe(0);
+
+    // Two more failures must not lock: the earlier ones were forgiven.
+    await login({ email: VALID.email, password: 'wrong password here' });
+    await login({ email: VALID.email, password: 'wrong password here' });
+    expect((await login({ email: VALID.email, password: VALID.password })).status).toBe(200);
+  });
+
+  it('refuses a suspended account with the right password', async () => {
+    await register();
+    await UserModel.updateOne({ email: VALID.email }, { $set: { status: 'suspended' } });
+    const res = await login({ email: VALID.email, password: VALID.password });
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('ACCOUNT_SUSPENDED');
+  });
+
+  it('records both failed and successful attempts in the audit log', async () => {
+    await register();
+    await login({ email: VALID.email, password: 'wrong password here' });
+    await login({ email: VALID.email, password: VALID.password });
+    // Audit writes are fire-and-forget; give them a tick to land.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    const entries = await AuditLogModel.find({ action: 'auth.login' }).sort({ createdAt: 1 });
+    expect(entries.map((e) => e.outcome)).toEqual(['failure', 'success']);
+    expect(JSON.stringify(entries)).not.toContain(VALID.password);
+  });
+
+  it('rejects an empty or missing password without hashing', async () => {
+    expect((await login({ email: VALID.email, password: '' })).status).toBe(400);
+    expect((await login({ email: VALID.email })).status).toBe(400);
+  });
+});
+
+describe('GET /api/auth/me', () => {
+  it('returns the signed-in user', async () => {
+    const signedIn = await register();
+    const res = await request(app).get('/api/auth/me').set('Cookie', cookieHeader(signedIn));
+
+    expect(res.status).toBe(200);
+    expect(res.body.user.email).toBe(VALID.email);
+    expect(res.body.user.passwordHash).toBeUndefined();
+  });
+
+  it('rejects a request with no cookie', async () => {
+    const res = await request(app).get('/api/auth/me');
+    expect(res.status).toBe(401);
+  });
+
+  it('rejects a tampered access cookie', async () => {
+    const res = await request(app).get('/api/auth/me').set('Cookie', 'at=not.a.real.token');
+    expect(res.status).toBe(401);
+  });
+
+  it('cuts off a user the moment they are suspended', async () => {
+    const signedIn = await register();
+    await UserModel.updateOne({ email: VALID.email }, { $set: { status: 'suspended' } });
+    // Same still-valid token - must now be refused.
+    const res = await request(app).get('/api/auth/me').set('Cookie', cookieHeader(signedIn));
+    expect(res.status).toBe(403);
+  });
+
+  it('rejects a token for a user that no longer exists', async () => {
+    const signedIn = await register();
+    await UserModel.deleteMany({});
+    const res = await request(app).get('/api/auth/me').set('Cookie', cookieHeader(signedIn));
+    expect(res.status).toBe(401);
+  });
+});
+
+describe('POST /api/auth/refresh', () => {
+  it('rotates the refresh token and issues a new access token', async () => {
+    const signedIn = await register();
+    const before = cookiesOf(signedIn);
+
+    const res = await request(app).post('/api/auth/refresh').set('Cookie', cookieHeader(signedIn));
+    expect(res.status).toBe(200);
+
+    const after = cookiesOf(res);
+    expect(after['rt']).toBeDefined();
+    expect(after['rt']).not.toBe(before['rt']);
+    expect(after['at']).not.toBe(before['at']);
+
+    // The new access cookie works.
+    const me = await request(app).get('/api/auth/me').set('Cookie', cookieHeader(res));
+    expect(me.status).toBe(200);
+  });
+
+  it('refuses the old refresh token after rotation', async () => {
+    const signedIn = await register();
+    await request(app).post('/api/auth/refresh').set('Cookie', cookieHeader(signedIn));
+
+    const replay = await request(app)
+      .post('/api/auth/refresh')
+      .set('Cookie', cookieHeader(signedIn));
+    expect(replay.status).toBe(401);
+    expect(replay.body.error.code).toBe('REFRESH_TOKEN_REUSED');
+  });
+
+  it('revokes the whole family when a rotated token is replayed (theft detection)', async () => {
+    const signedIn = await register();
+    // Legitimate rotation: the victim's browser now holds `rotated`.
+    const rotated = await request(app)
+      .post('/api/auth/refresh')
+      .set('Cookie', cookieHeader(signedIn));
+    expect(rotated.status).toBe(200);
+
+    // A thief replays the original token they stole earlier.
+    const theft = await request(app)
+      .post('/api/auth/refresh')
+      .set('Cookie', cookieHeader(signedIn));
+    expect(theft.status).toBe(401);
+
+    // The victim's still-fresh token is now dead too - everyone is logged out.
+    const victim = await request(app)
+      .post('/api/auth/refresh')
+      .set('Cookie', cookieHeader(rotated));
+    expect(victim.status).toBe(401);
+
+    const live = await RefreshSessionModel.countDocuments({ revokedAt: { $exists: false } });
+    expect(live).toBe(0);
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(await AuditLogModel.countDocuments({ action: 'auth.refresh_reuse_detected' })).toBe(1);
+  });
+
+  it('refuses an expired refresh token', async () => {
+    const signedIn = await register();
+    await RefreshSessionModel.updateMany({}, { $set: { expiresAt: new Date(Date.now() - 1000) } });
+    const res = await request(app).post('/api/auth/refresh').set('Cookie', cookieHeader(signedIn));
+    expect(res.status).toBe(401);
+  });
+
+  it('refuses with no cookie and clears any stale cookies', async () => {
+    const res = await request(app).post('/api/auth/refresh');
+    expect(res.status).toBe(401);
+    const cleared = cookiesOf(res);
+    expect(cleared['at']).toMatch(/Expires=Thu, 01 Jan 1970/);
+    expect(cleared['rt']).toMatch(/Expires=Thu, 01 Jan 1970/);
+  });
+
+  it('refuses to refresh a suspended user', async () => {
+    const signedIn = await register();
+    await UserModel.updateOne({ email: VALID.email }, { $set: { status: 'suspended' } });
+    const res = await request(app).post('/api/auth/refresh').set('Cookie', cookieHeader(signedIn));
+    expect(res.status).toBe(403);
+  });
+});
+
+describe('POST /api/auth/logout', () => {
+  it('revokes the session and clears cookies', async () => {
+    const signedIn = await register();
+
+    const res = await request(app).post('/api/auth/logout').set('Cookie', cookieHeader(signedIn));
+    expect(res.status).toBe(204);
+    expect(cookiesOf(res)['rt']).toMatch(/Expires=Thu, 01 Jan 1970/);
+
+    const refresh = await request(app)
+      .post('/api/auth/refresh')
+      .set('Cookie', cookieHeader(signedIn));
+    expect(refresh.status).toBe(401);
+  });
+
+  it('is idempotent and safe without a session', async () => {
+    expect((await request(app).post('/api/auth/logout')).status).toBe(204);
+    const signedIn = await register();
+    await request(app).post('/api/auth/logout').set('Cookie', cookieHeader(signedIn));
+    expect(
+      (await request(app).post('/api/auth/logout').set('Cookie', cookieHeader(signedIn))).status,
+    ).toBe(204);
+  });
+
+  it('does not affect other sessions of the same user', async () => {
+    await register();
+    const laptop = await login({ email: VALID.email, password: VALID.password });
+    const phone = await login({ email: VALID.email, password: VALID.password });
+
+    await request(app).post('/api/auth/logout').set('Cookie', cookieHeader(laptop));
+
+    const phoneStillWorks = await request(app)
+      .post('/api/auth/refresh')
+      .set('Cookie', cookieHeader(phone));
+    expect(phoneStillWorks.status).toBe(200);
+  });
+});

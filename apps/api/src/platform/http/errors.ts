@@ -6,13 +6,39 @@
 export class AppError extends Error {
   readonly statusCode: number;
   readonly code: string;
+  /** Optional structured detail that is safe to show the caller (e.g. validation issues). */
+  readonly details: unknown;
 
-  constructor(message: string, statusCode: number, code: string) {
+  constructor(message: string, statusCode: number, code: string, details?: unknown) {
     super(message);
     this.name = new.target.name;
     this.statusCode = statusCode;
     this.code = code;
+    this.details = details;
     Error.captureStackTrace?.(this, new.target);
+  }
+}
+
+export interface ValidationIssue {
+  readonly path: string;
+  readonly message: string;
+}
+
+export class ValidationError extends AppError {
+  constructor(issues: readonly ValidationIssue[]) {
+    super('Invalid request', 400, 'VALIDATION_ERROR', issues);
+  }
+}
+
+export class ConflictError extends AppError {
+  constructor(message: string, code = 'CONFLICT') {
+    super(message, 409, code);
+  }
+}
+
+export class UnsupportedMediaTypeError extends AppError {
+  constructor() {
+    super('Request body must be JSON', 415, 'UNSUPPORTED_MEDIA_TYPE');
   }
 }
 
