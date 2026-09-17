@@ -1,0 +1,61 @@
+# Automatic Trading (working name: "מסחר אוטומטי")
+
+Crypto copy-trading platform: one TradingView alert → webhook → fan-out → executed in every
+subscriber's own exchange sub-account. Real money. Correctness and security over speed.
+
+## Stack
+
+pnpm monorepo, Node 22. `apps/api` (Express 5 + TS, Mongoose 8) · `apps/web` (React 19 + Vite +
+Tailwind, planned) · `packages/shared` (Zod schemas + domain types). Tests: Vitest + Supertest +
+mongodb-memory-server. Apple.com-style minimalist UI, Hebrew RTL, light default + dark.
+
+## Commands
+
+- `pnpm verify` — format:check + lint + typecheck + tests. What CI runs. Must be green before commit.
+- `pnpm --filter @app/shared build` — required before api typecheck/tests after touching `shared`.
+- `pnpm --filter @app/api test:run` — API tests only (faster loop).
+- `pnpm db:ping` / `pnpm db:indexes` — verify the DB connection / create the money-safety indexes.
+
+## Git flow (non-negotiable)
+
+- `main` = production only. Never commit, merge, or open PRs against it during development.
+- `dev` = integration. Cut feature branches from `dev`; merge back via PR with `base: dev`.
+- One branch per feature (`feature/x`, `fix/x`, `chore/x`). Once merged, never reuse it.
+- No `gh` CLI. PRs are opened by the user via
+  `https://github.com/ShalomKumer/New-Bot---09.26/compare/dev...<branch>?expand=1`.
+- Never commit `.env`. Review `git status` before every commit.
+
+## Code conventions
+
+- Feature-first: `apps/api/src/modules/<feature>/` holds routes, service, schemas, model, and
+  `*.test.ts` side by side. Cross-cutting code lives in `apps/api/src/platform/`.
+- ESM with `.js` import extensions. Strict TS (`exactOptionalPropertyTypes`,
+  `noUncheckedIndexedAccess`). No `any`.
+- Every request body: Zod `.strict()` via `validateBody`. Errors: throw `AppError` subclasses;
+  the single error handler never leaks internals.
+- Dependency injection: `createX({ env, logger })`. No module-level singletons reading `process.env`.
+- Tests next to code, covering edge cases (empty, tampered, wrong case, boundaries, replay).
+  Use `apps/api/src/test/helpers.ts` (`createTestEnv`, `useMemoryMongo`).
+
+## Security non-negotiables
+
+- Secrets: never logged, never returned to clients, never defaulted. Env validated at boot; error
+  messages name the variable, never the value.
+- Exchange keys: AES-256-GCM via `platform/crypto/secret-box`, bound to their owner. Reject any
+  key with withdrawal permission. Dev talks to Binance **testnet only**.
+- One exchange sub-account per bot; one order per signal per connection — enforced by unique
+  indexes (run `db:indexes` on deploy).
+- Auth: httpOnly SameSite=Lax cookies, rotating refresh tokens with reuse detection,
+  `requireAuth` reloads the user from the DB (never trust the token's role).
+
+## Working style
+
+- Plan → confirm with the user → build in small chunks → tests → PR. Ask when unclear.
+- Reply to the user in Hebrew; code and commits in English.
+- Keep context lean: `tail`/`grep` tool output, don't re-read unchanged files, no subagents.
+- Old codebase at `C:\Users\שלום קומר\Desktop\BOT - 2` is reference only. Never bulk-read it.
+
+## Docs
+
+- `docs/database.md` — Atlas setup, indexes, backups (required before real users).
+- Architecture (living): https://claude.ai/code/artifact/403305d0-578a-48bc-a683-35fb92cfc434
