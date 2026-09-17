@@ -14,3 +14,7 @@ export { ConnectionModel, type Connection } from '../../modules/connections/conn
 export { SignalModel, type Signal } from '../../modules/signals/signal.model.js';
 export { OrderModel, type Order } from '../../modules/orders/order.model.js';
 export { AuditLogModel, type AuditLog } from '../../modules/audit/audit-log.model.js';
+export {
+  RefreshSessionModel,
+  type RefreshSession,
+} from '../../modules/auth/refresh-session.model.js';

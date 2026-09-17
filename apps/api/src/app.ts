@@ -1,3 +1,4 @@
+import cookieParser from 'cookie-parser';
 import express, { type Express } from 'express';
 import { pinoHttp } from 'pino-http';
 import type { Env } from './platform/env.js';
@@ -9,6 +10,7 @@ import {
   createSecurityHeaders,
 } from './platform/security/middleware.js';
 import { createHealthRouter } from './modules/health/health.routes.js';
+import { createAuthRouter } from './modules/auth/auth.routes.js';
 
 export interface AppDependencies {
   readonly env: Env;
@@ -39,8 +41,10 @@ export const createApp = ({ env, logger, isDatabaseConnected }: AppDependencies)
 
   // A trading API never receives large payloads; cap the body hard.
   app.use(express.json({ limit: '100kb' }));
+  app.use(cookieParser());
 
   app.use('/health', createHealthRouter({ isDatabaseConnected }));
+  app.use('/api/auth', createAuthRouter({ env, logger }));
 
   app.use(notFoundHandler);
   app.use(createErrorHandler(logger));

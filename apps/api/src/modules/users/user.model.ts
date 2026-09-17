@@ -41,6 +41,13 @@ const userSchema = new Schema(
     twoFactorEnabled: { type: Boolean, required: true, default: false },
 
     lastLoginAt: { type: Date },
+
+    /**
+     * Brute-force protection. Counted per account (not per IP) so an attacker
+     * rotating addresses still hits the lock. Reset to zero on a successful login.
+     */
+    failedLoginCount: { type: Number, required: true, default: 0, select: false },
+    lockedUntil: { type: Date, select: false },
   },
   {
     timestamps: true,
@@ -51,6 +58,8 @@ const userSchema = new Schema(
         // survive serialisation to a client.
         delete ret['passwordHash'];
         delete ret['twoFactorSecret'];
+        delete ret['failedLoginCount'];
+        delete ret['lockedUntil'];
         delete ret['__v'];
         return ret;
       },

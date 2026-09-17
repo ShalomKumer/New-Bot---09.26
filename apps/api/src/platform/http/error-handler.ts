@@ -57,7 +57,13 @@ export const createErrorHandler = (logger: Logger): ErrorRequestHandler => {
         { code: error.code, statusCode: error.statusCode, path: req.path },
         error.message,
       );
-      res.status(error.statusCode).json({ error: { code: error.code, message: error.message } });
+      res.status(error.statusCode).json({
+        error: {
+          code: error.code,
+          message: error.message,
+          ...(error.details !== undefined ? { details: error.details } : {}),
+        },
+      });
       return;
     }
 

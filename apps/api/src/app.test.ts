@@ -1,16 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createApp } from './app.js';
-import { parseEnv } from './platform/env.js';
 import { createLogger } from './platform/logger.js';
+import { createTestEnv } from './test/helpers.js';
 
-const env = parseEnv({
-  NODE_ENV: 'test',
-  LOG_LEVEL: 'silent',
-  CORS_ORIGINS: 'http://localhost:5173',
-  MONGODB_URI: 'mongodb://127.0.0.1:27017/trading-test',
-  ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
-});
+const env = createTestEnv();
 
 const app = createApp({ env, logger: createLogger(env), isDatabaseConnected: () => true });
 
