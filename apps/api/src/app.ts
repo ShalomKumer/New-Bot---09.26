@@ -1,7 +1,7 @@
 import cookieParser from 'cookie-parser';
 import express, { type Express } from 'express';
 import { pinoHttp } from 'pino-http';
-import type { Env } from './platform/env.js';
+import { googleOAuthConfig, type Env } from './platform/env.js';
 import type { Logger } from './platform/logger.js';
 import { createErrorHandler, notFoundHandler } from './platform/http/error-handler.js';
 import {
@@ -11,13 +11,28 @@ import {
 } from './platform/security/middleware.js';
 import { createHealthRouter } from './modules/health/health.routes.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
+import {
+  createGoogleOAuthClient,
+  type GoogleOAuthClient,
+} from './modules/auth/google/google-client.js';
 
 export interface AppDependencies {
   readonly env: Env;
   readonly logger: Logger;
   /** Reports database health for the readiness probe. */
   readonly isDatabaseConnected: () => boolean;
+  /** Tests inject a fake; production builds the real client from the env. */
+  readonly googleClient?: GoogleOAuthClient;
 }
+
+const resolveGoogleClient = (
+  env: Env,
+  injected: GoogleOAuthClient | undefined,
+): GoogleOAuthClient | undefined => {
+  if (injected !== undefined) return injected;
+  const config = googleOAuthConfig(env);
+  return config === null ? undefined : createGoogleOAuthClient({ config });
+};
 
 /**
  * Builds the HTTP application. Everything it needs is injected, so tests can
@@ -26,7 +41,12 @@ export interface AppDependencies {
  * Middleware order matters: identify and rate-limit before parsing a body, so a
  * flood of oversized requests is rejected before we spend work on it.
  */
-export const createApp = ({ env, logger, isDatabaseConnected }: AppDependencies): Express => {
+export const createApp = ({
+  env,
+  logger,
+  isDatabaseConnected,
+  googleClient,
+}: AppDependencies): Express => {
   const app = express();
 
   // Never advertise the framework.
@@ -44,7 +64,10 @@ export const createApp = ({ env, logger, isDatabaseConnected }: AppDependencies)
   app.use(cookieParser());
 
   app.use('/health', createHealthRouter({ isDatabaseConnected }));
-  app.use('/api/auth', createAuthRouter({ env, logger }));
+  app.use(
+    '/api/auth',
+    createAuthRouter({ env, logger, googleClient: resolveGoogleClient(env, googleClient) }),
+  );
 
   app.use(notFoundHandler);
   app.use(createErrorHandler(logger));

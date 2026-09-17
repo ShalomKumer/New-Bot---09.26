@@ -1,5 +1,4 @@
 import { Router, type Request } from 'express';
-import { rateLimit } from 'express-rate-limit';
 import type { Env } from '../../platform/env.js';
 import type { Logger } from '../../platform/logger.js';
 import { requireJsonBody, validateBody } from '../../platform/http/validate.js';
@@ -9,37 +8,35 @@ import {
   type LoginInput,
   type RegisterInput,
 } from './auth.schemas.js';
-import { createAuthService, type RequestMeta } from './auth.service.js';
+import { createAuthService } from './auth.service.js';
 import { createRequireAuth } from './auth.middleware.js';
 import { clearAuthCookies, REFRESH_COOKIE, setAuthCookies } from './cookies.js';
-
-const metaOf = (req: Request): RequestMeta => ({
-  ip: req.ip,
-  userAgent: req.get('user-agent'),
-});
+import type { GoogleOAuthClient } from './google/google-client.js';
+import { createGoogleAuthRouter } from './google/google.routes.js';
+import { authRateLimit as limiter } from './rate-limit.js';
+import { metaOf } from './request-meta.js';
 
 const refreshCookieOf = (req: Request): string | undefined =>
   (req.cookies as Record<string, string | undefined> | undefined)?.[REFRESH_COOKIE];
 
-/**
- * Per-route limits on top of the global one. Keyed by IP, so they slow down a
- * single attacker; the per-account lockout in the service handles attackers
- * who rotate addresses. Effectively disabled under test so suites stay
- * deterministic - lockout behaviour is what the tests exercise instead.
- */
-const limiter = (env: Env, limit: number, windowMinutes: number) =>
-  rateLimit({
-    windowMs: windowMinutes * 60 * 1000,
-    limit: env.NODE_ENV === 'test' ? 100_000 : limit,
-    standardHeaders: 'draft-7',
-    legacyHeaders: false,
-    message: { error: { code: 'TOO_MANY_REQUESTS', message: 'Too many requests' } },
-  });
+export interface AuthRouterDependencies {
+  readonly env: Env;
+  readonly logger: Logger;
+  /** Absent when Google sign-in is not configured: its routes then simply do not exist. */
+  readonly googleClient?: GoogleOAuthClient | undefined;
+}
 
-export const createAuthRouter = ({ env, logger }: { env: Env; logger: Logger }): Router => {
+export const createAuthRouter = ({ env, logger, googleClient }: AuthRouterDependencies): Router => {
   const service = createAuthService({ env, logger });
   const requireAuth = createRequireAuth(env);
   const router = Router();
+
+  if (googleClient !== undefined) {
+    router.use(
+      '/google',
+      createGoogleAuthRouter({ env, logger, client: googleClient, sessions: service }),
+    );
+  }
 
   router.post(
     '/register',

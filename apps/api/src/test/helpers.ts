@@ -15,6 +15,7 @@ export const createTestEnv = (overrides: Record<string, string> = {}): Env =>
     MONGODB_URI: 'mongodb://127.0.0.1:27017/unused-in-tests',
     ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
     JWT_SECRET: 'test-only-jwt-secret-that-is-at-least-32-chars-long',
+    WEB_APP_URL: 'http://localhost:5173',
     ...overrides,
   });
 
