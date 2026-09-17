@@ -70,14 +70,20 @@ export interface AuthResult {
   readonly tokens: IssuedTokens;
 }
 
-export interface AuthService {
+/** Anything that can start a session for an already-authenticated user (e.g. Google sign-in). */
+export interface SessionIssuer {
+  /** Starts a brand-new session family. The caller has ALREADY verified who this is. */
+  issueSession(user: UserLike, meta: RequestMeta): Promise<IssuedTokens>;
+}
+
+export interface AuthService extends SessionIssuer {
   register(input: RegisterInput, meta: RequestMeta): Promise<AuthResult>;
   login(input: LoginInput, meta: RequestMeta): Promise<AuthResult>;
   refresh(refreshToken: string | undefined, meta: RequestMeta): Promise<IssuedTokens>;
   logout(refreshToken: string | undefined, meta: RequestMeta): Promise<void>;
 }
 
-interface UserLike {
+export interface UserLike {
   _id: Types.ObjectId;
   email: string;
   displayName: string;
@@ -125,6 +131,8 @@ export const createAuthService = ({ env, logger }: { env: Env; logger: Logger })
   };
 
   return {
+    issueSession: (user, meta) => issueTokens(user, randomUUID(), meta),
+
     async register(input, meta) {
       const existing = await UserModel.exists({ email: input.email });
       if (existing !== null) {

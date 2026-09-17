@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { EnvValidationError, parseEnv } from './env.js';
+import { EnvValidationError, googleOAuthConfig, parseEnv } from './env.js';
 
 const valid = {
   CORS_ORIGINS: 'http://localhost:5173',
   MONGODB_URI: 'mongodb://127.0.0.1:27017/trading-test',
   ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
   JWT_SECRET: 'test-only-jwt-secret-that-is-at-least-32-chars-long',
+  WEB_APP_URL: 'http://localhost:5173',
+} satisfies NodeJS.ProcessEnv;
+
+const google = {
+  GOOGLE_CLIENT_ID: 'client-id.apps.googleusercontent.com',
+  GOOGLE_CLIENT_SECRET: 'client-secret',
+  GOOGLE_REDIRECT_URI: 'http://localhost:3000/api/auth/google/callback',
 } satisfies NodeJS.ProcessEnv;
 
 describe('parseEnv', () => {
@@ -99,6 +106,10 @@ describe('parseEnv', () => {
       { ...valid, PORT: secret },
       { CORS_ORIGINS: secret },
       { CORS_ORIGINS: `http://ok.com,${secret}` },
+      { ...valid, WEB_APP_URL: secret },
+      { ...valid, WEB_APP_URL: `http://${secret}.example.com` },
+      { ...valid, GOOGLE_CLIENT_ID: secret },
+      { ...valid, ...google, GOOGLE_REDIRECT_URI: secret },
     ];
 
     for (const input of badInputs) {
@@ -125,6 +136,48 @@ describe('parseEnv', () => {
       expect(issues.length).toBeGreaterThanOrEqual(3);
       expect(issues.join('\n')).toContain('CORS_ORIGINS');
     }
+  });
+
+  it('requires the web app URL to be an allowlisted origin', () => {
+    // The OAuth callback redirects here. If it could point anywhere, a bad
+    // config would turn the login flow into an open redirect.
+    expect(() => parseEnv({ ...valid, WEB_APP_URL: undefined })).toThrow(EnvValidationError);
+    expect(() => parseEnv({ ...valid, WEB_APP_URL: 'not-a-url' })).toThrow(EnvValidationError);
+    expect(() => parseEnv({ ...valid, WEB_APP_URL: 'https://evil.example.com' })).toThrow(
+      /WEB_APP_URL/,
+    );
+    // Same origin, different path/port spelling is fine.
+    expect(parseEnv({ ...valid, WEB_APP_URL: 'http://localhost:5173/app' }).WEB_APP_URL).toBe(
+      'http://localhost:5173/app',
+    );
+    expect(() => parseEnv({ ...valid, WEB_APP_URL: 'http://localhost:5174' })).toThrow(
+      EnvValidationError,
+    );
+  });
+
+  it('treats the Google settings as all-or-nothing', () => {
+    expect(googleOAuthConfig(parseEnv({ ...valid }))).toBeNull();
+    expect(googleOAuthConfig(parseEnv({ ...valid, ...google }))).toEqual({
+      clientId: google.GOOGLE_CLIENT_ID,
+      clientSecret: google.GOOGLE_CLIENT_SECRET,
+      redirectUri: google.GOOGLE_REDIRECT_URI,
+    });
+
+    for (const missing of Object.keys(google)) {
+      const partial = { ...valid, ...google, [missing]: undefined };
+      expect(() => parseEnv(partial), `missing ${missing}`).toThrow(new RegExp(missing));
+    }
+    expect(() => parseEnv({ ...valid, ...google, GOOGLE_REDIRECT_URI: 'callback' })).toThrow(
+      EnvValidationError,
+    );
+    expect(() => parseEnv({ ...valid, ...google, GOOGLE_CLIENT_SECRET: '' })).toThrow(
+      EnvValidationError,
+    );
+  });
+
+  it('refuses to run in production without Google sign-in configured', () => {
+    expect(() => parseEnv({ ...valid, NODE_ENV: 'production' })).toThrow(/GOOGLE_CLIENT_ID/);
+    expect(parseEnv({ ...valid, ...google, NODE_ENV: 'production' }).NODE_ENV).toBe('production');
   });
 
   it('returns a frozen object so config cannot be mutated at runtime', () => {

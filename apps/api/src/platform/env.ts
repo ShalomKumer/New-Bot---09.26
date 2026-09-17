@@ -60,9 +60,89 @@ export const envSchema = z.object({
    *   node -e "console.log(require('crypto').randomBytes(48).toString('base64'))"
    */
   JWT_SECRET: z.string().min(32, 'must be at least 32 characters'),
+
+  /**
+   * Where the browser app lives. The ONLY place OAuth callbacks may redirect
+   * to - never a value from the request, which is how open redirects happen.
+   * Must be one of CORS_ORIGINS (enforced below).
+   */
+  WEB_APP_URL: z.string().url(),
+
+  /**
+   * Google sign-in. All three or none: a half-configured provider must fail at
+   * boot, not at the first login attempt. Required in production.
+   */
+  GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+  GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+  GOOGLE_REDIRECT_URI: z.string().url().optional(),
+});
+
+const GOOGLE_KEYS = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REDIRECT_URI'] as const;
+
+const originOf = (url: string): string | null => {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return null;
+  }
+};
+
+/** Cross-field rules that a single Zod field cannot express. */
+const envSchemaWithRules = envSchema.superRefine((env, ctx) => {
+  const allowedOrigins = env.CORS_ORIGINS.map(originOf);
+  if (!allowedOrigins.includes(originOf(env.WEB_APP_URL))) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['WEB_APP_URL'],
+      message: 'must be one of the origins listed in CORS_ORIGINS',
+    });
+  }
+
+  const present = GOOGLE_KEYS.filter((key) => env[key] !== undefined);
+  if (present.length === 0 && env.NODE_ENV === 'production') {
+    for (const key of GOOGLE_KEYS) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [key],
+        message: 'is required in production',
+      });
+    }
+  } else if (present.length > 0 && present.length < GOOGLE_KEYS.length) {
+    for (const key of GOOGLE_KEYS) {
+      if (env[key] === undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [key],
+          message: 'is required when any GOOGLE_* variable is set',
+        });
+      }
+    }
+  }
 });
 
 export type Env = Readonly<z.infer<typeof envSchema>>;
+
+export interface GoogleOAuthConfig {
+  readonly clientId: string;
+  readonly clientSecret: string;
+  readonly redirectUri: string;
+}
+
+/** The Google provider settings, or null when sign-in with Google is not configured. */
+export const googleOAuthConfig = (env: Env): GoogleOAuthConfig | null => {
+  if (
+    env.GOOGLE_CLIENT_ID === undefined ||
+    env.GOOGLE_CLIENT_SECRET === undefined ||
+    env.GOOGLE_REDIRECT_URI === undefined
+  ) {
+    return null;
+  }
+  return {
+    clientId: env.GOOGLE_CLIENT_ID,
+    clientSecret: env.GOOGLE_CLIENT_SECRET,
+    redirectUri: env.GOOGLE_REDIRECT_URI,
+  };
+};
 
 export class EnvValidationError extends Error {
   readonly issues: readonly string[];
@@ -102,6 +182,10 @@ const describeIssue = (issue: z.ZodIssue): string => {
       return `${name}: must be at most ${String(issue.maximum)}`;
     case z.ZodIssueCode.not_multiple_of:
       return `${name}: must be a whole number`;
+    case z.ZodIssueCode.custom:
+      // Custom messages are static strings written in this file, never derived
+      // from the input - so they are safe to surface.
+      return `${name}: ${issue.message}`;
     default:
       return `${name}: is invalid`;
   }
@@ -114,7 +198,7 @@ const describeIssue = (issue: z.ZodIssue): string => {
  * It never includes the offending values, so a crash log can't leak a secret.
  */
 export const parseEnv = (source: NodeJS.ProcessEnv): Env => {
-  const result = envSchema.safeParse(source);
+  const result = envSchemaWithRules.safeParse(source);
 
   if (!result.success) {
     throw new EnvValidationError(result.error.issues.map(describeIssue));

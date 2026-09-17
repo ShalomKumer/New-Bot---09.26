@@ -47,6 +47,8 @@ mongodb-memory-server. Apple.com-style minimalist UI, Hebrew RTL, light default 
   indexes (run `db:indexes` on deploy).
 - Auth: httpOnly SameSite=Lax cookies, rotating refresh tokens with reuse detection,
   `requireAuth` reloads the user from the DB (never trust the token's role).
+- Google sign-in: identity is Google's `sub`, never the email. Auto-link to an existing account
+  only when its email is already verified on our side (see `docs/google-oauth.md`).
 
 ## Feature lifecycle (use the repo skills, every time)
 
@@ -70,4 +72,5 @@ compacted.
 ## Docs
 
 - `docs/database.md` — Atlas setup, indexes, backups (required before real users).
+- `docs/google-oauth.md` — Google sign-in flow, error codes, console setup.
 - Architecture (living): https://claude.ai/code/artifact/403305d0-578a-48bc-a683-35fb92cfc434

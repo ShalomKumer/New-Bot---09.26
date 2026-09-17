@@ -1,0 +1,65 @@
+# Sign in with Google
+
+## How it works
+
+Authorization Code flow with PKCE, entirely server-side. The browser never
+holds a Google token; it ends up with the same httpOnly session cookies as a
+password login.
+
+1. `GET /api/auth/google` — the API mints a `state`, a `nonce`, and a PKCE
+   verifier, seals them in a signed 10-minute cookie (`gs`, path
+   `/api/auth/google`), and redirects to Google.
+2. The person picks an account at Google.
+3. `GET /api/auth/google/callback?code&state` — the API checks `state`
+   against the cookie (constant time), redeems the code with the client
+   secret + verifier, verifies the ID token (signature via Google's JWKS,
+   issuer, audience, expiry, `nonce`), and signs the person in.
+4. Redirect to `WEB_APP_URL/` with session cookies, or to
+   `WEB_APP_URL/login?error=<code>` without them.
+
+The redirect target is always derived from `WEB_APP_URL`. Nothing in the
+request can change it.
+
+## Error codes the web app may see
+
+| `error=`            | Meaning                                                               |
+| ------------------- | --------------------------------------------------------------------- |
+| `cancelled`         | The person declined at Google.                                        |
+| `invalid_state`     | Missing/expired handshake cookie or state mismatch. Start again.      |
+| `google_failed`     | Google rejected the code or the ID token failed verification.         |
+| `email_unverified`  | Google does not vouch for this email address.                         |
+| `link_required`     | An account with this email exists and cannot be linked automatically. |
+| `account_suspended` | The account is suspended.                                             |
+| `server_error`      | Unexpected failure; details are in the server log only.               |
+
+## Account rules
+
+- Identity is Google's `sub` (subject id), never the email.
+- A first-time Google user gets an account with `emailVerified: true` and no
+  password.
+- An existing account with the same email is linked **only if its email is
+  already verified on our side**. Otherwise `link_required`. Reason: without
+  this rule an attacker who pre-registered with your email and their own
+  password would share your account after you sign in with Google.
+- Password login on a Google-only account fails exactly like a wrong password.
+
+## Setup (Google Cloud Console)
+
+1. Create a project (or reuse one) at https://console.cloud.google.com/.
+2. **APIs & Services → OAuth consent screen**: External, add app name and
+   support email. While in _Testing_, add your own address under _Test users_.
+3. **APIs & Services → Credentials → Create credentials → OAuth client ID**:
+   - Application type: **Web application**
+   - Authorized JavaScript origins: `http://localhost:5173`
+   - Authorized redirect URIs: `http://localhost:3000/api/auth/google/callback`
+4. Put the client ID and secret into `.env` (`GOOGLE_CLIENT_ID`,
+   `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, plus `WEB_APP_URL`).
+   Never paste them anywhere else.
+5. For production, create a **separate** client with the real domain, and
+   move the consent screen out of Testing.
+
+## Manual check
+
+With the API running: open `http://localhost:3000/api/auth/google` in a
+browser, sign in, and you should land on `WEB_APP_URL/`. Then
+`GET http://localhost:3000/api/auth/me` returns your user.
