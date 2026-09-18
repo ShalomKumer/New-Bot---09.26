@@ -5,6 +5,7 @@ import { AuthProvider } from './contexts/AuthContext.js';
 import { ThemeProvider } from './contexts/ThemeContext.js';
 import { LoginPage } from './pages/auth/LoginPage.js';
 import { RegisterPage } from './pages/auth/RegisterPage.js';
+import { VerifyEmailPage } from './pages/auth/VerifyEmailPage.js';
 
 export interface AppProps {
   readonly client: AuthClient;
@@ -23,6 +24,7 @@ export const App = ({ client }: AppProps) => (
         <Route path="/" element={<Placeholder />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/verify-email" element={<VerifyEmailPage />} />
       </Routes>
     </AuthProvider>
   </ThemeProvider>

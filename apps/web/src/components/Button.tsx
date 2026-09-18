@@ -21,6 +21,10 @@ const variants: Record<Variant, string> = {
     'dark:border-neutral-700 dark:text-neutral-50 dark:hover:bg-neutral-800 dark:active:bg-neutral-700',
 };
 
+/** For links that should look like buttons (`<Link className={buttonClassName()}>`). */
+export const buttonClassName = (variant: Variant = 'primary', className = ''): string =>
+  `${base} ${variants[variant]} ${className}`;
+
 export const Button = ({
   variant = 'primary',
   loading = false,
@@ -34,7 +38,7 @@ export const Button = ({
     type={type}
     disabled={disabled === true || loading}
     aria-busy={loading || undefined}
-    className={`${base} ${variants[variant]} ${className}`}
+    className={buttonClassName(variant, className)}
     {...rest}
   >
     {loading && <SpinnerIcon />}
