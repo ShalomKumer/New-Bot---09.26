@@ -132,7 +132,7 @@ describe('VerifyEmailPage', () => {
       expect(client.verifyEmail).toHaveBeenCalledTimes(1);
       expect(client.verifyEmail).toHaveBeenCalledWith(TOKEN);
       expect(screen.getByTestId('location')).toHaveTextContent('/verify-email');
-      expect(screen.getByTestId('location')).not.toHaveTextContent('token');
+      await waitFor(() => expect(screen.getByTestId('location')).not.toHaveTextContent('token'));
     });
 
     it('explains a bad link and still offers a fresh one', async () => {
@@ -143,7 +143,7 @@ describe('VerifyEmailPage', () => {
 
       expect(await screen.findByRole('alert')).toHaveTextContent('הקישור אינו תקין או שפג תוקפו');
       expect(resendButton()).toBeEnabled();
-      expect(screen.getByTestId('location')).not.toHaveTextContent('token');
+      await waitFor(() => expect(screen.getByTestId('location')).not.toHaveTextContent('token'));
     });
 
     it('does not spend the token on an account that is already verified', async () => {

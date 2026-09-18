@@ -1,20 +1,41 @@
-import { screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { ApiError, NetworkError } from '../../api/authClient.js';
+import { AuthProvider } from '../../contexts/AuthContext.js';
+import { ThemeProvider } from '../../contexts/ThemeContext.js';
 import { createFakeAuthClient, sampleUser } from '../../test/fakeAuthClient.js';
 import { renderApp } from '../../test/render.js';
 import { LoginPage } from './LoginPage.js';
 
+const VerifyProbe = () => {
+  const location = useLocation();
+  return <p>verify page {location.search}</p>;
+};
+
+const routes = (
+  <Routes>
+    <Route path="/login" element={<LoginPage />} />
+    <Route path="/" element={<p>home page</p>} />
+    <Route path="/verify-email" element={<VerifyProbe />} />
+  </Routes>
+);
+
 const renderPage = ({ client = createFakeAuthClient(), route = '/login' } = {}) => {
-  renderApp(
-    <Routes>
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/" element={<p>home page</p>} />
-      <Route path="/verify-email" element={<p>verify page</p>} />
-    </Routes>,
-    { route, client },
+  renderApp(routes, { route, client });
+  return client;
+};
+
+/** Like renderPage, but arriving with the router state RequireAuth leaves behind. */
+const renderPageWithReturnPath = (from: { pathname: string; search: string }) => {
+  const client = createFakeAuthClient();
+  render(
+    <MemoryRouter initialEntries={[{ pathname: '/login', state: { from } }]}>
+      <ThemeProvider>
+        <AuthProvider client={client}>{routes}</AuthProvider>
+      </ThemeProvider>
+    </MemoryRouter>,
   );
   return client;
 };
@@ -75,6 +96,16 @@ describe('LoginPage', () => {
     await userEvent.click(f.submit);
 
     await waitFor(() => expect(screen.getByText('verify page')).toBeInTheDocument());
+  });
+
+  it('returns to the page that asked for a sign-in, query string included', async () => {
+    const client = renderPageWithReturnPath({ pathname: '/verify-email', search: '?token=abc' });
+    client.login.mockResolvedValue(sampleUser({ emailVerified: false }));
+    const f = await fillValidForm();
+
+    await userEvent.click(f.submit);
+
+    await waitFor(() => expect(screen.getByText('verify page ?token=abc')).toBeInTheDocument());
   });
 
   it('gives one message for a wrong password or unknown email', async () => {

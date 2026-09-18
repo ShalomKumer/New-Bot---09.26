@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/Alert.js';
 import { Button } from '../../components/Button.js';
 import { GoogleSignInButton, OrDivider } from '../../components/GoogleSignInButton.js';
+import { returnPathOf } from '../../components/guards.js';
 import { Input } from '../../components/Input.js';
 import { Layout } from '../../components/Layout.js';
 import { useAuth } from '../../contexts/AuthContext.js';
@@ -32,6 +33,7 @@ const hasErrors = (errors: Errors): boolean =>
 export const LoginPage = () => {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const [values, setValues] = useState<Values>({ email: '', password: '' });
   const [errors, setErrors] = useState<Errors>({});
@@ -72,7 +74,8 @@ export const LoginPage = () => {
     setFormError(undefined);
     try {
       const user = await login({ email: values.email.trim(), password: values.password });
-      navigate(user.emailVerified ? '/' : '/verify-email', { replace: true });
+      const fallback = user.emailVerified ? '/' : '/verify-email';
+      navigate(returnPathOf(location.state) ?? fallback, { replace: true });
     } catch (error) {
       setSubmitting(false);
       showFailure(error);
