@@ -31,7 +31,7 @@ export const GoogleSignInButton = () => {
   return (
     <a
       href={googleSignInUrl}
-      className="inline-flex h-11 w-full items-center justify-center gap-3 rounded-xl border border-neutral-300 bg-white px-5 text-base font-medium text-neutral-900 transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 active:bg-neutral-200 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-50 dark:hover:bg-neutral-800"
+      className="inline-flex h-11 w-full items-center justify-center gap-3 rounded-full border border-line bg-surface px-6 text-base font-medium tracking-tight text-ink transition-colors hover:bg-surface-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:opacity-70"
     >
       <GoogleLogo />
       המשך עם Google
@@ -41,9 +41,9 @@ export const GoogleSignInButton = () => {
 
 /** "or" between the password form and the Google option. */
 export const OrDivider = () => (
-  <div className="flex items-center gap-4 text-sm text-neutral-500 dark:text-neutral-400">
-    <span className="h-px flex-1 bg-neutral-200 dark:bg-neutral-800" />
+  <div className="flex items-center gap-4 text-sm text-ink-muted">
+    <span className="h-px flex-1 bg-line" />
     או
-    <span className="h-px flex-1 bg-neutral-200 dark:bg-neutral-800" />
+    <span className="h-px flex-1 bg-line" />
   </div>
 );

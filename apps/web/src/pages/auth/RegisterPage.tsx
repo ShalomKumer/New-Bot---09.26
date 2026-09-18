@@ -162,12 +162,9 @@ export const RegisterPage = () => {
       <OrDivider />
       <GoogleSignInButton />
 
-      <p className="text-center text-sm text-neutral-600 dark:text-neutral-400">
+      <p className="text-center text-sm text-ink-muted">
         כבר יש לך חשבון?{' '}
-        <Link
-          to="/login"
-          className="font-medium text-blue-600 underline-offset-4 hover:underline dark:text-blue-400"
-        >
+        <Link to="/login" className="font-medium text-accent underline-offset-4 hover:underline">
           להתחברות
         </Link>
       </p>

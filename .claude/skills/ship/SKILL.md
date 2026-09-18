@@ -27,7 +27,13 @@ Stop if any of these appear: `.env`, `.env.*` (except `.env.example`), `_referen
 `node_modules/`, `dist/`, or any file that looks like a key/credential dump. Also grep the diff
 for accidental secrets (`grep -iE 'mongodb\+srv://[^<]|AKIA|BEGIN (RSA|EC|OPENSSH) PRIVATE|sk_live_|api[_-]?secret\s*[:=]\s*[\x27"][^\x27"<]{8,}'` on `git diff`).
 
-## 3. Verify (what CI runs)
+## 3. Review
+
+Run `/code-review` and `/security-review` against this branch's diff (`dev...HEAD` plus any
+uncommitted changes) — every time, no exceptions for auth/money/UI work. Fix what they find, or
+tell the user why a finding doesn't apply, before moving on.
+
+## 4. Verify (what CI runs)
 
 ```bash
 pnpm --filter @app/shared build
@@ -37,14 +43,14 @@ pnpm verify
 Read the tail of the output. If anything is red: fix it, then rerun `pnpm verify` — do not
 commit until it is fully green. Report the test count to the user.
 
-## 4. Commit
+## 5. Commit
 
 - Stage only the files that belong to this feature (`git add -A` is fine after step 2 passed).
 - Conventional commit in English: `feat(scope): ...`, `fix(scope): ...`, `chore: ...`,
   `docs: ...`, `test: ...`. Subject ≤ 72 chars, body explains the _why_ when it is not obvious.
 - End the message with the attribution line required by the session.
 
-## 5. Push and hand off
+## 6. Push and hand off
 
 ```bash
 git push -u origin $(git branch --show-current)

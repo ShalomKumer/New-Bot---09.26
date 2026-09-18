@@ -23,6 +23,8 @@ minimalist UI, Hebrew RTL, light default + dark.
 - `main` = production only. Never commit, merge, or open PRs against it during development.
 - `dev` = integration. Cut feature branches from `dev`; merge back via PR with `base: dev`.
 - One branch per feature (`feature/x`, `fix/x`, `chore/x`). Once merged, never reuse it.
+- **Never delete a branch, local or remote, merged or not** — not even a closed one. If it must
+  go, the user does it themselves.
 - No `gh` CLI. PRs are opened by the user via
   `https://github.com/ShalomKumer/New-Bot---09.26/compare/dev...<branch>?expand=1`.
 - Never commit `.env`. Review `git status` before every commit.
@@ -62,21 +64,39 @@ minimalist UI, Hebrew RTL, light default + dark.
 ## Feature lifecycle (use the repo skills, every time)
 
 1. `/new-feature <feature/x>` — verifies the previous branch was merged, syncs `dev`, branches,
-   then plans. Wait for the user's approval before coding.
-2. Build in small chunks with tests.
-3. `/ship` — secret check, `pnpm verify`, conventional commit, push, PR link (base `dev`).
-4. User merges the PR and says "מוזג" → verify the merge → user runs `/compact` (or opens a new
+   then plans. **Tell the user to switch to Opus for this planning step**, wait for confirmation.
+2. User approves the plan ("מאשר") → **tell the user to switch to Sonnet for the execution**,
+   wait for confirmation → build in small chunks with tests, one commit per chunk.
+3. `/code-review` and `/security-review` on the branch's diff against `dev` before shipping —
+   always, every feature that touches auth, money, or UI. Fix what they find.
+4. `/ship` — secret check, `pnpm verify`, conventional commit, push, PR link (base `dev`).
+5. User merges the PR and says "מוזג" → verify the merge → user runs `/compact` (or opens a new
    session).
 
 Never start the next feature before the previous one is pushed, merged, and the context was
 compacted.
 
+## Model protocol (remind every time — the user forgets to switch)
+
+Before starting a task, classify it and tell the user which model to switch to, then **wait for
+their confirmation** before proceeding. Both directions matter, not just switching up:
+
+- Planning, architecture, security review, money/exchange logic, system design → **Opus**.
+- Regular coding, CRUD, forms, bug fixes, tests, running skills, mechanical refactors → **Sonnet**.
+- Trivial edits, phrasing, file organizing, simple factual questions → **Haiku**.
+
 ## Working style
 
-- Plan → confirm with the user → build in small chunks → tests → PR. Ask when unclear.
+- Plan → confirm with the user → build in small chunks → tests → review skills → PR. Ask when
+  unclear.
 - Reply to the user in Hebrew; code and commits in English.
-- Keep context lean: `tail`/`grep` tool output, don't re-read unchanged files, no subagents.
+- Keep context lean: `tail`/`grep` tool output, don't re-read unchanged files. No subagents for
+  ordinary exploration — but do use the Agent tool where a skill's own instructions call for it
+  (e.g. `/security-review`'s sub-task methodology), since that keeps large diffs out of the main
+  session instead of bloating it.
 - Old codebase at `C:\Users\שלום קומר\Desktop\BOT - 2` is reference only. Never bulk-read it.
+- Design tokens are locked — see `docs/design.md`. Never hardcode a raw Tailwind color
+  (`neutral-*`, `blue-*`, `red-*`, ...) in `apps/web`; extend the token set instead.
 
 ## Docs
 
@@ -84,4 +104,5 @@ compacted.
 - `docs/google-oauth.md` — Google sign-in flow, error codes, console setup.
 - `docs/email-verification.md` — verification flow, rules, error codes, mail setup.
 - `docs/web.md` — web app: dev proxy, routes and guards, API client, forms, test helpers.
+- `docs/design.md` — locked design tokens (colors, shape, type) for `apps/web`.
 - Architecture (living): https://claude.ai/code/artifact/403305d0-578a-48bc-a683-35fb92cfc434

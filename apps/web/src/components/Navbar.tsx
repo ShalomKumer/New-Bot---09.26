@@ -5,9 +5,9 @@ import { useTheme } from '../contexts/ThemeContext.js';
 import { MoonIcon, SunIcon } from './icons.js';
 
 const iconButton =
-  'flex size-10 items-center justify-center rounded-full text-neutral-600 transition-colors ' +
-  'hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 ' +
-  'focus-visible:outline-blue-600 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-50';
+  'flex size-10 items-center justify-center rounded-full text-ink-muted transition-colors ' +
+  'hover:bg-surface-secondary hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 ' +
+  'focus-visible:outline-accent';
 
 const ThemeToggle = () => {
   const { theme, toggleTheme } = useTheme();
@@ -45,14 +45,12 @@ const SessionMenu = () => {
 
   return (
     <>
-      <span className="hidden truncate text-sm text-neutral-600 sm:inline dark:text-neutral-300">
-        {user.displayName}
-      </span>
+      <span className="hidden truncate text-sm text-ink-muted sm:inline">{user.displayName}</span>
       <button
         type="button"
         onClick={handleLogout}
         disabled={leaving}
-        className="h-9 rounded-full px-3 text-sm font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-50 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-50"
+        className="h-9 rounded-full px-3 text-sm font-medium tracking-tight text-ink-muted transition-colors hover:bg-surface-secondary hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50"
       >
         התנתקות
       </button>
@@ -61,14 +59,14 @@ const SessionMenu = () => {
 };
 
 export const Navbar = () => (
-  <header className="sticky top-0 z-10 border-b border-neutral-200 bg-white/80 backdrop-blur dark:border-neutral-800 dark:bg-neutral-950/80">
+  <header className="sticky top-0 z-10 border-b border-line bg-surface/80 backdrop-blur">
     <nav
       aria-label="ראשי"
       className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-4 px-4"
     >
       <Link
         to="/"
-        className="shrink-0 text-lg font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600"
+        className="shrink-0 text-lg font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
       >
         מסחר אוטומטי
       </Link>

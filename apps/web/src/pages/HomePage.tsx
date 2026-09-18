@@ -6,7 +6,7 @@ import { useAuth } from '../contexts/AuthContext.js';
 
 const Welcome = () => (
   <>
-    <p className="text-lg text-neutral-600 dark:text-neutral-300">
+    <p className="text-lg text-ink-muted">
       אות אחד מ־TradingView, מבוצע אוטומטית בחשבון הבורסה שלך.
     </p>
     <div className="flex flex-col gap-3 sm:flex-row">
@@ -36,9 +36,7 @@ export const HomePage = () => {
   return (
     <Layout title={`שלום, ${user.displayName}`}>
       {user.emailVerified ? (
-        <p className="text-neutral-600 dark:text-neutral-300">
-          החשבון מוכן. בקרוב: חיבור חשבון בורסה והפעלת בוטים.
-        </p>
+        <p className="text-ink-muted">החשבון מוכן. בקרוב: חיבור חשבון בורסה והפעלת בוטים.</p>
       ) : (
         <Alert tone="info">
           האימייל שלך עדיין לא אומת.{' '}

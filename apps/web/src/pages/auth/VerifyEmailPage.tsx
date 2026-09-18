@@ -92,15 +92,15 @@ export const VerifyEmailPage = () => {
       {redemption.status === 'verifying' && <Alert tone="info">מאמתים את הקישור…</Alert>}
       {redemption.status === 'failed' && <Alert tone="error">{redemption.message}</Alert>}
 
-      <div className="flex flex-col gap-3 text-neutral-700 dark:text-neutral-300">
+      <div className="flex flex-col gap-3 text-ink">
         <p>
           שלחנו קישור אימות אל{' '}
-          <strong dir="ltr" className="font-medium text-neutral-900 dark:text-neutral-50">
+          <strong dir="ltr" className="font-medium">
             {user.email}
           </strong>
           . פתחו אותו מהדפדפן הזה, כשאתם מחוברים לחשבון.
         </p>
-        <p className="text-sm text-neutral-500 dark:text-neutral-400">
+        <p className="text-sm text-ink-muted">
           לא הגיע? בדקו בתיקיית הספאם, או בקשו קישור חדש. הקישור תקף ל־24 שעות.
         </p>
       </div>

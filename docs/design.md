@@ -1,0 +1,38 @@
+# Design tokens
+
+Apple.com-style minimalist UI. Locked palette — do not invent new colors; extend this file (and
+the `@theme` block in `apps/web/src/styles/globals.css`) instead of hardcoding hex values or
+falling back to generic Tailwind colors (`neutral-*`, `blue-*`, `red-*`, ...) in components.
+
+## Semantic tokens
+
+Defined once in `apps/web/src/styles/globals.css`, generating `bg-*`/`text-*`/`border-*`/
+`outline-*` utilities. Each has a light and a dark value; the dark value applies automatically
+under `.dark` (set on `<html>` by `ThemeContext`) — components never write `dark:` for these.
+
+| Token               | Light     | Dark      | Use                                        |
+| ------------------- | --------- | --------- | ------------------------------------------ |
+| `surface`           | `#FFFFFF` | `#000000` | Page background.                           |
+| `surface-secondary` | `#F5F5F7` | `#1C1C1E` | Cards, hover fills, secondary surfaces.    |
+| `ink`               | `#1D1D1F` | `#F5F5F7` | Primary text.                              |
+| `ink-muted`         | `#6E6E73` | `#98989D` | Secondary text, hints, placeholders.       |
+| `line`              | `#D2D2D7` | `#38383A` | Borders, separators.                       |
+| `accent`            | `#0071E3` | `#0A84FF` | Links, primary actions, focus rings, info. |
+| `up`                | `#248A3D` | `#30D158` | Gains, success.                            |
+| `down`              | `#D70015` | `#FF453A` | Losses, destructive actions, form errors.  |
+
+Tinted backgrounds (alert panels, badges) use the opacity modifier on the same token —
+`bg-down/10 border-down/30 text-down` — instead of a separate `-50`/`-950` pair per tone.
+
+## Shape & type
+
+- **Buttons are pills** (`rounded-full`), never `rounded-lg`/`rounded-xl`.
+- Headings and buttons carry a slight negative letter-spacing (`tracking-tight`); body text does
+  not.
+- Generous whitespace over dense layouts. Both themes; **light is the default**.
+
+## Why
+
+Locked with the user early in the rebuild (see project memory) to avoid a generic "AI-looking"
+gradient/indigo UI. Any new component should reach for these tokens first; a PR introducing a raw
+`blue-600` or `red-500` in `apps/web` is a design regression, not a style choice.

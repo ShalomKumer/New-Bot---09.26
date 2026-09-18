@@ -19,7 +19,7 @@ export const returnPathOf = (state: unknown): string | undefined => {
 
 const SessionCheck = () => (
   <div role="status" aria-label="טוען" className="flex min-h-dvh items-center justify-center">
-    <SpinnerIcon className="size-8 text-neutral-400" />
+    <SpinnerIcon className="size-8 text-ink-muted" />
   </div>
 );
 

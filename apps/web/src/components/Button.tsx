@@ -9,16 +9,19 @@ export interface ButtonProps extends ComponentProps<'button'> {
   readonly loading?: boolean;
 }
 
+// Pills, not rounded rectangles - see docs/design.md.
 const base =
-  'inline-flex h-11 items-center justify-center gap-2 rounded-xl px-5 text-base font-medium transition-colors ' +
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ' +
-  'disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex h-11 items-center justify-center gap-2 rounded-full px-6 text-base font-medium tracking-tight transition-opacity ' +
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +
+  'disabled:cursor-not-allowed disabled:opacity-50 ' +
+  // Hover/active also animate opacity now, so pin the disabled look with compound variants -
+  // their higher specificity wins over a plain hover:/active: rule regardless of generation order.
+  'disabled:hover:opacity-50 disabled:active:opacity-50';
 
 const variants: Record<Variant, string> = {
-  primary: 'bg-blue-600 text-white hover:bg-blue-700 active:bg-blue-800',
+  primary: 'bg-accent text-white hover:opacity-90 active:opacity-80',
   secondary:
-    'border border-neutral-300 bg-transparent text-neutral-900 hover:bg-neutral-100 active:bg-neutral-200 ' +
-    'dark:border-neutral-700 dark:text-neutral-50 dark:hover:bg-neutral-800 dark:active:bg-neutral-700',
+    'border border-line bg-transparent text-ink hover:bg-surface-secondary active:opacity-70',
 };
 
 /** For links that should look like buttons (`<Link className={buttonClassName()}>`). */

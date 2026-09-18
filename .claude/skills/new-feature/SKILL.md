@@ -43,10 +43,13 @@ git checkout -b $ARGUMENTS
 git branch --show-current
 ```
 
-Delete local branches already merged into dev (`git branch --merged dev`, excluding
-`main`/`dev`) — they are closed and must never be reused.
+Never delete a branch here or anywhere else — not even one already merged into `dev`. A closed
+branch is simply never reused; if it should go, the user removes it themselves.
 
 ## 4. Plan before code
+
+Tell the user to switch to **Opus** for this planning step (architecture/design work), and wait
+for their confirmation before writing the plan.
 
 Reply in Hebrew with a short plan (max ~15 lines):
 
@@ -56,4 +59,6 @@ Reply in Hebrew with a short plan (max ~15 lines):
 - Security/money-safety points that apply.
 - Open questions, if any.
 
-Wait for the user's approval ("מאשר") before writing any code.
+Wait for the user's approval ("מאשר"). Once approved, tell the user to switch to **Sonnet** for
+the execution (regular coding/mechanical work) and wait for their confirmation before writing any
+code.

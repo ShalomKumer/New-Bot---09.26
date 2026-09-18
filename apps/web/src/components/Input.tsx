@@ -48,13 +48,10 @@ export const Input = ({
           aria-invalid={hasError || undefined}
           aria-describedby={describedIds === '' ? undefined : describedIds}
           className={
-            'h-11 w-full rounded-xl border bg-white px-4 text-base text-neutral-900 transition-colors ' +
-            'placeholder:text-neutral-400 focus:outline-2 focus:outline-offset-0 ' +
+            'h-11 w-full rounded-xl border bg-surface px-4 text-base text-ink transition-colors ' +
+            'placeholder:text-ink-muted focus:outline-2 focus:outline-offset-0 ' +
             'disabled:cursor-not-allowed disabled:opacity-50 ' +
-            'dark:bg-neutral-900 dark:text-neutral-50 dark:placeholder:text-neutral-500 ' +
-            (hasError
-              ? 'border-red-500 focus:outline-red-500'
-              : 'border-neutral-300 focus:outline-blue-600 dark:border-neutral-700') +
+            (hasError ? 'border-down focus:outline-down' : 'border-line focus:outline-accent') +
             (isPassword ? ' pe-12' : '')
           }
           {...rest}
@@ -66,7 +63,7 @@ export const Input = ({
             onClick={() => setRevealed((current) => !current)}
             aria-label={revealed ? 'הסתר סיסמה' : 'הצג סיסמה'}
             aria-pressed={revealed}
-            className="absolute inset-y-0 end-0 flex w-12 items-center justify-center rounded-e-xl text-neutral-500 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-blue-600 dark:hover:text-neutral-50"
+            className="absolute inset-y-0 end-0 flex w-12 items-center justify-center rounded-e-xl text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
           >
             {revealed ? <EyeOffIcon /> : <EyeIcon />}
           </button>
@@ -74,12 +71,12 @@ export const Input = ({
       </div>
 
       {hasError && (
-        <p id={errorId} className="text-sm text-red-600 dark:text-red-400">
+        <p id={errorId} className="text-sm text-down">
           {error}
         </p>
       )}
       {showHint && (
-        <p id={hintId} className="text-sm text-neutral-500 dark:text-neutral-400">
+        <p id={hintId} className="text-sm text-ink-muted">
           {hint}
         </p>
       )}

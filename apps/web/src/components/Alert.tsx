@@ -7,12 +7,11 @@ export interface AlertProps {
   readonly children: ReactNode;
 }
 
+// Tinted background/border on the same locked token as the text - see docs/design.md.
 const tones: Record<Tone, string> = {
-  error:
-    'border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200',
-  success:
-    'border-green-200 bg-green-50 text-green-800 dark:border-green-900 dark:bg-green-950 dark:text-green-200',
-  info: 'border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-200',
+  error: 'border-down/30 bg-down/10 text-down',
+  success: 'border-up/30 bg-up/10 text-up',
+  info: 'border-accent/30 bg-accent/10 text-accent',
 };
 
 /** Errors interrupt (`alert`); good news and information are announced politely (`status`). */
