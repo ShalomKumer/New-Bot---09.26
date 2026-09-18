@@ -18,3 +18,7 @@ export {
   RefreshSessionModel,
   type RefreshSession,
 } from '../../modules/auth/refresh-session.model.js';
+export {
+  EmailVerificationTokenModel,
+  type EmailVerificationToken,
+} from '../../modules/auth/email-verification/email-verification-token.model.js';

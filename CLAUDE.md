@@ -49,6 +49,9 @@ mongodb-memory-server. Apple.com-style minimalist UI, Hebrew RTL, light default 
   `requireAuth` reloads the user from the DB (never trust the token's role).
 - Google sign-in: identity is Google's `sub`, never the email. Auto-link to an existing account
   only when its email is already verified on our side (see `docs/google-oauth.md`).
+- Email links (verification, later reset): single-use, 24h, only the SHA-256 stored, redeemed only
+  by the signed-in account they were issued to (see `docs/email-verification.md`). Emails go
+  through `platform/mail/mailer.ts`; the console mailer refuses to run in production.
 
 ## Feature lifecycle (use the repo skills, every time)
 
@@ -73,4 +76,5 @@ compacted.
 
 - `docs/database.md` — Atlas setup, indexes, backups (required before real users).
 - `docs/google-oauth.md` — Google sign-in flow, error codes, console setup.
+- `docs/email-verification.md` — verification flow, rules, error codes, mail setup.
 - Architecture (living): https://claude.ai/code/artifact/403305d0-578a-48bc-a683-35fb92cfc434

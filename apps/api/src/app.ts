@@ -3,6 +3,7 @@ import express, { type Express } from 'express';
 import { pinoHttp } from 'pino-http';
 import { googleOAuthConfig, type Env } from './platform/env.js';
 import type { Logger } from './platform/logger.js';
+import { createConsoleMailer, type Mailer } from './platform/mail/mailer.js';
 import { createErrorHandler, notFoundHandler } from './platform/http/error-handler.js';
 import {
   createCorsMiddleware,
@@ -23,6 +24,8 @@ export interface AppDependencies {
   readonly isDatabaseConnected: () => boolean;
   /** Tests inject a fake; production builds the real client from the env. */
   readonly googleClient?: GoogleOAuthClient;
+  /** Tests inject a recording mailer; otherwise one is built from the env. */
+  readonly mailer?: Mailer;
 }
 
 const resolveGoogleClient = (
@@ -33,6 +36,13 @@ const resolveGoogleClient = (
   const config = googleOAuthConfig(env);
   return config === null ? undefined : createGoogleOAuthClient({ config });
 };
+
+/**
+ * Until a real provider is wired in, emails go to the log - which the console
+ * mailer itself refuses to do in production, so a production boot fails loudly.
+ */
+const resolveMailer = (env: Env, logger: Logger, injected: Mailer | undefined): Mailer =>
+  injected ?? createConsoleMailer({ env, logger });
 
 /**
  * Builds the HTTP application. Everything it needs is injected, so tests can
@@ -46,6 +56,7 @@ export const createApp = ({
   logger,
   isDatabaseConnected,
   googleClient,
+  mailer,
 }: AppDependencies): Express => {
   const app = express();
 
@@ -66,7 +77,12 @@ export const createApp = ({
   app.use('/health', createHealthRouter({ isDatabaseConnected }));
   app.use(
     '/api/auth',
-    createAuthRouter({ env, logger, googleClient: resolveGoogleClient(env, googleClient) }),
+    createAuthRouter({
+      env,
+      logger,
+      mailer: resolveMailer(env, logger, mailer),
+      googleClient: resolveGoogleClient(env, googleClient),
+    }),
   );
 
   app.use(notFoundHandler);
