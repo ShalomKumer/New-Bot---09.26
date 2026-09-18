@@ -6,14 +6,16 @@ subscriber's own exchange sub-account. Real money. Correctness and security over
 ## Stack
 
 pnpm monorepo, Node 22. `apps/api` (Express 5 + TS, Mongoose 8) · `apps/web` (React 19 + Vite +
-Tailwind, planned) · `packages/shared` (Zod schemas + domain types). Tests: Vitest + Supertest +
-mongodb-memory-server. Apple.com-style minimalist UI, Hebrew RTL, light default + dark.
+Tailwind 4 + React Router 8) · `packages/shared` (Zod schemas + domain types). Tests: Vitest +
+Supertest + mongodb-memory-server (api), Vitest + Testing Library + jsdom (web). Apple.com-style
+minimalist UI, Hebrew RTL, light default + dark.
 
 ## Commands
 
 - `pnpm verify` — format:check + lint + typecheck + tests. What CI runs. Must be green before commit.
 - `pnpm --filter @app/shared build` — required before api typecheck/tests after touching `shared`.
-- `pnpm --filter @app/api test:run` — API tests only (faster loop).
+- `pnpm --filter @app/api test:run` / `pnpm --filter @app/web test:run` — one app's tests (faster loop).
+- `pnpm dev` — API on :3000 and web on :5173; the web dev server proxies `/api` to the API.
 - `pnpm db:ping` / `pnpm db:indexes` — verify the DB connection / create the money-safety indexes.
 
 ## Git flow (non-negotiable)
@@ -36,6 +38,10 @@ mongodb-memory-server. Apple.com-style minimalist UI, Hebrew RTL, light default 
 - Dependency injection: `createX({ env, logger })`. No module-level singletons reading `process.env`.
 - Tests next to code, covering edge cases (empty, tampered, wrong case, boundaries, replay).
   Use `apps/api/src/test/helpers.ts` (`createTestEnv`, `useMemoryMongo`).
+- Web: `apps/web/src/pages/<feature>/` (page, validation, tests), shared UI in `components/`,
+  state in `contexts/`, all `fetch` calls in `api/authClient.ts` (typed errors, Hebrew messages in
+  `api/messages.ts`; server text is never shown). Test through the DOM with
+  `src/test/render.tsx` + `fakeAuthClient.ts`. See `docs/web.md`.
 
 ## Security non-negotiables
 
@@ -77,4 +83,5 @@ compacted.
 - `docs/database.md` — Atlas setup, indexes, backups (required before real users).
 - `docs/google-oauth.md` — Google sign-in flow, error codes, console setup.
 - `docs/email-verification.md` — verification flow, rules, error codes, mail setup.
+- `docs/web.md` — web app: dev proxy, routes and guards, API client, forms, test helpers.
 - Architecture (living): https://claude.ai/code/artifact/403305d0-578a-48bc-a683-35fb92cfc434
