@@ -1,0 +1,172 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router';
+import { describe, expect, it } from 'vitest';
+import { ApiError, NetworkError } from '../../api/authClient.js';
+import { createFakeAuthClient, sampleUser } from '../../test/fakeAuthClient.js';
+import { renderApp } from '../../test/render.js';
+import { LoginPage } from './LoginPage.js';
+
+const renderPage = ({ client = createFakeAuthClient(), route = '/login' } = {}) => {
+  renderApp(
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/" element={<p>home page</p>} />
+      <Route path="/verify-email" element={<p>verify page</p>} />
+    </Routes>,
+    { route, client },
+  );
+  return client;
+};
+
+const fields = () => ({
+  email: screen.getByLabelText('אימייל'),
+  password: screen.getByLabelText('סיסמה'),
+  submit: screen.getByRole('button', { name: 'התחברות' }),
+});
+
+const fillValidForm = async () => {
+  const f = fields();
+  await userEvent.type(f.email, ' dana@example.com ');
+  await userEvent.type(f.password, 'x');
+  return f;
+};
+
+describe('LoginPage', () => {
+  it('shows the form, the Google option and the way to registration', () => {
+    renderPage();
+
+    expect(screen.getByRole('heading', { level: 1, name: 'התחברות' })).toBeInTheDocument();
+    expect(fields().password).toHaveAttribute('autocomplete', 'current-password');
+    expect(screen.getByRole('link', { name: 'המשך עם Google' })).toHaveAttribute(
+      'href',
+      'https://api.test/api/auth/google',
+    );
+    expect(screen.getByRole('link', { name: 'להרשמה' })).toHaveAttribute('href', '/register');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('refuses an empty submit without calling the API', async () => {
+    const client = renderPage();
+
+    await userEvent.click(fields().submit);
+
+    expect(fields().email).toHaveAccessibleDescription('נא להזין כתובת אימייל');
+    expect(fields().password).toHaveAccessibleDescription('נא להזין סיסמה');
+    expect(client.login).not.toHaveBeenCalled();
+  });
+
+  it('does not judge the password policy of an existing account', async () => {
+    const client = renderPage();
+    client.login.mockResolvedValue(sampleUser({ emailVerified: true }));
+    const f = await fillValidForm();
+
+    await userEvent.click(f.submit);
+
+    await waitFor(() => expect(screen.getByText('home page')).toBeInTheDocument());
+    expect(client.login).toHaveBeenCalledWith({ email: 'dana@example.com', password: 'x' });
+  });
+
+  it('sends an unverified account to the verification page', async () => {
+    const client = renderPage();
+    client.login.mockResolvedValue(sampleUser({ emailVerified: false }));
+    const f = await fillValidForm();
+
+    await userEvent.click(f.submit);
+
+    await waitFor(() => expect(screen.getByText('verify page')).toBeInTheDocument());
+  });
+
+  it('gives one message for a wrong password or unknown email', async () => {
+    const client = renderPage();
+    client.login.mockRejectedValue(new ApiError(401, 'INVALID_CREDENTIALS', 'x'));
+    const f = await fillValidForm();
+
+    await userEvent.click(f.submit);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('האימייל או הסיסמה שגויים');
+    expect(f.submit).not.toHaveAttribute('aria-busy');
+    expect(f.password).toBeEnabled();
+  });
+
+  it('explains a locked or suspended account', async () => {
+    const client = renderPage();
+    client.login.mockRejectedValueOnce(new ApiError(429, 'ACCOUNT_LOCKED', 'x'));
+    const f = await fillValidForm();
+
+    await userEvent.click(f.submit);
+    expect(await screen.findByRole('alert')).toHaveTextContent('יותר מדי ניסיונות כושלים');
+
+    client.login.mockRejectedValueOnce(new ApiError(403, 'ACCOUNT_SUSPENDED', 'x'));
+    await userEvent.click(f.submit);
+    expect(await screen.findByRole('alert')).toHaveTextContent('החשבון מושעה');
+  });
+
+  it('puts a server-side validation failure on the field it names', async () => {
+    const client = renderPage();
+    client.login.mockRejectedValue(
+      new ApiError(400, 'VALIDATION_ERROR', 'Invalid request', [
+        { path: 'email', message: 'Invalid email' },
+      ]),
+    );
+    const f = await fillValidForm();
+
+    await userEvent.click(f.submit);
+
+    await waitFor(() => expect(f.email).toHaveAccessibleDescription('כתובת האימייל אינה תקינה'));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('explains an unreachable server', async () => {
+    const client = renderPage();
+    client.login.mockRejectedValue(new NetworkError());
+    const f = await fillValidForm();
+
+    await userEvent.click(f.submit);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('אין חיבור לשרת');
+  });
+
+  it('locks the form while the request is in flight', async () => {
+    const client = renderPage();
+    client.login.mockReturnValue(new Promise(() => undefined));
+    const f = await fillValidForm();
+
+    await userEvent.click(f.submit);
+
+    expect(f.submit).toHaveAttribute('aria-busy', 'true');
+    expect(f.email).toBeDisabled();
+  });
+
+  describe('coming back from Google', () => {
+    it('explains a known failure code', () => {
+      renderPage({ route: '/login?error=link_required' });
+
+      expect(screen.getByRole('alert')).toHaveTextContent('כבר קיים חשבון עם האימייל הזה');
+    });
+
+    it('explains a cancelled sign-in', () => {
+      renderPage({ route: '/login?error=cancelled' });
+
+      expect(screen.getByRole('alert')).toHaveTextContent('ההתחברות עם Google בוטלה');
+    });
+
+    it('never echoes an unknown code', () => {
+      renderPage({ route: '/login?error=%3Cscript%3Ealert(1)%3C%2Fscript%3E' });
+
+      const alert = screen.getByRole('alert');
+      expect(alert).toHaveTextContent('ההתחברות עם Google נכשלה');
+      expect(alert).not.toHaveTextContent('script');
+    });
+
+    it('clears the Google message once the form is submitted', async () => {
+      const client = renderPage({ route: '/login?error=cancelled' });
+      client.login.mockReturnValue(new Promise(() => undefined));
+      const f = await fillValidForm();
+
+      await userEvent.click(f.submit);
+
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+  });
+});

@@ -3,6 +3,7 @@ import type { AuthClient } from './api/authClient.js';
 import { Layout } from './components/Layout.js';
 import { AuthProvider } from './contexts/AuthContext.js';
 import { ThemeProvider } from './contexts/ThemeContext.js';
+import { LoginPage } from './pages/auth/LoginPage.js';
 import { RegisterPage } from './pages/auth/RegisterPage.js';
 
 export interface AppProps {
@@ -21,6 +22,7 @@ export const App = ({ client }: AppProps) => (
       <Routes>
         <Route path="/" element={<Placeholder />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/login" element={<LoginPage />} />
       </Routes>
     </AuthProvider>
   </ThemeProvider>
