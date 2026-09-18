@@ -1,0 +1,36 @@
+import { vi } from 'vitest';
+import type { AuthClient, User } from '../api/authClient.js';
+import { ApiError } from '../api/authClient.js';
+
+export const sampleUser = (overrides: Partial<User> = {}): User => ({
+  id: 'user-1',
+  email: 'dana@example.com',
+  displayName: 'דנה',
+  role: 'user',
+  status: 'active',
+  emailVerified: false,
+  twoFactorEnabled: false,
+  createdAt: '2026-09-18T10:00:00.000Z',
+  ...overrides,
+});
+
+export const unauthorized = (): ApiError => new ApiError(401, 'UNAUTHORIZED', 'Not signed in');
+
+export interface FakeAuthClient extends AuthClient {
+  readonly register: ReturnType<typeof vi.fn<AuthClient['register']>>;
+  readonly login: ReturnType<typeof vi.fn<AuthClient['login']>>;
+  readonly logout: ReturnType<typeof vi.fn<AuthClient['logout']>>;
+  readonly me: ReturnType<typeof vi.fn<AuthClient['me']>>;
+  readonly verifyEmail: ReturnType<typeof vi.fn<AuthClient['verifyEmail']>>;
+  readonly resendVerification: ReturnType<typeof vi.fn<AuthClient['resendVerification']>>;
+}
+
+/** Starts signed out; every method is a spy tests can re-program. */
+export const createFakeAuthClient = (): FakeAuthClient => ({
+  register: vi.fn<AuthClient['register']>(),
+  login: vi.fn<AuthClient['login']>(),
+  logout: vi.fn<AuthClient['logout']>().mockResolvedValue(undefined),
+  me: vi.fn<AuthClient['me']>().mockRejectedValue(unauthorized()),
+  verifyEmail: vi.fn<AuthClient['verifyEmail']>(),
+  resendVerification: vi.fn<AuthClient['resendVerification']>().mockResolvedValue(undefined),
+});

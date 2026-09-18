@@ -1,0 +1,152 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { ApiError, NetworkError } from '../api/authClient.js';
+import { createFakeAuthClient, sampleUser, unauthorized } from '../test/fakeAuthClient.js';
+import { AuthProvider, useAuth } from './AuthContext.js';
+
+const Probe = () => {
+  const auth = useAuth();
+  const swallow = (action: () => Promise<unknown>) => () => action().catch(() => undefined);
+
+  return (
+    <div>
+      <output data-testid="state">
+        {auth.loading ? 'loading' : auth.user === null ? 'signed-out' : auth.user.email}
+      </output>
+      <output data-testid="verified">{String(auth.user?.emailVerified ?? '')}</output>
+      <button onClick={swallow(() => auth.login({ email: 'dana@example.com', password: 'pw' }))}>
+        login
+      </button>
+      <button
+        onClick={swallow(() =>
+          auth.register({ email: 'dana@example.com', password: 'pw', displayName: 'דנה' }),
+        )}
+      >
+        register
+      </button>
+      <button onClick={swallow(() => auth.logout())}>logout</button>
+      <button onClick={swallow(() => auth.verifyEmail('token'))}>verify</button>
+      <button onClick={swallow(() => auth.resendVerification())}>resend</button>
+    </div>
+  );
+};
+
+const renderProbe = (client = createFakeAuthClient()) => {
+  render(
+    <AuthProvider client={client}>
+      <Probe />
+    </AuthProvider>,
+  );
+  return client;
+};
+
+const state = () => screen.getByTestId('state');
+
+describe('AuthProvider', () => {
+  it('starts loading, then reports the signed-in user from the session check', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser());
+
+    renderProbe(client);
+
+    expect(state()).toHaveTextContent('loading');
+    await waitFor(() => expect(state()).toHaveTextContent('dana@example.com'));
+  });
+
+  it('reports signed out when there is no session', async () => {
+    renderProbe();
+
+    await waitFor(() => expect(state()).toHaveTextContent('signed-out'));
+  });
+
+  it('reports signed out when the API is unreachable', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockRejectedValue(new NetworkError());
+
+    renderProbe(client);
+
+    await waitFor(() => expect(state()).toHaveTextContent('signed-out'));
+  });
+
+  it('login and register adopt the returned user', async () => {
+    const client = createFakeAuthClient();
+    client.login.mockResolvedValue(sampleUser({ email: 'login@example.com' }));
+    client.register.mockResolvedValue(sampleUser({ email: 'new@example.com' }));
+    renderProbe(client);
+    await waitFor(() => expect(state()).toHaveTextContent('signed-out'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'login' }));
+    expect(state()).toHaveTextContent('login@example.com');
+
+    await userEvent.click(screen.getByRole('button', { name: 'register' }));
+    expect(state()).toHaveTextContent('new@example.com');
+  });
+
+  it('a failed login leaves the user signed out', async () => {
+    const client = createFakeAuthClient();
+    client.login.mockRejectedValue(new ApiError(401, 'INVALID_CREDENTIALS', 'x'));
+    renderProbe(client);
+    await waitFor(() => expect(state()).toHaveTextContent('signed-out'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'login' }));
+
+    expect(state()).toHaveTextContent('signed-out');
+  });
+
+  it('logout forgets the user even when the API call fails', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser());
+    client.logout.mockRejectedValue(new NetworkError());
+    renderProbe(client);
+    await waitFor(() => expect(state()).toHaveTextContent('dana@example.com'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'logout' }));
+
+    expect(state()).toHaveTextContent('signed-out');
+    expect(client.logout).toHaveBeenCalledOnce();
+  });
+
+  it('verifyEmail replaces the user with the verified one', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser());
+    client.verifyEmail.mockResolvedValue(sampleUser({ emailVerified: true }));
+    renderProbe(client);
+    await waitFor(() => expect(screen.getByTestId('verified')).toHaveTextContent('false'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'verify' }));
+
+    expect(screen.getByTestId('verified')).toHaveTextContent('true');
+    expect(client.verifyEmail).toHaveBeenCalledWith('token');
+  });
+
+  it('a 401 from a signed-in action means the session is gone', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser());
+    client.resendVerification.mockRejectedValue(unauthorized());
+    renderProbe(client);
+    await waitFor(() => expect(state()).toHaveTextContent('dana@example.com'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'resend' }));
+
+    expect(state()).toHaveTextContent('signed-out');
+  });
+
+  it('other failures of a signed-in action keep the session', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser());
+    client.resendVerification.mockRejectedValue(new ApiError(429, 'VERIFICATION_COOLDOWN', 'x'));
+    renderProbe(client);
+    await waitFor(() => expect(state()).toHaveTextContent('dana@example.com'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'resend' }));
+
+    expect(state()).toHaveTextContent('dana@example.com');
+  });
+
+  it('refuses to be used outside the provider', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    expect(() => render(<Probe />)).toThrow('useAuth must be used within an AuthProvider');
+  });
+});

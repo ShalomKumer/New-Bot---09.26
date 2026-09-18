@@ -1,6 +1,12 @@
 import { Route, Routes } from 'react-router';
+import type { AuthClient } from './api/authClient.js';
 import { Layout } from './components/Layout.js';
+import { AuthProvider } from './contexts/AuthContext.js';
 import { ThemeProvider } from './contexts/ThemeContext.js';
+
+export interface AppProps {
+  readonly client: AuthClient;
+}
 
 const Placeholder = () => (
   <Layout title="מסחר אוטומטי">
@@ -8,10 +14,12 @@ const Placeholder = () => (
   </Layout>
 );
 
-export const App = () => (
+export const App = ({ client }: AppProps) => (
   <ThemeProvider>
-    <Routes>
-      <Route path="/" element={<Placeholder />} />
-    </Routes>
+    <AuthProvider client={client}>
+      <Routes>
+        <Route path="/" element={<Placeholder />} />
+      </Routes>
+    </AuthProvider>
   </ThemeProvider>
 );
