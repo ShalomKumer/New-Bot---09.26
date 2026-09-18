@@ -1,6 +1,7 @@
 import { Router, type Request } from 'express';
 import type { Env } from '../../platform/env.js';
 import type { Logger } from '../../platform/logger.js';
+import type { Mailer } from '../../platform/mail/mailer.js';
 import { requireJsonBody, validateBody } from '../../platform/http/validate.js';
 import {
   loginSchema,
@@ -11,6 +12,8 @@ import {
 import { createAuthService } from './auth.service.js';
 import { createRequireAuth } from './auth.middleware.js';
 import { clearAuthCookies, REFRESH_COOKIE, setAuthCookies } from './cookies.js';
+import { createEmailVerificationRouter } from './email-verification/email-verification.routes.js';
+import { createEmailVerificationService } from './email-verification/email-verification.service.js';
 import type { GoogleOAuthClient } from './google/google-client.js';
 import { createGoogleAuthRouter } from './google/google.routes.js';
 import { authRateLimit as limiter } from './rate-limit.js';
@@ -22,12 +25,19 @@ const refreshCookieOf = (req: Request): string | undefined =>
 export interface AuthRouterDependencies {
   readonly env: Env;
   readonly logger: Logger;
+  readonly mailer: Mailer;
   /** Absent when Google sign-in is not configured: its routes then simply do not exist. */
   readonly googleClient?: GoogleOAuthClient | undefined;
 }
 
-export const createAuthRouter = ({ env, logger, googleClient }: AuthRouterDependencies): Router => {
+export const createAuthRouter = ({
+  env,
+  logger,
+  mailer,
+  googleClient,
+}: AuthRouterDependencies): Router => {
   const service = createAuthService({ env, logger });
+  const verification = createEmailVerificationService({ env, logger, mailer });
   const requireAuth = createRequireAuth(env);
   const router = Router();
 
@@ -38,13 +48,28 @@ export const createAuthRouter = ({ env, logger, googleClient }: AuthRouterDepend
     );
   }
 
+  router.use(
+    '/verify-email',
+    createEmailVerificationRouter({ env, service: verification, requireAuth }),
+  );
+
   router.post(
     '/register',
     limiter(env, 5, 60),
     requireJsonBody,
     validateBody(registerSchema),
     async (req, res) => {
-      const { user, tokens } = await service.register(req.body as RegisterInput, metaOf(req));
+      const meta = metaOf(req);
+      const { user, tokens } = await service.register(req.body as RegisterInput, meta);
+
+      // The account exists and the session is valid whether or not the email
+      // goes out: a mail outage must not block sign-up. The user can ask again.
+      try {
+        await verification.send(user, meta);
+      } catch (error) {
+        logger.error({ err: error, userId: user.id }, 'Failed to send the verification email');
+      }
+
       setAuthCookies(res, env, tokens);
       res.status(201).json({ user });
     },
