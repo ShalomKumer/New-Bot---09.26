@@ -1,0 +1,130 @@
+import { useState } from 'react';
+import type { ChangeEvent, FormEvent } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { describeError } from '../../api/messages.js';
+import { Alert } from '../../components/Alert.js';
+import { Button } from '../../components/Button.js';
+import { GoogleSignInButton, OrDivider } from '../../components/GoogleSignInButton.js';
+import { returnPathOf } from '../../components/guards.js';
+import { Input } from '../../components/Input.js';
+import { Layout } from '../../components/Layout.js';
+import { useAuth } from '../../contexts/AuthContext.js';
+import { invalidFieldsOf } from './fieldErrors.js';
+import { describeGoogleError } from './googleErrors.js';
+import { validateEmail, validateExistingPassword } from './validation.js';
+
+type Field = 'email' | 'password';
+type Values = Record<Field, string>;
+type Errors = Partial<Record<Field, string | undefined>>;
+
+const SERVER_FIELD_MESSAGES: Readonly<Record<Field, string>> = {
+  email: 'כתובת האימייל אינה תקינה',
+  password: 'הסיסמה אינה תקינה',
+};
+
+const validate = (values: Values): Errors => ({
+  email: validateEmail(values.email),
+  password: validateExistingPassword(values.password),
+});
+
+const hasErrors = (errors: Errors): boolean =>
+  Object.values(errors).some((message) => message !== undefined);
+
+export const LoginPage = () => {
+  const { login } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const [values, setValues] = useState<Values>({ email: '', password: '' });
+  const [errors, setErrors] = useState<Errors>({});
+  const [formError, setFormError] = useState<string | undefined>(() =>
+    describeGoogleError(searchParams.get('error')),
+  );
+  const [submitting, setSubmitting] = useState(false);
+
+  const update = (field: Field) => (event: ChangeEvent<HTMLInputElement>) => {
+    const { value } = event.target;
+    setValues((current) => ({ ...current, [field]: value }));
+    setErrors((current) => ({ ...current, [field]: undefined }));
+  };
+
+  const showFailure = (error: unknown) => {
+    const invalid = invalidFieldsOf(error);
+    const next: Errors = {};
+    for (const field of ['email', 'password'] as const) {
+      if (invalid.has(field)) next[field] = SERVER_FIELD_MESSAGES[field];
+    }
+    if (hasErrors(next)) {
+      setErrors(next);
+      return;
+    }
+    setFormError(describeError(error));
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    const nextErrors = validate(values);
+    if (hasErrors(nextErrors)) {
+      setErrors(nextErrors);
+      return;
+    }
+
+    setSubmitting(true);
+    setFormError(undefined);
+    try {
+      const user = await login({ email: values.email.trim(), password: values.password });
+      const fallback = user.emailVerified ? '/' : '/verify-email';
+      navigate(returnPathOf(location.state) ?? fallback, { replace: true });
+    } catch (error) {
+      setSubmitting(false);
+      showFailure(error);
+    }
+  };
+
+  return (
+    <Layout title="התחברות">
+      <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
+        {formError !== undefined && <Alert tone="error">{formError}</Alert>}
+
+        <Input
+          label="אימייל"
+          type="email"
+          name="email"
+          autoComplete="email"
+          inputMode="email"
+          autoCapitalize="none"
+          spellCheck={false}
+          value={values.email}
+          onChange={update('email')}
+          error={errors.email}
+          disabled={submitting}
+        />
+        <Input
+          label="סיסמה"
+          type="password"
+          name="password"
+          autoComplete="current-password"
+          value={values.password}
+          onChange={update('password')}
+          error={errors.password}
+          disabled={submitting}
+        />
+
+        <Button type="submit" loading={submitting} className="mt-1 w-full">
+          התחברות
+        </Button>
+      </form>
+
+      <OrDivider />
+      <GoogleSignInButton />
+
+      <p className="text-center text-sm text-ink-muted">
+        אין לך חשבון?{' '}
+        <Link to="/register" className="font-medium text-accent underline-offset-4 hover:underline">
+          להרשמה
+        </Link>
+      </p>
+    </Layout>
+  );
+};

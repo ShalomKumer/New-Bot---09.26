@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import { ApiError, NetworkError } from './authClient.js';
+import { GENERIC_ERROR_MESSAGE, NETWORK_ERROR_MESSAGE, describeError } from './messages.js';
+
+describe('describeError', () => {
+  it('translates known codes to Hebrew', () => {
+    expect(describeError(new ApiError(401, 'INVALID_CREDENTIALS', 'x'))).toBe(
+      'האימייל או הסיסמה שגויים',
+    );
+    expect(describeError(new ApiError(409, 'EMAIL_TAKEN', 'x'))).toBe(
+      'כבר קיים חשבון עם האימייל הזה',
+    );
+    expect(describeError(new ApiError(429, 'VERIFICATION_COOLDOWN', 'x'))).toMatch(/פחות מדקה/);
+  });
+
+  it('never shows the server message for an unknown code', () => {
+    expect(describeError(new ApiError(500, 'WEIRD_NEW_CODE', 'stack trace here'))).toBe(
+      GENERIC_ERROR_MESSAGE,
+    );
+  });
+
+  it('explains an unreachable server', () => {
+    expect(describeError(new NetworkError())).toBe(NETWORK_ERROR_MESSAGE);
+  });
+
+  it('falls back for anything else', () => {
+    expect(describeError(new Error('boom'))).toBe(GENERIC_ERROR_MESSAGE);
+    expect(describeError('string')).toBe(GENERIC_ERROR_MESSAGE);
+    expect(describeError(undefined)).toBe(GENERIC_ERROR_MESSAGE);
+  });
+});

@@ -1,0 +1,91 @@
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
+import { ApiError } from '../api/authClient.js';
+import type { AuthClient, LoginInput, RegisterInput, User } from '../api/authClient.js';
+
+export interface AuthContextValue {
+  readonly user: User | null;
+  /** True until the first session check has answered; routes must not redirect before that. */
+  readonly loading: boolean;
+  readonly googleSignInUrl: string;
+  readonly register: (input: RegisterInput) => Promise<User>;
+  readonly login: (input: LoginInput) => Promise<User>;
+  readonly logout: () => Promise<void>;
+  readonly verifyEmail: (token: string) => Promise<User>;
+  readonly resendVerification: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+
+export interface AuthProviderProps {
+  readonly client: AuthClient;
+  readonly children: ReactNode;
+}
+
+export const AuthProvider = ({ client, children }: AuthProviderProps) => {
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    client
+      .me()
+      .then((current) => {
+        if (!cancelled) setUser(current);
+      })
+      .catch(() => {
+        // Signed out, or the API is unreachable: either way there is no session to show.
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [client]);
+
+  const value = useMemo<AuthContextValue>(() => {
+    // The API says the session is gone; keep showing a signed-in user and every
+    // next click would fail the same way.
+    const forgetUserOn401 = async <T,>(action: Promise<T>): Promise<T> => {
+      try {
+        return await action;
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) setUser(null);
+        throw error;
+      }
+    };
+
+    const adopt = (signedIn: User): User => {
+      setUser(signedIn);
+      return signedIn;
+    };
+
+    return {
+      user,
+      loading,
+      googleSignInUrl: client.googleSignInUrl,
+      register: (input) => client.register(input).then(adopt),
+      login: (input) => client.login(input).then(adopt),
+      logout: async () => {
+        try {
+          await client.logout();
+        } finally {
+          setUser(null);
+        }
+      },
+      verifyEmail: (token) => forgetUserOn401(client.verifyEmail(token)).then(adopt),
+      resendVerification: () => forgetUserOn401(client.resendVerification()),
+    };
+  }, [client, user, loading]);
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+};
+
+export const useAuth = (): AuthContextValue => {
+  const context = useContext(AuthContext);
+  if (context === undefined) throw new Error('useAuth must be used within an AuthProvider');
+  return context;
+};

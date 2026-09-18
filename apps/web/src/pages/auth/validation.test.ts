@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest';
+import {
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  validateDisplayName,
+  validateEmail,
+  validateExistingPassword,
+  validateNewPassword,
+  validatePasswordConfirmation,
+} from './validation.js';
+
+describe('validateEmail', () => {
+  it('accepts a normal address, with surrounding whitespace', () => {
+    expect(validateEmail('dana@example.com')).toBeUndefined();
+    expect(validateEmail('  dana@example.com  ')).toBeUndefined();
+  });
+
+  it('rejects empty, malformed and oversized addresses', () => {
+    expect(validateEmail('')).toBe('נא להזין כתובת אימייל');
+    expect(validateEmail('   ')).toBe('נא להזין כתובת אימייל');
+    expect(validateEmail('dana')).toBe('כתובת האימייל אינה תקינה');
+    expect(validateEmail('dana@')).toBe('כתובת האימייל אינה תקינה');
+    expect(validateEmail('dana@example')).toBe('כתובת האימייל אינה תקינה');
+    expect(validateEmail('da na@example.com')).toBe('כתובת האימייל אינה תקינה');
+    expect(validateEmail(`${'a'.repeat(250)}@x.io`)).toBe('כתובת האימייל אינה תקינה');
+  });
+});
+
+describe('validateDisplayName', () => {
+  it('needs 2 to 80 characters after trimming', () => {
+    expect(validateDisplayName('דן')).toBeUndefined();
+    expect(validateDisplayName('  דן  ')).toBeUndefined();
+    expect(validateDisplayName('a'.repeat(80))).toBeUndefined();
+    expect(validateDisplayName('')).toBe('נא להזין שם');
+    expect(validateDisplayName('   ')).toBe('נא להזין שם');
+    expect(validateDisplayName('ד')).toMatch(/2 עד 80/);
+    expect(validateDisplayName('a'.repeat(81))).toMatch(/2 עד 80/);
+  });
+});
+
+describe('validateNewPassword', () => {
+  const email = 'dana.levi@example.com';
+
+  it('accepts a password at the boundaries', () => {
+    expect(validateNewPassword('x'.repeat(PASSWORD_MIN_LENGTH), email)).toBeUndefined();
+    expect(validateNewPassword('x'.repeat(PASSWORD_MAX_LENGTH), email)).toBeUndefined();
+  });
+
+  it('rejects empty and out-of-range lengths', () => {
+    expect(validateNewPassword('', email)).toBe('נא לבחור סיסמה');
+    expect(validateNewPassword('x'.repeat(PASSWORD_MIN_LENGTH - 1), email)).toMatch(/לפחות 10/);
+    expect(validateNewPassword('x'.repeat(PASSWORD_MAX_LENGTH + 1), email)).toMatch(/עד 128/);
+  });
+
+  it('rejects whitespace-only, but keeps surrounding spaces as part of the password', () => {
+    expect(validateNewPassword(' '.repeat(12), email)).toBe('הסיסמה לא יכולה להיות רווחים בלבד');
+    expect(validateNewPassword('  secret pass  ', email)).toBeUndefined();
+  });
+
+  it('rejects a password containing the email or its local part, in any case', () => {
+    expect(validateNewPassword('Dana.Levi@Example.com!', email)).toBe(
+      'הסיסמה לא יכולה להכיל את כתובת האימייל',
+    );
+    expect(validateNewPassword('xxDANA.LEVIxx', email)).toBe(
+      'הסיסמה לא יכולה להכיל את כתובת האימייל',
+    );
+    expect(validateNewPassword('xxDANA.LEVIxx', `  ${email}  `)).toBe(
+      'הסיסמה לא יכולה להכיל את כתובת האימייל',
+    );
+  });
+
+  it('ignores a local part shorter than 4 characters and an empty email', () => {
+    expect(validateNewPassword('abc-is-inside-here', 'abc@example.com')).toBeUndefined();
+    expect(validateNewPassword('anything goes here', '')).toBeUndefined();
+  });
+});
+
+describe('validatePasswordConfirmation', () => {
+  it('must match exactly', () => {
+    expect(validatePasswordConfirmation('secret pass 1', 'secret pass 1')).toBeUndefined();
+    expect(validatePasswordConfirmation('secret pass 1', '')).toBe('נא להזין את הסיסמה שוב');
+    expect(validatePasswordConfirmation('secret pass 1', 'secret pass 2')).toBe(
+      'הסיסמאות אינן תואמות',
+    );
+    expect(validatePasswordConfirmation('secret pass 1', 'Secret pass 1')).toBe(
+      'הסיסמאות אינן תואמות',
+    );
+  });
+});
+
+describe('validateExistingPassword', () => {
+  it('only requires something to be typed', () => {
+    expect(validateExistingPassword('')).toBe('נא להזין סיסמה');
+    expect(validateExistingPassword('x')).toBeUndefined();
+  });
+});
