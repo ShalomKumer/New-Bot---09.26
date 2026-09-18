@@ -98,6 +98,8 @@ interface RequestOptions {
 }
 
 export interface AuthClient {
+  /** Full-page navigation target that starts the Google sign-in handshake. */
+  readonly googleSignInUrl: string;
   register(input: RegisterInput): Promise<User>;
   login(input: LoginInput): Promise<User>;
   logout(): Promise<void>;
@@ -161,6 +163,8 @@ export const createAuthClient = ({
   const userOf = (payload: { user: User }): User => payload.user;
 
   const client: AuthClient = {
+    googleSignInUrl: `${baseUrl}/api/auth/google`,
+
     register: (input) =>
       request<{ user: User }>('/api/auth/register', {
         method: 'POST',

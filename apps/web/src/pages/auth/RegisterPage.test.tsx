@@ -1,0 +1,173 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router';
+import { describe, expect, it } from 'vitest';
+import { ApiError, NetworkError } from '../../api/authClient.js';
+import { createFakeAuthClient, sampleUser } from '../../test/fakeAuthClient.js';
+import { renderApp } from '../../test/render.js';
+import { RegisterPage } from './RegisterPage.js';
+
+const renderPage = (client = createFakeAuthClient()) => {
+  renderApp(
+    <Routes>
+      <Route path="/register" element={<RegisterPage />} />
+      <Route path="/verify-email" element={<p>verify page</p>} />
+      <Route path="/login" element={<p>login page</p>} />
+    </Routes>,
+    { route: '/register', client },
+  );
+  return client;
+};
+
+const fields = () => ({
+  name: screen.getByLabelText('שם'),
+  email: screen.getByLabelText('אימייל'),
+  password: screen.getByLabelText('סיסמה'),
+  confirmation: screen.getByLabelText('אימות סיסמה'),
+  submit: screen.getByRole('button', { name: 'הרשמה' }),
+});
+
+const fillValidForm = async () => {
+  const f = fields();
+  await userEvent.type(f.name, '  דנה לוי  ');
+  await userEvent.type(f.email, '  Dana@Example.com  ');
+  await userEvent.type(f.password, ' correct horse ');
+  await userEvent.type(f.confirmation, ' correct horse ');
+  return f;
+};
+
+describe('RegisterPage', () => {
+  it('shows the form, the Google option and the way to the login page', () => {
+    renderPage();
+
+    expect(screen.getByRole('heading', { level: 1, name: 'הרשמה' })).toBeInTheDocument();
+    expect(fields().password).toHaveAccessibleDescription('לפחות 10 תווים');
+    expect(screen.getByRole('link', { name: 'המשך עם Google' })).toHaveAttribute(
+      'href',
+      'https://api.test/api/auth/google',
+    );
+    expect(screen.getByRole('link', { name: 'להתחברות' })).toHaveAttribute('href', '/login');
+  });
+
+  it('refuses an empty submit without calling the API', async () => {
+    const client = renderPage();
+
+    await userEvent.click(fields().submit);
+
+    const f = fields();
+    expect(f.name).toHaveAccessibleDescription('נא להזין שם');
+    expect(f.email).toHaveAccessibleDescription('נא להזין כתובת אימייל');
+    expect(f.password).toHaveAccessibleDescription('נא לבחור סיסמה');
+    expect(f.confirmation).toHaveAccessibleDescription('נא להזין את הסיסמה שוב');
+    expect(client.register).not.toHaveBeenCalled();
+  });
+
+  it('catches a mismatched confirmation and a password containing the email', async () => {
+    const client = renderPage();
+    const f = fields();
+    await userEvent.type(f.name, 'דנה');
+    await userEvent.type(f.email, 'dana.levi@example.com');
+    await userEvent.type(f.password, 'dana.levi-rocks');
+    await userEvent.type(f.confirmation, 'dana.levi-rock');
+
+    await userEvent.click(f.submit);
+
+    expect(f.password).toHaveAccessibleDescription('הסיסמה לא יכולה להכיל את כתובת האימייל');
+    expect(f.confirmation).toHaveAccessibleDescription('הסיסמאות אינן תואמות');
+    expect(client.register).not.toHaveBeenCalled();
+  });
+
+  it('clears a field error as soon as the field is edited', async () => {
+    renderPage();
+    await userEvent.click(fields().submit);
+    expect(fields().email).toHaveAttribute('aria-invalid', 'true');
+
+    await userEvent.type(fields().email, 'd');
+
+    expect(fields().email).not.toHaveAttribute('aria-invalid');
+    expect(fields().name).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('registers with trimmed name and email, the password untouched, then moves on', async () => {
+    const client = renderPage();
+    client.register.mockResolvedValue(sampleUser());
+    const f = await fillValidForm();
+
+    await userEvent.click(f.submit);
+
+    await waitFor(() => expect(screen.getByText('verify page')).toBeInTheDocument());
+    expect(client.register).toHaveBeenCalledWith({
+      displayName: 'דנה לוי',
+      email: 'Dana@Example.com',
+      password: ' correct horse ',
+    });
+  });
+
+  it('locks the form while the request is in flight', async () => {
+    const client = renderPage();
+    client.register.mockReturnValue(new Promise(() => undefined));
+    const f = await fillValidForm();
+
+    await userEvent.click(f.submit);
+
+    expect(f.submit).toHaveAttribute('aria-busy', 'true');
+    expect(f.email).toBeDisabled();
+    expect(f.password).toBeDisabled();
+  });
+
+  it('offers the login page when the email is taken', async () => {
+    const client = renderPage();
+    client.register.mockRejectedValue(new ApiError(409, 'EMAIL_TAKEN', 'exists'));
+    const f = await fillValidForm();
+
+    await userEvent.click(f.submit);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('כבר קיים חשבון עם האימייל הזה');
+    expect(screen.getAllByRole('link', { name: 'להתחברות' })[0]).toHaveAttribute('href', '/login');
+    expect(f.submit).not.toHaveAttribute('aria-busy');
+    expect(f.email).toBeEnabled();
+  });
+
+  it('puts a server-side validation failure on the field it names', async () => {
+    const client = renderPage();
+    client.register.mockRejectedValue(
+      new ApiError(400, 'VALIDATION_ERROR', 'Invalid request', [
+        { path: 'password', message: 'must not contain your email address' },
+      ]),
+    );
+    const f = await fillValidForm();
+
+    await userEvent.click(f.submit);
+
+    await waitFor(() =>
+      expect(f.password).toHaveAccessibleDescription('הסיסמה אינה עומדת בדרישות'),
+    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByText('must not contain your email address')).not.toBeInTheDocument();
+  });
+
+  it('falls back to a general message when the server names an unknown field', async () => {
+    const client = renderPage();
+    client.register.mockRejectedValue(
+      new ApiError(400, 'VALIDATION_ERROR', 'Invalid request', [
+        { path: 'captcha', message: 'required' },
+      ]),
+    );
+    const f = await fillValidForm();
+
+    await userEvent.click(f.submit);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('חלק מהפרטים אינם תקינים');
+  });
+
+  it('explains an unreachable server', async () => {
+    const client = renderPage();
+    client.register.mockRejectedValue(new NetworkError());
+    const f = await fillValidForm();
+
+    await userEvent.click(f.submit);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('אין חיבור לשרת');
+  });
+});

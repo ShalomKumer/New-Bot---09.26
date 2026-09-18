@@ -7,6 +7,7 @@ export interface AuthContextValue {
   readonly user: User | null;
   /** True until the first session check has answered; routes must not redirect before that. */
   readonly loading: boolean;
+  readonly googleSignInUrl: string;
   readonly register: (input: RegisterInput) => Promise<User>;
   readonly login: (input: LoginInput) => Promise<User>;
   readonly logout: () => Promise<void>;
@@ -65,6 +66,7 @@ export const AuthProvider = ({ client, children }: AuthProviderProps) => {
     return {
       user,
       loading,
+      googleSignInUrl: client.googleSignInUrl,
       register: (input) => client.register(input).then(adopt),
       login: (input) => client.login(input).then(adopt),
       logout: async () => {

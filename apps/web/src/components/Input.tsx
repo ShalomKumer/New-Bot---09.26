@@ -26,6 +26,7 @@ export const Input = ({
   const [revealed, setRevealed] = useState(false);
 
   const isPassword = type === 'password';
+  const direction = dir ?? (LTR_TYPES.has(type) ? 'ltr' : undefined);
   const hasError = error !== undefined && error !== '';
   const showHint = !hasError && hint !== undefined;
   const describedIds = [hasError ? errorId : undefined, showHint ? hintId : undefined, describedBy]
@@ -38,11 +39,12 @@ export const Input = ({
         {label}
       </label>
 
-      <div className="relative">
+      {/* The reveal button sits at the field's own inline end, so it never covers the text. */}
+      <div className="relative" dir={direction}>
         <input
           id={id}
           type={isPassword && revealed ? 'text' : type}
-          dir={dir ?? (LTR_TYPES.has(type) ? 'ltr' : undefined)}
+          dir={direction}
           aria-invalid={hasError || undefined}
           aria-describedby={describedIds === '' ? undefined : describedIds}
           className={

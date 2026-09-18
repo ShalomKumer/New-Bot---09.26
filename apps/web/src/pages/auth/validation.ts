@@ -1,0 +1,68 @@
+/**
+ * Client-side checks mirror the API's rules so most mistakes are caught before
+ * a round trip. They are a convenience, never the authority: the API validates
+ * again and its answer wins.
+ */
+
+export const PASSWORD_MIN_LENGTH = 10;
+export const PASSWORD_MAX_LENGTH = 128;
+const DISPLAY_NAME_MIN_LENGTH = 2;
+const DISPLAY_NAME_MAX_LENGTH = 80;
+const EMAIL_MAX_LENGTH = 254;
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export const validateEmail = (email: string): string | undefined => {
+  const trimmed = email.trim();
+  if (trimmed === '') return 'נא להזין כתובת אימייל';
+  if (trimmed.length > EMAIL_MAX_LENGTH || !EMAIL_PATTERN.test(trimmed)) {
+    return 'כתובת האימייל אינה תקינה';
+  }
+  return undefined;
+};
+
+export const validateDisplayName = (name: string): string | undefined => {
+  const length = name.trim().length;
+  if (length === 0) return 'נא להזין שם';
+  if (length < DISPLAY_NAME_MIN_LENGTH || length > DISPLAY_NAME_MAX_LENGTH) {
+    return `השם חייב להכיל ${DISPLAY_NAME_MIN_LENGTH} עד ${DISPLAY_NAME_MAX_LENGTH} תווים`;
+  }
+  return undefined;
+};
+
+const containsEmail = (password: string, email: string): boolean => {
+  const normalizedEmail = email.trim().toLowerCase();
+  if (normalizedEmail === '') return false;
+  const localPart = normalizedEmail.split('@')[0] ?? '';
+  const lowered = password.toLowerCase();
+  return (
+    lowered.includes(normalizedEmail) || (localPart.length >= 4 && lowered.includes(localPart))
+  );
+};
+
+/** Passwords are never trimmed: a leading space is part of the password. */
+export const validateNewPassword = (password: string, email: string): string | undefined => {
+  if (password === '') return 'נא לבחור סיסמה';
+  if (password.length < PASSWORD_MIN_LENGTH) {
+    return `הסיסמה חייבת להכיל לפחות ${PASSWORD_MIN_LENGTH} תווים`;
+  }
+  if (password.length > PASSWORD_MAX_LENGTH) {
+    return `הסיסמה יכולה להכיל עד ${PASSWORD_MAX_LENGTH} תווים`;
+  }
+  if (password.trim() === '') return 'הסיסמה לא יכולה להיות רווחים בלבד';
+  if (containsEmail(password, email)) return 'הסיסמה לא יכולה להכיל את כתובת האימייל';
+  return undefined;
+};
+
+export const validatePasswordConfirmation = (
+  password: string,
+  confirmation: string,
+): string | undefined => {
+  if (confirmation === '') return 'נא להזין את הסיסמה שוב';
+  if (confirmation !== password) return 'הסיסמאות אינן תואמות';
+  return undefined;
+};
+
+/** A login only checks that something was typed; the policy applies to new passwords. */
+export const validateExistingPassword = (password: string): string | undefined =>
+  password === '' ? 'נא להזין סיסמה' : undefined;

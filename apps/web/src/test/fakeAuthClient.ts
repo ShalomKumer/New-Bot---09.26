@@ -27,6 +27,7 @@ export interface FakeAuthClient extends AuthClient {
 
 /** Starts signed out; every method is a spy tests can re-program. */
 export const createFakeAuthClient = (): FakeAuthClient => ({
+  googleSignInUrl: 'https://api.test/api/auth/google',
   register: vi.fn<AuthClient['register']>(),
   login: vi.fn<AuthClient['login']>(),
   logout: vi.fn<AuthClient['logout']>().mockResolvedValue(undefined),
