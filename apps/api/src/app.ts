@@ -12,10 +12,13 @@ import {
 } from './platform/security/middleware.js';
 import { createHealthRouter } from './modules/health/health.routes.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
+import { createRequireAuth } from './modules/auth/auth.middleware.js';
 import {
   createGoogleOAuthClient,
   type GoogleOAuthClient,
 } from './modules/auth/google/google-client.js';
+import { createAdminBotsRouter, createBotsCatalogRouter } from './modules/bots/bot.routes.js';
+import { createBotService } from './modules/bots/bot.service.js';
 
 export interface AppDependencies {
   readonly env: Env;
@@ -74,6 +77,8 @@ export const createApp = ({
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
 
+  const requireAuth = createRequireAuth(env);
+
   app.use('/health', createHealthRouter({ isDatabaseConnected }));
   app.use(
     '/api/auth',
@@ -84,6 +89,10 @@ export const createApp = ({
       googleClient: resolveGoogleClient(env, googleClient),
     }),
   );
+
+  const botService = createBotService({ env, logger });
+  app.use('/api/admin/bots', createAdminBotsRouter({ service: botService, requireAuth }));
+  app.use('/api/bots', createBotsCatalogRouter({ service: botService, requireAuth }));
 
   app.use(notFoundHandler);
   app.use(createErrorHandler(logger));

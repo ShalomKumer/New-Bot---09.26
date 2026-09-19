@@ -1,0 +1,416 @@
+import request from 'supertest';
+import { describe, expect, it } from 'vitest';
+import { createApp } from '../../app.js';
+import { createTestEnv, createTestLogger, useMemoryMongo } from '../../test/helpers.js';
+import { AuditLogModel } from '../audit/audit-log.model.js';
+import { UserModel } from '../users/user.model.js';
+import { BotModel } from './bot.model.js';
+
+useMemoryMongo();
+
+const env = createTestEnv();
+const app = createApp({ env, logger: createTestLogger(env), isDatabaseConnected: () => true });
+
+const PASSWORD = 'correct horse battery staple';
+
+/** The `Cookie` header a browser would send back after this response. */
+const cookieHeader = (res: request.Response): string => {
+  const raw = res.headers['set-cookie'];
+  const list: string[] = Array.isArray(raw) ? raw : typeof raw === 'string' ? [raw] : [];
+  return list.map((c) => c.split(';')[0]!).join('; ');
+};
+
+const registerUser = async (email: string, displayName = 'Shalom') => {
+  const res = await request(app)
+    .post('/api/auth/register')
+    .send({ email, password: PASSWORD, displayName });
+  expect(res.status).toBe(201);
+  return { cookie: cookieHeader(res), userId: res.body.user.id as string };
+};
+
+/** A signed-in admin: registers a normal account, then promotes it in the DB
+ * directly - exactly what the `admin:grant` script does, since nothing in the
+ * product itself can create an admin. `requireAuth` reloads the user on every
+ * request, so the existing session cookie picks up the new role immediately. */
+const registerAdmin = async (email = 'admin@example.com') => {
+  const { cookie, userId } = await registerUser(email, 'Admin');
+  await UserModel.updateOne({ _id: userId }, { $set: { role: 'admin' } });
+  return { cookie, userId };
+};
+
+const validBot = (overrides: Record<string, unknown> = {}) => ({
+  key: 'btc-1d-strategy-1',
+  name: 'BTC 1D · Strategy 1',
+  symbol: 'BTCUSDT',
+  timeframe: '1D',
+  ...overrides,
+});
+
+const createBot = (cookie: string, overrides: Record<string, unknown> = {}) =>
+  request(app).post('/api/admin/bots').set('Cookie', cookie).send(validBot(overrides));
+
+const activate = (cookie: string, id: string) =>
+  request(app)
+    .patch(`/api/admin/bots/${id}/status`)
+    .set('Cookie', cookie)
+    .send({ status: 'active' });
+
+describe('POST /api/admin/bots', () => {
+  it('requires a signed-in user', async () => {
+    const res = await request(app).post('/api/admin/bots').send(validBot());
+    expect(res.status).toBe(401);
+  });
+
+  it('refuses a signed-in user who is not an admin', async () => {
+    const { cookie } = await registerUser('shalom@example.com');
+    const res = await createBot(cookie);
+    expect(res.status).toBe(403);
+  });
+
+  it('creates a draft bot and returns the webhook secret exactly once', async () => {
+    const { cookie, userId } = await registerAdmin();
+
+    const res = await createBot(cookie);
+
+    expect(res.status).toBe(201);
+    expect(res.body.bot).toMatchObject({
+      key: 'btc-1d-strategy-1',
+      name: 'BTC 1D · Strategy 1',
+      symbol: 'BTCUSDT',
+      timeframe: '1D',
+      status: 'draft',
+      supportedExchanges: ['binance'],
+    });
+    expect(typeof res.body.webhookSecret).toBe('string');
+    expect(res.body.webhookSecret.length).toBeGreaterThan(20);
+    expect(res.body.bot.webhookSecretEncrypted).toBeUndefined();
+    expect(res.body.bot.createdBy).toBeDefined();
+
+    const stored = await BotModel.findById(res.body.bot.id).select('+webhookSecretEncrypted');
+    expect(stored?.webhookSecretEncrypted?.ciphertext).toBeDefined();
+    expect(JSON.stringify(stored?.webhookSecretEncrypted)).not.toContain(res.body.webhookSecret);
+
+    expect(
+      await AuditLogModel.countDocuments({ action: 'bot.create', actorUserId: userId }),
+    ).toBe(1);
+  });
+
+  it('rejects a duplicate key', async () => {
+    const { cookie } = await registerAdmin();
+    expect((await createBot(cookie)).status).toBe(201);
+
+    const res = await createBot(cookie, { name: 'A different name' });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('BOT_KEY_TAKEN');
+    expect(await BotModel.countDocuments({ key: 'btc-1d-strategy-1' })).toBe(1);
+  });
+
+  it('rejects malformed input', async () => {
+    const { cookie } = await registerAdmin();
+
+    const bodies = [
+      {},
+      validBot({ key: 'BTC-1D' }), // uppercase not allowed
+      validBot({ key: 'ab' }), // too short
+      validBot({ symbol: 'BTC-USDT' }),
+      validBot({ symbol: 'BT' }),
+      validBot({ timeframe: 'daily' }),
+      validBot({ timeframe: '0m' }),
+      validBot({ name: 'x' }),
+      validBot({ supportedExchanges: [] }),
+      validBot({ supportedExchanges: ['dogecoin-exchange'] }),
+      validBot({ status: 'active' }), // not settable on create
+      validBot({ webhookSecret: 'hunter2' }), // not settable on create
+      validBot({ createdBy: '507f1f77bcf86cd799439011' }),
+    ];
+    for (const body of bodies) {
+      const res = await request(app).post('/api/admin/bots').set('Cookie', cookie).send(body);
+      expect(res.status, JSON.stringify(body)).toBe(400);
+      expect(res.body.error.code, JSON.stringify(body)).toBe('VALIDATION_ERROR');
+    }
+    expect(await BotModel.countDocuments()).toBe(0);
+  });
+
+  it('rejects a non-JSON body', async () => {
+    const { cookie } = await registerAdmin();
+    const res = await request(app)
+      .post('/api/admin/bots')
+      .set('Cookie', cookie)
+      .set('Content-Type', 'text/plain')
+      .send('key=x');
+    expect(res.status).toBe(415);
+  });
+});
+
+describe('GET /api/admin/bots and /:id', () => {
+  it('requires an admin', async () => {
+    const { cookie: userCookie } = await registerUser('shalom@example.com');
+    expect((await request(app).get('/api/admin/bots').set('Cookie', userCookie)).status).toBe(
+      403,
+    );
+    expect((await request(app).get('/api/admin/bots')).status).toBe(401);
+  });
+
+  it('lists bots of every status, newest first', async () => {
+    const { cookie } = await registerAdmin();
+    const first = (await createBot(cookie, { key: 'bot-one' })).body.bot;
+    const second = (await createBot(cookie, { key: 'bot-two' })).body.bot;
+
+    const res = await request(app).get('/api/admin/bots').set('Cookie', cookie);
+
+    expect(res.status).toBe(200);
+    expect(res.body.bots.map((b: { id: string }) => b.id)).toEqual([second.id, first.id]);
+    expect(res.body.bots[0].webhookSecretEncrypted).toBeUndefined();
+  });
+
+  it('gets one bot by id, and 404s for an unknown or malformed id', async () => {
+    const { cookie } = await registerAdmin();
+    const bot = (await createBot(cookie)).body.bot;
+
+    const found = await request(app).get(`/api/admin/bots/${bot.id}`).set('Cookie', cookie);
+    expect(found.status).toBe(200);
+    expect(found.body.bot.id).toBe(bot.id);
+
+    expect(
+      (await request(app).get('/api/admin/bots/507f1f77bcf86cd799439011').set('Cookie', cookie))
+        .status,
+    ).toBe(404);
+    expect(
+      (await request(app).get('/api/admin/bots/not-an-id').set('Cookie', cookie)).status,
+    ).toBe(404);
+  });
+});
+
+describe('PATCH /api/admin/bots/:id', () => {
+  it('updates editable fields', async () => {
+    const { cookie } = await registerAdmin();
+    const bot = (await createBot(cookie)).body.bot;
+
+    const res = await request(app)
+      .patch(`/api/admin/bots/${bot.id}`)
+      .set('Cookie', cookie)
+      .send({ name: 'New name', shortDescription: 'Short and sweet' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.bot).toMatchObject({ name: 'New name', shortDescription: 'Short and sweet' });
+  });
+
+  it('cannot change the key or status through this route', async () => {
+    const { cookie } = await registerAdmin();
+    const bot = (await createBot(cookie)).body.bot;
+
+    const res = await request(app)
+      .patch(`/api/admin/bots/${bot.id}`)
+      .set('Cookie', cookie)
+      .send({ key: 'a-new-key', status: 'active' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('rejects an empty patch', async () => {
+    const { cookie } = await registerAdmin();
+    const bot = (await createBot(cookie)).body.bot;
+
+    const res = await request(app).patch(`/api/admin/bots/${bot.id}`).set('Cookie', cookie).send({});
+    expect(res.status).toBe(400);
+  });
+
+  it('refuses to edit a retired bot', async () => {
+    const { cookie } = await registerAdmin();
+    const bot = (await createBot(cookie)).body.bot;
+    await activate(cookie, bot.id);
+    await request(app)
+      .patch(`/api/admin/bots/${bot.id}/status`)
+      .set('Cookie', cookie)
+      .send({ status: 'retired' });
+
+    const res = await request(app)
+      .patch(`/api/admin/bots/${bot.id}`)
+      .set('Cookie', cookie)
+      .send({ name: 'Too late' });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('BOT_RETIRED');
+  });
+});
+
+describe('PATCH /api/admin/bots/:id/status', () => {
+  it('walks the documented lifecycle', async () => {
+    const { cookie } = await registerAdmin();
+    const bot = (await createBot(cookie)).body.bot;
+
+    expect((await activate(cookie, bot.id)).status).toBe(200);
+    expect(
+      (
+        await request(app)
+          .patch(`/api/admin/bots/${bot.id}/status`)
+          .set('Cookie', cookie)
+          .send({ status: 'paused' })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await request(app)
+          .patch(`/api/admin/bots/${bot.id}/status`)
+          .set('Cookie', cookie)
+          .send({ status: 'active' })
+      ).status,
+    ).toBe(200);
+  });
+
+  it('rejects a move the lifecycle does not allow', async () => {
+    const { cookie } = await registerAdmin();
+    const bot = (await createBot(cookie)).body.bot;
+
+    const res = await request(app)
+      .patch(`/api/admin/bots/${bot.id}/status`)
+      .set('Cookie', cookie)
+      .send({ status: 'paused' });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('INVALID_STATUS_TRANSITION');
+  });
+
+  it('never lets a retired bot move again', async () => {
+    const { cookie } = await registerAdmin();
+    const bot = (await createBot(cookie)).body.bot;
+    await activate(cookie, bot.id);
+    await request(app)
+      .patch(`/api/admin/bots/${bot.id}/status`)
+      .set('Cookie', cookie)
+      .send({ status: 'retired' });
+
+    const res = await activate(cookie, bot.id);
+
+    expect(res.status).toBe(409);
+  });
+
+  it('rejects an unknown status value', async () => {
+    const { cookie } = await registerAdmin();
+    const bot = (await createBot(cookie)).body.bot;
+
+    const res = await request(app)
+      .patch(`/api/admin/bots/${bot.id}/status`)
+      .set('Cookie', cookie)
+      .send({ status: 'live' });
+
+    expect(res.status).toBe(400);
+  });
+});
+
+describe('POST /api/admin/bots/:id/rotate-secret', () => {
+  it('issues a new secret, different from the original', async () => {
+    const { cookie } = await registerAdmin();
+    const created = await createBot(cookie);
+
+    const res = await request(app)
+      .post(`/api/admin/bots/${created.body.bot.id}/rotate-secret`)
+      .set('Cookie', cookie)
+      .send({});
+
+    expect(res.status).toBe(200);
+    expect(typeof res.body.webhookSecret).toBe('string');
+    expect(res.body.webhookSecret).not.toBe(created.body.webhookSecret);
+  });
+
+  it('requires a JSON body', async () => {
+    const { cookie } = await registerAdmin();
+    const created = await createBot(cookie);
+
+    const res = await request(app)
+      .post(`/api/admin/bots/${created.body.bot.id}/rotate-secret`)
+      .set('Cookie', cookie);
+
+    expect(res.status).toBe(415);
+  });
+});
+
+describe('DELETE /api/admin/bots/:id', () => {
+  it('deletes a draft bot', async () => {
+    const { cookie } = await registerAdmin();
+    const bot = (await createBot(cookie)).body.bot;
+
+    const res = await request(app).delete(`/api/admin/bots/${bot.id}`).set('Cookie', cookie);
+
+    expect(res.status).toBe(204);
+    expect(await BotModel.findById(bot.id)).toBeNull();
+  });
+
+  it('refuses to delete a bot that was ever activated', async () => {
+    const { cookie } = await registerAdmin();
+    const bot = (await createBot(cookie)).body.bot;
+    await activate(cookie, bot.id);
+
+    const res = await request(app).delete(`/api/admin/bots/${bot.id}`).set('Cookie', cookie);
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('BOT_NOT_DRAFT');
+    expect(await BotModel.findById(bot.id)).not.toBeNull();
+  });
+});
+
+describe('GET /api/bots (catalog)', () => {
+  it('requires a signed-in user', async () => {
+    expect((await request(app).get('/api/bots')).status).toBe(401);
+  });
+
+  it('shows active and paused bots, but never draft or retired, and hides admin-only fields', async () => {
+    const { cookie: adminCookie } = await registerAdmin();
+    const draft = (await createBot(adminCookie, { key: 'draft-bot' })).body.bot;
+    const active = (await createBot(adminCookie, { key: 'active-bot' })).body.bot;
+    await activate(adminCookie, active.id);
+    const retired = (await createBot(adminCookie, { key: 'retired-bot' })).body.bot;
+    await activate(adminCookie, retired.id);
+    await request(app)
+      .patch(`/api/admin/bots/${retired.id}/status`)
+      .set('Cookie', adminCookie)
+      .send({ status: 'retired' });
+    void draft;
+
+    const { cookie: userCookie } = await registerUser('shalom@example.com');
+    const res = await request(app).get('/api/bots').set('Cookie', userCookie);
+
+    expect(res.status).toBe(200);
+    const ids = res.body.bots.map((b: { id: string }) => b.id);
+    expect(ids).toEqual([active.id]);
+    expect(res.body.bots[0].key).toBeUndefined();
+    expect(res.body.bots[0].createdBy).toBeUndefined();
+    expect(res.body.bots[0].webhookSecretEncrypted).toBeUndefined();
+  });
+
+  it('any signed-in user can browse, admin or not', async () => {
+    const { cookie: adminCookie } = await registerAdmin();
+    const active = (await createBot(adminCookie)).body.bot;
+    await activate(adminCookie, active.id);
+
+    const { cookie: userCookie } = await registerUser('shalom@example.com');
+    expect((await request(app).get('/api/bots').set('Cookie', userCookie)).status).toBe(200);
+  });
+});
+
+describe('GET /api/bots/:id (catalog)', () => {
+  it('404s for a draft or retired bot, even to a signed-in user', async () => {
+    const { cookie: adminCookie } = await registerAdmin();
+    const draft = (await createBot(adminCookie)).body.bot;
+    const { cookie: userCookie } = await registerUser('shalom@example.com');
+
+    const res = await request(app).get(`/api/bots/${draft.id}`).set('Cookie', userCookie);
+
+    expect(res.status).toBe(404);
+  });
+
+  it('200s with the catalog shape for an active bot', async () => {
+    const { cookie: adminCookie } = await registerAdmin();
+    const bot = (await createBot(adminCookie)).body.bot;
+    await activate(adminCookie, bot.id);
+    const { cookie: userCookie } = await registerUser('shalom@example.com');
+
+    const res = await request(app).get(`/api/bots/${bot.id}`).set('Cookie', userCookie);
+
+    expect(res.status).toBe(200);
+    expect(res.body.bot).toMatchObject({ id: bot.id, status: 'active' });
+    expect(res.body.bot.key).toBeUndefined();
+  });
+});

@@ -61,15 +61,21 @@ const botSchema = new Schema(
 
     createdBy: { type: Types.ObjectId, ref: 'User', required: true },
 
+    /**
+     * `totalConnections` is deliberately not tracked here: a stored counter
+     * that nothing keeps in sync would drift the moment a connection is
+     * deleted anywhere but through this exact code path. Count live from
+     * `ConnectionModel` instead if that number is ever needed.
+     */
     stats: {
       totalSignals: { type: Number, required: true, default: 0, min: 0 },
-      totalConnections: { type: Number, required: true, default: 0, min: 0 },
       lastSignalAt: { type: Date },
     },
   },
   {
     timestamps: true,
     toJSON: {
+      virtuals: true,
       transform: (_doc, ret: Record<string, unknown>) => {
         delete ret['webhookSecretEncrypted'];
         delete ret['__v'];

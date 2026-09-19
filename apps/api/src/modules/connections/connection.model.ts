@@ -24,7 +24,16 @@ const connectionSchema = new Schema(
 
     lastTradeAt: { type: Date },
   },
-  { timestamps: true },
+  {
+    timestamps: true,
+    toJSON: {
+      virtuals: true,
+      transform: (_doc, ret: Record<string, unknown>) => {
+        delete ret['__v'];
+        return ret;
+      },
+    },
+  },
 );
 
 // One connection per user per bot: subscribing twice makes no sense and would

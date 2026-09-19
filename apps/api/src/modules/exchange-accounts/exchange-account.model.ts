@@ -56,6 +56,7 @@ const exchangeAccountSchema = new Schema(
   {
     timestamps: true,
     toJSON: {
+      virtuals: true,
       transform: (_doc, ret: Record<string, unknown>) => {
         delete ret['apiKeyEncrypted'];
         delete ret['apiSecretEncrypted'];
