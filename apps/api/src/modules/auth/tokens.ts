@@ -1,6 +1,7 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { jwtVerify, SignJWT } from 'jose';
 import { userRoleSchema, type UserRole } from '@app/shared';
+import { randomUrlSafeToken } from '../../platform/crypto/random-token.js';
 
 export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 export const REFRESH_TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60;
@@ -69,7 +70,7 @@ export const createAccessTokenSigner = (secret: string): AccessTokenSigner => {
  * Only their SHA-256 hash is stored, so a database leak does not hand out
  * usable sessions.
  */
-export const generateRefreshToken = (): string => randomBytes(32).toString('base64url');
+export const generateRefreshToken = (): string => randomUrlSafeToken(32);
 
 export const hashRefreshToken = (token: string): string =>
   createHash('sha256').update(token, 'utf8').digest('hex');

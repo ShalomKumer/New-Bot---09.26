@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../app.js';
-import type { ExchangeAdapter } from '../../exchanges/adapter.js';
+import { ExchangeAdapterError, type ExchangeAdapter } from '../../exchanges/adapter.js';
 import { createTestEnv, createTestLogger, useMemoryMongo } from '../../test/helpers.js';
 import { AuditLogModel } from '../audit/audit-log.model.js';
 import { BotModel } from '../bots/bot.model.js';
@@ -15,15 +15,17 @@ const env = createTestEnv();
 /**
  * A fake Binance adapter, keyed entirely off the `apiKey` value so every test
  * can pick its own outcome without shared mutable state:
- * - "withdraw-key"  -> canTrade + canWithdraw (must be refused)
- * - "no-trade-key"  -> neither permission (must be refused)
- * - "throws-key"    -> the exchange itself rejects the key (adapter throws)
- * - anything else   -> a normal trade-only key
+ * - "withdraw-key"     -> canTrade + canWithdraw (must be refused)
+ * - "no-trade-key"     -> neither permission (must be refused)
+ * - "throws-key"       -> the exchange itself rejects the key (adapter throws)
+ * - "unreachable-key"  -> the exchange could not be reached (typed, retryable)
+ * - anything else      -> a normal trade-only key
  */
 const fakeBinanceAdapter: ExchangeAdapter = {
   id: 'binance',
   verifyApiKey: async ({ apiKey }) => {
     if (apiKey === 'throws-key') throw new Error('exchange says: nope (raw internal detail)');
+    if (apiKey === 'unreachable-key') throw new ExchangeAdapterError('unreachable');
     if (apiKey === 'withdraw-key') return { canTrade: true, canWithdraw: true };
     if (apiKey === 'no-trade-key') return { canTrade: false, canWithdraw: false };
     return { canTrade: true, canWithdraw: false };
@@ -52,8 +54,8 @@ const cookieHeader = (res: request.Response): string => {
   return list.map((c) => c.split(';')[0]!).join('; ');
 };
 
-const registerUser = async (email: string, displayName = 'Shalom') => {
-  const res = await request(app)
+const registerUser = async (email: string, displayName = 'Shalom', targetApp: typeof app = app) => {
+  const res = await request(targetApp)
     .post('/api/auth/register')
     .send({ email, password: PASSWORD, displayName });
   expect(res.status).toBe(201);
@@ -146,17 +148,21 @@ describe('POST /api/exchange-accounts', () => {
   });
 
   it('answers 503 when no adapter is registered for the exchange yet', async () => {
-    const { cookie: registerCookie } = await (async () => {
-      const res = await request(appWithNoAdapters)
-        .post('/api/auth/register')
-        .send({ email: 'shalom2@example.com', password: PASSWORD, displayName: 'Shalom' });
-      return { cookie: cookieHeader(res) };
-    })();
+    const { cookie } = await registerUser('shalom2@example.com', 'Shalom', appWithNoAdapters);
 
     const res = await request(appWithNoAdapters)
       .post('/api/exchange-accounts')
-      .set('Cookie', registerCookie)
+      .set('Cookie', cookie)
       .send(validAccount());
+
+    expect(res.status).toBe(503);
+    expect(await ExchangeAccountModel.countDocuments()).toBe(0);
+  });
+
+  it('answers a retryable 503, not a 422, when the exchange is merely unreachable', async () => {
+    const { cookie } = await registerUser('shalom@example.com');
+
+    const res = await createAccount(cookie, { apiKey: 'unreachable-key' });
 
     expect(res.status).toBe(503);
     expect(await ExchangeAccountModel.countDocuments()).toBe(0);

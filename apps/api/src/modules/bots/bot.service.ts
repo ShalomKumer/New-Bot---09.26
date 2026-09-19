@@ -1,20 +1,23 @@
-import { randomBytes } from 'node:crypto';
 import { Types, type HydratedDocument } from 'mongoose';
 import { canTransitionBotStatus, type BotStatus, type ExchangeId } from '@app/shared';
 import type { Env } from '../../platform/env.js';
 import type { Logger } from '../../platform/logger.js';
 import { ConflictError, NotFoundError } from '../../platform/http/errors.js';
 import { encryptSecret, loadEncryptionKey } from '../../platform/crypto/secret-box.js';
+import { randomUrlSafeToken } from '../../platform/crypto/random-token.js';
+import { isDuplicateKeyError } from '../../platform/db/mongo-errors.js';
+import { findOneOrThrow } from '../../platform/db/find-or-throw.js';
 import { createAuditService } from '../audit/audit.service.js';
 import { BotModel, type Bot } from './bot.model.js';
 import type { ChangeBotStatusInput, CreateBotInput, UpdateBotInput } from './bot.schemas.js';
 import type { RequestMeta } from '../auth/auth.service.js';
 
 const WEBHOOK_SECRET_BYTES = 32;
+const NOT_FOUND_MESSAGE = 'Bot not found';
 
 const webhookSecretContext = (botId: string): string => `bot:${botId}:webhookSecret`;
 
-const generateWebhookSecret = (): string => randomBytes(WEBHOOK_SECRET_BYTES).toString('base64url');
+const generateWebhookSecret = (): string => randomUrlSafeToken(WEBHOOK_SECRET_BYTES);
 
 /** The catalog is the only view a regular (signed-in, non-admin) user gets. */
 export interface CatalogBot {
@@ -74,12 +77,18 @@ export interface BotService {
   remove(id: string, adminId: string, meta: RequestMeta): Promise<void>;
 }
 
-const findByIdOrThrow = async (id: string): Promise<HydratedDocument<Bot>> => {
-  if (!Types.ObjectId.isValid(id)) throw new NotFoundError('Bot not found');
-  const bot = await BotModel.findById(id);
-  if (bot === null) throw new NotFoundError('Bot not found');
-  return bot;
-};
+/** Builds the `$set` object from only the fields the admin actually sent. */
+const definedFieldsOf = (input: UpdateBotInput): Partial<Bot> => ({
+  ...(input.name !== undefined ? { name: input.name } : {}),
+  ...(input.shortDescription !== undefined ? { shortDescription: input.shortDescription } : {}),
+  ...(input.description !== undefined ? { description: input.description } : {}),
+  ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl } : {}),
+  ...(input.symbol !== undefined ? { symbol: input.symbol } : {}),
+  ...(input.timeframe !== undefined ? { timeframe: input.timeframe } : {}),
+  ...(input.supportedExchanges !== undefined
+    ? { supportedExchanges: input.supportedExchanges }
+    : {}),
+});
 
 export const createBotService = ({ env, logger }: { env: Env; logger: Logger }): BotService => {
   const encryptionKey = loadEncryptionKey(env.ENCRYPTION_KEY);
@@ -100,23 +109,26 @@ export const createBotService = ({ env, logger }: { env: Env; logger: Logger }):
         webhookSecretContext(_id.toString()),
       );
 
-      const bot = await BotModel.create({
-        _id,
-        key: input.key,
-        name: input.name,
-        symbol: input.symbol,
-        timeframe: input.timeframe,
-        webhookSecretEncrypted,
-        createdBy: new Types.ObjectId(adminId),
-        ...(input.shortDescription !== undefined
-          ? { shortDescription: input.shortDescription }
-          : {}),
-        ...(input.description !== undefined ? { description: input.description } : {}),
-        ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl } : {}),
-        ...(input.supportedExchanges !== undefined
-          ? { supportedExchanges: input.supportedExchanges }
-          : {}),
-      });
+      let bot: HydratedDocument<Bot>;
+      try {
+        bot = await BotModel.create({
+          _id,
+          key: input.key,
+          name: input.name,
+          symbol: input.symbol,
+          timeframe: input.timeframe,
+          webhookSecretEncrypted,
+          createdBy: new Types.ObjectId(adminId),
+          ...definedFieldsOf(input),
+        });
+      } catch (error) {
+        // Two admins racing to create the same key: the exists() check above
+        // caught the common case, this catches the rare one it can't.
+        if (isDuplicateKeyError(error)) {
+          throw new ConflictError('A bot with this key already exists', 'BOT_KEY_TAKEN');
+        }
+        throw error;
+      }
 
       audit.record({
         action: 'bot.create',
@@ -140,32 +152,30 @@ export const createBotService = ({ env, logger }: { env: Env; logger: Logger }):
       return bots.map(toCatalogBot);
     },
 
-    getAdmin: (id) => findByIdOrThrow(id),
+    getAdmin: (id) => findOneOrThrow(BotModel, id, {}, NOT_FOUND_MESSAGE),
 
     async getCatalog(id) {
-      const bot = await findByIdOrThrow(id);
+      const bot = await findOneOrThrow(BotModel, id, {}, NOT_FOUND_MESSAGE);
       if (!CATALOG_STATUSES.includes(bot.status as BotStatus)) {
-        throw new NotFoundError('Bot not found');
+        throw new NotFoundError(NOT_FOUND_MESSAGE);
       }
       return toCatalogBot(bot);
     },
 
     async update(id, input, adminId, meta) {
-      const bot = await findByIdOrThrow(id);
-      if (bot.status === 'retired') {
-        throw new ConflictError('A retired bot can no longer be edited', 'BOT_RETIRED');
-      }
+      if (!Types.ObjectId.isValid(id)) throw new NotFoundError(NOT_FOUND_MESSAGE);
 
-      if (input.name !== undefined) bot.name = input.name;
-      if (input.shortDescription !== undefined) bot.shortDescription = input.shortDescription;
-      if (input.description !== undefined) bot.description = input.description;
-      if (input.imageUrl !== undefined) bot.imageUrl = input.imageUrl;
-      if (input.symbol !== undefined) bot.symbol = input.symbol;
-      if (input.timeframe !== undefined) bot.timeframe = input.timeframe;
-      if (input.supportedExchanges !== undefined) {
-        bot.supportedExchanges = input.supportedExchanges;
+      const bot = await BotModel.findOneAndUpdate(
+        { _id: id, status: { $ne: 'retired' } },
+        { $set: definedFieldsOf(input) },
+        { returnDocument: 'after' },
+      );
+      if (bot === null) {
+        const stillExists = await BotModel.exists({ _id: id });
+        throw stillExists !== null
+          ? new ConflictError('A retired bot can no longer be edited', 'BOT_RETIRED')
+          : new NotFoundError(NOT_FOUND_MESSAGE);
       }
-      await bot.save();
 
       audit.record({
         action: 'bot.update',
@@ -180,8 +190,8 @@ export const createBotService = ({ env, logger }: { env: Env; logger: Logger }):
     },
 
     async changeStatus(id, input, adminId, meta) {
-      const bot = await findByIdOrThrow(id);
-      const from = bot.status as BotStatus;
+      const current = await findOneOrThrow(BotModel, id, {}, NOT_FOUND_MESSAGE);
+      const from = current.status as BotStatus;
       if (!canTransitionBotStatus(from, input.status)) {
         throw new ConflictError(
           `A bot cannot move from "${from}" to "${input.status}"`,
@@ -189,8 +199,21 @@ export const createBotService = ({ env, logger }: { env: Env; logger: Logger }):
         );
       }
 
-      bot.status = input.status;
-      await bot.save();
+      // Condition the write on the status we just validated against, so a
+      // concurrent change can never be silently overwritten - either this
+      // update lands on the state we checked, or it lands on nothing and we
+      // say so plainly instead of corrupting whatever the other request set.
+      const bot = await BotModel.findOneAndUpdate(
+        { _id: id, status: from },
+        { $set: { status: input.status } },
+        { returnDocument: 'after' },
+      );
+      if (bot === null) {
+        throw new ConflictError(
+          "This bot's status just changed - check it and try again",
+          'STATUS_CHANGED_CONCURRENTLY',
+        );
+      }
 
       audit.record({
         action: 'bot.status_change',
@@ -206,15 +229,23 @@ export const createBotService = ({ env, logger }: { env: Env; logger: Logger }):
     },
 
     async rotateSecret(id, adminId, meta) {
-      const bot = await findByIdOrThrow(id);
+      if (!Types.ObjectId.isValid(id)) throw new NotFoundError(NOT_FOUND_MESSAGE);
 
       const webhookSecret = generateWebhookSecret();
-      bot.webhookSecretEncrypted = encryptSecret(
-        encryptionKey,
-        webhookSecret,
-        webhookSecretContext(bot._id.toString()),
+      const bot = await BotModel.findOneAndUpdate(
+        { _id: id },
+        {
+          $set: {
+            webhookSecretEncrypted: encryptSecret(
+              encryptionKey,
+              webhookSecret,
+              webhookSecretContext(id),
+            ),
+          },
+        },
+        { returnDocument: 'after' },
       );
-      await bot.save();
+      if (bot === null) throw new NotFoundError(NOT_FOUND_MESSAGE);
 
       audit.record({
         action: 'bot.rotate_secret',
@@ -229,12 +260,15 @@ export const createBotService = ({ env, logger }: { env: Env; logger: Logger }):
     },
 
     async remove(id, adminId, meta) {
-      const bot = await findByIdOrThrow(id);
-      if (bot.status !== 'draft') {
-        throw new ConflictError('Only a draft bot can be deleted', 'BOT_NOT_DRAFT');
-      }
+      if (!Types.ObjectId.isValid(id)) throw new NotFoundError(NOT_FOUND_MESSAGE);
 
-      await bot.deleteOne();
+      const bot = await BotModel.findOneAndDelete({ _id: id, status: 'draft' });
+      if (bot === null) {
+        const stillExists = await BotModel.exists({ _id: id });
+        throw stillExists !== null
+          ? new ConflictError('Only a draft bot can be deleted', 'BOT_NOT_DRAFT')
+          : new NotFoundError(NOT_FOUND_MESSAGE);
+      }
 
       audit.record({
         action: 'bot.delete',

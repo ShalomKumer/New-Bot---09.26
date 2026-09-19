@@ -13,12 +13,35 @@ export interface ExchangeKeyInfo {
 }
 
 /**
+ * Why `verifyApiKey` failed, so the caller can react differently to each:
+ * - `unreachable` - the exchange couldn't be reached at all. Worth retrying.
+ * - `invalid_credentials` - the exchange understood the request and said no.
+ * - `unknown` - anything else (malformed response, adapter bug).
+ *
+ * An adapter MAY throw a plain `Error` instead when it can't classify the
+ * failure; callers treat that the same as `unknown`.
+ */
+export type ExchangeAdapterFailureReason = 'unreachable' | 'invalid_credentials' | 'unknown';
+
+export class ExchangeAdapterError extends Error {
+  readonly reason: ExchangeAdapterFailureReason;
+
+  constructor(reason: ExchangeAdapterFailureReason, message?: string) {
+    super(message ?? `Exchange adapter failed: ${reason}`);
+    this.name = 'ExchangeAdapterError';
+    this.reason = reason;
+  }
+}
+
+/**
  * One exchange's integration. `verifyApiKey` is the only capability this
  * feature needs; order placement, balances, and symbol rules belong to the
  * feature that builds each exchange's real adapter (see docs/bots-connections.md).
  *
- * Throws on any failure to reach or authenticate with the exchange - this port
- * never talks HTTP status codes, so the caller decides how to report that.
+ * Throws on any failure to reach or authenticate with the exchange - ideally
+ * an `ExchangeAdapterError` with a `reason`, so the caller can decide how to
+ * report that (e.g. "unreachable" deserves a retryable answer, not "your key
+ * is wrong").
  */
 export interface ExchangeAdapter {
   readonly id: ExchangeId;
@@ -38,7 +61,14 @@ export interface ExchangeAdapterRegistry {
 export const createExchangeAdapterRegistry = (
   adapters: readonly ExchangeAdapter[],
 ): ExchangeAdapterRegistry => {
-  const byId = new Map(adapters.map((adapter) => [adapter.id, adapter]));
+  const byId = new Map<ExchangeId, ExchangeAdapter>();
+  for (const adapter of adapters) {
+    if (byId.has(adapter.id)) {
+      throw new Error(`Two adapters were registered for the same exchange: ${adapter.id}`);
+    }
+    byId.set(adapter.id, adapter);
+  }
+
   return {
     resolve: (id) => byId.get(id),
   };

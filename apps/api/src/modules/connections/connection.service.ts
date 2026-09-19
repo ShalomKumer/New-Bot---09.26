@@ -3,12 +3,15 @@ import { canTransitionConnectionStatus, type ConnectionStatus, type ExchangeId }
 import type { Logger } from '../../platform/logger.js';
 import { AppError, ConflictError, NotFoundError } from '../../platform/http/errors.js';
 import { isDuplicateKeyError } from '../../platform/db/mongo-errors.js';
+import { findOneOrThrow } from '../../platform/db/find-or-throw.js';
 import { createAuditService } from '../audit/audit.service.js';
 import { BotModel } from '../bots/bot.model.js';
 import { ExchangeAccountModel } from '../exchange-accounts/exchange-account.model.js';
 import type { RequestMeta } from '../auth/auth.service.js';
 import { ConnectionModel, type Connection } from './connection.model.js';
 import type { ChangeConnectionStatusInput, CreateConnectionInput } from './connection.schemas.js';
+
+const NOT_FOUND_MESSAGE = 'Connection not found';
 
 export class BotNotActiveError extends AppError {
   constructor() {
@@ -45,39 +48,35 @@ export interface ConnectionService {
   remove(id: string, userId: string, meta: RequestMeta): Promise<void>;
 }
 
-const findOwnedOrThrow = async (
-  id: string,
-  userId: string,
-): Promise<HydratedDocument<Connection>> => {
-  if (!Types.ObjectId.isValid(id)) throw new NotFoundError('Connection not found');
-  const connection = await ConnectionModel.findOne({ _id: id, userId });
-  if (connection === null) throw new NotFoundError('Connection not found');
-  return connection;
-};
-
 export const createConnectionService = ({ logger }: { logger: Logger }): ConnectionService => {
   const audit = createAuditService(logger);
 
   return {
     async create(input, userId, meta) {
-      const bot = await BotModel.findById(input.botId);
+      // Independent of each other - both only need the request input - so
+      // fetch concurrently. Errors are still reported bot-first, exactly as
+      // if this had been sequential.
+      const [bot, account] = await Promise.all([
+        BotModel.findById(input.botId),
+        ExchangeAccountModel.findOne({ _id: input.exchangeAccountId, userId }),
+      ]);
+
       if (bot === null) throw new NotFoundError('Bot not found');
       if (bot.status !== 'active') throw new BotNotActiveError();
-
-      const account = await ExchangeAccountModel.findOne({
-        _id: input.exchangeAccountId,
-        userId,
-      });
       if (account === null) throw new NotFoundError('Exchange account not found');
       if (!account.isUsable) throw new ExchangeAccountNotUsableError();
       if (!bot.supportedExchanges.includes(account.exchange as ExchangeId)) {
         throw new ExchangeNotSupportedByBotError();
       }
 
-      if ((await ConnectionModel.exists({ userId, botId: bot._id })) !== null) {
+      const [connectedToBot, accountConnected] = await Promise.all([
+        ConnectionModel.exists({ userId, botId: bot._id }),
+        ConnectionModel.exists({ exchangeAccountId: account._id }),
+      ]);
+      if (connectedToBot !== null) {
         throw new ConflictError('Already connected to this bot', 'ALREADY_CONNECTED_TO_BOT');
       }
-      if ((await ConnectionModel.exists({ exchangeAccountId: account._id })) !== null) {
+      if (accountConnected !== null) {
         throw new ConflictError(
           'This exchange account is already connected to a bot',
           'EXCHANGE_ACCOUNT_ALREADY_CONNECTED',
@@ -112,11 +111,11 @@ export const createConnectionService = ({ logger }: { logger: Logger }): Connect
 
     list: (userId) => ConnectionModel.find({ userId }).sort({ createdAt: -1 }),
 
-    get: (id, userId) => findOwnedOrThrow(id, userId),
+    get: (id, userId) => findOneOrThrow(ConnectionModel, id, { userId }, NOT_FOUND_MESSAGE),
 
     async changeStatus(id, input, userId, meta) {
-      const connection = await findOwnedOrThrow(id, userId);
-      const from = connection.status as ConnectionStatus;
+      const current = await findOneOrThrow(ConnectionModel, id, { userId }, NOT_FOUND_MESSAGE);
+      const from = current.status as ConnectionStatus;
       if (!canTransitionConnectionStatus(from, input.status)) {
         throw new ConflictError(
           `A connection cannot move from "${from}" to "${input.status}"`,
@@ -124,8 +123,19 @@ export const createConnectionService = ({ logger }: { logger: Logger }): Connect
         );
       }
 
-      connection.status = input.status;
-      await connection.save();
+      // Condition the write on the status just validated, so a concurrent
+      // change (e.g. the system disabling it) can't be silently overwritten.
+      const connection = await ConnectionModel.findOneAndUpdate(
+        { _id: id, userId, status: from },
+        { $set: { status: input.status } },
+        { returnDocument: 'after' },
+      );
+      if (connection === null) {
+        throw new ConflictError(
+          "This connection's status just changed - check it and try again",
+          'STATUS_CHANGED_CONCURRENTLY',
+        );
+      }
 
       audit.record({
         action: 'connection.status_change',
@@ -141,8 +151,9 @@ export const createConnectionService = ({ logger }: { logger: Logger }): Connect
     },
 
     async remove(id, userId, meta) {
-      const connection = await findOwnedOrThrow(id, userId);
-      await connection.deleteOne();
+      if (!Types.ObjectId.isValid(id)) throw new NotFoundError(NOT_FOUND_MESSAGE);
+      const connection = await ConnectionModel.findOneAndDelete({ _id: id, userId });
+      if (connection === null) throw new NotFoundError(NOT_FOUND_MESSAGE);
 
       audit.record({
         action: 'connection.delete',

@@ -9,7 +9,8 @@ import {
 } from '../../platform/http/errors.js';
 import { encryptSecret, loadEncryptionKey } from '../../platform/crypto/secret-box.js';
 import { isDuplicateKeyError } from '../../platform/db/mongo-errors.js';
-import type { ExchangeAdapterRegistry } from '../../exchanges/adapter.js';
+import { findOneOrThrow } from '../../platform/db/find-or-throw.js';
+import { ExchangeAdapterError, type ExchangeAdapterRegistry } from '../../exchanges/adapter.js';
 import { createAuditService } from '../audit/audit.service.js';
 import { ConnectionModel } from '../connections/connection.model.js';
 import type { RequestMeta } from '../auth/auth.service.js';
@@ -18,6 +19,8 @@ import type {
   CreateExchangeAccountInput,
   UpdateExchangeAccountInput,
 } from './exchange-account.schemas.js';
+
+const NOT_FOUND_MESSAGE = 'Exchange account not found';
 
 const secretContext = (accountId: string, field: string): string =>
   `exchange-account:${accountId}:${field}`;
@@ -40,6 +43,14 @@ export class WithdrawalPermissionError extends AppError {
   }
 }
 
+/** Turns whatever an adapter threw into the right HTTP-facing error, safely. */
+const toVerificationError = (error: unknown): AppError => {
+  if (error instanceof ExchangeAdapterError && error.reason === 'unreachable') {
+    return new ServiceUnavailableError('The exchange could not be reached. Try again shortly.');
+  }
+  return new ExchangeKeyRejectedError();
+};
+
 export interface ExchangeAccountService {
   create(
     input: CreateExchangeAccountInput,
@@ -56,16 +67,6 @@ export interface ExchangeAccountService {
   ): Promise<HydratedDocument<ExchangeAccount>>;
   remove(id: string, userId: string, meta: RequestMeta): Promise<void>;
 }
-
-const findOwnedOrThrow = async (
-  id: string,
-  userId: string,
-): Promise<HydratedDocument<ExchangeAccount>> => {
-  if (!Types.ObjectId.isValid(id)) throw new NotFoundError('Exchange account not found');
-  const account = await ExchangeAccountModel.findOne({ _id: id, userId });
-  if (account === null) throw new NotFoundError('Exchange account not found');
-  return account;
-};
 
 export const createExchangeAccountService = ({
   env,
@@ -90,8 +91,17 @@ export const createExchangeAccountService = ({
       try {
         keyInfo = await adapter.verifyApiKey({ apiKey: input.apiKey, apiSecret: input.apiSecret });
       } catch (error) {
-        logger.warn({ err: error, exchange: input.exchange }, 'Exchange rejected an API key');
-        throw new ExchangeKeyRejectedError();
+        // Never log the caught error itself: a future adapter's HTTP client
+        // can echo the signed request (including the key/secret) on its
+        // error object. Log only a safe, static classification.
+        logger.warn(
+          {
+            exchange: input.exchange,
+            reason: error instanceof ExchangeAdapterError ? error.reason : 'unknown',
+          },
+          'Exchange rejected an API key',
+        );
+        throw toVerificationError(error);
       }
 
       if (keyInfo.canWithdraw) {
@@ -154,12 +164,16 @@ export const createExchangeAccountService = ({
 
     list: (userId) => ExchangeAccountModel.find({ userId }).sort({ createdAt: -1 }),
 
-    get: (id, userId) => findOwnedOrThrow(id, userId),
+    get: (id, userId) => findOneOrThrow(ExchangeAccountModel, id, { userId }, NOT_FOUND_MESSAGE),
 
     async update(id, input, userId, meta) {
-      const account = await findOwnedOrThrow(id, userId);
-      account.label = input.label;
-      await account.save();
+      if (!Types.ObjectId.isValid(id)) throw new NotFoundError(NOT_FOUND_MESSAGE);
+      const account = await ExchangeAccountModel.findOneAndUpdate(
+        { _id: id, userId },
+        { $set: { label: input.label } },
+        { returnDocument: 'after' },
+      );
+      if (account === null) throw new NotFoundError(NOT_FOUND_MESSAGE);
 
       audit.record({
         action: 'exchange_account.update',
@@ -174,7 +188,7 @@ export const createExchangeAccountService = ({
     },
 
     async remove(id, userId, meta) {
-      const account = await findOwnedOrThrow(id, userId);
+      const account = await findOneOrThrow(ExchangeAccountModel, id, { userId }, NOT_FOUND_MESSAGE);
 
       const connected = await ConnectionModel.exists({ exchangeAccountId: account._id });
       if (connected !== null) {
@@ -184,6 +198,12 @@ export const createExchangeAccountService = ({
         );
       }
 
+      // Narrow race: a connection created between the check above and this
+      // delete would be left pointing at a removed account. Accepted for now
+      // (self-inflicted by the same user's own two requests, never a
+      // cross-user issue) - the signal worker must treat a missing exchange
+      // account as a fatal per-connection error regardless, so this cannot
+      // cause a wrong trade, only a missed one until the user reconnects.
       await account.deleteOne();
 
       audit.record({

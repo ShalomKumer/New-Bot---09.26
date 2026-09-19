@@ -1,5 +1,12 @@
 import { z } from 'zod';
 
+/** A reusable "is this move allowed" check against a `{from: [...allowed to]}` table. */
+export const canTransition = <S extends string>(
+  table: Readonly<Record<S, readonly S[]>>,
+  from: S,
+  to: S,
+): boolean => table[from].includes(to);
+
 /**
  * A bot is the public thing users subscribe to: one strategy on one pair and
  * timeframe. `paused` stops new signals being acted on without deleting the
@@ -24,7 +31,7 @@ export const BOT_STATUS_TRANSITIONS: Readonly<Record<BotStatus, readonly BotStat
 };
 
 export const canTransitionBotStatus = (from: BotStatus, to: BotStatus): boolean =>
-  BOT_STATUS_TRANSITIONS[from].includes(to);
+  canTransition(BOT_STATUS_TRANSITIONS, from, to);
 
 /**
  * The public identifier TradingView puts in its webhook payload to say which
@@ -80,4 +87,4 @@ export const USER_CONNECTION_STATUS_TRANSITIONS: Readonly<
 export const canTransitionConnectionStatus = (
   from: ConnectionStatus,
   to: ConnectionStatus,
-): boolean => USER_CONNECTION_STATUS_TRANSITIONS[from].includes(to);
+): boolean => canTransition(USER_CONNECTION_STATUS_TRANSITIONS, from, to);

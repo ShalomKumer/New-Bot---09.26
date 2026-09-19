@@ -25,4 +25,10 @@ describe('createExchangeAdapterRegistry', () => {
 
     expect(registry.resolve('binance')).toBeUndefined();
   });
+
+  it('refuses to construct with two adapters for the same exchange', () => {
+    expect(() =>
+      createExchangeAdapterRegistry([fakeAdapter('binance'), fakeAdapter('binance')]),
+    ).toThrow(/binance/);
+  });
 });

@@ -106,6 +106,16 @@ describe('POST /api/admin/bots', () => {
     expect(await BotModel.countDocuments({ key: 'btc-1d-strategy-1' })).toBe(1);
   });
 
+  it('lets exactly one of two concurrent creates with the same key succeed', async () => {
+    const { cookie } = await registerAdmin();
+
+    const results = await Promise.all([createBot(cookie), createBot(cookie)]);
+    const statuses = results.map((r) => r.status).sort();
+
+    expect(statuses).toEqual([201, 409]);
+    expect(await BotModel.countDocuments({ key: 'btc-1d-strategy-1' })).toBe(1);
+  });
+
   it('rejects malformed input', async () => {
     const { cookie } = await registerAdmin();
 
@@ -118,6 +128,9 @@ describe('POST /api/admin/bots', () => {
       validBot({ timeframe: 'daily' }),
       validBot({ timeframe: '0m' }),
       validBot({ name: 'x' }),
+      validBot({ imageUrl: 'javascript:alert(document.cookie)' }),
+      validBot({ imageUrl: 'data:text/html,<script>alert(1)</script>' }),
+      validBot({ imageUrl: 'ftp://example.com/pic.png' }),
       validBot({ supportedExchanges: [] }),
       validBot({ supportedExchanges: ['dogecoin-exchange'] }),
       validBot({ status: 'active' }), // not settable on create
@@ -185,13 +198,18 @@ describe('PATCH /api/admin/bots/:id', () => {
     const { cookie } = await registerAdmin();
     const bot = (await createBot(cookie)).body.bot;
 
-    const res = await request(app)
-      .patch(`/api/admin/bots/${bot.id}`)
-      .set('Cookie', cookie)
-      .send({ name: 'New name', shortDescription: 'Short and sweet' });
+    const res = await request(app).patch(`/api/admin/bots/${bot.id}`).set('Cookie', cookie).send({
+      name: 'New name',
+      shortDescription: 'Short and sweet',
+      imageUrl: 'https://example.com/pic.png',
+    });
 
     expect(res.status).toBe(200);
-    expect(res.body.bot).toMatchObject({ name: 'New name', shortDescription: 'Short and sweet' });
+    expect(res.body.bot).toMatchObject({
+      name: 'New name',
+      shortDescription: 'Short and sweet',
+      imageUrl: 'https://example.com/pic.png',
+    });
   });
 
   it('cannot change the key or status through this route', async () => {
@@ -259,6 +277,19 @@ describe('PATCH /api/admin/bots/:id/status', () => {
           .send({ status: 'active' })
       ).status,
     ).toBe(200);
+  });
+
+  it('lets exactly one of two concurrent activations win, never a silent lost update', async () => {
+    const { cookie } = await registerAdmin();
+    const bot = (await createBot(cookie)).body.bot;
+
+    const results = await Promise.all([activate(cookie, bot.id), activate(cookie, bot.id)]);
+    const statuses = results.map((r) => r.status).sort();
+
+    expect(statuses).toEqual([200, 409]);
+    expect(
+      (await request(app).get(`/api/admin/bots/${bot.id}`).set('Cookie', cookie)).body.bot.status,
+    ).toBe('active');
   });
 
   it('rejects a move the lifecycle does not allow', async () => {
