@@ -72,4 +72,10 @@ export class TooManyRequestsError extends AppError {
   }
 }
 
+export class ServiceUnavailableError extends AppError {
+  constructor(message = 'Not available right now') {
+    super(message, 503, 'SERVICE_UNAVAILABLE');
+  }
+}
+
 export const isAppError = (error: unknown): error is AppError => error instanceof AppError;
