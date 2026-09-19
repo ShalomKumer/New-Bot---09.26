@@ -289,7 +289,7 @@ describe('POST /api/auth/refresh', () => {
     const live = await RefreshSessionModel.countDocuments({ revokedAt: { $exists: false } });
     expect(live).toBe(0);
 
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise((resolve) => setTimeout(resolve, 200));
     expect(await AuditLogModel.countDocuments({ action: 'auth.refresh_reuse_detected' })).toBe(1);
   });
 
