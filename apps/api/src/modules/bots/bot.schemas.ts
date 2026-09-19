@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { botKeySchema, botStatusSchema, botSymbolSchema, botTimeframeSchema, exchangeIdSchema } from '@app/shared';
+import {
+  botKeySchema,
+  botStatusSchema,
+  botSymbolSchema,
+  botTimeframeSchema,
+  exchangeIdSchema,
+} from '@app/shared';
 
 const nameSchema = z.string().trim().min(2).max(120);
 const shortDescriptionSchema = z.string().trim().max(200);

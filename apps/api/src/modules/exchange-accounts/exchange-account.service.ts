@@ -1,7 +1,12 @@
 import { Types, type HydratedDocument } from 'mongoose';
 import type { Env } from '../../platform/env.js';
 import type { Logger } from '../../platform/logger.js';
-import { AppError, ConflictError, NotFoundError, ServiceUnavailableError } from '../../platform/http/errors.js';
+import {
+  AppError,
+  ConflictError,
+  NotFoundError,
+  ServiceUnavailableError,
+} from '../../platform/http/errors.js';
 import { encryptSecret, loadEncryptionKey } from '../../platform/crypto/secret-box.js';
 import { isDuplicateKeyError } from '../../platform/db/mongo-errors.js';
 import type { ExchangeAdapterRegistry } from '../../exchanges/adapter.js';
@@ -9,7 +14,10 @@ import { createAuditService } from '../audit/audit.service.js';
 import { ConnectionModel } from '../connections/connection.model.js';
 import type { RequestMeta } from '../auth/auth.service.js';
 import { ExchangeAccountModel, type ExchangeAccount } from './exchange-account.model.js';
-import type { CreateExchangeAccountInput, UpdateExchangeAccountInput } from './exchange-account.schemas.js';
+import type {
+  CreateExchangeAccountInput,
+  UpdateExchangeAccountInput,
+} from './exchange-account.schemas.js';
 
 const secretContext = (accountId: string, field: string): string =>
   `exchange-account:${accountId}:${field}`;

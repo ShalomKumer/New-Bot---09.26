@@ -90,9 +90,9 @@ describe('POST /api/admin/bots', () => {
     expect(stored?.webhookSecretEncrypted?.ciphertext).toBeDefined();
     expect(JSON.stringify(stored?.webhookSecretEncrypted)).not.toContain(res.body.webhookSecret);
 
-    expect(
-      await AuditLogModel.countDocuments({ action: 'bot.create', actorUserId: userId }),
-    ).toBe(1);
+    expect(await AuditLogModel.countDocuments({ action: 'bot.create', actorUserId: userId })).toBe(
+      1,
+    );
   });
 
   it('rejects a duplicate key', async () => {
@@ -146,9 +146,7 @@ describe('POST /api/admin/bots', () => {
 describe('GET /api/admin/bots and /:id', () => {
   it('requires an admin', async () => {
     const { cookie: userCookie } = await registerUser('shalom@example.com');
-    expect((await request(app).get('/api/admin/bots').set('Cookie', userCookie)).status).toBe(
-      403,
-    );
+    expect((await request(app).get('/api/admin/bots').set('Cookie', userCookie)).status).toBe(403);
     expect((await request(app).get('/api/admin/bots')).status).toBe(401);
   });
 
@@ -176,9 +174,9 @@ describe('GET /api/admin/bots and /:id', () => {
       (await request(app).get('/api/admin/bots/507f1f77bcf86cd799439011').set('Cookie', cookie))
         .status,
     ).toBe(404);
-    expect(
-      (await request(app).get('/api/admin/bots/not-an-id').set('Cookie', cookie)).status,
-    ).toBe(404);
+    expect((await request(app).get('/api/admin/bots/not-an-id').set('Cookie', cookie)).status).toBe(
+      404,
+    );
   });
 });
 
@@ -213,7 +211,10 @@ describe('PATCH /api/admin/bots/:id', () => {
     const { cookie } = await registerAdmin();
     const bot = (await createBot(cookie)).body.bot;
 
-    const res = await request(app).patch(`/api/admin/bots/${bot.id}`).set('Cookie', cookie).send({});
+    const res = await request(app)
+      .patch(`/api/admin/bots/${bot.id}`)
+      .set('Cookie', cookie)
+      .send({});
     expect(res.status).toBe(400);
   });
 

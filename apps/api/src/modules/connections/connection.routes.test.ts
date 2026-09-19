@@ -49,10 +49,7 @@ const registerAdmin = async (email = 'admin@example.com') => {
 let botCounter = 0;
 
 /** A published, active bot. `supportedExchanges` defaults to binance only. */
-const createActiveBot = async (
-  adminCookie: string,
-  overrides: Record<string, unknown> = {},
-) => {
+const createActiveBot = async (adminCookie: string, overrides: Record<string, unknown> = {}) => {
   botCounter += 1;
   const created = await request(app)
     .post('/api/admin/bots')
@@ -103,7 +100,7 @@ describe('POST /api/connections', () => {
     expect(res.status).toBe(401);
   });
 
-  it('connects an active bot to the caller\'s own usable exchange account', async () => {
+  it("connects an active bot to the caller's own usable exchange account", async () => {
     const { cookie: admin } = await registerAdmin();
     const { cookie: user, userId } = await registerUser('shalom@example.com');
     const bot = await createActiveBot(admin);
@@ -146,7 +143,7 @@ describe('POST /api/connections', () => {
     expect(res.body.error.code).toBe('BOT_NOT_ACTIVE');
   });
 
-  it("404s for an exchange account that does not exist or belongs to someone else", async () => {
+  it('404s for an exchange account that does not exist or belongs to someone else', async () => {
     const { cookie: admin } = await registerAdmin();
     const { cookie: alice } = await registerUser('alice@example.com', 'Alice');
     const { cookie: bob } = await registerUser('bob@example.com', 'Bob');

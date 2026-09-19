@@ -37,20 +37,15 @@ export const createExchangeAccountsRouter = ({
   const router = Router();
   router.use(requireAuth);
 
-  router.post(
-    '/',
-    requireJsonBody,
-    validateBody(createExchangeAccountSchema),
-    async (req, res) => {
-      const user = currentUser(req);
-      const account = await service.create(
-        req.body as CreateExchangeAccountInput,
-        user.id,
-        metaOf(req),
-      );
-      res.status(201).json({ exchangeAccount: account });
-    },
-  );
+  router.post('/', requireJsonBody, validateBody(createExchangeAccountSchema), async (req, res) => {
+    const user = currentUser(req);
+    const account = await service.create(
+      req.body as CreateExchangeAccountInput,
+      user.id,
+      metaOf(req),
+    );
+    res.status(201).json({ exchangeAccount: account });
+  });
 
   router.get('/', async (req, res) => {
     const user = currentUser(req);

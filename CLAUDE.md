@@ -17,6 +17,7 @@ minimalist UI, Hebrew RTL, light default + dark.
 - `pnpm --filter @app/api test:run` / `pnpm --filter @app/web test:run` — one app's tests (faster loop).
 - `pnpm dev` — API on :3000 and web on :5173; the web dev server proxies `/api` to the API.
 - `pnpm db:ping` / `pnpm db:indexes` — verify the DB connection / create the money-safety indexes.
+- `pnpm admin:grant -- <email>` — the only way an account becomes an admin (nothing in the product does it).
 
 ## Git flow (non-negotiable)
 
@@ -52,7 +53,9 @@ minimalist UI, Hebrew RTL, light default + dark.
 - Exchange keys: AES-256-GCM via `platform/crypto/secret-box`, bound to their owner. Reject any
   key with withdrawal permission. Dev talks to Binance **testnet only**.
 - One exchange sub-account per bot; one order per signal per connection — enforced by unique
-  indexes (run `db:indexes` on deploy).
+  indexes (run `db:indexes` on deploy). A key is verified through an `ExchangeAdapter` (empty
+  registry until an exchange feature registers one — 503 until then) and refused if it can
+  withdraw, before anything is ever stored (see `docs/bots-connections.md`).
 - Auth: httpOnly SameSite=Lax cookies, rotating refresh tokens with reuse detection,
   `requireAuth` reloads the user from the DB (never trust the token's role).
 - Google sign-in: identity is Google's `sub`, never the email. Auto-link to an existing account
@@ -85,6 +88,22 @@ their confirmation** before proceeding. Both directions matter, not just switchi
 - Regular coding, CRUD, forms, bug fixes, tests, running skills, mechanical refactors → **Sonnet**.
 - Trivial edits, phrasing, file organizing, simple factual questions → **Haiku**.
 
+## Plugins (the user installed these on purpose — use them, every time they apply)
+
+Check the session's skill list at the start of every session for their exact skill names.
+
+- `context7` — look up the library's current docs before writing code against any API.
+- `security-guidance` — hook-driven (warnings on edits, diff review, commit reviewer). Never
+  suppress or work around a warning; fix the code.
+- `modern-web-guidance` — load before writing components or CSS in `apps/web`.
+- `engineering` — its architecture-decision skill when a design choice is made (adapter ports,
+  queue layer, ...); its technical-documentation skill for `docs/*.md`.
+- `design` — `design-critique` + `accessibility-review` on every UI feature, against
+  `docs/design.md`.
+- `browser-use` / the Browser pane — walk the golden path and the edge cases in a real browser
+  before reporting UI work as done.
+- `/code-review` + `/security-review` — before every `/ship` (lifecycle step 3).
+
 ## Working style
 
 - Plan → confirm with the user → build in small chunks → tests → review skills → PR. Ask when
@@ -105,4 +124,6 @@ their confirmation** before proceeding. Both directions matter, not just switchi
 - `docs/email-verification.md` — verification flow, rules, error codes, mail setup.
 - `docs/web.md` — web app: dev proxy, routes and guards, API client, forms, test helpers.
 - `docs/design.md` — locked design tokens (colors, shape, type) for `apps/web`.
+- `docs/bots-connections.md` — bots/exchange-accounts/connections routes, rules, error codes.
+- `docs/roadmap.md` — what's committed next; `/new-feature` checks it before branching.
 - Architecture (living): https://claude.ai/code/artifact/403305d0-578a-48bc-a683-35fb92cfc434

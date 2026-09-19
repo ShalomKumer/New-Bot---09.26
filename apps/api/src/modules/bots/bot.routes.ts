@@ -60,7 +60,12 @@ export const createAdminBotsRouter = ({ service, requireAuth }: BotRouterDepende
 
   router.patch('/:id', requireJsonBody, validateBody(updateBotSchema), async (req, res) => {
     const admin = currentUser(req);
-    const bot = await service.update(idParam(req), req.body as UpdateBotInput, admin.id, metaOf(req));
+    const bot = await service.update(
+      idParam(req),
+      req.body as UpdateBotInput,
+      admin.id,
+      metaOf(req),
+    );
     res.json({ bot });
   });
 
@@ -105,7 +110,10 @@ export const createAdminBotsRouter = ({ service, requireAuth }: BotRouterDepende
 };
 
 /** Mounted at `/api/bots`. Read-only catalog for any signed-in user. */
-export const createBotsCatalogRouter = ({ service, requireAuth }: BotRouterDependencies): Router => {
+export const createBotsCatalogRouter = ({
+  service,
+  requireAuth,
+}: BotRouterDependencies): Router => {
   const router = Router();
   router.use(requireAuth);
 

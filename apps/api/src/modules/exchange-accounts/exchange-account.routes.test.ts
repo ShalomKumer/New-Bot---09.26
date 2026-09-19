@@ -100,7 +100,10 @@ describe('POST /api/exchange-accounts', () => {
     expect(JSON.stringify(stored?.apiSecretEncrypted)).not.toContain('a-valid-looking-secret');
 
     expect(
-      await AuditLogModel.countDocuments({ action: 'exchange_account.create', actorUserId: userId }),
+      await AuditLogModel.countDocuments({
+        action: 'exchange_account.create',
+        actorUserId: userId,
+      }),
     ).toBe(1);
   });
 
@@ -189,7 +192,10 @@ describe('POST /api/exchange-accounts', () => {
       validAccount({ permissions: { canWithdraw: false } }),
     ];
     for (const body of bodies) {
-      const res = await request(app).post('/api/exchange-accounts').set('Cookie', cookie).send(body);
+      const res = await request(app)
+        .post('/api/exchange-accounts')
+        .set('Cookie', cookie)
+        .send(body);
       expect(res.status, JSON.stringify(body)).toBe(400);
     }
   });
@@ -206,7 +212,7 @@ describe('POST /api/exchange-accounts', () => {
 });
 
 describe('GET /api/exchange-accounts and /:id', () => {
-  it('only ever lists the caller\'s own accounts', async () => {
+  it("only ever lists the caller's own accounts", async () => {
     const { cookie: alice } = await registerUser('alice@example.com', 'Alice');
     const { cookie: bob } = await registerUser('bob@example.com', 'Bob');
     await createAccount(alice);
@@ -263,7 +269,9 @@ describe('DELETE /api/exchange-accounts/:id', () => {
     const { cookie } = await registerUser('shalom@example.com');
     const account = (await createAccount(cookie)).body.exchangeAccount;
 
-    const res = await request(app).delete(`/api/exchange-accounts/${account.id}`).set('Cookie', cookie);
+    const res = await request(app)
+      .delete(`/api/exchange-accounts/${account.id}`)
+      .set('Cookie', cookie);
 
     expect(res.status).toBe(204);
     expect(await ExchangeAccountModel.findById(account.id)).toBeNull();
@@ -282,7 +290,9 @@ describe('DELETE /api/exchange-accounts/:id', () => {
     });
     await ConnectionModel.create({ userId, botId: bot._id, exchangeAccountId: account.id });
 
-    const res = await request(app).delete(`/api/exchange-accounts/${account.id}`).set('Cookie', cookie);
+    const res = await request(app)
+      .delete(`/api/exchange-accounts/${account.id}`)
+      .set('Cookie', cookie);
 
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe('EXCHANGE_ACCOUNT_CONNECTED');
