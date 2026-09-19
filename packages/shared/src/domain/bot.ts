@@ -12,6 +12,21 @@ export type BotStatus = z.infer<typeof botStatusSchema>;
 export const botAcceptsSignals = (status: BotStatus): boolean => status === 'active';
 
 /**
+ * Allowed admin-driven lifecycle moves. `retired` is terminal - a bot is never
+ * revived, so undoing a mistake means publishing a new one, never reusing the
+ * old key (the key is immutable and TradingView alerts already point at it).
+ */
+export const BOT_STATUS_TRANSITIONS: Readonly<Record<BotStatus, readonly BotStatus[]>> = {
+  draft: ['active', 'retired'],
+  active: ['paused', 'retired'],
+  paused: ['active', 'retired'],
+  retired: [],
+};
+
+export const canTransitionBotStatus = (from: BotStatus, to: BotStatus): boolean =>
+  BOT_STATUS_TRANSITIONS[from].includes(to);
+
+/**
  * The public identifier TradingView puts in its webhook payload to say which
  * bot a signal belongs to. Lowercase, url-safe, stable forever once published.
  */
@@ -21,8 +36,48 @@ export const botKeySchema = z
   .max(64)
   .regex(/^[a-z0-9][a-z0-9-]*[a-z0-9]$/, 'must be lowercase letters, digits and dashes');
 
+/** The pair as the exchange itself names it, e.g. BTCUSDT. */
+export const botSymbolSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .min(3)
+  .max(20)
+  .regex(/^[A-Z0-9]+$/, 'must be letters and digits only, e.g. BTCUSDT');
+
+/**
+ * A number followed by one unit letter, e.g. 1m, 15m, 4h, 1D, 1W, 3M.
+ * `m` (minute) and `M` (month) are deliberately case-sensitive - the only way
+ * to tell them apart, same convention TradingView itself uses.
+ */
+export const botTimeframeSchema = z
+  .string()
+  .trim()
+  .min(2)
+  .max(10)
+  .regex(/^[1-9][0-9]*(m|h|[dD]|[wW]|M)$/, 'must look like 1m, 15m, 4h, 1D or 1W');
+
 /** A connection is live only when the user, the bot, and the link are all on. */
 export const connectionStatusSchema = z.enum(['active', 'paused', 'disabled']);
 export type ConnectionStatus = z.infer<typeof connectionStatusSchema>;
 
 export const connectionIsLive = (status: ConnectionStatus): boolean => status === 'active';
+
+/**
+ * The only moves a USER may make on their own connection. `disabled` is set
+ * only by the system (a bad key, no balance) and is never a chosen target -
+ * reconnecting means fixing the problem and creating a fresh connection, not
+ * flipping a switch back.
+ */
+export const USER_CONNECTION_STATUS_TRANSITIONS: Readonly<
+  Record<ConnectionStatus, readonly ConnectionStatus[]>
+> = {
+  active: ['paused'],
+  paused: ['active'],
+  disabled: [],
+};
+
+export const canTransitionConnectionStatus = (
+  from: ConnectionStatus,
+  to: ConnectionStatus,
+): boolean => USER_CONNECTION_STATUS_TRANSITIONS[from].includes(to);
