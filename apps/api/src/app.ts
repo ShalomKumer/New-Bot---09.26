@@ -22,6 +22,8 @@ import { createBotService } from './modules/bots/bot.service.js';
 import { createExchangeAccountsRouter } from './modules/exchange-accounts/exchange-account.routes.js';
 import { createExchangeAccountService } from './modules/exchange-accounts/exchange-account.service.js';
 import { createExchangeAdapterRegistry, type ExchangeAdapter } from './exchanges/adapter.js';
+import { createConnectionsRouter } from './modules/connections/connection.routes.js';
+import { createConnectionService } from './modules/connections/connection.service.js';
 
 export interface AppDependencies {
   readonly env: Env;
@@ -109,6 +111,9 @@ export const createApp = ({
     '/api/exchange-accounts',
     createExchangeAccountsRouter({ service: exchangeAccountService, requireAuth }),
   );
+
+  const connectionService = createConnectionService({ logger });
+  app.use('/api/connections', createConnectionsRouter({ service: connectionService, requireAuth }));
 
   app.use(notFoundHandler);
   app.use(createErrorHandler(logger));
