@@ -19,6 +19,9 @@ import {
 } from './modules/auth/google/google-client.js';
 import { createAdminBotsRouter, createBotsCatalogRouter } from './modules/bots/bot.routes.js';
 import { createBotService } from './modules/bots/bot.service.js';
+import { createExchangeAccountsRouter } from './modules/exchange-accounts/exchange-account.routes.js';
+import { createExchangeAccountService } from './modules/exchange-accounts/exchange-account.service.js';
+import { createExchangeAdapterRegistry, type ExchangeAdapter } from './exchanges/adapter.js';
 
 export interface AppDependencies {
   readonly env: Env;
@@ -29,6 +32,8 @@ export interface AppDependencies {
   readonly googleClient?: GoogleOAuthClient;
   /** Tests inject a recording mailer; otherwise one is built from the env. */
   readonly mailer?: Mailer;
+  /** Empty until an exchange feature (Binance, ...) registers its own adapter. */
+  readonly exchangeAdapters?: readonly ExchangeAdapter[];
 }
 
 const resolveGoogleClient = (
@@ -60,6 +65,7 @@ export const createApp = ({
   isDatabaseConnected,
   googleClient,
   mailer,
+  exchangeAdapters = [],
 }: AppDependencies): Express => {
   const app = express();
 
@@ -93,6 +99,16 @@ export const createApp = ({
   const botService = createBotService({ env, logger });
   app.use('/api/admin/bots', createAdminBotsRouter({ service: botService, requireAuth }));
   app.use('/api/bots', createBotsCatalogRouter({ service: botService, requireAuth }));
+
+  const exchangeAccountService = createExchangeAccountService({
+    env,
+    logger,
+    adapters: createExchangeAdapterRegistry(exchangeAdapters),
+  });
+  app.use(
+    '/api/exchange-accounts',
+    createExchangeAccountsRouter({ service: exchangeAccountService, requireAuth }),
+  );
 
   app.use(notFoundHandler);
   app.use(createErrorHandler(logger));
