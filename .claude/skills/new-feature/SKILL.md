@@ -34,7 +34,16 @@ git branch -r --no-merged origin/dev
 - Confirm `origin/main` was not touched: `git log --oneline -1 origin/main` must still be the
   last production merge. If `main` moved unexpectedly, stop and tell the user.
 
-## 3. Sync dev and branch
+## 3. Check the roadmap commitment
+
+Read `docs/roadmap.md`'s "Committed next" section. If it names a branch and
+`$ARGUMENTS` is a different one, stop and ask the user directly: they are
+skipping a commitment they made explicitly conditional on it not being
+forgotten - name what it was, and proceed only if they confirm. Once that
+commitment ships (or the user explicitly drops it), remove it from the
+roadmap in the same PR so it does not block the next check forever.
+
+## 4. Sync dev and branch
 
 ```bash
 git checkout dev
@@ -46,7 +55,7 @@ git branch --show-current
 Never delete a branch here or anywhere else — not even one already merged into `dev`. A closed
 branch is simply never reused; if it should go, the user removes it themselves.
 
-## 4. Plan before code
+## 5. Plan before code
 
 Tell the user to switch to **Opus** for this planning step (architecture/design work), and wait
 for their confirmation before writing the plan.

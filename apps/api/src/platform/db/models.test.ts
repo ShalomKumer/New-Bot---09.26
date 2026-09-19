@@ -208,6 +208,14 @@ describe('Bot', () => {
     const bot = await makeBot(user._id);
     expect(JSON.stringify(bot.toJSON())).not.toContain('ciphertext');
   });
+
+  it('rejects a malformed symbol or timeframe even outside the API layer', async () => {
+    const user = await makeUser();
+    await expect(makeBot(user._id, { symbol: 'BT' })).rejects.toThrow();
+    await expect(makeBot(user._id, { symbol: 'BTC-USDT' })).rejects.toThrow();
+    await expect(makeBot(user._id, { timeframe: 'daily' })).rejects.toThrow();
+    await expect(makeBot(user._id, { timeframe: '0m' })).rejects.toThrow();
+  });
 });
 
 describe('Signal', () => {

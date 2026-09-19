@@ -1,8 +1,7 @@
-import { Router, type Request, type RequestHandler } from 'express';
+import { Router, type RequestHandler } from 'express';
 import type { Env } from '../../../platform/env.js';
-import { UnauthorizedError } from '../../../platform/http/errors.js';
+import { currentUser } from '../../../platform/http/request-helpers.js';
 import { requireJsonBody, validateBody } from '../../../platform/http/validate.js';
-import type { PublicUser } from '../auth.service.js';
 import { authRateLimit as limiter } from '../rate-limit.js';
 import { metaOf } from '../request-meta.js';
 import {
@@ -17,12 +16,6 @@ export interface EmailVerificationRouterDependencies {
   readonly service: EmailVerificationService;
   readonly requireAuth: RequestHandler;
 }
-
-/** The signed-in user. `requireAuth` runs first, so this is a type guard, not a check. */
-const currentUser = (req: Request): PublicUser => {
-  if (req.user === undefined) throw new UnauthorizedError();
-  return req.user;
-};
 
 /**
  * Mounted at `/api/auth/verify-email`. Both routes need a signed-in user:

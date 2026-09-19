@@ -11,14 +11,21 @@ const REDACTED_PATHS = [
   'res.headers["set-cookie"]',
   'password',
   'apiKey',
+  'apiSecret',
   'secretKey',
   'token',
   'refreshToken',
   '*.password',
   '*.apiKey',
+  '*.apiSecret',
   '*.secretKey',
   '*.token',
   '*.refreshToken',
+  // Nested one level further: an error object wrapping a failed HTTP call
+  // (e.g. a future exchange adapter's client) commonly echoes the request it
+  // made at `err.config`/`err.response.config` - catch credentials there too.
+  '*.*.apiKey',
+  '*.*.apiSecret',
 ];
 
 export const createLogger = (env: Env): Logger =>

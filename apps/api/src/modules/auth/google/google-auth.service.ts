@@ -1,4 +1,5 @@
 import type { Logger } from '../../../platform/logger.js';
+import { isDuplicateKeyError } from '../../../platform/db/mongo-errors.js';
 import { createAuditService } from '../../audit/audit.service.js';
 import { UserModel } from '../../users/user.model.js';
 import {
@@ -42,12 +43,6 @@ export const displayNameFor = (profile: GoogleProfile): string => {
   }
   return 'User';
 };
-
-const isDuplicateKey = (error: unknown): boolean =>
-  typeof error === 'object' &&
-  error !== null &&
-  'code' in error &&
-  (error as { code?: unknown }).code === 11000;
 
 /**
  * Turns a verified Google identity into one of ours.
@@ -154,7 +149,7 @@ export const createGoogleAuthService = ({
     } catch (error) {
       // Two callbacks for the same person racing: the unique index wins the
       // race for us, and a second pass finds the account the other one made.
-      if (isDuplicateKey(error) && retryOnRace) {
+      if (isDuplicateKeyError(error) && retryOnRace) {
         return signIn(profile, meta, false);
       }
       throw error;

@@ -1,0 +1,307 @@
+import request from 'supertest';
+import { describe, expect, it } from 'vitest';
+import { createApp } from '../../app.js';
+import { ExchangeAdapterError, type ExchangeAdapter } from '../../exchanges/adapter.js';
+import { createTestEnv, createTestLogger, useMemoryMongo } from '../../test/helpers.js';
+import { AuditLogModel } from '../audit/audit-log.model.js';
+import { BotModel } from '../bots/bot.model.js';
+import { ConnectionModel } from '../connections/connection.model.js';
+import { ExchangeAccountModel } from './exchange-account.model.js';
+
+useMemoryMongo();
+
+const env = createTestEnv();
+
+/**
+ * A fake Binance adapter, keyed entirely off the `apiKey` value so every test
+ * can pick its own outcome without shared mutable state:
+ * - "withdraw-key"     -> canTrade + canWithdraw (must be refused)
+ * - "no-trade-key"     -> neither permission (must be refused)
+ * - "throws-key"       -> the exchange itself rejects the key (adapter throws)
+ * - "unreachable-key"  -> the exchange could not be reached (typed, retryable)
+ * - anything else      -> a normal trade-only key
+ */
+const fakeBinanceAdapter: ExchangeAdapter = {
+  id: 'binance',
+  verifyApiKey: async ({ apiKey }) => {
+    if (apiKey === 'throws-key') throw new Error('exchange says: nope (raw internal detail)');
+    if (apiKey === 'unreachable-key') throw new ExchangeAdapterError('unreachable');
+    if (apiKey === 'withdraw-key') return { canTrade: true, canWithdraw: true };
+    if (apiKey === 'no-trade-key') return { canTrade: false, canWithdraw: false };
+    return { canTrade: true, canWithdraw: false };
+  },
+};
+
+const app = createApp({
+  env,
+  logger: createTestLogger(env),
+  isDatabaseConnected: () => true,
+  exchangeAdapters: [fakeBinanceAdapter],
+});
+
+/** No adapters registered at all - exercises the "not available yet" path. */
+const appWithNoAdapters = createApp({
+  env,
+  logger: createTestLogger(env),
+  isDatabaseConnected: () => true,
+});
+
+const PASSWORD = 'correct horse battery staple';
+
+const cookieHeader = (res: request.Response): string => {
+  const raw = res.headers['set-cookie'];
+  const list: string[] = Array.isArray(raw) ? raw : typeof raw === 'string' ? [raw] : [];
+  return list.map((c) => c.split(';')[0]!).join('; ');
+};
+
+const registerUser = async (email: string, displayName = 'Shalom', targetApp: typeof app = app) => {
+  const res = await request(targetApp)
+    .post('/api/auth/register')
+    .send({ email, password: PASSWORD, displayName });
+  expect(res.status).toBe(201);
+  return { cookie: cookieHeader(res), userId: res.body.user.id as string };
+};
+
+const validAccount = (overrides: Record<string, unknown> = {}) => ({
+  exchange: 'binance',
+  label: 'BTC bot sub-account',
+  subAccountRef: 'sub-1',
+  apiKey: 'a-valid-looking-key',
+  apiSecret: 'a-valid-looking-secret',
+  ...overrides,
+});
+
+const createAccount = (cookie: string, overrides: Record<string, unknown> = {}) =>
+  request(app).post('/api/exchange-accounts').set('Cookie', cookie).send(validAccount(overrides));
+
+describe('POST /api/exchange-accounts', () => {
+  it('requires a signed-in user', async () => {
+    const res = await request(app).post('/api/exchange-accounts').send(validAccount());
+    expect(res.status).toBe(401);
+  });
+
+  it('verifies the key, encrypts it, and never returns the secret fields', async () => {
+    const { cookie, userId } = await registerUser('shalom@example.com');
+
+    const res = await createAccount(cookie);
+
+    expect(res.status).toBe(201);
+    expect(res.body.exchangeAccount).toMatchObject({
+      exchange: 'binance',
+      label: 'BTC bot sub-account',
+      subAccountRef: 'sub-1',
+      permissions: { canTrade: true, canWithdraw: false },
+    });
+    expect(res.body.exchangeAccount.apiKeyEncrypted).toBeUndefined();
+    expect(res.body.exchangeAccount.apiSecretEncrypted).toBeUndefined();
+
+    const stored = await ExchangeAccountModel.findById(res.body.exchangeAccount.id).select(
+      '+apiKeyEncrypted +apiSecretEncrypted',
+    );
+    expect(JSON.stringify(stored?.apiKeyEncrypted)).not.toContain('a-valid-looking-key');
+    expect(JSON.stringify(stored?.apiSecretEncrypted)).not.toContain('a-valid-looking-secret');
+
+    expect(
+      await AuditLogModel.countDocuments({
+        action: 'exchange_account.create',
+        actorUserId: userId,
+      }),
+    ).toBe(1);
+  });
+
+  it('refuses a key with withdrawal permission, and saves nothing', async () => {
+    const { cookie, userId } = await registerUser('shalom@example.com');
+
+    const res = await createAccount(cookie, { apiKey: 'withdraw-key' });
+
+    expect(res.status).toBe(422);
+    expect(res.body.error.code).toBe('WITHDRAWAL_PERMISSION_DETECTED');
+    expect(await ExchangeAccountModel.countDocuments()).toBe(0);
+    expect(
+      await AuditLogModel.countDocuments({
+        action: 'exchange_account.create',
+        outcome: 'failure',
+        actorUserId: userId,
+        'metadata.reason': 'withdrawal_permission',
+      }),
+    ).toBe(1);
+  });
+
+  it('refuses a key that cannot trade', async () => {
+    const { cookie } = await registerUser('shalom@example.com');
+
+    const res = await createAccount(cookie, { apiKey: 'no-trade-key' });
+
+    expect(res.status).toBe(422);
+    expect(await ExchangeAccountModel.countDocuments()).toBe(0);
+  });
+
+  it("never leaks the exchange's own error text when it rejects the key", async () => {
+    const { cookie } = await registerUser('shalom@example.com');
+
+    const res = await createAccount(cookie, { apiKey: 'throws-key' });
+
+    expect(res.status).toBe(422);
+    expect(res.body.error.code).toBe('EXCHANGE_KEY_REJECTED');
+    expect(JSON.stringify(res.body)).not.toContain('raw internal detail');
+    expect(await ExchangeAccountModel.countDocuments()).toBe(0);
+  });
+
+  it('answers 503 when no adapter is registered for the exchange yet', async () => {
+    const { cookie } = await registerUser('shalom2@example.com', 'Shalom', appWithNoAdapters);
+
+    const res = await request(appWithNoAdapters)
+      .post('/api/exchange-accounts')
+      .set('Cookie', cookie)
+      .send(validAccount());
+
+    expect(res.status).toBe(503);
+    expect(await ExchangeAccountModel.countDocuments()).toBe(0);
+  });
+
+  it('answers a retryable 503, not a 422, when the exchange is merely unreachable', async () => {
+    const { cookie } = await registerUser('shalom@example.com');
+
+    const res = await createAccount(cookie, { apiKey: 'unreachable-key' });
+
+    expect(res.status).toBe(503);
+    expect(await ExchangeAccountModel.countDocuments()).toBe(0);
+  });
+
+  it('rejects a duplicate sub-account for the same user', async () => {
+    const { cookie } = await registerUser('shalom@example.com');
+    expect((await createAccount(cookie)).status).toBe(201);
+
+    const res = await createAccount(cookie, { label: 'A second label' });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('EXCHANGE_ACCOUNT_TAKEN');
+  });
+
+  it('lets two different users connect the same sub-account reference', async () => {
+    const { cookie: alice } = await registerUser('alice@example.com', 'Alice');
+    const { cookie: bob } = await registerUser('bob@example.com', 'Bob');
+
+    expect((await createAccount(alice)).status).toBe(201);
+    expect((await createAccount(bob)).status).toBe(201);
+  });
+
+  it('rejects malformed input', async () => {
+    const { cookie } = await registerUser('shalom@example.com');
+    const bodies = [
+      {},
+      validAccount({ exchange: 'coinbase' }),
+      validAccount({ label: '' }),
+      validAccount({ subAccountRef: '' }),
+      validAccount({ apiKey: 'short' }),
+      validAccount({ apiSecret: 'short' }),
+      validAccount({ permissions: { canWithdraw: false } }),
+    ];
+    for (const body of bodies) {
+      const res = await request(app)
+        .post('/api/exchange-accounts')
+        .set('Cookie', cookie)
+        .send(body);
+      expect(res.status, JSON.stringify(body)).toBe(400);
+    }
+  });
+
+  it('rejects a non-JSON body', async () => {
+    const { cookie } = await registerUser('shalom@example.com');
+    const res = await request(app)
+      .post('/api/exchange-accounts')
+      .set('Cookie', cookie)
+      .set('Content-Type', 'text/plain')
+      .send('exchange=binance');
+    expect(res.status).toBe(415);
+  });
+});
+
+describe('GET /api/exchange-accounts and /:id', () => {
+  it("only ever lists the caller's own accounts", async () => {
+    const { cookie: alice } = await registerUser('alice@example.com', 'Alice');
+    const { cookie: bob } = await registerUser('bob@example.com', 'Bob');
+    await createAccount(alice);
+    await createAccount(bob, { subAccountRef: 'bobs-sub' });
+
+    const res = await request(app).get('/api/exchange-accounts').set('Cookie', alice);
+
+    expect(res.status).toBe(200);
+    expect(res.body.exchangeAccounts).toHaveLength(1);
+    expect(res.body.exchangeAccounts[0].subAccountRef).toBe('sub-1');
+  });
+
+  it("404s for another user's account instead of leaking that it exists", async () => {
+    const { cookie: alice } = await registerUser('alice@example.com', 'Alice');
+    const { cookie: bob } = await registerUser('bob@example.com', 'Bob');
+    const account = (await createAccount(alice)).body.exchangeAccount;
+
+    const res = await request(app).get(`/api/exchange-accounts/${account.id}`).set('Cookie', bob);
+
+    expect(res.status).toBe(404);
+  });
+});
+
+describe('PATCH /api/exchange-accounts/:id', () => {
+  it('updates the label', async () => {
+    const { cookie } = await registerUser('shalom@example.com');
+    const account = (await createAccount(cookie)).body.exchangeAccount;
+
+    const res = await request(app)
+      .patch(`/api/exchange-accounts/${account.id}`)
+      .set('Cookie', cookie)
+      .send({ label: 'Renamed' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.exchangeAccount.label).toBe('Renamed');
+  });
+
+  it("refuses to update another user's account", async () => {
+    const { cookie: alice } = await registerUser('alice@example.com', 'Alice');
+    const { cookie: bob } = await registerUser('bob@example.com', 'Bob');
+    const account = (await createAccount(alice)).body.exchangeAccount;
+
+    const res = await request(app)
+      .patch(`/api/exchange-accounts/${account.id}`)
+      .set('Cookie', bob)
+      .send({ label: 'Hijacked' });
+
+    expect(res.status).toBe(404);
+  });
+});
+
+describe('DELETE /api/exchange-accounts/:id', () => {
+  it('deletes an account that is not connected to any bot', async () => {
+    const { cookie } = await registerUser('shalom@example.com');
+    const account = (await createAccount(cookie)).body.exchangeAccount;
+
+    const res = await request(app)
+      .delete(`/api/exchange-accounts/${account.id}`)
+      .set('Cookie', cookie);
+
+    expect(res.status).toBe(204);
+    expect(await ExchangeAccountModel.findById(account.id)).toBeNull();
+  });
+
+  it('refuses to delete an account that is connected to a bot', async () => {
+    const { cookie, userId } = await registerUser('shalom@example.com');
+    const account = (await createAccount(cookie)).body.exchangeAccount;
+    const bot = await BotModel.create({
+      key: 'a-connected-bot',
+      name: 'A bot',
+      symbol: 'BTCUSDT',
+      timeframe: '1D',
+      webhookSecretEncrypted: { v: 1, iv: 'iv', ciphertext: 'ct', tag: 'tag' },
+      createdBy: userId,
+    });
+    await ConnectionModel.create({ userId, botId: bot._id, exchangeAccountId: account.id });
+
+    const res = await request(app)
+      .delete(`/api/exchange-accounts/${account.id}`)
+      .set('Cookie', cookie);
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('EXCHANGE_ACCOUNT_CONNECTED');
+    expect(await ExchangeAccountModel.findById(account.id)).not.toBeNull();
+  });
+});
