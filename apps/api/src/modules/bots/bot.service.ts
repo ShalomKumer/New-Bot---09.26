@@ -230,6 +230,9 @@ export const createBotService = ({ env, logger }: { env: Env; logger: Logger }):
 
     async rotateSecret(id, adminId, meta) {
       if (!Types.ObjectId.isValid(id)) throw new NotFoundError(NOT_FOUND_MESSAGE);
+      // Normalized (lowercase, canonical) form - must match what `bot._id.toString()`
+      // produces, since that is what a future decrypt will use as the AAD context.
+      const normalizedId = new Types.ObjectId(id).toString();
 
       const webhookSecret = generateWebhookSecret();
       const bot = await BotModel.findOneAndUpdate(
@@ -239,7 +242,7 @@ export const createBotService = ({ env, logger }: { env: Env; logger: Logger }):
             webhookSecretEncrypted: encryptSecret(
               encryptionKey,
               webhookSecret,
-              webhookSecretContext(id),
+              webhookSecretContext(normalizedId),
             ),
           },
         },
