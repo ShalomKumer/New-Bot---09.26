@@ -1,5 +1,5 @@
 import cookieParser from 'cookie-parser';
-import express, { type Express } from 'express';
+import express, { type Express, type RequestHandler } from 'express';
 import { pinoHttp } from 'pino-http';
 import { googleOAuthConfig, type Env } from './platform/env.js';
 import type { Logger } from './platform/logger.js';
@@ -12,7 +12,7 @@ import {
 } from './platform/security/middleware.js';
 import { createHealthRouter } from './modules/health/health.routes.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
-import { createRequireAuth } from './modules/auth/auth.middleware.js';
+import { createRequireAuth, requireVerifiedEmail } from './modules/auth/auth.middleware.js';
 import {
   createGoogleOAuthClient,
   type GoogleOAuthClient,
@@ -86,6 +86,19 @@ export const createApp = ({
   app.use(cookieParser());
 
   const requireAuth = createRequireAuth(env);
+  // Every product route (bots, exchange accounts, connections, ...) additionally
+  // requires a verified email - the site has no unverified-but-functional tier.
+  // `/api/auth/*` is deliberately exempt (see auth.routes.ts) so an unverified
+  // user can still resend the link, check `/me`, or log out.
+  const requireVerifiedAuth: RequestHandler = (req, res, next) => {
+    requireAuth(req, res, (err?: unknown) => {
+      if (err !== undefined) {
+        next(err);
+        return;
+      }
+      requireVerifiedEmail(req, res, next);
+    });
+  };
 
   app.use('/health', createHealthRouter({ isDatabaseConnected }));
   app.use(
@@ -99,8 +112,14 @@ export const createApp = ({
   );
 
   const botService = createBotService({ env, logger });
-  app.use('/api/admin/bots', createAdminBotsRouter({ service: botService, requireAuth }));
-  app.use('/api/bots', createBotsCatalogRouter({ service: botService, requireAuth }));
+  app.use(
+    '/api/admin/bots',
+    createAdminBotsRouter({ service: botService, requireAuth: requireVerifiedAuth }),
+  );
+  app.use(
+    '/api/bots',
+    createBotsCatalogRouter({ service: botService, requireAuth: requireVerifiedAuth }),
+  );
 
   const exchangeAccountService = createExchangeAccountService({
     env,
@@ -109,11 +128,17 @@ export const createApp = ({
   });
   app.use(
     '/api/exchange-accounts',
-    createExchangeAccountsRouter({ service: exchangeAccountService, requireAuth }),
+    createExchangeAccountsRouter({
+      service: exchangeAccountService,
+      requireAuth: requireVerifiedAuth,
+    }),
   );
 
   const connectionService = createConnectionService({ logger });
-  app.use('/api/connections', createConnectionsRouter({ service: connectionService, requireAuth }));
+  app.use(
+    '/api/connections',
+    createConnectionsRouter({ service: connectionService, requireAuth: requireVerifiedAuth }),
+  );
 
   app.use(notFoundHandler);
   app.use(createErrorHandler(logger));

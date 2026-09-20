@@ -32,12 +32,17 @@ const cookieHeader = (res: request.Response): string => {
   return list.map((c) => c.split(';')[0]!).join('; ');
 };
 
+/** Every product route requires a verified email, so registering for a test
+ * marks the account verified directly in the DB - exactly like email
+ * verification itself would, minus the token round-trip. */
 const registerUser = async (email: string, displayName = 'Shalom') => {
   const res = await request(app)
     .post('/api/auth/register')
     .send({ email, password: PASSWORD, displayName });
   expect(res.status).toBe(201);
-  return { cookie: cookieHeader(res), userId: res.body.user.id as string };
+  const userId = res.body.user.id as string;
+  await UserModel.updateOne({ _id: userId }, { $set: { emailVerified: true } });
+  return { cookie: cookieHeader(res), userId };
 };
 
 const registerAdmin = async (email = 'admin@example.com') => {
@@ -100,6 +105,19 @@ describe('POST /api/connections', () => {
     expect(res.status).toBe(401);
   });
 
+  it('refuses a signed-in user whose email is not verified', async () => {
+    const res = await request(app)
+      .post('/api/auth/register')
+      .send({ email: 'unverified@example.com', password: PASSWORD, displayName: 'Shalom' });
+    const res2 = await connect(
+      cookieHeader(res),
+      '507f1f77bcf86cd799439011',
+      '507f1f77bcf86cd799439012',
+    );
+    expect(res2.status).toBe(403);
+    expect(res2.body.error.code).toBe('EMAIL_NOT_VERIFIED');
+  });
+
   it("connects an active bot to the caller's own usable exchange account", async () => {
     const { cookie: admin } = await registerAdmin();
     const { cookie: user, userId } = await registerUser('shalom@example.com');
@@ -114,6 +132,8 @@ describe('POST /api/connections', () => {
       exchangeAccountId: account.id,
       status: 'active',
     });
+    // Audit writes are fire-and-forget; give them a tick to land.
+    await new Promise((resolve) => setTimeout(resolve, 200));
     expect(
       await AuditLogModel.countDocuments({ action: 'connection.create', actorUserId: userId }),
     ).toBe(1);

@@ -1,7 +1,7 @@
 import type { RequestHandler } from 'express';
 import type { UserRole } from '@app/shared';
 import type { Env } from '../../platform/env.js';
-import { ForbiddenError, UnauthorizedError } from '../../platform/http/errors.js';
+import { AppError, ForbiddenError, UnauthorizedError } from '../../platform/http/errors.js';
 import { UserModel } from '../users/user.model.js';
 import { ACCESS_COOKIE } from './cookies.js';
 import { createAccessTokenSigner } from './tokens.js';
@@ -59,6 +59,31 @@ export const createRequireAuth = (env: Env): RequestHandler => {
       next(error);
     }
   };
+};
+
+export class EmailNotVerifiedError extends AppError {
+  constructor() {
+    super('Verify your email to continue', 403, 'EMAIL_NOT_VERIFIED');
+  }
+}
+
+/**
+ * Must run after `requireAuth`. Blocks every product route (bots, exchange
+ * accounts, connections, ...) until the account's email is verified - the
+ * site has no unverified-but-otherwise-functional tier. `/api/auth/*` never
+ * uses this, so an unverified user can still reach `/me`, resend the link,
+ * or log out.
+ */
+export const requireVerifiedEmail: RequestHandler = (req, _res, next) => {
+  if (req.user === undefined) {
+    next(new UnauthorizedError());
+    return;
+  }
+  if (!req.user.emailVerified) {
+    next(new EmailNotVerifiedError());
+    return;
+  }
+  next();
 };
 
 /** Must run after `requireAuth`. */
