@@ -5,19 +5,19 @@ starting a new branch and asks first if the branch name skips it.
 
 ## Committed next
 
-1. **`feature/bots-connections-ui`** - the web pages for what
-   `feature/bots-connections` just built on the API: catalog, bot detail +
-   connect flow, my connections, exchange accounts, admin bot pages.
-   Not optional: the user approved splitting bots/connections into
-   API-then-UI only on the condition that the UI ships immediately after
-   (2026-09-19, "מאשר רק בתנאי שזה לא ישכח" - see project memory). Starting a
-   different feature first means asking the user about this one, not
-   silently skipping it.
+Nothing standing right now - see "After that" for what's next.
 
 ## After that
 
-- Binance adapter (testnet) - implements `ExchangeAdapter` from
-  `apps/api/src/exchanges/adapter.ts`.
+- **Binance adapter (testnet)** - implements `ExchangeAdapter` from
+  `apps/api/src/exchanges/adapter.ts`. Release condition, not optional: the
+  bots-connections-ui golden path (add exchange account → connect to a bot →
+  pause/resume → disconnect) could not be exercised end-to-end while this
+  adapter didn't exist (every real key was refused with 503) - the user
+  accepted shipping the UI on tests alone only on the condition that it gets
+  walked in a real browser against testnet once this adapter lands
+  (2026-09-20, "אסור לשכוח להעביר את זה לבדיקות אמיתיות" - see project
+  memory). Do this before calling the Binance feature done.
 - Signal worker - durable queue, per-signal fan-out, order execution.
 - Password reset.
 - 2FA (TOTP), mandatory for admin accounts.

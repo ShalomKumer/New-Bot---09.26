@@ -21,25 +21,37 @@ or set `VITE_API_URL` (the API origin) at build time and let CORS do its job.
 
 ## Routes
 
-| Path            | Who           | Page                                                               |
-| --------------- | ------------- | ------------------------------------------------------------------ |
-| `/`             | everyone      | Landing for visitors; greeting + status when in.                   |
-| `/register`     | visitors only | Name, email, password, confirmation, Google.                       |
-| `/login`        | visitors only | Email, password, Google. Reads `?error=` from the Google callback. |
-| `/verify-email` | signed in     | Redeems `?token=` once, resend with 60 s cooldown.                 |
-| anything else   | everyone      | Not found.                                                         |
+| Path                 | Who           | Page                                                                          |
+| -------------------- | ------------- | ----------------------------------------------------------------------------- |
+| `/`                  | everyone      | Landing for visitors; greeting + status when in.                              |
+| `/register`          | visitors only | Name, email, password, confirmation, Google.                                  |
+| `/login`             | visitors only | Email, password, Google. Reads `?error=` from the Google callback.            |
+| `/verify-email`      | signed in     | Redeems `?token=` once, resend with 60 s cooldown.                            |
+| `/bots`              | verified      | Catalog: active/paused bots, name + symbol/timeframe.                         |
+| `/bots/:id`          | verified      | Bot detail + connect flow (pick an eligible exchange account).                |
+| `/exchange-accounts` | verified      | List, add, rename-free (label only via `PATCH`, delete), delete own accounts. |
+| `/connections`       | verified      | List own connections; pause/resume; disconnect.                               |
+| `/admin/bots`        | admin         | Every bot, any status.                                                        |
+| `/admin/bots/new`    | admin         | Create a bot; shows the webhook secret once.                                  |
+| `/admin/bots/:id`    | admin         | Edit, change status, rotate secret, delete (draft only).                      |
+| anything else        | everyone      | Not found.                                                                    |
 
 Guards (`components/guards.tsx`): `RequireGuest` sends a signed-in user home
 (or to `/verify-email` when unverified); `RequireAuth` sends a visitor to
 `/login` and brings them back to the same path and query afterwards, so an
-emailed verification link still works after signing in. Return paths must be
-in-app (`/...`, never `//host` or a full URL).
+emailed verification link still works after signing in. `RequireVerified`
+(everything above marked "verified") is `RequireAuth` plus an email-verified
+check - the site has no unverified-but-functional tier, so a signed-in but
+unverified user is sent to `/verify-email` instead of the page. `RequireAdmin`
+adds a role check on top and shows `NotFoundPage` directly to a non-admin -
+never a hint that an admin area exists, mirroring the API's own 404-not-403
+posture. Return paths must be in-app (`/...`, never `//host` or a full URL).
 
 ## Talking to the API
 
-`api/authClient.ts` is the only place that calls `fetch`. It sends JSON with
-`credentials: 'include'`, never touches tokens (they live in httpOnly cookies),
-and turns every failure into a typed error:
+`api/http.ts` is the only place that calls `fetch`. `createHttpClient` sends
+JSON with `credentials: 'include'`, never touches tokens (they live in
+httpOnly cookies), and turns every failure into a typed error:
 
 - `ApiError { status, code, details }` from the `{ error: { code, message } }`
   envelope. The shape is validated; a proxy's HTML error page becomes
@@ -50,19 +62,40 @@ On a 401 the client calls `POST /api/auth/refresh` once (shared between
 concurrent requests) and retries; sign-in routes are exempt. `api/messages.ts`
 maps codes to Hebrew. Server text is never shown to the user.
 
-`contexts/AuthContext.tsx` checks the session once at boot (`GET /api/auth/me`)
-and forgets the user when a signed-in action answers 401.
+`api/authClient.ts` (auth) and `api/botsClient.ts` (bots/exchange-accounts/
+connections) are both built on top of one `HttpClient` - `main.tsx` creates it
+once and passes it to both, so a burst of requests across, say, `AuthContext`'s
+boot check and a page's data load still rotates the refresh token exactly
+once instead of racing two independent refreshes. `contexts/BotsClientContext`
+(`useBotsClient()`) hands the `botsClient` instance down; `contexts/AuthContext.tsx`
+does the same for auth state and checks the session once at boot
+(`GET /api/auth/me`), forgetting the user when a signed-in action answers 401.
+
+`hooks/useRedirectOnEmailNotVerified.ts` is the second half of the
+`RequireVerified` guard: a page's own data call can still come back
+`EMAIL_NOT_VERIFIED` (stale client state, a second tab), and this sends the
+user to `/verify-email` instead of showing a raw error.
 
 ## Forms
 
-Client-side checks (`pages/auth/validation.ts`) mirror the API's rules - name
-2-80, password 10-128, not whitespace only, not containing the email - purely
-for fast feedback. The API validates again; its `VALIDATION_ERROR` details are
-mapped back onto the fields in Hebrew.
+Client-side checks (`pages/auth/validation.ts`,
+`pages/exchange-accounts/validation.ts`, `pages/admin/bots/validation.ts`)
+mirror the API's rules - purely for fast feedback. The API validates again;
+its `VALIDATION_ERROR` details are mapped back onto the fields in Hebrew via
+`api/fieldErrors.ts`'s `invalidFieldsOf`, shared by every page with a form.
+
+A destructive action (delete an exchange account, disconnect, retire or
+delete a bot, rotate a webhook secret) never fires on the first click: every
+page uses the same inline two-step confirm (click → "כן, ..." / "ביטול"
+appear in place) rather than a modal or a native `confirm()`. A one-time
+secret (a bot's webhook secret, shown on create and on rotate) is rendered
+with `components/CopyButton.tsx` and a note that it will never be shown
+again - it never touches `localStorage` or a log.
 
 ## Tests
 
-`src/test/render.tsx` renders with every provider at a given route;
-`src/test/fakeAuthClient.ts` gives a spy-backed `AuthClient` that starts
-signed out. Pages are tested through the DOM (labels, roles, accessible
-descriptions), never through implementation details.
+`src/test/render.tsx` renders with every provider (auth, bots client, theme)
+at a given route; `src/test/fakeAuthClient.ts` and `src/test/fakeBotsClient.ts`
+give spy-backed clients that start signed out / empty. Pages are tested
+through the DOM (labels, roles, accessible descriptions), never through
+implementation details.
