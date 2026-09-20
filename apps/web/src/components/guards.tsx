@@ -1,6 +1,7 @@
 import { Navigate, Outlet, useLocation } from 'react-router';
 import type { Location } from 'react-router';
 import { useAuth } from '../contexts/AuthContext.js';
+import { NotFoundPage } from '../pages/NotFoundPage.js';
 import { SpinnerIcon } from './icons.js';
 
 /** Where a sign-in should return to, carried in the router state by `RequireAuth`. */
@@ -44,5 +45,47 @@ export const RequireGuest = () => {
 
   if (loading) return <SessionCheck />;
   if (user !== null) return <Navigate to={user.emailVerified ? '/' : '/verify-email'} replace />;
+  return <Outlet />;
+};
+
+/**
+ * Every product route (bots, exchange accounts, connections, ...) - the site
+ * has no unverified-but-functional tier. A visitor is sent to sign in and
+ * brought back afterwards, exactly like `RequireAuth`; a signed-in but
+ * unverified user is sent to finish verifying instead of seeing the page.
+ */
+export const RequireVerified = () => {
+  const { user, loading } = useAuth();
+  const location = useLocation();
+
+  if (loading) return <SessionCheck />;
+  if (user === null) {
+    const state: RedirectState = {
+      from: { pathname: location.pathname, search: location.search },
+    };
+    return <Navigate to="/login" replace state={state} />;
+  }
+  if (!user.emailVerified) return <Navigate to="/verify-email" replace />;
+  return <Outlet />;
+};
+
+/**
+ * Admin-only pages. A non-admin sees the same "not found" page as an unknown
+ * URL - never a hint that an admin area exists, mirroring the API's own
+ * 404-not-403 posture for resources a caller cannot access.
+ */
+export const RequireAdmin = () => {
+  const { user, loading } = useAuth();
+  const location = useLocation();
+
+  if (loading) return <SessionCheck />;
+  if (user === null) {
+    const state: RedirectState = {
+      from: { pathname: location.pathname, search: location.search },
+    };
+    return <Navigate to="/login" replace state={state} />;
+  }
+  if (!user.emailVerified) return <Navigate to="/verify-email" replace />;
+  if (user.role !== 'admin') return <NotFoundPage />;
   return <Outlet />;
 };

@@ -3,7 +3,13 @@ import { Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { createFakeAuthClient, sampleUser } from '../test/fakeAuthClient.js';
 import { renderApp } from '../test/render.js';
-import { RequireAuth, RequireGuest, returnPathOf } from './guards.js';
+import {
+  RequireAdmin,
+  RequireAuth,
+  RequireGuest,
+  RequireVerified,
+  returnPathOf,
+} from './guards.js';
 
 const LoginProbe = () => {
   const location = useLocation();
@@ -20,6 +26,12 @@ const renderRoutes = (route: string, client = createFakeAuthClient()) => {
       </Route>
       <Route element={<RequireAuth />}>
         <Route path="/verify-email" element={<p>verify page</p>} />
+      </Route>
+      <Route element={<RequireVerified />}>
+        <Route path="/bots" element={<p>bots page</p>} />
+      </Route>
+      <Route element={<RequireAdmin />}>
+        <Route path="/admin/bots" element={<p>admin bots page</p>} />
       </Route>
     </Routes>,
     { route, client },
@@ -77,6 +89,68 @@ describe('RequireGuest', () => {
     renderRoutes('/register', client);
 
     await waitFor(() => expect(screen.getByText('verify page')).toBeInTheDocument());
+  });
+});
+
+describe('RequireVerified', () => {
+  it('sends a visitor to sign in and remembers where they were going', async () => {
+    renderRoutes('/bots');
+
+    expect(await screen.findByText('login page, from=/bots')).toBeInTheDocument();
+  });
+
+  it('sends an unverified user to finish verification', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ emailVerified: false }));
+
+    renderRoutes('/bots', client);
+
+    expect(await screen.findByText('verify page')).toBeInTheDocument();
+  });
+
+  it('lets a verified user through', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
+
+    renderRoutes('/bots', client);
+
+    expect(await screen.findByText('bots page')).toBeInTheDocument();
+  });
+});
+
+describe('RequireAdmin', () => {
+  it('sends a visitor to sign in', async () => {
+    renderRoutes('/admin/bots');
+
+    expect(await screen.findByText('login page, from=/admin/bots')).toBeInTheDocument();
+  });
+
+  it('sends an unverified admin to finish verification first', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ role: 'admin', emailVerified: false }));
+
+    renderRoutes('/admin/bots', client);
+
+    expect(await screen.findByText('verify page')).toBeInTheDocument();
+  });
+
+  it('shows "not found" to a verified non-admin - never a hint the page exists', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ role: 'user', emailVerified: true }));
+
+    renderRoutes('/admin/bots', client);
+
+    expect(await screen.findByText('הדף לא נמצא')).toBeInTheDocument();
+    expect(screen.queryByText('admin bots page')).not.toBeInTheDocument();
+  });
+
+  it('lets a verified admin through', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ role: 'admin', emailVerified: true }));
+
+    renderRoutes('/admin/bots', client);
+
+    expect(await screen.findByText('admin bots page')).toBeInTheDocument();
   });
 });
 
