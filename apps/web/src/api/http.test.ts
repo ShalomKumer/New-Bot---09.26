@@ -1,0 +1,76 @@
+import { describe, expect, it, vi } from 'vitest';
+import { ApiError, NetworkError, createHttpClient } from './http.js';
+
+const json = (status: number, body: unknown): Response =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+describe('createHttpClient', () => {
+  it('parses a successful JSON response', async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(json(200, { ok: true }));
+    const http = createHttpClient({ baseUrl: 'https://api.test', fetchImpl });
+
+    await expect(http.request('/api/thing', { method: 'GET' })).resolves.toEqual({ ok: true });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('throws ApiError for a non-ok response and NetworkError when fetch itself fails', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(json(404, { error: { code: 'NOT_FOUND', message: 'nope' } }));
+    const http = createHttpClient({ baseUrl: 'https://api.test', fetchImpl });
+
+    await expect(http.request('/api/thing', { method: 'GET' })).rejects.toMatchObject(
+      new ApiError(404, 'NOT_FOUND', 'nope'),
+    );
+
+    const offline = createHttpClient({
+      baseUrl: 'https://api.test',
+      fetchImpl: vi.fn<typeof fetch>().mockRejectedValueOnce(new TypeError('offline')),
+    });
+    await expect(offline.request('/api/thing', { method: 'GET' })).rejects.toBeInstanceOf(
+      NetworkError,
+    );
+  });
+
+  it('shares one refresh across two callers racing an expired access token', async () => {
+    // Two "clients" (e.g. authClient and botsClient) built on the same http
+    // instance both hit a 401 at once - this is exactly why the refresh state
+    // lives here instead of inside each client.
+    let refreshCalls = 0;
+    const callsByPath: Record<string, number> = {};
+    const fetchImpl = vi.fn<typeof fetch>().mockImplementation((input) => {
+      const path = String(input).replace('https://api.test', '');
+      if (path === '/api/auth/refresh') {
+        refreshCalls += 1;
+        return Promise.resolve(json(200, { ok: true }));
+      }
+      callsByPath[path] = (callsByPath[path] ?? 0) + 1;
+      const isFirstAttempt = callsByPath[path] === 1;
+      return Promise.resolve(isFirstAttempt ? json(401, {}) : json(200, { from: path }));
+    });
+
+    const http = createHttpClient({ baseUrl: 'https://api.test', fetchImpl });
+
+    const [first, second] = await Promise.all([
+      http.request('/api/first', { method: 'GET' }),
+      http.request('/api/second', { method: 'GET' }),
+    ]);
+
+    expect(first).toEqual({ from: '/api/first' });
+    expect(second).toEqual({ from: '/api/second' });
+    expect(refreshCalls).toBe(1);
+  });
+
+  it('does not refresh when refreshOnUnauthorized is false', async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(json(401, {}));
+    const http = createHttpClient({ baseUrl: 'https://api.test', fetchImpl });
+
+    await expect(
+      http.request('/api/auth/login', { method: 'POST', refreshOnUnauthorized: false }),
+    ).rejects.toBeInstanceOf(ApiError);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+});
