@@ -8,6 +8,8 @@ import { ThemeProvider } from './contexts/ThemeContext.js';
 import { LoginPage } from './pages/auth/LoginPage.js';
 import { RegisterPage } from './pages/auth/RegisterPage.js';
 import { VerifyEmailPage } from './pages/auth/VerifyEmailPage.js';
+import { BotDetailPage } from './pages/bots/BotDetailPage.js';
+import { BotsCatalogPage } from './pages/bots/BotsCatalogPage.js';
 import { ConnectionsPage } from './pages/connections/ConnectionsPage.js';
 import { ExchangeAccountsPage } from './pages/exchange-accounts/ExchangeAccountsPage.js';
 import { HomePage } from './pages/HomePage.js';
@@ -32,6 +34,8 @@ export const App = ({ client, botsClient }: AppProps) => (
             <Route path="/verify-email" element={<VerifyEmailPage />} />
           </Route>
           <Route element={<RequireVerified />}>
+            <Route path="/bots" element={<BotsCatalogPage />} />
+            <Route path="/bots/:id" element={<BotDetailPage />} />
             <Route path="/exchange-accounts" element={<ExchangeAccountsPage />} />
             <Route path="/connections" element={<ConnectionsPage />} />
           </Route>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import type { CatalogBot, Connection, ExchangeAccount } from '../../api/botsClient.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/Alert.js';
@@ -181,7 +182,13 @@ export const ConnectionsPage = () => {
       {connections !== null && loadError !== null && <Alert tone="error">{loadError}</Alert>}
 
       {connections !== null && loadError === null && connections.length === 0 && (
-        <p className="text-ink-muted">עדיין אין לך חיבורים. חברו בוט מהקטלוג כדי להתחיל.</p>
+        <p className="text-ink-muted">
+          עדיין אין לך חיבורים.{' '}
+          <Link to="/bots" className="font-medium text-accent underline-offset-4 hover:underline">
+            עברו לקטלוג הבוטים
+          </Link>{' '}
+          כדי להתחיל.
+        </p>
       )}
 
       {connections !== null && connections.length > 0 && (

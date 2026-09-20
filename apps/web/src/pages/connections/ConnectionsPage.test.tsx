@@ -33,9 +33,11 @@ describe('ConnectionsPage', () => {
     expect(screen.getByRole('status', { name: 'טוען' })).toBeInTheDocument();
     await waitForLoaded();
 
-    expect(
-      screen.getByText('עדיין אין לך חיבורים. חברו בוט מהקטלוג כדי להתחיל.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/עדיין אין לך חיבורים/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'עברו לקטלוג הבוטים' })).toHaveAttribute(
+      'href',
+      '/bots',
+    );
   });
 
   it('lists a connection with the bot name and account label', async () => {

@@ -36,6 +36,9 @@ const ProductLinks = () => {
 
   return (
     <>
+      <Link to="/bots" className={navLink}>
+        בוטים
+      </Link>
       <Link to="/connections" className={navLink}>
         החיבורים שלי
       </Link>

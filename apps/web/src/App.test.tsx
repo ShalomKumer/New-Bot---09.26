@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { App } from './App.js';
 import { createFakeAuthClient, sampleUser } from './test/fakeAuthClient.js';
-import { createFakeBotsClient } from './test/fakeBotsClient.js';
+import { createFakeBotsClient, sampleCatalogBot } from './test/fakeBotsClient.js';
 
 const renderAt = (
   route: string,
@@ -78,5 +78,21 @@ describe('App routing', () => {
     renderAt('/connections', client);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'החיבורים שלי' })).toBeVisible();
+  });
+
+  it('keeps the bots catalog behind sign-in and verification', async () => {
+    renderAt('/bots');
+    expect(await screen.findByRole('heading', { level: 1, name: 'התחברות' })).toBeVisible();
+  });
+
+  it('serves the bot detail page to a verified user', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
+    const botsClient = createFakeBotsClient();
+    botsClient.getBot.mockResolvedValue(sampleCatalogBot({ id: 'bot-1', name: 'BTC 1D' }));
+
+    renderAt('/bots/bot-1', client, botsClient);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'BTC 1D' })).toBeVisible();
   });
 });

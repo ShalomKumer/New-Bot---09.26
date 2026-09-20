@@ -57,6 +57,7 @@ describe('Navbar', () => {
     await screen.findByText(sampleUser().displayName);
     expect(screen.queryByRole('link', { name: 'חשבונות בורסה' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'החיבורים שלי' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'בוטים' })).not.toBeInTheDocument();
   });
 
   it('shows product links to a verified user', async () => {
@@ -72,5 +73,6 @@ describe('Navbar', () => {
       'href',
       '/connections',
     );
+    expect(screen.getByRole('link', { name: 'בוטים' })).toHaveAttribute('href', '/bots');
   });
 });
