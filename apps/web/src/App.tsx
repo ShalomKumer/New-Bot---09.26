@@ -1,10 +1,13 @@
 import { Route, Routes } from 'react-router';
 import type { AuthClient } from './api/authClient.js';
 import type { BotsClient } from './api/botsClient.js';
-import { RequireAuth, RequireGuest, RequireVerified } from './components/guards.js';
+import { RequireAdmin, RequireAuth, RequireGuest, RequireVerified } from './components/guards.js';
 import { AuthProvider } from './contexts/AuthContext.js';
 import { BotsClientProvider } from './contexts/BotsClientContext.js';
 import { ThemeProvider } from './contexts/ThemeContext.js';
+import { AdminBotCreatePage } from './pages/admin/bots/AdminBotCreatePage.js';
+import { AdminBotDetailPage } from './pages/admin/bots/AdminBotDetailPage.js';
+import { AdminBotsListPage } from './pages/admin/bots/AdminBotsListPage.js';
 import { LoginPage } from './pages/auth/LoginPage.js';
 import { RegisterPage } from './pages/auth/RegisterPage.js';
 import { VerifyEmailPage } from './pages/auth/VerifyEmailPage.js';
@@ -38,6 +41,11 @@ export const App = ({ client, botsClient }: AppProps) => (
             <Route path="/bots/:id" element={<BotDetailPage />} />
             <Route path="/exchange-accounts" element={<ExchangeAccountsPage />} />
             <Route path="/connections" element={<ConnectionsPage />} />
+          </Route>
+          <Route element={<RequireAdmin />}>
+            <Route path="/admin/bots" element={<AdminBotsListPage />} />
+            <Route path="/admin/bots/new" element={<AdminBotCreatePage />} />
+            <Route path="/admin/bots/:id" element={<AdminBotDetailPage />} />
           </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Routes>

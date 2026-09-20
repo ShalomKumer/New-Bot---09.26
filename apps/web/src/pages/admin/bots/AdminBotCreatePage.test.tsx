@@ -1,0 +1,90 @@
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router';
+import { describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../../../api/http.js';
+import { createFakeBotsClient, sampleAdminBot } from '../../../test/fakeBotsClient.js';
+import { renderApp } from '../../../test/render.js';
+import { AdminBotCreatePage } from './AdminBotCreatePage.js';
+
+const renderPage = (botsClient = createFakeBotsClient()) => {
+  renderApp(
+    <Routes>
+      <Route path="/admin/bots/new" element={<AdminBotCreatePage />} />
+      <Route path="/admin/bots/:id" element={<p>bot detail page</p>} />
+    </Routes>,
+    { route: '/admin/bots/new', botsClient },
+  );
+  return botsClient;
+};
+
+const fields = () => ({
+  key: screen.getByLabelText('מזהה (key)'),
+  name: screen.getByLabelText('שם'),
+  symbol: screen.getByLabelText('סימבול'),
+  timeframe: screen.getByLabelText('טווח זמן'),
+  submit: screen.getByRole('button', { name: 'יצירת בוט' }),
+});
+
+const fillValidForm = async () => {
+  const f = fields();
+  await userEvent.type(f.key, 'btc-1d-strategy-1');
+  await userEvent.type(f.name, 'BTC 1D · Strategy 1');
+  await userEvent.type(f.symbol, 'BTCUSDT');
+  await userEvent.type(f.timeframe, '1D');
+  return f;
+};
+
+describe('AdminBotCreatePage', () => {
+  it('refuses an empty submit without calling the API', async () => {
+    const client = renderPage();
+
+    await userEvent.click(fields().submit);
+
+    const f = fields();
+    expect(f.key).toHaveAccessibleDescription(/נא להזין מזהה/);
+    expect(f.name).toHaveAccessibleDescription('נא להזין שם לבוט');
+    expect(f.symbol).toHaveAccessibleDescription(/נא להזין את הסימבול/);
+    expect(f.timeframe).toHaveAccessibleDescription('נא להזין טווח זמן');
+    expect(client.admin.createBot).not.toHaveBeenCalled();
+  });
+
+  it('creates a bot and shows the webhook secret exactly once', async () => {
+    const client = createFakeBotsClient();
+    client.admin.createBot.mockResolvedValue({
+      bot: sampleAdminBot({ id: 'bot-1' }),
+      webhookSecret: 's3cr3t-webhook-value',
+    });
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+
+    renderPage(client);
+    const f = await fillValidForm();
+    await userEvent.click(f.submit);
+
+    expect(await screen.findByText('s3cr3t-webhook-value')).toBeInTheDocument();
+    expect(client.admin.createBot).toHaveBeenCalledWith({
+      key: 'btc-1d-strategy-1',
+      name: 'BTC 1D · Strategy 1',
+      symbol: 'BTCUSDT',
+      timeframe: '1D',
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'העתקה' }));
+    expect(writeText).toHaveBeenCalledWith('s3cr3t-webhook-value');
+
+    await userEvent.click(screen.getByRole('link', { name: 'למעבר לדף הבוט' }));
+    expect(await screen.findByText('bot detail page')).toBeInTheDocument();
+  });
+
+  it('shows that the key is already taken', async () => {
+    const client = createFakeBotsClient();
+    client.admin.createBot.mockRejectedValue(new ApiError(409, 'BOT_KEY_TAKEN', 'x'));
+    renderPage(client);
+
+    const f = await fillValidForm();
+    await userEvent.click(f.submit);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('כבר קיים בוט עם המזהה הזה');
+  });
+});

@@ -45,6 +45,11 @@ const ProductLinks = () => {
       <Link to="/exchange-accounts" className={navLink}>
         חשבונות בורסה
       </Link>
+      {user.role === 'admin' && (
+        <Link to="/admin/bots" className={navLink}>
+          ניהול
+        </Link>
+      )}
     </>
   );
 };

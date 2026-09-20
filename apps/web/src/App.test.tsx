@@ -95,4 +95,27 @@ describe('App routing', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'BTC 1D' })).toBeVisible();
   });
+
+  it('keeps the admin bots page behind sign-in', async () => {
+    renderAt('/admin/bots');
+    expect(await screen.findByRole('heading', { level: 1, name: 'התחברות' })).toBeVisible();
+  });
+
+  it('shows a verified non-admin the not-found page for an admin route', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ role: 'user', emailVerified: true }));
+
+    renderAt('/admin/bots', client);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'הדף לא נמצא' })).toBeVisible();
+  });
+
+  it('serves the admin bots page to a verified admin', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ role: 'admin', emailVerified: true }));
+
+    renderAt('/admin/bots', client);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'ניהול בוטים' })).toBeVisible();
+  });
 });

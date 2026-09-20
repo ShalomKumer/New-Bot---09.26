@@ -74,5 +74,17 @@ describe('Navbar', () => {
       '/connections',
     );
     expect(screen.getByRole('link', { name: 'בוטים' })).toHaveAttribute('href', '/bots');
+    expect(screen.queryByRole('link', { name: 'ניהול' })).not.toBeInTheDocument();
+  });
+
+  it('shows the admin link only to a verified admin', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ role: 'admin', emailVerified: true }));
+    renderNavbar(client);
+
+    expect(await screen.findByRole('link', { name: 'ניהול' })).toHaveAttribute(
+      'href',
+      '/admin/bots',
+    );
   });
 });
