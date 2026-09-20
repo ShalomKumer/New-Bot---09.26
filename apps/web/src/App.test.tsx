@@ -65,4 +65,18 @@ describe('App routing', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'חשבונות בורסה' })).toBeVisible();
   });
+
+  it('keeps the connections page behind sign-in and verification', async () => {
+    renderAt('/connections');
+    expect(await screen.findByRole('heading', { level: 1, name: 'התחברות' })).toBeVisible();
+  });
+
+  it('serves the connections page to a verified user', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
+
+    renderAt('/connections', client);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'החיבורים שלי' })).toBeVisible();
+  });
 });

@@ -35,9 +35,14 @@ const ProductLinks = () => {
   if (user === null || !user.emailVerified) return null;
 
   return (
-    <Link to="/exchange-accounts" className={navLink}>
-      חשבונות בורסה
-    </Link>
+    <>
+      <Link to="/connections" className={navLink}>
+        החיבורים שלי
+      </Link>
+      <Link to="/exchange-accounts" className={navLink}>
+        חשבונות בורסה
+      </Link>
+    </>
   );
 };
 
