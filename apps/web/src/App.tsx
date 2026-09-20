@@ -1,32 +1,41 @@
 import { Route, Routes } from 'react-router';
 import type { AuthClient } from './api/authClient.js';
-import { RequireAuth, RequireGuest } from './components/guards.js';
+import type { BotsClient } from './api/botsClient.js';
+import { RequireAuth, RequireGuest, RequireVerified } from './components/guards.js';
 import { AuthProvider } from './contexts/AuthContext.js';
+import { BotsClientProvider } from './contexts/BotsClientContext.js';
 import { ThemeProvider } from './contexts/ThemeContext.js';
 import { LoginPage } from './pages/auth/LoginPage.js';
 import { RegisterPage } from './pages/auth/RegisterPage.js';
 import { VerifyEmailPage } from './pages/auth/VerifyEmailPage.js';
+import { ExchangeAccountsPage } from './pages/exchange-accounts/ExchangeAccountsPage.js';
 import { HomePage } from './pages/HomePage.js';
 import { NotFoundPage } from './pages/NotFoundPage.js';
 
 export interface AppProps {
   readonly client: AuthClient;
+  readonly botsClient: BotsClient;
 }
 
-export const App = ({ client }: AppProps) => (
+export const App = ({ client, botsClient }: AppProps) => (
   <ThemeProvider>
     <AuthProvider client={client}>
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route element={<RequireGuest />}>
-          <Route path="/register" element={<RegisterPage />} />
-          <Route path="/login" element={<LoginPage />} />
-        </Route>
-        <Route element={<RequireAuth />}>
-          <Route path="/verify-email" element={<VerifyEmailPage />} />
-        </Route>
-        <Route path="*" element={<NotFoundPage />} />
-      </Routes>
+      <BotsClientProvider client={botsClient}>
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route element={<RequireGuest />}>
+            <Route path="/register" element={<RegisterPage />} />
+            <Route path="/login" element={<LoginPage />} />
+          </Route>
+          <Route element={<RequireAuth />}>
+            <Route path="/verify-email" element={<VerifyEmailPage />} />
+          </Route>
+          <Route element={<RequireVerified />}>
+            <Route path="/exchange-accounts" element={<ExchangeAccountsPage />} />
+          </Route>
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </BotsClientProvider>
     </AuthProvider>
   </ThemeProvider>
 );

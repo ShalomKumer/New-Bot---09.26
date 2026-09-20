@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ChangeEvent, FormEvent, ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { ApiError } from '../../api/authClient.js';
+import { invalidFieldsOf } from '../../api/fieldErrors.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/Alert.js';
 import { Button } from '../../components/Button.js';
@@ -9,7 +10,6 @@ import { GoogleSignInButton, OrDivider } from '../../components/GoogleSignInButt
 import { Input } from '../../components/Input.js';
 import { Layout } from '../../components/Layout.js';
 import { useAuth } from '../../contexts/AuthContext.js';
-import { invalidFieldsOf } from './fieldErrors.js';
 import {
   PASSWORD_MIN_LENGTH,
   validateDisplayName,

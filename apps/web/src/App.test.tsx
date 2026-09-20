@@ -3,11 +3,16 @@ import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { App } from './App.js';
 import { createFakeAuthClient, sampleUser } from './test/fakeAuthClient.js';
+import { createFakeBotsClient } from './test/fakeBotsClient.js';
 
-const renderAt = (route: string, client = createFakeAuthClient()) => {
+const renderAt = (
+  route: string,
+  client = createFakeAuthClient(),
+  botsClient = createFakeBotsClient(),
+) => {
   render(
     <MemoryRouter initialEntries={[route]}>
-      <App client={client} />
+      <App client={client} botsClient={botsClient} />
     </MemoryRouter>,
   );
   return client;
@@ -45,5 +50,19 @@ describe('App routing', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'הדף לא נמצא' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'לדף הבית' })).toHaveAttribute('href', '/');
+  });
+
+  it('keeps the exchange accounts page behind sign-in and verification', async () => {
+    renderAt('/exchange-accounts');
+    expect(await screen.findByRole('heading', { level: 1, name: 'התחברות' })).toBeVisible();
+  });
+
+  it('serves the exchange accounts page to a verified user', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
+
+    renderAt('/exchange-accounts', client);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'חשבונות בורסה' })).toBeVisible();
   });
 });

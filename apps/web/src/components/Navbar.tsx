@@ -26,6 +26,21 @@ const ThemeToggle = () => {
   );
 };
 
+const navLink =
+  'hidden shrink-0 rounded-full px-3 py-1.5 text-sm font-medium tracking-tight text-ink-muted transition-colors hover:bg-surface-secondary hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:inline';
+
+/** Links to product pages: only meaningful once the account can actually use them. */
+const ProductLinks = () => {
+  const { user } = useAuth();
+  if (user === null || !user.emailVerified) return null;
+
+  return (
+    <Link to="/exchange-accounts" className={navLink}>
+      חשבונות בורסה
+    </Link>
+  );
+};
+
 const SessionMenu = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -71,6 +86,7 @@ export const Navbar = () => (
         מסחר אוטומטי
       </Link>
       <div className="flex min-w-0 items-center gap-2">
+        <ProductLinks />
         <SessionMenu />
         <ThemeToggle />
       </div>

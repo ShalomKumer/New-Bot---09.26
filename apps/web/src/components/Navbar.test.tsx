@@ -48,4 +48,24 @@ describe('Navbar', () => {
 
     expect(await screen.findByText('home page')).toBeInTheDocument();
   });
+
+  it('hides product links from a visitor and from an unverified user', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ emailVerified: false }));
+    renderNavbar(client);
+
+    await screen.findByText(sampleUser().displayName);
+    expect(screen.queryByRole('link', { name: 'חשבונות בורסה' })).not.toBeInTheDocument();
+  });
+
+  it('shows product links to a verified user', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
+    renderNavbar(client);
+
+    expect(await screen.findByRole('link', { name: 'חשבונות בורסה' })).toHaveAttribute(
+      'href',
+      '/exchange-accounts',
+    );
+  });
 });
