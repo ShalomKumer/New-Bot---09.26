@@ -17,7 +17,7 @@ const IMAGE_URL_MAX_LENGTH = 500;
 /** Immutable once created - only the create form validates it. */
 export const validateBotKey = (value: string): string | undefined => {
   const trimmed = value.trim();
-  if (trimmed === '') return 'נא להזין מזהה לבוט';
+  if (trimmed === '') return 'נא להזין מזהה לאסטרטגיה';
   if (trimmed.length < 3 || trimmed.length > 64 || !KEY_PATTERN.test(trimmed)) {
     return 'המזהה יכול להכיל רק אותיות לועזיות קטנות, ספרות ומקפים, 3 עד 64 תווים';
   }
@@ -26,7 +26,7 @@ export const validateBotKey = (value: string): string | undefined => {
 
 export const validateBotName = (value: string): string | undefined => {
   const length = value.trim().length;
-  if (length === 0) return 'נא להזין שם לבוט';
+  if (length === 0) return 'נא להזין שם לאסטרטגיה';
   if (length < NAME_MIN_LENGTH || length > NAME_MAX_LENGTH) {
     return `השם חייב להכיל ${NAME_MIN_LENGTH} עד ${NAME_MAX_LENGTH} תווים`;
   }

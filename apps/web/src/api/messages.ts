@@ -14,9 +14,9 @@ const byCode: Readonly<Record<string, string>> = {
 
   // bots-connections
   EMAIL_NOT_VERIFIED: 'יש לאמת את כתובת האימייל כדי להמשיך',
-  BOT_KEY_TAKEN: 'כבר קיים בוט עם המזהה הזה',
-  BOT_RETIRED: 'הבוט הזה הוצא משימוש ולא ניתן לערוך אותו',
-  BOT_NOT_DRAFT: 'אפשר למחוק רק בוט שעדיין בטיוטה',
+  BOT_KEY_TAKEN: 'כבר קיימת אסטרטגיה עם המזהה הזה',
+  BOT_RETIRED: 'האסטרטגיה הזו הוצאה משימוש ולא ניתן לערוך אותה',
+  BOT_NOT_DRAFT: 'אפשר למחוק רק אסטרטגיה שעדיין בטיוטה',
   BOT_NOT_ACTIVE: 'אפשר להתחיל לסחור רק באסטרטגיה פעילה',
   INVALID_STATUS_TRANSITION: 'לא ניתן לעבור למצב הזה מהמצב הנוכחי',
   SERVICE_UNAVAILABLE: 'השירות אינו זמין כרגע. נסו שוב מאוחר יותר',

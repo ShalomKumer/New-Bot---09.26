@@ -1,26 +1,34 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import type { CatalogBot } from '../../api/botsClient.js';
+import type { AdminBot, CatalogBot } from '../../api/botsClient.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/Alert.js';
 import { buttonClassName } from '../../components/Button.js';
 import { Layout } from '../../components/Layout.js';
 import { LoadingState } from '../../components/LoadingState.js';
+import { useAuth } from '../../contexts/AuthContext.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
+import { BOT_STATUS_LABELS, BOT_STATUS_TONES } from './statusDisplay.js';
 
 export const StrategiesPage = () => {
   const client = useBotsClient();
+  const { user, loading: authLoading } = useAuth();
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
+  const isAdmin = user?.role === 'admin';
 
-  const [strategies, setStrategies] = useState<readonly CatalogBot[] | null>(null);
+  const [strategies, setStrategies] = useState<readonly (CatalogBot | AdminBot)[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (authLoading) return;
     let cancelled = false;
 
-    client
-      .listBots()
+    // An admin also sees drafts and switched-off strategies, which the catalog hides.
+    const request: Promise<readonly (CatalogBot | AdminBot)[]> = isAdmin
+      ? client.admin.listBots()
+      : client.listBots();
+    request
       .then((list) => {
         if (!cancelled) setStrategies(list);
       })
@@ -33,16 +41,29 @@ export const StrategiesPage = () => {
     return () => {
       cancelled = true;
     };
-  }, [client, redirectOnUnverified]);
+  }, [client, isAdmin, authLoading, redirectOnUnverified]);
 
   return (
     <Layout title="אסטרטגיות" maxWidth="lg">
+      {isAdmin && (
+        <div className="flex items-center justify-between gap-4">
+          <p className="text-ink-muted">
+            כמנהלים אתם רואים את כל האסטרטגיות, כולל טיוטות ואסטרטגיות לא פעילות.
+          </p>
+          <Link to="/strategies/new" className={buttonClassName('primary', 'shrink-0')}>
+            אסטרטגיה חדשה
+          </Link>
+        </div>
+      )}
+
       {strategies === null && <LoadingState />}
 
       {strategies !== null && loadError !== null && <Alert tone="error">{loadError}</Alert>}
 
       {strategies !== null && loadError === null && strategies.length === 0 && (
-        <p className="text-ink-muted">אין עדיין אסטרטגיות זמינות.</p>
+        <p className="text-ink-muted">
+          {isAdmin ? 'עדיין לא נוצרו אסטרטגיות.' : 'אין עדיין אסטרטגיות זמינות.'}
+        </p>
       )}
 
       {strategies !== null && strategies.length > 0 && (
@@ -70,13 +91,24 @@ export const StrategiesPage = () => {
                   {strategy.symbol} · {strategy.timeframe}
                 </p>
               </div>
-              <Link
-                to={`/strategies/${strategy.id}/start`}
-                aria-label={`להתחיל לסחור באסטרטגיה ${strategy.name}`}
-                className={buttonClassName('primary', 'relative z-10 h-9 shrink-0 px-4 text-sm')}
-              >
-                להתחיל לסחור
-              </Link>
+              <div className="flex shrink-0 items-center gap-3">
+                {isAdmin && (
+                  <span
+                    className={`rounded-full px-2.5 py-1 text-xs font-medium ${BOT_STATUS_TONES[strategy.status]}`}
+                  >
+                    {BOT_STATUS_LABELS[strategy.status]}
+                  </span>
+                )}
+                {strategy.status === 'active' && (
+                  <Link
+                    to={`/strategies/${strategy.id}/start`}
+                    aria-label={`להתחיל לסחור באסטרטגיה ${strategy.name}`}
+                    className={buttonClassName('primary', 'relative z-10 h-9 px-4 text-sm')}
+                  >
+                    להתחיל לסחור
+                  </Link>
+                )}
+              </div>
             </li>
           ))}
         </ul>

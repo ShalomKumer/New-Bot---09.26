@@ -49,7 +49,6 @@ const useProductLinks = (): readonly ProductLink[] | null => {
     { to: '/strategies', label: 'אסטרטגיות' },
     { to: '/bots', label: 'בוטים' },
     { to: '/exchange-accounts', label: 'חשבונות בורסה' },
-    ...(user.role === 'admin' ? [{ to: '/admin/bots', label: 'ניהול' }] : []),
   ];
 };
 

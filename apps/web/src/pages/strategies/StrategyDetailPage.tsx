@@ -1,35 +1,44 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import type { CatalogBot } from '../../api/botsClient.js';
+import type { AdminBot, CatalogBot } from '../../api/botsClient.js';
 import { ApiError } from '../../api/http.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/Alert.js';
 import { buttonClassName } from '../../components/Button.js';
 import { Layout } from '../../components/Layout.js';
 import { LoadingState } from '../../components/LoadingState.js';
+import { useAuth } from '../../contexts/AuthContext.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
 import { NotFoundPage } from '../NotFoundPage.js';
+import { StrategyAdminPanel } from './StrategyAdminPanel.js';
+
+type Strategy = CatalogBot | AdminBot;
 
 type Load =
   | { readonly status: 'loading' }
   | { readonly status: 'not-found' }
   | { readonly status: 'error'; readonly message: string }
-  | { readonly status: 'ready'; readonly strategy: CatalogBot };
+  | { readonly status: 'ready'; readonly strategy: Strategy };
+
+const isAdminBot = (strategy: Strategy): strategy is AdminBot => 'key' in strategy;
 
 export const StrategyDetailPage = () => {
   const { id } = useParams<{ id: string }>();
   const client = useBotsClient();
+  const { user, loading: authLoading } = useAuth();
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
+  const isAdmin = user?.role === 'admin';
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
 
   useEffect(() => {
-    if (id === undefined) return;
+    if (id === undefined || authLoading) return;
     let cancelled = false;
 
-    client
-      .getBot(id)
+    // An admin also sees drafts and switched-off strategies, which the catalog hides.
+    const request: Promise<Strategy> = isAdmin ? client.admin.getBot(id) : client.getBot(id);
+    request
       .then((strategy) => {
         if (!cancelled) setLoad({ status: 'ready', strategy });
       })
@@ -45,7 +54,7 @@ export const StrategyDetailPage = () => {
     return () => {
       cancelled = true;
     };
-  }, [id, client, redirectOnUnverified]);
+  }, [id, client, isAdmin, authLoading, redirectOnUnverified]);
 
   if (id === undefined || load.status === 'not-found') return <NotFoundPage />;
   if (load.status === 'loading') {
@@ -74,12 +83,21 @@ export const StrategyDetailPage = () => {
         {strategy.description !== undefined && <p className="text-ink">{strategy.description}</p>}
       </div>
 
-      <Link
-        to={`/strategies/${strategy.id}/start`}
-        className={buttonClassName('primary', 'w-full')}
-      >
-        להתחיל לסחור
-      </Link>
+      {strategy.status === 'active' && (
+        <Link
+          to={`/strategies/${strategy.id}/start`}
+          className={buttonClassName('primary', 'w-full')}
+        >
+          להתחיל לסחור
+        </Link>
+      )}
+
+      {isAdmin && isAdminBot(strategy) && (
+        <StrategyAdminPanel
+          bot={strategy}
+          onBotChange={(updated) => setLoad({ status: 'ready', strategy: updated })}
+        />
+      )}
     </Layout>
   );
 };

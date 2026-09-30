@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { Link } from 'react-router';
-import { invalidFieldsOf } from '../../../api/fieldErrors.js';
-import { describeError } from '../../../api/messages.js';
-import { Alert } from '../../../components/Alert.js';
-import { Button, buttonClassName } from '../../../components/Button.js';
-import { CopyButton } from '../../../components/CopyButton.js';
-import { Input } from '../../../components/Input.js';
-import { Layout } from '../../../components/Layout.js';
-import { useBotsClient } from '../../../contexts/BotsClientContext.js';
-import { useRedirectOnEmailNotVerified } from '../../../hooks/useRedirectOnEmailNotVerified.js';
+import { invalidFieldsOf } from '../../api/fieldErrors.js';
+import { describeError } from '../../api/messages.js';
+import { Alert } from '../../components/Alert.js';
+import { Button, buttonClassName } from '../../components/Button.js';
+import { CopyButton } from '../../components/CopyButton.js';
+import { Input } from '../../components/Input.js';
+import { Layout } from '../../components/Layout.js';
+import { useBotsClient } from '../../contexts/BotsClientContext.js';
+import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
 import {
   validateBotKey,
   validateBotName,
@@ -58,7 +58,7 @@ const validate = (values: Values): Errors => ({
 const hasErrors = (errors: Errors): boolean =>
   Object.values(errors).some((message) => message !== undefined);
 
-export const AdminBotCreatePage = () => {
+export const StrategyCreatePage = () => {
   const client = useBotsClient();
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
 
@@ -121,8 +121,10 @@ export const AdminBotCreatePage = () => {
 
   if (created !== null) {
     return (
-      <Layout title="הבוט נוצר">
-        <Alert tone="success">הבוט נוצר בהצלחה, כטיוטה. הפעילו אותו מדף הבוט כשהוא מוכן.</Alert>
+      <Layout title="האסטרטגיה נוצרה">
+        <Alert tone="success">
+          האסטרטגיה נוצרה בהצלחה, כטיוטה. פרסמו אותה מדף האסטרטגיה כשהיא מוכנה.
+        </Alert>
 
         <div className="flex flex-col gap-1.5">
           <p className="text-sm font-medium">סוד ה-webhook</p>
@@ -140,15 +142,15 @@ export const AdminBotCreatePage = () => {
           </div>
         </div>
 
-        <Link to={`/admin/bots/${created.id}`} className={buttonClassName('primary', 'w-full')}>
-          למעבר לדף הבוט
+        <Link to={`/strategies/${created.id}`} className={buttonClassName('primary', 'w-full')}>
+          למעבר לדף האסטרטגיה
         </Link>
       </Layout>
     );
   }
 
   return (
-    <Layout title="בוט חדש">
+    <Layout title="אסטרטגיה חדשה">
       <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
         {formError !== null && <Alert tone="error">{formError}</Alert>}
 
@@ -217,7 +219,7 @@ export const AdminBotCreatePage = () => {
         />
 
         <Button type="submit" loading={submitting} className="mt-1 w-full">
-          יצירת בוט
+          יצירת אסטרטגיה
         </Button>
       </form>
     </Layout>

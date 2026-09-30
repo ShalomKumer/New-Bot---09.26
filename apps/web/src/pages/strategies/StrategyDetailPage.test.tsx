@@ -42,6 +42,17 @@ describe('StrategyDetailPage', () => {
     expect(client.getBot).toHaveBeenCalledWith('bot-1');
   });
 
+  it('gives a regular user no management panel and never calls the admin API', async () => {
+    const client = createFakeBotsClient();
+    client.getBot.mockResolvedValue(sampleCatalogBot({ id: 'bot-1', name: 'BTC 1D' }));
+    renderPage(client);
+    await waitForLoaded();
+
+    expect(screen.queryByRole('heading', { name: 'ניהול' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'השבתה' })).not.toBeInTheDocument();
+    expect(client.admin.getBot).not.toHaveBeenCalled();
+  });
+
   it('shows "not found" for a strategy the API refuses (inactive, draft or unknown)', async () => {
     const client = createFakeBotsClient();
     client.getBot.mockRejectedValue(new ApiError(404, 'NOT_FOUND', 'x'));

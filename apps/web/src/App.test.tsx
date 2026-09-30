@@ -127,26 +127,38 @@ describe('App routing', () => {
     },
   );
 
-  it('keeps the admin bots page behind sign-in', async () => {
-    renderAt('/admin/bots');
+  it('keeps the new-strategy page behind sign-in', async () => {
+    renderAt('/strategies/new');
     expect(await screen.findByRole('heading', { level: 1, name: 'התחברות' })).toBeVisible();
   });
 
-  it('shows a verified non-admin the not-found page for an admin route', async () => {
+  it('shows a verified non-admin the not-found page for the new-strategy page', async () => {
     const client = createFakeAuthClient();
     client.me.mockResolvedValue(sampleUser({ role: 'user', emailVerified: true }));
 
-    renderAt('/admin/bots', client);
+    renderAt('/strategies/new', client);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'הדף לא נמצא' })).toBeVisible();
   });
 
-  it('serves the admin bots page to a verified admin', async () => {
+  it('serves the new-strategy page to a verified admin', async () => {
     const client = createFakeAuthClient();
     client.me.mockResolvedValue(sampleUser({ role: 'admin', emailVerified: true }));
 
-    renderAt('/admin/bots', client);
+    renderAt('/strategies/new', client);
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'ניהול בוטים' })).toBeVisible();
+    expect(await screen.findByRole('heading', { level: 1, name: 'אסטרטגיה חדשה' })).toBeVisible();
   });
+
+  it.each(['/admin/bots', '/admin/bots/bot-1', '/admin/bots/new'])(
+    'no longer serves the retired admin route %s, even to an admin',
+    async (path) => {
+      const client = createFakeAuthClient();
+      client.me.mockResolvedValue(sampleUser({ role: 'admin', emailVerified: true }));
+
+      renderAt(path, client);
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'הדף לא נמצא' })).toBeVisible();
+    },
+  );
 });

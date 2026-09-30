@@ -2,19 +2,19 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError } from '../../../api/http.js';
-import { createFakeBotsClient, sampleAdminBot } from '../../../test/fakeBotsClient.js';
-import { renderApp } from '../../../test/render.js';
-import { AdminBotCreatePage } from './AdminBotCreatePage.js';
+import { ApiError } from '../../api/http.js';
+import { createFakeBotsClient, sampleAdminBot } from '../../test/fakeBotsClient.js';
+import { renderApp } from '../../test/render.js';
+import { StrategyCreatePage } from './StrategyCreatePage.js';
 
 const renderPage = (botsClient = createFakeBotsClient()) => {
   renderApp(
     <Routes>
-      <Route path="/admin/bots/new" element={<AdminBotCreatePage />} />
-      <Route path="/admin/bots/:id" element={<p>bot detail page</p>} />
+      <Route path="/strategies/new" element={<StrategyCreatePage />} />
+      <Route path="/strategies/:id" element={<p>strategy page</p>} />
       <Route path="/verify-email" element={<p>verify page</p>} />
     </Routes>,
-    { route: '/admin/bots/new', botsClient },
+    { route: '/strategies/new', botsClient },
   );
   return botsClient;
 };
@@ -24,7 +24,7 @@ const fields = () => ({
   name: screen.getByLabelText('שם'),
   symbol: screen.getByLabelText('סימבול'),
   timeframe: screen.getByLabelText('טווח זמן'),
-  submit: screen.getByRole('button', { name: 'יצירת בוט' }),
+  submit: screen.getByRole('button', { name: 'יצירת אסטרטגיה' }),
 });
 
 const fillValidForm = async () => {
@@ -44,7 +44,7 @@ describe('AdminBotCreatePage', () => {
 
     const f = fields();
     expect(f.key).toHaveAccessibleDescription(/נא להזין מזהה/);
-    expect(f.name).toHaveAccessibleDescription('נא להזין שם לבוט');
+    expect(f.name).toHaveAccessibleDescription('נא להזין שם לאסטרטגיה');
     expect(f.symbol).toHaveAccessibleDescription(/נא להזין את הסימבול/);
     expect(f.timeframe).toHaveAccessibleDescription('נא להזין טווח זמן');
     expect(client.admin.createBot).not.toHaveBeenCalled();
@@ -74,8 +74,8 @@ describe('AdminBotCreatePage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'העתקה' }));
     expect(writeText).toHaveBeenCalledWith('s3cr3t-webhook-value');
 
-    await userEvent.click(screen.getByRole('link', { name: 'למעבר לדף הבוט' }));
-    expect(await screen.findByText('bot detail page')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('link', { name: 'למעבר לדף האסטרטגיה' }));
+    expect(await screen.findByText('strategy page')).toBeInTheDocument();
   });
 
   it('shows that the key is already taken', async () => {
@@ -86,7 +86,7 @@ describe('AdminBotCreatePage', () => {
     const f = await fillValidForm();
     await userEvent.click(f.submit);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('כבר קיים בוט עם המזהה הזה');
+    expect(await screen.findByRole('alert')).toHaveTextContent('כבר קיימת אסטרטגיה עם המזהה הזה');
   });
 
   it('redirects to /verify-email when creating reports an unverified email', async () => {

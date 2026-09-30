@@ -5,9 +5,6 @@ import { RequireAdmin, RequireAuth, RequireGuest, RequireVerified } from './comp
 import { AuthProvider } from './contexts/AuthContext.js';
 import { BotsClientProvider } from './contexts/BotsClientContext.js';
 import { ThemeProvider } from './contexts/ThemeContext.js';
-import { AdminBotCreatePage } from './pages/admin/bots/AdminBotCreatePage.js';
-import { AdminBotDetailPage } from './pages/admin/bots/AdminBotDetailPage.js';
-import { AdminBotsListPage } from './pages/admin/bots/AdminBotsListPage.js';
 import { LoginPage } from './pages/auth/LoginPage.js';
 import { RegisterPage } from './pages/auth/RegisterPage.js';
 import { VerifyEmailPage } from './pages/auth/VerifyEmailPage.js';
@@ -17,6 +14,7 @@ import { MyBotsPage } from './pages/my-bots/MyBotsPage.js';
 import { NotFoundPage } from './pages/NotFoundPage.js';
 import { StartTradingPage } from './pages/strategies/StartTradingPage.js';
 import { StrategiesPage } from './pages/strategies/StrategiesPage.js';
+import { StrategyCreatePage } from './pages/strategies/StrategyCreatePage.js';
 import { StrategyDetailPage } from './pages/strategies/StrategyDetailPage.js';
 
 export interface AppProps {
@@ -45,9 +43,7 @@ export const App = ({ client, botsClient }: AppProps) => (
             <Route path="/exchange-accounts" element={<ExchangeAccountsPage />} />
           </Route>
           <Route element={<RequireAdmin />}>
-            <Route path="/admin/bots" element={<AdminBotsListPage />} />
-            <Route path="/admin/bots/new" element={<AdminBotCreatePage />} />
-            <Route path="/admin/bots/:id" element={<AdminBotDetailPage />} />
+            <Route path="/strategies/new" element={<StrategyCreatePage />} />
           </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Routes>

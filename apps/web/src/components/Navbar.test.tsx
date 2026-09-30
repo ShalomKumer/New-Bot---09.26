@@ -71,18 +71,15 @@ describe('Navbar', () => {
     );
     expect(screen.getByRole('link', { name: 'אסטרטגיות' })).toHaveAttribute('href', '/strategies');
     expect(screen.getByRole('link', { name: 'בוטים' })).toHaveAttribute('href', '/bots');
-    expect(screen.queryByRole('link', { name: 'ניהול' })).not.toBeInTheDocument();
   });
 
-  it('shows the admin link only to a verified admin', async () => {
+  it('gives an admin the same links - management lives on the strategy pages, not in a separate area', async () => {
     const client = createFakeAuthClient();
     client.me.mockResolvedValue(sampleUser({ role: 'admin', emailVerified: true }));
     renderNavbar(client);
 
-    expect(await screen.findByRole('link', { name: 'ניהול' })).toHaveAttribute(
-      'href',
-      '/admin/bots',
-    );
+    expect(await screen.findByRole('link', { name: 'אסטרטגיות' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'ניהול' })).not.toBeInTheDocument();
   });
   describe('mobile menu', () => {
     const renderVerified = async (role: 'user' | 'admin' = 'user') => {
@@ -127,15 +124,13 @@ describe('Navbar', () => {
       expect(hrefs).toEqual(['/strategies', '/bots', '/exchange-accounts']);
     });
 
-    it('adds the admin area only for an admin', async () => {
+    it('offers an admin the same links, with no separate admin area', async () => {
       const button = await renderVerified('admin');
       await userEvent.click(button);
 
       const menu = document.getElementById('mobile-menu') as HTMLElement;
-      expect(within(menu).getByRole('link', { name: 'ניהול' })).toHaveAttribute(
-        'href',
-        '/admin/bots',
-      );
+      expect(within(menu).queryByRole('link', { name: 'ניהול' })).not.toBeInTheDocument();
+      expect(within(menu).getAllByRole('link')).toHaveLength(3);
     });
 
     it('closes on Escape and returns focus to its button', async () => {

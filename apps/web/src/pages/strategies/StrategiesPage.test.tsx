@@ -2,17 +2,22 @@ import { screen, waitForElementToBeRemoved, within } from '@testing-library/reac
 import { Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../api/http.js';
-import { createFakeBotsClient, sampleCatalogBot } from '../../test/fakeBotsClient.js';
+import { createFakeAuthClient, sampleUser } from '../../test/fakeAuthClient.js';
+import {
+  createFakeBotsClient,
+  sampleAdminBot,
+  sampleCatalogBot,
+} from '../../test/fakeBotsClient.js';
 import { renderApp } from '../../test/render.js';
 import { StrategiesPage } from './StrategiesPage.js';
 
-const renderPage = (botsClient = createFakeBotsClient()) => {
+const renderPage = (botsClient = createFakeBotsClient(), client = createFakeAuthClient()) => {
   renderApp(
     <Routes>
       <Route path="/strategies" element={<StrategiesPage />} />
       <Route path="/verify-email" element={<p>verify page</p>} />
     </Routes>,
-    { route: '/strategies', botsClient },
+    { route: '/strategies', botsClient, client },
   );
   return botsClient;
 };
@@ -49,6 +54,19 @@ describe('StrategiesPage', () => {
     );
     expect(screen.getByText('אסטרטגיית מגמה')).toBeInTheDocument();
     expect(screen.getByText('BTCUSDT · 1D')).toBeInTheDocument();
+  });
+
+  it('gives a regular user no management controls and never calls the admin API', async () => {
+    const auth = createFakeAuthClient();
+    auth.me.mockResolvedValue(sampleUser({ role: 'user', emailVerified: true }));
+    const client = createFakeBotsClient();
+    client.listBots.mockResolvedValue([sampleCatalogBot({ name: 'BTC 1D' })]);
+    renderPage(client, auth);
+    await waitForLoaded();
+
+    expect(screen.queryByRole('link', { name: 'אסטרטגיה חדשה' })).not.toBeInTheDocument();
+    expect(screen.queryByText('פעילה')).not.toBeInTheDocument();
+    expect(client.admin.listBots).not.toHaveBeenCalled();
   });
 
   it('keeps the two links of a card separate - never a link inside a link', async () => {
@@ -97,5 +115,58 @@ describe('StrategiesPage', () => {
     await waitForLoaded();
 
     expect(await screen.findByRole('alert')).toHaveTextContent('משהו השתבש');
+  });
+});
+
+describe('StrategiesPage as an admin', () => {
+  const renderAsAdmin = (client: ReturnType<typeof createFakeBotsClient>) => {
+    const auth = createFakeAuthClient();
+    auth.me.mockResolvedValue(sampleUser({ role: 'admin', emailVerified: true }));
+    return renderPage(client, auth);
+  };
+
+  it('lists every strategy - drafts and inactive ones too - each with its state', async () => {
+    const client = createFakeBotsClient();
+    client.admin.listBots.mockResolvedValue([
+      sampleAdminBot({ id: 'a', name: 'פעילה אחת', status: 'active' }),
+      sampleAdminBot({ id: 'b', name: 'טיוטה אחת', status: 'draft' }),
+      sampleAdminBot({ id: 'c', name: 'מושבתת אחת', status: 'paused' }),
+    ]);
+    renderAsAdmin(client);
+    await waitForLoaded();
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    expect(screen.getByText('פעילה')).toBeInTheDocument();
+    expect(screen.getByText('טיוטה')).toBeInTheDocument();
+    expect(screen.getByText('לא פעילה')).toBeInTheDocument();
+    expect(client.listBots).not.toHaveBeenCalled();
+  });
+
+  it('offers "start trading" only on a strategy that is active', async () => {
+    const client = createFakeBotsClient();
+    client.admin.listBots.mockResolvedValue([
+      sampleAdminBot({ id: 'a', name: 'פעילה אחת', status: 'active' }),
+      sampleAdminBot({ id: 'b', name: 'טיוטה אחת', status: 'draft' }),
+    ]);
+    renderAsAdmin(client);
+    await waitForLoaded();
+
+    expect(screen.getAllByRole('link', { name: /להתחיל לסחור/ })).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'טיוטה אחת' })).toHaveAttribute(
+      'href',
+      '/strategies/b',
+    );
+  });
+
+  it('links to creating a new strategy', async () => {
+    const client = createFakeBotsClient();
+    renderAsAdmin(client);
+    await waitForLoaded();
+
+    expect(screen.getByRole('link', { name: 'אסטרטגיה חדשה' })).toHaveAttribute(
+      'href',
+      '/strategies/new',
+    );
+    expect(screen.getByText('עדיין לא נוצרו אסטרטגיות.')).toBeInTheDocument();
   });
 });
