@@ -1,10 +1,11 @@
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
-import { afterAll, afterEach, beforeAll } from 'vitest';
+import { afterAll, afterEach, beforeAll, expect, vi } from 'vitest';
 import { parseEnv, type Env } from '../platform/env.js';
 import { createLogger } from '../platform/logger.js';
 // Registers every model so `syncIndexes()` builds the real unique constraints.
 import '../platform/db/models.js';
+import { AuditLogModel } from '../modules/audit/audit-log.model.js';
 
 /** A complete, valid environment for tests. Override any single value per test. */
 export const createTestEnv = (overrides: Record<string, string> = {}): Env =>
@@ -43,3 +44,19 @@ export const useMemoryMongo = (): void => {
     await server.stop();
   });
 };
+
+/**
+ * The audit log is written fire-and-forget, so a test that reads it straight after the response
+ * can beat the write - which happens under load. These wait until the expected entries have landed.
+ */
+export const waitForAuditCount = (filter: Record<string, unknown>, count: number): Promise<void> =>
+  vi.waitFor(async () => {
+    expect(await AuditLogModel.countDocuments(filter)).toBe(count);
+  });
+
+export const waitForAuditEntry = (filter: Record<string, unknown>) =>
+  vi.waitFor(async () => {
+    const entry = await AuditLogModel.findOne(filter);
+    expect(entry).not.toBeNull();
+    return entry!;
+  });
