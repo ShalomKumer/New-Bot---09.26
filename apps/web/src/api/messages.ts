@@ -29,6 +29,12 @@ const byCode: Readonly<Record<string, string>> = {
   EXCHANGE_NOT_SUPPORTED_BY_BOT: 'הבורסה של חשבון זה אינה נתמכת על ידי האסטרטגיה הזו',
   ALREADY_CONNECTED_TO_BOT: 'כבר יש לכם בוט על האסטרטגיה הזו',
   EXCHANGE_ACCOUNT_ALREADY_CONNECTED: 'על חשבון הבורסה הזה כבר יש בוט אחר',
+
+  // connection guide
+  GUIDE_VERSION_CONFLICT: 'המדריך שונה בינתיים על ידי מישהו אחר. טענו אותו מחדש ונסו שוב',
+  GUIDE_IMAGE_UNKNOWN: 'אחת התמונות במדריך כבר לא קיימת. הוסיפו אותה מחדש',
+  UNSUPPORTED_IMAGE_TYPE: 'אפשר להעלות רק תמונות PNG, JPEG או WebP',
+  UNSUPPORTED_MEDIA_TYPE: 'אפשר להעלות רק תמונות PNG, JPEG או WebP',
 };
 
 export const GENERIC_ERROR_MESSAGE = 'משהו השתבש. נסו שוב';

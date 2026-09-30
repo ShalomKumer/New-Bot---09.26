@@ -1,4 +1,12 @@
-import type { BotStatus, ConnectionPauseReason, ConnectionStatus, ExchangeId } from '@app/shared';
+import { guideImagePath } from '@app/shared';
+import type {
+  BotStatus,
+  ConnectionPauseReason,
+  ConnectionStatus,
+  ExchangeId,
+  GuideImageContentType,
+  GuideStep,
+} from '@app/shared';
 import type { HttpClient } from './http.js';
 
 /** The catalog view ("אסטרטגיות"): what any signed-in user sees. Only active strategies. */
@@ -107,6 +115,20 @@ export interface CreateConnectionInput {
   readonly exchangeAccountId: string;
 }
 
+/** The connection guide of one exchange. `version` 0 means nobody has written it yet. */
+export interface Guide {
+  readonly exchange: ExchangeId;
+  readonly steps: readonly GuideStep[];
+  readonly version: number;
+  readonly updatedAt: string | null;
+}
+
+export interface UploadedGuideImage {
+  readonly id: string;
+  readonly contentType: GuideImageContentType;
+  readonly size: number;
+}
+
 export interface BotsClient {
   // Catalog - any signed-in, verified user.
   listBots(): Promise<readonly CatalogBot[]>;
@@ -121,7 +143,17 @@ export interface BotsClient {
     changeBotStatus(id: string, status: BotStatus): Promise<AdminBot>;
     rotateBotSecret(id: string): Promise<{ bot: AdminBot; webhookSecret: string }>;
     deleteBot(id: string): Promise<void>;
+    saveGuide(
+      exchange: ExchangeId,
+      input: { readonly expectedVersion: number; readonly steps: readonly GuideStep[] },
+    ): Promise<Guide>;
+    uploadGuideImage(exchange: ExchangeId, file: Blob): Promise<UploadedGuideImage>;
   };
+
+  // The sub-account connection guide, read by any signed-in user.
+  getGuide(exchange: ExchangeId): Promise<Guide>;
+  /** Where an uploaded guide screenshot is served from. */
+  guideImageUrl(imageId: string): string;
 
   // The caller's own exchange accounts.
   listExchangeAccounts(): Promise<readonly ExchangeAccount[]>;
@@ -179,7 +211,21 @@ export const createBotsClient = ({ http }: BotsClientOptions): BotsClient => {
           body: {},
         }),
       deleteBot: (id) => request<void>(`/api/admin/bots/${id}`, { method: 'DELETE' }),
+      saveGuide: (exchange, input) =>
+        request<{ guide: Guide }>(`/api/admin/guides/${exchange}`, {
+          method: 'PUT',
+          body: input,
+        }).then((p) => p.guide),
+      uploadGuideImage: (exchange, file) =>
+        request<{ image: UploadedGuideImage }>(`/api/admin/guides/${exchange}/images`, {
+          method: 'POST',
+          rawBody: { data: file, contentType: file.type },
+        }).then((p) => p.image),
     },
+
+    getGuide: (exchange) =>
+      request<{ guide: Guide }>(`/api/guides/${exchange}`, { method: 'GET' }).then((p) => p.guide),
+    guideImageUrl: (imageId) => `${http.baseUrl}${guideImagePath(imageId)}`,
 
     listExchangeAccounts: () =>
       request<{ exchangeAccounts: readonly ExchangeAccount[] }>('/api/exchange-accounts', {

@@ -73,4 +73,37 @@ describe('createHttpClient', () => {
     ).rejects.toBeInstanceOf(ApiError);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
+
+  it('sends a file as it is, labelled with its own type, and never as JSON', async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(json(201, { ok: true }));
+    const http = createHttpClient({ baseUrl: 'https://api.test', fetchImpl });
+    const data = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' });
+
+    await http.request('/api/upload', {
+      method: 'POST',
+      rawBody: { data, contentType: 'image/png' },
+    });
+
+    const [, init] = fetchImpl.mock.calls[0]!;
+    expect(init?.body).toBe(data);
+    expect(init?.headers).toMatchObject({ 'Content-Type': 'image/png' });
+    expect(init?.credentials).toBe('include');
+  });
+
+  it('sends the same file again after a refresh', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(json(401, {}))
+      .mockResolvedValueOnce(json(200, {})) // the refresh
+      .mockResolvedValueOnce(json(201, { ok: true }));
+    const http = createHttpClient({ baseUrl: 'https://api.test', fetchImpl });
+    const data = new Blob(['x'], { type: 'image/webp' });
+
+    await http.request('/api/upload', {
+      method: 'POST',
+      rawBody: { data, contentType: 'image/webp' },
+    });
+
+    expect(fetchImpl.mock.calls[2]?.[1]?.body).toBe(data);
+  });
 });

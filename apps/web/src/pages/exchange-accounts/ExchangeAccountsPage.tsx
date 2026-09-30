@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
-import { SUPPORTED_EXCHANGES } from '@app/shared';
+import { EXCHANGE_NAMES, SUPPORTED_EXCHANGES } from '@app/shared';
 import type { ExchangeId } from '@app/shared';
 import { invalidFieldsOf } from '../../api/fieldErrors.js';
 import { describeError } from '../../api/messages.js';
@@ -25,11 +25,6 @@ type Values = Record<Field, string>;
 type Errors = Partial<Record<Field, string | undefined>>;
 
 const EMPTY: Values = { label: '', subAccountRef: '', apiKey: '', apiSecret: '' };
-
-const EXCHANGE_NAMES: Readonly<Record<ExchangeId, string>> = {
-  binance: 'Binance',
-  bybit: 'Bybit',
-};
 
 const SERVER_FIELD_MESSAGES: Readonly<Record<Field, string>> = {
   label: 'השם אינו תקין',
