@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -86,5 +86,93 @@ describe('Navbar', () => {
       'href',
       '/admin/bots',
     );
+  });
+  describe('mobile menu', () => {
+    const renderVerified = async (role: 'user' | 'admin' = 'user') => {
+      const client = createFakeAuthClient();
+      client.me.mockResolvedValue(sampleUser({ role, emailVerified: true }));
+      renderApp(
+        <Routes>
+          <Route path="/" element={<Navbar />} />
+          <Route
+            path="/connections"
+            element={
+              <>
+                <Navbar />
+                <p>connections page</p>
+              </>
+            }
+          />
+        </Routes>,
+        { route: '/', client },
+      );
+      return screen.findByRole('button', { name: 'תפריט' });
+    };
+
+    it('is closed until asked for, and says so', async () => {
+      const button = await renderVerified();
+
+      expect(button).toHaveAttribute('aria-expanded', 'false');
+      expect(button).toHaveAttribute('aria-controls', 'mobile-menu');
+      expect(document.getElementById('mobile-menu')).toBeNull();
+    });
+
+    it('lists every product link when opened, including the connections page', async () => {
+      const button = await renderVerified();
+      await userEvent.click(button);
+
+      expect(button).toHaveAttribute('aria-expanded', 'true');
+      const menu = document.getElementById('mobile-menu');
+      expect(menu).not.toBeNull();
+      const hrefs = within(menu as HTMLElement)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href'));
+      expect(hrefs).toEqual(['/bots', '/connections', '/exchange-accounts']);
+    });
+
+    it('adds the admin area only for an admin', async () => {
+      const button = await renderVerified('admin');
+      await userEvent.click(button);
+
+      const menu = document.getElementById('mobile-menu') as HTMLElement;
+      expect(within(menu).getByRole('link', { name: 'ניהול' })).toHaveAttribute(
+        'href',
+        '/admin/bots',
+      );
+    });
+
+    it('closes on Escape and returns focus to its button', async () => {
+      const button = await renderVerified();
+      await userEvent.click(button);
+      await userEvent.tab();
+      expect(document.getElementById('mobile-menu')).toContainElement(
+        document.activeElement as HTMLElement,
+      );
+
+      await userEvent.keyboard('{Escape}');
+
+      expect(document.getElementById('mobile-menu')).toBeNull();
+      expect(button).toHaveFocus();
+    });
+
+    it('closes after following a link', async () => {
+      const button = await renderVerified();
+      await userEvent.click(button);
+      const menu = document.getElementById('mobile-menu') as HTMLElement;
+
+      await userEvent.click(within(menu).getByRole('link', { name: 'החיבורים שלי' }));
+
+      expect(await screen.findByText('connections page')).toBeInTheDocument();
+      expect(document.getElementById('mobile-menu')).toBeNull();
+    });
+
+    it('is not offered to a visitor or an unverified user', async () => {
+      const client = createFakeAuthClient();
+      client.me.mockResolvedValue(sampleUser({ emailVerified: false }));
+      renderNavbar(client);
+
+      await screen.findByText(sampleUser().displayName);
+      expect(screen.queryByRole('button', { name: 'תפריט' })).not.toBeInTheDocument();
+    });
   });
 });

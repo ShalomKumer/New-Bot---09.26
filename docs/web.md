@@ -50,6 +50,13 @@ to `/verify-email`. That hiding is presentation - the API answers `403` to a
 non-admin on `/api/admin/*` and is the real boundary. Return paths must be
 in-app (`/...`, never `//host` or a full URL).
 
+Navigation (`components/Navbar.tsx`): from `sm` (640 px) up the product links sit in
+the bar; below that a "תפריט" disclosure button opens the same links in a list under
+the bar (`aria-expanded` / `aria-controls`, closes on Escape - focus returns to the
+button - on following a link, and on any route change). A phone would otherwise have
+no way to reach "החיבורים שלי" (pause / disconnect) or the admin area. It appears only
+when the product links do: never for a visitor or an unverified user.
+
 ## Talking to the API
 
 `api/http.ts` is the only place that calls `fetch`. `createHttpClient` sends
