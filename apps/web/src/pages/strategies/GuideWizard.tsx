@@ -10,6 +10,7 @@ import { LoadingState } from '../../components/LoadingState.js';
 import { TextButton } from '../../components/TextButton.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
+import { useFocusOnMount } from '../../hooks/useFocusOnMount.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
 import { ExchangeAccountForm } from '../exchange-accounts/ExchangeAccountForm.js';
 import { GuideBlocks } from '../guides/GuideBlocks.js';
@@ -41,6 +42,43 @@ interface KeyStepProps {
   readonly onBack: () => void;
 }
 
+interface SavedPanelProps {
+  readonly starting: boolean;
+  readonly error: string | null;
+  readonly onRetry: () => void;
+}
+
+/** Shown in place of the key form once the account is saved; it takes focus, as the form is gone. */
+const SavedPanel = ({ starting, error, onRetry }: SavedPanelProps) => {
+  const ref = useFocusOnMount<HTMLDivElement>();
+
+  return (
+    <div ref={ref} tabIndex={-1} className="flex max-w-md flex-col gap-4 outline-none">
+      <Alert tone="success">החשבון נשמר.</Alert>
+      {starting && <LoadingState />}
+      {error !== null && (
+        <>
+          <Alert tone="error">{error}</Alert>
+          <p className="text-sm text-ink-muted">
+            החשבון כבר שמור, ואין צורך להזין את המפתח שוב. אפשר לנסות לחבר אליו את הבוט מחדש.
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button onClick={onRetry} loading={starting}>
+              ניסיון חוזר
+            </Button>
+            <Link
+              to="/exchange-accounts"
+              className="font-medium text-accent underline-offset-4 hover:underline"
+            >
+              לחשבונות שלי
+            </Link>
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
+
 /**
  * The last screen: the key goes in, the account is saved, and the bot is started on it. If the
  * account is saved but starting fails, the account is kept and only the start is retried - a
@@ -51,35 +89,11 @@ const KeyStep = ({ bot, exchange, guideIsEmpty, onBack }: KeyStepProps) => {
   const [created, setCreated] = useState<ExchangeAccount | null>(null);
 
   if (created !== null) {
-    return (
-      <div className="flex flex-col gap-4">
-        <Alert tone="success">החשבון נשמר.</Alert>
-        {starting && <LoadingState />}
-        {error !== null && (
-          <>
-            <Alert tone="error">{error}</Alert>
-            <p className="text-sm text-ink-muted">
-              החשבון כבר שמור, ואין צורך להזין את המפתח שוב. אפשר לנסות לחבר אליו את הבוט מחדש.
-            </p>
-            <div className="flex flex-wrap items-center gap-3">
-              <Button onClick={() => void start(created.id)} loading={starting}>
-                ניסיון חוזר
-              </Button>
-              <Link
-                to="/exchange-accounts"
-                className="font-medium text-accent underline-offset-4 hover:underline"
-              >
-                לחשבונות שלי
-              </Link>
-            </div>
-          </>
-        )}
-      </div>
-    );
+    return <SavedPanel starting={starting} error={error} onRetry={() => void start(created.id)} />;
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex max-w-md flex-col gap-5">
       {guideIsEmpty && <Alert tone="info">המדריך לבורסה הזו עדיין לא נכתב.</Alert>}
       <p className="text-ink-muted">
         הזינו את פרטי תת-החשבון ב-{EXCHANGE_NAMES[exchange]} ואת המפתח שיצרתם. המפתח חייב להיות עם
@@ -145,7 +159,16 @@ export const GuideWizard = ({ bot, exchange, step, onStep, onLeave }: GuideWizar
   }, [step, ready, editing]);
 
   if (load.status === 'loading') return <LoadingState />;
-  if (load.status === 'error') return <Alert tone="error">{load.message}</Alert>;
+  if (load.status === 'error') {
+    // The guide is a help, not a gate: without it the user can still enter a key they already have.
+    return (
+      <div className="flex flex-col gap-6">
+        <Alert tone="error">{load.message}</Alert>
+        <p className="text-ink-muted">אם המפתח כבר מוכן, אפשר להמשיך גם בלי המדריך.</p>
+        <KeyStep bot={bot} exchange={exchange} guideIsEmpty={false} onBack={onLeave} />
+      </div>
+    );
+  }
 
   if (editing) {
     return (

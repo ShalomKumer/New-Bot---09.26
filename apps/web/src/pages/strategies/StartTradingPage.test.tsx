@@ -496,13 +496,18 @@ describe('StartTradingPage', () => {
       expect(where()).toBe('?exchange=binance');
     });
 
-    it('shows a message, not a blank page, when the guide cannot be loaded', async () => {
+    it('says so, but still lets the user enter a key they already have, when the guide cannot be loaded', async () => {
       const client = setup();
       client.getGuide.mockRejectedValue(new ApiError(500, 'INTERNAL_ERROR', 'x'));
+      client.createExchangeAccount.mockResolvedValue(sampleExchangeAccount({ id: 'acct-new' }));
+      client.createConnection.mockResolvedValue(sampleConnection());
       renderPage(client, `${START}?exchange=binance&step=1`);
 
       expect(await screen.findByRole('alert')).toBeInTheDocument();
-      expect(screen.queryByLabelText('מפתח API')).not.toBeInTheDocument();
+      await fillKeyForm();
+      await userEvent.click(screen.getByRole('button', { name: 'חיבור והתחלת מסחר' }));
+
+      expect(await screen.findByText('my bots page')).toBeInTheDocument();
     });
 
     it('redirects to /verify-email when the guide reports an unverified email', async () => {
@@ -612,6 +617,20 @@ describe('StartTradingPage', () => {
         botId: 'bot-1',
         exchangeAccountId: 'acct-new',
       });
+    });
+
+    it('puts focus on the result when the form is replaced by it', async () => {
+      const client = setup();
+      client.createExchangeAccount.mockResolvedValue(sampleExchangeAccount({ id: 'acct-new' }));
+      client.createConnection.mockRejectedValue(new ApiError(409, 'BOT_NOT_ACTIVE', 'x'));
+      await gotoKey(client);
+
+      await fillKeyForm();
+      await userEvent.click(screen.getByRole('button', { name: 'חיבור והתחלת מסחר' }));
+
+      const saved = (await screen.findByText('החשבון נשמר.')).closest('[tabindex="-1"]');
+      expect(saved).not.toBeNull();
+      await waitFor(() => expect(saved).toHaveFocus());
     });
 
     it('goes back from the key to the last guide step', async () => {

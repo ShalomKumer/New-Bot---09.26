@@ -235,7 +235,7 @@ export const GuideEditor = ({ exchange, guide, onSaved, onCancel, onReload }: Gu
         {steps.map((step, index) => {
           const stepNumber = index + 1;
           return (
-            <li key={step.id} className="flex flex-col gap-4 rounded-2xl border border-line p-5">
+            <li key={step.id} className="flex flex-col gap-4 rounded-xl border border-line p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-semibold tracking-tight">שלב {stepNumber}</h3>
                 <div className="flex flex-wrap items-center">

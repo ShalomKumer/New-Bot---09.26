@@ -101,23 +101,26 @@ export const ExchangeAccountForm = ({
 
     setSubmitting(true);
     setFormError(null);
+    let created: ExchangeAccount;
     try {
-      const created = await client.createExchangeAccount({
+      created = await client.createExchangeAccount({
         exchange,
         label: values.label.trim(),
         subAccountRef: values.subAccountRef.trim(),
         apiKey: values.apiKey,
         apiSecret: values.apiSecret,
       });
-      // The secret is no longer needed on this page: drop it before anything else happens.
-      setValues(EMPTY);
-      onCreated(created);
     } catch (error) {
-      if (redirectOnUnverified(error)) return;
-      showFailure(error);
-    } finally {
+      if (!redirectOnUnverified(error)) showFailure(error);
       setSubmitting(false);
+      return;
     }
+
+    // Saved. The secret is no longer needed on this page: drop it, and only then hand over - what
+    // the caller does next is its own business and never a failure of the save.
+    setValues(EMPTY);
+    setSubmitting(false);
+    onCreated(created);
   };
 
   return (

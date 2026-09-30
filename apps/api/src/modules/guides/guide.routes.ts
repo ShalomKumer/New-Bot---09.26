@@ -103,14 +103,16 @@ export const createGuideImagesRouter = ({
   router.use(requireAuth);
 
   router.get('/:id', async (req, res) => {
-    const { contentType, data } = await service.getImage(idParam(req));
+    const { contentType, data } = await service.getImage(idParam(req), {
+      includeUnpublished: currentUser(req).role === 'admin',
+    });
     res
       .type(contentType)
       .set({
         'Content-Length': String(data.length),
-        // Addressed by id and never changed once stored, so it can be kept indefinitely - but
-        // privately, because it sits behind sign-in.
-        'Cache-Control': 'private, max-age=31536000, immutable',
+        // Private, because it sits behind sign-in, and short: a screenshot an admin removes (say,
+        // one that showed too much) must stop being served from browser caches within minutes.
+        'Cache-Control': 'private, max-age=300',
       })
       .send(data);
   });

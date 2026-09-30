@@ -72,7 +72,14 @@ export interface GuideService {
     adminId: string,
     meta: RequestMeta,
   ): Promise<GuideImageView>;
-  getImage(id: string): Promise<{ contentType: GuideImageContentType; data: Buffer }>;
+  /**
+   * A screenshot's bytes. Anyone signed in may read one that a saved guide shows; one that is only
+   * uploaded (not saved into a guide yet) is an admin's draft, and is hidden from everyone else.
+   */
+  getImage(
+    id: string,
+    options: { readonly includeUnpublished: boolean },
+  ): Promise<{ contentType: GuideImageContentType; data: Buffer }>;
 }
 
 const emptyGuide = (exchange: ExchangeId): GuideView => ({
@@ -82,17 +89,24 @@ const emptyGuide = (exchange: ExchangeId): GuideView => ({
   updatedAt: null,
 });
 
-// Re-parsed on the way out: what leaves the API is exactly what the shared schema describes,
-// whatever the stored document looks like.
-const toView = (exchange: ExchangeId, guide: Guide & { updatedAt?: Date }): GuideView => ({
-  exchange,
-  steps: guideStepsSchema.parse(guide.steps),
-  version: guide.version,
-  updatedAt: guide.updatedAt?.toISOString() ?? null,
-});
-
 export const createGuideService = ({ logger }: { logger: Logger }): GuideService => {
   const audit = createAuditService(logger);
+
+  // Re-parsed on the way out: what leaves the API is exactly what the shared schema describes. A
+  // stored guide that no longer parses is shown as empty (and logged) rather than failing - the
+  // users can still connect, and an admin can overwrite it at the version it has.
+  const toView = (exchange: ExchangeId, guide: Guide & { updatedAt?: Date }): GuideView => {
+    const parsed = guideStepsSchema.safeParse(guide.steps);
+    if (!parsed.success) {
+      logger.error({ exchange }, 'Stored guide does not match the schema; showing it as empty');
+    }
+    return {
+      exchange,
+      steps: parsed.success ? parsed.data : [],
+      version: guide.version,
+      updatedAt: guide.updatedAt?.toISOString() ?? null,
+    };
+  };
 
   /** Deletes what a save left unreferenced: images it removed, and uploads that never got saved. */
   const sweepImages = async (
@@ -129,7 +143,9 @@ export const createGuideService = ({ logger }: { logger: Logger }): GuideService
       }
 
       const before = await GuideModel.findOne({ exchange }).select('steps').lean();
-      const previous = before === null ? [] : imageIdsOf(guideStepsSchema.parse(before.steps));
+      // What the last version showed; if it cannot be read, the age rule in the sweep still applies.
+      const previousSteps = before === null ? null : guideStepsSchema.safeParse(before.steps);
+      const previous = previousSteps?.success === true ? imageIdsOf(previousSteps.data) : [];
 
       let saved: (Guide & { updatedAt?: Date }) | null;
       if (input.expectedVersion === 0) {
@@ -192,10 +208,18 @@ export const createGuideService = ({ logger }: { logger: Logger }): GuideService
       return { id: image.id as string, contentType, size: data.length };
     },
 
-    async getImage(id) {
+    async getImage(id, { includeUnpublished }) {
       if (!Types.ObjectId.isValid(id)) throw new NotFoundError('Image not found');
       const image = await GuideImageModel.findById(id);
       if (image === null) throw new NotFoundError('Image not found');
+
+      if (!includeUnpublished) {
+        const shown = await GuideModel.exists({
+          exchange: image.exchange,
+          'steps.blocks.imageId': id,
+        });
+        if (shown === null) throw new NotFoundError('Image not found');
+      }
       return { contentType: image.contentType, data: image.data };
     },
   };

@@ -70,8 +70,11 @@ service.
 - At most **3 MB**, enforced while the body is read (`413` otherwise). The web checks type and size
   first.
 - Served to **signed-in users only**, with the detected type, `X-Content-Type-Options: nosniff`
-  (helmet) and `Cache-Control: private, max-age=31536000, immutable` - the id never changes what
-  it points at.
+  (helmet) and `Cache-Control: private, max-age=300`. The cache is short on purpose: a screenshot
+  an admin removes (say, one that showed too much) must stop being served from browser caches
+  within minutes, not a year.
+- **Drafts stay private.** A screenshot that no saved guide shows yet (just uploaded, or just
+  removed) is readable by admins only; everyone else gets a 404 even if they know the id.
 - A guide may only point at images uploaded for **the same exchange**
   (`400 GUIDE_IMAGE_UNKNOWN` otherwise).
 - **Cleanup:** a save deletes the images the previous version used and the new one does not, and
@@ -100,7 +103,7 @@ risks the 16 MB document limit.
 **Decision.** A. One backup, nothing to configure, and access control is the same middleware as the
 rest of the API. The 3 MB cap keeps each document small; immutable ids let browsers cache it.
 
-**Consequences.** Reads come from the database, but they are rare and cached by the browser. If the
+**Consequences.** Reads come from the database, but they are rare and cached briefly by the browser. If the
 number of images or their traffic ever grows enough to matter, move the bytes to an object store
 behind the same two functions (`addImage`, `getImage`) - the guide only holds ids, so nothing else
 changes.

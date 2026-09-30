@@ -357,6 +357,19 @@ describe('PUT /api/admin/guides/:exchange', () => {
       expect(await GuideImageModel.findById(other)).not.toBeNull();
     });
 
+    it('still saves when cleaning up old images fails', async () => {
+      const admin = await registerAdmin();
+      const id = (await upload(admin.cookie, PNG)).body.image.id as string;
+      await save(admin.cookie, withImage(id));
+      vi.spyOn(GuideImageModel, 'deleteMany').mockRejectedValueOnce(new Error('db hiccup'));
+
+      const res = await save(admin.cookie, { expectedVersion: 1, steps: [step()] });
+
+      expect(res.status).toBe(200);
+      expect(res.body.guide.version).toBe(2);
+      vi.restoreAllMocks();
+    });
+
     it('does not sweep anything when the save is refused', async () => {
       const admin = await registerAdmin();
       const id = (await upload(admin.cookie, PNG)).body.image.id as string;
@@ -366,6 +379,27 @@ describe('PUT /api/admin/guides/:exchange', () => {
 
       expect(await GuideImageModel.findById(id)).not.toBeNull();
     });
+  });
+});
+
+describe('a stored guide that no longer matches the schema', () => {
+  it('reads as empty, keeps its version, and an admin can overwrite it', async () => {
+    const admin = await registerAdmin();
+    const user = await registerUser('user@example.com');
+    await GuideModel.collection.insertOne({
+      exchange: 'binance',
+      steps: [{ wrong: 'shape' }],
+      version: 3,
+      updatedBy: new Types.ObjectId(admin.userId),
+    });
+
+    const read = await request(app).get('/api/guides/binance').set('Cookie', user.cookie);
+    expect(read.status).toBe(200);
+    expect(read.body.guide).toMatchObject({ steps: [], version: 3 });
+
+    const fixed = await save(admin.cookie, { expectedVersion: 3, steps: [step()] });
+    expect(fixed.status).toBe(200);
+    expect(fixed.body.guide).toMatchObject({ version: 4, steps: [step()] });
   });
 });
 
@@ -471,6 +505,13 @@ describe('GET /api/guide-images/:id', () => {
   const uploadAs = async (cookie: string, data = PNG, type = 'image/png') =>
     (await upload(cookie, data, type)).body.image.id as string;
 
+  /** Saves a guide that shows the image, which is what makes it visible to everyone signed in. */
+  const publish = (cookie: string, imageId: string) =>
+    save(cookie, {
+      expectedVersion: 0,
+      steps: [step({ blocks: [{ id: 'b1', type: 'image', imageId, alt: 'מסך ההגדרות' }] })],
+    });
+
   it('requires a signed-in user', async () => {
     const admin = await registerAdmin();
     const id = await uploadAs(admin.cookie);
@@ -481,6 +522,7 @@ describe('GET /api/guide-images/:id', () => {
     const admin = await registerAdmin();
     const user = await registerUser('user@example.com');
     const id = await uploadAs(admin.cookie);
+    await publish(admin.cookie, id);
 
     const res = await request(app)
       .get(`/api/guide-images/${id}`)
@@ -498,6 +540,60 @@ describe('GET /api/guide-images/:id', () => {
     expect(res.headers['x-content-type-options']).toBe('nosniff');
     expect(res.headers['cache-control']).toContain('private');
     expect(res.headers['cache-control']).not.toContain('public');
+    // Short, so a screenshot an admin removes stops being served from browser caches soon.
+    expect(res.headers['cache-control']).not.toContain('immutable');
+    expect(res.headers['cache-control']).toContain('max-age=300');
+  });
+
+  it('keeps an uploaded screenshot from everyone but admins until a saved guide shows it', async () => {
+    const admin = await registerAdmin();
+    const user = await registerUser('user@example.com');
+    const id = await uploadAs(admin.cookie);
+
+    // The admin can preview their own draft...
+    expect(
+      (await request(app).get(`/api/guide-images/${id}`).set('Cookie', admin.cookie)).status,
+    ).toBe(200);
+    // ...nobody else can, even knowing the id.
+    const hidden = await request(app).get(`/api/guide-images/${id}`).set('Cookie', user.cookie);
+    expect(hidden.status).toBe(404);
+
+    await publish(admin.cookie, id);
+    expect(
+      (await request(app).get(`/api/guide-images/${id}`).set('Cookie', user.cookie)).status,
+    ).toBe(200);
+  });
+
+  it('stops serving a screenshot to users as soon as a guide no longer shows it', async () => {
+    const admin = await registerAdmin();
+    const user = await registerUser('user@example.com');
+    const id = await uploadAs(admin.cookie);
+    await publish(admin.cookie, id);
+
+    await save(admin.cookie, { expectedVersion: 1, steps: [step()] });
+
+    expect(
+      (await request(app).get(`/api/guide-images/${id}`).set('Cookie', user.cookie)).status,
+    ).toBe(404);
+  });
+
+  it('does not show a screenshot through a guide of another exchange', async () => {
+    const admin = await registerAdmin();
+    const user = await registerUser('user@example.com');
+    const id = await uploadAs(admin.cookie); // binance
+    // A bybit guide cannot reference it (refused on save), and a binance one is what shows it.
+    const refused = await save(
+      admin.cookie,
+      {
+        expectedVersion: 0,
+        steps: [step({ blocks: [{ id: 'b1', type: 'image', imageId: id, alt: 'x' }] })],
+      },
+      'bybit',
+    );
+    expect(refused.status).toBe(400);
+    expect(
+      (await request(app).get(`/api/guide-images/${id}`).set('Cookie', user.cookie)).status,
+    ).toBe(404);
   });
 
   it('serves a JPEG as a JPEG', async () => {

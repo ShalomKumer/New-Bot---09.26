@@ -48,7 +48,7 @@ export const ExchangePicker = ({ bot, onPick }: ExchangePickerProps) => {
                 type="button"
                 disabled={availability !== 'available'}
                 onClick={() => onPick(id)}
-                className="flex min-h-14 w-full flex-col items-start gap-0.5 rounded-2xl border border-line bg-surface-secondary px-5 py-3 text-start transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-line"
+                className="flex min-h-14 w-full flex-col items-start gap-0.5 rounded-xl border border-line bg-surface-secondary px-5 py-3 text-start transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-line"
               >
                 <span className="font-medium tracking-tight">{EXCHANGE_NAMES[id]}</span>
                 {availability !== 'available' && (
