@@ -126,7 +126,7 @@ const AccountRow = ({ account, onDelete, onRename }: AccountRowProps) => {
           </div>
         )}
         {!account.isUsable && (
-          <span className="shrink-0 rounded-full bg-down/10 px-2.5 py-1 text-xs font-medium text-down">
+          <span className="shrink-0 rounded-full bg-down/10 px-2.5 py-1 text-xs font-medium text-ink">
             לא תקין
           </span>
         )}

@@ -16,9 +16,9 @@ const STATUS_LABELS: Readonly<Record<Connection['status'], string>> = {
 };
 
 const STATUS_TONES: Readonly<Record<Connection['status'], string>> = {
-  active: 'bg-up/10 text-up',
-  paused: 'bg-accent/10 text-accent',
-  disabled: 'bg-down/10 text-down',
+  active: 'bg-up/10 text-ink',
+  paused: 'bg-accent/10 text-ink',
+  disabled: 'bg-down/10 text-ink',
 };
 
 /** A bot no longer in the catalog (retired) still shows something meaningful. */
