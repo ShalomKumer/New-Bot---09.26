@@ -238,4 +238,49 @@ describe('createBotsClient - connections', () => {
       method: 'DELETE',
     });
   });
+
+  it('reads and saves the connection guide, and uploads a screenshot as a raw image', async () => {
+    const guide = { exchange: 'binance', steps: [], version: 0, updatedAt: null };
+    const saved = { ...guide, version: 1, updatedAt: '2026-01-01T00:00:00.000Z' };
+    const image = { id: 'a'.repeat(24), contentType: 'image/png', size: 3 };
+    const { client, fetchImpl } = setup(
+      json(200, { guide }),
+      json(200, { guide: saved }),
+      json(201, { image }),
+    );
+
+    await expect(client.getGuide('binance')).resolves.toEqual(guide);
+    expect(callOf(fetchImpl, 0)).toEqual({
+      url: 'https://api.test/api/guides/binance',
+      method: 'GET',
+    });
+
+    await expect(
+      client.admin.saveGuide('binance', { expectedVersion: 0, steps: [] }),
+    ).resolves.toEqual(saved);
+    expect(callOf(fetchImpl, 1)).toEqual({
+      url: 'https://api.test/api/admin/guides/binance',
+      method: 'PUT',
+    });
+    expect(JSON.parse(String(fetchImpl.mock.calls[1]?.[1]?.body))).toEqual({
+      expectedVersion: 0,
+      steps: [],
+    });
+
+    const file = new File([new Uint8Array([1, 2, 3])], 'shot.png', { type: 'image/png' });
+    await expect(client.admin.uploadGuideImage('binance', file)).resolves.toEqual(image);
+    expect(callOf(fetchImpl, 2)).toEqual({
+      url: 'https://api.test/api/admin/guides/binance/images',
+      method: 'POST',
+    });
+    expect(fetchImpl.mock.calls[2]?.[1]?.body).toBe(file);
+    expect(fetchImpl.mock.calls[2]?.[1]?.headers).toMatchObject({ 'Content-Type': 'image/png' });
+  });
+
+  it('builds a screenshot address on the API origin from the shared route', () => {
+    const { client } = setup();
+    expect(client.guideImageUrl('a'.repeat(24))).toBe(
+      `https://api.test/api/guide-images/${'a'.repeat(24)}`,
+    );
+  });
 });

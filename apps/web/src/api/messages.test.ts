@@ -13,6 +13,12 @@ describe('describeError', () => {
     expect(describeError(new ApiError(429, 'VERIFICATION_COOLDOWN', 'x'))).toMatch(/פחות מדקה/);
   });
 
+  it('explains the guide errors an admin can hit', () => {
+    expect(describeError(new ApiError(409, 'GUIDE_VERSION_CONFLICT', 'x'))).toMatch(/מישהו אחר/);
+    expect(describeError(new ApiError(415, 'UNSUPPORTED_IMAGE_TYPE', 'x'))).toMatch(/PNG, JPEG/);
+    expect(describeError(new ApiError(400, 'GUIDE_IMAGE_UNKNOWN', 'x'))).toMatch(/תמונות|תמונה/);
+  });
+
   it('never shows the server message for an unknown code', () => {
     expect(describeError(new ApiError(500, 'WEIRD_NEW_CODE', 'stack trace here'))).toBe(
       GENERIC_ERROR_MESSAGE,

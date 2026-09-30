@@ -21,19 +21,19 @@ or set `VITE_API_URL` (the API origin) at build time and let CORS do its job.
 
 ## Routes
 
-| Path                    | Who           | Page                                                                         |
-| ----------------------- | ------------- | ---------------------------------------------------------------------------- |
-| `/`                     | everyone      | Landing for visitors; greeting + status when in.                             |
-| `/register`             | visitors only | Name, email, password, confirmation, Google.                                 |
-| `/login`                | visitors only | Email, password, Google. Reads `?error=` from the Google callback.           |
-| `/verify-email`         | signed in     | Redeems `?token=` once, resend with 60 s cooldown.                           |
-| `/strategies`           | verified      | "אסטרטגיות": active strategies, each with "להתחיל לסחור". An admin sees all. |
-| `/strategies/new`       | admin         | Create a strategy (as a draft); shows the webhook secret once.               |
-| `/strategies/:id`       | verified      | Strategy page + "להתחיל לסחור". An admin also gets the management panel.     |
-| `/strategies/:id/start` | verified      | Pick an eligible sub-account and start a bot on the strategy.                |
-| `/bots`                 | verified      | "בוטים": the user's own bots - on/off switch, delete, strategy-off notice.   |
-| `/exchange-accounts`    | verified      | List, add, rename (label only, never the credentials), delete own accounts.  |
-| anything else           | everyone      | Not found.                                                                   |
+| Path                    | Who           | Page                                                                                              |
+| ----------------------- | ------------- | ------------------------------------------------------------------------------------------------- |
+| `/`                     | everyone      | Landing for visitors; greeting + status when in.                                                  |
+| `/register`             | visitors only | Name, email, password, confirmation, Google.                                                      |
+| `/login`                | visitors only | Email, password, Google. Reads `?error=` from the Google callback.                                |
+| `/verify-email`         | signed in     | Redeems `?token=` once, resend with 60 s cooldown.                                                |
+| `/strategies`           | verified      | "אסטרטגיות": active strategies, each with "להתחיל לסחור". An admin sees all.                      |
+| `/strategies/new`       | admin         | Create a strategy (as a draft); shows the webhook secret once.                                    |
+| `/strategies/:id`       | verified      | Strategy page + "להתחיל לסחור". An admin also gets the management panel.                          |
+| `/strategies/:id/start` | verified      | Exchange choice, the exchange's step-by-step guide, then the key. See `docs/connection-guide.md`. |
+| `/bots`                 | verified      | "בוטים": the user's own bots - on/off switch, delete, strategy-off notice.                        |
+| `/exchange-accounts`    | verified      | List, add, rename (label only, never the credentials), delete own accounts.                       |
+| anything else           | everyone      | Not found.                                                                                        |
 
 Guards (`components/guards.tsx`): `RequireGuest` sends a signed-in user home
 (or to `/verify-email` when unverified); `RequireAuth` sends a visitor to

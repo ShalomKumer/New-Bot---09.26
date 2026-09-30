@@ -130,6 +130,11 @@ verified their email, or every admin call answers `403 EMAIL_NOT_VERIFIED`
 implements a real adapter - that is the Binance feature, next after this one.
 Until then, `POST /api/exchange-accounts` answers `503` for every exchange.
 
+## The connection guide
+
+The step-by-step "how to connect your sub-account" guide per exchange, its screenshots, and the
+start-trading flow that uses them are in `docs/connection-guide.md`.
+
 ## Not built here
 
 Placing orders, balances, symbol filters, and everything else an exchange

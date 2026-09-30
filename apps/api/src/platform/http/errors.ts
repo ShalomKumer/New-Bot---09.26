@@ -37,8 +37,8 @@ export class ConflictError extends AppError {
 }
 
 export class UnsupportedMediaTypeError extends AppError {
-  constructor() {
-    super('Request body must be JSON', 415, 'UNSUPPORTED_MEDIA_TYPE');
+  constructor(message = 'Request body must be JSON') {
+    super(message, 415, 'UNSUPPORTED_MEDIA_TYPE');
   }
 }
 

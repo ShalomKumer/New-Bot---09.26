@@ -5,11 +5,10 @@ starting a new branch and asks first if the branch name skips it.
 
 ## Committed next
 
-- **The sub-account connection flow (web; the user will specify it)** - "להתחיל
-  לסחור" (`/strategies/:id/start`) today only holds the account picker. The user
-  wants a separate page where they connect their sub-account to the site "like the
-  old site"; the detail is still theirs to give. Shipped in `feature/strategies-pages`
-  (2026-09-30): the strategies / bots / admin-in-place restructure.
+Nothing is committed: the user picks the next feature. Shipped most recently:
+`feature/subaccount-connection-flow` (exchange choice, editable step-by-step guide, key) - see
+`docs/connection-guide.md`. Binance is the first exchange; the user's direction is that more
+exchanges follow one by one, so nothing in that flow may assume a single exchange.
 
 ## After that
 

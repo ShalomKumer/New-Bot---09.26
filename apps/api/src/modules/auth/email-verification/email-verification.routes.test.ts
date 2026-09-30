@@ -3,8 +3,13 @@ import request from 'supertest';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../../app.js';
 import { createMemoryMailer } from '../../../platform/mail/mailer.js';
-import { createTestEnv, createTestLogger, useMemoryMongo } from '../../../test/helpers.js';
-import { AuditLogModel } from '../../audit/audit-log.model.js';
+import {
+  createTestEnv,
+  createTestLogger,
+  useMemoryMongo,
+  waitForAuditCount,
+  waitForAuditEntry,
+} from '../../../test/helpers.js';
 import { UserModel } from '../../users/user.model.js';
 import { hashPassword } from '../password.js';
 import { EmailVerificationTokenModel } from './email-verification-token.model.js';
@@ -100,7 +105,7 @@ describe('registration sends a verification email', () => {
     expect(row.expiresAt.getTime()).toBeLessThanOrEqual(Date.now() + ttlMs);
 
     expect(await isVerified('shalom@example.com')).toBe(false);
-    expect(await AuditLogModel.countDocuments({ action: 'auth.email_verification_sent' })).toBe(1);
+    await waitForAuditCount({ action: 'auth.email_verification_sent' }, 1);
   });
 
   it('escapes the display name inside the HTML body', async () => {
@@ -153,9 +158,7 @@ describe('POST /api/auth/verify-email', () => {
 
     // A verified account keeps no links around.
     expect(await EmailVerificationTokenModel.countDocuments({ userId })).toBe(0);
-    expect(
-      await AuditLogModel.countDocuments({ action: 'auth.email_verified', outcome: 'success' }),
-    ).toBe(1);
+    await waitForAuditCount({ action: 'auth.email_verified', outcome: 'success' }, 1);
   });
 
   it('rejects the same link a second time', async () => {
@@ -195,7 +198,7 @@ describe('POST /api/auth/verify-email', () => {
     expect(res.body.error.code).toBe('INVALID_VERIFICATION_TOKEN');
     expect(await isVerified('shalom@example.com')).toBe(false);
 
-    const failure = await AuditLogModel.findOne({
+    const failure = await waitForAuditEntry({
       action: 'auth.email_verified',
       outcome: 'failure',
     });
@@ -255,7 +258,7 @@ describe('POST /api/auth/verify-email', () => {
     expect(await isVerified('alice@example.com')).toBe(false);
     expect(await isVerified('bob@example.com')).toBe(false);
 
-    const failure = await AuditLogModel.findOne({
+    const failure = await waitForAuditEntry({
       action: 'auth.email_verified',
       outcome: 'failure',
     });

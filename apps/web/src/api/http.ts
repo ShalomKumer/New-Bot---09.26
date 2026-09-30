@@ -65,9 +65,17 @@ const parseBody = async (response: Response): Promise<unknown> => {
   }
 };
 
+/** A file sent as-is (an image upload), not as JSON. */
+export interface HttpRawBody {
+  readonly data: Blob;
+  readonly contentType: string;
+}
+
 export interface HttpRequestOptions {
-  readonly method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  readonly method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   readonly body?: unknown;
+  /** Instead of `body`: the bytes go out untouched, labelled with this content type. */
+  readonly rawBody?: HttpRawBody;
   /** Sign-in routes answer 401 on their own terms; a refresh there would be noise. */
   readonly refreshOnUnauthorized?: boolean;
 }
@@ -96,16 +104,27 @@ export const createHttpClient = ({
 }: HttpClientOptions): HttpClient => {
   let refreshInFlight: Promise<boolean> | undefined;
 
-  const send = async (path: string, { method, body }: HttpRequestOptions): Promise<Response> => {
+  const send = async (
+    path: string,
+    { method, body, rawBody }: HttpRequestOptions,
+  ): Promise<Response> => {
     try {
       return await fetchImpl(`${baseUrl}${path}`, {
         method,
         credentials: 'include',
         headers: {
           Accept: 'application/json',
-          ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+          ...(rawBody !== undefined
+            ? { 'Content-Type': rawBody.contentType }
+            : body !== undefined
+              ? { 'Content-Type': 'application/json' }
+              : {}),
         },
-        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+        ...(rawBody !== undefined
+          ? { body: rawBody.data }
+          : body !== undefined
+            ? { body: JSON.stringify(body) }
+            : {}),
       });
     } catch {
       throw new NetworkError();

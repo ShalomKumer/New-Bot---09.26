@@ -7,6 +7,15 @@ import { z } from 'zod';
 export const exchangeIdSchema = z.enum(['binance', 'bybit']);
 export type ExchangeId = z.infer<typeof exchangeIdSchema>;
 
+/**
+ * What each exchange is called on the site. A `Record` over `ExchangeId`, so adding an exchange
+ * to the enum does not compile until it has a name - the pages read this, never their own list.
+ */
+export const EXCHANGE_NAMES: Readonly<Record<ExchangeId, string>> = {
+  binance: 'Binance',
+  bybit: 'Bybit',
+};
+
 /** Exchanges that are actually wired up and selectable by users today. */
 export const SUPPORTED_EXCHANGES: readonly ExchangeId[] = ['binance'];
 

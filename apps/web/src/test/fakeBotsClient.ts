@@ -5,6 +5,7 @@ import type {
   CatalogBot,
   Connection,
   ExchangeAccount,
+  Guide,
 } from '../api/botsClient.js';
 
 export const sampleCatalogBot = (overrides: Partial<CatalogBot> = {}): CatalogBot => ({
@@ -42,6 +43,14 @@ export const sampleExchangeAccount = (
   ...overrides,
 });
 
+export const sampleGuide = (overrides: Partial<Guide> = {}): Guide => ({
+  exchange: 'binance',
+  steps: [],
+  version: 0,
+  updatedAt: null,
+  ...overrides,
+});
+
 export const sampleConnection = (overrides: Partial<Connection> = {}): Connection => ({
   id: 'conn-1',
   userId: 'user-1',
@@ -71,7 +80,11 @@ export interface FakeBotsClient extends BotsClient {
     readonly changeBotStatus: ReturnType<typeof vi.fn<BotsClient['admin']['changeBotStatus']>>;
     readonly rotateBotSecret: ReturnType<typeof vi.fn<BotsClient['admin']['rotateBotSecret']>>;
     readonly deleteBot: ReturnType<typeof vi.fn<BotsClient['admin']['deleteBot']>>;
+    readonly saveGuide: ReturnType<typeof vi.fn<BotsClient['admin']['saveGuide']>>;
+    readonly uploadGuideImage: ReturnType<typeof vi.fn<BotsClient['admin']['uploadGuideImage']>>;
   };
+  readonly getGuide: ReturnType<typeof vi.fn<BotsClient['getGuide']>>;
+  readonly guideImageUrl: ReturnType<typeof vi.fn<BotsClient['guideImageUrl']>>;
   readonly listExchangeAccounts: ReturnType<typeof vi.fn<BotsClient['listExchangeAccounts']>>;
   readonly getExchangeAccount: ReturnType<typeof vi.fn<BotsClient['getExchangeAccount']>>;
   readonly createExchangeAccount: ReturnType<typeof vi.fn<BotsClient['createExchangeAccount']>>;
@@ -97,7 +110,16 @@ export const createFakeBotsClient = (): FakeBotsClient => ({
     changeBotStatus: vi.fn<BotsClient['admin']['changeBotStatus']>(),
     rotateBotSecret: vi.fn<BotsClient['admin']['rotateBotSecret']>(),
     deleteBot: vi.fn<BotsClient['admin']['deleteBot']>().mockResolvedValue(undefined),
+    saveGuide: vi.fn<BotsClient['admin']['saveGuide']>(),
+    uploadGuideImage: vi.fn<BotsClient['admin']['uploadGuideImage']>(),
   },
+
+  getGuide: vi
+    .fn<BotsClient['getGuide']>()
+    .mockImplementation((exchange) => Promise.resolve(sampleGuide({ exchange }))),
+  guideImageUrl: vi
+    .fn<BotsClient['guideImageUrl']>()
+    .mockImplementation((imageId) => `https://api.test/api/guide-images/${imageId}`),
 
   listExchangeAccounts: vi.fn<BotsClient['listExchangeAccounts']>().mockResolvedValue([]),
   getExchangeAccount: vi.fn<BotsClient['getExchangeAccount']>(),

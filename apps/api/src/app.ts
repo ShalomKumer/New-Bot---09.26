@@ -25,6 +25,12 @@ import { createExchangeAccountService } from './modules/exchange-accounts/exchan
 import { createExchangeAdapterRegistry, type ExchangeAdapter } from './exchanges/adapter.js';
 import { createConnectionsRouter } from './modules/connections/connection.routes.js';
 import { createConnectionService } from './modules/connections/connection.service.js';
+import {
+  createAdminGuidesRouter,
+  createGuideImagesRouter,
+  createGuidesRouter,
+} from './modules/guides/guide.routes.js';
+import { createGuideService } from './modules/guides/guide.service.js';
 
 export interface AppDependencies {
   readonly env: Env;
@@ -145,6 +151,20 @@ export const createApp = ({
   app.use(
     '/api/connections',
     createConnectionsRouter({ service: connectionService, requireAuth: requireVerifiedAuth }),
+  );
+
+  const guideService = createGuideService({ logger });
+  app.use(
+    '/api/guides',
+    createGuidesRouter({ service: guideService, requireAuth: requireVerifiedAuth }),
+  );
+  app.use(
+    '/api/admin/guides',
+    createAdminGuidesRouter({ service: guideService, requireAuth: requireVerifiedAuth }),
+  );
+  app.use(
+    '/api/guide-images',
+    createGuideImagesRouter({ service: guideService, requireAuth: requireVerifiedAuth }),
   );
 
   app.use(notFoundHandler);

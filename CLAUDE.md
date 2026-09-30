@@ -125,5 +125,6 @@ Check the session's skill list at the start of every session for their exact ski
 - `docs/web.md` — web app: dev proxy, routes and guards, API client, forms, test helpers.
 - `docs/design.md` — locked design tokens (colors, shape, type) for `apps/web`.
 - `docs/bots-connections.md` — bots/exchange-accounts/connections routes, rules, error codes.
+- `docs/connection-guide.md` — start-trading flow, per-exchange guide and screenshots, adding an exchange.
 - `docs/roadmap.md` — what's committed next; `/new-feature` checks it before branching.
 - Architecture (living): https://claude.ai/code/artifact/403305d0-578a-48bc-a683-35fb92cfc434

@@ -1,8 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../../../app.js';
-import { createTestEnv, createTestLogger, useMemoryMongo } from '../../../test/helpers.js';
-import { AuditLogModel } from '../../audit/audit-log.model.js';
+import {
+  createTestEnv,
+  createTestLogger,
+  useMemoryMongo,
+  waitForAuditCount,
+} from '../../../test/helpers.js';
 import { UserModel } from '../../users/user.model.js';
 import { hashPassword } from '../password.js';
 import { RefreshSessionModel } from '../refresh-session.model.js';
@@ -176,7 +180,7 @@ describe('GET /api/auth/google/callback - success', () => {
     expect(user?.lastLoginAt).toBeInstanceOf(Date);
 
     expect(await RefreshSessionModel.countDocuments({ userId: user!._id })).toBe(1);
-    expect(await AuditLogModel.countDocuments({ action: 'auth.google_register' })).toBe(1);
+    await waitForAuditCount({ action: 'auth.google_register' }, 1);
   });
 
   it('issues a session that the rest of the API accepts', async () => {
@@ -214,7 +218,7 @@ describe('GET /api/auth/google/callback - success', () => {
     // Identity data the person may have edited is not overwritten by Google.
     expect(after?.email).toBe(PROFILE.email);
     expect(after?.displayName).toBe('Shalom K');
-    expect(await AuditLogModel.countDocuments({ action: 'auth.google_login' })).toBe(1);
+    await waitForAuditCount({ action: 'auth.google_login' }, 1);
   });
 
   it('links Google to an existing account only when that account is already verified', async () => {
@@ -232,7 +236,7 @@ describe('GET /api/auth/google/callback - success', () => {
     expect(user?.googleId).toBe(PROFILE.subject);
     expect(user?.displayName).toBe('Existing');
     expect(await UserModel.countDocuments()).toBe(1);
-    expect(await AuditLogModel.countDocuments({ action: 'auth.google_linked' })).toBe(1);
+    await waitForAuditCount({ action: 'auth.google_linked' }, 1);
   });
 
   it('ignores any redirect target smuggled into the callback', async () => {
@@ -264,13 +268,10 @@ describe('GET /api/auth/google/callback - refusals', () => {
     expect(user?.googleId).toBeUndefined();
     expect(user?.emailVerified).toBe(false);
     expect(await RefreshSessionModel.countDocuments()).toBe(sessionsBefore);
-    expect(
-      await AuditLogModel.countDocuments({
-        action: 'auth.google_login',
-        outcome: 'failure',
-        'metadata.reason': 'link_required',
-      }),
-    ).toBe(1);
+    await waitForAuditCount(
+      { action: 'auth.google_login', outcome: 'failure', 'metadata.reason': 'link_required' },
+      1,
+    );
   });
 
   it('refuses when the email is verified but already linked to a different Google account', async () => {
