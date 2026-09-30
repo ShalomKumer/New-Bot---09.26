@@ -56,7 +56,11 @@ starting a new branch and asks first if the branch name skips it.
   bot detail's account select lists accounts already connected elsewhere (the
   API refuses them) and its "no suitable account" text does not mention an
   unusable one; admin "תיאור מלא" is a one-line input, should be a textarea;
-  a stale form-level alert stays after a field error replaces the cause.
+  a stale form-level alert stays after a field error replaces the cause; the
+  "ביטול" that receives `autoFocus` on an inline confirm is disabled while the
+  action runs, so a failed attempt leaves focus on `<body>` (move it to the error
+  or back to the confirm button); `contrast.test.ts` pulls Node types into the
+  whole web type-check via a triple-slash reference.
 - Signal worker - durable queue, per-signal fan-out, order execution.
 - Password reset.
 - 2FA (TOTP), mandatory for admin accounts.

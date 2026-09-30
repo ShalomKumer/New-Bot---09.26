@@ -14,9 +14,10 @@ const hexToRgb = (hex: string): Rgb => {
   return [0, 2, 4].map((i) => parseInt(value.slice(i, i + 2), 16)) as unknown as Rgb;
 };
 
-/** Every `--color-*: #hex` declaration between the first `{` after `marker` and its `}`. */
-const readTokens = (marker: string): Theme => {
-  const start = css.indexOf(marker);
+/** Every `--color-*: #hex` declaration in the `{ ... }` block opened by `selector`. */
+const readTokens = (selector: RegExp): Theme => {
+  const start = css.search(selector);
+  if (start === -1) throw new Error(`no block matches ${String(selector)}`);
   const body = css.slice(css.indexOf('{', start) + 1, css.indexOf('}', start));
   const tokens: Record<string, Rgb> = {};
   for (const match of body.matchAll(/--color-([\w-]+):\s*(#[0-9a-fA-F]{6})/g)) {
@@ -47,8 +48,8 @@ const AA = 4.5;
 // The palette is locked (docs/design.md); this pins the text/background pairs the components
 // actually use, so a token tweak or a new pairing cannot quietly drop below WCAG AA.
 describe.each([
-  ['light', readTokens('@theme')],
-  ['dark', readTokens('.dark')],
+  ['light', readTokens(/^@theme\s*\{/m)],
+  ['dark', readTokens(/^\.dark\s*\{/m)],
 ] as const)('%s theme contrast', (_name, theme) => {
   const token = (name: string): Rgb => {
     const value = theme[name];
@@ -72,5 +73,16 @@ describe.each([
   it.each(['up', 'accent', 'down'])('ink text on the 10%% %s tint (badges and alerts)', (tone) => {
     const tinted = tint(token(tone), token('surface'), 0.1);
     expect(contrast(token('ink'), tinted)).toBeGreaterThanOrEqual(AA);
+  });
+});
+
+describe('theme parsing', () => {
+  it('reads two different palettes - a dark block that parsed as light would pass vacuously', () => {
+    const light = readTokens(/^@theme\s*\{/m);
+    const dark = readTokens(/^\.dark\s*\{/m);
+
+    expect(Object.keys(dark).sort()).toEqual(Object.keys(light).sort());
+    expect(dark['surface']).not.toEqual(light['surface']);
+    expect(dark['accent']).not.toEqual(light['accent']);
   });
 });

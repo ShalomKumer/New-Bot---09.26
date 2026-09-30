@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes } from 'react-router';
+import { Route, Routes, useNavigate } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { NetworkError } from '../api/authClient.js';
 import { createFakeAuthClient, sampleUser } from '../test/fakeAuthClient.js';
@@ -173,6 +173,96 @@ describe('Navbar', () => {
 
       await screen.findByText(sampleUser().displayName);
       expect(screen.queryByRole('button', { name: 'תפריט' })).not.toBeInTheDocument();
+    });
+
+    describe('dismissal and orientation', () => {
+      // One route serves /p/1 and /p/2, so the Navbar instance (and its state) survives between them.
+      const Stage = () => {
+        const navigate = useNavigate();
+        return (
+          <>
+            <Navbar />
+            <button type="button" onClick={() => navigate('/p/2')}>
+              go
+            </button>
+            <button type="button" onClick={() => navigate(-1)}>
+              back
+            </button>
+            <input aria-label="field" />
+            <p>outside</p>
+          </>
+        );
+      };
+
+      const renderStage = async () => {
+        const client = createFakeAuthClient();
+        client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
+        renderApp(
+          <Routes>
+            <Route path="/p/:id" element={<Stage />} />
+          </Routes>,
+          { route: '/p/1', client },
+        );
+        const button = await screen.findByRole('button', { name: 'תפריט' });
+        await userEvent.click(button);
+        expect(document.getElementById('mobile-menu')).not.toBeNull();
+        return button;
+      };
+
+      it('stays closed when going Back to the page it was opened on', async () => {
+        await renderStage();
+
+        // Keyboard activation: a click outside the bar would close the menu by itself and
+        // make this test pass without exercising the navigation path.
+        screen.getByRole('button', { name: 'go' }).focus();
+        await userEvent.keyboard('{Enter}');
+        expect(document.getElementById('mobile-menu')).toBeNull();
+
+        screen.getByRole('button', { name: 'back' }).focus();
+        await userEvent.keyboard('{Enter}');
+        expect(document.getElementById('mobile-menu')).toBeNull();
+      });
+
+      it('closes on a tap outside the bar, but not on the menu button itself', async () => {
+        const button = await renderStage();
+
+        await userEvent.click(screen.getByText('outside'));
+
+        expect(document.getElementById('mobile-menu')).toBeNull();
+        expect(button).toHaveAttribute('aria-expanded', 'false');
+      });
+
+      it('closes on Escape without pulling focus out of a field the user moved to', async () => {
+        await renderStage();
+        const field = screen.getByLabelText('field');
+        field.focus();
+
+        await userEvent.keyboard('{Escape}');
+
+        expect(document.getElementById('mobile-menu')).toBeNull();
+        expect(field).toHaveFocus();
+      });
+
+      it('marks the current page in the menu', async () => {
+        const client = createFakeAuthClient();
+        client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
+        renderApp(
+          <Routes>
+            <Route path="/connections" element={<Navbar />} />
+          </Routes>,
+          { route: '/connections', client },
+        );
+        await userEvent.click(await screen.findByRole('button', { name: 'תפריט' }));
+
+        const menu = document.getElementById('mobile-menu') as HTMLElement;
+        expect(within(menu).getByRole('link', { name: 'החיבורים שלי' })).toHaveAttribute(
+          'aria-current',
+          'page',
+        );
+        expect(within(menu).getByRole('link', { name: 'בוטים' })).not.toHaveAttribute(
+          'aria-current',
+        );
+      });
     });
   });
 });

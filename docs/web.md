@@ -52,10 +52,12 @@ in-app (`/...`, never `//host` or a full URL).
 
 Navigation (`components/Navbar.tsx`): from `sm` (640 px) up the product links sit in
 the bar; below that a "תפריט" disclosure button opens the same links in a list under
-the bar (`aria-expanded` / `aria-controls`, closes on Escape - focus returns to the
-button - on following a link, and on any route change). A phone would otherwise have
-no way to reach "החיבורים שלי" (pause / disconnect) or the admin area. It appears only
-when the product links do: never for a visitor or an unverified user.
+the bar (`aria-expanded` / `aria-controls`; the current page carries `aria-current`).
+It closes on Escape - focus returns to the button unless it had moved into a form
+field - on a tap outside the bar, and on any navigation, Back included (it forgets the
+location it was opened at, since a history entry keeps its key). A phone would
+otherwise have no way to reach "החיבורים שלי" (pause / disconnect) or the admin area.
+It appears only when the product links do: never for a visitor or an unverified user.
 
 Page titles: `Layout` sets `document.title` to `<page> · מסחר אוטומטי` from its `title`
 prop, so every route has its own title for tabs, history and screen readers.

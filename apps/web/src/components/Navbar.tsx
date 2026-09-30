@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../contexts/AuthContext.js';
 import { useTheme } from '../contexts/ThemeContext.js';
 import { CloseIcon, MenuIcon, MoonIcon, SunIcon } from './icons.js';
@@ -57,9 +57,9 @@ const useProductLinks = (): readonly ProductLink[] | null => {
 const ProductLinks = ({ links }: { readonly links: readonly ProductLink[] }) => (
   <>
     {links.map((link) => (
-      <Link key={link.to} to={link.to} className={navLink}>
+      <NavLink key={link.to} to={link.to} className={navLink}>
         {link.label}
-      </Link>
+      </NavLink>
     ))}
   </>
 );
@@ -99,28 +99,43 @@ const SessionMenu = () => {
 export const Navbar = () => {
   const links = useProductLinks();
   const location = useLocation();
-  // The menu is open for one location only, so any navigation - a link in the menu,
-  // back/forward, a redirect - closes it without an effect to reset it.
+  // The menu is open for one location only: any navigation - a link in the menu, back/forward, a
+  // redirect - closes it. Forgetting the location (not just comparing it) matters: a history
+  // entry keeps its key, so going Back to where it was opened must not reopen it.
   const [openAt, setOpenAt] = useState<string | null>(null);
-  const menuOpen = openAt === location.key;
+  if (openAt !== null && openAt !== location.key) setOpenAt(null);
+  const menuOpen = openAt !== null;
+  const navRef = useRef<HTMLElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
 
-  // Escape closes the menu wherever focus is (Safari does not focus a button on click) and hands
-  // focus back to the button that opened it, so a keyboard user keeps their place.
+  // While open: Escape closes it wherever focus is (Safari does not focus a button on click),
+  // and a tap outside the bar closes it. Focus goes back to the menu button only when it was in
+  // the bar (or nowhere) - never pulled out of a form field the user moved on to.
   useEffect(() => {
     if (!menuOpen) return undefined;
+    const inBar = (node: Node | null) => node !== null && navRef.current?.contains(node) === true;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
+      const active = document.activeElement;
       setOpenAt(null);
-      menuButton.current?.focus();
+      if (active === null || active === document.body || inBar(active)) {
+        menuButton.current?.focus();
+      }
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      if (!inBar(event.target as Node | null)) setOpenAt(null);
     };
     document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('pointerdown', onPointerDown);
+    };
   }, [menuOpen]);
 
   return (
     <header className="sticky top-0 z-10 border-b border-line bg-surface/80 backdrop-blur">
-      <nav aria-label="ראשי" className="mx-auto w-full max-w-5xl px-4">
+      <nav ref={navRef} aria-label="ראשי" className="mx-auto w-full max-w-5xl px-4">
         <div className="flex h-14 items-center justify-between gap-4">
           <Link
             to="/"
@@ -151,9 +166,9 @@ export const Navbar = () => {
           <ul id="mobile-menu" className="flex flex-col gap-1 pb-3 sm:hidden">
             {links.map((link) => (
               <li key={link.to}>
-                <Link to={link.to} className={menuLink}>
+                <NavLink to={link.to} className={menuLink}>
                   {link.label}
-                </Link>
+                </NavLink>
               </li>
             ))}
           </ul>
