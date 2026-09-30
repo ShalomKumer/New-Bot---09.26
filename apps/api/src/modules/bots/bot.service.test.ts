@@ -2,6 +2,7 @@ import { Types } from 'mongoose';
 import { describe, expect, it, vi } from 'vitest';
 import type { BotStatus } from '@app/shared';
 import { createTestEnv, createTestLogger, useMemoryMongo } from '../../test/helpers.js';
+import { AuditLogModel } from '../audit/audit-log.model.js';
 import { ConnectionModel } from '../connections/connection.model.js';
 import type { BotNotifier } from './bot-notifier.js';
 import { createBotService } from './bot.service.js';
@@ -238,6 +239,41 @@ describe("the users' bots follow the strategy", () => {
     expect(strategyReactivated).toHaveBeenCalledTimes(1);
     expect(strategyReactivated).toHaveBeenCalledWith({ id: fromPaused, name: 'Strategy' });
     expect(strategyDeactivated).not.toHaveBeenCalled();
+  });
+
+  it('records how many bots it stopped, and why', async () => {
+    const { botIn, move } = setup();
+    const id = await botIn('active');
+    await addBot(id, 'active');
+    await addBot(id, 'active');
+
+    await move(id, 'paused');
+
+    await vi.waitFor(async () => {
+      const entry = await AuditLogModel.findOne({ action: 'bot.connections_paused', targetId: id });
+      expect(entry?.metadata).toMatchObject({ count: 2, cause: 'switched_off' });
+    });
+  });
+
+  it('still switches the strategy off, tells the users, and repairs the stray bot when it returns, if the pause fails', async () => {
+    const { strategyDeactivated, botIn, move } = setup();
+    const id = await botIn('active');
+    const running = await addBot(id, 'active');
+    vi.spyOn(ConnectionModel, 'updateMany').mockRejectedValueOnce(new Error('db hiccup'));
+
+    const bot = await move(id, 'paused');
+
+    // The stop itself stands: the strategy is off and the users are told...
+    expect(bot.status).toBe('paused');
+    expect(strategyDeactivated).toHaveBeenCalledTimes(1);
+    // ...the bot was left running (loudly logged), and nothing has touched it yet.
+    expect((await ConnectionModel.findById(running._id))?.status).toBe('active');
+
+    await move(id, 'active');
+
+    const repaired = await ConnectionModel.findById(running._id);
+    expect(repaired?.status).toBe('paused');
+    expect(repaired?.pauseReason).toBe('strategy_deactivated');
   });
 
   it('does not pause anything for a refused move', async () => {

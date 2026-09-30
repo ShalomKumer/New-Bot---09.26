@@ -210,6 +210,22 @@ export const createConnectionService = ({ logger }: { logger: Logger }): Connect
         );
       }
 
+      // Write-then-verify. The check above and this write are not one atomic step, so an admin
+      // switching the strategy off in between would have its pause pass miss this (then still
+      // paused) connection and leave a bot ON under an off strategy. Re-reading after the write
+      // closes both orders: if the strategy is still active the admin's pass has not run yet and
+      // will catch this connection; if it is not, put the bot straight back.
+      if (input.status === 'active') {
+        const strategyStillActive = await BotModel.exists({ _id: current.botId, status: 'active' });
+        if (strategyStillActive === null) {
+          await ConnectionModel.updateOne(
+            { _id: id, userId, status: 'active' },
+            { $set: { status: 'paused', pauseReason: 'strategy_deactivated' } },
+          );
+          throw new BotNotActiveError();
+        }
+      }
+
       audit.record({
         action: 'connection.status_change',
         actorUserId: userId,

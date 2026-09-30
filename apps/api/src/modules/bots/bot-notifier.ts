@@ -2,7 +2,8 @@ import type { Env } from '../../platform/env.js';
 import type { Logger } from '../../platform/logger.js';
 import { escapeHtml } from '../../platform/mail/escape-html.js';
 import type { Mailer, OutgoingEmail } from '../../platform/mail/mailer.js';
-import { ConnectionModel } from '../connections/connection.model.js';
+import type { QueryFilter } from 'mongoose';
+import { ConnectionModel, type Connection } from '../connections/connection.model.js';
 import { UserModel } from '../users/user.model.js';
 
 export interface NotifiedStrategy {
@@ -115,7 +116,7 @@ export const createBotNotifier = ({
 
   /** One email per user, each addressed to that user alone; never rejects. */
   const mailUsersOf = async (
-    connectionFilter: Record<string, unknown>,
+    connectionFilter: QueryFilter<Connection>,
     strategy: NotifiedStrategy,
     build: (user: Recipient, name: string, url: string) => OutgoingEmail,
     what: string,

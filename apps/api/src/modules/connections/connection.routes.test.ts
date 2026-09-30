@@ -1,10 +1,11 @@
 import { Types } from 'mongoose';
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app.js';
 import type { ExchangeAdapter } from '../../exchanges/adapter.js';
 import { createTestEnv, createTestLogger, useMemoryMongo } from '../../test/helpers.js';
 import { AuditLogModel } from '../audit/audit-log.model.js';
+import { BotModel } from '../bots/bot.model.js';
 import { ExchangeAccountModel } from '../exchange-accounts/exchange-account.model.js';
 import { UserModel } from '../users/user.model.js';
 import { ConnectionModel } from './connection.model.js';
@@ -560,6 +561,28 @@ describe('turning a bot on and off', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.connection.status).toBe('paused');
+  });
+
+  it('puts the bot straight back when the strategy is switched off between the check and the write', async () => {
+    const { user, bot, connection } = await setup();
+    await setStatus(user, connection.id, 'paused');
+    // The admin's switch-off lands exactly between our guard and our write.
+    const write = ConnectionModel.findOneAndUpdate.bind(ConnectionModel);
+    vi.spyOn(ConnectionModel, 'findOneAndUpdate').mockImplementationOnce((async (
+      ...args: Parameters<typeof write>
+    ) => {
+      await BotModel.updateOne({ _id: bot.id }, { $set: { status: 'paused' } });
+      return write(...args);
+    }) as unknown as typeof ConnectionModel.findOneAndUpdate);
+
+    const res = await setStatus(user, connection.id, 'active');
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('BOT_NOT_ACTIVE');
+    const stored = await ConnectionModel.findById(connection.id);
+    expect(stored?.status).toBe('paused');
+    expect(stored?.pauseReason).toBe('strategy_deactivated');
+    vi.restoreAllMocks();
   });
 
   it('turns a bot on normally when the strategy is active and the account is usable', async () => {

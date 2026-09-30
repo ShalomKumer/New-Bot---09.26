@@ -56,7 +56,6 @@ const BotRow = ({
   // What the bot is doing, not just what the user last chose: on a switched-off strategy, or
   // with no link to the sub-account, it trades nothing - so it must never read "פעיל".
   const isOn = connection.status === 'active' && !strategyOff && !connectivityLost;
-  const stopped = connection.status !== 'disabled' && !isOn;
   const strategyBack =
     !strategyOff &&
     connection.status === 'paused' &&
@@ -109,9 +108,7 @@ const BotRow = ({
         </p>
       )}
 
-      {(stopped || connection.status === 'disabled') && (
-        <p className="text-sm font-medium">{MANAGE_YOURSELF}</p>
-      )}
+      {!isOn && <p className="text-sm font-medium">{MANAGE_YOURSELF}</p>}
 
       {confirmingOff && (
         <div className="flex flex-col gap-3 rounded-xl bg-surface-secondary p-3">
