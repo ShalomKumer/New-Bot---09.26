@@ -142,6 +142,7 @@ describe('ConnectionsPage', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'ניתוק' }));
     expect(client.deleteConnection).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'ביטול' })).toHaveFocus();
 
     await userEvent.click(screen.getByRole('button', { name: 'ביטול' }));
     expect(screen.getByText('פעיל')).toBeInTheDocument();

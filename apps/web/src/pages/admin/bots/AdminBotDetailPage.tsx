@@ -12,6 +12,7 @@ import { Button } from '../../../components/Button.js';
 import { CopyButton } from '../../../components/CopyButton.js';
 import { Input } from '../../../components/Input.js';
 import { Layout } from '../../../components/Layout.js';
+import { TextButton } from '../../../components/TextButton.js';
 import { LoadingState } from '../../../components/LoadingState.js';
 import { useBotsClient } from '../../../contexts/BotsClientContext.js';
 import { useRedirectOnEmailNotVerified } from '../../../hooks/useRedirectOnEmailNotVerified.js';
@@ -292,19 +293,16 @@ export const AdminBotDetailPage = () => {
                         variant="secondary"
                         disabled={changingStatus}
                         onClick={() => setConfirmingRetire(false)}
+                        autoFocus
                         className="h-9 px-4 text-sm"
                       >
                         ביטול
                       </Button>
                     </>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmingRetire(true)}
-                      className="text-sm font-medium text-down underline-offset-4 hover:underline"
-                    >
+                    <TextButton tone="danger" onClick={() => setConfirmingRetire(true)}>
                       {STATUS_ACTION_LABELS[next]}
-                    </button>
+                    </TextButton>
                   )}
                 </div>
               ) : (
@@ -427,6 +425,7 @@ export const AdminBotDetailPage = () => {
               variant="secondary"
               disabled={rotating}
               onClick={() => setConfirmingRotate(false)}
+              autoFocus
               className="h-9 px-4 text-sm"
             >
               ביטול
@@ -464,19 +463,20 @@ export const AdminBotDetailPage = () => {
                 variant="secondary"
                 disabled={deleting}
                 onClick={() => setConfirmingDelete(false)}
+                autoFocus
                 className="h-9 px-4 text-sm"
               >
                 ביטול
               </Button>
             </div>
           ) : (
-            <button
-              type="button"
+            <TextButton
+              tone="danger"
               onClick={() => setConfirmingDelete(true)}
-              className="self-start text-sm font-medium text-down underline-offset-4 hover:underline"
+              className="-ms-3 self-start"
             >
               מחיקת הטיוטה
-            </button>
+            </TextButton>
           )}
         </section>
       )}

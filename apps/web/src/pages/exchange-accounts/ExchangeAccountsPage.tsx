@@ -9,6 +9,7 @@ import { Alert } from '../../components/Alert.js';
 import { Button } from '../../components/Button.js';
 import { Input } from '../../components/Input.js';
 import { Layout } from '../../components/Layout.js';
+import { TextButton } from '../../components/TextButton.js';
 import { LoadingState } from '../../components/LoadingState.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
@@ -115,6 +116,7 @@ const AccountRow = ({ account, onDelete, onRename }: AccountRowProps) => {
               }}
               error={labelError}
               disabled={saving}
+              autoFocus
             />
           </div>
         ) : (
@@ -168,27 +170,18 @@ const AccountRow = ({ account, onDelete, onRename }: AccountRowProps) => {
             variant="secondary"
             onClick={() => setConfirming(false)}
             disabled={deleting}
+            autoFocus
             className="h-9 px-4 text-sm"
           >
             ביטול
           </Button>
         </div>
       ) : (
-        <div className="flex items-center gap-4">
-          <button
-            type="button"
-            onClick={startRename}
-            className="self-start text-sm font-medium text-accent underline-offset-4 hover:underline"
-          >
-            שינוי שם
-          </button>
-          <button
-            type="button"
-            onClick={() => setConfirming(true)}
-            className="self-start text-sm font-medium text-down underline-offset-4 hover:underline"
-          >
+        <div className="-ms-3 flex items-center">
+          <TextButton onClick={startRename}>שינוי שם</TextButton>
+          <TextButton tone="danger" onClick={() => setConfirming(true)}>
             מחיקה
-          </button>
+          </TextButton>
         </div>
       )}
     </li>

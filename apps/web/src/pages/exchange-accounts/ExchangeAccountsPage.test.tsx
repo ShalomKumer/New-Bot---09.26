@@ -198,6 +198,8 @@ describe('ExchangeAccountsPage', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'מחיקה' }));
     expect(client.deleteExchangeAccount).not.toHaveBeenCalled();
+    // The trigger unmounts; focus lands on the safe choice instead of falling back to <body>.
+    expect(screen.getByRole('button', { name: 'ביטול' })).toHaveFocus();
 
     await userEvent.click(screen.getByRole('button', { name: 'ביטול' }));
     expect(screen.getByText('לוחיצה')).toBeInTheDocument();
@@ -225,6 +227,7 @@ describe('ExchangeAccountsPage', () => {
     expect(client.renameExchangeAccount).not.toHaveBeenCalled();
 
     const input = screen.getByLabelText('שם חדש לחשבון');
+    expect(input).toHaveFocus();
     await userEvent.clear(input);
     await userEvent.type(input, 'שם חדש');
     await userEvent.click(screen.getByRole('button', { name: 'שמירה' }));

@@ -5,6 +5,7 @@ import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/Alert.js';
 import { Button } from '../../components/Button.js';
 import { Layout } from '../../components/Layout.js';
+import { TextButton } from '../../components/TextButton.js';
 import { LoadingState } from '../../components/LoadingState.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
@@ -122,19 +123,16 @@ const ConnectionRow = ({
                 variant="secondary"
                 disabled={busy}
                 onClick={() => setConfirming(false)}
+                autoFocus
                 className="h-9 px-4 text-sm"
               >
                 ביטול
               </Button>
             </>
           ) : (
-            <button
-              type="button"
-              onClick={() => setConfirming(true)}
-              className="text-sm font-medium text-down underline-offset-4 hover:underline"
-            >
+            <TextButton tone="danger" onClick={() => setConfirming(true)}>
               ניתוק
-            </button>
+            </TextButton>
           )}
         </div>
       )}
