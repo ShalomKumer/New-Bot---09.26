@@ -20,7 +20,7 @@ const NOT_FOUND_MESSAGE = 'Connection not found';
 
 export class BotNotActiveError extends AppError {
   constructor() {
-    super('This bot is not accepting new connections right now', 409, 'BOT_NOT_ACTIVE');
+    super('This bot is not active right now', 409, 'BOT_NOT_ACTIVE');
   }
 }
 
@@ -182,11 +182,25 @@ export const createConnectionService = ({ logger }: { logger: Logger }): Connect
         );
       }
 
+      // Turning a bot ON is held to the same rules as connecting one: its strategy must be
+      // active (an admin may have switched it off - only the owner turns a bot back on, and
+      // only once the strategy is back) and its account must be usable. Turning one OFF is
+      // always allowed.
+      if (input.status === 'active') {
+        const [bot, account] = await Promise.all([
+          BotModel.findById(current.botId).select('status'),
+          ExchangeAccountModel.findById(current.exchangeAccountId).select('isUsable'),
+        ]);
+        if (bot === null || bot.status !== 'active') throw new BotNotActiveError();
+        if (account === null || !account.isUsable) throw new ExchangeAccountNotUsableError();
+      }
+
       // Condition the write on the status just validated, so a concurrent
       // change (e.g. the system disabling it) can't be silently overwritten.
+      // The owner acting clears any "the system paused this" reason.
       const connection = await ConnectionModel.findOneAndUpdate(
         { _id: id, userId, status: from },
-        { $set: { status: input.status } },
+        { $set: { status: input.status }, $unset: { pauseReason: 1 } },
         { returnDocument: 'after' },
       );
       if (connection === null) {

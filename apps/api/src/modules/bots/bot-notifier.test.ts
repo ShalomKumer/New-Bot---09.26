@@ -100,7 +100,22 @@ describe('strategyDeactivated', () => {
     expect(mail?.text).toContain('שלום Alice,');
     expect(mail?.text).toContain('הושבתה על ידי מנהל האתר ואינה פעילה יותר');
     expect(mail?.text).toContain('לא שולחת אותות קנייה ומכירה');
+    expect(mail?.text).toContain('הבוט שלך עליה הופסק אוטומטית');
     expect(mail?.text).toContain('http://localhost:5173/bots');
+  });
+
+  it('warns that from now on the site no longer trades for them and the sub-account is theirs to manage', async () => {
+    const { mailer, notifier } = setup();
+    const botId = new Types.ObjectId();
+    await connectUser((await createUser('alice@example.com'))._id, botId);
+
+    await notifier.strategyDeactivated({ id: botId.toString(), name: 'Strategy' });
+
+    const [mail] = mailer.sent;
+    for (const body of [mail?.text, mail?.html]) {
+      expect(body).toContain('האתר לא יבצע עבורך כניסות ויציאות מפוזיציות');
+      expect(body).toContain('הוא באחריותך');
+    }
   });
 
   it('links to our own web app, whatever WEB_APP_URL ends with', async () => {
@@ -184,5 +199,62 @@ describe('strategyDeactivated', () => {
     ).resolves.toBeUndefined();
 
     expect(error).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('strategyReactivated', () => {
+  it('emails only the users whose bot the switch-off stopped, not those who paused their own', async () => {
+    const { mailer, notifier } = setup();
+    const botId = new Types.ObjectId();
+    const stopped = await createUser('stopped@example.com', 'Stopped');
+    const ownPause = await createUser('own@example.com', 'Own');
+    const running = await createUser('running@example.com', 'Running');
+    await ConnectionModel.create({
+      userId: stopped._id,
+      botId,
+      exchangeAccountId: new Types.ObjectId(),
+      status: 'paused',
+      pauseReason: 'strategy_deactivated',
+    });
+    await connectUser(ownPause._id, botId, 'paused');
+    await connectUser(running._id, botId, 'active');
+
+    await notifier.strategyReactivated({ id: botId.toString(), name: 'BTC 1D · Strategy 1' });
+
+    expect(mailer.sent.map((mail) => mail.to)).toEqual(['stopped@example.com']);
+  });
+
+  it('says the strategy is back, that the bot stays off until they turn it on, and links to it', async () => {
+    const { mailer, notifier } = setup();
+    const botId = new Types.ObjectId();
+    const user = await createUser('alice@example.com', 'Alice');
+    await ConnectionModel.create({
+      userId: user._id,
+      botId,
+      exchangeAccountId: new Types.ObjectId(),
+      status: 'paused',
+      pauseReason: 'strategy_deactivated',
+    });
+
+    await notifier.strategyReactivated({ id: botId.toString(), name: 'BTC 1D · Strategy 1' });
+
+    const [mail] = mailer.sent;
+    expect(mail?.subject).toBe('האסטרטגיה "BTC 1D · Strategy 1" חזרה לפעילות');
+    expect(mail?.text).toContain('שלום Alice,');
+    expect(mail?.text).toContain('נשאר כבוי');
+    expect(mail?.text).toContain('עד שתפעיל אותו בעצמך');
+    expect(mail?.text).toContain('הוא באחריותך');
+    expect(mail?.text).toContain('http://localhost:5173/bots');
+  });
+
+  it('never rejects, and sends nothing, when no one was stopped', async () => {
+    const { mailer, error, notifier } = setup();
+
+    await expect(
+      notifier.strategyReactivated({ id: new Types.ObjectId().toString(), name: 'Strategy' }),
+    ).resolves.toBeUndefined();
+
+    expect(mailer.sent).toHaveLength(0);
+    expect(error).not.toHaveBeenCalled();
   });
 });

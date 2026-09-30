@@ -8,6 +8,7 @@ import { randomUrlSafeToken } from '../../platform/crypto/random-token.js';
 import { isDuplicateKeyError } from '../../platform/db/mongo-errors.js';
 import { findOneOrThrow } from '../../platform/db/find-or-throw.js';
 import { createAuditService } from '../audit/audit.service.js';
+import { pauseActiveConnectionsOfBot } from '../connections/connection-pause.js';
 import type { BotNotifier } from './bot-notifier.js';
 import { BotModel, type Bot } from './bot.model.js';
 import type { ChangeBotStatusInput, CreateBotInput, UpdateBotInput } from './bot.schemas.js';
@@ -236,16 +237,47 @@ export const createBotService = ({ env, logger, notifier }: BotServiceDependenci
         metadata: { from, to: input.status },
       });
 
-      // Switching a live strategy off: tell the users who run it. Not awaited -
-      // the switch-off is already saved, and a slow or broken mailer must
-      // neither delay nor fail the admin's emergency stop.
-      if (from === 'active' && input.status !== 'active') {
-        notifier
-          .strategyDeactivated({ id: bot._id.toString(), name: bot.name })
-          .catch((error: unknown) => {
-            logger.error({ err: error, botId: bot._id.toString() }, 'Deactivation notice failed');
-          });
+      const botId = bot._id.toString();
+      const switchedOff = from === 'active' && input.status !== 'active';
+      const switchedBackOn = from === 'paused' && input.status === 'active';
+
+      // The users' bots stop WITH the strategy and do not come back with it: only their owner
+      // can turn one on again. Done on the way back too, as a net for any bot a failed first
+      // pass left `active` - so nothing is ever running right after a strategy restarts. This
+      // is part of the stop, so it is awaited; if it fails the strategy is still off (nothing
+      // trades on it), the error is loud, and the pass on the way back repairs it.
+      if (switchedOff || switchedBackOn) {
+        try {
+          const stopped = await pauseActiveConnectionsOfBot(botId);
+          if (stopped > 0) {
+            audit.record({
+              action: 'bot.connections_paused',
+              actorUserId: adminId,
+              targetType: 'bot',
+              targetId: botId,
+              ip: meta.ip,
+              userAgent: meta.userAgent,
+              metadata: {
+                count: stopped,
+                cause: switchedOff ? 'switched_off' : 'switched_back_on',
+              },
+            });
+          }
+        } catch (error) {
+          logger.error({ err: error, botId }, 'Could not pause the bots of a switched strategy');
+        }
       }
+
+      // Then tell the users. Not awaited - the change is already saved, and a slow or broken
+      // mailer must neither delay nor fail the admin's emergency stop.
+      const notice = switchedOff
+        ? notifier.strategyDeactivated({ id: botId, name: bot.name })
+        : switchedBackOn
+          ? notifier.strategyReactivated({ id: botId, name: bot.name })
+          : null;
+      notice?.catch((error: unknown) => {
+        logger.error({ err: error, botId }, 'Strategy notice failed');
+      });
 
       return bot;
     },

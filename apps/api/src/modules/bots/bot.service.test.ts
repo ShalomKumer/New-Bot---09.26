@@ -2,6 +2,7 @@ import { Types } from 'mongoose';
 import { describe, expect, it, vi } from 'vitest';
 import type { BotStatus } from '@app/shared';
 import { createTestEnv, createTestLogger, useMemoryMongo } from '../../test/helpers.js';
+import { ConnectionModel } from '../connections/connection.model.js';
 import type { BotNotifier } from './bot-notifier.js';
 import { createBotService } from './bot.service.js';
 
@@ -12,10 +13,11 @@ const META = { ip: undefined, userAgent: undefined };
 
 const setup = () => {
   const strategyDeactivated = vi.fn<BotNotifier['strategyDeactivated']>().mockResolvedValue();
+  const strategyReactivated = vi.fn<BotNotifier['strategyReactivated']>().mockResolvedValue();
   const service = createBotService({
     env,
     logger: createTestLogger(env),
-    notifier: { strategyDeactivated },
+    notifier: { strategyDeactivated, strategyReactivated },
   });
   const adminId = new Types.ObjectId().toString();
 
@@ -41,13 +43,14 @@ const setup = () => {
       await service.changeStatus(bot._id.toString(), { status: step }, adminId, META);
     }
     strategyDeactivated.mockClear();
+    strategyReactivated.mockClear();
     return bot._id.toString();
   };
 
   const move = (id: string, status: BotStatus) =>
     service.changeStatus(id, { status }, adminId, META);
 
-  return { strategyDeactivated, botIn, move };
+  return { strategyDeactivated, strategyReactivated, botIn, move };
 };
 
 describe('changeStatus and the deactivation notice', () => {
@@ -138,5 +141,112 @@ describe('changeStatus and the deactivation notice', () => {
 
     expect(bot.status).toBe('paused');
     finish();
+  });
+});
+
+describe("the users' bots follow the strategy", () => {
+  const addBot = (botId: string, status: 'active' | 'paused' | 'disabled', extra = {}) =>
+    ConnectionModel.create({
+      userId: new Types.ObjectId(),
+      botId,
+      exchangeAccountId: new Types.ObjectId(),
+      status,
+      ...extra,
+    });
+
+  it.each(['paused', 'retired'] as const)(
+    'stops every running bot on a strategy switched to %s, and says why',
+    async (target) => {
+      const { botIn, move } = setup();
+      const id = await botIn('active');
+      const running = await addBot(id, 'active');
+      const alsoRunning = await addBot(id, 'active');
+
+      await move(id, target);
+
+      for (const connection of [running, alsoRunning]) {
+        const stored = await ConnectionModel.findById(connection._id);
+        expect(stored?.status).toBe('paused');
+        expect(stored?.pauseReason).toBe('strategy_deactivated');
+      }
+    },
+  );
+
+  it('stops the bots before it answers, so nothing is left running on an off strategy', async () => {
+    const { botIn, move } = setup();
+    const id = await botIn('active');
+    const running = await addBot(id, 'active');
+
+    await move(id, 'paused');
+
+    expect((await ConnectionModel.findById(running._id))?.status).toBe('paused');
+  });
+
+  it('leaves other strategies, owner-paused bots and system-disabled bots exactly as they were', async () => {
+    const { botIn, move } = setup();
+    const id = await botIn('active');
+    const otherStrategy = await botIn('active');
+    const ownerPaused = await addBot(id, 'paused');
+    const disabled = await addBot(id, 'disabled', { disabledReason: 'bad key' });
+    const elsewhere = await addBot(otherStrategy, 'active');
+
+    await move(id, 'paused');
+
+    const storedOwnerPaused = await ConnectionModel.findById(ownerPaused._id);
+    expect(storedOwnerPaused?.status).toBe('paused');
+    expect(storedOwnerPaused?.pauseReason).toBeUndefined();
+    const storedDisabled = await ConnectionModel.findById(disabled._id);
+    expect(storedDisabled?.status).toBe('disabled');
+    expect(storedDisabled?.disabledReason).toBe('bad key');
+    expect((await ConnectionModel.findById(elsewhere._id))?.status).toBe('active');
+  });
+
+  it('does not bring the bots back when the strategy comes back - only their owner can', async () => {
+    const { botIn, move } = setup();
+    const id = await botIn('active');
+    const running = await addBot(id, 'active');
+    await move(id, 'paused');
+
+    await move(id, 'active');
+
+    const stored = await ConnectionModel.findById(running._id);
+    expect(stored?.status).toBe('paused');
+    expect(stored?.pauseReason).toBe('strategy_deactivated');
+  });
+
+  it('repairs a bot a failed first pass left running, when the strategy comes back', async () => {
+    const { botIn, move } = setup();
+    const id = await botIn('paused');
+    const stray = await addBot(id, 'active');
+
+    await move(id, 'active');
+
+    const stored = await ConnectionModel.findById(stray._id);
+    expect(stored?.status).toBe('paused');
+    expect(stored?.pauseReason).toBe('strategy_deactivated');
+  });
+
+  it('announces a strategy coming back exactly once - and only when it was switched off before', async () => {
+    const { strategyReactivated, strategyDeactivated, botIn, move } = setup();
+    const fromPaused = await botIn('paused');
+    const fromDraft = await botIn('draft');
+
+    await move(fromDraft, 'active');
+    expect(strategyReactivated).not.toHaveBeenCalled();
+
+    await move(fromPaused, 'active');
+    expect(strategyReactivated).toHaveBeenCalledTimes(1);
+    expect(strategyReactivated).toHaveBeenCalledWith({ id: fromPaused, name: 'Strategy' });
+    expect(strategyDeactivated).not.toHaveBeenCalled();
+  });
+
+  it('does not pause anything for a refused move', async () => {
+    const { botIn, move } = setup();
+    const id = await botIn('draft');
+    const running = await addBot(id, 'active');
+
+    await expect(move(id, 'paused')).rejects.toMatchObject({ code: 'INVALID_STATUS_TRANSITION' });
+
+    expect((await ConnectionModel.findById(running._id))?.status).toBe('active');
   });
 });

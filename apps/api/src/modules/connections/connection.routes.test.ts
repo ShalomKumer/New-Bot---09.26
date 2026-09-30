@@ -465,3 +465,110 @@ describe('DELETE /api/connections/:id', () => {
     expect(await ConnectionModel.findById(connection.id)).not.toBeNull();
   });
 });
+
+describe('turning a bot on and off', () => {
+  const setBotStatus = (adminCookie: string, botId: string, status: string) =>
+    request(app)
+      .patch(`/api/admin/bots/${botId}/status`)
+      .set('Cookie', adminCookie)
+      .send({ status });
+
+  const setStatus = (cookie: string, id: string, status: 'active' | 'paused') =>
+    request(app).patch(`/api/connections/${id}/status`).set('Cookie', cookie).send({ status });
+
+  const setup = async () => {
+    const { cookie: admin } = await registerAdmin();
+    const { cookie: user } = await registerUser('shalom@example.com');
+    const bot = await createActiveBot(admin);
+    const account = await createExchangeAccount(user);
+    const connection = (await connect(user, bot.id, account.id)).body.connection;
+    return { admin, user, bot, account, connection };
+  };
+
+  it("stops the user's bot when an admin switches the strategy off, and says it was the strategy", async () => {
+    const { admin, user, bot, connection } = await setup();
+
+    await setBotStatus(admin, bot.id, 'paused');
+
+    const res = await request(app).get(`/api/connections/${connection.id}`).set('Cookie', user);
+    expect(res.body.connection.status).toBe('paused');
+    expect(res.body.connection.pauseReason).toBe('strategy_deactivated');
+    expect(res.body.connection.bot.status).toBe('paused');
+  });
+
+  it('refuses to turn a bot on while its strategy is off - the user cannot override the admin', async () => {
+    const { admin, user, bot, connection } = await setup();
+    await setBotStatus(admin, bot.id, 'paused');
+
+    const res = await setStatus(user, connection.id, 'active');
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('BOT_NOT_ACTIVE');
+    const stored = await ConnectionModel.findById(connection.id);
+    expect(stored?.status).toBe('paused');
+    expect(stored?.pauseReason).toBe('strategy_deactivated');
+  });
+
+  it('keeps the bot off when the strategy comes back, and lets only the owner turn it on', async () => {
+    const { admin, user, bot, connection } = await setup();
+    await setBotStatus(admin, bot.id, 'paused');
+    await setBotStatus(admin, bot.id, 'active');
+
+    const afterwards = await request(app)
+      .get(`/api/connections/${connection.id}`)
+      .set('Cookie', user);
+    expect(afterwards.body.connection.status).toBe('paused');
+    expect(afterwards.body.connection.pauseReason).toBe('strategy_deactivated');
+
+    const resumed = await setStatus(user, connection.id, 'active');
+
+    expect(resumed.status).toBe(200);
+    expect(resumed.body.connection.status).toBe('active');
+    expect(resumed.body.connection.pauseReason).toBeUndefined();
+  });
+
+  it('clears the reason once the owner acts, so a later pause is theirs', async () => {
+    const { admin, user, bot, connection } = await setup();
+    await setBotStatus(admin, bot.id, 'paused');
+    await setBotStatus(admin, bot.id, 'active');
+    await setStatus(user, connection.id, 'active');
+
+    const paused = await setStatus(user, connection.id, 'paused');
+
+    expect(paused.status).toBe(200);
+    expect(paused.body.connection.pauseReason).toBeUndefined();
+    expect((await ConnectionModel.findById(connection.id))?.pauseReason).toBeUndefined();
+  });
+
+  it('refuses to turn a bot on when its exchange account is no longer usable', async () => {
+    const { user, account, connection } = await setup();
+    await setStatus(user, connection.id, 'paused');
+    await ExchangeAccountModel.updateOne({ _id: account.id }, { $set: { isUsable: false } });
+
+    const res = await setStatus(user, connection.id, 'active');
+
+    expect(res.status).toBe(422);
+    expect(res.body.error.code).toBe('EXCHANGE_ACCOUNT_NOT_USABLE');
+    expect((await ConnectionModel.findById(connection.id))?.status).toBe('paused');
+  });
+
+  it('always lets the owner turn a bot off, even when its account is unusable', async () => {
+    const { user, account, connection } = await setup();
+    await ExchangeAccountModel.updateOne({ _id: account.id }, { $set: { isUsable: false } });
+
+    const res = await setStatus(user, connection.id, 'paused');
+
+    expect(res.status).toBe(200);
+    expect(res.body.connection.status).toBe('paused');
+  });
+
+  it('turns a bot on normally when the strategy is active and the account is usable', async () => {
+    const { user, connection } = await setup();
+    await setStatus(user, connection.id, 'paused');
+
+    const res = await setStatus(user, connection.id, 'active');
+
+    expect(res.status).toBe(200);
+    expect(res.body.connection.status).toBe('active');
+  });
+});

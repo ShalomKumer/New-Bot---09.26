@@ -1,5 +1,5 @@
 import { model, Schema, Types, type InferSchemaType, type Model } from 'mongoose';
-import { connectionStatusSchema } from '@app/shared';
+import { connectionPauseReasonSchema, connectionStatusSchema } from '@app/shared';
 
 /**
  * Links a user's exchange sub-account to one bot. This is what makes someone a
@@ -21,6 +21,9 @@ const connectionSchema = new Schema(
 
     /** Why we disabled it, when we did so automatically (bad key, no balance). */
     disabledReason: { type: String, maxlength: 300 },
+
+    /** Set when the system (not the owner) paused it; cleared the moment the owner changes it. */
+    pauseReason: { type: String, enum: connectionPauseReasonSchema.options },
 
     lastTradeAt: { type: Date },
   },

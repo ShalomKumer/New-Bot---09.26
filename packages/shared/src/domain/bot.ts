@@ -71,6 +71,14 @@ export type ConnectionStatus = z.infer<typeof connectionStatusSchema>;
 export const connectionIsLive = (status: ConnectionStatus): boolean => status === 'active';
 
 /**
+ * Why a connection is `paused` when its owner did not do it. Absent means the owner paused
+ * it (or it was never paused). `strategy_deactivated`: an admin switched the strategy off
+ * and the system stopped the bot - it stays stopped until the owner turns it on again.
+ */
+export const connectionPauseReasonSchema = z.enum(['strategy_deactivated']);
+export type ConnectionPauseReason = z.infer<typeof connectionPauseReasonSchema>;
+
+/**
  * The only moves a USER may make on their own connection. `disabled` is set
  * only by the system (a bad key, no balance) and is never a chosen target -
  * reconnecting means fixing the problem and creating a fresh connection, not
