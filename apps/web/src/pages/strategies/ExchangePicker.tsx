@@ -1,6 +1,7 @@
 import { EXCHANGE_NAMES, exchangeIdSchema, isSupportedExchange } from '@app/shared';
 import type { ExchangeId } from '@app/shared';
 import type { CatalogBot } from '../../api/botsClient.js';
+import { useFocusOnMount } from '../../hooks/useFocusOnMount.js';
 
 export interface ExchangePickerProps {
   readonly bot: CatalogBot;
@@ -24,30 +25,40 @@ const NOTES: Readonly<Record<Exclude<Availability, 'available'>, string>> = {
  * listed, so what is coming is visible, but only one that is both connected to the site and
  * supported by this strategy can be picked.
  */
-export const ExchangePicker = ({ bot, onPick }: ExchangePickerProps) => (
-  <div className="flex flex-col gap-4">
-    <h2 className="text-lg font-semibold tracking-tight">בחירת בורסה</h2>
-    <p className="text-ink-muted">באיזו בורסה נמצא תת-החשבון שעליו הבוט יסחור?</p>
+export const ExchangePicker = ({ bot, onPick }: ExchangePickerProps) => {
+  const headingRef = useFocusOnMount<HTMLHeadingElement>();
 
-    <ul className="flex flex-col gap-3">
-      {exchangeIdSchema.options.map((id) => {
-        const availability = availabilityOf(id, bot);
-        return (
-          <li key={id}>
-            <button
-              type="button"
-              disabled={availability !== 'available'}
-              onClick={() => onPick(id)}
-              className="flex min-h-14 w-full flex-col items-start gap-0.5 rounded-2xl border border-line bg-surface-secondary px-5 py-3 text-start transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-line"
-            >
-              <span className="font-medium tracking-tight">{EXCHANGE_NAMES[id]}</span>
-              {availability !== 'available' && (
-                <span className="text-sm text-ink-muted">{NOTES[availability]}</span>
-              )}
-            </button>
-          </li>
-        );
-      })}
-    </ul>
-  </div>
-);
+  return (
+    <div className="flex flex-col gap-4">
+      <h2
+        ref={headingRef}
+        tabIndex={-1}
+        className="text-lg font-semibold tracking-tight outline-none"
+      >
+        בחירת בורסה
+      </h2>
+      <p className="text-ink-muted">באיזו בורסה נמצא תת-החשבון שעליו הבוט יסחור?</p>
+
+      <ul className="flex flex-col gap-3">
+        {exchangeIdSchema.options.map((id) => {
+          const availability = availabilityOf(id, bot);
+          return (
+            <li key={id}>
+              <button
+                type="button"
+                disabled={availability !== 'available'}
+                onClick={() => onPick(id)}
+                className="flex min-h-14 w-full flex-col items-start gap-0.5 rounded-2xl border border-line bg-surface-secondary px-5 py-3 text-start transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-line"
+              >
+                <span className="font-medium tracking-tight">{EXCHANGE_NAMES[id]}</span>
+                {availability !== 'available' && (
+                  <span className="text-sm text-ink-muted">{NOTES[availability]}</span>
+                )}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+};

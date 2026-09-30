@@ -1,20 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { EXCHANGE_NAMES, exchangeIdSchema, isSupportedExchange } from '@app/shared';
+import { exchangeIdSchema, isSupportedExchange } from '@app/shared';
 import type { ExchangeId } from '@app/shared';
 import type { CatalogBot, Connection, ExchangeAccount } from '../../api/botsClient.js';
 import { ApiError } from '../../api/http.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/Alert.js';
-import { Button } from '../../components/Button.js';
 import { Layout } from '../../components/Layout.js';
 import { LoadingState } from '../../components/LoadingState.js';
-import { TextButton } from '../../components/TextButton.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
 import { NotFoundPage } from '../NotFoundPage.js';
 import { ExchangePicker } from './ExchangePicker.js';
-import { ExistingAccountForm } from './ExistingAccountForm.js';
+import { AccountChoice } from './AccountChoice.js';
 import { GuideWizard, type WizardStep } from './GuideWizard.js';
 
 type Load =
@@ -129,21 +127,13 @@ export const StartTradingPage = () => {
         ) : exchange === null ? (
           <ExchangePicker bot={bot} onPick={pickExchange} />
         ) : step === null && freeAccounts.length > 0 ? (
-          <div className="flex max-w-md flex-col gap-6">
-            <h2 className="text-lg font-semibold tracking-tight">
-              תת-חשבון ב-{EXCHANGE_NAMES[exchange]}
-            </h2>
-            <ExistingAccountForm botId={bot.id} accounts={freeAccounts} />
-            <div className="flex flex-col items-start gap-3 border-t border-line pt-6">
-              <p className="text-ink-muted">או חברו תת-חשבון חדש, עם מדריך שלב אחר שלב.</p>
-              <Button variant="secondary" onClick={() => setSearchParams({ exchange, step: '1' })}>
-                חיבור תת-חשבון חדש
-              </Button>
-              <TextButton className="-ms-3" onClick={chooseExchange}>
-                בחירת בורסה אחרת
-              </TextButton>
-            </div>
-          </div>
+          <AccountChoice
+            botId={bot.id}
+            exchange={exchange}
+            accounts={freeAccounts}
+            onConnectNew={() => setSearchParams({ exchange, step: '1' })}
+            onChooseOtherExchange={chooseExchange}
+          />
         ) : (
           <GuideWizard
             key={exchange}

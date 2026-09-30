@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -348,6 +348,22 @@ describe('GuideEditor', () => {
       await openEditor();
       await userEvent.click(screen.getByRole('button', { name: 'ביטול' }));
       expect(await screen.findByRole('button', { name: 'עריכת המדריך' })).toBeInTheDocument();
+    });
+
+    it('puts focus on the editor when it opens, and back on the guide when it closes', async () => {
+      renderFlow(setup(), 'admin');
+      await userEvent.click(await screen.findByRole('button', { name: 'עריכת המדריך' }));
+
+      const editorHeading = await screen.findByRole('heading', {
+        level: 2,
+        name: 'עריכת המדריך ל-Binance',
+      });
+      await waitFor(() => expect(editorHeading).toHaveFocus());
+
+      await userEvent.click(screen.getByRole('button', { name: 'ביטול' }));
+
+      const guideHeading = await screen.findByRole('heading', { level: 2, name: 'פתיחת תת-חשבון' });
+      await waitFor(() => expect(guideHeading).toHaveFocus());
     });
 
     it('asks before throwing away changes, and can go back to them', async () => {

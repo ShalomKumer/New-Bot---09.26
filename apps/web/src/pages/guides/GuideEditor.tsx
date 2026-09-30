@@ -15,6 +15,7 @@ import { Button, buttonClassName } from '../../components/Button.js';
 import { Input } from '../../components/Input.js';
 import { TextButton } from '../../components/TextButton.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
+import { useFocusOnMount } from '../../hooks/useFocusOnMount.js';
 import {
   emptyParagraph,
   emptyStep,
@@ -135,6 +136,7 @@ const BlockEditor = ({
  */
 export const GuideEditor = ({ exchange, guide, onSaved, onCancel, onReload }: GuideEditorProps) => {
   const client = useBotsClient();
+  const headingRef = useFocusOnMount<HTMLHeadingElement>();
 
   const [steps, setSteps] = useState<GuideStep[]>(() => guide.steps.map((step) => ({ ...step })));
   const [problems, setProblems] = useState<string[]>([]);
@@ -214,7 +216,11 @@ export const GuideEditor = ({ exchange, guide, onSaved, onCancel, onReload }: Gu
 
   return (
     <div className="flex flex-col gap-6">
-      <h2 className="text-xl font-semibold tracking-tight">
+      <h2
+        ref={headingRef}
+        tabIndex={-1}
+        className="text-xl font-semibold tracking-tight outline-none"
+      >
         עריכת המדריך ל-{EXCHANGE_NAMES[exchange]}
       </h2>
 

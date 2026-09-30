@@ -184,6 +184,25 @@ describe('StartTradingPage', () => {
       ).toBeInTheDocument();
     });
 
+    it('moves focus to the new screen, so the pressed button vanishing does not strand the user', async () => {
+      const client = setup();
+      renderPage(client);
+      await waitForLoaded();
+      await waitFor(() =>
+        expect(screen.getByRole('heading', { level: 2, name: 'בחירת בורסה' })).toHaveFocus(),
+      );
+
+      await userEvent.click(screen.getByRole('button', { name: 'Binance' }));
+
+      const guideHeading = await screen.findByRole('heading', { level: 2, name: 'פתיחת תת-חשבון' });
+      await waitFor(() => expect(guideHeading).toHaveFocus());
+
+      await userEvent.click(screen.getByRole('button', { name: 'הקודם' }));
+
+      const pickerHeading = await screen.findByRole('heading', { level: 2, name: 'בחירת בורסה' });
+      await waitFor(() => expect(pickerHeading).toHaveFocus());
+    });
+
     it('does not offer an exchange the strategy does not run on, and says why', async () => {
       const client = setup({ botOverrides: { supportedExchanges: ['bybit'] } });
       renderPage(client);

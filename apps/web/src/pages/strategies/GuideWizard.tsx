@@ -135,17 +135,14 @@ export const GuideWizard = ({ bot, exchange, step, onStep, onLeave }: GuideWizar
     };
   }, [client, exchange, redirectOnUnverified, reloads]);
 
-  // Moving to another screen moves the reader to its heading, so a screen reader announces it
-  // and the next press of Tab starts from the top of the new content.
+  // Arriving on a screen - from the exchange choice, the previous step, or the editor - moves the
+  // reader to its heading, so a screen reader announces it and the next press of Tab starts from
+  // the top of the new content.
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const isFirstScreen = useRef(true);
+  const ready = load.status === 'ready';
   useEffect(() => {
-    if (isFirstScreen.current) {
-      isFirstScreen.current = false;
-      return;
-    }
-    headingRef.current?.focus();
-  }, [step]);
+    if (ready && !editing) headingRef.current?.focus();
+  }, [step, ready, editing]);
 
   if (load.status === 'loading') return <LoadingState />;
   if (load.status === 'error') return <Alert tone="error">{load.message}</Alert>;
