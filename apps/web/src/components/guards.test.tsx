@@ -134,6 +134,17 @@ describe('RequireAdmin', () => {
     expect(await screen.findByText('verify page')).toBeInTheDocument();
   });
 
+  it('shows "not found" to an unverified non-admin too - verification is not pushed on them', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ role: 'user', emailVerified: false }));
+
+    renderRoutes('/admin/bots', client);
+
+    expect(await screen.findByText('הדף לא נמצא')).toBeInTheDocument();
+    expect(screen.queryByText('verify page')).not.toBeInTheDocument();
+    expect(screen.queryByText('admin bots page')).not.toBeInTheDocument();
+  });
+
   it('shows "not found" to a verified non-admin - never a hint the page exists', async () => {
     const client = createFakeAuthClient();
     client.me.mockResolvedValue(sampleUser({ role: 'user', emailVerified: true }));

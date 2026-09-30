@@ -38,17 +38,26 @@ export interface AuthClient {
   resendVerification(): Promise<void>;
 }
 
-export interface AuthClientOptions {
-  /** Origin of the API. Empty when it is served behind the same host (the dev proxy, too). */
-  readonly baseUrl: string;
-  readonly fetchImpl?: typeof fetch;
-  /** Shares refresh-and-retry state with another client (e.g. botsClient) against the same API. */
-  readonly http?: HttpClient;
-}
+export type AuthClientOptions =
+  | {
+      /** Shares refresh-and-retry state with another client (e.g. botsClient) against the same API. */
+      readonly http: HttpClient;
+    }
+  | {
+      /** Origin of the API. Empty when it is served behind the same host (the dev proxy, too). */
+      readonly baseUrl: string;
+      readonly fetchImpl?: typeof fetch;
+    };
 
-export const createAuthClient = ({ baseUrl, fetchImpl, http }: AuthClientOptions): AuthClient => {
+export const createAuthClient = (options: AuthClientOptions): AuthClient => {
   const { request, baseUrl: apiBaseUrl } =
-    http ?? createHttpClient(fetchImpl !== undefined ? { baseUrl, fetchImpl } : { baseUrl });
+    'http' in options
+      ? options.http
+      : createHttpClient(
+          options.fetchImpl !== undefined
+            ? { baseUrl: options.baseUrl, fetchImpl: options.fetchImpl }
+            : { baseUrl: options.baseUrl },
+        );
 
   const userOf = (payload: { user: User }): User => payload.user;
 

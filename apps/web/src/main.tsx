@@ -10,11 +10,10 @@ import './styles/globals.css';
 const container = document.getElementById('root');
 if (container === null) throw new Error('index.html is missing the #root element');
 
-const baseUrl = import.meta.env.VITE_API_URL ?? '';
 // One http layer shared by both clients, so a burst of requests across auth
 // and bots/connections still rotates the refresh token exactly once.
-const http = createHttpClient({ baseUrl });
-const client = createAuthClient({ baseUrl, http });
+const http = createHttpClient({ baseUrl: import.meta.env.VITE_API_URL ?? '' });
+const client = createAuthClient({ http });
 const botsClient = createBotsClient({ http });
 
 createRoot(container).render(

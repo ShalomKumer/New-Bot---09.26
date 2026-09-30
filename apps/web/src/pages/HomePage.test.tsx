@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { createFakeAuthClient, sampleUser } from '../test/fakeAuthClient.js';
@@ -30,7 +30,7 @@ describe('HomePage', () => {
     expect(screen.queryByRole('heading', { name: 'שלום, דנה' })).not.toBeInTheDocument();
   });
 
-  it('shows a verified user that the account is ready', async () => {
+  it('shows a verified user that the account is ready, with working links', async () => {
     const client = createFakeAuthClient();
     client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
 
@@ -38,5 +38,12 @@ describe('HomePage', () => {
 
     expect(await screen.findByText(/החשבון מוכן/)).toBeVisible();
     expect(screen.queryByRole('link', { name: 'לאימות' })).not.toBeInTheDocument();
+
+    const main = within(screen.getByRole('main'));
+    expect(main.getByRole('link', { name: 'לקטלוג הבוטים' })).toHaveAttribute('href', '/bots');
+    expect(main.getByRole('link', { name: 'חשבונות בורסה' })).toHaveAttribute(
+      'href',
+      '/exchange-accounts',
+    );
   });
 });

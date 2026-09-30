@@ -70,9 +70,10 @@ export const RequireVerified = () => {
 };
 
 /**
- * Admin-only pages. A non-admin sees the same "not found" page as an unknown
- * URL - never a hint that an admin area exists, mirroring the API's own
- * 404-not-403 posture for resources a caller cannot access.
+ * Admin-only pages. A non-admin - verified or not - sees the same "not found"
+ * page as an unknown URL, so the UI never hints that an admin area exists.
+ * That is presentation only: the API answers 403 to a non-admin and is the
+ * real boundary. An admin whose email is unverified is sent to verification.
  */
 export const RequireAdmin = () => {
   const { user, loading } = useAuth();
@@ -85,7 +86,10 @@ export const RequireAdmin = () => {
     };
     return <Navigate to="/login" replace state={state} />;
   }
-  if (!user.emailVerified) return <Navigate to="/verify-email" replace />;
+  // Role is checked before verification: a non-admin must see the same "not
+  // found" page whether or not they happen to be verified, never a redirect
+  // that confirms an admin area exists behind the email-verification wall.
   if (user.role !== 'admin') return <NotFoundPage />;
+  if (!user.emailVerified) return <Navigate to="/verify-email" replace />;
   return <Outlet />;
 };
