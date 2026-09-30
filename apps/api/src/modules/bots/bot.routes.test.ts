@@ -54,11 +54,10 @@ const validBot = (overrides: Record<string, unknown> = {}) => ({
 const createBot = (cookie: string, overrides: Record<string, unknown> = {}) =>
   request(app).post('/api/admin/bots').set('Cookie', cookie).send(validBot(overrides));
 
-const activate = (cookie: string, id: string) =>
-  request(app)
-    .patch(`/api/admin/bots/${id}/status`)
-    .set('Cookie', cookie)
-    .send({ status: 'active' });
+const setStatus = (cookie: string, id: string, status: string) =>
+  request(app).patch(`/api/admin/bots/${id}/status`).set('Cookie', cookie).send({ status });
+
+const activate = (cookie: string, id: string) => setStatus(cookie, id, 'active');
 
 describe('POST /api/admin/bots', () => {
   it('requires a signed-in user', async () => {
@@ -404,18 +403,17 @@ describe('GET /api/bots (catalog)', () => {
     expect((await request(app).get('/api/bots')).status).toBe(401);
   });
 
-  it('shows active and paused bots, but never draft or retired, and hides admin-only fields', async () => {
+  it('shows only active bots - never a draft, paused or retired one - and hides admin-only fields', async () => {
     const { cookie: adminCookie } = await registerAdmin();
-    const draft = (await createBot(adminCookie, { key: 'draft-bot' })).body.bot;
+    await createBot(adminCookie, { key: 'draft-bot' });
     const active = (await createBot(adminCookie, { key: 'active-bot' })).body.bot;
     await activate(adminCookie, active.id);
+    const paused = (await createBot(adminCookie, { key: 'paused-bot' })).body.bot;
+    await activate(adminCookie, paused.id);
+    await setStatus(adminCookie, paused.id, 'paused');
     const retired = (await createBot(adminCookie, { key: 'retired-bot' })).body.bot;
     await activate(adminCookie, retired.id);
-    await request(app)
-      .patch(`/api/admin/bots/${retired.id}/status`)
-      .set('Cookie', adminCookie)
-      .send({ status: 'retired' });
-    void draft;
+    await setStatus(adminCookie, retired.id, 'retired');
 
     const { cookie: userCookie } = await registerUser('shalom@example.com');
     const res = await request(app).get('/api/bots').set('Cookie', userCookie);
@@ -439,14 +437,37 @@ describe('GET /api/bots (catalog)', () => {
 });
 
 describe('GET /api/bots/:id (catalog)', () => {
-  it('404s for a draft or retired bot, even to a signed-in user', async () => {
+  it.each(['draft', 'paused', 'retired'] as const)(
+    '404s for a %s bot, even to a signed-in user',
+    async (status) => {
+      const { cookie: adminCookie } = await registerAdmin();
+      const bot = (await createBot(adminCookie)).body.bot;
+      if (status !== 'draft') {
+        await activate(adminCookie, bot.id);
+        await setStatus(adminCookie, bot.id, status);
+      }
+      const { cookie: userCookie } = await registerUser('shalom@example.com');
+
+      const res = await request(app).get(`/api/bots/${bot.id}`).set('Cookie', userCookie);
+
+      expect(res.status).toBe(404);
+    },
+  );
+
+  it('serves the bot again once an admin switches it back on', async () => {
     const { cookie: adminCookie } = await registerAdmin();
-    const draft = (await createBot(adminCookie)).body.bot;
+    const bot = (await createBot(adminCookie)).body.bot;
+    await activate(adminCookie, bot.id);
+    await setStatus(adminCookie, bot.id, 'paused');
     const { cookie: userCookie } = await registerUser('shalom@example.com');
+    expect((await request(app).get(`/api/bots/${bot.id}`).set('Cookie', userCookie)).status).toBe(
+      404,
+    );
 
-    const res = await request(app).get(`/api/bots/${draft.id}`).set('Cookie', userCookie);
+    await activate(adminCookie, bot.id);
 
-    expect(res.status).toBe(404);
+    const res = await request(app).get(`/api/bots/${bot.id}`).set('Cookie', userCookie);
+    expect(res.status).toBe(200);
   });
 
   it('200s with the catalog shape for an active bot', async () => {

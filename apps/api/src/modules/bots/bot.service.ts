@@ -33,8 +33,12 @@ export interface CatalogBot {
   readonly createdAt: Date;
 }
 
-/** Bots a user may browse: never a draft (unfinished) or retired (dead) one. */
-const CATALOG_STATUSES: readonly BotStatus[] = ['active', 'paused'];
+/**
+ * Bots a user may browse: only an active one. A draft is unfinished, a paused or
+ * retired one is switched off - users who already run it learn that from their
+ * own connection (see `ConnectionBotSummary`), not from the catalog.
+ */
+const CATALOG_STATUSES: readonly BotStatus[] = ['active'];
 
 export const toCatalogBot = (bot: HydratedDocument<Bot>): CatalogBot => ({
   id: bot._id.toString(),

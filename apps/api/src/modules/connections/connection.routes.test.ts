@@ -276,6 +276,91 @@ describe('GET /api/connections and /:id', () => {
   });
 });
 
+describe('the bot summary inside a connection', () => {
+  const setBotStatus = (adminCookie: string, botId: string, status: string) =>
+    request(app)
+      .patch(`/api/admin/bots/${botId}/status`)
+      .set('Cookie', adminCookie)
+      .send({ status });
+
+  it('names the bot on create, get, list and status change - and nothing more', async () => {
+    const { cookie: admin } = await registerAdmin();
+    const { cookie: user } = await registerUser('shalom@example.com');
+    const bot = await createActiveBot(admin, { name: 'BTC 1D · Strategy 1' });
+    const account = await createExchangeAccount(user);
+
+    const created = await connect(user, bot.id, account.id);
+    const id = created.body.connection.id as string;
+    const fetched = await request(app).get(`/api/connections/${id}`).set('Cookie', user);
+    const listed = await request(app).get('/api/connections').set('Cookie', user);
+    const toggled = await request(app)
+      .patch(`/api/connections/${id}/status`)
+      .set('Cookie', user)
+      .send({ status: 'paused' });
+
+    const expected = {
+      id: bot.id,
+      name: 'BTC 1D · Strategy 1',
+      symbol: 'BTCUSDT',
+      timeframe: '1D',
+      status: 'active',
+    };
+    expect(created.body.connection.bot).toEqual(expected);
+    expect(fetched.body.connection.bot).toEqual(expected);
+    expect(listed.body.connections[0].bot).toEqual(expected);
+    expect(toggled.body.connection.bot).toEqual(expected);
+  });
+
+  it('never carries the key, the secret, or who created the bot', async () => {
+    const { cookie: admin } = await registerAdmin();
+    const { cookie: user } = await registerUser('shalom@example.com');
+    const bot = await createActiveBot(admin);
+    const account = await createExchangeAccount(user);
+    await connect(user, bot.id, account.id);
+
+    const res = await request(app).get('/api/connections').set('Cookie', user);
+
+    expect(Object.keys(res.body.connections[0].bot).sort()).toEqual([
+      'id',
+      'name',
+      'status',
+      'symbol',
+      'timeframe',
+    ]);
+    expect(JSON.stringify(res.body)).not.toMatch(/webhookSecret|createdBy|"key"/);
+  });
+
+  it.each(['paused', 'retired'] as const)(
+    'still names a bot an admin switched to %s, and says so',
+    async (status) => {
+      const { cookie: admin } = await registerAdmin();
+      const { cookie: user } = await registerUser('shalom@example.com');
+      const bot = await createActiveBot(admin);
+      const account = await createExchangeAccount(user);
+      await connect(user, bot.id, account.id);
+      await setBotStatus(admin, bot.id, status);
+
+      const res = await request(app).get('/api/connections').set('Cookie', user);
+
+      expect(res.body.connections[0].bot).toMatchObject({ name: bot.name, status });
+    },
+  );
+
+  it('gives each connection its own bot', async () => {
+    const { cookie: admin } = await registerAdmin();
+    const { cookie: user } = await registerUser('shalom@example.com');
+    const first = await createActiveBot(admin);
+    const second = await createActiveBot(admin);
+    await connect(user, first.id, (await createExchangeAccount(user)).id);
+    await connect(user, second.id, (await createExchangeAccount(user)).id);
+
+    const res = await request(app).get('/api/connections').set('Cookie', user);
+
+    const names = res.body.connections.map((c: { bot: { name: string } }) => c.bot.name);
+    expect(names.sort()).toEqual([first.name, second.name].sort());
+  });
+});
+
 describe('PATCH /api/connections/:id/status', () => {
   it('lets the user toggle between active and paused', async () => {
     const { cookie: admin } = await registerAdmin();
