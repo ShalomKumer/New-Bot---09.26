@@ -90,6 +90,24 @@ describe('StartTradingPage', () => {
     expect(screen.queryByRole('option', { name: 'לא תקין' })).not.toBeInTheDocument();
   });
 
+  it('tells the user, before they start, what the bot depends on and what becomes theirs', async () => {
+    const client = createFakeBotsClient();
+    client.getBot.mockResolvedValue(
+      sampleCatalogBot({ id: 'bot-1', supportedExchanges: ['binance'] }),
+    );
+    client.listExchangeAccounts.mockResolvedValue([
+      sampleExchangeAccount({ id: 'free', exchange: 'binance' }),
+    ]);
+    renderPage(client);
+    await waitForLoaded();
+
+    const notice = screen.getByRole('status');
+    expect(notice).toHaveTextContent('הבוט פועל רק כל עוד האתר מחובר לתת-החשבון');
+    expect(notice).toHaveTextContent('אם מנהל ישבית את האסטרטגיה, הבוט יופסק');
+    expect(notice).toHaveTextContent('האתר לא מבצע עבורכם כניסות ויציאות מפוזיציות');
+    expect(notice).toHaveTextContent('באחריותכם');
+  });
+
   it('does not offer an account that already runs another bot', async () => {
     const client = createFakeBotsClient();
     client.getBot.mockResolvedValue(

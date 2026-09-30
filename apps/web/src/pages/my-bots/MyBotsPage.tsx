@@ -15,9 +15,13 @@ const UNKNOWN_STRATEGY_NAME = 'אסטרטגיה שהוסרה';
 const UNKNOWN_ACCOUNT_LABEL = 'חשבון שנמחק';
 
 const STRATEGY_OFF_NOTE =
-  'האסטרטגיה הושבתה על ידי מנהל ואינה פעילה יותר: היא לא שולחת אותות קנייה ומכירה, ולכן הבוט לא סוחר.';
-const ACCOUNT_UNUSABLE_NOTE =
-  'חשבון הבורסה אינו תקין כרגע, ולכן אי אפשר להפעיל את הבוט. בדקו את פרטי החיבור אצל הבורסה.';
+  'האסטרטגיה הושבתה על ידי מנהל ואינה פעילה יותר: היא לא שולחת אותות קנייה ומכירה, ולכן הבוט שלך עליה הופסק.';
+const CONNECTIVITY_NOTE =
+  'האתר לא מצליח להתחבר לתת-החשבון (ייתכן שהמפתח שונה, בוטל או שההרשאות הוסרו), ולכן הבוט לא יכול לפעול. בדקו את החשבון תחת "חשבונות בורסה".';
+const STRATEGY_BACK_NOTE = 'האסטרטגיה חזרה לפעילות. הבוט שלך נשאר כבוי עד שתפעיל אותו בעצמך.';
+/** Said whenever a bot is not running: the site does not trade for them, so the sub-account is theirs. */
+const MANAGE_YOURSELF =
+  'מעתה האתר לא מבצע עבורך כניסות ויציאות מפוזיציות, וניהול תת-החשבון, כולל כל פוזיציה פתוחה, הוא באחריותך.';
 
 /** Both "the strategy was switched off" and "the system disabled it" are problems: same tone. */
 const PROBLEM_BADGE = 'shrink-0 rounded-full bg-down/10 px-2.5 py-1 text-xs font-medium text-ink';
@@ -42,22 +46,25 @@ const BotRow = ({
   const nameId = useId();
   const noteId = useId();
   const [confirming, setConfirming] = useState(false);
+  const [confirmingOff, setConfirmingOff] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const strategy = connection.bot;
   const strategyOff = strategy === null || strategy.status !== 'active';
-  // What the bot is doing, not just what the user last chose: on a switched-off strategy it
-  // trades nothing, so it must not read "פעיל" whatever the stored setting is.
-  const isOn = connection.status === 'active' && !strategyOff;
+  const connectivityLost = accountUnusable && connection.status !== 'disabled';
+  // What the bot is doing, not just what the user last chose: on a switched-off strategy, or
+  // with no link to the sub-account, it trades nothing - so it must never read "פעיל".
+  const isOn = connection.status === 'active' && !strategyOff && !connectivityLost;
+  const stopped = connection.status !== 'disabled' && !isOn;
+  const strategyBack =
+    !strategyOff &&
+    connection.status === 'paused' &&
+    connection.pauseReason === 'strategy_deactivated';
 
-  // When the switch cannot be used, say why. A strategy that is off holds the switch either way;
-  // a broken exchange account only stops a bot from being turned ON (pausing stays allowed).
-  const heldNote = strategyOff
-    ? STRATEGY_OFF_NOTE
-    : connection.status === 'paused' && accountUnusable
-      ? ACCOUNT_UNUSABLE_NOTE
-      : null;
+  // The one reason the switch cannot be used right now. Turning a bot OFF is otherwise free.
+  const heldNote = strategyOff ? STRATEGY_OFF_NOTE : connectivityLost ? CONNECTIVITY_NOTE : null;
+  const infoNote = heldNote === null && strategyBack ? STRATEGY_BACK_NOTE : null;
 
   const runAction = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -83,6 +90,8 @@ const BotRow = ({
         </div>
         {strategyOff ? (
           <span className={PROBLEM_BADGE}>האסטרטגיה הושבתה</span>
+        ) : connectivityLost ? (
+          <span className={PROBLEM_BADGE}>אין קישוריות</span>
         ) : connection.status === 'disabled' ? (
           <span className={PROBLEM_BADGE}>מושבת</span>
         ) : null}
@@ -94,10 +103,44 @@ const BotRow = ({
 
       {error !== null && <Alert tone="error">{error}</Alert>}
 
-      {heldNote !== null && (
+      {(heldNote ?? infoNote) !== null && (
         <p id={noteId} className="text-sm text-ink-muted">
-          {heldNote}
+          {heldNote ?? infoNote}
         </p>
+      )}
+
+      {(stopped || connection.status === 'disabled') && (
+        <p className="text-sm font-medium">{MANAGE_YOURSELF}</p>
+      )}
+
+      {confirmingOff && (
+        <div className="flex flex-col gap-3 rounded-xl bg-surface-secondary p-3">
+          <p className="text-sm">לכבות את הבוט? {MANAGE_YOURSELF}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              loading={busy}
+              onClick={() =>
+                runAction(async () => {
+                  await onToggleStatus(connection.id, 'paused');
+                  setConfirmingOff(false);
+                })
+              }
+              className="h-9 px-4 text-sm"
+            >
+              כן, לכבות
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={busy}
+              onClick={() => setConfirmingOff(false)}
+              autoFocus
+              className="h-9 px-4 text-sm"
+            >
+              ביטול
+            </Button>
+          </div>
+        </div>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -107,11 +150,16 @@ const BotRow = ({
               aria-labelledby={nameId}
               {...(heldNote !== null ? { 'aria-describedby': noteId } : {})}
               checked={isOn}
-              blocked={heldNote !== null || confirming}
-              busy={busy && !confirming}
-              onCheckedChange={(next) =>
-                runAction(() => onToggleStatus(connection.id, next ? 'active' : 'paused'))
-              }
+              blocked={heldNote !== null || confirming || confirmingOff}
+              busy={busy && !confirming && !confirmingOff}
+              onCheckedChange={(next) => {
+                // Turning a bot off leaves any open position unmanaged: say so first.
+                if (!next) {
+                  setConfirmingOff(true);
+                  return;
+                }
+                void runAction(() => onToggleStatus(connection.id, 'active'));
+              }}
             />
             <span className="text-sm">{isOn ? 'פעיל' : 'לא פעיל'}</span>
           </div>
@@ -123,6 +171,7 @@ const BotRow = ({
           {confirming ? (
             <>
               <span className="text-sm text-ink-muted">למחוק את הבוט? חשבון הבורסה ישוחרר.</span>
+              <span className="w-full text-sm font-medium">{MANAGE_YOURSELF}</span>
               <Button
                 variant="secondary"
                 loading={busy}
@@ -192,8 +241,20 @@ export const MyBotsPage = () => {
     setConnections((current) => (current ?? []).filter((connection) => connection.id !== id));
   };
 
-  const hasSwitchedOffStrategy = (connections ?? []).some(
+  const rows = connections ?? [];
+  const hasSwitchedOffStrategy = rows.some(
     (connection) => connection.bot === null || connection.bot.status !== 'active',
+  );
+  const hasReturnedStrategy = rows.some(
+    (connection) =>
+      connection.bot?.status === 'active' &&
+      connection.status === 'paused' &&
+      connection.pauseReason === 'strategy_deactivated',
+  );
+  const hasLostConnectivity = rows.some(
+    (connection) =>
+      connection.status !== 'disabled' &&
+      accounts.get(connection.exchangeAccountId)?.isUsable === false,
   );
 
   return (
@@ -204,7 +265,19 @@ export const MyBotsPage = () => {
 
       {connections !== null && loadError === null && hasSwitchedOffStrategy && (
         <Alert tone="info">
-          אסטרטגיה אחת או יותר הושבתו על ידי מנהל. הבוטים שלהן לא סוחרים, ואפשר למחוק אותם.
+          אסטרטגיה אחת או יותר הושבתו על ידי מנהל. הבוטים שלהן הופסקו ולא סוחרים. {MANAGE_YOURSELF}
+        </Alert>
+      )}
+
+      {connections !== null && loadError === null && hasReturnedStrategy && (
+        <Alert tone="info">
+          אסטרטגיה שהושבתה חזרה לפעילות. הבוטים שלה נשארו כבויים, ורק אתם יכולים להפעיל אותם.
+        </Alert>
+      )}
+
+      {connections !== null && loadError === null && hasLostConnectivity && (
+        <Alert tone="info">
+          האתר לא מצליח להתחבר לתת-חשבון אחד או יותר, ולכן הבוטים שלהם לא יכולים לפעול.
         </Alert>
       )}
 

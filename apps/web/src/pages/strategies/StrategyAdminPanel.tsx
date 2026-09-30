@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
+import { useNavigate } from 'react-router';
 import { BOT_STATUS_TRANSITIONS } from '@app/shared';
 import type { BotStatus } from '@app/shared';
 import type { AdminBot } from '../../api/botsClient.js';
@@ -9,6 +10,7 @@ import { Alert } from '../../components/Alert.js';
 import { Button } from '../../components/Button.js';
 import { CopyButton } from '../../components/CopyButton.js';
 import { Input } from '../../components/Input.js';
+import { TextButton } from '../../components/TextButton.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
 import { BOT_STATUS_LABELS, BOT_STATUS_NOTES, BOT_STATUS_TONES } from './statusDisplay.js';
@@ -72,6 +74,7 @@ export interface StrategyAdminPanelProps {
  */
 export const StrategyAdminPanel = ({ bot, onBotChange }: StrategyAdminPanelProps) => {
   const client = useBotsClient();
+  const navigate = useNavigate();
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
 
   const [values, setValues] = useState<Values | null>(null);
@@ -88,11 +91,15 @@ export const StrategyAdminPanel = ({ bot, onBotChange }: StrategyAdminPanelProps
   const [rotatedSecret, setRotatedSecret] = useState<string | null>(null);
   const [confirmingRotate, setConfirmingRotate] = useState(false);
 
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+
   const currentValues = values ?? valuesOf(bot);
   const nextStatuses = BOT_STATUS_TRANSITIONS[bot.status].filter((status) => status !== 'retired');
   // A save and a status change each replace the bot with the server's answer; if both were in
   // flight, whichever response landed last would overwrite the other.
-  const mutating = saving || changingStatus;
+  const mutating = saving || changingStatus || deleting;
 
   const update = (field: EditField) => (event: ChangeEvent<HTMLInputElement>) => {
     const { value } = event.target;
@@ -163,6 +170,19 @@ export const StrategyAdminPanel = ({ bot, onBotChange }: StrategyAdminPanelProps
     }
   };
 
+  const handleDelete = async () => {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await client.admin.deleteBot(bot.id);
+      navigate('/strategies', { replace: true });
+    } catch (error) {
+      if (redirectOnUnverified(error)) return;
+      setDeleting(false);
+      setDeleteError(describeError(error));
+    }
+  };
+
   const handleRotateSecret = async () => {
     setRotating(true);
     setRotateError(null);
@@ -208,8 +228,9 @@ export const StrategyAdminPanel = ({ bot, onBotChange }: StrategyAdminPanelProps
                   {confirmingSwitchOff ? (
                     <>
                       <span className="text-sm text-ink-muted">
-                        להשבית? כל מי שיש לו בוט על האסטרטגיה יקבל על כך מייל, והבוטים שלהם יפסיקו
-                        לסחור.
+                        להשבית? הבוטים של כל המשתמשים על האסטרטגיה יופסקו אוטומטית והם יקבלו על כך
+                        מייל. כשתחזירו אותה לפעילות הבוטים יישארו כבויים, ורק המשתמשים יוכלו להפעיל
+                        אותם.
                       </span>
                       <Button
                         variant="secondary"
@@ -377,6 +398,48 @@ export const StrategyAdminPanel = ({ bot, onBotChange }: StrategyAdminPanelProps
           </Button>
         )}
       </section>
+
+      {bot.status === 'draft' && (
+        <section className="flex flex-col gap-3 border-t border-line pt-6">
+          <h3 className="font-semibold tracking-tight">מחיקת טיוטה</h3>
+
+          {deleteError !== null && <Alert tone="error">{deleteError}</Alert>}
+
+          {confirmingDelete ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm text-ink-muted">
+                למחוק את הטיוטה לצמיתות? המזהה שלה ישתחרר.
+              </span>
+              <Button
+                variant="secondary"
+                loading={deleting}
+                onClick={handleDelete}
+                className="h-9 px-4 text-sm"
+              >
+                כן, למחוק
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={deleting}
+                onClick={() => setConfirmingDelete(false)}
+                autoFocus
+                className="h-9 px-4 text-sm"
+              >
+                ביטול
+              </Button>
+            </div>
+          ) : (
+            <TextButton
+              tone="danger"
+              disabled={mutating}
+              onClick={() => setConfirmingDelete(true)}
+              className="-ms-3 self-start"
+            >
+              מחיקת הטיוטה
+            </TextButton>
+          )}
+        </section>
+      )}
     </>
   );
 };

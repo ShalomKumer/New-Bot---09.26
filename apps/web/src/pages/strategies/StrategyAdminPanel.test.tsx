@@ -15,6 +15,7 @@ const renderAsAdmin = (botsClient = createFakeBotsClient(), route = '/strategies
   client.me.mockResolvedValue(sampleUser({ role: 'admin', emailVerified: true }));
   renderApp(
     <Routes>
+      <Route path="/strategies" element={<p>strategies list page</p>} />
       <Route path="/strategies/:id" element={<StrategyDetailPage />} />
       <Route path="/verify-email" element={<p>verify page</p>} />
     </Routes>,
@@ -75,7 +76,8 @@ describe('the admin panel on a strategy page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'השבתה' }));
     expect(client.admin.changeBotStatus).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'ביטול' })).toHaveFocus();
-    expect(screen.getByText(/יקבל על כך מייל/)).toBeInTheDocument();
+    expect(screen.getByText(/יופסקו אוטומטית/)).toBeInTheDocument();
+    expect(screen.getByText(/רק המשתמשים יוכלו להפעיל/)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'כן, להשבית' }));
 
@@ -112,15 +114,72 @@ describe('the admin panel on a strategy page', () => {
     expect(client.admin.changeBotStatus).toHaveBeenCalledWith('bot-1', 'active');
   });
 
-  it('never offers retiring or deleting a strategy - only active / not active', async () => {
+  it('never offers retiring a strategy - only active / not active', async () => {
+    const client = createFakeBotsClient();
+    client.admin.getBot.mockResolvedValue(sampleAdminBot({ id: 'bot-1', status: 'active' }));
+    renderAsAdmin(client);
+    await waitForLoaded();
+
+    expect(screen.queryByText(/הוצאה משימוש/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /הוצאה/ })).not.toBeInTheDocument();
+  });
+
+  it('deletes a draft only after confirming, then returns to the strategies', async () => {
     const client = createFakeBotsClient();
     client.admin.getBot.mockResolvedValue(sampleAdminBot({ id: 'bot-1', status: 'draft' }));
     renderAsAdmin(client);
     await waitForLoaded();
 
-    expect(screen.queryByText(/הוצאה משימוש/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /מחיקה|מחיקת/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'מחיקת הטיוטה' }));
+    expect(client.admin.deleteBot).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'ביטול' })).toHaveFocus();
+
+    await userEvent.click(screen.getByRole('button', { name: 'כן, למחוק' }));
+
+    expect(client.admin.deleteBot).toHaveBeenCalledWith('bot-1');
+    expect(await screen.findByText('strategies list page')).toBeInTheDocument();
   });
+
+  it('backs out of deleting a draft without touching it', async () => {
+    const client = createFakeBotsClient();
+    client.admin.getBot.mockResolvedValue(sampleAdminBot({ id: 'bot-1', status: 'draft' }));
+    renderAsAdmin(client);
+    await waitForLoaded();
+
+    await userEvent.click(screen.getByRole('button', { name: 'מחיקת הטיוטה' }));
+    await userEvent.click(screen.getByRole('button', { name: 'ביטול' }));
+
+    expect(client.admin.deleteBot).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'מחיקת הטיוטה' })).toBeInTheDocument();
+  });
+
+  it('shows why deleting failed and stays on the strategy', async () => {
+    const client = createFakeBotsClient();
+    client.admin.getBot.mockResolvedValue(sampleAdminBot({ id: 'bot-1', status: 'draft' }));
+    client.admin.deleteBot.mockRejectedValue(new ApiError(409, 'BOT_NOT_DRAFT', 'x'));
+    renderAsAdmin(client);
+    await waitForLoaded();
+
+    await userEvent.click(screen.getByRole('button', { name: 'מחיקת הטיוטה' }));
+    await userEvent.click(screen.getByRole('button', { name: 'כן, למחוק' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'אפשר למחוק רק אסטרטגיה שעדיין בטיוטה',
+    );
+    expect(screen.queryByText('strategies list page')).not.toBeInTheDocument();
+  });
+
+  it.each(['active', 'paused', 'retired'] as const)(
+    'offers no delete for a strategy that is %s - it may have users and history',
+    async (status) => {
+      const client = createFakeBotsClient();
+      client.admin.getBot.mockResolvedValue(sampleAdminBot({ id: 'bot-1', status }));
+      renderAsAdmin(client);
+      await waitForLoaded();
+
+      expect(screen.queryByRole('button', { name: 'מחיקת הטיוטה' })).not.toBeInTheDocument();
+    },
+  );
 
   it('leaves a retired strategy read-only', async () => {
     const client = createFakeBotsClient();

@@ -17,7 +17,7 @@ const byCode: Readonly<Record<string, string>> = {
   BOT_KEY_TAKEN: 'כבר קיימת אסטרטגיה עם המזהה הזה',
   BOT_RETIRED: 'האסטרטגיה הזו הוצאה משימוש ולא ניתן לערוך אותה',
   BOT_NOT_DRAFT: 'אפשר למחוק רק אסטרטגיה שעדיין בטיוטה',
-  BOT_NOT_ACTIVE: 'אפשר להתחיל לסחור רק באסטרטגיה פעילה',
+  BOT_NOT_ACTIVE: 'האסטרטגיה אינה פעילה כרגע, ולכן אי אפשר להפעיל עליה בוט',
   INVALID_STATUS_TRANSITION: 'לא ניתן לעבור למצב הזה מהמצב הנוכחי',
   SERVICE_UNAVAILABLE: 'השירות אינו זמין כרגע. נסו שוב מאוחר יותר',
   EXCHANGE_KEY_REJECTED: 'הבורסה דחתה את המפתח שסופק',

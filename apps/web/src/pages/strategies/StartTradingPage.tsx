@@ -138,6 +138,13 @@ export const StartTradingPage = () => {
           </Alert>
         ) : (
           <form onSubmit={handleConnect} className="flex flex-col gap-4">
+            <Alert tone="info">
+              הבוט פועל רק כל עוד האתר מחובר לתת-החשבון שלכם: אם תשנו את המפתח או ההרשאות, הוא לא
+              יוכל לפעול. אם מנהל ישבית את האסטרטגיה, הבוט יופסק. בכל מקרה שהבוט לא פועל, האתר לא
+              מבצע עבורכם כניסות ויציאות מפוזיציות, וניהול תת-החשבון, כולל כל פוזיציה פתוחה, הוא
+              באחריותכם.
+            </Alert>
+
             <div className="flex flex-col gap-1.5">
               <label htmlFor="exchangeAccountId" className="text-sm font-medium">
                 חשבון בורסה

@@ -1,4 +1,4 @@
-import type { BotStatus, ConnectionStatus, ExchangeId } from '@app/shared';
+import type { BotStatus, ConnectionPauseReason, ConnectionStatus, ExchangeId } from '@app/shared';
 import type { HttpClient } from './http.js';
 
 /** The catalog view ("אסטרטגיות"): what any signed-in user sees. Only active strategies. */
@@ -94,6 +94,8 @@ export interface Connection {
   readonly bot: ConnectionBot | null;
   readonly exchangeAccountId: string;
   readonly status: ConnectionStatus;
+  /** Present when the system, not the owner, paused it (the strategy was switched off). */
+  readonly pauseReason?: ConnectionPauseReason;
   readonly disabledReason?: string;
   readonly lastTradeAt?: string;
   readonly createdAt: string;

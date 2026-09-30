@@ -131,9 +131,18 @@ models and error codes keep their names.
   `paused` = לא פעילה. A user only ever sees active strategies; retiring and deleting
   are not offered in the UI (the API still allows them).
 - A user's bot switch (`Switch`, `role="switch"`) maps `active` / `paused` on the
-  connection and affects **only that user**. Turning a bot **off** is always allowed;
-  turning it **on** is held back - focusable, with the reason as its description -
-  while its strategy is switched off or its exchange account is unusable.
-- When an admin switches a strategy off, its users see it on "בוטים" (badge, reason,
-  a notice above the list) because each connection carries a summary of its bot; they
-  also get an email (see `docs/bots-connections.md`).
+  connection and affects **only that user**. It shows what the bot is **doing**, not
+  just what was stored: on a switched-off strategy, or with no link to the sub-account
+  (`isUsable === false`), the bot reads "לא פעיל" and the switch is held (focusable, the
+  reason as its description). Turning a bot **on** is immediate; turning it **off** asks
+  first, because from then on the site no longer does entries and exits and the
+  sub-account, open position included, is the owner's to manage - the same warning is
+  on every stopped bot, in the delete confirmation, on the start-trading page and in
+  the emails.
+- When an admin switches a strategy off, its users' bots are **stopped automatically**.
+  They see it on "בוטים" (badge, reason, a notice above the list) because each connection
+  carries a summary of its bot, and they get an email (see `docs/bots-connections.md`).
+  When the strategy comes back the bot **stays off** - a note says so, and only the user
+  can turn it on.
+- An admin deletes a draft from its page (after a confirmation); a strategy that was ever
+  active cannot be deleted, and retiring is not offered in the UI.
