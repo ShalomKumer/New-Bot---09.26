@@ -4,7 +4,7 @@ import { exchangeIdSchema, GUIDE_IMAGE_CONTENT_TYPES, GUIDE_IMAGE_MAX_BYTES } fr
 /**
  * One uploaded guide screenshot, kept in the database itself: no file storage to secure or
  * configure, and it is backed up with everything else. Immutable once stored - a changed
- * screenshot is a new image - which is what lets it be cached forever by its id.
+ * screenshot is a new image. Served only to admins until a saved guide shows it.
  */
 const guideImageSchema = new Schema(
   {
