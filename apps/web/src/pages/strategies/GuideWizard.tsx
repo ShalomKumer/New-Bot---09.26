@@ -8,10 +8,12 @@ import { Alert } from '../../components/Alert.js';
 import { Button } from '../../components/Button.js';
 import { LoadingState } from '../../components/LoadingState.js';
 import { TextButton } from '../../components/TextButton.js';
+import { useAuth } from '../../contexts/AuthContext.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
 import { ExchangeAccountForm } from '../exchange-accounts/ExchangeAccountForm.js';
 import { GuideBlocks } from '../guides/GuideBlocks.js';
+import { GuideEditor } from '../guides/GuideEditor.js';
 import { StartNotice } from './StartNotice.js';
 import { useStartBot } from './useStartBot.js';
 
@@ -108,7 +110,12 @@ const KeyStep = ({ bot, exchange, guideIsEmpty, onBack }: KeyStepProps) => {
 export const GuideWizard = ({ bot, exchange, step, onStep, onLeave }: GuideWizardProps) => {
   const client = useBotsClient();
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
+  const { user } = useAuth();
+  // Presentation only: the API refuses a guide write from anyone who is not an admin.
+  const isAdmin = user?.role === 'admin';
   const [load, setLoad] = useState<Load>({ status: 'loading' });
+  const [editing, setEditing] = useState(false);
+  const [reloads, setReloads] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -126,7 +133,7 @@ export const GuideWizard = ({ bot, exchange, step, onStep, onLeave }: GuideWizar
     return () => {
       cancelled = true;
     };
-  }, [client, exchange, redirectOnUnverified]);
+  }, [client, exchange, redirectOnUnverified, reloads]);
 
   // Moving to another screen moves the reader to its heading, so a screen reader announces it
   // and the next press of Tab starts from the top of the new content.
@@ -143,6 +150,25 @@ export const GuideWizard = ({ bot, exchange, step, onStep, onLeave }: GuideWizar
   if (load.status === 'loading') return <LoadingState />;
   if (load.status === 'error') return <Alert tone="error">{load.message}</Alert>;
 
+  if (editing) {
+    return (
+      <GuideEditor
+        exchange={exchange}
+        guide={load.guide}
+        onSaved={(guide) => {
+          setLoad({ status: 'ready', guide });
+          setEditing(false);
+        }}
+        onCancel={() => setEditing(false)}
+        onReload={() => {
+          setEditing(false);
+          setLoad({ status: 'loading' });
+          setReloads((count) => count + 1);
+        }}
+      />
+    );
+  }
+
   const { steps } = load.guide;
   const total = steps.length + 1;
   const number = step === 'connect' || step > steps.length ? total : step;
@@ -157,6 +183,14 @@ export const GuideWizard = ({ bot, exchange, step, onStep, onLeave }: GuideWizar
 
   return (
     <div className="flex flex-col gap-6">
+      {isAdmin && (
+        <div className="-ms-3">
+          <TextButton onClick={() => setEditing(true)}>
+            {steps.length === 0 ? 'כתיבת המדריך' : 'עריכת המדריך'}
+          </TextButton>
+        </div>
+      )}
+
       {total > 1 && (
         <div className="flex flex-col gap-2">
           <p className="text-sm text-ink-muted">
