@@ -1,6 +1,6 @@
 import { screen, waitFor, waitForElementToBeRemoved } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes } from 'react-router';
+import { Route, Routes, useNavigate } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import type { AdminBot } from '../../api/botsClient.js';
 import { ApiError } from '../../api/http.js';
@@ -264,5 +264,48 @@ describe('the admin panel on a strategy page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'שמירה' }));
 
     expect(await screen.findByText('verify page')).toBeInTheDocument();
+  });
+});
+
+describe('the admin panel across strategies', () => {
+  it('never carries unsaved edits from one strategy onto another', async () => {
+    const client = createFakeBotsClient();
+    client.admin.getBot.mockImplementation(async (id) =>
+      sampleAdminBot({ id, name: id === 'bot-1' ? 'אחת' : 'שתיים', status: 'draft' }),
+    );
+    const Hop = () => {
+      const navigate = useNavigate();
+      return (
+        <button type="button" onClick={() => navigate('/strategies/bot-2')}>
+          hop
+        </button>
+      );
+    };
+    const auth = createFakeAuthClient();
+    auth.me.mockResolvedValue(sampleUser({ role: 'admin', emailVerified: true }));
+    renderApp(
+      <Routes>
+        <Route
+          path="/strategies/:id"
+          element={
+            <>
+              <StrategyDetailPage />
+              <Hop />
+            </>
+          }
+        />
+      </Routes>,
+      { route: '/strategies/bot-1', botsClient: client, client: auth },
+    );
+    await waitForLoaded();
+
+    const nameField = screen.getByLabelText('שם');
+    await userEvent.clear(nameField);
+    await userEvent.type(nameField, 'ערוך ולא נשמר');
+    await userEvent.click(screen.getByRole('button', { name: 'hop' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'שתיים' })).toBeInTheDocument();
+    expect(screen.getByLabelText('שם')).toHaveValue('שתיים');
+    expect(client.admin.updateBot).not.toHaveBeenCalled();
   });
 });

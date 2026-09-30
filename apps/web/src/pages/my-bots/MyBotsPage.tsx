@@ -19,10 +19,8 @@ const STRATEGY_OFF_NOTE =
 const ACCOUNT_UNUSABLE_NOTE =
   'חשבון הבורסה אינו תקין כרגע, ולכן אי אפשר להפעיל את הבוט. בדקו את פרטי החיבור אצל הבורסה.';
 
-const BADGE_TONES = {
-  strategyOff: 'bg-down/10 text-ink',
-  disabled: 'bg-down/10 text-ink',
-} as const;
+/** Both "the strategy was switched off" and "the system disabled it" are problems: same tone. */
+const PROBLEM_BADGE = 'shrink-0 rounded-full bg-down/10 px-2.5 py-1 text-xs font-medium text-ink';
 
 interface BotRowProps {
   readonly connection: Connection;
@@ -84,17 +82,9 @@ const BotRow = ({
           <p className="text-sm text-ink-muted">{accountLabel}</p>
         </div>
         {strategyOff ? (
-          <span
-            className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${BADGE_TONES.strategyOff}`}
-          >
-            האסטרטגיה הושבתה
-          </span>
+          <span className={PROBLEM_BADGE}>האסטרטגיה הושבתה</span>
         ) : connection.status === 'disabled' ? (
-          <span
-            className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${BADGE_TONES.disabled}`}
-          >
-            מושבת
-          </span>
+          <span className={PROBLEM_BADGE}>מושבת</span>
         ) : null}
       </div>
 

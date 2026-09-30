@@ -110,6 +110,24 @@ describe('changeStatus and the deactivation notice', () => {
     expect(strategyDeactivated).toHaveBeenCalledTimes(1);
   });
 
+  it('answers normally, without an unhandled rejection, even if the notifier rejects', async () => {
+    const { strategyDeactivated, botIn, move } = setup();
+    const id = await botIn('active');
+    strategyDeactivated.mockRejectedValue(new Error('mail layer exploded'));
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+
+    try {
+      const bot = await move(id, 'paused');
+      await new Promise((resolve) => setImmediate(resolve));
+
+      expect(bot.status).toBe('paused');
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off('unhandledRejection', unhandled);
+    }
+  });
+
   it('does not wait for the notice to finish before answering', async () => {
     const { strategyDeactivated, botIn, move } = setup();
     const id = await botIn('active');

@@ -94,6 +94,8 @@ export const StrategyDetailPage = () => {
 
       {isAdmin && isAdminBot(strategy) && (
         <StrategyAdminPanel
+          // Keyed by strategy: unsaved edits must never be carried over and saved onto another one.
+          key={strategy.id}
           bot={strategy}
           onBotChange={(updated) => setLoad({ status: 'ready', strategy: updated })}
         />

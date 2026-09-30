@@ -240,7 +240,11 @@ export const createBotService = ({ env, logger, notifier }: BotServiceDependenci
       // the switch-off is already saved, and a slow or broken mailer must
       // neither delay nor fail the admin's emergency stop.
       if (from === 'active' && input.status !== 'active') {
-        void notifier.strategyDeactivated({ id: bot._id.toString(), name: bot.name });
+        notifier
+          .strategyDeactivated({ id: bot._id.toString(), name: bot.name })
+          .catch((error: unknown) => {
+            logger.error({ err: error, botId: bot._id.toString() }, 'Deactivation notice failed');
+          });
       }
 
       return bot;

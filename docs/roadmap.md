@@ -13,12 +13,25 @@ starting a new branch and asks first if the branch name skips it.
 
 ## After that
 
-- **Signal worker decisions left open by `feature/strategies-pages`** - when an admin
+- **Signal worker decisions left open by `feature/strategies-pages`** - **MUST be
+  decided before the worker trades** (found by `/code-review`): when an admin
   switches a strategy **back on**, do users' bots that were left "active" resume
   trading on their own, and do they get an email for that too (decided 2026-09-30:
-  deferred, nothing trades yet). What happens to open positions when a strategy is
-  switched off is money logic. The deactivation email is fire-and-forget; give it a
-  durable queue with the worker.
+  deferred, nothing trades yet). Today's behavior is silent auto-resume: a bot
+  on a switched-off strategy is *shown* as off, but its stored status stays
+  `active`, so re-activating the strategy would put it back to work without the
+  user doing anything. The fail-closed option: when a strategy is switched off,
+  also set its users' `active` connections to `paused`, so each user must turn
+  their bot back on. What happens to open positions when a strategy is
+  switched off is money logic - and so is the user's own off / delete: a bot
+  switched off or deleted while a position is open stops receiving the exit
+  signal, and the position stays open on their sub-account (the UI gives no
+  warning today). The deactivation email is fire-and-forget; give it a durable
+  queue with the worker.
+- **Mistaken drafts** - the UI no longer offers deleting a draft or retiring a
+  strategy (only active / not active, by the user's decision), and a strategy's
+  `key` is immutable, so a draft created with a wrong key cannot be removed from
+  the UI (the API still can). Revisit if it bites.
 
 - **Binance adapter (testnet)** - implements `ExchangeAdapter` from
   `apps/api/src/exchanges/adapter.ts`. Release condition, not optional: the

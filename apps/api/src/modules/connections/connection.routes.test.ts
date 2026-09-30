@@ -1,3 +1,4 @@
+import { Types } from 'mongoose';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../app.js';
@@ -345,6 +346,21 @@ describe('the bot summary inside a connection', () => {
       expect(res.body.connections[0].bot).toMatchObject({ name: bot.name, status });
     },
   );
+
+  it('returns bot: null, not an error, when the bot document is gone', async () => {
+    const { userId, cookie: user } = await registerUser('shalom@example.com');
+    await ConnectionModel.create({
+      userId,
+      botId: new Types.ObjectId(),
+      exchangeAccountId: new Types.ObjectId(),
+    });
+
+    const res = await request(app).get('/api/connections').set('Cookie', user);
+
+    expect(res.status).toBe(200);
+    expect(res.body.connections).toHaveLength(1);
+    expect(res.body.connections[0].bot).toBeNull();
+  });
 
   it('gives each connection its own bot', async () => {
     const { cookie: admin } = await registerAdmin();
