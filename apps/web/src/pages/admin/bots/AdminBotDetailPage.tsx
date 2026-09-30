@@ -12,8 +12,9 @@ import { Button } from '../../../components/Button.js';
 import { CopyButton } from '../../../components/CopyButton.js';
 import { Input } from '../../../components/Input.js';
 import { Layout } from '../../../components/Layout.js';
-import { SpinnerIcon } from '../../../components/icons.js';
+import { LoadingState } from '../../../components/LoadingState.js';
 import { useBotsClient } from '../../../contexts/BotsClientContext.js';
+import { useRedirectOnEmailNotVerified } from '../../../hooks/useRedirectOnEmailNotVerified.js';
 import { NotFoundPage } from '../../NotFoundPage.js';
 import { BOT_STATUS_LABELS, BOT_STATUS_TONES } from './statusDisplay.js';
 import {
@@ -71,16 +72,11 @@ const STATUS_ACTION_LABELS: Readonly<Partial<Record<BotStatus, string>>> = {
   retired: 'הוצאה משימוש',
 };
 
-const LoadingState = () => (
-  <div role="status" aria-label="טוען" className="flex justify-center py-10">
-    <SpinnerIcon className="size-8 text-ink-muted" />
-  </div>
-);
-
 export const AdminBotDetailPage = () => {
   const { id } = useParams<{ id: string }>();
   const client = useBotsClient();
   const navigate = useNavigate();
+  const redirectOnUnverified = useRedirectOnEmailNotVerified();
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [values, setValues] = useState<Values | null>(null);
@@ -113,7 +109,7 @@ export const AdminBotDetailPage = () => {
         setValues(valuesOf(bot));
       })
       .catch((error: unknown) => {
-        if (cancelled) return;
+        if (cancelled || redirectOnUnverified(error)) return;
         if (error instanceof ApiError && error.status === 404) {
           setLoad({ status: 'not-found' });
           return;
@@ -124,7 +120,7 @@ export const AdminBotDetailPage = () => {
     return () => {
       cancelled = true;
     };
-  }, [id, client]);
+  }, [id, client, redirectOnUnverified]);
 
   if (id === undefined || load.status === 'not-found') return <NotFoundPage />;
   if (load.status === 'loading') {
@@ -145,10 +141,18 @@ export const AdminBotDetailPage = () => {
   const { bot } = load;
   const currentValues = values ?? valuesOf(bot);
   const nextStatuses = BOT_STATUS_TRANSITIONS[bot.status];
+  // A save and a status change each replace `load.bot` with the server's
+  // answer; if both were in flight, whichever response landed last would
+  // overwrite the other and the page could show a stale status or stale fields.
+  const mutating = saving || changingStatus;
 
   const update = (field: EditField) => (event: ChangeEvent<HTMLInputElement>) => {
     const { value } = event.target;
-    setValues({ ...currentValues, [field]: value });
+    // Updater form, not `{ ...currentValues, ... }`: two onChange events firing
+    // in the same tick (e.g. password-manager autofill across several fields)
+    // would otherwise all close over the same render's currentValues and the
+    // second setValues would overwrite the first with stale data.
+    setValues((current) => ({ ...(current ?? valuesOf(bot)), [field]: value }));
     setErrors((current) => ({ ...current, [field]: undefined }));
   };
 
@@ -180,12 +184,14 @@ export const AdminBotDetailPage = () => {
         name: currentValues.name.trim(),
         symbol: currentValues.symbol.trim(),
         timeframe: currentValues.timeframe.trim(),
-        ...(currentValues.shortDescription.trim() !== ''
-          ? { shortDescription: currentValues.shortDescription.trim() }
-          : {}),
-        ...(currentValues.description.trim() !== ''
-          ? { description: currentValues.description.trim() }
-          : {}),
+        // Sent even when empty, unlike imageUrl below: the API accepts an
+        // empty string for these two (no .min() on either schema), so this
+        // is how an admin clears one that was previously set. Omitting them
+        // when blank - as imageUrl still must, since the API validates a
+        // non-empty one as a URL and rejects '' - would silently keep the
+        // old value instead of clearing it.
+        shortDescription: currentValues.shortDescription.trim(),
+        description: currentValues.description.trim(),
         ...(currentValues.imageUrl.trim() !== ''
           ? { imageUrl: currentValues.imageUrl.trim() }
           : {}),
@@ -193,6 +199,7 @@ export const AdminBotDetailPage = () => {
       setLoad({ status: 'ready', bot: updated });
       setValues(valuesOf(updated));
     } catch (error) {
+      if (redirectOnUnverified(error)) return;
       showFailure(error);
     } finally {
       setSaving(false);
@@ -207,6 +214,7 @@ export const AdminBotDetailPage = () => {
       setLoad({ status: 'ready', bot: updated });
       setConfirmingRetire(false);
     } catch (error) {
+      if (redirectOnUnverified(error)) return;
       setStatusError(describeError(error));
     } finally {
       setChangingStatus(false);
@@ -221,6 +229,7 @@ export const AdminBotDetailPage = () => {
       setRotatedSecret(webhookSecret);
       setConfirmingRotate(false);
     } catch (error) {
+      if (redirectOnUnverified(error)) return;
       setRotateError(describeError(error));
     } finally {
       setRotating(false);
@@ -234,6 +243,7 @@ export const AdminBotDetailPage = () => {
       await client.admin.deleteBot(bot.id);
       navigate('/admin/bots', { replace: true });
     } catch (error) {
+      if (redirectOnUnverified(error)) return;
       setDeleting(false);
       setDeleteError(describeError(error));
     }
@@ -272,6 +282,7 @@ export const AdminBotDetailPage = () => {
                       <Button
                         variant="secondary"
                         loading={changingStatus}
+                        disabled={mutating}
                         onClick={() => handleChangeStatus(next)}
                         className="h-9 px-4 text-sm"
                       >
@@ -301,6 +312,7 @@ export const AdminBotDetailPage = () => {
                   key={next}
                   variant="secondary"
                   loading={changingStatus}
+                  disabled={mutating}
                   onClick={() => handleChangeStatus(next)}
                   className="h-9 px-4 text-sm"
                 >
@@ -373,7 +385,7 @@ export const AdminBotDetailPage = () => {
               disabled={saving}
             />
 
-            <Button type="submit" loading={saving} className="mt-1 w-full">
+            <Button type="submit" loading={saving} disabled={mutating} className="mt-1 w-full">
               שמירה
             </Button>
           </form>

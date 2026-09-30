@@ -12,6 +12,7 @@ const renderPage = (botsClient = createFakeBotsClient()) => {
       <Route path="/admin/bots" element={<AdminBotsListPage />} />
       <Route path="/admin/bots/new" element={<p>new bot page</p>} />
       <Route path="/admin/bots/:id" element={<p>bot detail page</p>} />
+      <Route path="/verify-email" element={<p>verify page</p>} />
     </Routes>,
     { route: '/admin/bots', botsClient },
   );
@@ -50,6 +51,14 @@ describe('AdminBotsListPage', () => {
       'href',
       '/admin/bots/new',
     );
+  });
+
+  it('redirects to /verify-email when loading reports an unverified email', async () => {
+    const client = createFakeBotsClient();
+    client.admin.listBots.mockRejectedValue(new ApiError(403, 'EMAIL_NOT_VERIFIED', 'x'));
+    renderPage(client);
+
+    expect(await screen.findByText('verify page')).toBeInTheDocument();
   });
 
   it('shows a generic error when the list cannot be loaded', async () => {

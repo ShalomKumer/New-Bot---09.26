@@ -83,6 +83,43 @@ describe('ConnectionsPage', () => {
     expect(screen.getByRole('button', { name: 'הפעלה' })).toBeInTheDocument();
   });
 
+  it('blocks resuming a paused connection whose exchange account is unusable', async () => {
+    const client = createFakeBotsClient();
+    client.listConnections.mockResolvedValue([
+      sampleConnection({ status: 'paused', exchangeAccountId: 'acct-1' }),
+    ]);
+    client.listExchangeAccounts.mockResolvedValue([
+      sampleExchangeAccount({ id: 'acct-1', isUsable: false }),
+    ]);
+    renderPage(client);
+    await waitForLoaded();
+
+    expect(screen.getByRole('button', { name: 'הפעלה' })).toBeDisabled();
+    expect(screen.getByText(/חשבון הבורסה אינו תקין כרגע/)).toBeInTheDocument();
+  });
+
+  it('still lets an active connection on an unusable account be paused, then blocks resuming', async () => {
+    const client = createFakeBotsClient();
+    client.listConnections.mockResolvedValue([
+      sampleConnection({ status: 'active', exchangeAccountId: 'acct-1' }),
+    ]);
+    client.listExchangeAccounts.mockResolvedValue([
+      sampleExchangeAccount({ id: 'acct-1', isUsable: false }),
+    ]);
+    client.changeConnectionStatus.mockResolvedValue(
+      sampleConnection({ status: 'paused', exchangeAccountId: 'acct-1' }),
+    );
+    renderPage(client);
+    await waitForLoaded();
+
+    expect(screen.getByRole('button', { name: 'השהיה' })).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: 'השהיה' }));
+
+    expect(client.changeConnectionStatus).toHaveBeenCalledWith('conn-1', 'paused');
+    expect(await screen.findByText('מושהה')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'הפעלה' })).toBeDisabled();
+  });
+
   it('shows a disabled connection with its reason and no actions', async () => {
     const client = createFakeBotsClient();
     client.listConnections.mockResolvedValue([
@@ -121,6 +158,18 @@ describe('ConnectionsPage', () => {
     const client = createFakeBotsClient();
     client.listConnections.mockRejectedValue(new ApiError(403, 'EMAIL_NOT_VERIFIED', 'x'));
     renderPage(client);
+
+    expect(await screen.findByText('verify page')).toBeInTheDocument();
+  });
+
+  it('redirects to /verify-email when a row action reports an unverified email', async () => {
+    const client = createFakeBotsClient();
+    client.listConnections.mockResolvedValue([sampleConnection({ status: 'active' })]);
+    client.changeConnectionStatus.mockRejectedValue(new ApiError(403, 'EMAIL_NOT_VERIFIED', 'x'));
+    renderPage(client);
+    await waitForLoaded();
+
+    await userEvent.click(screen.getByRole('button', { name: 'השהיה' }));
 
     expect(await screen.findByText('verify page')).toBeInTheDocument();
   });

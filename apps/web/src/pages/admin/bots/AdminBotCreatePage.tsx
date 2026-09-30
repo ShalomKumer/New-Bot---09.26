@@ -9,6 +9,7 @@ import { CopyButton } from '../../../components/CopyButton.js';
 import { Input } from '../../../components/Input.js';
 import { Layout } from '../../../components/Layout.js';
 import { useBotsClient } from '../../../contexts/BotsClientContext.js';
+import { useRedirectOnEmailNotVerified } from '../../../hooks/useRedirectOnEmailNotVerified.js';
 import {
   validateBotKey,
   validateBotName,
@@ -59,6 +60,7 @@ const hasErrors = (errors: Errors): boolean =>
 
 export const AdminBotCreatePage = () => {
   const client = useBotsClient();
+  const redirectOnUnverified = useRedirectOnEmailNotVerified();
 
   const [values, setValues] = useState<Values>(EMPTY);
   const [errors, setErrors] = useState<Errors>({});
@@ -110,6 +112,7 @@ export const AdminBotCreatePage = () => {
       });
       setCreated({ id: bot.id, webhookSecret });
     } catch (error) {
+      if (redirectOnUnverified(error)) return;
       showFailure(error);
     } finally {
       setSubmitting(false);

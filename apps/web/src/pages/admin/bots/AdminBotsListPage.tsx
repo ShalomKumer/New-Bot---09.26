@@ -5,18 +5,14 @@ import { describeError } from '../../../api/messages.js';
 import { Alert } from '../../../components/Alert.js';
 import { buttonClassName } from '../../../components/Button.js';
 import { Layout } from '../../../components/Layout.js';
-import { SpinnerIcon } from '../../../components/icons.js';
+import { LoadingState } from '../../../components/LoadingState.js';
 import { useBotsClient } from '../../../contexts/BotsClientContext.js';
+import { useRedirectOnEmailNotVerified } from '../../../hooks/useRedirectOnEmailNotVerified.js';
 import { BOT_STATUS_LABELS, BOT_STATUS_TONES } from './statusDisplay.js';
-
-const LoadingState = () => (
-  <div role="status" aria-label="טוען" className="flex justify-center py-10">
-    <SpinnerIcon className="size-8 text-ink-muted" />
-  </div>
-);
 
 export const AdminBotsListPage = () => {
   const client = useBotsClient();
+  const redirectOnUnverified = useRedirectOnEmailNotVerified();
 
   const [bots, setBots] = useState<readonly AdminBot[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -30,7 +26,7 @@ export const AdminBotsListPage = () => {
         if (!cancelled) setBots(list);
       })
       .catch((error: unknown) => {
-        if (cancelled) return;
+        if (cancelled || redirectOnUnverified(error)) return;
         setLoadError(describeError(error));
         setBots([]);
       });
@@ -38,7 +34,7 @@ export const AdminBotsListPage = () => {
     return () => {
       cancelled = true;
     };
-  }, [client]);
+  }, [client, redirectOnUnverified]);
 
   return (
     <Layout title="ניהול בוטים" maxWidth="lg">

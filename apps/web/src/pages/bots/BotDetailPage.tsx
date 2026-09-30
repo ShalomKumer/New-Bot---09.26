@@ -7,16 +7,10 @@ import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/Alert.js';
 import { Button } from '../../components/Button.js';
 import { Layout } from '../../components/Layout.js';
-import { SpinnerIcon } from '../../components/icons.js';
+import { LoadingState } from '../../components/LoadingState.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
 import { NotFoundPage } from '../NotFoundPage.js';
-
-const LoadingState = () => (
-  <div role="status" aria-label="טוען" className="flex justify-center py-10">
-    <SpinnerIcon className="size-8 text-ink-muted" />
-  </div>
-);
 
 type Load =
   | { readonly status: 'loading' }
@@ -114,7 +108,9 @@ export const BotDetailPage = () => {
 
         {formError !== null && <Alert tone="error">{formError}</Alert>}
 
-        {eligibleAccounts.length === 0 ? (
+        {bot.status !== 'active' ? (
+          <Alert tone="info">הבוט מושהה כרגע, ולכן אי אפשר להתחבר אליו.</Alert>
+        ) : eligibleAccounts.length === 0 ? (
           <Alert tone="info">
             אין לך חשבון בורסה מתאים לבוט הזה.{' '}
             <Link to="/exchange-accounts" className="font-medium underline underline-offset-4">

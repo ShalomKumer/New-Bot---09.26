@@ -2,6 +2,7 @@ import { screen, waitFor, waitForElementToBeRemoved } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
+import type { AdminBot } from '../../../api/botsClient.js';
 import { ApiError } from '../../../api/http.js';
 import { createFakeBotsClient, sampleAdminBot } from '../../../test/fakeBotsClient.js';
 import { renderApp } from '../../../test/render.js';
@@ -12,6 +13,7 @@ const renderPage = (botsClient = createFakeBotsClient(), route = '/admin/bots/bo
     <Routes>
       <Route path="/admin/bots" element={<p>admin bots list page</p>} />
       <Route path="/admin/bots/:id" element={<AdminBotDetailPage />} />
+      <Route path="/verify-email" element={<p>verify page</p>} />
       <Route path="*" element={<p>not found page</p>} />
     </Routes>,
     { route, botsClient },
@@ -21,6 +23,14 @@ const renderPage = (botsClient = createFakeBotsClient(), route = '/admin/bots/bo
 
 const waitForLoaded = async () =>
   waitForElementToBeRemoved(() => screen.queryByRole('status', { name: 'טוען' }));
+
+const deferredBot = () => {
+  let resolve!: (bot: AdminBot) => void;
+  const promise = new Promise<AdminBot>((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+};
 
 describe('AdminBotDetailPage', () => {
   it('shows a spinner, then the bot', async () => {
@@ -58,6 +68,31 @@ describe('AdminBotDetailPage', () => {
 
     await waitFor(() => expect(client.admin.updateBot).toHaveBeenCalledTimes(1));
     expect(await screen.findByRole('heading', { level: 1, name: 'שם חדש' })).toBeInTheDocument();
+  });
+
+  it('sends empty descriptions when the admin clears them, so they really are cleared', async () => {
+    const client = createFakeBotsClient();
+    client.admin.getBot.mockResolvedValue(
+      sampleAdminBot({
+        id: 'bot-1',
+        status: 'draft',
+        shortDescription: 'תיאור קצר ישן',
+        description: 'תיאור מלא ישן',
+      }),
+    );
+    client.admin.updateBot.mockResolvedValue(sampleAdminBot({ id: 'bot-1', status: 'draft' }));
+    renderPage(client);
+    await waitForLoaded();
+
+    await userEvent.clear(screen.getByLabelText('תיאור קצר'));
+    await userEvent.clear(screen.getByLabelText('תיאור מלא'));
+    await userEvent.click(screen.getByRole('button', { name: 'שמירה' }));
+
+    await waitFor(() => expect(client.admin.updateBot).toHaveBeenCalledTimes(1));
+    expect(client.admin.updateBot).toHaveBeenCalledWith(
+      'bot-1',
+      expect.objectContaining({ shortDescription: '', description: '' }),
+    );
   });
 
   it('activates a draft bot', async () => {
@@ -149,5 +184,73 @@ describe('AdminBotDetailPage', () => {
     await waitForLoaded();
 
     expect(screen.queryByRole('button', { name: 'מחיקת הטיוטה' })).not.toBeInTheDocument();
+  });
+
+  it('blocks every status action while a save is in flight', async () => {
+    const client = createFakeBotsClient();
+    const save = deferredBot();
+    client.admin.getBot.mockResolvedValue(sampleAdminBot({ id: 'bot-1', status: 'active' }));
+    client.admin.updateBot.mockReturnValue(save.promise);
+    renderPage(client);
+    await waitForLoaded();
+
+    await userEvent.click(screen.getByRole('button', { name: 'שמירה' }));
+
+    expect(screen.getByRole('button', { name: 'השהיה' })).toBeDisabled();
+    // The retire link itself stays clickable; its final confirmation must not.
+    await userEvent.click(screen.getByRole('button', { name: 'הוצאה משימוש' }));
+    expect(screen.getByRole('button', { name: 'כן, להוציא משימוש' })).toBeDisabled();
+
+    save.resolve(sampleAdminBot({ id: 'bot-1', status: 'active' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'השהיה' })).toBeEnabled());
+    expect(screen.getByRole('button', { name: 'כן, להוציא משימוש' })).toBeEnabled();
+  });
+
+  it('blocks saving while a status change is in flight', async () => {
+    const client = createFakeBotsClient();
+    const change = deferredBot();
+    client.admin.getBot.mockResolvedValue(sampleAdminBot({ id: 'bot-1', status: 'draft' }));
+    client.admin.changeBotStatus.mockReturnValue(change.promise);
+    renderPage(client);
+    await waitForLoaded();
+
+    await userEvent.click(screen.getByRole('button', { name: 'הפעלה' }));
+
+    expect(screen.getByRole('button', { name: 'שמירה' })).toBeDisabled();
+
+    change.resolve(sampleAdminBot({ id: 'bot-1', status: 'active' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'שמירה' })).toBeEnabled());
+  });
+
+  it('redirects to /verify-email when loading reports an unverified email', async () => {
+    const client = createFakeBotsClient();
+    client.admin.getBot.mockRejectedValue(new ApiError(403, 'EMAIL_NOT_VERIFIED', 'x'));
+    renderPage(client);
+
+    expect(await screen.findByText('verify page')).toBeInTheDocument();
+  });
+
+  it('redirects to /verify-email when a status change reports an unverified email', async () => {
+    const client = createFakeBotsClient();
+    client.admin.getBot.mockResolvedValue(sampleAdminBot({ id: 'bot-1', status: 'draft' }));
+    client.admin.changeBotStatus.mockRejectedValue(new ApiError(403, 'EMAIL_NOT_VERIFIED', 'x'));
+    renderPage(client);
+    await waitForLoaded();
+
+    await userEvent.click(screen.getByRole('button', { name: 'הפעלה' }));
+
+    expect(await screen.findByText('verify page')).toBeInTheDocument();
+  });
+
+  it('redirects to /verify-email when saving reports an unverified email', async () => {
+    const client = createFakeBotsClient();
+    client.admin.getBot.mockResolvedValue(sampleAdminBot({ id: 'bot-1', status: 'draft' }));
+    client.admin.updateBot.mockRejectedValue(new ApiError(403, 'EMAIL_NOT_VERIFIED', 'x'));
+    renderPage(client);
+    await waitForLoaded();
+
+    await userEvent.click(screen.getByRole('button', { name: 'שמירה' }));
+
+    expect(await screen.findByText('verify page')).toBeInTheDocument();
   });
 });

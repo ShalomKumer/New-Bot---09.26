@@ -12,6 +12,7 @@ const renderPage = (botsClient = createFakeBotsClient()) => {
     <Routes>
       <Route path="/admin/bots/new" element={<AdminBotCreatePage />} />
       <Route path="/admin/bots/:id" element={<p>bot detail page</p>} />
+      <Route path="/verify-email" element={<p>verify page</p>} />
     </Routes>,
     { route: '/admin/bots/new', botsClient },
   );
@@ -86,5 +87,16 @@ describe('AdminBotCreatePage', () => {
     await userEvent.click(f.submit);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('כבר קיים בוט עם המזהה הזה');
+  });
+
+  it('redirects to /verify-email when creating reports an unverified email', async () => {
+    const client = createFakeBotsClient();
+    client.admin.createBot.mockRejectedValue(new ApiError(403, 'EMAIL_NOT_VERIFIED', 'x'));
+    renderPage(client);
+
+    const f = await fillValidForm();
+    await userEvent.click(f.submit);
+
+    expect(await screen.findByText('verify page')).toBeInTheDocument();
   });
 });

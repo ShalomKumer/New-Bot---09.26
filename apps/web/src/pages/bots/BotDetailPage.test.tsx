@@ -126,6 +126,22 @@ describe('BotDetailPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('כבר יש לכם חיבור לבוט הזה');
   });
 
+  it('offers no connect form for a paused bot, even with an eligible account', async () => {
+    const client = createFakeBotsClient();
+    client.getBot.mockResolvedValue(
+      sampleCatalogBot({ status: 'paused', supportedExchanges: ['binance'] }),
+    );
+    client.listExchangeAccounts.mockResolvedValue([
+      sampleExchangeAccount({ exchange: 'binance', isUsable: true }),
+    ]);
+    renderPage(client);
+    await waitForLoaded();
+
+    expect(screen.getByText('הבוט מושהה כרגע, ולכן אי אפשר להתחבר אליו.')).toBeInTheDocument();
+    expect(screen.queryByLabelText('חשבון בורסה')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'חיבור' })).not.toBeInTheDocument();
+  });
+
   it('redirects to /verify-email when loading reports an unverified email', async () => {
     const client = createFakeBotsClient();
     client.getBot.mockRejectedValue(new ApiError(403, 'EMAIL_NOT_VERIFIED', 'x'));

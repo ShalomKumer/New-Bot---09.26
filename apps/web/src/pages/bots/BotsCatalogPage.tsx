@@ -4,15 +4,9 @@ import type { CatalogBot } from '../../api/botsClient.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/Alert.js';
 import { Layout } from '../../components/Layout.js';
-import { SpinnerIcon } from '../../components/icons.js';
+import { LoadingState } from '../../components/LoadingState.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
-
-const LoadingState = () => (
-  <div role="status" aria-label="טוען" className="flex justify-center py-10">
-    <SpinnerIcon className="size-8 text-ink-muted" />
-  </div>
-);
 
 export const BotsCatalogPage = () => {
   const client = useBotsClient();

@@ -5,7 +5,7 @@ import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/Alert.js';
 import { Button } from '../../components/Button.js';
 import { Layout } from '../../components/Layout.js';
-import { SpinnerIcon } from '../../components/icons.js';
+import { LoadingState } from '../../components/LoadingState.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
 
@@ -29,6 +29,8 @@ interface ConnectionRowProps {
   readonly connection: Connection;
   readonly botName: string;
   readonly accountLabel: string;
+  /** True only when the account is known and flagged unusable; a deleted (unknown) account does not block. */
+  readonly accountUnusable: boolean;
   readonly onToggleStatus: (id: string, next: 'active' | 'paused') => Promise<void>;
   readonly onDisconnect: (id: string) => Promise<void>;
 }
@@ -37,12 +39,17 @@ const ConnectionRow = ({
   connection,
   botName,
   accountLabel,
+  accountUnusable,
   onToggleStatus,
   onDisconnect,
 }: ConnectionRowProps) => {
+  const redirectOnUnverified = useRedirectOnEmailNotVerified();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Pausing stays allowed for a broken account; only turning one back on is blocked.
+  const resumeBlocked = connection.status === 'paused' && accountUnusable;
 
   const runAction = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -50,6 +57,7 @@ const ConnectionRow = ({
     try {
       await action();
     } catch (err) {
+      if (redirectOnUnverified(err)) return;
       setError(describeError(err));
     } finally {
       setBusy(false);
@@ -76,12 +84,19 @@ const ConnectionRow = ({
 
       {error !== null && <Alert tone="error">{error}</Alert>}
 
+      {resumeBlocked && (
+        <p className="text-sm text-ink-muted">
+          חשבון הבורסה אינו תקין כרגע, ולכן אי אפשר להפעיל את החיבור. בדקו את פרטי החיבור אצל
+          הבורסה.
+        </p>
+      )}
+
       {connection.status !== 'disabled' && (
         <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="secondary"
             loading={busy && !confirming}
-            disabled={confirming}
+            disabled={confirming || resumeBlocked}
             onClick={() =>
               runAction(() =>
                 onToggleStatus(connection.id, connection.status === 'active' ? 'paused' : 'active'),
@@ -126,12 +141,6 @@ const ConnectionRow = ({
     </li>
   );
 };
-
-const LoadingState = () => (
-  <div role="status" aria-label="טוען" className="flex justify-center py-10">
-    <SpinnerIcon className="size-8 text-ink-muted" />
-  </div>
-);
 
 export const ConnectionsPage = () => {
   const client = useBotsClient();
@@ -193,18 +202,20 @@ export const ConnectionsPage = () => {
 
       {connections !== null && connections.length > 0 && (
         <ul className="flex flex-col gap-3">
-          {connections.map((connection) => (
-            <ConnectionRow
-              key={connection.id}
-              connection={connection}
-              botName={bots.get(connection.botId)?.name ?? UNKNOWN_BOT_NAME}
-              accountLabel={
-                accounts.get(connection.exchangeAccountId)?.label ?? UNKNOWN_ACCOUNT_LABEL
-              }
-              onToggleStatus={handleToggleStatus}
-              onDisconnect={handleDisconnect}
-            />
-          ))}
+          {connections.map((connection) => {
+            const account = accounts.get(connection.exchangeAccountId);
+            return (
+              <ConnectionRow
+                key={connection.id}
+                connection={connection}
+                botName={bots.get(connection.botId)?.name ?? UNKNOWN_BOT_NAME}
+                accountLabel={account?.label ?? UNKNOWN_ACCOUNT_LABEL}
+                accountUnusable={account?.isUsable === false}
+                onToggleStatus={handleToggleStatus}
+                onDisconnect={handleDisconnect}
+              />
+            );
+          })}
         </ul>
       )}
     </Layout>
