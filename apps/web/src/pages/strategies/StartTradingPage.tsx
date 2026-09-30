@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import type { FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
+import { EXCHANGE_NAMES, exchangeIdSchema, isSupportedExchange } from '@app/shared';
+import type { ExchangeId } from '@app/shared';
 import type { CatalogBot, Connection, ExchangeAccount } from '../../api/botsClient.js';
 import { ApiError } from '../../api/http.js';
 import { describeError } from '../../api/messages.js';
@@ -8,9 +9,13 @@ import { Alert } from '../../components/Alert.js';
 import { Button } from '../../components/Button.js';
 import { Layout } from '../../components/Layout.js';
 import { LoadingState } from '../../components/LoadingState.js';
+import { TextButton } from '../../components/TextButton.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
 import { NotFoundPage } from '../NotFoundPage.js';
+import { ExchangePicker } from './ExchangePicker.js';
+import { ExistingAccountForm } from './ExistingAccountForm.js';
+import { GuideWizard, type WizardStep } from './GuideWizard.js';
 
 type Load =
   | { readonly status: 'loading' }
@@ -26,13 +31,10 @@ type Load =
 export const StartTradingPage = () => {
   const { id } = useParams<{ id: string }>();
   const client = useBotsClient();
-  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
-  const [selectedAccountId, setSelectedAccountId] = useState('');
-  const [formError, setFormError] = useState<string | null>(null);
-  const [connecting, setConnecting] = useState(false);
 
   useEffect(() => {
     if (id === undefined) return;
@@ -85,25 +87,24 @@ export const StartTradingPage = () => {
       !takenAccountIds.has(account.id),
   );
 
-  const handleConnect = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (selectedAccountId === '') return;
+  // The URL is the flow's state: `?exchange=binance&step=3`. Anything it names that the strategy
+  // or the platform does not offer is ignored, and the user is back at the exchange choice.
+  const requested = exchangeIdSchema.safeParse(searchParams.get('exchange'));
+  const exchange: ExchangeId | null =
+    requested.success &&
+    isSupportedExchange(requested.data) &&
+    bot.supportedExchanges.includes(requested.data)
+      ? requested.data
+      : null;
+  const step = parseStep(searchParams.get('step'));
+  const freeAccounts =
+    exchange === null ? [] : eligibleAccounts.filter((a) => a.exchange === exchange);
 
-    setConnecting(true);
-    setFormError(null);
-    try {
-      await client.createConnection({ botId: bot.id, exchangeAccountId: selectedAccountId });
-      navigate('/bots');
-    } catch (error) {
-      if (redirectOnUnverified(error)) return;
-      setFormError(describeError(error));
-    } finally {
-      setConnecting(false);
-    }
-  };
+  const pickExchange = (id: ExchangeId) => setSearchParams({ exchange: id });
+  const chooseExchange = () => setSearchParams({});
 
   return (
-    <Layout title="התחלת מסחר">
+    <Layout title="התחלת מסחר" maxWidth="lg">
       <p className="text-ink-muted">
         אסטרטגיה:{' '}
         <Link
@@ -116,10 +117,6 @@ export const StartTradingPage = () => {
       </p>
 
       <section className="flex flex-col gap-4 border-t border-line pt-8">
-        <h2 className="text-lg font-semibold tracking-tight">בחירת תת-חשבון</h2>
-
-        {formError !== null && <Alert tone="error">{formError}</Alert>}
-
         {bot.status !== 'active' ? (
           <Alert tone="info">האסטרטגיה אינה פעילה כרגע, ולכן אי אפשר להתחיל לסחור בה.</Alert>
         ) : alreadyRunning ? (
@@ -129,55 +126,44 @@ export const StartTradingPage = () => {
               לבוטים שלי
             </Link>
           </Alert>
-        ) : eligibleAccounts.length === 0 ? (
-          <Alert tone="info">
-            אין לך תת-חשבון פנוי ומתאים לאסטרטגיה הזו.{' '}
-            <Link to="/exchange-accounts" className="font-medium underline underline-offset-4">
-              הוספת חשבון בורסה
-            </Link>
-          </Alert>
-        ) : (
-          <form onSubmit={handleConnect} className="flex flex-col gap-4">
-            <Alert tone="info">
-              הבוט פועל רק כל עוד האתר מחובר לתת-החשבון שלכם: אם תשנו את המפתח או ההרשאות, הוא לא
-              יוכל לפעול. אם מנהל ישבית את האסטרטגיה, הבוט יופסק. בכל מקרה שהבוט לא פועל, האתר לא
-              מבצע עבורכם כניסות ויציאות מפוזיציות, וניהול תת-החשבון, כולל כל פוזיציה פתוחה, הוא
-              באחריותכם.
-            </Alert>
-
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="exchangeAccountId" className="text-sm font-medium">
-                חשבון בורסה
-              </label>
-              <select
-                id="exchangeAccountId"
-                value={selectedAccountId}
-                onChange={(event) => setSelectedAccountId(event.target.value)}
-                disabled={connecting}
-                className="h-11 w-full rounded-xl border border-line bg-surface px-4 text-base text-ink transition-colors focus:outline-2 focus:outline-offset-0 focus:outline-accent disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <option value="" disabled>
-                  בחרו חשבון
-                </option>
-                {eligibleAccounts.map((account) => (
-                  <option key={account.id} value={account.id}>
-                    {account.label}
-                  </option>
-                ))}
-              </select>
+        ) : exchange === null ? (
+          <ExchangePicker bot={bot} onPick={pickExchange} />
+        ) : step === null && freeAccounts.length > 0 ? (
+          <div className="flex max-w-md flex-col gap-6">
+            <h2 className="text-lg font-semibold tracking-tight">
+              תת-חשבון ב-{EXCHANGE_NAMES[exchange]}
+            </h2>
+            <ExistingAccountForm botId={bot.id} accounts={freeAccounts} />
+            <div className="flex flex-col items-start gap-3 border-t border-line pt-6">
+              <p className="text-ink-muted">או חברו תת-חשבון חדש, עם מדריך שלב אחר שלב.</p>
+              <Button variant="secondary" onClick={() => setSearchParams({ exchange, step: '1' })}>
+                חיבור תת-חשבון חדש
+              </Button>
+              <TextButton className="-ms-3" onClick={chooseExchange}>
+                בחירת בורסה אחרת
+              </TextButton>
             </div>
-
-            <Button
-              type="submit"
-              loading={connecting}
-              disabled={selectedAccountId === ''}
-              className="w-full"
-            >
-              להתחיל לסחור
-            </Button>
-          </form>
+          </div>
+        ) : (
+          <GuideWizard
+            key={exchange}
+            bot={bot}
+            exchange={exchange}
+            step={step ?? 1}
+            onStep={(next) => setSearchParams({ exchange, step: String(next) })}
+            onLeave={() =>
+              freeAccounts.length > 0 ? setSearchParams({ exchange }) : chooseExchange()
+            }
+          />
         )}
       </section>
     </Layout>
   );
+};
+
+/** `?step=3` is a guide screen and `?step=connect` the last one; anything else is no step. */
+const parseStep = (raw: string | null): WizardStep | null => {
+  if (raw === 'connect') return 'connect';
+  if (raw !== null && /^[1-9][0-9]{0,2}$/.test(raw)) return Number(raw);
+  return null;
 };
