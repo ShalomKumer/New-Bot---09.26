@@ -170,31 +170,24 @@ describe('MyBotsPage', () => {
       },
     );
 
-    it('still lets the user turn their bot off, then holds it off with the reason', async () => {
-      const client = createFakeBotsClient();
-      client.listConnections.mockResolvedValue([
-        withStrategy(strategy({ status: 'paused' }), { status: 'active' }),
-      ]);
-      client.changeConnectionStatus.mockResolvedValue(
-        withStrategy(strategy({ status: 'paused' }), { status: 'paused' }),
-      );
-      renderPage(client);
-      await waitForLoaded();
+    it.each(['active', 'paused'] as const)(
+      'shows a bot the user left %s as off, not "פעיל", because nothing trades on a dead strategy',
+      async (stored) => {
+        const client = createFakeBotsClient();
+        client.listConnections.mockResolvedValue([
+          withStrategy(strategy({ status: 'paused' }), { status: stored }),
+        ]);
+        renderPage(client);
+        await waitForLoaded();
 
-      const toggle = screen.getByRole('switch', { name: 'BTC 1D' });
-      expect(toggle).not.toHaveAttribute('aria-disabled');
-      await userEvent.click(toggle);
+        const toggle = screen.getByRole('switch', { name: 'BTC 1D' });
+        expect(toggle).toHaveAttribute('aria-checked', 'false');
+        expect(screen.getByText('לא פעיל')).toBeInTheDocument();
+        expect(screen.queryByText('פעיל')).not.toBeInTheDocument();
+      },
+    );
 
-      expect(client.changeConnectionStatus).toHaveBeenCalledWith('conn-1', 'paused');
-      await waitFor(() =>
-        expect(screen.getByRole('switch', { name: 'BTC 1D' })).toHaveAttribute(
-          'aria-disabled',
-          'true',
-        ),
-      );
-    });
-
-    it('will not turn a bot on while its strategy is off - focusable, with the reason as its description', async () => {
+    it('holds the switch while the strategy is off - focusable, with the reason as its description', async () => {
       const client = createFakeBotsClient();
       client.listConnections.mockResolvedValue([
         withStrategy(strategy({ status: 'paused' }), { status: 'paused' }),
@@ -205,6 +198,7 @@ describe('MyBotsPage', () => {
       const toggle = screen.getByRole('switch', { name: 'BTC 1D' });
       expect(toggle).toHaveAttribute('aria-disabled', 'true');
       expect(toggle).not.toBeDisabled();
+      expect(toggle).toHaveAttribute('aria-checked', 'false');
       expect(toggle).toHaveAccessibleDescription(STRATEGY_OFF_NOTE);
 
       await userEvent.click(toggle);

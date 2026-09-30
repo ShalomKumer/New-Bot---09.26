@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import type { CatalogBot, ExchangeAccount } from '../../api/botsClient.js';
+import type { CatalogBot, Connection, ExchangeAccount } from '../../api/botsClient.js';
 import { ApiError } from '../../api/http.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/Alert.js';
@@ -20,6 +20,7 @@ type Load =
       readonly status: 'ready';
       readonly bot: CatalogBot;
       readonly accounts: readonly ExchangeAccount[];
+      readonly connections: readonly Connection[];
     };
 
 export const StartTradingPage = () => {
@@ -37,10 +38,10 @@ export const StartTradingPage = () => {
     if (id === undefined) return;
     let cancelled = false;
 
-    Promise.all([client.getBot(id), client.listExchangeAccounts()])
-      .then(([bot, accounts]) => {
+    Promise.all([client.getBot(id), client.listExchangeAccounts(), client.listConnections()])
+      .then(([bot, accounts, connections]) => {
         if (cancelled) return;
-        setLoad({ status: 'ready', bot, accounts });
+        setLoad({ status: 'ready', bot, accounts, connections });
       })
       .catch((error: unknown) => {
         if (cancelled || redirectOnUnverified(error)) return;
@@ -72,9 +73,16 @@ export const StartTradingPage = () => {
     );
   }
 
-  const { bot, accounts } = load;
+  const { bot, accounts, connections } = load;
+  // One sub-account runs one bot, and a user runs a strategy once: offer only free accounts, and
+  // do not offer the form at all when they already have a bot on this strategy.
+  const takenAccountIds = new Set(connections.map((connection) => connection.exchangeAccountId));
+  const alreadyRunning = connections.some((connection) => connection.botId === bot.id);
   const eligibleAccounts = accounts.filter(
-    (account) => account.isUsable && bot.supportedExchanges.includes(account.exchange),
+    (account) =>
+      account.isUsable &&
+      bot.supportedExchanges.includes(account.exchange) &&
+      !takenAccountIds.has(account.id),
   );
 
   const handleConnect = async (event: FormEvent<HTMLFormElement>) => {
@@ -114,9 +122,16 @@ export const StartTradingPage = () => {
 
         {bot.status !== 'active' ? (
           <Alert tone="info">האסטרטגיה אינה פעילה כרגע, ולכן אי אפשר להתחיל לסחור בה.</Alert>
+        ) : alreadyRunning ? (
+          <Alert tone="info">
+            כבר יש לך בוט על האסטרטגיה הזו.{' '}
+            <Link to="/bots" className="font-medium underline underline-offset-4">
+              לבוטים שלי
+            </Link>
+          </Alert>
         ) : eligibleAccounts.length === 0 ? (
           <Alert tone="info">
-            אין לך חשבון בורסה מתאים לאסטרטגיה הזו.{' '}
+            אין לך תת-חשבון פנוי ומתאים לאסטרטגיה הזו.{' '}
             <Link to="/exchange-accounts" className="font-medium underline underline-offset-4">
               הוספת חשבון בורסה
             </Link>

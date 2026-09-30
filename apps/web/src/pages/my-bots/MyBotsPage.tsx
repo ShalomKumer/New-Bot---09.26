@@ -49,18 +49,17 @@ const BotRow = ({
 
   const strategy = connection.bot;
   const strategyOff = strategy === null || strategy.status !== 'active';
-  const isOn = connection.status === 'active';
+  // What the bot is doing, not just what the user last chose: on a switched-off strategy it
+  // trades nothing, so it must not read "פעיל" whatever the stored setting is.
+  const isOn = connection.status === 'active' && !strategyOff;
 
-  // Turning a bot OFF is always allowed, even on a dead strategy or a broken account (it may be
-  // switched back on later); only turning one ON is held back, and the reason is shown.
-  const turnOnNote =
-    connection.status !== 'paused'
-      ? null
-      : strategyOff
-        ? STRATEGY_OFF_NOTE
-        : accountUnusable
-          ? ACCOUNT_UNUSABLE_NOTE
-          : null;
+  // When the switch cannot be used, say why. A strategy that is off holds the switch either way;
+  // a broken exchange account only stops a bot from being turned ON (pausing stays allowed).
+  const heldNote = strategyOff
+    ? STRATEGY_OFF_NOTE
+    : connection.status === 'paused' && accountUnusable
+      ? ACCOUNT_UNUSABLE_NOTE
+      : null;
 
   const runAction = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -99,17 +98,15 @@ const BotRow = ({
         ) : null}
       </div>
 
-      {strategyOff && <p className="text-sm text-ink-muted">{STRATEGY_OFF_NOTE}</p>}
-
       {connection.status === 'disabled' && connection.disabledReason !== undefined && (
         <p className="text-sm text-ink-muted">{connection.disabledReason}</p>
       )}
 
       {error !== null && <Alert tone="error">{error}</Alert>}
 
-      {turnOnNote !== null && (
+      {heldNote !== null && (
         <p id={noteId} className="text-sm text-ink-muted">
-          {turnOnNote}
+          {heldNote}
         </p>
       )}
 
@@ -118,9 +115,9 @@ const BotRow = ({
           <div className="-ms-1 flex items-center gap-2">
             <Switch
               aria-labelledby={nameId}
-              {...(turnOnNote !== null ? { 'aria-describedby': noteId } : {})}
+              {...(heldNote !== null ? { 'aria-describedby': noteId } : {})}
               checked={isOn}
-              blocked={turnOnNote !== null || confirming}
+              blocked={heldNote !== null || confirming}
               busy={busy && !confirming}
               onCheckedChange={(next) =>
                 runAction(() => onToggleStatus(connection.id, next ? 'active' : 'paused'))

@@ -90,6 +90,62 @@ describe('StartTradingPage', () => {
     expect(screen.queryByRole('option', { name: 'לא תקין' })).not.toBeInTheDocument();
   });
 
+  it('does not offer an account that already runs another bot', async () => {
+    const client = createFakeBotsClient();
+    client.getBot.mockResolvedValue(
+      sampleCatalogBot({ id: 'bot-1', supportedExchanges: ['binance'] }),
+    );
+    client.listExchangeAccounts.mockResolvedValue([
+      sampleExchangeAccount({ id: 'busy', label: 'תפוס', exchange: 'binance' }),
+      sampleExchangeAccount({ id: 'free', label: 'פנוי', exchange: 'binance' }),
+    ]);
+    client.listConnections.mockResolvedValue([
+      sampleConnection({ botId: 'other-bot', exchangeAccountId: 'busy' }),
+    ]);
+    renderPage(client);
+    await waitForLoaded();
+
+    expect(screen.getByRole('option', { name: 'פנוי' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'תפוס' })).not.toBeInTheDocument();
+  });
+
+  it('says so, and offers no form, when every account is busy', async () => {
+    const client = createFakeBotsClient();
+    client.getBot.mockResolvedValue(
+      sampleCatalogBot({ id: 'bot-1', supportedExchanges: ['binance'] }),
+    );
+    client.listExchangeAccounts.mockResolvedValue([
+      sampleExchangeAccount({ id: 'busy', exchange: 'binance' }),
+    ]);
+    client.listConnections.mockResolvedValue([
+      sampleConnection({ botId: 'other-bot', exchangeAccountId: 'busy' }),
+    ]);
+    renderPage(client);
+    await waitForLoaded();
+
+    expect(screen.getByText(/אין לך תת-חשבון פנוי ומתאים/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('חשבון בורסה')).not.toBeInTheDocument();
+  });
+
+  it('points to "my bots" instead of a form when the user already runs this strategy', async () => {
+    const client = createFakeBotsClient();
+    client.getBot.mockResolvedValue(
+      sampleCatalogBot({ id: 'bot-1', supportedExchanges: ['binance'] }),
+    );
+    client.listExchangeAccounts.mockResolvedValue([
+      sampleExchangeAccount({ id: 'free', exchange: 'binance' }),
+    ]);
+    client.listConnections.mockResolvedValue([
+      sampleConnection({ botId: 'bot-1', exchangeAccountId: 'busy' }),
+    ]);
+    renderPage(client);
+    await waitForLoaded();
+
+    expect(screen.getByText(/כבר יש לך בוט על האסטרטגיה הזו/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'לבוטים שלי' })).toHaveAttribute('href', '/bots');
+    expect(screen.queryByLabelText('חשבון בורסה')).not.toBeInTheDocument();
+  });
+
   it('starts the bot on the chosen account and moves on to "my bots"', async () => {
     const client = createFakeBotsClient();
     client.getBot.mockResolvedValue(
