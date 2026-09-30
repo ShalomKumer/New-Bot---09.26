@@ -16,13 +16,13 @@ the wiring, safely.
 | `PATCH /api/admin/bots/:id/status`       | admin              | `draft→active→paused↔active→retired`.                                 |
 | `POST /api/admin/bots/:id/rotate-secret` | admin              | New webhook secret, shown once.                                       |
 | `DELETE /api/admin/bots/:id`             | admin              | Only while still `draft`.                                             |
-| `GET /api/bots`, `GET /:id`              | any signed-in user | Catalog: `active`/`paused` only, no `key`.                            |
+| `GET /api/bots`, `GET /:id`              | any signed-in user | Catalog: `active` only (404 otherwise), no `key`.                     |
 | `POST /api/exchange-accounts`            | owner              | Verify the key through the exchange adapter, then store it encrypted. |
 | `GET /api/exchange-accounts`, `GET /:id` | owner              | List/get the caller's own accounts.                                   |
 | `PATCH /api/exchange-accounts/:id`       | owner              | Rename (`label`) only - not the credentials.                          |
 | `DELETE /api/exchange-accounts/:id`      | owner              | 409 while still linked to a connection.                               |
 | `POST /api/connections`                  | owner              | Link a bot to one of the caller's own accounts.                       |
-| `GET /api/connections`, `GET /:id`       | owner              | List/get the caller's own connections.                                |
+| `GET /api/connections`, `GET /:id`       | owner              | List/get the caller's own connections, each with a `bot` summary.     |
 | `PATCH /api/connections/:id/status`      | owner              | `active↔paused` only.                                                 |
 | `DELETE /api/connections/:id`            | owner              | Frees the exchange account immediately.                               |
 
@@ -51,6 +51,24 @@ so an unverified user can resend the link, check `/me`, or log out).
 | A retired bot can never move again, and can never be edited.                                   | `retired` is terminal; publish a new bot instead of reviving an old one.                                                                                                 |
 | A draft bot can be deleted; any bot that was ever `active` cannot.                             | Once live, a bot may have connections and audit history pointing at it.                                                                                                  |
 | Every create/update/status/delete is audit-logged.                                             | `action`, actor, target, ip/user-agent - never the secret values.                                                                                                        |
+
+## Switching a strategy off
+
+An admin moving a bot from `active` to `paused` (or `retired`) is the emergency stop,
+and every user who has a connection to it is told:
+
+- **On the site:** every connection response carries a closed `bot` summary
+  (`id`, `name`, `symbol`, `timeframe`, `status` - never the key, secret or creator),
+  so "בוטים" can name the strategy and say it was switched off even though the
+  catalog no longer lists it.
+- **By email:** one email per user (nobody sees another address), sent **after** the
+  status change is saved and **not awaited**, so a slow or broken mailer can neither
+  delay nor undo the switch-off. A failed send is logged as a count with no address.
+  Names are HTML-escaped in the body and flattened to one line in the subject.
+  Only `active -> paused|retired` sends; publishing, switching back on, and a refused
+  or concurrent-losing move do not. Known limit: if the process dies mid-send, some
+  emails are lost - the site notice is the reliable channel until the signal worker
+  brings a durable queue.
 
 ## Error codes (new in this feature)
 

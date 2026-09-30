@@ -5,27 +5,20 @@ starting a new branch and asks first if the branch name skips it.
 
 ## Committed next
 
-- **`feature/strategies-pages` (web; decided with the user 2026-09-30 after the
-  bots-connections-ui browser walk)** - restructure the product pages:
-  - **"אסטרטגיות"** (today `/bots`, the catalog): active strategies only. Each
-    card has a "להתחיל לסחור" button, and clicking the card opens a detail page
-    that has the same button.
-  - "להתחיל לסחור" leads to a **separate page where the user connects their
-    sub-account** (like the old site). The user will specify that flow; until
-    then it holds today's account picker.
-  - **"בוטים"** (today "החיבורים שלי", `/connections`): the user's own bots,
-    active and inactive, each with a simple active/inactive toggle that affects
-    **only that user's bot**, never the strategy for everyone.
-  - **The admin edits in place on the strategy pages** (create, edit,
-    active/inactive) instead of the separate `/admin/bots` area. No deleting a
-    strategy - active / not active only. Controls are hidden from non-admins in
-    the UI; the API's `requireRole('admin')` stays the real boundary.
-  - **An inactive strategy is hidden from users.** Users whose bots use it must
-    be told it is no longer active (how - to design; what happens to their open
-    positions is money logic, decided with the signal worker).
-  - Server-side names (bots, connections) stay; only UI text and routes change.
+- **The sub-account connection flow (web; the user will specify it)** - "להתחיל
+  לסחור" (`/strategies/:id/start`) today only holds the account picker. The user
+  wants a separate page where they connect their sub-account to the site "like the
+  old site"; the detail is still theirs to give. Shipped in `feature/strategies-pages`
+  (2026-09-30): the strategies / bots / admin-in-place restructure.
 
 ## After that
+
+- **Signal worker decisions left open by `feature/strategies-pages`** - when an admin
+  switches a strategy **back on**, do users' bots that were left "active" resume
+  trading on their own, and do they get an email for that too (decided 2026-09-30:
+  deferred, nothing trades yet). What happens to open positions when a strategy is
+  switched off is money logic. The deactivation email is fire-and-forget; give it a
+  durable queue with the worker.
 
 - **Binance adapter (testnet)** - implements `ExchangeAdapter` from
   `apps/api/src/exchanges/adapter.ts`. Release condition, not optional: the
@@ -40,7 +33,9 @@ starting a new branch and asks first if the branch name skips it.
   sandbox - mobile nav, contrast, targets and focus fixed in that PR - but that
   does not replace the testnet walk: a real exchange's latency and errors are
   what is still unseen.)
-- **Resume guard on connections (API, money logic)** - `changeStatus` in
+- **Resume guard on connections (API, money logic)** - also refuse `paused -> active`
+  while the **bot itself is not active** (`BOT_NOT_ACTIVE`); the web already blocks
+  both cases, the API must too. `changeStatus` in
   `apps/api/src/modules/connections/connection.service.ts` moves `paused → active`
   without re-checking `exchangeAccount.isUsable`; only `POST /api/connections`
   checks it. A paused connection whose key the exchange later flagged unusable
