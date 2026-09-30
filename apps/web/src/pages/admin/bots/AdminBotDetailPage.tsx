@@ -403,7 +403,7 @@ export const AdminBotDetailPage = () => {
             <div className="flex items-center gap-2">
               <code
                 dir="ltr"
-                className="flex-1 truncate rounded-xl border border-line bg-surface-secondary px-4 py-2.5 text-sm"
+                className="min-w-0 flex-1 select-all break-all rounded-xl border border-line bg-surface-secondary px-4 py-2.5 text-sm"
               >
                 {rotatedSecret}
               </code>
