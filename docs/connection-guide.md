@@ -1,0 +1,121 @@
+# Connecting a sub-account: the exchange choice, the guide, the key
+
+"להתחיל לסחור" (`/strategies/:id/start`) is a short flow, kept in the address so that back,
+forward and refresh land where the user was:
+
+```
+?                              pick an exchange
+?exchange=binance              the user has a free sub-account there -> use it, or connect a new one
+?exchange=binance&step=3       guide step 3 (a new sub-account; or no free one exists)
+?exchange=binance&step=connect the last screen: enter the key
+```
+
+Saving the account and starting the bot are two separate steps. If the account is saved but
+starting fails, the saved account is kept and only the start is retried, so nobody retypes a key
+or trips the duplicate check.
+
+## Exchanges
+
+`EXCHANGE_NAMES`, `SUPPORTED_EXCHANGES` and `isSupportedExchange` in `packages/shared` are the
+only list. The exchange choice shows every exchange the platform knows: one that has no adapter yet
+reads "בקרוב", one the strategy does not run on says so, and only one that is both can be picked.
+An address naming anything else is ignored.
+
+**Adding an exchange** takes no page changes: add it to `exchangeIdSchema` and to
+`EXCHANGE_NAMES` (a `Record`, so it does not compile until it has a name), register its adapter and
+add it to `SUPPORTED_EXCHANGES`, then have an admin write its guide from the site.
+
+## The guide
+
+One guide per exchange, shared by every strategy on it: an ordered list of steps, each with a
+title and a list of items, each item a paragraph or a screenshot. Everything is plain data.
+
+- **Text is text.** It is rendered as a React text node - no HTML, no markdown, no links. Line
+  breaks are kept.
+- **A screenshot is a reference** (`imageId`, 24 hex characters) to an uploaded file, never a URL
+  someone typed, and must carry a description (`alt`) for screen readers.
+- Limits (`GUIDE_LIMITS` in `packages/shared/src/domain/guide.ts`): 30 steps, 20 items per step,
+  120-character titles, 2000-character paragraphs, 200-character descriptions. Step and item ids
+  are unique across the guide.
+
+### Who can do what
+
+| Route                                     | Who               | What                                              |
+| ----------------------------------------- | ----------------- | ------------------------------------------------- |
+| `GET /api/guides/:exchange`               | any verified user | `{ guide }`; version 0 and no steps if unwritten. |
+| `PUT /api/admin/guides/:exchange`         | admin             | Save the whole guide (see versioning below).      |
+| `POST /api/admin/guides/:exchange/images` | admin             | Upload one screenshot as a raw image body.        |
+| `GET /api/guide-images/:id`               | any verified user | The image bytes.                                  |
+
+A path segment that is not a known exchange is a 404. The web hides the edit button from everyone
+but admins, but that is presentation; `requireRole('admin')` is the boundary, and a regular user's
+page never calls the admin routes.
+
+### Saving: one version at a time
+
+A save sends `expectedVersion` (the version the admin opened) and the full list of steps. The write
+is conditional on that version (`findOneAndUpdate({ exchange, version })`), and the first save is
+guarded by the unique index on `exchange`, so of two simultaneous saves exactly one wins and the
+other gets `409 GUIDE_VERSION_CONFLICT`. The editor keeps the admin's draft on screen and offers to
+load the current version. Every save is audited (`guide.saved`).
+
+### Screenshots
+
+Stored in the database, in their own collection (`GuideImage`), not on disk or in a storage
+service.
+
+- Only **PNG, JPEG and WebP**, decided by the **first bytes** (`guide-image-type.ts`), never by the
+  header the uploader sent or the file name. SVG is refused because it can carry script; a file that
+  claims to be an image and is not is refused with `415 UNSUPPORTED_IMAGE_TYPE`.
+- At most **3 MB**, enforced while the body is read (`413` otherwise). The web checks type and size
+  first.
+- Served to **signed-in users only**, with the detected type, `X-Content-Type-Options: nosniff`
+  (helmet) and `Cache-Control: private, max-age=31536000, immutable` - the id never changes what
+  it points at.
+- A guide may only point at images uploaded for **the same exchange**
+  (`400 GUIDE_IMAGE_UNKNOWN` otherwise).
+- **Cleanup:** a save deletes the images the previous version used and the new one does not, and
+  any image of that exchange that no guide uses and is over an hour old. A failed cleanup is logged
+  and does not fail the save. Uploads are audited (`guide.image_uploaded`).
+- An upload is not JSON, so a hostile page's form cannot drive it: a cross-origin `image/*` request
+  needs a CORS preflight, and only our own site passes it.
+
+**Admins must hide secrets in screenshots.** A guide about creating an API key is full of places
+where a real key, secret, email or account number could end up on screen, and every signed-in user
+sees the result. The editor says so above the upload control; nothing can check it.
+
+## Decisions
+
+### Why screenshots live in MongoDB
+
+**Context.** The guide needs maybe tens of screenshots per exchange, edited rarely, read only by
+signed-in users. The project has no file storage, and every new service is a new secret and a new
+place to secure.
+
+**Options.** (A) MongoDB `Buffer` in its own collection. (B) Files on the API's disk - lost on a
+redeploy or a second instance. (C) An object store (S3 and the like) - a new dependency, credentials
+and bucket policy for a few megabytes. (D) Base64 inside the guide document - bloats every read and
+risks the 16 MB document limit.
+
+**Decision.** A. One backup, nothing to configure, and access control is the same middleware as the
+rest of the API. The 3 MB cap keeps each document small; immutable ids let browsers cache it.
+
+**Consequences.** Reads come from the database, but they are rare and cached by the browser. If the
+number of images or their traffic ever grows enough to matter, move the bytes to an object store
+behind the same two functions (`addImage`, `getImage`) - the guide only holds ids, so nothing else
+changes.
+
+### Why the whole guide is saved at once, with a version
+
+The editor works on a local draft and saves once, so a half-edited guide is never shown to users.
+Whole-document saves keep the server small (no per-step routes) and make ordering trivial. The
+version turns "two admins editing" from a silent overwrite into a message. Merging is deliberately
+not attempted: the guide has one or two authors.
+
+## Not built yet
+
+- Interactive Brokers and other non-crypto brokers: not `ExchangeId`s yet, and they need their own
+  adapter and guide.
+- Copying a guide from one exchange to another.
+- The editor is reached from the start-trading page only (an active strategy, then the exchange).
+  A dedicated admin page for guides can be added without changing the API.
