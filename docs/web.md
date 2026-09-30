@@ -57,6 +57,9 @@ button - on following a link, and on any route change). A phone would otherwise 
 no way to reach "החיבורים שלי" (pause / disconnect) or the admin area. It appears only
 when the product links do: never for a visitor or an unverified user.
 
+Page titles: `Layout` sets `document.title` to `<page> · מסחר אוטומטי` from its `title`
+prop, so every route has its own title for tabs, history and screen readers.
+
 ## Talking to the API
 
 `api/http.ts` is the only place that calls `fetch`. `createHttpClient` sends
