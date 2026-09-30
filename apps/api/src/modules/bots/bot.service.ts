@@ -8,6 +8,7 @@ import { randomUrlSafeToken } from '../../platform/crypto/random-token.js';
 import { isDuplicateKeyError } from '../../platform/db/mongo-errors.js';
 import { findOneOrThrow } from '../../platform/db/find-or-throw.js';
 import { createAuditService } from '../audit/audit.service.js';
+import type { BotNotifier } from './bot-notifier.js';
 import { BotModel, type Bot } from './bot.model.js';
 import type { ChangeBotStatusInput, CreateBotInput, UpdateBotInput } from './bot.schemas.js';
 import type { RequestMeta } from '../auth/auth.service.js';
@@ -94,7 +95,13 @@ const definedFieldsOf = (input: UpdateBotInput): Partial<Bot> => ({
     : {}),
 });
 
-export const createBotService = ({ env, logger }: { env: Env; logger: Logger }): BotService => {
+export interface BotServiceDependencies {
+  readonly env: Env;
+  readonly logger: Logger;
+  readonly notifier: BotNotifier;
+}
+
+export const createBotService = ({ env, logger, notifier }: BotServiceDependencies): BotService => {
   const encryptionKey = loadEncryptionKey(env.ENCRYPTION_KEY);
   const audit = createAuditService(logger);
 
@@ -228,6 +235,13 @@ export const createBotService = ({ env, logger }: { env: Env; logger: Logger }):
         userAgent: meta.userAgent,
         metadata: { from, to: input.status },
       });
+
+      // Switching a live strategy off: tell the users who run it. Not awaited -
+      // the switch-off is already saved, and a slow or broken mailer must
+      // neither delay nor fail the admin's emergency stop.
+      if (from === 'active' && input.status !== 'active') {
+        void notifier.strategyDeactivated({ id: bot._id.toString(), name: bot.name });
+      }
 
       return bot;
     },

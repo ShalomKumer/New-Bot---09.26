@@ -18,6 +18,7 @@ import {
   type GoogleOAuthClient,
 } from './modules/auth/google/google-client.js';
 import { createAdminBotsRouter, createBotsCatalogRouter } from './modules/bots/bot.routes.js';
+import { createBotNotifier } from './modules/bots/bot-notifier.js';
 import { createBotService } from './modules/bots/bot.service.js';
 import { createExchangeAccountsRouter } from './modules/exchange-accounts/exchange-account.routes.js';
 import { createExchangeAccountService } from './modules/exchange-accounts/exchange-account.service.js';
@@ -100,18 +101,24 @@ export const createApp = ({
     });
   };
 
+  const appMailer = resolveMailer(env, logger, mailer);
+
   app.use('/health', createHealthRouter({ isDatabaseConnected }));
   app.use(
     '/api/auth',
     createAuthRouter({
       env,
       logger,
-      mailer: resolveMailer(env, logger, mailer),
+      mailer: appMailer,
       googleClient: resolveGoogleClient(env, googleClient),
     }),
   );
 
-  const botService = createBotService({ env, logger });
+  const botService = createBotService({
+    env,
+    logger,
+    notifier: createBotNotifier({ env, logger, mailer: appMailer }),
+  });
   app.use(
     '/api/admin/bots',
     createAdminBotsRouter({ service: botService, requireAuth: requireVerifiedAuth }),

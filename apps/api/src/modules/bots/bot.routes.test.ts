@@ -1,15 +1,24 @@
+import { Types } from 'mongoose';
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app.js';
+import { createMemoryMailer } from '../../platform/mail/mailer.js';
 import { createTestEnv, createTestLogger, useMemoryMongo } from '../../test/helpers.js';
 import { AuditLogModel } from '../audit/audit-log.model.js';
+import { ConnectionModel } from '../connections/connection.model.js';
 import { UserModel } from '../users/user.model.js';
 import { BotModel } from './bot.model.js';
 
 useMemoryMongo();
 
 const env = createTestEnv();
-const app = createApp({ env, logger: createTestLogger(env), isDatabaseConnected: () => true });
+const mailer = createMemoryMailer();
+const app = createApp({
+  env,
+  logger: createTestLogger(env),
+  isDatabaseConnected: () => true,
+  mailer,
+});
 
 const PASSWORD = 'correct horse battery staple';
 
@@ -481,5 +490,57 @@ describe('GET /api/bots/:id (catalog)', () => {
     expect(res.status).toBe(200);
     expect(res.body.bot).toMatchObject({ id: bot.id, status: 'active' });
     expect(res.body.bot.key).toBeUndefined();
+  });
+});
+
+describe('switching a strategy off', () => {
+  /** A user with a bot on `botId` - the connection is stored directly, as the connections feature is not under test here. */
+  const runStrategy = async (email: string, botId: string) => {
+    const { userId } = await registerUser(email, 'Runner');
+    await ConnectionModel.create({
+      userId,
+      botId,
+      exchangeAccountId: new Types.ObjectId(),
+    });
+  };
+
+  it('emails the users who run it, after answering the admin', async () => {
+    const { cookie: adminCookie } = await registerAdmin();
+    const bot = (await createBot(adminCookie, { name: 'BTC 1D · Strategy 1' })).body.bot;
+    await activate(adminCookie, bot.id);
+    await runStrategy('alice@example.com', bot.id);
+    await runStrategy('bob@example.com', bot.id);
+    await registerUser('bystander@example.com');
+    mailer.clear();
+
+    const res = await setStatus(adminCookie, bot.id, 'paused');
+
+    expect(res.status).toBe(200);
+    expect(res.body.bot.status).toBe('paused');
+    await vi.waitFor(() => expect(mailer.sent).toHaveLength(2));
+    expect(mailer.sent.map((mail) => mail.to).sort()).toEqual([
+      'alice@example.com',
+      'bob@example.com',
+    ]);
+    expect(mailer.sent[0]?.subject).toContain('BTC 1D · Strategy 1');
+  });
+
+  it('still switches it off, and answers 200, when every email fails', async () => {
+    const { cookie: adminCookie } = await registerAdmin();
+    const bot = (await createBot(adminCookie)).body.bot;
+    await activate(adminCookie, bot.id);
+    await runStrategy('alice@example.com', bot.id);
+    mailer.clear();
+    mailer.failWith(new Error('mail provider is down'));
+
+    try {
+      const res = await setStatus(adminCookie, bot.id, 'paused');
+
+      expect(res.status).toBe(200);
+      const stored = await BotModel.findById(bot.id);
+      expect(stored?.status).toBe('paused');
+    } finally {
+      mailer.failWith(null);
+    }
   });
 });
