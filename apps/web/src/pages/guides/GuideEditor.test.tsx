@@ -229,6 +229,9 @@ describe('GuideEditor', () => {
       const newAlt = await screen.findByLabelText('תיאור התמונה, לקוראי מסך (פריט 2 בשלב 2)');
       expect(newAlt).toHaveValue('');
 
+      // Announced for screen readers, which would not notice the button label change.
+      expect(screen.getByText('התמונה נוספה לשלב 2. יש להוסיף לה תיאור')).toBeInTheDocument();
+
       // No description yet: the editor says what to fix and sends nothing.
       await save();
       expect(await screen.findByRole('alert')).toHaveTextContent('שלב 2, פריט 2: חסר תיאור לתמונה');

@@ -145,6 +145,8 @@ export const GuideEditor = ({ exchange, guide, onSaved, onCancel, onReload }: Gu
   const [saving, setSaving] = useState(false);
   const [uploadingStep, setUploadingStep] = useState<string | null>(null);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
+  // Read out by screen readers: the upload button's own label changes silently while it works.
+  const [announcement, setAnnouncement] = useState('');
 
   const busy = saving || uploadingStep !== null;
   const dirty = JSON.stringify(steps) !== JSON.stringify(guide.steps);
@@ -175,6 +177,7 @@ export const GuideEditor = ({ exchange, guide, onSaved, onCancel, onReload }: Gu
     }
 
     setUploadingStep(step.id);
+    setAnnouncement('מעלה תמונה');
     try {
       const uploaded = await client.admin.uploadGuideImage(exchange, file);
       // Re-read the step: it may have moved while the upload was in flight.
@@ -185,7 +188,9 @@ export const GuideEditor = ({ exchange, guide, onSaved, onCancel, onReload }: Gu
             : existing,
         ),
       );
+      setAnnouncement(`התמונה נוספה לשלב ${index + 1}. יש להוסיף לה תיאור`);
     } catch (failure) {
+      setAnnouncement('');
       setError(describeError(failure));
     } finally {
       setUploadingStep(null);
@@ -228,6 +233,10 @@ export const GuideEditor = ({ exchange, guide, onSaved, onCancel, onReload }: Gu
         המדריך משותף לכל האסטרטגיות בבורסה הזו, וכל משתמש מחובר רואה אותו. לפני העלאת צילום מסך
         הסתירו בו מפתחות API, סודות, כתובות אימייל ומספרי חשבון אמיתיים.
       </Alert>
+
+      <p aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
 
       {steps.length === 0 && <p className="text-ink-muted">עדיין אין שלבים במדריך.</p>}
 
