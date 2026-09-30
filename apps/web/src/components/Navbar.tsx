@@ -46,8 +46,8 @@ const useProductLinks = (): readonly ProductLink[] | null => {
   if (user === null || !user.emailVerified) return null;
 
   return [
+    { to: '/strategies', label: 'אסטרטגיות' },
     { to: '/bots', label: 'בוטים' },
-    { to: '/connections', label: 'החיבורים שלי' },
     { to: '/exchange-accounts', label: 'חשבונות בורסה' },
     ...(user.role === 'admin' ? [{ to: '/admin/bots', label: 'ניהול' }] : []),
   ];

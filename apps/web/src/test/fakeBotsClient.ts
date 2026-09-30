@@ -46,6 +46,13 @@ export const sampleConnection = (overrides: Partial<Connection> = {}): Connectio
   id: 'conn-1',
   userId: 'user-1',
   botId: 'bot-1',
+  bot: {
+    id: overrides.botId ?? 'bot-1',
+    name: 'BTC 1D · אסטרטגיה 1',
+    symbol: 'BTCUSDT',
+    timeframe: '1D',
+    status: 'active',
+  },
   exchangeAccountId: 'acct-1',
   status: 'active',
   createdAt: '2026-09-01T00:00:00.000Z',

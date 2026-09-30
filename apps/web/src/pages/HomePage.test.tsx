@@ -40,7 +40,7 @@ describe('HomePage', () => {
     expect(screen.queryByRole('link', { name: 'לאימות' })).not.toBeInTheDocument();
 
     const main = within(screen.getByRole('main'));
-    expect(main.getByRole('link', { name: 'לקטלוג הבוטים' })).toHaveAttribute('href', '/bots');
+    expect(main.getByRole('link', { name: 'לאסטרטגיות' })).toHaveAttribute('href', '/strategies');
     expect(main.getByRole('link', { name: 'חשבונות בורסה' })).toHaveAttribute(
       'href',
       '/exchange-accounts',

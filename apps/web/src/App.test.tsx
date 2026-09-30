@@ -66,35 +66,66 @@ describe('App routing', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'חשבונות בורסה' })).toBeVisible();
   });
 
-  it('keeps the connections page behind sign-in and verification', async () => {
-    renderAt('/connections');
-    expect(await screen.findByRole('heading', { level: 1, name: 'התחברות' })).toBeVisible();
-  });
+  it.each(['/bots', '/strategies', '/strategies/bot-1', '/strategies/bot-1/start'])(
+    'keeps %s behind sign-in and verification',
+    async (path) => {
+      renderAt(path);
+      expect(await screen.findByRole('heading', { level: 1, name: 'התחברות' })).toBeVisible();
+    },
+  );
 
-  it('serves the connections page to a verified user', async () => {
+  it('serves the bots page ("בוטים") to a verified user', async () => {
     const client = createFakeAuthClient();
     client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
 
-    renderAt('/connections', client);
+    renderAt('/bots', client);
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'החיבורים שלי' })).toBeVisible();
+    expect(await screen.findByRole('heading', { level: 1, name: 'בוטים' })).toBeVisible();
   });
 
-  it('keeps the bots catalog behind sign-in and verification', async () => {
-    renderAt('/bots');
-    expect(await screen.findByRole('heading', { level: 1, name: 'התחברות' })).toBeVisible();
-  });
-
-  it('serves the bot detail page to a verified user', async () => {
+  it('serves the strategies catalog and a strategy page to a verified user', async () => {
     const client = createFakeAuthClient();
     client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
     const botsClient = createFakeBotsClient();
     botsClient.getBot.mockResolvedValue(sampleCatalogBot({ id: 'bot-1', name: 'BTC 1D' }));
 
-    renderAt('/bots/bot-1', client, botsClient);
+    renderAt('/strategies', client, botsClient);
+    expect(await screen.findByRole('heading', { level: 1, name: 'אסטרטגיות' })).toBeVisible();
+  });
+
+  it('serves a strategy page to a verified user', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
+    const botsClient = createFakeBotsClient();
+    botsClient.getBot.mockResolvedValue(sampleCatalogBot({ id: 'bot-1', name: 'BTC 1D' }));
+
+    renderAt('/strategies/bot-1', client, botsClient);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'BTC 1D' })).toBeVisible();
   });
+
+  it('serves the start-trading page to a verified user', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
+    const botsClient = createFakeBotsClient();
+    botsClient.getBot.mockResolvedValue(sampleCatalogBot({ id: 'bot-1' }));
+
+    renderAt('/strategies/bot-1/start', client, botsClient);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'התחלת מסחר' })).toBeVisible();
+  });
+
+  it.each(['/connections', '/bots/bot-1'])(
+    'no longer serves the retired route %s',
+    async (path) => {
+      const client = createFakeAuthClient();
+      client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
+
+      renderAt(path, client);
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'הדף לא נמצא' })).toBeVisible();
+    },
+  );
 
   it('keeps the admin bots page behind sign-in', async () => {
     renderAt('/admin/bots');

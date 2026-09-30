@@ -1,0 +1,86 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
+import type { CatalogBot } from '../../api/botsClient.js';
+import { describeError } from '../../api/messages.js';
+import { Alert } from '../../components/Alert.js';
+import { buttonClassName } from '../../components/Button.js';
+import { Layout } from '../../components/Layout.js';
+import { LoadingState } from '../../components/LoadingState.js';
+import { useBotsClient } from '../../contexts/BotsClientContext.js';
+import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
+
+export const StrategiesPage = () => {
+  const client = useBotsClient();
+  const redirectOnUnverified = useRedirectOnEmailNotVerified();
+
+  const [strategies, setStrategies] = useState<readonly CatalogBot[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    client
+      .listBots()
+      .then((list) => {
+        if (!cancelled) setStrategies(list);
+      })
+      .catch((error: unknown) => {
+        if (cancelled || redirectOnUnverified(error)) return;
+        setLoadError(describeError(error));
+        setStrategies([]);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [client, redirectOnUnverified]);
+
+  return (
+    <Layout title="אסטרטגיות" maxWidth="lg">
+      {strategies === null && <LoadingState />}
+
+      {strategies !== null && loadError !== null && <Alert tone="error">{loadError}</Alert>}
+
+      {strategies !== null && loadError === null && strategies.length === 0 && (
+        <p className="text-ink-muted">אין עדיין אסטרטגיות זמינות.</p>
+      )}
+
+      {strategies !== null && strategies.length > 0 && (
+        <ul className="flex flex-col gap-3">
+          {strategies.map((strategy) => (
+            // One link covers the whole card (the heading link's ::after); the start button sits
+            // above it, so a card is never a link nested inside a link.
+            <li
+              key={strategy.id}
+              className="relative flex flex-col gap-3 rounded-xl border border-line p-4 transition-colors hover:bg-surface-secondary sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="min-w-0">
+                <h2 className="font-medium">
+                  <Link
+                    to={`/strategies/${strategy.id}`}
+                    className="outline-hidden after:absolute after:inset-0 after:rounded-xl focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-accent"
+                  >
+                    {strategy.name}
+                  </Link>
+                </h2>
+                {strategy.shortDescription !== undefined && (
+                  <p className="text-sm text-ink-muted">{strategy.shortDescription}</p>
+                )}
+                <p className="text-sm text-ink-muted">
+                  {strategy.symbol} · {strategy.timeframe}
+                </p>
+              </div>
+              <Link
+                to={`/strategies/${strategy.id}/start`}
+                aria-label={`להתחיל לסחור באסטרטגיה ${strategy.name}`}
+                className={buttonClassName('primary', 'relative z-10 h-9 shrink-0 px-4 text-sm')}
+              >
+                להתחיל לסחור
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Layout>
+  );
+};

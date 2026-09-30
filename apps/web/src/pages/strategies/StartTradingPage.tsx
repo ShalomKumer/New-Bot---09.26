@@ -22,7 +22,7 @@ type Load =
       readonly accounts: readonly ExchangeAccount[];
     };
 
-export const BotDetailPage = () => {
+export const StartTradingPage = () => {
   const { id } = useParams<{ id: string }>();
   const client = useBotsClient();
   const navigate = useNavigate();
@@ -59,14 +59,14 @@ export const BotDetailPage = () => {
   if (id === undefined || load.status === 'not-found') return <NotFoundPage />;
   if (load.status === 'loading') {
     return (
-      <Layout title="בוט">
+      <Layout title="התחלת מסחר">
         <LoadingState />
       </Layout>
     );
   }
   if (load.status === 'error') {
     return (
-      <Layout title="בוט">
+      <Layout title="התחלת מסחר">
         <Alert tone="error">{load.message}</Alert>
       </Layout>
     );
@@ -85,7 +85,7 @@ export const BotDetailPage = () => {
     setFormError(null);
     try {
       await client.createConnection({ botId: bot.id, exchangeAccountId: selectedAccountId });
-      navigate('/connections');
+      navigate('/bots');
     } catch (error) {
       if (redirectOnUnverified(error)) return;
       setFormError(describeError(error));
@@ -95,24 +95,28 @@ export const BotDetailPage = () => {
   };
 
   return (
-    <Layout title={bot.name}>
-      <div className="flex flex-col gap-2">
-        <p className="text-sm text-ink-muted">
-          {bot.symbol} · {bot.timeframe}
-        </p>
-        {bot.description !== undefined && <p className="text-ink">{bot.description}</p>}
-      </div>
+    <Layout title="התחלת מסחר">
+      <p className="text-ink-muted">
+        אסטרטגיה:{' '}
+        <Link
+          to={`/strategies/${bot.id}`}
+          className="font-medium text-ink underline underline-offset-4"
+        >
+          {bot.name}
+        </Link>{' '}
+        · {bot.symbol} · {bot.timeframe}
+      </p>
 
       <section className="flex flex-col gap-4 border-t border-line pt-8">
-        <h2 className="text-lg font-semibold tracking-tight">חיבור לבוט</h2>
+        <h2 className="text-lg font-semibold tracking-tight">בחירת תת-חשבון</h2>
 
         {formError !== null && <Alert tone="error">{formError}</Alert>}
 
         {bot.status !== 'active' ? (
-          <Alert tone="info">הבוט מושהה כרגע, ולכן אי אפשר להתחבר אליו.</Alert>
+          <Alert tone="info">האסטרטגיה אינה פעילה כרגע, ולכן אי אפשר להתחיל לסחור בה.</Alert>
         ) : eligibleAccounts.length === 0 ? (
           <Alert tone="info">
-            אין לך חשבון בורסה מתאים לבוט הזה.{' '}
+            אין לך חשבון בורסה מתאים לאסטרטגיה הזו.{' '}
             <Link to="/exchange-accounts" className="font-medium underline underline-offset-4">
               הוספת חשבון בורסה
             </Link>
@@ -147,7 +151,7 @@ export const BotDetailPage = () => {
               disabled={selectedAccountId === ''}
               className="w-full"
             >
-              חיבור
+              להתחיל לסחור
             </Button>
           </form>
         )}

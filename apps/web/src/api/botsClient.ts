@@ -1,7 +1,7 @@
 import type { BotStatus, ConnectionStatus, ExchangeId } from '@app/shared';
 import type { HttpClient } from './http.js';
 
-/** The catalog view: what any signed-in user sees. Never a draft or retired bot. */
+/** The catalog view ("אסטרטגיות"): what any signed-in user sees. Only active strategies. */
 export interface CatalogBot {
   readonly id: string;
   readonly name: string;
@@ -73,10 +73,25 @@ export interface CreateExchangeAccountInput {
   readonly apiSecret: string;
 }
 
+/**
+ * The strategy behind one of the caller's own bots. It is here because the catalog stops
+ * listing a strategy an admin switched off, while its users still need its name and that
+ * it is no longer active.
+ */
+export interface ConnectionBot {
+  readonly id: string;
+  readonly name: string;
+  readonly symbol: string;
+  readonly timeframe: string;
+  readonly status: BotStatus;
+}
+
+/** A user's bot: one strategy running on one of their exchange sub-accounts. */
 export interface Connection {
   readonly id: string;
   readonly userId: string;
   readonly botId: string;
+  readonly bot: ConnectionBot | null;
   readonly exchangeAccountId: string;
   readonly status: ConnectionStatus;
   readonly disabledReason?: string;

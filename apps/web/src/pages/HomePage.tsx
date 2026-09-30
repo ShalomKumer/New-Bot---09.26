@@ -40,8 +40,8 @@ export const HomePage = () => {
     <Layout title={`שלום, ${user.displayName}`}>
       <p className="text-ink-muted">החשבון מוכן. חברו חשבון בורסה כדי להתחיל.</p>
       <div className="flex flex-col gap-3 sm:flex-row">
-        <Link to="/bots" className={buttonClassName('primary', 'flex-1')}>
-          לקטלוג הבוטים
+        <Link to="/strategies" className={buttonClassName('primary', 'flex-1')}>
+          לאסטרטגיות
         </Link>
         <Link to="/exchange-accounts" className={buttonClassName('secondary', 'flex-1')}>
           חשבונות בורסה

@@ -56,7 +56,7 @@ describe('Navbar', () => {
 
     await screen.findByText(sampleUser().displayName);
     expect(screen.queryByRole('link', { name: 'חשבונות בורסה' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'החיבורים שלי' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'אסטרטגיות' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'בוטים' })).not.toBeInTheDocument();
   });
 
@@ -69,10 +69,7 @@ describe('Navbar', () => {
       'href',
       '/exchange-accounts',
     );
-    expect(screen.getByRole('link', { name: 'החיבורים שלי' })).toHaveAttribute(
-      'href',
-      '/connections',
-    );
+    expect(screen.getByRole('link', { name: 'אסטרטגיות' })).toHaveAttribute('href', '/strategies');
     expect(screen.getByRole('link', { name: 'בוטים' })).toHaveAttribute('href', '/bots');
     expect(screen.queryByRole('link', { name: 'ניהול' })).not.toBeInTheDocument();
   });
@@ -95,11 +92,11 @@ describe('Navbar', () => {
         <Routes>
           <Route path="/" element={<Navbar />} />
           <Route
-            path="/connections"
+            path="/strategies"
             element={
               <>
                 <Navbar />
-                <p>connections page</p>
+                <p>strategies page</p>
               </>
             }
           />
@@ -117,7 +114,7 @@ describe('Navbar', () => {
       expect(document.getElementById('mobile-menu')).toBeNull();
     });
 
-    it('lists every product link when opened, including the connections page', async () => {
+    it('lists every product link when opened, including strategies and bots', async () => {
       const button = await renderVerified();
       await userEvent.click(button);
 
@@ -127,7 +124,7 @@ describe('Navbar', () => {
       const hrefs = within(menu as HTMLElement)
         .getAllByRole('link')
         .map((link) => link.getAttribute('href'));
-      expect(hrefs).toEqual(['/bots', '/connections', '/exchange-accounts']);
+      expect(hrefs).toEqual(['/strategies', '/bots', '/exchange-accounts']);
     });
 
     it('adds the admin area only for an admin', async () => {
@@ -160,9 +157,9 @@ describe('Navbar', () => {
       await userEvent.click(button);
       const menu = document.getElementById('mobile-menu') as HTMLElement;
 
-      await userEvent.click(within(menu).getByRole('link', { name: 'החיבורים שלי' }));
+      await userEvent.click(within(menu).getByRole('link', { name: 'אסטרטגיות' }));
 
-      expect(await screen.findByText('connections page')).toBeInTheDocument();
+      expect(await screen.findByText('strategies page')).toBeInTheDocument();
       expect(document.getElementById('mobile-menu')).toBeNull();
     });
 
@@ -248,14 +245,14 @@ describe('Navbar', () => {
         client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
         renderApp(
           <Routes>
-            <Route path="/connections" element={<Navbar />} />
+            <Route path="/strategies" element={<Navbar />} />
           </Routes>,
-          { route: '/connections', client },
+          { route: '/strategies', client },
         );
         await userEvent.click(await screen.findByRole('button', { name: 'תפריט' }));
 
         const menu = document.getElementById('mobile-menu') as HTMLElement;
-        expect(within(menu).getByRole('link', { name: 'החיבורים שלי' })).toHaveAttribute(
+        expect(within(menu).getByRole('link', { name: 'אסטרטגיות' })).toHaveAttribute(
           'aria-current',
           'page',
         );
