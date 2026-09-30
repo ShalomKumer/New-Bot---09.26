@@ -1,0 +1,79 @@
+import { screen, waitForElementToBeRemoved } from '@testing-library/react';
+import { Route, Routes } from 'react-router';
+import { describe, expect, it } from 'vitest';
+import { ApiError } from '../../api/http.js';
+import { createFakeBotsClient, sampleCatalogBot } from '../../test/fakeBotsClient.js';
+import { renderApp } from '../../test/render.js';
+import { StrategyDetailPage } from './StrategyDetailPage.js';
+
+const renderPage = (botsClient = createFakeBotsClient(), route = '/strategies/bot-1') => {
+  renderApp(
+    <Routes>
+      <Route path="/strategies/:id" element={<StrategyDetailPage />} />
+      <Route path="/verify-email" element={<p>verify page</p>} />
+      <Route path="*" element={<p>not found page</p>} />
+    </Routes>,
+    { route, botsClient },
+  );
+  return botsClient;
+};
+
+const waitForLoaded = async () =>
+  waitForElementToBeRemoved(() => screen.queryByRole('status', { name: 'טוען' }));
+
+describe('StrategyDetailPage', () => {
+  it('shows a spinner, then the strategy with its start-trading button', async () => {
+    const client = createFakeBotsClient();
+    client.getBot.mockResolvedValue(
+      sampleCatalogBot({ id: 'bot-1', name: 'BTC 1D', description: 'קונה נמוך, מוכר גבוה' }),
+    );
+    renderPage(client);
+
+    expect(screen.getByRole('status', { name: 'טוען' })).toBeInTheDocument();
+    await waitForLoaded();
+
+    expect(screen.getByRole('heading', { level: 1, name: 'BTC 1D' })).toBeInTheDocument();
+    expect(screen.getByText('BTCUSDT · 1D')).toBeInTheDocument();
+    expect(screen.getByText('קונה נמוך, מוכר גבוה')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'להתחיל לסחור' })).toHaveAttribute(
+      'href',
+      '/strategies/bot-1/start',
+    );
+    expect(client.getBot).toHaveBeenCalledWith('bot-1');
+  });
+
+  it('gives a regular user no management panel and never calls the admin API', async () => {
+    const client = createFakeBotsClient();
+    client.getBot.mockResolvedValue(sampleCatalogBot({ id: 'bot-1', name: 'BTC 1D' }));
+    renderPage(client);
+    await waitForLoaded();
+
+    expect(screen.queryByRole('heading', { name: 'ניהול' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'השבתה' })).not.toBeInTheDocument();
+    expect(client.admin.getBot).not.toHaveBeenCalled();
+  });
+
+  it('shows "not found" for a strategy the API refuses (inactive, draft or unknown)', async () => {
+    const client = createFakeBotsClient();
+    client.getBot.mockRejectedValue(new ApiError(404, 'NOT_FOUND', 'x'));
+    renderPage(client);
+
+    expect(await screen.findByText('הדף לא נמצא')).toBeInTheDocument();
+  });
+
+  it('shows a generic error when the strategy cannot be loaded', async () => {
+    const client = createFakeBotsClient();
+    client.getBot.mockRejectedValue(new ApiError(500, 'INTERNAL_ERROR', 'x'));
+    renderPage(client);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('משהו השתבש');
+  });
+
+  it('redirects to /verify-email when loading reports an unverified email', async () => {
+    const client = createFakeBotsClient();
+    client.getBot.mockRejectedValue(new ApiError(403, 'EMAIL_NOT_VERIFIED', 'x'));
+    renderPage(client);
+
+    expect(await screen.findByText('verify page')).toBeInTheDocument();
+  });
+});

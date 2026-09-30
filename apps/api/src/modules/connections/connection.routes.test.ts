@@ -1,9 +1,11 @@
+import { Types } from 'mongoose';
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app.js';
 import type { ExchangeAdapter } from '../../exchanges/adapter.js';
 import { createTestEnv, createTestLogger, useMemoryMongo } from '../../test/helpers.js';
 import { AuditLogModel } from '../audit/audit-log.model.js';
+import { BotModel } from '../bots/bot.model.js';
 import { ExchangeAccountModel } from '../exchange-accounts/exchange-account.model.js';
 import { UserModel } from '../users/user.model.js';
 import { ConnectionModel } from './connection.model.js';
@@ -276,6 +278,106 @@ describe('GET /api/connections and /:id', () => {
   });
 });
 
+describe('the bot summary inside a connection', () => {
+  const setBotStatus = (adminCookie: string, botId: string, status: string) =>
+    request(app)
+      .patch(`/api/admin/bots/${botId}/status`)
+      .set('Cookie', adminCookie)
+      .send({ status });
+
+  it('names the bot on create, get, list and status change - and nothing more', async () => {
+    const { cookie: admin } = await registerAdmin();
+    const { cookie: user } = await registerUser('shalom@example.com');
+    const bot = await createActiveBot(admin, { name: 'BTC 1D · Strategy 1' });
+    const account = await createExchangeAccount(user);
+
+    const created = await connect(user, bot.id, account.id);
+    const id = created.body.connection.id as string;
+    const fetched = await request(app).get(`/api/connections/${id}`).set('Cookie', user);
+    const listed = await request(app).get('/api/connections').set('Cookie', user);
+    const toggled = await request(app)
+      .patch(`/api/connections/${id}/status`)
+      .set('Cookie', user)
+      .send({ status: 'paused' });
+
+    const expected = {
+      id: bot.id,
+      name: 'BTC 1D · Strategy 1',
+      symbol: 'BTCUSDT',
+      timeframe: '1D',
+      status: 'active',
+    };
+    expect(created.body.connection.bot).toEqual(expected);
+    expect(fetched.body.connection.bot).toEqual(expected);
+    expect(listed.body.connections[0].bot).toEqual(expected);
+    expect(toggled.body.connection.bot).toEqual(expected);
+  });
+
+  it('never carries the key, the secret, or who created the bot', async () => {
+    const { cookie: admin } = await registerAdmin();
+    const { cookie: user } = await registerUser('shalom@example.com');
+    const bot = await createActiveBot(admin);
+    const account = await createExchangeAccount(user);
+    await connect(user, bot.id, account.id);
+
+    const res = await request(app).get('/api/connections').set('Cookie', user);
+
+    expect(Object.keys(res.body.connections[0].bot).sort()).toEqual([
+      'id',
+      'name',
+      'status',
+      'symbol',
+      'timeframe',
+    ]);
+    expect(JSON.stringify(res.body)).not.toMatch(/webhookSecret|createdBy|"key"/);
+  });
+
+  it.each(['paused', 'retired'] as const)(
+    'still names a bot an admin switched to %s, and says so',
+    async (status) => {
+      const { cookie: admin } = await registerAdmin();
+      const { cookie: user } = await registerUser('shalom@example.com');
+      const bot = await createActiveBot(admin);
+      const account = await createExchangeAccount(user);
+      await connect(user, bot.id, account.id);
+      await setBotStatus(admin, bot.id, status);
+
+      const res = await request(app).get('/api/connections').set('Cookie', user);
+
+      expect(res.body.connections[0].bot).toMatchObject({ name: bot.name, status });
+    },
+  );
+
+  it('returns bot: null, not an error, when the bot document is gone', async () => {
+    const { userId, cookie: user } = await registerUser('shalom@example.com');
+    await ConnectionModel.create({
+      userId,
+      botId: new Types.ObjectId(),
+      exchangeAccountId: new Types.ObjectId(),
+    });
+
+    const res = await request(app).get('/api/connections').set('Cookie', user);
+
+    expect(res.status).toBe(200);
+    expect(res.body.connections).toHaveLength(1);
+    expect(res.body.connections[0].bot).toBeNull();
+  });
+
+  it('gives each connection its own bot', async () => {
+    const { cookie: admin } = await registerAdmin();
+    const { cookie: user } = await registerUser('shalom@example.com');
+    const first = await createActiveBot(admin);
+    const second = await createActiveBot(admin);
+    await connect(user, first.id, (await createExchangeAccount(user)).id);
+    await connect(user, second.id, (await createExchangeAccount(user)).id);
+
+    const res = await request(app).get('/api/connections').set('Cookie', user);
+
+    const names = res.body.connections.map((c: { bot: { name: string } }) => c.bot.name);
+    expect(names.sort()).toEqual([first.name, second.name].sort());
+  });
+});
+
 describe('PATCH /api/connections/:id/status', () => {
   it('lets the user toggle between active and paused', async () => {
     const { cookie: admin } = await registerAdmin();
@@ -362,5 +464,134 @@ describe('DELETE /api/connections/:id', () => {
 
     expect(res.status).toBe(404);
     expect(await ConnectionModel.findById(connection.id)).not.toBeNull();
+  });
+});
+
+describe('turning a bot on and off', () => {
+  const setBotStatus = (adminCookie: string, botId: string, status: string) =>
+    request(app)
+      .patch(`/api/admin/bots/${botId}/status`)
+      .set('Cookie', adminCookie)
+      .send({ status });
+
+  const setStatus = (cookie: string, id: string, status: 'active' | 'paused') =>
+    request(app).patch(`/api/connections/${id}/status`).set('Cookie', cookie).send({ status });
+
+  const setup = async () => {
+    const { cookie: admin } = await registerAdmin();
+    const { cookie: user } = await registerUser('shalom@example.com');
+    const bot = await createActiveBot(admin);
+    const account = await createExchangeAccount(user);
+    const connection = (await connect(user, bot.id, account.id)).body.connection;
+    return { admin, user, bot, account, connection };
+  };
+
+  it("stops the user's bot when an admin switches the strategy off, and says it was the strategy", async () => {
+    const { admin, user, bot, connection } = await setup();
+
+    await setBotStatus(admin, bot.id, 'paused');
+
+    const res = await request(app).get(`/api/connections/${connection.id}`).set('Cookie', user);
+    expect(res.body.connection.status).toBe('paused');
+    expect(res.body.connection.pauseReason).toBe('strategy_deactivated');
+    expect(res.body.connection.bot.status).toBe('paused');
+  });
+
+  it('refuses to turn a bot on while its strategy is off - the user cannot override the admin', async () => {
+    const { admin, user, bot, connection } = await setup();
+    await setBotStatus(admin, bot.id, 'paused');
+
+    const res = await setStatus(user, connection.id, 'active');
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('BOT_NOT_ACTIVE');
+    const stored = await ConnectionModel.findById(connection.id);
+    expect(stored?.status).toBe('paused');
+    expect(stored?.pauseReason).toBe('strategy_deactivated');
+  });
+
+  it('keeps the bot off when the strategy comes back, and lets only the owner turn it on', async () => {
+    const { admin, user, bot, connection } = await setup();
+    await setBotStatus(admin, bot.id, 'paused');
+    await setBotStatus(admin, bot.id, 'active');
+
+    const afterwards = await request(app)
+      .get(`/api/connections/${connection.id}`)
+      .set('Cookie', user);
+    expect(afterwards.body.connection.status).toBe('paused');
+    expect(afterwards.body.connection.pauseReason).toBe('strategy_deactivated');
+
+    const resumed = await setStatus(user, connection.id, 'active');
+
+    expect(resumed.status).toBe(200);
+    expect(resumed.body.connection.status).toBe('active');
+    expect(resumed.body.connection.pauseReason).toBeUndefined();
+  });
+
+  it('clears the reason once the owner acts, so a later pause is theirs', async () => {
+    const { admin, user, bot, connection } = await setup();
+    await setBotStatus(admin, bot.id, 'paused');
+    await setBotStatus(admin, bot.id, 'active');
+    await setStatus(user, connection.id, 'active');
+
+    const paused = await setStatus(user, connection.id, 'paused');
+
+    expect(paused.status).toBe(200);
+    expect(paused.body.connection.pauseReason).toBeUndefined();
+    expect((await ConnectionModel.findById(connection.id))?.pauseReason).toBeUndefined();
+  });
+
+  it('refuses to turn a bot on when its exchange account is no longer usable', async () => {
+    const { user, account, connection } = await setup();
+    await setStatus(user, connection.id, 'paused');
+    await ExchangeAccountModel.updateOne({ _id: account.id }, { $set: { isUsable: false } });
+
+    const res = await setStatus(user, connection.id, 'active');
+
+    expect(res.status).toBe(422);
+    expect(res.body.error.code).toBe('EXCHANGE_ACCOUNT_NOT_USABLE');
+    expect((await ConnectionModel.findById(connection.id))?.status).toBe('paused');
+  });
+
+  it('always lets the owner turn a bot off, even when its account is unusable', async () => {
+    const { user, account, connection } = await setup();
+    await ExchangeAccountModel.updateOne({ _id: account.id }, { $set: { isUsable: false } });
+
+    const res = await setStatus(user, connection.id, 'paused');
+
+    expect(res.status).toBe(200);
+    expect(res.body.connection.status).toBe('paused');
+  });
+
+  it('puts the bot straight back when the strategy is switched off between the check and the write', async () => {
+    const { user, bot, connection } = await setup();
+    await setStatus(user, connection.id, 'paused');
+    // The admin's switch-off lands exactly between our guard and our write.
+    const write = ConnectionModel.findOneAndUpdate.bind(ConnectionModel);
+    vi.spyOn(ConnectionModel, 'findOneAndUpdate').mockImplementationOnce((async (
+      ...args: Parameters<typeof write>
+    ) => {
+      await BotModel.updateOne({ _id: bot.id }, { $set: { status: 'paused' } });
+      return write(...args);
+    }) as unknown as typeof ConnectionModel.findOneAndUpdate);
+
+    const res = await setStatus(user, connection.id, 'active');
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('BOT_NOT_ACTIVE');
+    const stored = await ConnectionModel.findById(connection.id);
+    expect(stored?.status).toBe('paused');
+    expect(stored?.pauseReason).toBe('strategy_deactivated');
+    vi.restoreAllMocks();
+  });
+
+  it('turns a bot on normally when the strategy is active and the account is usable', async () => {
+    const { user, connection } = await setup();
+    await setStatus(user, connection.id, 'paused');
+
+    const res = await setStatus(user, connection.id, 'active');
+
+    expect(res.status).toBe(200);
+    expect(res.body.connection.status).toBe('active');
   });
 });

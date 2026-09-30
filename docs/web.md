@@ -21,20 +21,19 @@ or set `VITE_API_URL` (the API origin) at build time and let CORS do its job.
 
 ## Routes
 
-| Path                 | Who           | Page                                                                        |
-| -------------------- | ------------- | --------------------------------------------------------------------------- |
-| `/`                  | everyone      | Landing for visitors; greeting + status when in.                            |
-| `/register`          | visitors only | Name, email, password, confirmation, Google.                                |
-| `/login`             | visitors only | Email, password, Google. Reads `?error=` from the Google callback.          |
-| `/verify-email`      | signed in     | Redeems `?token=` once, resend with 60 s cooldown.                          |
-| `/bots`              | verified      | Catalog: active/paused bots, name + symbol/timeframe.                       |
-| `/bots/:id`          | verified      | Bot detail + connect flow (pick an eligible exchange account).              |
-| `/exchange-accounts` | verified      | List, add, rename (label only, never the credentials), delete own accounts. |
-| `/connections`       | verified      | List own connections; pause/resume; disconnect.                             |
-| `/admin/bots`        | admin         | Every bot, any status.                                                      |
-| `/admin/bots/new`    | admin         | Create a bot; shows the webhook secret once.                                |
-| `/admin/bots/:id`    | admin         | Edit, change status, rotate secret, delete (draft only).                    |
-| anything else        | everyone      | Not found.                                                                  |
+| Path                    | Who           | Page                                                                         |
+| ----------------------- | ------------- | ---------------------------------------------------------------------------- |
+| `/`                     | everyone      | Landing for visitors; greeting + status when in.                             |
+| `/register`             | visitors only | Name, email, password, confirmation, Google.                                 |
+| `/login`                | visitors only | Email, password, Google. Reads `?error=` from the Google callback.           |
+| `/verify-email`         | signed in     | Redeems `?token=` once, resend with 60 s cooldown.                           |
+| `/strategies`           | verified      | "אסטרטגיות": active strategies, each with "להתחיל לסחור". An admin sees all. |
+| `/strategies/new`       | admin         | Create a strategy (as a draft); shows the webhook secret once.               |
+| `/strategies/:id`       | verified      | Strategy page + "להתחיל לסחור". An admin also gets the management panel.     |
+| `/strategies/:id/start` | verified      | Pick an eligible sub-account and start a bot on the strategy.                |
+| `/bots`                 | verified      | "בוטים": the user's own bots - on/off switch, delete, strategy-off notice.   |
+| `/exchange-accounts`    | verified      | List, add, rename (label only, never the credentials), delete own accounts.  |
+| anything else           | everyone      | Not found.                                                                   |
 
 Guards (`components/guards.tsx`): `RequireGuest` sends a signed-in user home
 (or to `/verify-email` when unverified); `RequireAuth` sends a visitor to
@@ -45,9 +44,12 @@ check - the site has no unverified-but-functional tier, so a signed-in but
 unverified user is sent to `/verify-email` instead of the page. `RequireAdmin`
 adds a role check on top and checks the role first: a non-admin, verified or
 not, gets `NotFoundPage` (the same as an unknown URL, so the UI never hints
-that an admin area exists), and only an admin with an unverified email is sent
+that the page exists), and only an admin with an unverified email is sent
 to `/verify-email`. That hiding is presentation - the API answers `403` to a
-non-admin on `/api/admin/*` and is the real boundary. Return paths must be
+non-admin on `/api/admin/*` and is the real boundary. There is no separate admin
+area: an admin manages strategies on the strategy pages themselves
+(`StrategyAdminPanel` inside `StrategyDetailPage`), and non-admins never load the
+admin API. Return paths must be
 in-app (`/...`, never `//host` or a full URL).
 
 Navigation (`components/Navbar.tsx`): from `sm` (640 px) up the product links sit in
@@ -56,7 +58,7 @@ the bar (`aria-expanded` / `aria-controls`; the current page carries `aria-curre
 It closes on Escape - focus returns to the button unless it had moved into a form
 field - on a tap outside the bar, and on any navigation, Back included (it forgets the
 location it was opened at, since a history entry keeps its key). A phone would
-otherwise have no way to reach "החיבורים שלי" (pause / disconnect) or the admin area.
+otherwise have no way to reach "בוטים" (switch on/off, delete) or the strategies.
 It appears only when the product links do: never for a visitor or an unverified user.
 
 Page titles: `Layout` sets `document.title` to `<page> · מסחר אוטומטי` from its `title`
@@ -97,7 +99,7 @@ alike.
 ## Forms
 
 Client-side checks (`pages/auth/validation.ts`,
-`pages/exchange-accounts/validation.ts`, `pages/admin/bots/validation.ts`)
+`pages/exchange-accounts/validation.ts`, `pages/strategies/validation.ts`)
 mirror the API's rules - purely for fast feedback. The API validates again;
 its `VALIDATION_ERROR` details are mapped back onto the fields in Hebrew via
 `api/fieldErrors.ts`'s `invalidFieldsOf`, shared by every page with a form.
@@ -117,3 +119,30 @@ at a given route; `src/test/fakeAuthClient.ts` and `src/test/fakeBotsClient.ts`
 give spy-backed clients that start signed out / empty. Pages are tested
 through the DOM (labels, roles, accessible descriptions), never through
 implementation details.
+
+## Strategies and bots (UI vocabulary)
+
+The UI says **"אסטרטגיה"** for what the API calls a _bot_ (the thing an admin
+publishes) and **"בוט"** for what the API calls a _connection_ (one user's strategy
+running on one of their sub-accounts). Only the UI text and routes changed; the API,
+models and error codes keep their names.
+
+- A strategy's state, as an admin sees it: `draft` = טיוטה, `active` = פעילה,
+  `paused` = לא פעילה. A user only ever sees active strategies; retiring and deleting
+  are not offered in the UI (the API still allows them).
+- A user's bot switch (`Switch`, `role="switch"`) maps `active` / `paused` on the
+  connection and affects **only that user**. It shows what the bot is **doing**, not
+  just what was stored: on a switched-off strategy, or with no link to the sub-account
+  (`isUsable === false`), the bot reads "לא פעיל" and the switch is held (focusable, the
+  reason as its description). Turning a bot **on** is immediate; turning it **off** asks
+  first, because from then on the site no longer does entries and exits and the
+  sub-account, open position included, is the owner's to manage - the same warning is
+  on every stopped bot, in the delete confirmation, on the start-trading page and in
+  the emails.
+- When an admin switches a strategy off, its users' bots are **stopped automatically**.
+  They see it on "בוטים" (badge, reason, a notice above the list) because each connection
+  carries a summary of its bot, and they get an email (see `docs/bots-connections.md`).
+  When the strategy comes back the bot **stays off** - a note says so, and only the user
+  can turn it on.
+- An admin deletes a draft from its page (after a confirmation); a strategy that was ever
+  active cannot be deleted, and retiring is not offered in the UI.

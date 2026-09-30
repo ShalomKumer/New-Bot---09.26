@@ -57,6 +57,7 @@ const connection: Connection = {
   id: 'conn-1',
   userId: 'user-1',
   botId: 'bot-1',
+  bot: { id: 'bot-1', name: 'BTC 1D', symbol: 'BTCUSDT', timeframe: '1D', status: 'active' },
   exchangeAccountId: 'acct-1',
   status: 'active',
   createdAt: '2026-01-01T00:00:00.000Z',

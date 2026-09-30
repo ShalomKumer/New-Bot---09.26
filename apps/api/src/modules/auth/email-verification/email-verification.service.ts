@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { Env } from '../../../platform/env.js';
 import { AppError } from '../../../platform/http/errors.js';
 import type { Logger } from '../../../platform/logger.js';
+import { escapeHtml } from '../../../platform/mail/escape-html.js';
 import type { Mailer, OutgoingEmail } from '../../../platform/mail/mailer.js';
 import { createAuditService } from '../../audit/audit.service.js';
 import { UserModel } from '../../users/user.model.js';
@@ -69,18 +70,6 @@ export interface EmailVerificationDependencies {
 
 const hashToken = (token: string): string =>
   createHash('sha256').update(token, 'utf8').digest('hex');
-
-const HTML_ESCAPES: Readonly<Record<string, string>> = {
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;',
-};
-
-/** The display name is user input; it must not become markup inside the email. */
-const escapeHtml = (value: string): string =>
-  value.replace(/[&<>"']/g, (char) => HTML_ESCAPES[char] ?? char);
 
 const verificationEmail = (user: PublicUser, url: string): OutgoingEmail => {
   const hours = String(EMAIL_VERIFICATION_TTL_HOURS);

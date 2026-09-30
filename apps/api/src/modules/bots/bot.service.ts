@@ -8,6 +8,8 @@ import { randomUrlSafeToken } from '../../platform/crypto/random-token.js';
 import { isDuplicateKeyError } from '../../platform/db/mongo-errors.js';
 import { findOneOrThrow } from '../../platform/db/find-or-throw.js';
 import { createAuditService } from '../audit/audit.service.js';
+import { pauseActiveConnectionsOfBot } from '../connections/connection-pause.js';
+import type { BotNotifier } from './bot-notifier.js';
 import { BotModel, type Bot } from './bot.model.js';
 import type { ChangeBotStatusInput, CreateBotInput, UpdateBotInput } from './bot.schemas.js';
 import type { RequestMeta } from '../auth/auth.service.js';
@@ -33,8 +35,12 @@ export interface CatalogBot {
   readonly createdAt: Date;
 }
 
-/** Bots a user may browse: never a draft (unfinished) or retired (dead) one. */
-const CATALOG_STATUSES: readonly BotStatus[] = ['active', 'paused'];
+/**
+ * Bots a user may browse: only an active one. A draft is unfinished, a paused or
+ * retired one is switched off - users who already run it learn that from their
+ * own connection (see `ConnectionBotSummary`), not from the catalog.
+ */
+const CATALOG_STATUSES: readonly BotStatus[] = ['active'];
 
 export const toCatalogBot = (bot: HydratedDocument<Bot>): CatalogBot => ({
   id: bot._id.toString(),
@@ -90,7 +96,13 @@ const definedFieldsOf = (input: UpdateBotInput): Partial<Bot> => ({
     : {}),
 });
 
-export const createBotService = ({ env, logger }: { env: Env; logger: Logger }): BotService => {
+export interface BotServiceDependencies {
+  readonly env: Env;
+  readonly logger: Logger;
+  readonly notifier: BotNotifier;
+}
+
+export const createBotService = ({ env, logger, notifier }: BotServiceDependencies): BotService => {
   const encryptionKey = loadEncryptionKey(env.ENCRYPTION_KEY);
   const audit = createAuditService(logger);
 
@@ -223,6 +235,48 @@ export const createBotService = ({ env, logger }: { env: Env; logger: Logger }):
         ip: meta.ip,
         userAgent: meta.userAgent,
         metadata: { from, to: input.status },
+      });
+
+      const botId = bot._id.toString();
+      const switchedOff = from === 'active' && input.status !== 'active';
+      const switchedBackOn = from === 'paused' && input.status === 'active';
+
+      // The users' bots stop WITH the strategy and do not come back with it: only their owner
+      // can turn one on again. Done on the way back too, as a net for any bot a failed first
+      // pass left `active` - so nothing is ever running right after a strategy restarts. This
+      // is part of the stop, so it is awaited; if it fails the strategy is still off (nothing
+      // trades on it), the error is loud, and the pass on the way back repairs it.
+      if (switchedOff || switchedBackOn) {
+        try {
+          const stopped = await pauseActiveConnectionsOfBot(botId);
+          if (stopped > 0) {
+            audit.record({
+              action: 'bot.connections_paused',
+              actorUserId: adminId,
+              targetType: 'bot',
+              targetId: botId,
+              ip: meta.ip,
+              userAgent: meta.userAgent,
+              metadata: {
+                count: stopped,
+                cause: switchedOff ? 'switched_off' : 'switched_back_on',
+              },
+            });
+          }
+        } catch (error) {
+          logger.error({ err: error, botId }, 'Could not pause the bots of a switched strategy');
+        }
+      }
+
+      // Then tell the users. Not awaited - the change is already saved, and a slow or broken
+      // mailer must neither delay nor fail the admin's emergency stop.
+      const notice = switchedOff
+        ? notifier.strategyDeactivated({ id: botId, name: bot.name })
+        : switchedBackOn
+          ? notifier.strategyReactivated({ id: botId, name: bot.name })
+          : null;
+      notice?.catch((error: unknown) => {
+        logger.error({ err: error, botId }, 'Strategy notice failed');
       });
 
       return bot;

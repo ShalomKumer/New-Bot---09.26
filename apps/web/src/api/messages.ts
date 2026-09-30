@@ -14,21 +14,21 @@ const byCode: Readonly<Record<string, string>> = {
 
   // bots-connections
   EMAIL_NOT_VERIFIED: 'יש לאמת את כתובת האימייל כדי להמשיך',
-  BOT_KEY_TAKEN: 'כבר קיים בוט עם המזהה הזה',
-  BOT_RETIRED: 'הבוט הזה הוצא משימוש ולא ניתן לערוך אותו',
-  BOT_NOT_DRAFT: 'אפשר למחוק רק בוט שעדיין בטיוטה',
-  BOT_NOT_ACTIVE: 'אפשר להתחבר רק לבוט פעיל',
+  BOT_KEY_TAKEN: 'כבר קיימת אסטרטגיה עם המזהה הזה',
+  BOT_RETIRED: 'האסטרטגיה הזו הוצאה משימוש ולא ניתן לערוך אותה',
+  BOT_NOT_DRAFT: 'אפשר למחוק רק אסטרטגיה שעדיין בטיוטה',
+  BOT_NOT_ACTIVE: 'האסטרטגיה אינה פעילה כרגע, ולכן אי אפשר להפעיל עליה בוט',
   INVALID_STATUS_TRANSITION: 'לא ניתן לעבור למצב הזה מהמצב הנוכחי',
   SERVICE_UNAVAILABLE: 'השירות אינו זמין כרגע. נסו שוב מאוחר יותר',
   EXCHANGE_KEY_REJECTED: 'הבורסה דחתה את המפתח שסופק',
   WITHDRAWAL_PERMISSION_DETECTED:
     'המפתח מאפשר משיכת כספים ולכן נדחה. יש ליצור מפתח ללא הרשאת משיכה',
   EXCHANGE_ACCOUNT_TAKEN: 'חשבון הבורסה הזה כבר רשום אצלכם',
-  EXCHANGE_ACCOUNT_CONNECTED: 'לא ניתן למחוק חשבון בורסה שמחובר לבוט. נתקו אותו קודם',
+  EXCHANGE_ACCOUNT_CONNECTED: 'לא ניתן למחוק חשבון בורסה שיש עליו בוט. מחקו קודם את הבוט',
   EXCHANGE_ACCOUNT_NOT_USABLE: 'חשבון הבורסה אינו תקין כרגע. בדקו את פרטי החיבור אצל הבורסה',
-  EXCHANGE_NOT_SUPPORTED_BY_BOT: 'הבורסה של חשבון זה אינה נתמכת על ידי הבוט הזה',
-  ALREADY_CONNECTED_TO_BOT: 'כבר יש לכם חיבור לבוט הזה',
-  EXCHANGE_ACCOUNT_ALREADY_CONNECTED: 'חשבון הבורסה הזה כבר מחובר לבוט אחר',
+  EXCHANGE_NOT_SUPPORTED_BY_BOT: 'הבורסה של חשבון זה אינה נתמכת על ידי האסטרטגיה הזו',
+  ALREADY_CONNECTED_TO_BOT: 'כבר יש לכם בוט על האסטרטגיה הזו',
+  EXCHANGE_ACCOUNT_ALREADY_CONNECTED: 'על חשבון הבורסה הזה כבר יש בוט אחר',
 };
 
 export const GENERIC_ERROR_MESSAGE = 'משהו השתבש. נסו שוב';

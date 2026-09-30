@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import type { CatalogBot, ExchangeAccount } from '../../api/botsClient.js';
+import type { CatalogBot, Connection, ExchangeAccount } from '../../api/botsClient.js';
 import { ApiError } from '../../api/http.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/Alert.js';
@@ -20,9 +20,10 @@ type Load =
       readonly status: 'ready';
       readonly bot: CatalogBot;
       readonly accounts: readonly ExchangeAccount[];
+      readonly connections: readonly Connection[];
     };
 
-export const BotDetailPage = () => {
+export const StartTradingPage = () => {
   const { id } = useParams<{ id: string }>();
   const client = useBotsClient();
   const navigate = useNavigate();
@@ -37,10 +38,10 @@ export const BotDetailPage = () => {
     if (id === undefined) return;
     let cancelled = false;
 
-    Promise.all([client.getBot(id), client.listExchangeAccounts()])
-      .then(([bot, accounts]) => {
+    Promise.all([client.getBot(id), client.listExchangeAccounts(), client.listConnections()])
+      .then(([bot, accounts, connections]) => {
         if (cancelled) return;
-        setLoad({ status: 'ready', bot, accounts });
+        setLoad({ status: 'ready', bot, accounts, connections });
       })
       .catch((error: unknown) => {
         if (cancelled || redirectOnUnverified(error)) return;
@@ -59,22 +60,29 @@ export const BotDetailPage = () => {
   if (id === undefined || load.status === 'not-found') return <NotFoundPage />;
   if (load.status === 'loading') {
     return (
-      <Layout title="בוט">
+      <Layout title="התחלת מסחר">
         <LoadingState />
       </Layout>
     );
   }
   if (load.status === 'error') {
     return (
-      <Layout title="בוט">
+      <Layout title="התחלת מסחר">
         <Alert tone="error">{load.message}</Alert>
       </Layout>
     );
   }
 
-  const { bot, accounts } = load;
+  const { bot, accounts, connections } = load;
+  // One sub-account runs one bot, and a user runs a strategy once: offer only free accounts, and
+  // do not offer the form at all when they already have a bot on this strategy.
+  const takenAccountIds = new Set(connections.map((connection) => connection.exchangeAccountId));
+  const alreadyRunning = connections.some((connection) => connection.botId === bot.id);
   const eligibleAccounts = accounts.filter(
-    (account) => account.isUsable && bot.supportedExchanges.includes(account.exchange),
+    (account) =>
+      account.isUsable &&
+      bot.supportedExchanges.includes(account.exchange) &&
+      !takenAccountIds.has(account.id),
   );
 
   const handleConnect = async (event: FormEvent<HTMLFormElement>) => {
@@ -85,7 +93,7 @@ export const BotDetailPage = () => {
     setFormError(null);
     try {
       await client.createConnection({ botId: bot.id, exchangeAccountId: selectedAccountId });
-      navigate('/connections');
+      navigate('/bots');
     } catch (error) {
       if (redirectOnUnverified(error)) return;
       setFormError(describeError(error));
@@ -95,30 +103,48 @@ export const BotDetailPage = () => {
   };
 
   return (
-    <Layout title={bot.name}>
-      <div className="flex flex-col gap-2">
-        <p className="text-sm text-ink-muted">
-          {bot.symbol} · {bot.timeframe}
-        </p>
-        {bot.description !== undefined && <p className="text-ink">{bot.description}</p>}
-      </div>
+    <Layout title="התחלת מסחר">
+      <p className="text-ink-muted">
+        אסטרטגיה:{' '}
+        <Link
+          to={`/strategies/${bot.id}`}
+          className="font-medium text-ink underline underline-offset-4"
+        >
+          {bot.name}
+        </Link>{' '}
+        · {bot.symbol} · {bot.timeframe}
+      </p>
 
       <section className="flex flex-col gap-4 border-t border-line pt-8">
-        <h2 className="text-lg font-semibold tracking-tight">חיבור לבוט</h2>
+        <h2 className="text-lg font-semibold tracking-tight">בחירת תת-חשבון</h2>
 
         {formError !== null && <Alert tone="error">{formError}</Alert>}
 
         {bot.status !== 'active' ? (
-          <Alert tone="info">הבוט מושהה כרגע, ולכן אי אפשר להתחבר אליו.</Alert>
+          <Alert tone="info">האסטרטגיה אינה פעילה כרגע, ולכן אי אפשר להתחיל לסחור בה.</Alert>
+        ) : alreadyRunning ? (
+          <Alert tone="info">
+            כבר יש לך בוט על האסטרטגיה הזו.{' '}
+            <Link to="/bots" className="font-medium underline underline-offset-4">
+              לבוטים שלי
+            </Link>
+          </Alert>
         ) : eligibleAccounts.length === 0 ? (
           <Alert tone="info">
-            אין לך חשבון בורסה מתאים לבוט הזה.{' '}
+            אין לך תת-חשבון פנוי ומתאים לאסטרטגיה הזו.{' '}
             <Link to="/exchange-accounts" className="font-medium underline underline-offset-4">
               הוספת חשבון בורסה
             </Link>
           </Alert>
         ) : (
           <form onSubmit={handleConnect} className="flex flex-col gap-4">
+            <Alert tone="info">
+              הבוט פועל רק כל עוד האתר מחובר לתת-החשבון שלכם: אם תשנו את המפתח או ההרשאות, הוא לא
+              יוכל לפעול. אם מנהל ישבית את האסטרטגיה, הבוט יופסק. בכל מקרה שהבוט לא פועל, האתר לא
+              מבצע עבורכם כניסות ויציאות מפוזיציות, וניהול תת-החשבון, כולל כל פוזיציה פתוחה, הוא
+              באחריותכם.
+            </Alert>
+
             <div className="flex flex-col gap-1.5">
               <label htmlFor="exchangeAccountId" className="text-sm font-medium">
                 חשבון בורסה
@@ -147,7 +173,7 @@ export const BotDetailPage = () => {
               disabled={selectedAccountId === ''}
               className="w-full"
             >
-              חיבור
+              להתחיל לסחור
             </Button>
           </form>
         )}

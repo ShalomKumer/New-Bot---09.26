@@ -1,23 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useNavigate } from 'react-router';
 import { BOT_STATUS_TRANSITIONS } from '@app/shared';
 import type { BotStatus } from '@app/shared';
-import type { AdminBot } from '../../../api/botsClient.js';
-import { invalidFieldsOf } from '../../../api/fieldErrors.js';
-import { ApiError } from '../../../api/http.js';
-import { describeError } from '../../../api/messages.js';
-import { Alert } from '../../../components/Alert.js';
-import { Button } from '../../../components/Button.js';
-import { CopyButton } from '../../../components/CopyButton.js';
-import { Input } from '../../../components/Input.js';
-import { Layout } from '../../../components/Layout.js';
-import { TextButton } from '../../../components/TextButton.js';
-import { LoadingState } from '../../../components/LoadingState.js';
-import { useBotsClient } from '../../../contexts/BotsClientContext.js';
-import { useRedirectOnEmailNotVerified } from '../../../hooks/useRedirectOnEmailNotVerified.js';
-import { NotFoundPage } from '../../NotFoundPage.js';
-import { BOT_STATUS_LABELS, BOT_STATUS_TONES } from './statusDisplay.js';
+import type { AdminBot } from '../../api/botsClient.js';
+import { invalidFieldsOf } from '../../api/fieldErrors.js';
+import { describeError } from '../../api/messages.js';
+import { Alert } from '../../components/Alert.js';
+import { Button } from '../../components/Button.js';
+import { CopyButton } from '../../components/CopyButton.js';
+import { Input } from '../../components/Input.js';
+import { TextButton } from '../../components/TextButton.js';
+import { useBotsClient } from '../../contexts/BotsClientContext.js';
+import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
+import { BOT_STATUS_LABELS, BOT_STATUS_NOTES, BOT_STATUS_TONES } from './statusDisplay.js';
 import {
   validateBotName,
   validateBotSymbol,
@@ -30,12 +26,6 @@ import {
 type EditField = 'name' | 'symbol' | 'timeframe' | 'shortDescription' | 'description' | 'imageUrl';
 type Values = Record<EditField, string>;
 type Errors = Partial<Record<EditField, string | undefined>>;
-
-type Load =
-  | { readonly status: 'loading' }
-  | { readonly status: 'not-found' }
-  | { readonly status: 'error'; readonly message: string }
-  | { readonly status: 'ready'; readonly bot: AdminBot };
 
 const valuesOf = (bot: AdminBot): Values => ({
   name: bot.name,
@@ -67,19 +57,26 @@ const validate = (values: Values): Errors => ({
 const hasErrors = (errors: Errors): boolean =>
   Object.values(errors).some((message) => message !== undefined);
 
-const STATUS_ACTION_LABELS: Readonly<Partial<Record<BotStatus, string>>> = {
-  active: 'הפעלה',
-  paused: 'השהיה',
-  retired: 'הוצאה משימוש',
-};
+/** The admin only ever publishes, switches off, or switches back on - retiring stays an API-only act. */
+const actionLabel = (from: BotStatus, to: BotStatus): string =>
+  to === 'paused' ? 'השבתה' : from === 'draft' ? 'פרסום' : 'הפעלה';
 
-export const AdminBotDetailPage = () => {
-  const { id } = useParams<{ id: string }>();
+export interface StrategyAdminPanelProps {
+  readonly bot: AdminBot;
+  /** Called with the server's answer after a save or a status change. */
+  readonly onBotChange: (bot: AdminBot) => void;
+}
+
+/**
+ * The admin's controls, shown on the strategy's own page: publish / switch off / switch on, edit
+ * the details, replace the webhook secret. Hiding this from non-admins is only a convenience -
+ * the API's `requireRole('admin')` is the real boundary.
+ */
+export const StrategyAdminPanel = ({ bot, onBotChange }: StrategyAdminPanelProps) => {
   const client = useBotsClient();
   const navigate = useNavigate();
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
 
-  const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [values, setValues] = useState<Values | null>(null);
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -87,7 +84,7 @@ export const AdminBotDetailPage = () => {
 
   const [statusError, setStatusError] = useState<string | null>(null);
   const [changingStatus, setChangingStatus] = useState(false);
-  const [confirmingRetire, setConfirmingRetire] = useState(false);
+  const [confirmingSwitchOff, setConfirmingSwitchOff] = useState(false);
 
   const [rotating, setRotating] = useState(false);
   const [rotateError, setRotateError] = useState<string | null>(null);
@@ -98,61 +95,16 @@ export const AdminBotDetailPage = () => {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
-  useEffect(() => {
-    if (id === undefined) return;
-    let cancelled = false;
-
-    client.admin
-      .getBot(id)
-      .then((bot) => {
-        if (cancelled) return;
-        setLoad({ status: 'ready', bot });
-        setValues(valuesOf(bot));
-      })
-      .catch((error: unknown) => {
-        if (cancelled || redirectOnUnverified(error)) return;
-        if (error instanceof ApiError && error.status === 404) {
-          setLoad({ status: 'not-found' });
-          return;
-        }
-        setLoad({ status: 'error', message: describeError(error) });
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [id, client, redirectOnUnverified]);
-
-  if (id === undefined || load.status === 'not-found') return <NotFoundPage />;
-  if (load.status === 'loading') {
-    return (
-      <Layout title="בוט">
-        <LoadingState />
-      </Layout>
-    );
-  }
-  if (load.status === 'error') {
-    return (
-      <Layout title="בוט">
-        <Alert tone="error">{load.message}</Alert>
-      </Layout>
-    );
-  }
-
-  const { bot } = load;
   const currentValues = values ?? valuesOf(bot);
-  const nextStatuses = BOT_STATUS_TRANSITIONS[bot.status];
-  // A save and a status change each replace `load.bot` with the server's
-  // answer; if both were in flight, whichever response landed last would
-  // overwrite the other and the page could show a stale status or stale fields.
-  const mutating = saving || changingStatus;
+  const nextStatuses = BOT_STATUS_TRANSITIONS[bot.status].filter((status) => status !== 'retired');
+  // A save and a status change each replace the bot with the server's answer; if both were in
+  // flight, whichever response landed last would overwrite the other.
+  const mutating = saving || changingStatus || deleting;
 
   const update = (field: EditField) => (event: ChangeEvent<HTMLInputElement>) => {
     const { value } = event.target;
-    // Updater form, not `{ ...currentValues, ... }`: two onChange events firing
-    // in the same tick (e.g. password-manager autofill across several fields)
-    // would otherwise all close over the same render's currentValues and the
-    // second setValues would overwrite the first with stale data.
+    // Updater form: two onChange events in the same tick (password-manager autofill) would
+    // otherwise both close over the same render's values and the second would overwrite the first.
     setValues((current) => ({ ...(current ?? valuesOf(bot)), [field]: value }));
     setErrors((current) => ({ ...current, [field]: undefined }));
   };
@@ -185,19 +137,15 @@ export const AdminBotDetailPage = () => {
         name: currentValues.name.trim(),
         symbol: currentValues.symbol.trim(),
         timeframe: currentValues.timeframe.trim(),
-        // Sent even when empty, unlike imageUrl below: the API accepts an
-        // empty string for these two (no .min() on either schema), so this
-        // is how an admin clears one that was previously set. Omitting them
-        // when blank - as imageUrl still must, since the API validates a
-        // non-empty one as a URL and rejects '' - would silently keep the
-        // old value instead of clearing it.
+        // Sent even when empty: the API accepts '' for these two, so this is how an admin clears
+        // one. imageUrl must be omitted when blank - the API validates a non-empty one as a URL.
         shortDescription: currentValues.shortDescription.trim(),
         description: currentValues.description.trim(),
         ...(currentValues.imageUrl.trim() !== ''
           ? { imageUrl: currentValues.imageUrl.trim() }
           : {}),
       });
-      setLoad({ status: 'ready', bot: updated });
+      onBotChange(updated);
       setValues(valuesOf(updated));
     } catch (error) {
       if (redirectOnUnverified(error)) return;
@@ -212,13 +160,26 @@ export const AdminBotDetailPage = () => {
     setStatusError(null);
     try {
       const updated = await client.admin.changeBotStatus(bot.id, next);
-      setLoad({ status: 'ready', bot: updated });
-      setConfirmingRetire(false);
+      onBotChange(updated);
+      setConfirmingSwitchOff(false);
     } catch (error) {
       if (redirectOnUnverified(error)) return;
       setStatusError(describeError(error));
     } finally {
       setChangingStatus(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await client.admin.deleteBot(bot.id);
+      navigate('/strategies', { replace: true });
+    } catch (error) {
+      if (redirectOnUnverified(error)) return;
+      setDeleting(false);
+      setDeleteError(describeError(error));
     }
   };
 
@@ -237,49 +198,40 @@ export const AdminBotDetailPage = () => {
     }
   };
 
-  const handleDelete = async () => {
-    setDeleting(true);
-    setDeleteError(null);
-    try {
-      await client.admin.deleteBot(bot.id);
-      navigate('/admin/bots', { replace: true });
-    } catch (error) {
-      if (redirectOnUnverified(error)) return;
-      setDeleting(false);
-      setDeleteError(describeError(error));
-    }
-  };
-
   return (
-    <Layout title={bot.name} maxWidth="lg">
-      <div className="flex items-center justify-between gap-4">
-        <p dir="ltr" className="text-end text-sm text-ink-muted">
-          {bot.key}
-        </p>
-        <span
-          className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${BOT_STATUS_TONES[bot.status]}`}
-        >
-          {BOT_STATUS_LABELS[bot.status]}
-        </span>
+    <>
+      <div className="flex items-center justify-between gap-4 border-t border-line pt-6">
+        <h2 className="text-lg font-semibold tracking-tight">ניהול</h2>
+        <div className="flex items-center gap-3">
+          <p dir="ltr" className="text-sm text-ink-muted">
+            {bot.key}
+          </p>
+          <span
+            className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${BOT_STATUS_TONES[bot.status]}`}
+          >
+            {BOT_STATUS_LABELS[bot.status]}
+          </span>
+        </div>
       </div>
 
-      <section className="flex flex-col gap-3 border-t border-line pt-6">
-        <h2 className="text-lg font-semibold tracking-tight">סטטוס</h2>
+      <section className="flex flex-col gap-3">
+        <h3 className="font-semibold tracking-tight">סטטוס</h3>
+        <p className="text-sm text-ink-muted">{BOT_STATUS_NOTES[bot.status]}</p>
 
         {statusError !== null && <Alert tone="error">{statusError}</Alert>}
 
-        {nextStatuses.length === 0 ? (
-          <p className="text-sm text-ink-muted">
-            בוט שהוצא משימוש הוא סופי ולא ניתן להזיז אותו שוב.
-          </p>
-        ) : (
+        {nextStatuses.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
             {nextStatuses.map((next) =>
-              next === 'retired' ? (
-                <div key={next} className="flex items-center gap-2">
-                  {confirmingRetire ? (
+              next === 'paused' ? (
+                <div key={next} className="flex flex-wrap items-center gap-2">
+                  {confirmingSwitchOff ? (
                     <>
-                      <span className="text-sm text-ink-muted">בטוחים? הפעולה סופית.</span>
+                      <span className="text-sm text-ink-muted">
+                        להשבית? הבוטים של כל המשתמשים על האסטרטגיה יופסקו אוטומטית והם יקבלו על כך
+                        מייל. כשתחזירו אותה לפעילות הבוטים יישארו כבויים, ורק המשתמשים יוכלו להפעיל
+                        אותם.
+                      </span>
                       <Button
                         variant="secondary"
                         loading={changingStatus}
@@ -287,12 +239,12 @@ export const AdminBotDetailPage = () => {
                         onClick={() => handleChangeStatus(next)}
                         className="h-9 px-4 text-sm"
                       >
-                        כן, להוציא משימוש
+                        כן, להשבית
                       </Button>
                       <Button
                         variant="secondary"
                         disabled={changingStatus}
-                        onClick={() => setConfirmingRetire(false)}
+                        onClick={() => setConfirmingSwitchOff(false)}
                         autoFocus
                         className="h-9 px-4 text-sm"
                       >
@@ -300,9 +252,14 @@ export const AdminBotDetailPage = () => {
                       </Button>
                     </>
                   ) : (
-                    <TextButton tone="danger" onClick={() => setConfirmingRetire(true)}>
-                      {STATUS_ACTION_LABELS[next]}
-                    </TextButton>
+                    <Button
+                      variant="secondary"
+                      disabled={mutating}
+                      onClick={() => setConfirmingSwitchOff(true)}
+                      className="h-9 px-4 text-sm"
+                    >
+                      {actionLabel(bot.status, next)}
+                    </Button>
                   )}
                 </div>
               ) : (
@@ -314,7 +271,7 @@ export const AdminBotDetailPage = () => {
                   onClick={() => handleChangeStatus(next)}
                   className="h-9 px-4 text-sm"
                 >
-                  {STATUS_ACTION_LABELS[next]}
+                  {actionLabel(bot.status, next)}
                 </Button>
               ),
             )}
@@ -323,10 +280,10 @@ export const AdminBotDetailPage = () => {
       </section>
 
       <section className="flex flex-col gap-4 border-t border-line pt-6">
-        <h2 className="text-lg font-semibold tracking-tight">פרטים</h2>
+        <h3 className="font-semibold tracking-tight">עריכת פרטים</h3>
 
         {bot.status === 'retired' ? (
-          <p className="text-sm text-ink-muted">בוט שהוצא משימוש אינו ניתן לעריכה.</p>
+          <p className="text-sm text-ink-muted">אסטרטגיה שהוצאה משימוש אינה ניתנת לעריכה.</p>
         ) : (
           <form noValidate onSubmit={handleSave} className="flex flex-col gap-5">
             {formError !== null && <Alert tone="error">{formError}</Alert>}
@@ -391,7 +348,7 @@ export const AdminBotDetailPage = () => {
       </section>
 
       <section className="flex flex-col gap-3 border-t border-line pt-6">
-        <h2 className="text-lg font-semibold tracking-tight">סוד ה-webhook</h2>
+        <h3 className="font-semibold tracking-tight">סוד ה-webhook</h3>
 
         {rotateError !== null && <Alert tone="error">{rotateError}</Alert>}
 
@@ -411,7 +368,7 @@ export const AdminBotDetailPage = () => {
             </div>
           </div>
         ) : confirmingRotate ? (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm text-ink-muted">הסוד הקודם יפסיק לעבוד מיד. להחליף?</span>
             <Button
               variant="secondary"
@@ -444,13 +401,15 @@ export const AdminBotDetailPage = () => {
 
       {bot.status === 'draft' && (
         <section className="flex flex-col gap-3 border-t border-line pt-6">
-          <h2 className="text-lg font-semibold tracking-tight">מחיקה</h2>
+          <h3 className="font-semibold tracking-tight">מחיקת טיוטה</h3>
 
           {deleteError !== null && <Alert tone="error">{deleteError}</Alert>}
 
           {confirmingDelete ? (
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-ink-muted">למחוק את הבוט לצמיתות?</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm text-ink-muted">
+                למחוק את הטיוטה לצמיתות? המזהה שלה ישתחרר.
+              </span>
               <Button
                 variant="secondary"
                 loading={deleting}
@@ -472,6 +431,7 @@ export const AdminBotDetailPage = () => {
           ) : (
             <TextButton
               tone="danger"
+              disabled={mutating}
               onClick={() => setConfirmingDelete(true)}
               className="-ms-3 self-start"
             >
@@ -480,6 +440,6 @@ export const AdminBotDetailPage = () => {
           )}
         </section>
       )}
-    </Layout>
+    </>
   );
 };

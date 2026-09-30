@@ -5,27 +5,37 @@ starting a new branch and asks first if the branch name skips it.
 
 ## Committed next
 
-- **`feature/strategies-pages` (web; decided with the user 2026-09-30 after the
-  bots-connections-ui browser walk)** - restructure the product pages:
-  - **"אסטרטגיות"** (today `/bots`, the catalog): active strategies only. Each
-    card has a "להתחיל לסחור" button, and clicking the card opens a detail page
-    that has the same button.
-  - "להתחיל לסחור" leads to a **separate page where the user connects their
-    sub-account** (like the old site). The user will specify that flow; until
-    then it holds today's account picker.
-  - **"בוטים"** (today "החיבורים שלי", `/connections`): the user's own bots,
-    active and inactive, each with a simple active/inactive toggle that affects
-    **only that user's bot**, never the strategy for everyone.
-  - **The admin edits in place on the strategy pages** (create, edit,
-    active/inactive) instead of the separate `/admin/bots` area. No deleting a
-    strategy - active / not active only. Controls are hidden from non-admins in
-    the UI; the API's `requireRole('admin')` stays the real boundary.
-  - **An inactive strategy is hidden from users.** Users whose bots use it must
-    be told it is no longer active (how - to design; what happens to their open
-    positions is money logic, decided with the signal worker).
-  - Server-side names (bots, connections) stay; only UI text and routes change.
+- **The sub-account connection flow (web; the user will specify it)** - "להתחיל
+  לסחור" (`/strategies/:id/start`) today only holds the account picker. The user
+  wants a separate page where they connect their sub-account to the site "like the
+  old site"; the detail is still theirs to give. Shipped in `feature/strategies-pages`
+  (2026-09-30): the strategies / bots / admin-in-place restructure.
 
 ## After that
+
+- **Connectivity monitor (release condition before real trading)** - the site can only
+  act on a bot while it can reach the user's sub-account. Nothing re-checks an
+  account after it is added: `ExchangeAccount.isUsable` is set once and never
+  flipped. Needs (with the Binance adapter / the worker): a periodic
+  `verifyApiKey` per connected account; on failure mark the account unusable,
+  **pause its bot with its own reason** (like `strategy_deactivated`, so it does
+  not silently resume when the link returns), and **email the user** (and show it
+  on "בוטים" - the page already shows "אין קישוריות" for an unusable account).
+  Until this exists the user only learns of a broken link if the flag is set
+  some other way. Decided with the user 2026-09-30: "if the user changed
+  something in the sub-account and there is no connectivity, the user must
+  know, because the site cannot act".
+- **Signal worker - what is already decided (2026-09-30, `feature/strategies-pages`)** -
+  switching a strategy off **stops the users' bots automatically** and emails
+  them; switching it back on **never restarts anyone** - only the owner can turn
+  their bot on, and is emailed that the strategy is back; the API refuses to turn
+  a bot on while its strategy is off or its account unusable. The site does **not**
+  close or manage open positions when a bot stops (strategy off, the user's own
+  off, or delete): the user is warned (site and email) that from then on the
+  sub-account, including any open position, is theirs to manage. The worker must
+  honor this: a bot only trades while its strategy is `active`, the connection is
+  `active`, and the account is usable. The deactivation / reactivation emails are
+  fire-and-forget; give them a durable queue with the worker.
 
 - **Binance adapter (testnet)** - implements `ExchangeAdapter` from
   `apps/api/src/exchanges/adapter.ts`. Release condition, not optional: the
@@ -40,15 +50,6 @@ starting a new branch and asks first if the branch name skips it.
   sandbox - mobile nav, contrast, targets and focus fixed in that PR - but that
   does not replace the testnet walk: a real exchange's latency and errors are
   what is still unseen.)
-- **Resume guard on connections (API, money logic)** - `changeStatus` in
-  `apps/api/src/modules/connections/connection.service.ts` moves `paused → active`
-  without re-checking `exchangeAccount.isUsable`; only `POST /api/connections`
-  checks it. A paused connection whose key the exchange later flagged unusable
-  can therefore be resumed by calling the API directly. The web UI blocks the
-  resume button for such an account, but that is a convenience - the API must
-  refuse it (`EXCHANGE_ACCOUNT_NOT_USABLE`). Small `fix/` branch with a test;
-  must land before the signal worker, which is what would trade on it. Found by
-  `/code-review` on bots-connections-ui, deliberately not fixed inside that PR.
 - **Web a11y/UX polish** - left over from the bots-connections-ui browser
   walk: a skip-to-content link; a live region for silent status changes
   (rename saved, bot activated/paused, "הועתק"); a focus target and title

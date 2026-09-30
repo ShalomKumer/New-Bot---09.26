@@ -5,18 +5,17 @@ import { RequireAdmin, RequireAuth, RequireGuest, RequireVerified } from './comp
 import { AuthProvider } from './contexts/AuthContext.js';
 import { BotsClientProvider } from './contexts/BotsClientContext.js';
 import { ThemeProvider } from './contexts/ThemeContext.js';
-import { AdminBotCreatePage } from './pages/admin/bots/AdminBotCreatePage.js';
-import { AdminBotDetailPage } from './pages/admin/bots/AdminBotDetailPage.js';
-import { AdminBotsListPage } from './pages/admin/bots/AdminBotsListPage.js';
 import { LoginPage } from './pages/auth/LoginPage.js';
 import { RegisterPage } from './pages/auth/RegisterPage.js';
 import { VerifyEmailPage } from './pages/auth/VerifyEmailPage.js';
-import { BotDetailPage } from './pages/bots/BotDetailPage.js';
-import { BotsCatalogPage } from './pages/bots/BotsCatalogPage.js';
-import { ConnectionsPage } from './pages/connections/ConnectionsPage.js';
 import { ExchangeAccountsPage } from './pages/exchange-accounts/ExchangeAccountsPage.js';
 import { HomePage } from './pages/HomePage.js';
+import { MyBotsPage } from './pages/my-bots/MyBotsPage.js';
 import { NotFoundPage } from './pages/NotFoundPage.js';
+import { StartTradingPage } from './pages/strategies/StartTradingPage.js';
+import { StrategiesPage } from './pages/strategies/StrategiesPage.js';
+import { StrategyCreatePage } from './pages/strategies/StrategyCreatePage.js';
+import { StrategyDetailPage } from './pages/strategies/StrategyDetailPage.js';
 
 export interface AppProps {
   readonly client: AuthClient;
@@ -37,15 +36,14 @@ export const App = ({ client, botsClient }: AppProps) => (
             <Route path="/verify-email" element={<VerifyEmailPage />} />
           </Route>
           <Route element={<RequireVerified />}>
-            <Route path="/bots" element={<BotsCatalogPage />} />
-            <Route path="/bots/:id" element={<BotDetailPage />} />
+            <Route path="/strategies" element={<StrategiesPage />} />
+            <Route path="/strategies/:id" element={<StrategyDetailPage />} />
+            <Route path="/strategies/:id/start" element={<StartTradingPage />} />
+            <Route path="/bots" element={<MyBotsPage />} />
             <Route path="/exchange-accounts" element={<ExchangeAccountsPage />} />
-            <Route path="/connections" element={<ConnectionsPage />} />
           </Route>
           <Route element={<RequireAdmin />}>
-            <Route path="/admin/bots" element={<AdminBotsListPage />} />
-            <Route path="/admin/bots/new" element={<AdminBotCreatePage />} />
-            <Route path="/admin/bots/:id" element={<AdminBotDetailPage />} />
+            <Route path="/strategies/new" element={<StrategyCreatePage />} />
           </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
