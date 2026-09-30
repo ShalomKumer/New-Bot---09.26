@@ -19,7 +19,9 @@ const base =
   'disabled:hover:opacity-50 disabled:active:opacity-50';
 
 const variants: Record<Variant, string> = {
-  primary: 'bg-accent text-white hover:opacity-90 active:opacity-80',
+  // `text-surface` is white on the light accent (4.7:1) and black on the brighter dark accent
+  // (5.8:1); a literal white would be 3.7:1 there.
+  primary: 'bg-accent text-surface hover:opacity-90 active:opacity-80',
   secondary:
     'border border-line bg-transparent text-ink hover:bg-surface-secondary active:opacity-70',
 };

@@ -1,4 +1,5 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
+import { Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { createFakeAuthClient, sampleUser } from '../test/fakeAuthClient.js';
 import { renderApp } from '../test/render.js';
@@ -13,19 +14,23 @@ describe('HomePage', () => {
     expect(screen.getByRole('link', { name: 'התחברות' })).toHaveAttribute('href', '/login');
   });
 
-  it('greets a signed-in user and nags about an unverified email', async () => {
+  it('sends a signed-in but unverified user to finish verification', async () => {
     const client = createFakeAuthClient();
     client.me.mockResolvedValue(sampleUser({ displayName: 'דנה', emailVerified: false }));
 
-    renderApp(<HomePage />, { client });
+    renderApp(
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/verify-email" element={<p>verify email page</p>} />
+      </Routes>,
+      { client },
+    );
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'שלום, דנה' })).toBeVisible();
-    expect(screen.getByRole('status')).toHaveTextContent('עדיין לא אומת');
-    expect(screen.getByRole('link', { name: 'לאימות' })).toHaveAttribute('href', '/verify-email');
-    expect(screen.queryByRole('link', { name: 'הרשמה' })).not.toBeInTheDocument();
+    expect(await screen.findByText('verify email page')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'שלום, דנה' })).not.toBeInTheDocument();
   });
 
-  it('shows a verified user that the account is ready', async () => {
+  it('shows a verified user that the account is ready, with working links', async () => {
     const client = createFakeAuthClient();
     client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
 
@@ -33,5 +38,12 @@ describe('HomePage', () => {
 
     expect(await screen.findByText(/החשבון מוכן/)).toBeVisible();
     expect(screen.queryByRole('link', { name: 'לאימות' })).not.toBeInTheDocument();
+
+    const main = within(screen.getByRole('main'));
+    expect(main.getByRole('link', { name: 'לקטלוג הבוטים' })).toHaveAttribute('href', '/bots');
+    expect(main.getByRole('link', { name: 'חשבונות בורסה' })).toHaveAttribute(
+      'href',
+      '/exchange-accounts',
+    );
   });
 });

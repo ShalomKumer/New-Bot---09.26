@@ -3,11 +3,16 @@ import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { App } from './App.js';
 import { createFakeAuthClient, sampleUser } from './test/fakeAuthClient.js';
+import { createFakeBotsClient, sampleCatalogBot } from './test/fakeBotsClient.js';
 
-const renderAt = (route: string, client = createFakeAuthClient()) => {
+const renderAt = (
+  route: string,
+  client = createFakeAuthClient(),
+  botsClient = createFakeBotsClient(),
+) => {
   render(
     <MemoryRouter initialEntries={[route]}>
-      <App client={client} />
+      <App client={client} botsClient={botsClient} />
     </MemoryRouter>,
   );
   return client;
@@ -45,5 +50,72 @@ describe('App routing', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'הדף לא נמצא' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'לדף הבית' })).toHaveAttribute('href', '/');
+  });
+
+  it('keeps the exchange accounts page behind sign-in and verification', async () => {
+    renderAt('/exchange-accounts');
+    expect(await screen.findByRole('heading', { level: 1, name: 'התחברות' })).toBeVisible();
+  });
+
+  it('serves the exchange accounts page to a verified user', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
+
+    renderAt('/exchange-accounts', client);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'חשבונות בורסה' })).toBeVisible();
+  });
+
+  it('keeps the connections page behind sign-in and verification', async () => {
+    renderAt('/connections');
+    expect(await screen.findByRole('heading', { level: 1, name: 'התחברות' })).toBeVisible();
+  });
+
+  it('serves the connections page to a verified user', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
+
+    renderAt('/connections', client);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'החיבורים שלי' })).toBeVisible();
+  });
+
+  it('keeps the bots catalog behind sign-in and verification', async () => {
+    renderAt('/bots');
+    expect(await screen.findByRole('heading', { level: 1, name: 'התחברות' })).toBeVisible();
+  });
+
+  it('serves the bot detail page to a verified user', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
+    const botsClient = createFakeBotsClient();
+    botsClient.getBot.mockResolvedValue(sampleCatalogBot({ id: 'bot-1', name: 'BTC 1D' }));
+
+    renderAt('/bots/bot-1', client, botsClient);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'BTC 1D' })).toBeVisible();
+  });
+
+  it('keeps the admin bots page behind sign-in', async () => {
+    renderAt('/admin/bots');
+    expect(await screen.findByRole('heading', { level: 1, name: 'התחברות' })).toBeVisible();
+  });
+
+  it('shows a verified non-admin the not-found page for an admin route', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ role: 'user', emailVerified: true }));
+
+    renderAt('/admin/bots', client);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'הדף לא נמצא' })).toBeVisible();
+  });
+
+  it('serves the admin bots page to a verified admin', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ role: 'admin', emailVerified: true }));
+
+    renderAt('/admin/bots', client);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'ניהול בוטים' })).toBeVisible();
   });
 });

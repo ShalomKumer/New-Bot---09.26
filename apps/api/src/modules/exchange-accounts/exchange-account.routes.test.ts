@@ -6,6 +6,7 @@ import { createTestEnv, createTestLogger, useMemoryMongo } from '../../test/help
 import { AuditLogModel } from '../audit/audit-log.model.js';
 import { BotModel } from '../bots/bot.model.js';
 import { ConnectionModel } from '../connections/connection.model.js';
+import { UserModel } from '../users/user.model.js';
 import { ExchangeAccountModel } from './exchange-account.model.js';
 
 useMemoryMongo();
@@ -54,12 +55,17 @@ const cookieHeader = (res: request.Response): string => {
   return list.map((c) => c.split(';')[0]!).join('; ');
 };
 
+/** Every product route requires a verified email, so registering for a test
+ * marks the account verified directly in the DB - exactly like email
+ * verification itself would, minus the token round-trip. */
 const registerUser = async (email: string, displayName = 'Shalom', targetApp: typeof app = app) => {
   const res = await request(targetApp)
     .post('/api/auth/register')
     .send({ email, password: PASSWORD, displayName });
   expect(res.status).toBe(201);
-  return { cookie: cookieHeader(res), userId: res.body.user.id as string };
+  const userId = res.body.user.id as string;
+  await UserModel.updateOne({ _id: userId }, { $set: { emailVerified: true } });
+  return { cookie: cookieHeader(res), userId };
 };
 
 const validAccount = (overrides: Record<string, unknown> = {}) => ({
@@ -78,6 +84,15 @@ describe('POST /api/exchange-accounts', () => {
   it('requires a signed-in user', async () => {
     const res = await request(app).post('/api/exchange-accounts').send(validAccount());
     expect(res.status).toBe(401);
+  });
+
+  it('refuses a signed-in user whose email is not verified', async () => {
+    const res = await request(app)
+      .post('/api/auth/register')
+      .send({ email: 'unverified@example.com', password: PASSWORD, displayName: 'Shalom' });
+    const res2 = await createAccount(cookieHeader(res));
+    expect(res2.status).toBe(403);
+    expect(res2.body.error.code).toBe('EMAIL_NOT_VERIFIED');
   });
 
   it('verifies the key, encrypts it, and never returns the secret fields', async () => {
@@ -101,6 +116,8 @@ describe('POST /api/exchange-accounts', () => {
     expect(JSON.stringify(stored?.apiKeyEncrypted)).not.toContain('a-valid-looking-key');
     expect(JSON.stringify(stored?.apiSecretEncrypted)).not.toContain('a-valid-looking-secret');
 
+    // Audit writes are fire-and-forget; give them a tick to land.
+    await new Promise((resolve) => setTimeout(resolve, 200));
     expect(
       await AuditLogModel.countDocuments({
         action: 'exchange_account.create',
@@ -117,6 +134,8 @@ describe('POST /api/exchange-accounts', () => {
     expect(res.status).toBe(422);
     expect(res.body.error.code).toBe('WITHDRAWAL_PERMISSION_DETECTED');
     expect(await ExchangeAccountModel.countDocuments()).toBe(0);
+    // Audit writes are fire-and-forget; give them a tick to land.
+    await new Promise((resolve) => setTimeout(resolve, 200));
     expect(
       await AuditLogModel.countDocuments({
         action: 'exchange_account.create',

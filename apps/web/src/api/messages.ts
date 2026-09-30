@@ -1,4 +1,4 @@
-import { ApiError, NetworkError } from './authClient.js';
+import { ApiError, NetworkError } from './http.js';
 
 const byCode: Readonly<Record<string, string>> = {
   INVALID_CREDENTIALS: 'האימייל או הסיסמה שגויים',
@@ -11,6 +11,24 @@ const byCode: Readonly<Record<string, string>> = {
   INVALID_VERIFICATION_TOKEN: 'הקישור אינו תקין או שפג תוקפו. בקשו קישור חדש',
   EMAIL_ALREADY_VERIFIED: 'האימייל כבר אומת',
   VERIFICATION_COOLDOWN: 'נשלח קישור לפני פחות מדקה. המתינו רגע ונסו שוב',
+
+  // bots-connections
+  EMAIL_NOT_VERIFIED: 'יש לאמת את כתובת האימייל כדי להמשיך',
+  BOT_KEY_TAKEN: 'כבר קיים בוט עם המזהה הזה',
+  BOT_RETIRED: 'הבוט הזה הוצא משימוש ולא ניתן לערוך אותו',
+  BOT_NOT_DRAFT: 'אפשר למחוק רק בוט שעדיין בטיוטה',
+  BOT_NOT_ACTIVE: 'אפשר להתחבר רק לבוט פעיל',
+  INVALID_STATUS_TRANSITION: 'לא ניתן לעבור למצב הזה מהמצב הנוכחי',
+  SERVICE_UNAVAILABLE: 'השירות אינו זמין כרגע. נסו שוב מאוחר יותר',
+  EXCHANGE_KEY_REJECTED: 'הבורסה דחתה את המפתח שסופק',
+  WITHDRAWAL_PERMISSION_DETECTED:
+    'המפתח מאפשר משיכת כספים ולכן נדחה. יש ליצור מפתח ללא הרשאת משיכה',
+  EXCHANGE_ACCOUNT_TAKEN: 'חשבון הבורסה הזה כבר רשום אצלכם',
+  EXCHANGE_ACCOUNT_CONNECTED: 'לא ניתן למחוק חשבון בורסה שמחובר לבוט. נתקו אותו קודם',
+  EXCHANGE_ACCOUNT_NOT_USABLE: 'חשבון הבורסה אינו תקין כרגע. בדקו את פרטי החיבור אצל הבורסה',
+  EXCHANGE_NOT_SUPPORTED_BY_BOT: 'הבורסה של חשבון זה אינה נתמכת על ידי הבוט הזה',
+  ALREADY_CONNECTED_TO_BOT: 'כבר יש לכם חיבור לבוט הזה',
+  EXCHANGE_ACCOUNT_ALREADY_CONNECTED: 'חשבון הבורסה הזה כבר מחובר לבוט אחר',
 };
 
 export const GENERIC_ERROR_MESSAGE = 'משהו השתבש. נסו שוב';

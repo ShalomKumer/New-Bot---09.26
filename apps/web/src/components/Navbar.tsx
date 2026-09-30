@@ -1,8 +1,8 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../contexts/AuthContext.js';
 import { useTheme } from '../contexts/ThemeContext.js';
-import { MoonIcon, SunIcon } from './icons.js';
+import { CloseIcon, MenuIcon, MoonIcon, SunIcon } from './icons.js';
 
 const iconButton =
   'flex size-10 items-center justify-center rounded-full text-ink-muted transition-colors ' +
@@ -25,6 +25,44 @@ const ThemeToggle = () => {
     </button>
   );
 };
+
+const navLink =
+  'hidden shrink-0 rounded-full px-3 py-1.5 text-sm font-medium tracking-tight text-ink-muted transition-colors hover:bg-surface-secondary hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:inline';
+
+const menuLink =
+  'flex h-11 items-center rounded-xl px-3 text-base font-medium tracking-tight text-ink transition-colors hover:bg-surface-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+
+interface ProductLink {
+  readonly to: string;
+  readonly label: string;
+}
+
+/**
+ * Links to product pages: only meaningful once the account can actually use them.
+ * `null` for a visitor or an unverified user, who get no product navigation at all.
+ */
+const useProductLinks = (): readonly ProductLink[] | null => {
+  const { user } = useAuth();
+  if (user === null || !user.emailVerified) return null;
+
+  return [
+    { to: '/bots', label: 'בוטים' },
+    { to: '/connections', label: 'החיבורים שלי' },
+    { to: '/exchange-accounts', label: 'חשבונות בורסה' },
+    ...(user.role === 'admin' ? [{ to: '/admin/bots', label: 'ניהול' }] : []),
+  ];
+};
+
+/** From `sm` up the links sit in the bar itself; below that the menu below carries them. */
+const ProductLinks = ({ links }: { readonly links: readonly ProductLink[] }) => (
+  <>
+    {links.map((link) => (
+      <NavLink key={link.to} to={link.to} className={navLink}>
+        {link.label}
+      </NavLink>
+    ))}
+  </>
+);
 
 const SessionMenu = () => {
   const { user, logout } = useAuth();
@@ -58,22 +96,84 @@ const SessionMenu = () => {
   );
 };
 
-export const Navbar = () => (
-  <header className="sticky top-0 z-10 border-b border-line bg-surface/80 backdrop-blur">
-    <nav
-      aria-label="ראשי"
-      className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-4 px-4"
-    >
-      <Link
-        to="/"
-        className="shrink-0 text-lg font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
-      >
-        מסחר אוטומטי
-      </Link>
-      <div className="flex min-w-0 items-center gap-2">
-        <SessionMenu />
-        <ThemeToggle />
-      </div>
-    </nav>
-  </header>
-);
+export const Navbar = () => {
+  const links = useProductLinks();
+  const location = useLocation();
+  // The menu is open for one location only: any navigation - a link in the menu, back/forward, a
+  // redirect - closes it. Forgetting the location (not just comparing it) matters: a history
+  // entry keeps its key, so going Back to where it was opened must not reopen it.
+  const [openAt, setOpenAt] = useState<string | null>(null);
+  if (openAt !== null && openAt !== location.key) setOpenAt(null);
+  const menuOpen = openAt !== null;
+  const navRef = useRef<HTMLElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+
+  // While open: Escape closes it wherever focus is (Safari does not focus a button on click),
+  // and a tap outside the bar closes it. Focus goes back to the menu button only when it was in
+  // the bar (or nowhere) - never pulled out of a form field the user moved on to.
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const inBar = (node: Node | null) => node !== null && navRef.current?.contains(node) === true;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      const active = document.activeElement;
+      setOpenAt(null);
+      if (active === null || active === document.body || inBar(active)) {
+        menuButton.current?.focus();
+      }
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      if (!inBar(event.target as Node | null)) setOpenAt(null);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, [menuOpen]);
+
+  return (
+    <header className="sticky top-0 z-10 border-b border-line bg-surface/80 backdrop-blur">
+      <nav ref={navRef} aria-label="ראשי" className="mx-auto w-full max-w-5xl px-4">
+        <div className="flex h-14 items-center justify-between gap-4">
+          <Link
+            to="/"
+            className="shrink-0 text-lg font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+          >
+            מסחר אוטומטי
+          </Link>
+          <div className="flex min-w-0 items-center gap-2">
+            {links !== null && <ProductLinks links={links} />}
+            <SessionMenu />
+            <ThemeToggle />
+            {links !== null && (
+              <button
+                ref={menuButton}
+                type="button"
+                onClick={() => setOpenAt(menuOpen ? null : location.key)}
+                aria-expanded={menuOpen}
+                aria-controls="mobile-menu"
+                aria-label="תפריט"
+                className={`${iconButton} sm:hidden`}
+              >
+                {menuOpen ? <CloseIcon /> : <MenuIcon />}
+              </button>
+            )}
+          </div>
+        </div>
+        {links !== null && menuOpen && (
+          <ul id="mobile-menu" className="flex flex-col gap-1 pb-3 sm:hidden">
+            {links.map((link) => (
+              <li key={link.to}>
+                <NavLink to={link.to} className={menuLink}>
+                  {link.label}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        )}
+      </nav>
+    </header>
+  );
+};

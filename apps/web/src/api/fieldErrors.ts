@@ -1,4 +1,4 @@
-import { ApiError } from '../../api/authClient.js';
+import { ApiError } from './http.js';
 
 /**
  * The top-level fields the API's VALIDATION_ERROR pointed at. The server's

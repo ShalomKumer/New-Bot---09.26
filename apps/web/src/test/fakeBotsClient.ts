@@ -1,0 +1,106 @@
+import { vi } from 'vitest';
+import type {
+  AdminBot,
+  BotsClient,
+  CatalogBot,
+  Connection,
+  ExchangeAccount,
+} from '../api/botsClient.js';
+
+export const sampleCatalogBot = (overrides: Partial<CatalogBot> = {}): CatalogBot => ({
+  id: 'bot-1',
+  name: 'BTC 1D · אסטרטגיה 1',
+  symbol: 'BTCUSDT',
+  timeframe: '1D',
+  supportedExchanges: ['binance'],
+  status: 'active',
+  createdAt: '2026-09-01T00:00:00.000Z',
+  ...overrides,
+});
+
+export const sampleAdminBot = (overrides: Partial<AdminBot> = {}): AdminBot => ({
+  ...sampleCatalogBot(),
+  key: 'btc-1d-strategy-1',
+  createdBy: 'admin-1',
+  stats: { totalSignals: 0 },
+  updatedAt: '2026-09-01T00:00:00.000Z',
+  ...overrides,
+});
+
+export const sampleExchangeAccount = (
+  overrides: Partial<ExchangeAccount> = {},
+): ExchangeAccount => ({
+  id: 'acct-1',
+  userId: 'user-1',
+  exchange: 'binance',
+  label: 'חשבון בוט BTC',
+  subAccountRef: 'sub-1',
+  permissions: { canTrade: true, canWithdraw: false },
+  isUsable: true,
+  createdAt: '2026-09-01T00:00:00.000Z',
+  updatedAt: '2026-09-01T00:00:00.000Z',
+  ...overrides,
+});
+
+export const sampleConnection = (overrides: Partial<Connection> = {}): Connection => ({
+  id: 'conn-1',
+  userId: 'user-1',
+  botId: 'bot-1',
+  exchangeAccountId: 'acct-1',
+  status: 'active',
+  createdAt: '2026-09-01T00:00:00.000Z',
+  updatedAt: '2026-09-01T00:00:00.000Z',
+  ...overrides,
+});
+
+export interface FakeBotsClient extends BotsClient {
+  readonly listBots: ReturnType<typeof vi.fn<BotsClient['listBots']>>;
+  readonly getBot: ReturnType<typeof vi.fn<BotsClient['getBot']>>;
+  readonly admin: {
+    readonly listBots: ReturnType<typeof vi.fn<BotsClient['admin']['listBots']>>;
+    readonly getBot: ReturnType<typeof vi.fn<BotsClient['admin']['getBot']>>;
+    readonly createBot: ReturnType<typeof vi.fn<BotsClient['admin']['createBot']>>;
+    readonly updateBot: ReturnType<typeof vi.fn<BotsClient['admin']['updateBot']>>;
+    readonly changeBotStatus: ReturnType<typeof vi.fn<BotsClient['admin']['changeBotStatus']>>;
+    readonly rotateBotSecret: ReturnType<typeof vi.fn<BotsClient['admin']['rotateBotSecret']>>;
+    readonly deleteBot: ReturnType<typeof vi.fn<BotsClient['admin']['deleteBot']>>;
+  };
+  readonly listExchangeAccounts: ReturnType<typeof vi.fn<BotsClient['listExchangeAccounts']>>;
+  readonly getExchangeAccount: ReturnType<typeof vi.fn<BotsClient['getExchangeAccount']>>;
+  readonly createExchangeAccount: ReturnType<typeof vi.fn<BotsClient['createExchangeAccount']>>;
+  readonly renameExchangeAccount: ReturnType<typeof vi.fn<BotsClient['renameExchangeAccount']>>;
+  readonly deleteExchangeAccount: ReturnType<typeof vi.fn<BotsClient['deleteExchangeAccount']>>;
+  readonly listConnections: ReturnType<typeof vi.fn<BotsClient['listConnections']>>;
+  readonly getConnection: ReturnType<typeof vi.fn<BotsClient['getConnection']>>;
+  readonly createConnection: ReturnType<typeof vi.fn<BotsClient['createConnection']>>;
+  readonly changeConnectionStatus: ReturnType<typeof vi.fn<BotsClient['changeConnectionStatus']>>;
+  readonly deleteConnection: ReturnType<typeof vi.fn<BotsClient['deleteConnection']>>;
+}
+
+/** Starts with every list empty and every mutation unprogrammed; tests re-program what they need. */
+export const createFakeBotsClient = (): FakeBotsClient => ({
+  listBots: vi.fn<BotsClient['listBots']>().mockResolvedValue([]),
+  getBot: vi.fn<BotsClient['getBot']>(),
+
+  admin: {
+    listBots: vi.fn<BotsClient['admin']['listBots']>().mockResolvedValue([]),
+    getBot: vi.fn<BotsClient['admin']['getBot']>(),
+    createBot: vi.fn<BotsClient['admin']['createBot']>(),
+    updateBot: vi.fn<BotsClient['admin']['updateBot']>(),
+    changeBotStatus: vi.fn<BotsClient['admin']['changeBotStatus']>(),
+    rotateBotSecret: vi.fn<BotsClient['admin']['rotateBotSecret']>(),
+    deleteBot: vi.fn<BotsClient['admin']['deleteBot']>().mockResolvedValue(undefined),
+  },
+
+  listExchangeAccounts: vi.fn<BotsClient['listExchangeAccounts']>().mockResolvedValue([]),
+  getExchangeAccount: vi.fn<BotsClient['getExchangeAccount']>(),
+  createExchangeAccount: vi.fn<BotsClient['createExchangeAccount']>(),
+  renameExchangeAccount: vi.fn<BotsClient['renameExchangeAccount']>(),
+  deleteExchangeAccount: vi.fn<BotsClient['deleteExchangeAccount']>().mockResolvedValue(undefined),
+
+  listConnections: vi.fn<BotsClient['listConnections']>().mockResolvedValue([]),
+  getConnection: vi.fn<BotsClient['getConnection']>(),
+  createConnection: vi.fn<BotsClient['createConnection']>(),
+  changeConnectionStatus: vi.fn<BotsClient['changeConnectionStatus']>(),
+  deleteConnection: vi.fn<BotsClient['deleteConnection']>().mockResolvedValue(undefined),
+});

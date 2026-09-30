@@ -21,8 +21,17 @@ under `.dark` (set on `<html>` by `ThemeContext`) — components never write `da
 | `up`                | `#248A3D` | `#30D158` | Gains, success.                            |
 | `down`              | `#D70015` | `#FF453A` | Losses, destructive actions, form errors.  |
 
-Tinted backgrounds (alert panels, badges) use the opacity modifier on the same token —
-`bg-down/10 border-down/30 text-down` — instead of a separate `-50`/`-950` pair per tone.
+Tinted backgrounds (alert panels, badges) use the opacity modifier on the same token for the
+fill and border — `bg-down/10 border-down/30` — instead of a separate `-50`/`-950` pair per
+tone, and keep the text `ink`: a tone's own color on its 10% tint measures 3.9–4.5:1 in the
+light theme, under WCAG AA (4.5:1) for small text. The tone is carried by the tint, the
+border, and the label itself.
+
+The primary button's label is `text-surface` on `bg-accent` — white on the light accent
+(4.7:1), black on the brighter dark accent (5.8:1). A literal `text-white` is 3.7:1 in dark.
+
+`apps/web/src/styles/contrast.test.ts` pins these pairs in both themes; a new pairing that
+drops below 4.5:1 should be added there and fail, not ship.
 
 ## Shape & type
 

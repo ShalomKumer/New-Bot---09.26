@@ -1,0 +1,141 @@
+export interface ValidationIssue {
+  readonly path: string;
+  readonly message: string;
+}
+
+/** The API answered with an error envelope `{ error: { code, message, details? } }`. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+    readonly details: readonly ValidationIssue[] = [],
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+/** The request never reached the API (offline, DNS, refused connection). */
+export class NetworkError extends Error {
+  constructor() {
+    super('Could not reach the server');
+    this.name = 'NetworkError';
+  }
+}
+
+const codeForStatus = (status: number): string => {
+  if (status === 401) return 'UNAUTHORIZED';
+  if (status === 429) return 'TOO_MANY_REQUESTS';
+  return status >= 500 ? 'INTERNAL_ERROR' : 'BAD_REQUEST';
+};
+
+const isIssue = (value: unknown): value is ValidationIssue =>
+  typeof value === 'object' &&
+  value !== null &&
+  typeof (value as { path?: unknown }).path === 'string' &&
+  typeof (value as { message?: unknown }).message === 'string';
+
+// The API is ours, but a proxy or load balancer in front of it is not: never
+// assume the body of an error response has the shape we expect.
+const toApiError = (status: number, payload: unknown): ApiError => {
+  const error = (payload as { error?: unknown } | null)?.error;
+  if (typeof error !== 'object' || error === null) {
+    return new ApiError(status, codeForStatus(status), 'Request failed');
+  }
+  const { code, message, details } = error as {
+    code?: unknown;
+    message?: unknown;
+    details?: unknown;
+  };
+  return new ApiError(
+    status,
+    typeof code === 'string' ? code : codeForStatus(status),
+    typeof message === 'string' ? message : 'Request failed',
+    Array.isArray(details) ? details.filter(isIssue) : [],
+  );
+};
+
+const parseBody = async (response: Response): Promise<unknown> => {
+  if (response.status === 204) return undefined;
+  try {
+    return await response.json();
+  } catch {
+    return undefined;
+  }
+};
+
+export interface HttpRequestOptions {
+  readonly method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  readonly body?: unknown;
+  /** Sign-in routes answer 401 on their own terms; a refresh there would be noise. */
+  readonly refreshOnUnauthorized?: boolean;
+}
+
+/**
+ * The fetch/refresh/typed-error layer shared by every API client
+ * (`authClient`, `botsClient`, ...). One instance per app: sharing it means a
+ * burst of requests across different clients still rotates the refresh token
+ * exactly once, instead of racing two independent refreshes against the same
+ * cookie.
+ */
+export interface HttpClient {
+  /** Origin of the API. Empty when it is served behind the same host (the dev proxy, too). */
+  readonly baseUrl: string;
+  request<T>(path: string, options: HttpRequestOptions): Promise<T>;
+}
+
+export interface HttpClientOptions {
+  readonly baseUrl: string;
+  readonly fetchImpl?: typeof fetch;
+}
+
+export const createHttpClient = ({
+  baseUrl,
+  fetchImpl = (...args) => fetch(...args),
+}: HttpClientOptions): HttpClient => {
+  let refreshInFlight: Promise<boolean> | undefined;
+
+  const send = async (path: string, { method, body }: HttpRequestOptions): Promise<Response> => {
+    try {
+      return await fetchImpl(`${baseUrl}${path}`, {
+        method,
+        credentials: 'include',
+        headers: {
+          Accept: 'application/json',
+          ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        },
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      });
+    } catch {
+      throw new NetworkError();
+    }
+  };
+
+  // Every caller that hits an expired access token shares one refresh, so a
+  // burst of requests rotates the refresh token exactly once.
+  const refresh = (): Promise<boolean> => {
+    refreshInFlight ??= send('/api/auth/refresh', { method: 'POST' })
+      .then((response) => response.ok)
+      .catch(() => false)
+      .finally(() => {
+        refreshInFlight = undefined;
+      });
+    return refreshInFlight;
+  };
+
+  return {
+    baseUrl,
+    request: async <T>(path: string, options: HttpRequestOptions): Promise<T> => {
+      let response = await send(path, options);
+
+      if (response.status === 401 && options.refreshOnUnauthorized !== false && (await refresh())) {
+        response = await send(path, options);
+      }
+
+      const payload = await parseBody(response);
+      if (!response.ok) throw toApiError(response.status, payload);
+      return payload as T;
+    },
+  };
+};

@@ -1,6 +1,6 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes } from 'react-router';
+import { Route, Routes, useNavigate } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { NetworkError } from '../api/authClient.js';
 import { createFakeAuthClient, sampleUser } from '../test/fakeAuthClient.js';
@@ -47,5 +47,222 @@ describe('Navbar', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'התנתקות' }));
 
     expect(await screen.findByText('home page')).toBeInTheDocument();
+  });
+
+  it('hides product links from a visitor and from an unverified user', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ emailVerified: false }));
+    renderNavbar(client);
+
+    await screen.findByText(sampleUser().displayName);
+    expect(screen.queryByRole('link', { name: 'חשבונות בורסה' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'החיבורים שלי' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'בוטים' })).not.toBeInTheDocument();
+  });
+
+  it('shows product links to a verified user', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
+    renderNavbar(client);
+
+    expect(await screen.findByRole('link', { name: 'חשבונות בורסה' })).toHaveAttribute(
+      'href',
+      '/exchange-accounts',
+    );
+    expect(screen.getByRole('link', { name: 'החיבורים שלי' })).toHaveAttribute(
+      'href',
+      '/connections',
+    );
+    expect(screen.getByRole('link', { name: 'בוטים' })).toHaveAttribute('href', '/bots');
+    expect(screen.queryByRole('link', { name: 'ניהול' })).not.toBeInTheDocument();
+  });
+
+  it('shows the admin link only to a verified admin', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ role: 'admin', emailVerified: true }));
+    renderNavbar(client);
+
+    expect(await screen.findByRole('link', { name: 'ניהול' })).toHaveAttribute(
+      'href',
+      '/admin/bots',
+    );
+  });
+  describe('mobile menu', () => {
+    const renderVerified = async (role: 'user' | 'admin' = 'user') => {
+      const client = createFakeAuthClient();
+      client.me.mockResolvedValue(sampleUser({ role, emailVerified: true }));
+      renderApp(
+        <Routes>
+          <Route path="/" element={<Navbar />} />
+          <Route
+            path="/connections"
+            element={
+              <>
+                <Navbar />
+                <p>connections page</p>
+              </>
+            }
+          />
+        </Routes>,
+        { route: '/', client },
+      );
+      return screen.findByRole('button', { name: 'תפריט' });
+    };
+
+    it('is closed until asked for, and says so', async () => {
+      const button = await renderVerified();
+
+      expect(button).toHaveAttribute('aria-expanded', 'false');
+      expect(button).toHaveAttribute('aria-controls', 'mobile-menu');
+      expect(document.getElementById('mobile-menu')).toBeNull();
+    });
+
+    it('lists every product link when opened, including the connections page', async () => {
+      const button = await renderVerified();
+      await userEvent.click(button);
+
+      expect(button).toHaveAttribute('aria-expanded', 'true');
+      const menu = document.getElementById('mobile-menu');
+      expect(menu).not.toBeNull();
+      const hrefs = within(menu as HTMLElement)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href'));
+      expect(hrefs).toEqual(['/bots', '/connections', '/exchange-accounts']);
+    });
+
+    it('adds the admin area only for an admin', async () => {
+      const button = await renderVerified('admin');
+      await userEvent.click(button);
+
+      const menu = document.getElementById('mobile-menu') as HTMLElement;
+      expect(within(menu).getByRole('link', { name: 'ניהול' })).toHaveAttribute(
+        'href',
+        '/admin/bots',
+      );
+    });
+
+    it('closes on Escape and returns focus to its button', async () => {
+      const button = await renderVerified();
+      await userEvent.click(button);
+      await userEvent.tab();
+      expect(document.getElementById('mobile-menu')).toContainElement(
+        document.activeElement as HTMLElement,
+      );
+
+      await userEvent.keyboard('{Escape}');
+
+      expect(document.getElementById('mobile-menu')).toBeNull();
+      expect(button).toHaveFocus();
+    });
+
+    it('closes after following a link', async () => {
+      const button = await renderVerified();
+      await userEvent.click(button);
+      const menu = document.getElementById('mobile-menu') as HTMLElement;
+
+      await userEvent.click(within(menu).getByRole('link', { name: 'החיבורים שלי' }));
+
+      expect(await screen.findByText('connections page')).toBeInTheDocument();
+      expect(document.getElementById('mobile-menu')).toBeNull();
+    });
+
+    it('is not offered to a visitor or an unverified user', async () => {
+      const client = createFakeAuthClient();
+      client.me.mockResolvedValue(sampleUser({ emailVerified: false }));
+      renderNavbar(client);
+
+      await screen.findByText(sampleUser().displayName);
+      expect(screen.queryByRole('button', { name: 'תפריט' })).not.toBeInTheDocument();
+    });
+
+    describe('dismissal and orientation', () => {
+      // One route serves /p/1 and /p/2, so the Navbar instance (and its state) survives between them.
+      const Stage = () => {
+        const navigate = useNavigate();
+        return (
+          <>
+            <Navbar />
+            <button type="button" onClick={() => navigate('/p/2')}>
+              go
+            </button>
+            <button type="button" onClick={() => navigate(-1)}>
+              back
+            </button>
+            <input aria-label="field" />
+            <p>outside</p>
+          </>
+        );
+      };
+
+      const renderStage = async () => {
+        const client = createFakeAuthClient();
+        client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
+        renderApp(
+          <Routes>
+            <Route path="/p/:id" element={<Stage />} />
+          </Routes>,
+          { route: '/p/1', client },
+        );
+        const button = await screen.findByRole('button', { name: 'תפריט' });
+        await userEvent.click(button);
+        expect(document.getElementById('mobile-menu')).not.toBeNull();
+        return button;
+      };
+
+      it('stays closed when going Back to the page it was opened on', async () => {
+        await renderStage();
+
+        // Keyboard activation: a click outside the bar would close the menu by itself and
+        // make this test pass without exercising the navigation path.
+        screen.getByRole('button', { name: 'go' }).focus();
+        await userEvent.keyboard('{Enter}');
+        expect(document.getElementById('mobile-menu')).toBeNull();
+
+        screen.getByRole('button', { name: 'back' }).focus();
+        await userEvent.keyboard('{Enter}');
+        expect(document.getElementById('mobile-menu')).toBeNull();
+      });
+
+      it('closes on a tap outside the bar, but not on the menu button itself', async () => {
+        const button = await renderStage();
+
+        await userEvent.click(screen.getByText('outside'));
+
+        expect(document.getElementById('mobile-menu')).toBeNull();
+        expect(button).toHaveAttribute('aria-expanded', 'false');
+      });
+
+      it('closes on Escape without pulling focus out of a field the user moved to', async () => {
+        await renderStage();
+        const field = screen.getByLabelText('field');
+        field.focus();
+
+        await userEvent.keyboard('{Escape}');
+
+        expect(document.getElementById('mobile-menu')).toBeNull();
+        expect(field).toHaveFocus();
+      });
+
+      it('marks the current page in the menu', async () => {
+        const client = createFakeAuthClient();
+        client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
+        renderApp(
+          <Routes>
+            <Route path="/connections" element={<Navbar />} />
+          </Routes>,
+          { route: '/connections', client },
+        );
+        await userEvent.click(await screen.findByRole('button', { name: 'תפריט' }));
+
+        const menu = document.getElementById('mobile-menu') as HTMLElement;
+        expect(within(menu).getByRole('link', { name: 'החיבורים שלי' })).toHaveAttribute(
+          'aria-current',
+          'page',
+        );
+        expect(within(menu).getByRole('link', { name: 'בוטים' })).not.toHaveAttribute(
+          'aria-current',
+        );
+      });
+    });
   });
 });

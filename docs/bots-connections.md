@@ -29,6 +29,14 @@ the wiring, safely.
 "Owner" routes are always scoped to `req.user` and 404 - never 403 - for
 another user's resource, so a guessed id never confirms it exists.
 
+Every route in this feature - all four groups above - additionally requires a
+**verified email** (`requireVerifiedEmail` in `modules/auth/auth.middleware.ts`,
+wired in `app.ts` as `requireVerifiedAuth = requireAuth + requireVerifiedEmail`).
+The site has no unverified-but-functional tier: a signed-in user who has not
+clicked their verification link gets `403 EMAIL_NOT_VERIFIED` from every route
+here, admin or not. `/api/auth/*` is the only exception (it must stay reachable
+so an unverified user can resend the link, check `/me`, or log out).
+
 ## Rules
 
 | Rule                                                                                           | Why                                                                                                                                                                      |
@@ -46,22 +54,23 @@ another user's resource, so a guessed id never confirms it exists.
 
 ## Error codes (new in this feature)
 
-| Code                                 | Status | Where                                                            |
-| ------------------------------------ | ------ | ---------------------------------------------------------------- |
-| `BOT_KEY_TAKEN`                      | 409    | Admin bot create, duplicate `key`.                               |
-| `BOT_RETIRED`                        | 409    | Admin bot update, bot is retired.                                |
-| `BOT_NOT_DRAFT`                      | 409    | Admin bot delete, bot was ever activated.                        |
-| `INVALID_STATUS_TRANSITION`          | 409    | Bot or connection status move the lifecycle forbids.             |
-| `SERVICE_UNAVAILABLE`                | 503    | No `ExchangeAdapter` registered for that exchange yet.           |
-| `EXCHANGE_KEY_REJECTED`              | 422    | The exchange rejected the key, or it cannot trade.               |
-| `WITHDRAWAL_PERMISSION_DETECTED`     | 422    | The key can withdraw funds.                                      |
-| `EXCHANGE_ACCOUNT_TAKEN`             | 409    | Same user already has this `exchange` + `subAccountRef`.         |
-| `EXCHANGE_ACCOUNT_CONNECTED`         | 409    | Deleting an account that is still linked.                        |
-| `BOT_NOT_ACTIVE`                     | 409    | Connecting to a bot that is not `active`.                        |
-| `EXCHANGE_ACCOUNT_NOT_USABLE`        | 422    | The exchange flagged the key as no longer usable.                |
-| `EXCHANGE_NOT_SUPPORTED_BY_BOT`      | 422    | The account's exchange is not in the bot's `supportedExchanges`. |
-| `ALREADY_CONNECTED_TO_BOT`           | 409    | This user already has a connection to this bot.                  |
-| `EXCHANGE_ACCOUNT_ALREADY_CONNECTED` | 409    | This account already trades a different bot.                     |
+| Code                                 | Status | Where                                                             |
+| ------------------------------------ | ------ | ----------------------------------------------------------------- |
+| `EMAIL_NOT_VERIFIED`                 | 403    | Every route in this feature, for a signed-in but unverified user. |
+| `BOT_KEY_TAKEN`                      | 409    | Admin bot create, duplicate `key`.                                |
+| `BOT_RETIRED`                        | 409    | Admin bot update, bot is retired.                                 |
+| `BOT_NOT_DRAFT`                      | 409    | Admin bot delete, bot was ever activated.                         |
+| `INVALID_STATUS_TRANSITION`          | 409    | Bot or connection status move the lifecycle forbids.              |
+| `SERVICE_UNAVAILABLE`                | 503    | No `ExchangeAdapter` registered for that exchange yet.            |
+| `EXCHANGE_KEY_REJECTED`              | 422    | The exchange rejected the key, or it cannot trade.                |
+| `WITHDRAWAL_PERMISSION_DETECTED`     | 422    | The key can withdraw funds.                                       |
+| `EXCHANGE_ACCOUNT_TAKEN`             | 409    | Same user already has this `exchange` + `subAccountRef`.          |
+| `EXCHANGE_ACCOUNT_CONNECTED`         | 409    | Deleting an account that is still linked.                         |
+| `BOT_NOT_ACTIVE`                     | 409    | Connecting to a bot that is not `active`.                         |
+| `EXCHANGE_ACCOUNT_NOT_USABLE`        | 422    | The exchange flagged the key as no longer usable.                 |
+| `EXCHANGE_NOT_SUPPORTED_BY_BOT`      | 422    | The account's exchange is not in the bot's `supportedExchanges`.  |
+| `ALREADY_CONNECTED_TO_BOT`           | 409    | This user already has a connection to this bot.                   |
+| `EXCHANGE_ACCOUNT_ALREADY_CONNECTED` | 409    | This account already trades a different bot.                      |
 
 ## Becoming an admin
 
@@ -75,6 +84,11 @@ pnpm admin:grant -- <email>
 `requireAuth` reloads the user from the database on every request, so an
 already-open session picks up the new role on its very next request - no
 re-login needed.
+
+The role alone is not enough: the admin routes sit behind the same
+`requireVerifiedAuth` as everything else, so a new admin must also have
+verified their email, or every admin call answers `403 EMAIL_NOT_VERIFIED`
+(the web app sends them to `/verify-email`).
 
 ## The exchange adapter port
 

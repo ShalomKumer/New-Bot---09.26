@@ -1,5 +1,4 @@
-import { Link } from 'react-router';
-import { Alert } from '../components/Alert.js';
+import { Link, Navigate } from 'react-router';
 import { buttonClassName } from '../components/Button.js';
 import { Layout } from '../components/Layout.js';
 import { useAuth } from '../contexts/AuthContext.js';
@@ -33,18 +32,21 @@ export const HomePage = () => {
     );
   }
 
+  // The site has no unverified-but-functional tier: send them to finish
+  // verifying instead of showing a link on a page they cannot really use yet.
+  if (!user.emailVerified) return <Navigate to="/verify-email" replace />;
+
   return (
     <Layout title={`שלום, ${user.displayName}`}>
-      {user.emailVerified ? (
-        <p className="text-ink-muted">החשבון מוכן. בקרוב: חיבור חשבון בורסה והפעלת בוטים.</p>
-      ) : (
-        <Alert tone="info">
-          האימייל שלך עדיין לא אומת.{' '}
-          <Link to="/verify-email" className="font-medium underline underline-offset-4">
-            לאימות
-          </Link>
-        </Alert>
-      )}
+      <p className="text-ink-muted">החשבון מוכן. חברו חשבון בורסה כדי להתחיל.</p>
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <Link to="/bots" className={buttonClassName('primary', 'flex-1')}>
+          לקטלוג הבוטים
+        </Link>
+        <Link to="/exchange-accounts" className={buttonClassName('secondary', 'flex-1')}>
+          חשבונות בורסה
+        </Link>
+      </div>
     </Layout>
   );
 };

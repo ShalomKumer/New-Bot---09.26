@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { invalidFieldsOf } from '../../api/fieldErrors.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/Alert.js';
 import { Button } from '../../components/Button.js';
@@ -9,7 +10,6 @@ import { returnPathOf } from '../../components/guards.js';
 import { Input } from '../../components/Input.js';
 import { Layout } from '../../components/Layout.js';
 import { useAuth } from '../../contexts/AuthContext.js';
-import { invalidFieldsOf } from './fieldErrors.js';
 import { describeGoogleError } from './googleErrors.js';
 import { validateEmail, validateExistingPassword } from './validation.js';
 

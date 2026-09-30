@@ -3,24 +3,34 @@ import type { RenderResult } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router';
 import type { AuthClient } from '../api/authClient.js';
+import type { BotsClient } from '../api/botsClient.js';
 import { AuthProvider } from '../contexts/AuthContext.js';
+import { BotsClientProvider } from '../contexts/BotsClientContext.js';
 import { ThemeProvider } from '../contexts/ThemeContext.js';
 import { createFakeAuthClient } from './fakeAuthClient.js';
+import { createFakeBotsClient } from './fakeBotsClient.js';
 
 export interface RenderAppOptions {
   readonly route?: string;
   readonly client?: AuthClient;
+  readonly botsClient?: BotsClient;
 }
 
 /** Renders with every provider a component may expect, at the given route. */
 export const renderApp = (
   ui: ReactElement,
-  { route = '/', client = createFakeAuthClient() }: RenderAppOptions = {},
+  {
+    route = '/',
+    client = createFakeAuthClient(),
+    botsClient = createFakeBotsClient(),
+  }: RenderAppOptions = {},
 ): RenderResult =>
   render(
     <MemoryRouter initialEntries={[route]}>
       <ThemeProvider>
-        <AuthProvider client={client}>{ui}</AuthProvider>
+        <AuthProvider client={client}>
+          <BotsClientProvider client={botsClient}>{ui}</BotsClientProvider>
+        </AuthProvider>
       </ThemeProvider>
     </MemoryRouter>,
   );

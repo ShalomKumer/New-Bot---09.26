@@ -42,7 +42,7 @@ minimalist UI, Hebrew RTL, light default + dark.
 - Tests next to code, covering edge cases (empty, tampered, wrong case, boundaries, replay).
   Use `apps/api/src/test/helpers.ts` (`createTestEnv`, `useMemoryMongo`).
 - Web: `apps/web/src/pages/<feature>/` (page, validation, tests), shared UI in `components/`,
-  state in `contexts/`, all `fetch` calls in `api/authClient.ts` (typed errors, Hebrew messages in
+  state in `contexts/`, all `fetch` calls in `api/http.ts` (typed errors, Hebrew messages in
   `api/messages.ts`; server text is never shown). Test through the DOM with
   `src/test/render.tsx` + `fakeAuthClient.ts`. See `docs/web.md`.
 
