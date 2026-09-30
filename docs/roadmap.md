@@ -18,6 +18,15 @@ Nothing standing right now - see "After that" for what's next.
   walked in a real browser against testnet once this adapter lands
   (2026-09-20, "אסור לשכוח להעביר את זה לבדיקות אמיתיות" - see project
   memory). Do this before calling the Binance feature done.
+- **Resume guard on connections (API, money logic)** - `changeStatus` in
+  `apps/api/src/modules/connections/connection.service.ts` moves `paused → active`
+  without re-checking `exchangeAccount.isUsable`; only `POST /api/connections`
+  checks it. A paused connection whose key the exchange later flagged unusable
+  can therefore be resumed by calling the API directly. The web UI blocks the
+  resume button for such an account, but that is a convenience - the API must
+  refuse it (`EXCHANGE_ACCOUNT_NOT_USABLE`). Small `fix/` branch with a test;
+  must land before the signal worker, which is what would trade on it. Found by
+  `/code-review` on bots-connections-ui, deliberately not fixed inside that PR.
 - Signal worker - durable queue, per-signal fan-out, order execution.
 - Password reset.
 - 2FA (TOTP), mandatory for admin accounts.

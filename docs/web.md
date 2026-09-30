@@ -21,20 +21,20 @@ or set `VITE_API_URL` (the API origin) at build time and let CORS do its job.
 
 ## Routes
 
-| Path                 | Who           | Page                                                                          |
-| -------------------- | ------------- | ----------------------------------------------------------------------------- |
-| `/`                  | everyone      | Landing for visitors; greeting + status when in.                              |
-| `/register`          | visitors only | Name, email, password, confirmation, Google.                                  |
-| `/login`             | visitors only | Email, password, Google. Reads `?error=` from the Google callback.            |
-| `/verify-email`      | signed in     | Redeems `?token=` once, resend with 60 s cooldown.                            |
-| `/bots`              | verified      | Catalog: active/paused bots, name + symbol/timeframe.                         |
-| `/bots/:id`          | verified      | Bot detail + connect flow (pick an eligible exchange account).                |
-| `/exchange-accounts` | verified      | List, add, rename-free (label only via `PATCH`, delete), delete own accounts. |
-| `/connections`       | verified      | List own connections; pause/resume; disconnect.                               |
-| `/admin/bots`        | admin         | Every bot, any status.                                                        |
-| `/admin/bots/new`    | admin         | Create a bot; shows the webhook secret once.                                  |
-| `/admin/bots/:id`    | admin         | Edit, change status, rotate secret, delete (draft only).                      |
-| anything else        | everyone      | Not found.                                                                    |
+| Path                 | Who           | Page                                                                        |
+| -------------------- | ------------- | --------------------------------------------------------------------------- |
+| `/`                  | everyone      | Landing for visitors; greeting + status when in.                            |
+| `/register`          | visitors only | Name, email, password, confirmation, Google.                                |
+| `/login`             | visitors only | Email, password, Google. Reads `?error=` from the Google callback.          |
+| `/verify-email`      | signed in     | Redeems `?token=` once, resend with 60 s cooldown.                          |
+| `/bots`              | verified      | Catalog: active/paused bots, name + symbol/timeframe.                       |
+| `/bots/:id`          | verified      | Bot detail + connect flow (pick an eligible exchange account).              |
+| `/exchange-accounts` | verified      | List, add, rename (label only, never the credentials), delete own accounts. |
+| `/connections`       | verified      | List own connections; pause/resume; disconnect.                             |
+| `/admin/bots`        | admin         | Every bot, any status.                                                      |
+| `/admin/bots/new`    | admin         | Create a bot; shows the webhook secret once.                                |
+| `/admin/bots/:id`    | admin         | Edit, change status, rotate secret, delete (draft only).                    |
+| anything else        | everyone      | Not found.                                                                  |
 
 Guards (`components/guards.tsx`): `RequireGuest` sends a signed-in user home
 (or to `/verify-email` when unverified); `RequireAuth` sends a visitor to
@@ -43,9 +43,12 @@ emailed verification link still works after signing in. `RequireVerified`
 (everything above marked "verified") is `RequireAuth` plus an email-verified
 check - the site has no unverified-but-functional tier, so a signed-in but
 unverified user is sent to `/verify-email` instead of the page. `RequireAdmin`
-adds a role check on top and shows `NotFoundPage` directly to a non-admin -
-never a hint that an admin area exists, mirroring the API's own 404-not-403
-posture. Return paths must be in-app (`/...`, never `//host` or a full URL).
+adds a role check on top and checks the role first: a non-admin, verified or
+not, gets `NotFoundPage` (the same as an unknown URL, so the UI never hints
+that an admin area exists), and only an admin with an unverified email is sent
+to `/verify-email`. That hiding is presentation - the API answers `403` to a
+non-admin on `/api/admin/*` and is the real boundary. Return paths must be
+in-app (`/...`, never `//host` or a full URL).
 
 ## Talking to the API
 
@@ -74,7 +77,10 @@ does the same for auth state and checks the session once at boot
 `hooks/useRedirectOnEmailNotVerified.ts` is the second half of the
 `RequireVerified` guard: a page's own data call can still come back
 `EMAIL_NOT_VERIFIED` (stale client state, a second tab), and this sends the
-user to `/verify-email` instead of showing a raw error.
+user to `/verify-email` instead of showing a raw error. Every page that calls
+the API - admin pages and per-row actions included - runs it first in each
+`catch` (`if (redirectOnUnverified(error)) return;`), for loads and mutations
+alike.
 
 ## Forms
 

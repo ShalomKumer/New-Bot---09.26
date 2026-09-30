@@ -85,6 +85,11 @@ pnpm admin:grant -- <email>
 already-open session picks up the new role on its very next request - no
 re-login needed.
 
+The role alone is not enough: the admin routes sit behind the same
+`requireVerifiedAuth` as everything else, so a new admin must also have
+verified their email, or every admin call answers `403 EMAIL_NOT_VERIFIED`
+(the web app sends them to `/verify-email`).
+
 ## The exchange adapter port
 
 `apps/api/src/exchanges/adapter.ts` defines `ExchangeAdapter` (currently just
