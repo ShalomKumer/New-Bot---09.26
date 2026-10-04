@@ -27,9 +27,9 @@ const fakeBinanceAdapter: ExchangeAdapter = {
   verifyApiKey: async ({ apiKey }) => {
     if (apiKey === 'throws-key') throw new Error('exchange says: nope (raw internal detail)');
     if (apiKey === 'unreachable-key') throw new ExchangeAdapterError('unreachable');
-    if (apiKey === 'withdraw-key') return { canTrade: true, canWithdraw: true };
-    if (apiKey === 'no-trade-key') return { canTrade: false, canWithdraw: false };
-    return { canTrade: true, canWithdraw: false };
+    if (apiKey === 'withdraw-key') return { accountId: '1', canTrade: true, canWithdraw: true };
+    if (apiKey === 'no-trade-key') return { accountId: '1', canTrade: false, canWithdraw: false };
+    return { accountId: '1', canTrade: true, canWithdraw: false };
   },
 };
 

@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { createApp } from './app.js';
+import { configuredExchangeAdapters } from './exchanges/configured-adapters.js';
 import { parseEnv } from './platform/env.js';
 import { createLogger } from './platform/logger.js';
 import {
@@ -19,7 +20,16 @@ const start = async (): Promise<void> => {
   // cannot persist is worse than one that is briefly unavailable.
   await connectToDatabase({ env, logger });
 
-  const app = createApp({ env, logger, isDatabaseConnected });
+  const exchangeAdapters = configuredExchangeAdapters(env);
+  logger.info(
+    {
+      exchanges: exchangeAdapters.map((adapter) => adapter.id),
+      binanceNetwork: env.BINANCE_NETWORK,
+    },
+    'Exchange adapters enabled',
+  );
+
+  const app = createApp({ env, logger, isDatabaseConnected, exchangeAdapters });
 
   const server = app.listen(env.PORT, () => {
     logger.info({ port: env.PORT, nodeEnv: env.NODE_ENV }, 'API listening');

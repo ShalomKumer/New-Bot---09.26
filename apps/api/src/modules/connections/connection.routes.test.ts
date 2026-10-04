@@ -16,7 +16,7 @@ const env = createTestEnv();
 
 const fakeBinanceAdapter: ExchangeAdapter = {
   id: 'binance',
-  verifyApiKey: async () => ({ canTrade: true, canWithdraw: false }),
+  verifyApiKey: async () => ({ accountId: '1', canTrade: true, canWithdraw: false }),
 };
 
 const app = createApp({

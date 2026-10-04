@@ -8,6 +8,11 @@ export interface ExchangeCredentials {
 
 /** What we learn by asking the exchange about a key, before we ever trust it. */
 export interface ExchangeKeyInfo {
+  /**
+   * The exchange's own stable id for the account the key belongs to (Binance: `uid`). This, not
+   * anything the user typed, is what says two connections are the same sub-account.
+   */
+  readonly accountId: string;
   readonly canTrade: boolean;
   readonly canWithdraw: boolean;
 }

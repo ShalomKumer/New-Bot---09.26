@@ -3,7 +3,7 @@ import { createExchangeAdapterRegistry, type ExchangeAdapter } from './adapter.j
 
 const fakeAdapter = (id: ExchangeAdapter['id']): ExchangeAdapter => ({
   id,
-  verifyApiKey: async () => ({ canTrade: true, canWithdraw: false }),
+  verifyApiKey: async () => ({ accountId: '1', canTrade: true, canWithdraw: false }),
 });
 
 describe('createExchangeAdapterRegistry', () => {
