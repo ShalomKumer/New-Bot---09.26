@@ -71,11 +71,16 @@ minimalist UI, Hebrew RTL, light default + dark.
    then plans. **Tell the user to switch to Opus for this planning step**, wait for confirmation.
 2. User approves the plan ("מאשר") → **tell the user to switch to Sonnet for the execution**,
    wait for confirmation → build in small chunks with tests, one commit per chunk.
-   While building, `pnpm verify` runs after every chunk, and an independent **QA agent** (Agent
-   tool, Sonnet) checks the diff against `dev` after the money/security chunk and again before
-   step 3: it runs the tests, reads the changes, and hunts for breakage in the code that calls
-   what changed and for missing edge cases. Fix everything it reports and re-run it; the chunk
-   is not done until it comes back clean.
+   While building, `pnpm verify` runs after every chunk. An independent **QA agent** (Agent
+   tool, Sonnet, read-only) is spent only where it earns its tokens - the user wants it rare:
+   - **When:** a change to money or exchange logic, auth/security, or the unique indexes the
+     money-safety rules rest on; or a change that touches many modules at once. Not for UI-only
+     work, docs, tests, or a small fix: `pnpm verify` and the two reviews in step 3 cover those.
+   - **How often:** once per feature, on the finished diff against `dev`, before step 3. Never
+     after every chunk, and not a second time just because the first run found minor things.
+   - **Re-check:** only if it reported a BLOCKER or MAJOR, by `SendMessage` to the same agent
+     (it keeps its context) about the fixing commit alone - never a cold restart.
+   - If unsure whether a feature qualifies, ask the user in the plan instead of spawning it.
 3. `/code-review` and `/security-review` on the branch's diff against `dev` — **mandatory
    before anything is pushed to git**, for every feature, not only auth/money/UI. Fix what they
    find (or tell the user why a finding does not apply). Never push, and never open a PR, on a
