@@ -55,7 +55,7 @@ minimalist UI, Hebrew RTL, light default + dark.
   the real exchange cannot be named, and production refuses to boot with it).
 - One exchange sub-account per bot; one order per signal per connection — enforced by unique
   indexes (run `db:indexes` on deploy). A key is verified through an `ExchangeAdapter` (empty
-  registry until an exchange feature registers one — 503 until then) and refused if it can
+  registry unless `BINANCE_NETWORK` switches one on — 503 until then) and refused if it can
   withdraw, before anything is ever stored (see `docs/bots-connections.md`).
 - Auth: httpOnly SameSite=Lax cookies, rotating refresh tokens with reuse detection,
   `requireAuth` reloads the user from the DB (never trust the token's role).

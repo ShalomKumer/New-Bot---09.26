@@ -8,8 +8,10 @@ export const createExchangeAccountSchema = z
     exchange: exchangeIdSchema,
     label: labelSchema,
     subAccountRef: z.string().trim().min(1).max(200),
-    apiKey: z.string().min(10).max(256),
-    apiSecret: z.string().min(10).max(256),
+    // Trimmed: a key pasted with a trailing space or newline is the same key, and the value that
+    // is verified with the exchange is the value that is stored.
+    apiKey: z.string().trim().min(10).max(256),
+    apiSecret: z.string().trim().min(10).max(256),
   })
   .strict();
 export type CreateExchangeAccountInput = z.infer<typeof createExchangeAccountSchema>;

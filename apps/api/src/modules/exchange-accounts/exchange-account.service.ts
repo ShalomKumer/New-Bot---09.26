@@ -22,6 +22,9 @@ import type {
 
 const NOT_FOUND_MESSAGE = 'Exchange account not found';
 
+/** Matches the model's limit for `exchangeUid`. */
+const MAX_EXCHANGE_UID_LENGTH = 64;
+
 const secretContext = (accountId: string, field: string): string =>
   `exchange-account:${accountId}:${field}`;
 
@@ -120,9 +123,13 @@ export const createExchangeAccountService = ({
       }
       // The id the whole "one sub-account, one bot" rule rests on. An adapter that cannot say
       // whose key this is has not verified anything.
-      const exchangeUid = keyInfo.accountId.trim();
-      if (exchangeUid === '') {
-        logger.error({ exchange: input.exchange }, 'Exchange adapter returned no account id');
+      const reportedId: unknown = keyInfo.accountId;
+      const exchangeUid = typeof reportedId === 'string' ? reportedId.trim() : '';
+      if (exchangeUid === '' || exchangeUid.length > MAX_EXCHANGE_UID_LENGTH) {
+        logger.error(
+          { exchange: input.exchange },
+          'Exchange adapter returned no usable account id',
+        );
         throw new ExchangeKeyRejectedError();
       }
 

@@ -29,9 +29,8 @@ const exchangeAccountSchema = new Schema(
     label: { type: String, required: true, trim: true, maxlength: 80 },
 
     /**
-     * The sub-account identifier as the exchange names it. Exchanges differ
-     * here (email on one, uid on another), so it is stored as free text and
-     * interpreted by that exchange's adapter.
+     * What the user calls the sub-account on the exchange (its name or email, as they typed it).
+     * A label only: nothing is decided from it - `exchangeUid` is the identity.
      */
     subAccountRef: { type: String, required: true, trim: true, maxlength: 200 },
 
@@ -77,12 +76,10 @@ const exchangeAccountSchema = new Schema(
   },
 );
 
-// A user cannot register the same sub-account twice on the same exchange.
-exchangeAccountSchema.index({ userId: 1, exchange: 1, subAccountRef: 1 }, { unique: true });
-
-// And no two users - or two bots - can share one sub-account on the exchange: it is identified by
-// the exchange's own id for it, so retyping the reference does not get around this. A sub-account
-// that two bots (or two people) trade on at once would have them fight over one balance.
+// No two connections - by one user or two - can share a sub-account on the exchange: it is
+// identified by the exchange's own id for it, so retyping the reference does not get around this.
+// A sub-account that two bots (or two people) trade on at once would have them fight over one
+// balance. (`subAccountRef` is only a label, so it has no index of its own.)
 exchangeAccountSchema.index({ exchange: 1, exchangeUid: 1 }, { unique: true });
 
 exchangeAccountSchema.pre('validate', function preValidate() {

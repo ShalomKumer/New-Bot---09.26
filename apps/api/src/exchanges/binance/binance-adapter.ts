@@ -16,7 +16,8 @@ import { signQuery } from './sign.js';
  */
 export const BINANCE_TESTNET_BASE_URL = 'https://testnet.binance.vision';
 
-const REQUEST_TIMEOUT_MS = 10_000;
+/** One whole check - including a clock retry - gives up after this, however the calls add up. */
+const VERIFICATION_DEADLINE_MS = 15_000;
 /** How far our clock may be from Binance's before it refuses a signed request. */
 const RECV_WINDOW_MS = 5_000;
 
@@ -63,24 +64,33 @@ export const createBinanceAdapter = ({
   fetchImpl = fetch,
   now = Date.now,
 }: BinanceAdapterDependencies = {}): ExchangeAdapter => {
-  const call = async (url: string, headers: Record<string, string>): Promise<Response> => {
+  const call = async (
+    url: string,
+    headers: Record<string, string>,
+    signal: AbortSignal,
+  ): Promise<Response> => {
     try {
       return await fetchImpl(url, {
         method: 'GET',
         headers,
         // A signed request must go to the one host we chose; a redirect would carry it elsewhere.
         redirect: 'error',
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        signal,
       });
     } catch {
       throw new ExchangeAdapterError('unreachable');
     }
   };
 
+  /** The body as JSON, or `undefined` if it is not. A body that stalls past the deadline is not
+   * "unreadable", it is an exchange that did not answer. */
   const readJson = async (response: Response): Promise<unknown> => {
     try {
       return await response.json();
-    } catch {
+    } catch (error) {
+      if (error instanceof DOMException && ['TimeoutError', 'AbortError'].includes(error.name)) {
+        throw new ExchangeAdapterError('unreachable');
+      }
       return undefined;
     }
   };
@@ -94,11 +104,13 @@ export const createBinanceAdapter = ({
     if (code !== undefined && CREDENTIAL_ERROR_CODES.has(code)) return 'invalid_credentials';
 
     if (response.status === 401) return 'invalid_credentials';
-    // Rate limited (429), banned for it (418), blocked by the edge (403), or Binance is down.
+    // Rate limited (429), banned for it (418), blocked by the edge (403), refused for the region
+    // we are hosted in (451), or Binance is down. None of that says anything about the key.
     if (
       response.status === 429 ||
       response.status === 418 ||
       response.status === 403 ||
+      response.status === 451 ||
       response.status >= 500
     ) {
       return 'unreachable';
@@ -106,21 +118,30 @@ export const createBinanceAdapter = ({
     return 'unknown';
   };
 
-  const requestAccount = (credentials: ExchangeCredentials, timestamp: number) => {
+  const requestAccount = (
+    credentials: ExchangeCredentials,
+    timestamp: number,
+    signal: AbortSignal,
+  ) => {
     const query = new URLSearchParams({
       omitZeroBalances: 'true',
       recvWindow: String(RECV_WINDOW_MS),
       timestamp: String(timestamp),
     }).toString();
     const signature = signQuery(query, credentials.apiSecret);
-    return call(`${BINANCE_TESTNET_BASE_URL}/api/v3/account?${query}&signature=${signature}`, {
-      'X-MBX-APIKEY': credentials.apiKey,
-    });
+    return call(
+      `${BINANCE_TESTNET_BASE_URL}/api/v3/account?${query}&signature=${signature}`,
+      { 'X-MBX-APIKEY': credentials.apiKey },
+      signal,
+    );
   };
 
-  const serverTime = async (): Promise<number> => {
-    const response = await call(`${BINANCE_TESTNET_BASE_URL}/api/v3/time`, {});
-    if (!response.ok) throw new ExchangeAdapterError('unreachable');
+  const serverTime = async (signal: AbortSignal): Promise<number> => {
+    const response = await call(`${BINANCE_TESTNET_BASE_URL}/api/v3/time`, {}, signal);
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
+      throw new ExchangeAdapterError('unreachable');
+    }
     const parsed = serverTimeSchema.safeParse(await readJson(response));
     if (!parsed.success) throw new ExchangeAdapterError('unknown');
     return parsed.data.serverTime;
@@ -134,12 +155,14 @@ export const createBinanceAdapter = ({
         throw new ExchangeAdapterError('invalid_credentials');
       }
 
-      let response = await requestAccount(credentials, now());
+      const signal = AbortSignal.timeout(VERIFICATION_DEADLINE_MS);
+
+      let response = await requestAccount(credentials, now(), signal);
       let failure = await failureOf(response);
 
       if (failure === 'clock') {
         // Our clock is off. Say it again in Binance's own time, once.
-        response = await requestAccount(credentials, await serverTime());
+        response = await requestAccount(credentials, await serverTime(signal), signal);
         failure = await failureOf(response);
         // Still off: that is not the key's fault and not the user's, so it is worth retrying.
         if (failure === 'clock') throw new ExchangeAdapterError('unreachable');

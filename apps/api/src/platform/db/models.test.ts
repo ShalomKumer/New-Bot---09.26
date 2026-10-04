@@ -117,11 +117,22 @@ describe('ExchangeAccount', () => {
     expect(found?.apiSecretEncrypted).toBeUndefined();
   });
 
+  it('does not treat the typed reference as an identity: two accounts may share a label', async () => {
+    const user = await makeUser();
+    await makeAccount(user._id, { subAccountRef: 'sub-a', exchangeUid: 'uid-1' });
+
+    await expect(
+      makeAccount(user._id, { subAccountRef: 'sub-a', exchangeUid: 'uid-2' }),
+    ).resolves.toBeDefined();
+  });
+
   it('rejects registering the same sub-account twice', async () => {
     const user = await makeUser();
-    await makeAccount(user._id, { subAccountRef: 'sub-a' });
+    await makeAccount(user._id, { subAccountRef: 'sub-a', exchangeUid: 'uid-1' });
 
-    await expect(makeAccount(user._id, { subAccountRef: 'sub-a' })).rejects.toThrow();
+    await expect(
+      makeAccount(user._id, { subAccountRef: 'sub-a', exchangeUid: 'uid-1' }),
+    ).rejects.toThrow(/E11000/);
   });
 
   it('refuses the same exchange account twice, however it is named and whoever adds it', async () => {

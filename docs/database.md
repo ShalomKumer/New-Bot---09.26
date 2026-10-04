@@ -72,6 +72,10 @@ constraints that the platform's money-safety guarantees depend on:
 | one guide per exchange              | two admins' first saves both creating a guide       |
 | one connection per exchange account | two people (or bots) trading one sub-account        |
 
+If `db:indexes` ever fails on `exchangeaccounts` with a duplicate `exchangeUid: null`, the
+collection holds accounts saved before that field existed (none can exist in a normal deployment:
+every create answered `503` until the Binance adapter shipped). Delete or backfill them first.
+
 Without these indexes the application still runs — it is simply no longer safe.
 In production `autoIndex` is disabled, so this command is part of deployment.
 

@@ -10,7 +10,9 @@ export interface ExchangeCredentials {
 export interface ExchangeKeyInfo {
   /**
    * The exchange's own stable id for the account the key belongs to (Binance: `uid`). This, not
-   * anything the user typed, is what says two connections are the same sub-account.
+   * anything the user typed, is what says two connections are the same sub-account. It must be
+   * canonical - the same account always yields the same string (no leading zeros, no case
+   * variants) - because a unique index compares it as text. At most 64 characters.
    */
   readonly accountId: string;
   readonly canTrade: boolean;
@@ -59,9 +61,8 @@ export interface ExchangeAdapterRegistry {
 }
 
 /**
- * Registers zero or more adapters. Empty at first boot - every `resolve()`
- * returns `undefined` until an exchange feature (e.g. Binance) adds its own
- * adapter to the list passed in from `apps/api/src/app.ts`.
+ * Registers zero or more adapters - the ones a deployment has switched on (see
+ * `configured-adapters.ts`). Every `resolve()` returns `undefined` for an exchange that has none.
  */
 export const createExchangeAdapterRegistry = (
   adapters: readonly ExchangeAdapter[],

@@ -160,6 +160,8 @@ describe('createBinanceAdapter', () => {
       ['a key with a space', `${API_KEY.slice(0, 20)} ${API_KEY.slice(21)}`],
       ['a key with a newline (header injection)', `${API_KEY.slice(0, 20)}\nX-Evil: 1`],
       ['a key with a carriage return', `${API_KEY.slice(0, 20)}\r${API_KEY.slice(21)}`],
+      ['a key with a trailing newline', `${API_KEY}\n`],
+      ['a key one character too short', 'a'.repeat(15)],
       ['a key with a non-ASCII letter', `${API_KEY.slice(0, 20)}é${API_KEY.slice(21)}`],
       ['a key with punctuation', `${API_KEY.slice(0, 20)}-${API_KEY.slice(21)}`],
       ['an oversized key', 'a'.repeat(129)],
@@ -173,6 +175,15 @@ describe('createBinanceAdapter', () => {
         'invalid_credentials',
       );
       expect(impl).not.toHaveBeenCalled();
+    });
+
+    it.each([16, 64, 128])('accepts a key of %i characters', async (length) => {
+      const { adapter, impl } = fakeBinance(jsonResponse(account()));
+
+      await expect(
+        adapter.verifyApiKey({ apiKey: 'a'.repeat(length), apiSecret: API_SECRET }),
+      ).resolves.toMatchObject({ accountId: '354937868' });
+      expect(impl).toHaveBeenCalledTimes(1);
     });
 
     it('refuses an empty secret without calling Binance', async () => {
@@ -212,6 +223,7 @@ describe('createBinanceAdapter', () => {
       ['429 too many requests', 429],
       ['418 banned for it', 418],
       ['403 blocked at the edge', 403],
+      ['451 refused for the region we are hosted in', 451],
       ['500', 500],
       ['502', 502],
       ['503', 503],
@@ -232,6 +244,15 @@ describe('createBinanceAdapter', () => {
 
     it('treats a timeout as unreachable', async () => {
       const { adapter } = fakeBinance(new DOMException('The operation timed out', 'TimeoutError'));
+
+      await expectFailure(adapter.verifyApiKey(credentials), 'unreachable');
+    });
+
+    it('treats a reply that stalls while it is being read as unreachable', async () => {
+      const stalled = Object.assign(new Response('', { status: 200 }), {
+        json: () => Promise.reject(new DOMException('The operation timed out', 'TimeoutError')),
+      });
+      const { adapter } = fakeBinance(stalled);
 
       await expectFailure(adapter.verifyApiKey(credentials), 'unreachable');
     });
@@ -327,6 +348,20 @@ describe('createBinanceAdapter', () => {
       expect(retry.searchParams.get('signature')).toBe(
         signQuery(`omitZeroBalances=true&recvWindow=5000&timestamp=${NOW + 60_000}`, API_SECRET),
       );
+    });
+
+    it('puts the whole check, retry included, under one deadline', async () => {
+      const { adapter, calls } = fakeBinance(
+        clockError,
+        jsonResponse({ serverTime: NOW }),
+        jsonResponse(account()),
+      );
+
+      await adapter.verifyApiKey(credentials);
+
+      expect(calls).toHaveLength(3);
+      expect(calls[0]?.init.signal).toBe(calls[1]?.init.signal);
+      expect(calls[0]?.init.signal).toBe(calls[2]?.init.signal);
     });
 
     it('does not send the key to the public time endpoint', async () => {

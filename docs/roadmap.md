@@ -15,8 +15,11 @@ single exchange.
 ## Release conditions for real money (not for the testnet)
 
 - **Binance mainnet:** call `GET /sapi/v1/account/apiRestrictions` and refuse a key that can
-  withdraw or transfer (the account flag the testnet adapter reads is about the account, not the
-  key), and decide how users allowlist our server IP. See `docs/binance-adapter.md`.
+  withdraw or transfer, and require `enableSpotAndMarginTrading` for "can trade" (the account flags
+  the testnet adapter reads describe the account, not the key); decide how users allowlist our
+  server IP; and keep testnet and mainnet uids apart (`ExchangeAccount.exchangeUid` is not scoped
+  to a network, which is fine only while the two never share a database). See
+  `docs/binance-adapter.md`.
 
 ## After that
 

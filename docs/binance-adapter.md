@@ -27,7 +27,7 @@ HMAC-SHA256 signature (`sign.ts`, tested against the vector in Binance's documen
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `{ accountId, canTrade, canWithdraw }` | `accountId` is the account's `uid`; `canTrade` also needs the `SPOT` permission.                                                                                                           |
 | `invalid_credentials`                  | Binance codes `-2015`, `-2014`, `-2008`, `-1022`, a bare `401`, or a key that is not 16-128 letters and digits (refused **before** any request, so nothing can be injected into a header). |
-| `unreachable` (worth retrying)         | Network error, timeout, a redirect (never followed), `429`, `418`, `403`, any `5xx`, or our clock still wrong after one retry.                                                             |
+| `unreachable` (worth retrying)         | Network error, timeout, a redirect (never followed), `429`, `418`, `403`, `451`, any `5xx`, a reply that stalls while being read, or our clock still wrong after one retry.                |
 | `unknown`                              | Any other reply, or a `200` whose fields we rely on are missing or of the wrong type. A missing `canWithdraw` is **never** read as `false`.                                                |
 
 A clock error (`-1021`) is retried once, with the timestamp taken from `GET /api/v3/time`; the key
@@ -40,7 +40,7 @@ carry a static reason only; the service logs the reason, never the caught error.
 
 The sub-account is identified by **the exchange's own id for it** (`ExchangeAccount.exchangeUid`,
 Binance's `uid`), read when the key is verified - never by what the user typed.
-`subAccountRef` stays as a label, but nothing decides anything from it.
+`subAccountRef` is only a label the user typed: it has no index, and nothing is decided from it.
 
 A unique index on `{ exchange, exchangeUid }` means no two connections, by one person or two, can
 share a sub-account; with the existing "one bot per account" index, that is what keeps two bots

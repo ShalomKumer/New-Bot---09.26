@@ -26,6 +26,8 @@ const env = createTestEnv();
  * - "throws-key"       -> the exchange itself rejects the key (adapter throws)
  * - "unreachable-key"  -> the exchange could not be reached (typed, retryable)
  * - "missing-id-key"        -> a broken adapter that does not say whose key this is
+ * - "long-id-key"           -> a broken adapter whose account id is far too long
+ * - "padded-id-key"         -> reports the same account as the default key, id padded with spaces
  * - anything else      -> a normal trade-only key
  *
  * The account id the "exchange" reports is derived from the key, so two different keys are two
@@ -37,6 +39,12 @@ const fakeBinanceAdapter: ExchangeAdapter = {
     if (apiKey === 'throws-key') throw new Error('exchange says: nope (raw internal detail)');
     if (apiKey === 'unreachable-key') throw new ExchangeAdapterError('unreachable');
     if (apiKey === 'missing-id-key') return { accountId: '  ', canTrade: true, canWithdraw: false };
+    if (apiKey === 'long-id-key') {
+      return { accountId: 'x'.repeat(65), canTrade: true, canWithdraw: false };
+    }
+    if (apiKey === 'padded-id-key') {
+      return { accountId: '  uid-of-a-valid-looking-key  ', canTrade: true, canWithdraw: false };
+    }
     const accountId = `uid-of-${apiKey}`;
     if (apiKey === 'withdraw-key') return { accountId, canTrade: true, canWithdraw: true };
     if (apiKey === 'no-trade-key') return { accountId, canTrade: false, canWithdraw: false };
@@ -308,6 +316,50 @@ describe('POST /api/exchange-accounts', () => {
       expect((await createAccount(bob)).status).toBe(201);
     });
 
+    it('treats an id that differs only by padding as the same sub-account', async () => {
+      const { cookie: alice } = await registerUser('alice@example.com', 'Alice');
+      const { cookie: bob } = await registerUser('bob@example.com', 'Bob');
+      expect((await createAccount(alice)).status).toBe(201);
+
+      const res = await createAccount(bob, { apiKey: 'padded-id-key' });
+
+      expect(res.status).toBe(409);
+      expect(await ExchangeAccountModel.countDocuments()).toBe(1);
+    });
+
+    it('lets one user keep two different sub-accounts under the same typed reference', async () => {
+      const { cookie } = await registerUser('shalom@example.com');
+
+      expect((await createAccount(cookie)).status).toBe(201);
+      const second = await createAccount(cookie, { apiKey: 'a-second-valid-looking-key' });
+
+      expect(second.status).toBe(201);
+    });
+
+    it('trims a key pasted with stray whitespace, so what is verified is what is stored', async () => {
+      const { cookie } = await registerUser('shalom@example.com');
+
+      const res = await createAccount(cookie, {
+        apiKey: '  a-valid-looking-key\n',
+        apiSecret: ' a-valid-looking-secret ',
+      });
+
+      expect(res.status).toBe(201);
+      const stored = await ExchangeAccountModel.findById(res.body.exchangeAccount.id);
+      // The fake derives the id from the key it was given: no padding reached the adapter.
+      expect(stored?.exchangeUid).toBe('uid-of-a-valid-looking-key');
+    });
+
+    it('refuses an account id longer than the model allows, with a 422 and nothing saved', async () => {
+      const { cookie } = await registerUser('shalom@example.com');
+
+      const res = await createAccount(cookie, { apiKey: 'long-id-key' });
+
+      expect(res.status).toBe(422);
+      expect(res.body.error.code).toBe('EXCHANGE_KEY_REJECTED');
+      expect(await ExchangeAccountModel.countDocuments()).toBe(0);
+    });
+
     it('refuses an adapter that cannot say whose key it is, and saves nothing', async () => {
       const { cookie } = await registerUser('shalom@example.com');
 
@@ -362,6 +414,26 @@ describe('GET /api/exchange-accounts and /:id', () => {
     expect(res.status).toBe(200);
     expect(res.body.exchangeAccounts).toHaveLength(1);
     expect(res.body.exchangeAccounts[0].subAccountRef).toBe('sub-1');
+  });
+
+  it("never shows the exchange's account id, in a list or on one account", async () => {
+    const { cookie } = await registerUser('shalom@example.com');
+    const created = (await createAccount(cookie)).body.exchangeAccount;
+
+    const list = await request(app).get('/api/exchange-accounts').set('Cookie', cookie);
+    const one = await request(app)
+      .get(`/api/exchange-accounts/${created.id}`)
+      .set('Cookie', cookie);
+    const renamed = await request(app)
+      .patch(`/api/exchange-accounts/${created.id}`)
+      .set('Cookie', cookie)
+      .send({ label: 'Renamed' });
+
+    for (const res of [list, one, renamed]) {
+      expect(res.status).toBe(200);
+      expect(JSON.stringify(res.body)).not.toContain('uid-of-');
+      expect(JSON.stringify(res.body)).not.toContain('exchangeUid');
+    }
   });
 
   it("404s for another user's account instead of leaking that it exists", async () => {

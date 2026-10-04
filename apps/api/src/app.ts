@@ -41,7 +41,7 @@ export interface AppDependencies {
   readonly googleClient?: GoogleOAuthClient;
   /** Tests inject a recording mailer; otherwise one is built from the env. */
   readonly mailer?: Mailer;
-  /** Empty until an exchange feature (Binance, ...) registers its own adapter. */
+  /** The adapters switched on for this deployment; empty means every exchange answers 503. */
   readonly exchangeAdapters?: readonly ExchangeAdapter[];
 }
 
