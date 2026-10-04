@@ -28,6 +28,8 @@ const env = createTestEnv();
  * - "missing-id-key"        -> a broken adapter that does not say whose key this is
  * - "long-id-key"           -> a broken adapter whose account id is far too long
  * - "padded-id-key"         -> reports the same account as the default key, id padded with spaces
+ * - "number-id-key"         -> a broken adapter whose account id is not even a string
+ * - "max-id-key"            -> an account id of exactly the longest length allowed (64)
  * - anything else      -> a normal trade-only key
  *
  * The account id the "exchange" reports is derived from the key, so two different keys are two
@@ -41,6 +43,12 @@ const fakeBinanceAdapter: ExchangeAdapter = {
     if (apiKey === 'missing-id-key') return { accountId: '  ', canTrade: true, canWithdraw: false };
     if (apiKey === 'long-id-key') {
       return { accountId: 'x'.repeat(65), canTrade: true, canWithdraw: false };
+    }
+    if (apiKey === 'number-id-key') {
+      return { accountId: 42 as unknown as string, canTrade: true, canWithdraw: false };
+    }
+    if (apiKey === 'max-id-key') {
+      return { accountId: 'y'.repeat(64), canTrade: true, canWithdraw: false };
     }
     if (apiKey === 'padded-id-key') {
       return { accountId: '  uid-of-a-valid-looking-key  ', canTrade: true, canWithdraw: false };
@@ -357,6 +365,21 @@ describe('POST /api/exchange-accounts', () => {
 
       expect(res.status).toBe(422);
       expect(res.body.error.code).toBe('EXCHANGE_KEY_REJECTED');
+      expect(await ExchangeAccountModel.countDocuments()).toBe(0);
+    });
+
+    it('accepts an account id of exactly the longest length allowed', async () => {
+      const { cookie } = await registerUser('shalom@example.com');
+
+      expect((await createAccount(cookie, { apiKey: 'max-id-key' })).status).toBe(201);
+    });
+
+    it('refuses an account id that is not a string, with a 422 and nothing saved', async () => {
+      const { cookie } = await registerUser('shalom@example.com');
+
+      const res = await createAccount(cookie, { apiKey: 'number-id-key' });
+
+      expect(res.status).toBe(422);
       expect(await ExchangeAccountModel.countDocuments()).toBe(0);
     });
 

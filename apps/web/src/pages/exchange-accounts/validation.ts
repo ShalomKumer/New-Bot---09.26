@@ -25,9 +25,11 @@ export const validateSubAccountRef = (value: string): string | undefined => {
   return undefined;
 };
 
+// The API trims what it is given, so the length that counts is the trimmed one.
 const validateSecret = (value: string, emptyMessage: string): string | undefined => {
-  if (value === '') return emptyMessage;
-  if (value.length < SECRET_MIN_LENGTH || value.length > SECRET_MAX_LENGTH) {
+  const length = value.trim().length;
+  if (length === 0) return emptyMessage;
+  if (length < SECRET_MIN_LENGTH || length > SECRET_MAX_LENGTH) {
     return `האורך חייב להיות בין ${SECRET_MIN_LENGTH} ל-${SECRET_MAX_LENGTH} תווים`;
   }
   return undefined;

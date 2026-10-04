@@ -82,16 +82,17 @@ export const createBinanceAdapter = ({
     }
   };
 
-  /** The body as JSON, or `undefined` if it is not. A body that stalls past the deadline is not
-   * "unreadable", it is an exchange that did not answer. */
+  /**
+   * The body as JSON, or `undefined` if what arrived is not JSON. Anything else going wrong while
+   * reading it - the deadline passing, the connection dropping mid-reply - is an exchange that did
+   * not finish answering, not an answer we could not understand.
+   */
   const readJson = async (response: Response): Promise<unknown> => {
     try {
       return await response.json();
     } catch (error) {
-      if (error instanceof DOMException && ['TimeoutError', 'AbortError'].includes(error.name)) {
-        throw new ExchangeAdapterError('unreachable');
-      }
-      return undefined;
+      if (error instanceof SyntaxError) return undefined;
+      throw new ExchangeAdapterError('unreachable');
     }
   };
 

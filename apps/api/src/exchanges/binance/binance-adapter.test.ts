@@ -257,6 +257,15 @@ describe('createBinanceAdapter', () => {
       await expectFailure(adapter.verifyApiKey(credentials), 'unreachable');
     });
 
+    it('treats a connection that drops in the middle of a reply as unreachable', async () => {
+      const dropped = Object.assign(new Response('', { status: 200 }), {
+        json: () => Promise.reject(new TypeError('terminated')),
+      });
+      const { adapter } = fakeBinance(dropped);
+
+      await expectFailure(adapter.verifyApiKey(credentials), 'unreachable');
+    });
+
     it('treats a refused redirect as unreachable and never follows it', async () => {
       const { adapter } = fakeBinance(new TypeError('redirect mode is set to error'));
 
