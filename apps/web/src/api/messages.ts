@@ -23,7 +23,7 @@ const byCode: Readonly<Record<string, string>> = {
   EXCHANGE_KEY_REJECTED: 'הבורסה דחתה את המפתח שסופק',
   WITHDRAWAL_PERMISSION_DETECTED:
     'המפתח מאפשר משיכת כספים ולכן נדחה. יש ליצור מפתח ללא הרשאת משיכה',
-  EXCHANGE_ACCOUNT_TAKEN: 'חשבון הבורסה הזה כבר רשום אצלכם',
+  EXCHANGE_ACCOUNT_TAKEN: 'תת-החשבון הזה כבר מחובר לאתר',
   EXCHANGE_ACCOUNT_CONNECTED: 'לא ניתן למחוק חשבון בורסה שיש עליו בוט. מחקו קודם את הבוט',
   EXCHANGE_ACCOUNT_NOT_USABLE: 'חשבון הבורסה אינו תקין כרגע. בדקו את פרטי החיבור אצל הבורסה',
   EXCHANGE_NOT_SUPPORTED_BY_BOT: 'הבורסה של חשבון זה אינה נתמכת על ידי האסטרטגיה הזו',

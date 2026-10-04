@@ -51,7 +51,8 @@ minimalist UI, Hebrew RTL, light default + dark.
 - Secrets: never logged, never returned to clients, never defaulted. Env validated at boot; error
   messages name the variable, never the value.
 - Exchange keys: AES-256-GCM via `platform/crypto/secret-box`, bound to their owner. Reject any
-  key with withdrawal permission. Dev talks to Binance **testnet only**.
+  key with withdrawal permission. Dev talks to Binance **testnet only** (`BINANCE_NETWORK=testnet`;
+  the real exchange cannot be named, and production refuses to boot with it).
 - One exchange sub-account per bot; one order per signal per connection — enforced by unique
   indexes (run `db:indexes` on deploy). A key is verified through an `ExchangeAdapter` (empty
   registry until an exchange feature registers one — 503 until then) and refused if it can
@@ -133,5 +134,6 @@ Check the session's skill list at the start of every session for their exact ski
 - `docs/design.md` — locked design tokens (colors, shape, type) for `apps/web`.
 - `docs/bots-connections.md` — bots/exchange-accounts/connections routes, rules, error codes.
 - `docs/connection-guide.md` — start-trading flow, per-exchange guide and screenshots, adding an exchange.
+- `docs/binance-adapter.md` — the Binance testnet adapter, `BINANCE_NETWORK`, one connection per sub-account, why testnet only.
 - `docs/roadmap.md` — what's committed next; `/new-feature` checks it before branching.
 - Architecture (living): https://claude.ai/code/artifact/403305d0-578a-48bc-a683-35fb92cfc434

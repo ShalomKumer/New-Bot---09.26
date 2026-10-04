@@ -2,7 +2,12 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../app.js';
 import { ExchangeAdapterError, type ExchangeAdapter } from '../../exchanges/adapter.js';
-import { createTestEnv, createTestLogger, useMemoryMongo } from '../../test/helpers.js';
+import {
+  createTestEnv,
+  createTestLogger,
+  useMemoryMongo,
+  waitForAuditEntry,
+} from '../../test/helpers.js';
 import { AuditLogModel } from '../audit/audit-log.model.js';
 import { BotModel } from '../bots/bot.model.js';
 import { ConnectionModel } from '../connections/connection.model.js';
@@ -20,16 +25,22 @@ const env = createTestEnv();
  * - "no-trade-key"     -> neither permission (must be refused)
  * - "throws-key"       -> the exchange itself rejects the key (adapter throws)
  * - "unreachable-key"  -> the exchange could not be reached (typed, retryable)
+ * - "missing-id-key"        -> a broken adapter that does not say whose key this is
  * - anything else      -> a normal trade-only key
+ *
+ * The account id the "exchange" reports is derived from the key, so two different keys are two
+ * different sub-accounts and the same key is always the same one - like a real exchange.
  */
 const fakeBinanceAdapter: ExchangeAdapter = {
   id: 'binance',
   verifyApiKey: async ({ apiKey }) => {
     if (apiKey === 'throws-key') throw new Error('exchange says: nope (raw internal detail)');
     if (apiKey === 'unreachable-key') throw new ExchangeAdapterError('unreachable');
-    if (apiKey === 'withdraw-key') return { accountId: '1', canTrade: true, canWithdraw: true };
-    if (apiKey === 'no-trade-key') return { accountId: '1', canTrade: false, canWithdraw: false };
-    return { accountId: '1', canTrade: true, canWithdraw: false };
+    if (apiKey === 'missing-id-key') return { accountId: '  ', canTrade: true, canWithdraw: false };
+    const accountId = `uid-of-${apiKey}`;
+    if (apiKey === 'withdraw-key') return { accountId, canTrade: true, canWithdraw: true };
+    if (apiKey === 'no-trade-key') return { accountId, canTrade: false, canWithdraw: false };
+    return { accountId, canTrade: true, canWithdraw: false };
   },
 };
 
@@ -197,12 +208,115 @@ describe('POST /api/exchange-accounts', () => {
     expect(res.body.error.code).toBe('EXCHANGE_ACCOUNT_TAKEN');
   });
 
-  it('lets two different users connect the same sub-account reference', async () => {
+  it('lets two different users use the same label and reference for their own sub-accounts', async () => {
     const { cookie: alice } = await registerUser('alice@example.com', 'Alice');
     const { cookie: bob } = await registerUser('bob@example.com', 'Bob');
 
     expect((await createAccount(alice)).status).toBe(201);
-    expect((await createAccount(bob)).status).toBe(201);
+    expect((await createAccount(bob, { apiKey: 'bobs-valid-looking-key' })).status).toBe(201);
+  });
+
+  describe('one sub-account is one connection, whatever it is called', () => {
+    it("stores the exchange's id for the account, and never shows it to the client", async () => {
+      const { cookie } = await registerUser('shalom@example.com');
+
+      const res = await createAccount(cookie);
+
+      expect(res.status).toBe(201);
+      expect(JSON.stringify(res.body)).not.toContain('uid-of-');
+      expect(res.body.exchangeAccount.exchangeUid).toBeUndefined();
+      const stored = await ExchangeAccountModel.findById(res.body.exchangeAccount.id);
+      expect(stored?.exchangeUid).toBe('uid-of-a-valid-looking-key');
+    });
+
+    it('refuses the same sub-account under a different name and reference', async () => {
+      const { cookie, userId } = await registerUser('shalom@example.com');
+      expect((await createAccount(cookie)).status).toBe(201);
+
+      // Same key, so the exchange says it is the same account - however it was typed.
+      const res = await createAccount(cookie, {
+        label: 'Another name',
+        subAccountRef: 'a-completely-different-reference',
+      });
+
+      expect(res.status).toBe(409);
+      expect(res.body.error.code).toBe('EXCHANGE_ACCOUNT_TAKEN');
+      expect(await ExchangeAccountModel.countDocuments({ userId })).toBe(1);
+    });
+
+    it('refuses a sub-account another user already connected, and leaves theirs alone', async () => {
+      const { cookie: alice, userId: aliceId } = await registerUser('alice@example.com', 'Alice');
+      const { cookie: bob, userId: bobId } = await registerUser('bob@example.com', 'Bob');
+      const first = await createAccount(alice);
+      expect(first.status).toBe(201);
+
+      const res = await createAccount(bob, { subAccountRef: 'bobs-spelling-of-it' });
+
+      expect(res.status).toBe(409);
+      expect(res.body.error.code).toBe('EXCHANGE_ACCOUNT_TAKEN');
+      expect(await ExchangeAccountModel.countDocuments({ userId: bobId })).toBe(0);
+      const aliceAccounts = await ExchangeAccountModel.find({ userId: aliceId });
+      expect(aliceAccounts.map((a) => a.id)).toEqual([first.body.exchangeAccount.id]);
+    });
+
+    it('does not tell the second user anything about the first', async () => {
+      const { cookie: alice } = await registerUser('alice@example.com', 'Alice');
+      const { cookie: bob } = await registerUser('bob@example.com', 'Bob');
+      await createAccount(alice, { label: 'Alices private label' });
+
+      const res = await createAccount(bob);
+
+      const text = JSON.stringify(res.body);
+      expect(text).not.toContain('Alice');
+      expect(text).not.toContain('alice@example.com');
+    });
+
+    it('records the attempt in the audit log', async () => {
+      const { cookie: alice } = await registerUser('alice@example.com', 'Alice');
+      const { cookie: bob, userId: bobId } = await registerUser('bob@example.com', 'Bob');
+      await createAccount(alice);
+
+      await createAccount(bob);
+
+      await waitForAuditEntry({
+        action: 'exchange_account.create',
+        outcome: 'failure',
+        actorUserId: bobId,
+        'metadata.reason': 'sub_account_already_connected',
+      });
+    });
+
+    it('lets exactly one of two simultaneous requests win', async () => {
+      const { cookie: alice } = await registerUser('alice@example.com', 'Alice');
+      const { cookie: bob } = await registerUser('bob@example.com', 'Bob');
+
+      const [a, b] = await Promise.all([createAccount(alice), createAccount(bob)]);
+
+      expect([a.status, b.status].sort()).toEqual([201, 409]);
+      expect(await ExchangeAccountModel.countDocuments()).toBe(1);
+    });
+
+    it('frees the sub-account when its owner removes it', async () => {
+      const { cookie: alice } = await registerUser('alice@example.com', 'Alice');
+      const { cookie: bob } = await registerUser('bob@example.com', 'Bob');
+      const first = await createAccount(alice);
+      const removed = await request(app)
+        .delete(`/api/exchange-accounts/${first.body.exchangeAccount.id}`)
+        .set('Cookie', alice);
+      expect(removed.status).toBe(204);
+
+      expect((await createAccount(bob)).status).toBe(201);
+    });
+
+    it('refuses an adapter that cannot say whose key it is, and saves nothing', async () => {
+      const { cookie } = await registerUser('shalom@example.com');
+
+      const res = await createAccount(cookie, { apiKey: 'missing-id-key' });
+
+      expect(res.status).toBe(422);
+      expect(res.body.error.code).toBe('EXCHANGE_KEY_REJECTED');
+      expect(await ExchangeAccountModel.countDocuments()).toBe(0);
+    });
   });
 
   it('rejects malformed input', async () => {
@@ -241,7 +355,7 @@ describe('GET /api/exchange-accounts and /:id', () => {
     const { cookie: alice } = await registerUser('alice@example.com', 'Alice');
     const { cookie: bob } = await registerUser('bob@example.com', 'Bob');
     await createAccount(alice);
-    await createAccount(bob, { subAccountRef: 'bobs-sub' });
+    await createAccount(bob, { subAccountRef: 'bobs-sub', apiKey: 'bobs-valid-looking-key' });
 
     const res = await request(app).get('/api/exchange-accounts').set('Cookie', alice);
 

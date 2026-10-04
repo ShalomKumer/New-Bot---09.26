@@ -6,9 +6,17 @@ starting a new branch and asks first if the branch name skips it.
 ## Committed next
 
 Nothing is committed: the user picks the next feature. Shipped most recently:
-`feature/subaccount-connection-flow` (exchange choice, editable step-by-step guide, key) - see
-`docs/connection-guide.md`. Binance is the first exchange; the user's direction is that more
-exchanges follow one by one, so nothing in that flow may assume a single exchange.
+`feature/binance-adapter` (Binance testnet adapter, one connection per sub-account) - see
+`docs/binance-adapter.md` - and before it `feature/subaccount-connection-flow` (exchange choice,
+editable step-by-step guide, key) - see `docs/connection-guide.md`. Binance is the first exchange;
+the user's direction is that more exchanges follow one by one, so nothing in that flow may assume a
+single exchange.
+
+## Release conditions for real money (not for the testnet)
+
+- **Binance mainnet:** call `GET /sapi/v1/account/apiRestrictions` and refuse a key that can
+  withdraw or transfer (the account flag the testnet adapter reads is about the account, not the
+  key), and decide how users allowlist our server IP. See `docs/binance-adapter.md`.
 
 ## After that
 
@@ -36,7 +44,8 @@ exchanges follow one by one, so nothing in that flow may assume a single exchang
   `active`, and the account is usable. The deactivation / reactivation emails are
   fire-and-forget; give them a durable queue with the worker.
 
-- **Binance adapter (testnet)** - implements `ExchangeAdapter` from
+- **Binance adapter (testnet) - BUILT in `feature/binance-adapter`; the real-browser walk
+  below is still owed before calling it done.** Implements `ExchangeAdapter` from
   `apps/api/src/exchanges/adapter.ts`. Release condition, not optional: the
   bots-connections-ui golden path (add exchange account → connect to a bot →
   pause/resume → disconnect) could not be exercised end-to-end while this

@@ -70,6 +70,7 @@ constraints that the platform's money-safety guarantees depend on:
 | one order per signal per connection | a retried fan-out trading twice for the same person |
 | unique signal dedupe key            | a replayed webhook creating a second signal         |
 | one guide per exchange              | two admins' first saves both creating a guide       |
+| one connection per exchange account | two people (or bots) trading one sub-account        |
 
 Without these indexes the application still runs — it is simply no longer safe.
 In production `autoIndex` is disabled, so this command is part of deployment.

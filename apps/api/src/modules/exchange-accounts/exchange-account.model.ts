@@ -35,6 +35,14 @@ const exchangeAccountSchema = new Schema(
      */
     subAccountRef: { type: String, required: true, trim: true, maxlength: 200 },
 
+    /**
+     * The exchange's own id for the account the key belongs to (Binance: `uid`), read from the
+     * exchange when the key was verified - never typed by the user. This is what makes a
+     * sub-account unique across the whole site: `subAccountRef` is free text and could be
+     * spelled differently each time.
+     */
+    exchangeUid: { type: String, required: true, trim: true, maxlength: 64 },
+
     apiKeyEncrypted: { type: encryptedSecretSchema, required: true, select: false },
     apiSecretEncrypted: { type: encryptedSecretSchema, required: true, select: false },
 
@@ -60,6 +68,8 @@ const exchangeAccountSchema = new Schema(
       transform: (_doc, ret: Record<string, unknown>) => {
         delete ret['apiKeyEncrypted'];
         delete ret['apiSecretEncrypted'];
+        // Not for clients: nothing in the product shows it.
+        delete ret['exchangeUid'];
         delete ret['__v'];
         return ret;
       },
@@ -69,6 +79,11 @@ const exchangeAccountSchema = new Schema(
 
 // A user cannot register the same sub-account twice on the same exchange.
 exchangeAccountSchema.index({ userId: 1, exchange: 1, subAccountRef: 1 }, { unique: true });
+
+// And no two users - or two bots - can share one sub-account on the exchange: it is identified by
+// the exchange's own id for it, so retyping the reference does not get around this. A sub-account
+// that two bots (or two people) trade on at once would have them fight over one balance.
+exchangeAccountSchema.index({ exchange: 1, exchangeUid: 1 }, { unique: true });
 
 exchangeAccountSchema.pre('validate', function preValidate() {
   if (this.permissions?.canWithdraw === true) {

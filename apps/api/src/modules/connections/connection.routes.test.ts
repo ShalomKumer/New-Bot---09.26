@@ -14,9 +14,15 @@ useMemoryMongo();
 
 const env = createTestEnv();
 
+// Every key checked is a different sub-account, as on a real exchange where each sub-account has
+// its own uid; the tests that need the same one twice live in the exchange-accounts suite.
+let nextUid = 0;
 const fakeBinanceAdapter: ExchangeAdapter = {
   id: 'binance',
-  verifyApiKey: async () => ({ accountId: '1', canTrade: true, canWithdraw: false }),
+  verifyApiKey: async () => {
+    nextUid += 1;
+    return { accountId: `uid-${nextUid}`, canTrade: true, canWithdraw: false };
+  },
 };
 
 const app = createApp({
