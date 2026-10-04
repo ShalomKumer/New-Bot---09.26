@@ -17,5 +17,8 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     css: false,
+    // `pnpm verify` runs the web and api suites at once and jsdom is slow under that load: a test
+    // that takes 5s there takes 1s alone. The timeout is for the machine, not for the test.
+    testTimeout: 15_000,
   },
 });
