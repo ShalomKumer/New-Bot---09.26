@@ -14,16 +14,17 @@ import { ExchangeAdapterError, type ExchangeAdapterRegistry } from '../../exchan
 import { createAuditService } from '../audit/audit.service.js';
 import { ConnectionModel } from '../connections/connection.model.js';
 import type { RequestMeta } from '../auth/auth.service.js';
-import { ExchangeAccountModel, type ExchangeAccount } from './exchange-account.model.js';
+import {
+  EXCHANGE_UID_MAX_LENGTH,
+  ExchangeAccountModel,
+  type ExchangeAccount,
+} from './exchange-account.model.js';
 import type {
   CreateExchangeAccountInput,
   UpdateExchangeAccountInput,
 } from './exchange-account.schemas.js';
 
 const NOT_FOUND_MESSAGE = 'Exchange account not found';
-
-/** Matches the model's limit for `exchangeUid`. */
-const MAX_EXCHANGE_UID_LENGTH = 64;
 
 const secretContext = (accountId: string, field: string): string =>
   `exchange-account:${accountId}:${field}`;
@@ -125,7 +126,7 @@ export const createExchangeAccountService = ({
       // whose key this is has not verified anything.
       const reportedId: unknown = keyInfo.accountId;
       const exchangeUid = typeof reportedId === 'string' ? reportedId.trim() : '';
-      if (exchangeUid === '' || exchangeUid.length > MAX_EXCHANGE_UID_LENGTH) {
+      if (exchangeUid === '' || exchangeUid.length > EXCHANGE_UID_MAX_LENGTH) {
         logger.error(
           { exchange: input.exchange },
           'Exchange adapter returned no usable account id',

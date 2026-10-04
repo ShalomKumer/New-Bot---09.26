@@ -23,6 +23,14 @@ single exchange.
 
 ## After that
 
+- **Replacing an exchange key (needed soon after the testnet works)** - a sub-account is now
+  unique by the exchange's uid, so a user whose key leaked or expired cannot just add the new key
+  as a second account (409), and an account that runs a bot cannot be deleted. They would have to
+  delete the bot (its positions become theirs to manage), the account, and start over. Needs a
+  "replace key" action on an existing account: verify the new key with the adapter, require the
+  **same uid**, then swap the encrypted values in place and keep the connection, the bot and the
+  `isUsable` state. Found in the `/code-review` of `feature/binance-adapter` (2026-10-04).
+
 - **Connectivity monitor (release condition before real trading)** - the site can only
   act on a bot while it can reach the user's sub-account. Nothing re-checks an
   account after it is added: `ExchangeAccount.isUsable` is set once and never

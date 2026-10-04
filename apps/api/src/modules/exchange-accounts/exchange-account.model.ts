@@ -1,6 +1,9 @@
 import { model, Schema, Types, type InferSchemaType, type Model } from 'mongoose';
 import { exchangeIdSchema } from '@app/shared';
 
+/** The longest account id we store; the service refuses an adapter's id above this. */
+export const EXCHANGE_UID_MAX_LENGTH = 64;
+
 /** Storage shape of an AES-256-GCM encrypted value. Never readable as-is. */
 const encryptedSecretSchema = new Schema(
   {
@@ -40,7 +43,7 @@ const exchangeAccountSchema = new Schema(
      * sub-account unique across the whole site: `subAccountRef` is free text and could be
      * spelled differently each time.
      */
-    exchangeUid: { type: String, required: true, trim: true, maxlength: 64 },
+    exchangeUid: { type: String, required: true, trim: true, maxlength: EXCHANGE_UID_MAX_LENGTH },
 
     apiKeyEncrypted: { type: encryptedSecretSchema, required: true, select: false },
     apiSecretEncrypted: { type: encryptedSecretSchema, required: true, select: false },

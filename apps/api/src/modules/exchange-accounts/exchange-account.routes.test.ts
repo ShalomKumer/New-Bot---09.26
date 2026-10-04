@@ -11,6 +11,11 @@ import {
 import { AuditLogModel } from '../audit/audit-log.model.js';
 import { BotModel } from '../bots/bot.model.js';
 import { ConnectionModel } from '../connections/connection.model.js';
+import {
+  decryptSecret,
+  loadEncryptionKey,
+  type EncryptedSecret,
+} from '../../platform/crypto/secret-box.js';
 import { UserModel } from '../users/user.model.js';
 import { ExchangeAccountModel } from './exchange-account.model.js';
 
@@ -353,9 +358,29 @@ describe('POST /api/exchange-accounts', () => {
       });
 
       expect(res.status).toBe(201);
-      const stored = await ExchangeAccountModel.findById(res.body.exchangeAccount.id);
+      const id = res.body.exchangeAccount.id as string;
+      const stored = await ExchangeAccountModel.findById(id).select(
+        '+apiKeyEncrypted +apiSecretEncrypted',
+      );
       // The fake derives the id from the key it was given: no padding reached the adapter.
       expect(stored?.exchangeUid).toBe('uid-of-a-valid-looking-key');
+      // And what is stored, once decrypted, is the trimmed key and secret - the very values the
+      // exchange verified, so a later signed order is signed with a secret that works.
+      const encryptionKey = loadEncryptionKey(env.ENCRYPTION_KEY);
+      expect(
+        decryptSecret(
+          encryptionKey,
+          stored!.apiKeyEncrypted as EncryptedSecret,
+          `exchange-account:${id}:apiKeyEncrypted`,
+        ),
+      ).toBe('a-valid-looking-key');
+      expect(
+        decryptSecret(
+          encryptionKey,
+          stored!.apiSecretEncrypted as EncryptedSecret,
+          `exchange-account:${id}:apiSecretEncrypted`,
+        ),
+      ).toBe('a-valid-looking-secret');
     });
 
     it('refuses an account id longer than the model allows, with a 422 and nothing saved', async () => {
