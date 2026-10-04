@@ -70,8 +70,15 @@ minimalist UI, Hebrew RTL, light default + dark.
    then plans. **Tell the user to switch to Opus for this planning step**, wait for confirmation.
 2. User approves the plan ("מאשר") → **tell the user to switch to Sonnet for the execution**,
    wait for confirmation → build in small chunks with tests, one commit per chunk.
-3. `/code-review` and `/security-review` on the branch's diff against `dev` before shipping —
-   always, every feature that touches auth, money, or UI. Fix what they find.
+   While building, `pnpm verify` runs after every chunk, and an independent **QA agent** (Agent
+   tool, Sonnet) checks the diff against `dev` after the money/security chunk and again before
+   step 3: it runs the tests, reads the changes, and hunts for breakage in the code that calls
+   what changed and for missing edge cases. Fix everything it reports and re-run it; the chunk
+   is not done until it comes back clean.
+3. `/code-review` and `/security-review` on the branch's diff against `dev` — **mandatory
+   before anything is pushed to git**, for every feature, not only auth/money/UI. Fix what they
+   find (or tell the user why a finding does not apply). Never push, and never open a PR, on a
+   branch that has not been through both.
 4. `/ship` — secret check, `pnpm verify`, conventional commit, push, PR link (base `dev`).
 5. User merges the PR and says "מוזג" → verify the merge → user runs `/compact` (or opens a new
    session).
@@ -112,7 +119,7 @@ Check the session's skill list at the start of every session for their exact ski
 - Keep context lean: `tail`/`grep` tool output, don't re-read unchanged files. No subagents for
   ordinary exploration — but do use the Agent tool where a skill's own instructions call for it
   (e.g. `/security-review`'s sub-task methodology), since that keeps large diffs out of the main
-  session instead of bloating it.
+  session instead of bloating it, and for the QA agent in the feature lifecycle.
 - Old codebase at `C:\Users\שלום קומר\Desktop\BOT - 2` is reference only. Never bulk-read it.
 - Design tokens are locked — see `docs/design.md`. Never hardcode a raw Tailwind color
   (`neutral-*`, `blue-*`, `red-*`, ...) in `apps/web`; extend the token set instead.
