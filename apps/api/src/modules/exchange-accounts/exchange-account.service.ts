@@ -14,7 +14,11 @@ import { ExchangeAdapterError, type ExchangeAdapterRegistry } from '../../exchan
 import { createAuditService } from '../audit/audit.service.js';
 import { ConnectionModel } from '../connections/connection.model.js';
 import type { RequestMeta } from '../auth/auth.service.js';
-import { ExchangeAccountModel, type ExchangeAccount } from './exchange-account.model.js';
+import {
+  EXCHANGE_UID_MAX_LENGTH,
+  ExchangeAccountModel,
+  type ExchangeAccount,
+} from './exchange-account.model.js';
 import type {
   CreateExchangeAccountInput,
   UpdateExchangeAccountInput,
@@ -118,6 +122,17 @@ export const createExchangeAccountService = ({
       if (!keyInfo.canTrade) {
         throw new ExchangeKeyRejectedError();
       }
+      // The id the whole "one sub-account, one bot" rule rests on. An adapter that cannot say
+      // whose key this is has not verified anything.
+      const reportedId: unknown = keyInfo.accountId;
+      const exchangeUid = typeof reportedId === 'string' ? reportedId.trim() : '';
+      if (exchangeUid === '' || exchangeUid.length > EXCHANGE_UID_MAX_LENGTH) {
+        logger.error(
+          { exchange: input.exchange },
+          'Exchange adapter returned no usable account id',
+        );
+        throw new ExchangeKeyRejectedError();
+      }
 
       const _id = new Types.ObjectId();
       try {
@@ -127,6 +142,7 @@ export const createExchangeAccountService = ({
           exchange: input.exchange,
           label: input.label,
           subAccountRef: input.subAccountRef,
+          exchangeUid,
           apiKeyEncrypted: encryptSecret(
             encryptionKey,
             input.apiKey,
@@ -153,6 +169,17 @@ export const createExchangeAccountService = ({
         return account;
       } catch (error) {
         if (isDuplicateKeyError(error)) {
+          // Either this user already added it, or someone else holds that sub-account. Both get
+          // the same answer, and both are recorded: a key for a sub-account that is already
+          // connected elsewhere is worth knowing about.
+          audit.record({
+            action: 'exchange_account.create',
+            outcome: 'failure',
+            actorUserId: userId,
+            ip: meta.ip,
+            userAgent: meta.userAgent,
+            metadata: { reason: 'sub_account_already_connected', exchange: input.exchange },
+          });
           throw new ConflictError(
             'This exchange sub-account is already connected',
             'EXCHANGE_ACCOUNT_TAKEN',

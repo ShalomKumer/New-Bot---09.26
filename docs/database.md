@@ -70,6 +70,15 @@ constraints that the platform's money-safety guarantees depend on:
 | one order per signal per connection | a retried fan-out trading twice for the same person |
 | unique signal dedupe key            | a replayed webhook creating a second signal         |
 | one guide per exchange              | two admins' first saves both creating a guide       |
+| one connection per exchange account | two people (or bots) trading one sub-account        |
+
+If `db:indexes` ever fails on `exchangeaccounts` with a duplicate `exchangeUid: null`, the
+collection holds accounts saved before that field existed (none can exist in a normal deployment:
+every create answered `503` until the Binance adapter shipped). Delete or backfill them first.
+
+`db:indexes` also drops indexes the models no longer declare, so it removes the old per-user
+`subAccountRef` index from a database that built it; until it runs there, a user adding two
+different sub-accounts under the same name still gets a misleading `409`.
 
 Without these indexes the application still runs — it is simply no longer safe.
 In production `autoIndex` is disabled, so this command is part of deployment.

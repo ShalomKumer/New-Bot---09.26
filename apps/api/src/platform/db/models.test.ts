@@ -56,6 +56,7 @@ const makeAccount = async (userId: Types.ObjectId, overrides: Record<string, unk
     exchange: 'binance',
     label: 'BTC sub-account',
     subAccountRef: `sub-${Math.random().toString(36).slice(2, 8)}`,
+    exchangeUid: `uid-${Math.random().toString(36).slice(2, 10)}`,
     apiKeyEncrypted: encrypted(),
     apiSecretEncrypted: encrypted(),
     permissions: { canTrade: true, canWithdraw: false },
@@ -116,11 +117,56 @@ describe('ExchangeAccount', () => {
     expect(found?.apiSecretEncrypted).toBeUndefined();
   });
 
+  it('does not treat the typed reference as an identity: two accounts may share a label', async () => {
+    const user = await makeUser();
+    await makeAccount(user._id, { subAccountRef: 'sub-a', exchangeUid: 'uid-1' });
+
+    await expect(
+      makeAccount(user._id, { subAccountRef: 'sub-a', exchangeUid: 'uid-2' }),
+    ).resolves.toBeDefined();
+  });
+
   it('rejects registering the same sub-account twice', async () => {
     const user = await makeUser();
-    await makeAccount(user._id, { subAccountRef: 'sub-a' });
+    await makeAccount(user._id, { subAccountRef: 'sub-a', exchangeUid: 'uid-1' });
 
-    await expect(makeAccount(user._id, { subAccountRef: 'sub-a' })).rejects.toThrow();
+    await expect(
+      makeAccount(user._id, { subAccountRef: 'sub-a', exchangeUid: 'uid-1' }),
+    ).rejects.toThrow(/E11000/);
+  });
+
+  it('refuses the same exchange account twice, however it is named and whoever adds it', async () => {
+    const alice = await makeUser();
+    const bob = await makeUser();
+    await makeAccount(alice._id, { exchangeUid: 'uid-1' });
+
+    await expect(
+      makeAccount(alice._id, { exchangeUid: 'uid-1', subAccountRef: 'spelled-differently' }),
+    ).rejects.toThrow(/E11000/);
+    await expect(makeAccount(bob._id, { exchangeUid: 'uid-1' })).rejects.toThrow(/E11000/);
+  });
+
+  it('allows the same uid on a different exchange', async () => {
+    const user = await makeUser();
+    await makeAccount(user._id, { exchange: 'binance', exchangeUid: 'uid-1' });
+
+    await expect(
+      makeAccount(user._id, { exchange: 'bybit', exchangeUid: 'uid-1' }),
+    ).resolves.toBeDefined();
+  });
+
+  it('will not store an account that does not say which exchange account it is', async () => {
+    const user = await makeUser();
+
+    await expect(makeAccount(user._id, { exchangeUid: undefined })).rejects.toThrow(/exchangeUid/);
+    await expect(makeAccount(user._id, { exchangeUid: '   ' })).rejects.toThrow(/exchangeUid/);
+  });
+
+  it('keeps the exchange uid out of the JSON a client would see', async () => {
+    const user = await makeUser();
+    const account = await makeAccount(user._id, { exchangeUid: 'uid-secret-ish' });
+
+    expect(JSON.stringify(account.toJSON())).not.toContain('uid-secret-ish');
   });
 });
 

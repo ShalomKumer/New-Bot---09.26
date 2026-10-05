@@ -84,4 +84,19 @@ describe('ExchangeAccountForm', () => {
     expect(onCreated).not.toHaveBeenCalled();
     expect(screen.getByText('נא להזין מפתח API')).toBeInTheDocument();
   });
+
+  it('counts a key without its surrounding spaces, as the API does', async () => {
+    const { client, onCreated } = renderForm();
+
+    await userEvent.type(screen.getByLabelText('שם החשבון'), 'חשבון בוט BTC');
+    await userEvent.type(screen.getByLabelText('מזהה חשבון המשנה'), 'sub-1');
+    // Ten characters, but only blanks: nothing the exchange could have issued.
+    await userEvent.type(screen.getByLabelText('מפתח API'), '          ');
+    await userEvent.type(screen.getByLabelText('סוד API'), 'a-valid-looking-secret');
+    await userEvent.click(screen.getByRole('button', { name: 'המשך' }));
+
+    expect(screen.getByText('נא להזין מפתח API')).toBeInTheDocument();
+    expect(client.createExchangeAccount).not.toHaveBeenCalled();
+    expect(onCreated).not.toHaveBeenCalled();
+  });
 });

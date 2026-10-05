@@ -75,6 +75,13 @@ export const envSchema = z.object({
   GOOGLE_CLIENT_ID: z.string().min(1).optional(),
   GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
   GOOGLE_REDIRECT_URI: z.string().url().optional(),
+
+  /**
+   * Switches Binance on. The only value there is `testnet`: the real exchange needs a check this
+   * build does not have (see docs/binance-adapter.md), so it cannot be named here at all. Unset
+   * keeps Binance off - every key is refused with 503. Not allowed in production.
+   */
+  BINANCE_NETWORK: z.enum(['testnet']).optional(),
 });
 
 const GOOGLE_KEYS = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REDIRECT_URI'] as const;
@@ -95,6 +102,16 @@ const envSchemaWithRules = envSchema.superRefine((env, ctx) => {
       code: z.ZodIssueCode.custom,
       path: ['WEB_APP_URL'],
       message: 'must be one of the origins listed in CORS_ORIGINS',
+    });
+  }
+
+  // Production must never run on a test exchange: keys saved there would be checked against the
+  // wrong exchange, and orders would go to play money.
+  if (env.NODE_ENV === 'production' && env.BINANCE_NETWORK !== undefined) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['BINANCE_NETWORK'],
+      message: 'is not allowed in production: only the Binance testnet is built so far',
     });
   }
 

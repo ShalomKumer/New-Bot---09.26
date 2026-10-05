@@ -44,6 +44,7 @@ so an unverified user can resend the link, check `/me`, or log out).
 | One exchange sub-account can be connected to at most one bot.                                  | Enforced by a DB unique index on `exchangeAccountId` - the mechanism that makes "trade 100% of the sub-account balance" safe. Nothing in application code can bypass it. |
 | A key with withdrawal permission is refused; nothing is saved.                                 | Checked before the key is ever encrypted or stored (`WITHDRAWAL_PERMISSION_DETECTED`).                                                                                   |
 | A key is verified through an `ExchangeAdapter` before it is trusted.                           | No adapter registered for that exchange yet → `503`, not a silent accept.                                                                                                |
+| An exchange sub-account belongs to one connection on the whole site.                           | Identified by the exchange's own account id read at verification, enforced by a unique index on `{ exchange, exchangeUid }` (`docs/binance-adapter.md`).                 |
 | The exchange's own error text is never shown to the client.                                    | It could describe internals we don't control; only our own generic message is returned.                                                                                  |
 | A connection needs an `active` bot and a `usable`, owned account, on a bot-supported exchange. | Each is checked explicitly, in that order, with its own error code.                                                                                                      |
 | A bot's webhook secret is shown exactly once (create/rotate).                                  | It is encrypted at rest; there is no "view secret" route, ever.                                                                                                          |
@@ -97,7 +98,7 @@ stop. It stops the users' bots too:
 | `SERVICE_UNAVAILABLE`                | 503    | No `ExchangeAdapter` registered for that exchange yet.                                  |
 | `EXCHANGE_KEY_REJECTED`              | 422    | The exchange rejected the key, or it cannot trade.                                      |
 | `WITHDRAWAL_PERMISSION_DETECTED`     | 422    | The key can withdraw funds.                                                             |
-| `EXCHANGE_ACCOUNT_TAKEN`             | 409    | Same user already has this `exchange` + `subAccountRef`.                                |
+| `EXCHANGE_ACCOUNT_TAKEN`             | 409    | This sub-account is already connected - by this user or another (same answer).          |
 | `EXCHANGE_ACCOUNT_CONNECTED`         | 409    | Deleting an account that is still linked.                                               |
 | `BOT_NOT_ACTIVE`                     | 409    | Connecting to, or turning on, a bot whose strategy is not `active`.                     |
 | `EXCHANGE_ACCOUNT_NOT_USABLE`        | 422    | Connecting, or turning a bot on, when the exchange flagged the key as no longer usable. |
@@ -126,9 +127,10 @@ verified their email, or every admin call answers `403 EMAIL_NOT_VERIFIED`
 ## The exchange adapter port
 
 `apps/api/src/exchanges/adapter.ts` defines `ExchangeAdapter` (currently just
-`verifyApiKey`) and a registry that starts **empty**. Nothing in this feature
-implements a real adapter - that is the Binance feature, next after this one.
-Until then, `POST /api/exchange-accounts` answers `503` for every exchange.
+`verifyApiKey`, which returns the exchange's account id and what the key may do) and a registry
+built from the adapters a deployment has switched on (`exchanges/configured-adapters.ts`).
+Binance's testnet adapter exists - see `docs/binance-adapter.md`. An exchange with no adapter
+switched on answers `503` on `POST /api/exchange-accounts`.
 
 ## The connection guide
 
@@ -138,6 +140,6 @@ start-trading flow that uses them are in `docs/connection-guide.md`.
 ## Not built here
 
 Placing orders, balances, symbol filters, and everything else an exchange
-adapter eventually needs belong to the Binance feature. The signal worker
+adapter eventually needs belong to the signal-worker feature. The signal worker
 (later) is what reads `botAcceptsSignals`, decrypts a connection's exchange
 account, and actually trades.

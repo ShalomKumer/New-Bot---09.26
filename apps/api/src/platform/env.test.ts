@@ -180,6 +180,27 @@ describe('parseEnv', () => {
     expect(parseEnv({ ...valid, ...google, NODE_ENV: 'production' }).NODE_ENV).toBe('production');
   });
 
+  it('keeps Binance off unless it is switched on', () => {
+    expect(parseEnv({ ...valid }).BINANCE_NETWORK).toBeUndefined();
+    expect(parseEnv({ ...valid, BINANCE_NETWORK: 'testnet' }).BINANCE_NETWORK).toBe('testnet');
+  });
+
+  it('only knows the Binance testnet: the real exchange cannot be named', () => {
+    for (const value of ['mainnet', 'live', 'production', 'TESTNET', 'testnet ', '']) {
+      expect(() => parseEnv({ ...valid, BINANCE_NETWORK: value }), value).toThrow(
+        /BINANCE_NETWORK/,
+      );
+    }
+  });
+
+  it('refuses to run the Binance testnet in production', () => {
+    expect(() =>
+      parseEnv({ ...valid, ...google, NODE_ENV: 'production', BINANCE_NETWORK: 'testnet' }),
+    ).toThrow(/BINANCE_NETWORK: is not allowed in production/);
+    // Without it, production boots as before.
+    expect(parseEnv({ ...valid, ...google, NODE_ENV: 'production' }).NODE_ENV).toBe('production');
+  });
+
   it('returns a frozen object so config cannot be mutated at runtime', () => {
     const env = parseEnv({ ...valid });
     expect(Object.isFrozen(env)).toBe(true);

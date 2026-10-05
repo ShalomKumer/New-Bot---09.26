@@ -51,10 +51,11 @@ minimalist UI, Hebrew RTL, light default + dark.
 - Secrets: never logged, never returned to clients, never defaulted. Env validated at boot; error
   messages name the variable, never the value.
 - Exchange keys: AES-256-GCM via `platform/crypto/secret-box`, bound to their owner. Reject any
-  key with withdrawal permission. Dev talks to Binance **testnet only**.
+  key with withdrawal permission. Dev talks to Binance **testnet only** (`BINANCE_NETWORK=testnet`;
+  the real exchange cannot be named, and production refuses to boot with it).
 - One exchange sub-account per bot; one order per signal per connection — enforced by unique
   indexes (run `db:indexes` on deploy). A key is verified through an `ExchangeAdapter` (empty
-  registry until an exchange feature registers one — 503 until then) and refused if it can
+  registry unless `BINANCE_NETWORK` switches one on — 503 until then) and refused if it can
   withdraw, before anything is ever stored (see `docs/bots-connections.md`).
 - Auth: httpOnly SameSite=Lax cookies, rotating refresh tokens with reuse detection,
   `requireAuth` reloads the user from the DB (never trust the token's role).
@@ -70,8 +71,20 @@ minimalist UI, Hebrew RTL, light default + dark.
    then plans. **Tell the user to switch to Opus for this planning step**, wait for confirmation.
 2. User approves the plan ("מאשר") → **tell the user to switch to Sonnet for the execution**,
    wait for confirmation → build in small chunks with tests, one commit per chunk.
-3. `/code-review` and `/security-review` on the branch's diff against `dev` before shipping —
-   always, every feature that touches auth, money, or UI. Fix what they find.
+   While building, `pnpm verify` runs after every chunk. An independent **QA agent** (Agent
+   tool, Sonnet, read-only) is spent only where it earns its tokens - the user wants it rare:
+   - **When:** a change to money or exchange logic, auth/security, or the unique indexes the
+     money-safety rules rest on; or a change that touches many modules at once. Not for UI-only
+     work, docs, tests, or a small fix: `pnpm verify` and the two reviews in step 3 cover those.
+   - **How often:** once per feature, on the finished diff against `dev`, before step 3. Never
+     after every chunk, and not a second time just because the first run found minor things.
+   - **Re-check:** only if it reported a BLOCKER or MAJOR, by `SendMessage` to the same agent
+     (it keeps its context) about the fixing commit alone - never a cold restart.
+   - If unsure whether a feature qualifies, ask the user in the plan instead of spawning it.
+3. `/code-review` and `/security-review` on the branch's diff against `dev` — **mandatory
+   before anything is pushed to git**, for every feature, not only auth/money/UI. Fix what they
+   find (or tell the user why a finding does not apply). Never push, and never open a PR, on a
+   branch that has not been through both.
 4. `/ship` — secret check, `pnpm verify`, conventional commit, push, PR link (base `dev`).
 5. User merges the PR and says "מוזג" → verify the merge → user runs `/compact` (or opens a new
    session).
@@ -112,7 +125,7 @@ Check the session's skill list at the start of every session for their exact ski
 - Keep context lean: `tail`/`grep` tool output, don't re-read unchanged files. No subagents for
   ordinary exploration — but do use the Agent tool where a skill's own instructions call for it
   (e.g. `/security-review`'s sub-task methodology), since that keeps large diffs out of the main
-  session instead of bloating it.
+  session instead of bloating it, and for the QA agent in the feature lifecycle.
 - Old codebase at `C:\Users\שלום קומר\Desktop\BOT - 2` is reference only. Never bulk-read it.
 - Design tokens are locked — see `docs/design.md`. Never hardcode a raw Tailwind color
   (`neutral-*`, `blue-*`, `red-*`, ...) in `apps/web`; extend the token set instead.
@@ -126,5 +139,6 @@ Check the session's skill list at the start of every session for their exact ski
 - `docs/design.md` — locked design tokens (colors, shape, type) for `apps/web`.
 - `docs/bots-connections.md` — bots/exchange-accounts/connections routes, rules, error codes.
 - `docs/connection-guide.md` — start-trading flow, per-exchange guide and screenshots, adding an exchange.
+- `docs/binance-adapter.md` — the Binance testnet adapter, `BINANCE_NETWORK`, one connection per sub-account, why testnet only.
 - `docs/roadmap.md` — what's committed next; `/new-feature` checks it before branching.
 - Architecture (living): https://claude.ai/code/artifact/403305d0-578a-48bc-a683-35fb92cfc434

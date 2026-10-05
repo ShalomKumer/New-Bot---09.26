@@ -6,11 +6,30 @@ starting a new branch and asks first if the branch name skips it.
 ## Committed next
 
 Nothing is committed: the user picks the next feature. Shipped most recently:
-`feature/subaccount-connection-flow` (exchange choice, editable step-by-step guide, key) - see
-`docs/connection-guide.md`. Binance is the first exchange; the user's direction is that more
-exchanges follow one by one, so nothing in that flow may assume a single exchange.
+`feature/binance-adapter` (Binance testnet adapter, one connection per sub-account) - see
+`docs/binance-adapter.md` - and before it `feature/subaccount-connection-flow` (exchange choice,
+editable step-by-step guide, key) - see `docs/connection-guide.md`. Binance is the first exchange;
+the user's direction is that more exchanges follow one by one, so nothing in that flow may assume a
+single exchange.
+
+## Release conditions for real money (not for the testnet)
+
+- **Binance mainnet:** call `GET /sapi/v1/account/apiRestrictions` and refuse a key that can
+  withdraw or transfer, and require `enableSpotAndMarginTrading` for "can trade" (the account flags
+  the testnet adapter reads describe the account, not the key); decide how users allowlist our
+  server IP; and keep testnet and mainnet uids apart (`ExchangeAccount.exchangeUid` is not scoped
+  to a network, which is fine only while the two never share a database). See
+  `docs/binance-adapter.md`.
 
 ## After that
+
+- **Replacing an exchange key (needed soon after the testnet works)** - a sub-account is now
+  unique by the exchange's uid, so a user whose key leaked or expired cannot just add the new key
+  as a second account (409), and an account that runs a bot cannot be deleted. They would have to
+  delete the bot (its positions become theirs to manage), the account, and start over. Needs a
+  "replace key" action on an existing account: verify the new key with the adapter, require the
+  **same uid**, then swap the encrypted values in place and keep the connection, the bot and the
+  `isUsable` state. Found in the `/code-review` of `feature/binance-adapter` (2026-10-04).
 
 - **Connectivity monitor (release condition before real trading)** - the site can only
   act on a bot while it can reach the user's sub-account. Nothing re-checks an
@@ -36,7 +55,16 @@ exchanges follow one by one, so nothing in that flow may assume a single exchang
   `active`, and the account is usable. The deactivation / reactivation emails are
   fire-and-forget; give them a durable queue with the worker.
 
-- **Binance adapter (testnet)** - implements `ExchangeAdapter` from
+- **Binance adapter (testnet) - BUILT in `feature/binance-adapter`; the real-browser walk
+  below is only PARTLY done and the rest is deferred by the user.** (2026-10-05: walked against
+  the real testnet in an isolated in-memory sandbox - a made-up key is refused, a real key
+  reaches Binance and the signature is accepted, the uid and SPOT permission are read - but the
+  real testnet reports `canWithdraw: true` for every account, so the withdrawal rule refuses every
+  testnet key and the connect-an-account -> start-a-bot path could not be walked to the end. The
+  user chose to keep developing and to settle this "when we are about to connect to exchanges for
+  real"; the options are in `docs/binance-adapter.md`, "Known limits". This stays a release
+  condition: do not call exchange connections done, and do not trade, before it is decided and
+  walked.) Implements `ExchangeAdapter` from
   `apps/api/src/exchanges/adapter.ts`. Release condition, not optional: the
   bots-connections-ui golden path (add exchange account → connect to a bot →
   pause/resume → disconnect) could not be exercised end-to-end while this

@@ -1,6 +1,9 @@
 import { model, Schema, Types, type InferSchemaType, type Model } from 'mongoose';
 import { exchangeIdSchema } from '@app/shared';
 
+/** The longest account id we store; the service refuses an adapter's id above this. */
+export const EXCHANGE_UID_MAX_LENGTH = 64;
+
 /** Storage shape of an AES-256-GCM encrypted value. Never readable as-is. */
 const encryptedSecretSchema = new Schema(
   {
@@ -29,11 +32,18 @@ const exchangeAccountSchema = new Schema(
     label: { type: String, required: true, trim: true, maxlength: 80 },
 
     /**
-     * The sub-account identifier as the exchange names it. Exchanges differ
-     * here (email on one, uid on another), so it is stored as free text and
-     * interpreted by that exchange's adapter.
+     * What the user calls the sub-account on the exchange (its name or email, as they typed it).
+     * A label only: nothing is decided from it - `exchangeUid` is the identity.
      */
     subAccountRef: { type: String, required: true, trim: true, maxlength: 200 },
+
+    /**
+     * The exchange's own id for the account the key belongs to (Binance: `uid`), read from the
+     * exchange when the key was verified - never typed by the user. This is what makes a
+     * sub-account unique across the whole site: `subAccountRef` is free text and could be
+     * spelled differently each time.
+     */
+    exchangeUid: { type: String, required: true, trim: true, maxlength: EXCHANGE_UID_MAX_LENGTH },
 
     apiKeyEncrypted: { type: encryptedSecretSchema, required: true, select: false },
     apiSecretEncrypted: { type: encryptedSecretSchema, required: true, select: false },
@@ -60,6 +70,8 @@ const exchangeAccountSchema = new Schema(
       transform: (_doc, ret: Record<string, unknown>) => {
         delete ret['apiKeyEncrypted'];
         delete ret['apiSecretEncrypted'];
+        // Not for clients: nothing in the product shows it.
+        delete ret['exchangeUid'];
         delete ret['__v'];
         return ret;
       },
@@ -67,8 +79,11 @@ const exchangeAccountSchema = new Schema(
   },
 );
 
-// A user cannot register the same sub-account twice on the same exchange.
-exchangeAccountSchema.index({ userId: 1, exchange: 1, subAccountRef: 1 }, { unique: true });
+// No two connections - by one user or two - can share a sub-account on the exchange: it is
+// identified by the exchange's own id for it, so retyping the reference does not get around this.
+// A sub-account that two bots (or two people) trade on at once would have them fight over one
+// balance. (`subAccountRef` is only a label, so it has no index of its own.)
+exchangeAccountSchema.index({ exchange: 1, exchangeUid: 1 }, { unique: true });
 
 exchangeAccountSchema.pre('validate', function preValidate() {
   if (this.permissions?.canWithdraw === true) {
