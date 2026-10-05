@@ -56,7 +56,15 @@ single exchange.
   fire-and-forget; give them a durable queue with the worker.
 
 - **Binance adapter (testnet) - BUILT in `feature/binance-adapter`; the real-browser walk
-  below is still owed before calling it done.** Implements `ExchangeAdapter` from
+  below is only PARTLY done and the rest is deferred by the user.** (2026-10-05: walked against
+  the real testnet in an isolated in-memory sandbox - a made-up key is refused, a real key
+  reaches Binance and the signature is accepted, the uid and SPOT permission are read - but the
+  real testnet reports `canWithdraw: true` for every account, so the withdrawal rule refuses every
+  testnet key and the connect-an-account -> start-a-bot path could not be walked to the end. The
+  user chose to keep developing and to settle this "when we are about to connect to exchanges for
+  real"; the options are in `docs/binance-adapter.md`, "Known limits". This stays a release
+  condition: do not call exchange connections done, and do not trade, before it is decided and
+  walked.) Implements `ExchangeAdapter` from
   `apps/api/src/exchanges/adapter.ts`. Release condition, not optional: the
   bots-connections-ui golden path (add exchange account → connect to a bot →
   pause/resume → disconnect) could not be exercised end-to-end while this

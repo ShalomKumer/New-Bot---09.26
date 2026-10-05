@@ -63,10 +63,22 @@ server's IP. Until then the environment cannot name the real exchange at all.
 
 ## Known limits
 
-- **A testnet key may report `canWithdraw: true`.** The account flag is not about the key, and
-  Binance's testnet examples show it as `true`. The platform's rule is to refuse such a key, and
-  this adapter passes the flag through unchanged. If the real testnet does return `true`, the
-  testnet cannot be used until that is decided; do not weaken the check silently.
+- **No testnet key can be connected yet: the real testnet reports `canWithdraw: true`.**
+  Observed on 2026-10-05 against `testnet.binance.vision` with a freshly generated HMAC key: the
+  reply was `canTrade: true`, `canWithdraw: true`, `permissions: ["SPOT"]`, with a `uid`. The flag
+  describes the account, not the key (the testnet has no key permissions to set and no real
+  withdrawals), so the rule "refuse a key that can withdraw" refuses every testnet key with
+  `WITHDRAWAL_PERMISSION_DETECTED`. The adapter passes the flag through unchanged, on purpose:
+  the rule is not weakened silently. What _did_ work against the real testnet: the signature
+  (a wrong secret gives `-1022`, a made-up key `-2015`, a malformed one `-2014`), reading the
+  `uid`, and the `SPOT` permission.
+  **Decision deferred by the user (2026-10-05): continue developing, and settle this when the
+  platform is about to connect to exchanges for real.** The two options on the table: (A) a
+  testnet-only exception in this adapter (the flag is ignored because the testnet has no
+  withdrawals; mainnet needs its own adapter that checks `apiRestrictions`, and the environment
+  already cannot name mainnet), or (B) keep refusing and test connections some other way. Until
+  then nothing that needs a connected testnet account (connecting a bot, the signal worker) can be
+  exercised end to end against the testnet.
 - **IP-restricted keys.** A key limited to other IPs is refused as `invalid_credentials` (`-2015`).
   The connection guide should tell users how to handle that once we have a fixed server address.
 - **No monitoring yet:** nothing re-checks a key after it is saved; see "Connectivity monitor" in
