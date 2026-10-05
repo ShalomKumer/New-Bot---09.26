@@ -30,6 +30,9 @@ single exchange.
   "replace key" action on an existing account: verify the new key with the adapter, require the
   **same uid**, then swap the encrypted values in place and keep the connection, the bot and the
   `isUsable` state. Found in the `/code-review` of `feature/binance-adapter` (2026-10-04).
+  Note: `/exchange-accounts` no longer has an add form (`chore/exchange-accounts-list-only`);
+  it lists, renames and deletes, and an account that shows "לא תקין" has no action there yet, so this is
+  where "replace key" belongs. New accounts still come only from the guided flow.
 
 - **Connectivity monitor (release condition before real trading)** - the site can only
   act on a bot while it can reach the user's sub-account. Nothing re-checks an

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
-import { EXCHANGE_NAMES, SUPPORTED_EXCHANGES } from '@app/shared';
 import type { ExchangeId } from '@app/shared';
 import type { ExchangeAccount } from '../../api/botsClient.js';
 import { invalidFieldsOf } from '../../api/fieldErrors.js';
@@ -42,8 +41,8 @@ const hasErrors = (errors: Errors): boolean =>
   Object.values(errors).some((message) => message !== undefined);
 
 export interface ExchangeAccountFormProps {
-  /** A fixed exchange (no picker), or omitted to let the user choose among the supported ones. */
-  readonly exchange?: ExchangeId;
+  /** The exchange the account is saved on: the guided flow has already chosen it. */
+  readonly exchange: ExchangeId;
   readonly submitLabel: string;
   /** Called with the saved account, after the form has cleared the key and secret it held. */
   readonly onCreated: (account: ExchangeAccount) => void;
@@ -54,17 +53,12 @@ export interface ExchangeAccountFormProps {
  * one that can withdraw before anything is stored; this only collects the four values.
  */
 export const ExchangeAccountForm = ({
-  exchange: fixedExchange,
+  exchange,
   submitLabel,
   onCreated,
 }: ExchangeAccountFormProps) => {
   const client = useBotsClient();
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
-
-  const [pickedExchange, setPickedExchange] = useState<ExchangeId>(
-    SUPPORTED_EXCHANGES[0] ?? 'binance',
-  );
-  const exchange = fixedExchange ?? pickedExchange;
 
   const [values, setValues] = useState<Values>(EMPTY);
   const [errors, setErrors] = useState<Errors>({});
@@ -126,27 +120,6 @@ export const ExchangeAccountForm = ({
   return (
     <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
       {formError !== null && <Alert tone="error">{formError}</Alert>}
-
-      {fixedExchange === undefined && (
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="exchange" className="text-sm font-medium">
-            בורסה
-          </label>
-          <select
-            id="exchange"
-            value={exchange}
-            onChange={(event) => setPickedExchange(event.target.value as ExchangeId)}
-            disabled={submitting}
-            className="h-11 w-full rounded-xl border border-line bg-surface px-4 text-base text-ink transition-colors focus:outline-2 focus:outline-offset-0 focus:outline-accent disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {SUPPORTED_EXCHANGES.map((id) => (
-              <option key={id} value={id}>
-                {EXCHANGE_NAMES[id]}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
 
       <Input
         label="שם החשבון"

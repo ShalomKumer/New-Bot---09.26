@@ -32,7 +32,7 @@ or set `VITE_API_URL` (the API origin) at build time and let CORS do its job.
 | `/strategies/:id`       | verified      | Strategy page + "להתחיל לסחור". An admin also gets the management panel.                          |
 | `/strategies/:id/start` | verified      | Exchange choice, the exchange's step-by-step guide, then the key. See `docs/connection-guide.md`. |
 | `/bots`                 | verified      | "בוטים": the user's own bots - on/off switch, delete, strategy-off notice.                        |
-| `/exchange-accounts`    | verified      | List, add, rename (label only, never the credentials), delete own accounts.                       |
+| `/exchange-accounts`    | verified      | List, rename (label only), delete own accounts. Never takes a key: new ones come via the guide.   |
 | anything else           | everyone      | Not found.                                                                                        |
 
 Guards (`components/guards.tsx`): `RequireGuest` sends a signed-in user home
