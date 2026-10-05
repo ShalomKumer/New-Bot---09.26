@@ -38,7 +38,7 @@ export const HomePage = () => {
 
   return (
     <Layout title={`שלום, ${user.displayName}`}>
-      <p className="text-ink-muted">החשבון מוכן. חברו חשבון בורסה כדי להתחיל.</p>
+      <p className="text-ink-muted">החשבון מוכן. בחרו אסטרטגיה וחברו חשבון בורסה כדי להתחיל.</p>
       <div className="flex flex-col gap-3 sm:flex-row">
         <Link to="/strategies" className={buttonClassName('primary', 'flex-1')}>
           לאסטרטגיות

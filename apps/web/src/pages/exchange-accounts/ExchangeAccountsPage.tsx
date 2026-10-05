@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { EXCHANGE_NAMES } from '@app/shared';
 import { describeError } from '../../api/messages.js';
 import type { ExchangeAccount } from '../../api/botsClient.js';
 import { Alert } from '../../components/Alert.js';
-import { Button } from '../../components/Button.js';
+import { Button, buttonClassName } from '../../components/Button.js';
 import { Input } from '../../components/Input.js';
 import { Layout } from '../../components/Layout.js';
 import { TextButton } from '../../components/TextButton.js';
 import { LoadingState } from '../../components/LoadingState.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
-import { ExchangeAccountForm } from './ExchangeAccountForm.js';
 import { validateLabel } from './validation.js';
 
 interface AccountRowProps {
@@ -220,18 +220,16 @@ export const ExchangeAccountsPage = () => {
 
       <section className="flex flex-col gap-4 border-t border-line pt-8">
         <h2 className="text-lg font-semibold tracking-tight">חיבור חשבון חדש</h2>
-
-        {/* Gated on the initial load finishing: submitting before the list
-            arrives could see the GET's (older) snapshot overwrite state and
-            make the just-created account vanish from the screen. */}
-        {accounts === null ? (
-          <LoadingState />
-        ) : (
-          <ExchangeAccountForm
-            submitLabel="חיבור חשבון"
-            onCreated={(created) => setAccounts((current) => [...(current ?? []), created])}
-          />
-        )}
+        {/* The only way in is the guided flow, which knows the exchange and the strategy; nothing
+            on this page ever takes an API key. */}
+        <p className="text-ink-muted">
+          חשבון חדש מתחבר כשמתחילים מסחר באסטרטגיה: בוחרים אסטרטגיה ופועלים לפי המדריך.
+        </p>
+        <div>
+          <Link to="/strategies" className={buttonClassName('secondary')}>
+            לאסטרטגיות
+          </Link>
+        </div>
       </section>
     </Layout>
   );
