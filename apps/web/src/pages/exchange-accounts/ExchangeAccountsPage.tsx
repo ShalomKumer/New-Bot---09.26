@@ -219,7 +219,7 @@ export const ExchangeAccountsPage = () => {
       </section>
 
       <section className="flex flex-col gap-4 border-t border-line pt-8">
-        <h2 className="text-lg font-semibold tracking-tight">חיבור חשבון חדש</h2>
+        <h2 className="text-lg font-semibold tracking-tight">איך מחברים חשבון חדש</h2>
         {/* The only way in is the guided flow, which knows the exchange and the strategy; nothing
             on this page ever takes an API key. */}
         <p className="text-ink-muted">
