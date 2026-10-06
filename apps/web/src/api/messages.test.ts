@@ -13,6 +13,13 @@ describe('describeError', () => {
     expect(describeError(new ApiError(429, 'VERIFICATION_COOLDOWN', 'x'))).toMatch(/פחות מדקה/);
   });
 
+  it('explains a bot that changed or vanished under the user, instead of a generic failure', () => {
+    expect(describeError(new ApiError(409, 'STATUS_CHANGED_CONCURRENTLY', 'x'))).toMatch(
+      /השתנה בינתיים/,
+    );
+    expect(describeError(new ApiError(404, 'NOT_FOUND', 'x'))).toMatch(/נמחק בינתיים/);
+  });
+
   it('explains the guide errors an admin can hit', () => {
     expect(describeError(new ApiError(409, 'GUIDE_VERSION_CONFLICT', 'x'))).toMatch(/מישהו אחר/);
     expect(describeError(new ApiError(415, 'UNSUPPORTED_IMAGE_TYPE', 'x'))).toMatch(/PNG, JPEG/);

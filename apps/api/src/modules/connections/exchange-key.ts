@@ -78,7 +78,10 @@ export const verifyExchangeKey = async ({
     throw toVerificationError(error);
   }
 
-  if (keyInfo.canWithdraw) throw new WithdrawalPermissionError();
+  // Fail closed: only an adapter that says, in so many words, that the key cannot withdraw gets
+  // past this. One that leaves the answer out has not verified the rule.
+  const canWithdraw: unknown = keyInfo.canWithdraw;
+  if (canWithdraw !== false) throw new WithdrawalPermissionError();
   if (!keyInfo.canTrade) throw new ExchangeKeyRejectedError();
 
   // The id the whole "one sub-account, one bot" rule rests on. An adapter that cannot say

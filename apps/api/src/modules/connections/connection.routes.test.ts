@@ -60,6 +60,14 @@ const fakeBinanceAdapter: ExchangeAdapter = {
     if (apiKey === 'max-id-key') {
       return { accountId: 'y'.repeat(64), canTrade: true, canWithdraw: false };
     }
+    if (apiKey === 'silent-withdraw-key') {
+      // An adapter that does not say whether the key can withdraw has not verified the rule.
+      return { accountId: 'uid-silent', canTrade: true } as unknown as ReturnType<
+        ExchangeAdapter['verifyApiKey']
+      > extends Promise<infer Info>
+        ? Info
+        : never;
+    }
     if (apiKey === 'padded-id-key') {
       return { accountId: '  uid-of-shared-key  ', canTrade: true, canWithdraw: false };
     }
@@ -310,6 +318,16 @@ describe('POST /api/connections - starting a bot', () => {
       });
     });
 
+    it('refuses a key when the adapter does not say whether it can withdraw', async () => {
+      const { user, bot } = await setup();
+
+      const res = await startBot(user, bot.id, { apiKey: 'silent-withdraw-key' });
+
+      expect(res.status).toBe(422);
+      expect(res.body.error.code).toBe('WITHDRAWAL_PERMISSION_DETECTED');
+      expect(await ConnectionModel.countDocuments()).toBe(0);
+    });
+
     it('refuses a key that cannot trade', async () => {
       const { user, bot } = await setup();
 
@@ -486,6 +504,30 @@ describe('POST /api/connections - starting a bot', () => {
       expect(await ConnectionModel.countDocuments()).toBe(1);
     });
 
+    it('does not call any other duplicate "you already run this strategy"', async () => {
+      // A database that still carries an index the models gave up (say, not yet migrated) can
+      // answer with a duplicate that has nothing to do with this user's strategies.
+      const { cookie: admin } = await registerAdmin();
+      const { cookie: alice } = await registerUser('alice@example.com', 'Alice');
+      const { cookie: bob } = await registerUser('bob@example.com', 'Bob');
+      const bot = await createActiveBot(admin);
+      await ConnectionModel.collection.createIndex(
+        { 'account.subAccountRef': 1 },
+        { unique: true, name: 'stale-test-index' },
+      );
+      try {
+        expect((await startBot(alice, bot.id, { subAccountRef: 'same-ref' })).status).toBe(201);
+
+        const res = await startBot(bob, bot.id, { subAccountRef: 'same-ref' });
+
+        expect(res.status).toBe(500);
+        expect(res.body.error.code).not.toBe('ALREADY_CONNECTED_TO_BOT');
+        expect(res.body.error.code).not.toBe('EXCHANGE_ACCOUNT_TAKEN');
+      } finally {
+        await ConnectionModel.collection.dropIndex('stale-test-index');
+      }
+    });
+
     it('lets exactly one of two simultaneous requests for one sub-account win', async () => {
       const { cookie: admin } = await registerAdmin();
       const { cookie: alice } = await registerUser('alice@example.com', 'Alice');
@@ -547,6 +589,27 @@ describe('POST /api/connections - starting a bot', () => {
       .set('Content-Type', 'text/plain')
       .send('botId=x');
     expect(res.status).toBe(415);
+  });
+});
+
+describe('a malformed or foreign id on every owner route', () => {
+  it.each([
+    ['GET', (id: string) => request(app).get(`/api/connections/${id}`)],
+    [
+      'PATCH status',
+      (id: string) =>
+        request(app).patch(`/api/connections/${id}/status`).send({ status: 'paused' }),
+    ],
+    ['DELETE', (id: string) => request(app).delete(`/api/connections/${id}`)],
+  ])("%s answers 404, never 403, for an id that is not the caller's", async (_name, call) => {
+    const { connection } = await setupRunningBot();
+    const { cookie: bob } = await registerUser('bob@example.com', 'Bob');
+
+    for (const id of ['not-an-id', '507f1f77bcf86cd799439011', connection.id as string]) {
+      const res = await call(id).set('Cookie', bob);
+      expect(res.status, id).toBe(404);
+    }
+    expect(await ConnectionModel.countDocuments()).toBe(1);
   });
 });
 

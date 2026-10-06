@@ -146,6 +146,22 @@ describe('Connection', () => {
     expect(found?.account.apiSecretEncrypted?.ciphertext).toBe('Y3Q=');
   });
 
+  it('does not hand the keys back on the document an update returns either', async () => {
+    const user = await makeUser();
+    const bot = await makeBot(user._id);
+    const connection = await makeConnection(user._id, bot._id);
+
+    const renamed = await ConnectionModel.findOneAndUpdate(
+      { _id: connection._id },
+      { $set: { 'account.label': 'Renamed' } },
+      { returnDocument: 'after' },
+    );
+
+    expect(renamed?.account.label).toBe('Renamed');
+    expect(renamed?.account.apiKeyEncrypted).toBeUndefined();
+    expect(renamed?.account.apiSecretEncrypted).toBeUndefined();
+  });
+
   it('keeps the exchange uid out of the JSON a client would see', async () => {
     const user = await makeUser();
     const bot = await makeBot(user._id);

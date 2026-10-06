@@ -9,7 +9,7 @@ import type { Env } from '../../platform/env.js';
 import type { Logger } from '../../platform/logger.js';
 import { AppError, ConflictError, NotFoundError } from '../../platform/http/errors.js';
 import { loadEncryptionKey } from '../../platform/crypto/secret-box.js';
-import { isDuplicateKeyError, isDuplicateKeyOn } from '../../platform/db/mongo-errors.js';
+import { isDuplicateKeyOn } from '../../platform/db/mongo-errors.js';
 import { findOneOrThrow } from '../../platform/db/find-or-throw.js';
 import type { ExchangeAdapterRegistry } from '../../exchanges/adapter.js';
 import { createAuditService } from '../audit/audit.service.js';
@@ -236,8 +236,9 @@ export const createConnectionService = ({
             'EXCHANGE_ACCOUNT_TAKEN',
           );
         }
-        // The (user, strategy) index: a second request for the same strategy won the race.
-        if (isDuplicateKeyError(error)) throw alreadyConnectedToBot();
+        // The (user, strategy) index: a second request for the same strategy won the race. Any
+        // other duplicate is not that, and must not be told to the user as if it were.
+        if (isDuplicateKeyOn(error, 'botId')) throw alreadyConnectedToBot();
         throw error;
       }
     },

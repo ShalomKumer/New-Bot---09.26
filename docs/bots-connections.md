@@ -121,21 +121,23 @@ own id, the two encrypted values, the permissions seen at verification, and `isU
 
 ## Error codes
 
-| Code                             | Status | Where                                                                         |
-| -------------------------------- | ------ | ----------------------------------------------------------------------------- |
-| `EMAIL_NOT_VERIFIED`             | 403    | Every route in this feature, for a signed-in but unverified user.             |
-| `BOT_KEY_TAKEN`                  | 409    | Admin bot create, duplicate `key`.                                            |
-| `BOT_RETIRED`                    | 409    | Admin bot update, bot is retired.                                             |
-| `BOT_NOT_DRAFT`                  | 409    | Admin bot delete, bot was ever activated.                                     |
-| `INVALID_STATUS_TRANSITION`      | 409    | Bot or connection status move the lifecycle forbids.                          |
-| `SERVICE_UNAVAILABLE`            | 503    | No `ExchangeAdapter` registered for that exchange yet.                        |
-| `EXCHANGE_KEY_REJECTED`          | 422    | The exchange rejected the key, or it cannot trade.                            |
-| `WITHDRAWAL_PERMISSION_DETECTED` | 422    | The key can withdraw funds.                                                   |
-| `EXCHANGE_ACCOUNT_TAKEN`         | 409    | This sub-account already runs a bot - this user's or another's (same answer). |
-| `BOT_NOT_ACTIVE`                 | 409    | Starting, or turning on, a bot whose strategy is not `active`.                |
-| `EXCHANGE_ACCOUNT_NOT_USABLE`    | 422    | Turning a bot on when the exchange flagged the key as no longer usable.       |
-| `EXCHANGE_NOT_SUPPORTED_BY_BOT`  | 422    | The chosen exchange is not in the strategy's `supportedExchanges`.            |
-| `ALREADY_CONNECTED_TO_BOT`       | 409    | This user already runs this strategy.                                         |
+| Code                             | Status | Where                                                                                |
+| -------------------------------- | ------ | ------------------------------------------------------------------------------------ |
+| `EMAIL_NOT_VERIFIED`             | 403    | Every route in this feature, for a signed-in but unverified user.                    |
+| `BOT_KEY_TAKEN`                  | 409    | Admin bot create, duplicate `key`.                                                   |
+| `BOT_RETIRED`                    | 409    | Admin bot update, bot is retired.                                                    |
+| `BOT_NOT_DRAFT`                  | 409    | Admin bot delete, bot was ever activated.                                            |
+| `INVALID_STATUS_TRANSITION`      | 409    | Bot or connection status move the lifecycle forbids.                                 |
+| `SERVICE_UNAVAILABLE`            | 503    | No `ExchangeAdapter` registered for that exchange yet.                               |
+| `EXCHANGE_KEY_REJECTED`          | 422    | The exchange rejected the key, or it cannot trade.                                   |
+| `WITHDRAWAL_PERMISSION_DETECTED` | 422    | The key can withdraw funds.                                                          |
+| `EXCHANGE_ACCOUNT_TAKEN`         | 409    | This sub-account already runs a bot - this user's or another's (same answer).        |
+| `BOT_NOT_ACTIVE`                 | 409    | Starting, or turning on, a bot whose strategy is not `active`.                       |
+| `EXCHANGE_ACCOUNT_NOT_USABLE`    | 422    | Turning a bot on when the exchange flagged the key as no longer usable.              |
+| `EXCHANGE_NOT_SUPPORTED_BY_BOT`  | 422    | The chosen exchange is not in the strategy's `supportedExchanges`.                   |
+| `STATUS_CHANGED_CONCURRENTLY`    | 409    | A bot's status changed between the check and the write (e.g. the system paused it).  |
+| `NOT_FOUND`                      | 404    | Not the caller's, or not there - the same answer, so an id never confirms it exists. |
+| `ALREADY_CONNECTED_TO_BOT`       | 409    | This user already runs this strategy.                                                |
 
 ## Becoming an admin
 

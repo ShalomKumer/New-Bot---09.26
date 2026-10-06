@@ -21,6 +21,9 @@ import {
  *
  * It was written while no real user existed. It refuses to run in production: a production
  * database with old-shape bots in it would need their sub-accounts carried over, not deleted.
+ *
+ * Without `--yes` it only reports - which database it is connected to, and what it would delete -
+ * and changes nothing: `NODE_ENV` says nothing about which cluster `MONGODB_URI` points at.
  */
 const main = async (): Promise<void> => {
   const env = parseEnv(process.env);
@@ -33,10 +36,24 @@ const main = async (): Promise<void> => {
   const db = mongoose.connection.db;
   if (db === undefined) throw new Error('No database handle after connecting');
 
-  const removed = await db.collection('connections').deleteMany({ account: { $exists: false } });
+  const oldShape = { account: { $exists: false } };
+  const oldBots = await db.collection('connections').countDocuments(oldShape);
+  const legacy = await db.listCollections({ name: 'exchangeaccounts' }).toArray();
+  const oldAccounts =
+    legacy.length > 0 ? await db.collection('exchangeaccounts').countDocuments({}) : 0;
+
+  console.warn(`Database: ${db.databaseName}`);
+  console.warn(`Bots in the old shape: ${oldBots}`);
+  console.warn(`Old exchange accounts (with their keys): ${oldAccounts}`);
+  if (!process.argv.includes('--yes')) {
+    console.warn('\nNothing changed. If this is the right database, run it again with --yes.');
+    await disconnectFromDatabase();
+    return;
+  }
+
+  const removed = await db.collection('connections').deleteMany(oldShape);
   console.warn(`Bots in the old shape removed: ${removed.deletedCount}`);
 
-  const legacy = await db.listCollections({ name: 'exchangeaccounts' }).toArray();
   if (legacy.length > 0) {
     await db.dropCollection('exchangeaccounts');
     console.warn('Old exchange accounts collection dropped.');

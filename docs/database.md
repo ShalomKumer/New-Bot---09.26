@@ -76,10 +76,12 @@ Moving a database from the old shape (an exchange account as its own collection,
 it) to the current one (the sub-account inside the bot) is one command, for development databases:
 
 ```bash
-pnpm --filter @app/api db:migrate:bot-owns-account
+pnpm --filter @app/api db:migrate:bot-owns-account          # reports which database and what it would delete
+pnpm --filter @app/api db:migrate:bot-owns-account -- --yes # then does it
 ```
 
-It deletes the bots stored in the old shape, drops the old `exchangeaccounts` collection (its
+Run bare, it only reports and changes nothing (`NODE_ENV` says nothing about which cluster
+`MONGODB_URI` points at). With `--yes` it deletes the bots stored in the old shape, drops the old `exchangeaccounts` collection (its
 encrypted keys included) and builds the indexes. It refuses to run in production: it was written
 while no real user existed, and a production database holding old-shape bots would need their
 sub-accounts carried over, not deleted. Until it has run, the new unique index on a sub-account's

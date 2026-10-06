@@ -26,6 +26,10 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
   to a network, which is fine only while the two never share a database). See
   `docs/binance-adapter.md`.
 
+- **Rate limit on starting a bot (QA, 2026-10-06):** `POST /api/connections` makes one signed
+  request to the exchange per call, and the only limit is the global per-IP one. Add a per-user
+  limit before mainnet, so a verified account cannot burn the server's exchange request weight (a
+  Binance 418/429 is treated as "unreachable", which would also hit order placement).
 - **Master account vs sub-account (found 2026-10-06):** nothing checks that a key belongs to a
   _sub-account_. The adapter reads the uid, `canTrade`, `canWithdraw` and the SPOT permission only
   (`binance-adapter.ts`), and `subAccountRef` is a label the user typed - so a user can connect their
@@ -97,7 +101,10 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
 - **Signal worker - what the bot/sub-account design adds (2026-10-06)** - a sell signal for a coin
   the account does not hold is a no-op (not an error, not a buy); a buy with no quote balance is a
   recorded failure the user is told about, and the bot stays on; the swap lock above; orders keep a
-  snapshot of the account's label and exchange.
+  snapshot of the account's label and exchange. Order idempotency is keyed on the connection, and a
+  deleted-and-restarted bot is a new connection: fan a signal out only to bots created before it, and
+  load a bot's keys through one explicit function (a query that selects `account` as a whole
+  would pull them in).
 - **A bot's own numbers (after the worker)** - the user sees, per bot and with the permission the
   site has: what the sub-account holds (coins / USDT), what that is worth in dollars or shekels,
   how many trades (buys and sells) the bot made **while it was on**, and the profit in percent **since

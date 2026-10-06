@@ -19,6 +19,8 @@ const byCode: Readonly<Record<string, string>> = {
   BOT_NOT_DRAFT: 'אפשר למחוק רק אסטרטגיה שעדיין בטיוטה',
   BOT_NOT_ACTIVE: 'האסטרטגיה אינה פעילה כרגע, ולכן אי אפשר להפעיל עליה בוט',
   INVALID_STATUS_TRANSITION: 'לא ניתן לעבור למצב הזה מהמצב הנוכחי',
+  STATUS_CHANGED_CONCURRENTLY: 'מצב הבוט השתנה בינתיים. בדקו אותו ונסו שוב',
+  NOT_FOUND: 'הפריט לא נמצא. ייתכן שנמחק בינתיים',
   SERVICE_UNAVAILABLE: 'השירות אינו זמין כרגע. נסו שוב מאוחר יותר',
   EXCHANGE_KEY_REJECTED: 'הבורסה דחתה את המפתח שסופק',
   WITHDRAWAL_PERMISSION_DETECTED:
