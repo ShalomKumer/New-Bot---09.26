@@ -568,6 +568,24 @@ describe('MyBotsPage', () => {
     });
   });
 
+  it('says which bot each rename and delete button belongs to, as every card has the same two', async () => {
+    const client = createFakeBotsClient();
+    client.listConnections.mockResolvedValue([
+      withStrategy(strategy({ id: 'bot-1', name: 'BTC 1D' }), { id: 'conn-1', botId: 'bot-1' }),
+      withStrategy(strategy({ id: 'bot-2', name: 'ETH 4H' }), { id: 'conn-2', botId: 'bot-2' }),
+    ]);
+    renderPage(client);
+    await waitForLoaded();
+
+    const renames = screen.getAllByRole('button', { name: 'שינוי שם התת-חשבון' });
+    const deletes = screen.getAllByRole('button', { name: 'מחיקה' });
+    expect(renames.map((b) => b.getAttribute('aria-describedby'))).toHaveLength(2);
+    expect(renames[0]).toHaveAccessibleDescription('BTC 1D');
+    expect(renames[1]).toHaveAccessibleDescription('ETH 4H');
+    expect(deletes[0]).toHaveAccessibleDescription('BTC 1D');
+    expect(deletes[1]).toHaveAccessibleDescription('ETH 4H');
+  });
+
   it('never asks for a list of accounts: the bots carry their own', async () => {
     const client = createFakeBotsClient();
     client.listConnections.mockResolvedValue([withStrategy(strategy())]);

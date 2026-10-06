@@ -262,10 +262,15 @@ const BotRow = ({ connection, onToggleStatus, onRenameAccount, onDelete }: BotRo
             </>
           ) : renaming ? null : (
             <>
-              <TextButton ref={renameTrigger} onClick={startRename}>
+              {/* Every card has these two: the strategy's name says which bot they act on. */}
+              <TextButton ref={renameTrigger} aria-describedby={nameId} onClick={startRename}>
                 שינוי שם התת-חשבון
               </TextButton>
-              <TextButton tone="danger" onClick={() => setConfirming(true)}>
+              <TextButton
+                tone="danger"
+                aria-describedby={nameId}
+                onClick={() => setConfirming(true)}
+              >
                 מחיקה
               </TextButton>
             </>
