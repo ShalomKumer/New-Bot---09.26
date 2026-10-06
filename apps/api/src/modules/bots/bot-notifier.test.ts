@@ -2,7 +2,7 @@ import { Types } from 'mongoose';
 import { describe, expect, it, vi } from 'vitest';
 import type { Logger } from '../../platform/logger.js';
 import { createMemoryMailer } from '../../platform/mail/mailer.js';
-import { createTestEnv, useMemoryMongo } from '../../test/helpers.js';
+import { connectionAccountFixture, createTestEnv, useMemoryMongo } from '../../test/helpers.js';
 import { ConnectionModel } from '../connections/connection.model.js';
 import { UserModel } from '../users/user.model.js';
 import { createBotNotifier } from './bot-notifier.js';
@@ -34,7 +34,7 @@ const connectUser = async (
   ConnectionModel.create({
     userId,
     botId,
-    exchangeAccountId: new Types.ObjectId(),
+    account: connectionAccountFixture(),
     status,
   });
 
@@ -212,7 +212,7 @@ describe('strategyReactivated', () => {
     await ConnectionModel.create({
       userId: stopped._id,
       botId,
-      exchangeAccountId: new Types.ObjectId(),
+      account: connectionAccountFixture(),
       status: 'paused',
       pauseReason: 'strategy_deactivated',
     });
@@ -231,7 +231,7 @@ describe('strategyReactivated', () => {
     await ConnectionModel.create({
       userId: user._id,
       botId,
-      exchangeAccountId: new Types.ObjectId(),
+      account: connectionAccountFixture(),
       status: 'paused',
       pauseReason: 'strategy_deactivated',
     });

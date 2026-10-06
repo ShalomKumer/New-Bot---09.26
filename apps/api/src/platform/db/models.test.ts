@@ -1,11 +1,11 @@
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose, { Types } from 'mongoose';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { connectionAccountFixture } from '../../test/helpers.js';
 import {
   AuditLogModel,
   BotModel,
   ConnectionModel,
-  ExchangeAccountModel,
   OrderModel,
   SignalModel,
   UserModel,
@@ -50,18 +50,12 @@ const makeBot = async (userId: Types.ObjectId, overrides: Record<string, unknown
     ...overrides,
   });
 
-const makeAccount = async (userId: Types.ObjectId, overrides: Record<string, unknown> = {}) =>
-  ExchangeAccountModel.create({
-    userId,
-    exchange: 'binance',
-    label: 'BTC sub-account',
-    subAccountRef: `sub-${Math.random().toString(36).slice(2, 8)}`,
-    exchangeUid: `uid-${Math.random().toString(36).slice(2, 10)}`,
-    apiKeyEncrypted: encrypted(),
-    apiSecretEncrypted: encrypted(),
-    permissions: { canTrade: true, canWithdraw: false },
-    ...overrides,
-  });
+/** A user's bot: `account` overrides the sub-account it runs on. */
+const makeConnection = async (
+  userId: Types.ObjectId,
+  botId: Types.ObjectId,
+  account: Record<string, unknown> = {},
+) => ConnectionModel.create({ userId, botId, account: connectionAccountFixture(account) });
 
 describe('User', () => {
   it('requires either a password or a Google account', async () => {
@@ -98,135 +92,128 @@ describe('User', () => {
   });
 });
 
-describe('ExchangeAccount', () => {
+describe('Connection', () => {
+  it('is a user, a strategy, and the sub-account it runs on', async () => {
+    const user = await makeUser();
+    const bot = await makeBot(user._id);
+
+    const connection = await makeConnection(user._id, bot._id);
+
+    expect(connection.status).toBe('active');
+    expect(connection.account.isUsable).toBe(true);
+  });
+
+  it('does not exist without its sub-account', async () => {
+    const user = await makeUser();
+    const bot = await makeBot(user._id);
+
+    await expect(ConnectionModel.create({ userId: user._id, botId: bot._id })).rejects.toThrow(
+      /account/,
+    );
+  });
+
   it('refuses to store a key that can withdraw funds', async () => {
     const user = await makeUser();
+    const bot = await makeBot(user._id);
+
     await expect(
-      makeAccount(user._id, { permissions: { canTrade: true, canWithdraw: true } }),
+      makeConnection(user._id, bot._id, { permissions: { canTrade: true, canWithdraw: true } }),
     ).rejects.toThrow(/withdrawal permission/);
   });
 
   it('never exposes credentials through toJSON or a normal query', async () => {
     const user = await makeUser();
-    const account = await makeAccount(user._id);
+    const bot = await makeBot(user._id);
+    const connection = await makeConnection(user._id, bot._id);
 
-    expect(JSON.stringify(account.toJSON())).not.toContain('ciphertext');
+    expect(JSON.stringify(connection.toJSON())).not.toContain('ciphertext');
 
-    const found = await ExchangeAccountModel.findById(account._id);
-    expect(found?.apiKeyEncrypted).toBeUndefined();
-    expect(found?.apiSecretEncrypted).toBeUndefined();
+    const found = await ConnectionModel.findById(connection._id);
+    expect(found?.account.apiKeyEncrypted).toBeUndefined();
+    expect(found?.account.apiSecretEncrypted).toBeUndefined();
   });
 
-  it('does not treat the typed reference as an identity: two accounts may share a label', async () => {
+  it('gives the keys only to a query that asks for them by name', async () => {
     const user = await makeUser();
-    await makeAccount(user._id, { subAccountRef: 'sub-a', exchangeUid: 'uid-1' });
+    const bot = await makeBot(user._id);
+    const connection = await makeConnection(user._id, bot._id);
 
-    await expect(
-      makeAccount(user._id, { subAccountRef: 'sub-a', exchangeUid: 'uid-2' }),
-    ).resolves.toBeDefined();
-  });
+    const found = await ConnectionModel.findById(connection._id).select(
+      '+account.apiKeyEncrypted +account.apiSecretEncrypted',
+    );
 
-  it('rejects registering the same sub-account twice', async () => {
-    const user = await makeUser();
-    await makeAccount(user._id, { subAccountRef: 'sub-a', exchangeUid: 'uid-1' });
-
-    await expect(
-      makeAccount(user._id, { subAccountRef: 'sub-a', exchangeUid: 'uid-1' }),
-    ).rejects.toThrow(/E11000/);
-  });
-
-  it('refuses the same exchange account twice, however it is named and whoever adds it', async () => {
-    const alice = await makeUser();
-    const bob = await makeUser();
-    await makeAccount(alice._id, { exchangeUid: 'uid-1' });
-
-    await expect(
-      makeAccount(alice._id, { exchangeUid: 'uid-1', subAccountRef: 'spelled-differently' }),
-    ).rejects.toThrow(/E11000/);
-    await expect(makeAccount(bob._id, { exchangeUid: 'uid-1' })).rejects.toThrow(/E11000/);
-  });
-
-  it('allows the same uid on a different exchange', async () => {
-    const user = await makeUser();
-    await makeAccount(user._id, { exchange: 'binance', exchangeUid: 'uid-1' });
-
-    await expect(
-      makeAccount(user._id, { exchange: 'bybit', exchangeUid: 'uid-1' }),
-    ).resolves.toBeDefined();
-  });
-
-  it('will not store an account that does not say which exchange account it is', async () => {
-    const user = await makeUser();
-
-    await expect(makeAccount(user._id, { exchangeUid: undefined })).rejects.toThrow(/exchangeUid/);
-    await expect(makeAccount(user._id, { exchangeUid: '   ' })).rejects.toThrow(/exchangeUid/);
+    expect(found?.account.apiKeyEncrypted?.ciphertext).toBe('Y3Q=');
+    expect(found?.account.apiSecretEncrypted?.ciphertext).toBe('Y3Q=');
   });
 
   it('keeps the exchange uid out of the JSON a client would see', async () => {
     const user = await makeUser();
-    const account = await makeAccount(user._id, { exchangeUid: 'uid-secret-ish' });
-
-    expect(JSON.stringify(account.toJSON())).not.toContain('uid-secret-ish');
-  });
-});
-
-describe('Connection', () => {
-  it('links a user, a bot, and a sub-account', async () => {
-    const user = await makeUser();
     const bot = await makeBot(user._id);
-    const account = await makeAccount(user._id);
+    const connection = await makeConnection(user._id, bot._id, { exchangeUid: 'uid-secret-ish' });
 
-    const connection = await ConnectionModel.create({
-      userId: user._id,
-      botId: bot._id,
-      exchangeAccountId: account._id,
-    });
-
-    expect(connection.status).toBe('active');
+    expect(JSON.stringify(connection.toJSON())).not.toContain('uid-secret-ish');
   });
 
-  it('refuses to connect the same sub-account to two different bots', async () => {
+  it('refuses the same sub-account on a second strategy, however it is named and whoever adds it', async () => {
     // This is the constraint that makes "trade 100% of the balance" safe.
     // Without it, two bots would fight over one balance.
+    const alice = await makeUser();
+    const bob = await makeUser();
+    const botA = await makeBot(alice._id);
+    const botB = await makeBot(alice._id);
+    await makeConnection(alice._id, botA._id, { exchangeUid: 'uid-1' });
+
+    await expect(
+      makeConnection(alice._id, botB._id, {
+        exchangeUid: 'uid-1',
+        subAccountRef: 'spelled-differently',
+      }),
+    ).rejects.toThrow(/E11000/);
+    await expect(makeConnection(bob._id, botB._id, { exchangeUid: 'uid-1' })).rejects.toThrow(
+      /E11000/,
+    );
+  });
+
+  it('allows the same uid on a different exchange', async () => {
     const user = await makeUser();
     const botA = await makeBot(user._id);
     const botB = await makeBot(user._id);
-    const account = await makeAccount(user._id);
-
-    await ConnectionModel.create({
-      userId: user._id,
-      botId: botA._id,
-      exchangeAccountId: account._id,
-    });
+    await makeConnection(user._id, botA._id, { exchange: 'binance', exchangeUid: 'uid-1' });
 
     await expect(
-      ConnectionModel.create({
-        userId: user._id,
-        botId: botB._id,
-        exchangeAccountId: account._id,
-      }),
-    ).rejects.toThrow();
+      makeConnection(user._id, botB._id, { exchange: 'bybit', exchangeUid: 'uid-1' }),
+    ).resolves.toBeDefined();
   });
 
-  it('refuses to subscribe the same user to the same bot twice', async () => {
+  it('does not treat the typed reference as an identity: two sub-accounts may share it', async () => {
     const user = await makeUser();
-    const bot = await makeBot(user._id);
-    const accountA = await makeAccount(user._id);
-    const accountB = await makeAccount(user._id);
-
-    await ConnectionModel.create({
-      userId: user._id,
-      botId: bot._id,
-      exchangeAccountId: accountA._id,
-    });
+    const botA = await makeBot(user._id);
+    const botB = await makeBot(user._id);
+    await makeConnection(user._id, botA._id, { subAccountRef: 'sub-a', exchangeUid: 'uid-1' });
 
     await expect(
-      ConnectionModel.create({
-        userId: user._id,
-        botId: bot._id,
-        exchangeAccountId: accountB._id,
-      }),
-    ).rejects.toThrow();
+      makeConnection(user._id, botB._id, { subAccountRef: 'sub-a', exchangeUid: 'uid-2' }),
+    ).resolves.toBeDefined();
+  });
+
+  it('will not store a sub-account that does not say which exchange account it is', async () => {
+    const user = await makeUser();
+    const bot = await makeBot(user._id);
+
+    await expect(makeConnection(user._id, bot._id, { exchangeUid: undefined })).rejects.toThrow(
+      /exchangeUid/,
+    );
+    await expect(makeConnection(user._id, bot._id, { exchangeUid: '   ' })).rejects.toThrow(
+      /exchangeUid/,
+    );
+  });
+
+  it('refuses to subscribe the same user to the same strategy twice', async () => {
+    const user = await makeUser();
+    const bot = await makeBot(user._id);
+    await makeConnection(user._id, bot._id);
+
+    await expect(makeConnection(user._id, bot._id)).rejects.toThrow(/E11000/);
   });
 });
 
@@ -314,12 +301,7 @@ describe('Order', () => {
     // The database-level guarantee against double-trading one person.
     const user = await makeUser();
     const bot = await makeBot(user._id);
-    const account = await makeAccount(user._id);
-    const connection = await ConnectionModel.create({
-      userId: user._id,
-      botId: bot._id,
-      exchangeAccountId: account._id,
-    });
+    const connection = await makeConnection(user._id, bot._id);
     const signal = await SignalModel.create({
       botId: bot._id,
       action: 'buy',
@@ -335,20 +317,10 @@ describe('Order', () => {
   it('enforces a globally unique client order id', async () => {
     const user = await makeUser();
     const bot = await makeBot(user._id);
-    const accountA = await makeAccount(user._id);
-    const accountB = await makeAccount(user._id);
     const botB = await makeBot(user._id);
 
-    const connectionA = await ConnectionModel.create({
-      userId: user._id,
-      botId: bot._id,
-      exchangeAccountId: accountA._id,
-    });
-    const connectionB = await ConnectionModel.create({
-      userId: user._id,
-      botId: botB._id,
-      exchangeAccountId: accountB._id,
-    });
+    const connectionA = await makeConnection(user._id, bot._id);
+    const connectionB = await makeConnection(user._id, botB._id);
     const signal = await SignalModel.create({
       botId: bot._id,
       action: 'buy',
@@ -366,12 +338,7 @@ describe('Order', () => {
   it('keeps amounts as strings so precision is never lost', async () => {
     const user = await makeUser();
     const bot = await makeBot(user._id);
-    const account = await makeAccount(user._id);
-    const connection = await ConnectionModel.create({
-      userId: user._id,
-      botId: bot._id,
-      exchangeAccountId: account._id,
-    });
+    const connection = await makeConnection(user._id, bot._id);
     const signal = await SignalModel.create({
       botId: bot._id,
       action: 'buy',

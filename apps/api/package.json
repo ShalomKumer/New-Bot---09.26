@@ -11,6 +11,7 @@
     "start:worker": "node dist/worker.js",
     "db:ping": "tsx src/scripts/db-ping.ts",
     "db:indexes": "tsx src/scripts/db-indexes.ts",
+    "db:migrate:bot-owns-account": "tsx src/scripts/db-migrate-bot-owns-account.ts",
     "admin:grant": "tsx src/scripts/grant-admin.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest",

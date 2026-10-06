@@ -5,8 +5,10 @@ import { metaOf } from '../auth/request-meta.js';
 import {
   changeConnectionStatusSchema,
   createConnectionSchema,
+  renameConnectionAccountSchema,
   type ChangeConnectionStatusInput,
   type CreateConnectionInput,
+  type RenameConnectionAccountInput,
 } from './connection.schemas.js';
 import type { ConnectionService } from './connection.service.js';
 
@@ -44,6 +46,22 @@ export const createConnectionsRouter = ({
     const connection = await service.get(idParam(req), user.id);
     res.json({ connection });
   });
+
+  router.patch(
+    '/:id/account',
+    requireJsonBody,
+    validateBody(renameConnectionAccountSchema),
+    async (req, res) => {
+      const user = currentUser(req);
+      const connection = await service.renameAccount(
+        idParam(req),
+        req.body as RenameConnectionAccountInput,
+        user.id,
+        metaOf(req),
+      );
+      res.json({ connection });
+    },
+  );
 
   router.patch(
     '/:id/status',
