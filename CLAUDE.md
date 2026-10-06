@@ -137,7 +137,7 @@ Check the session's skill list at the start of every session for their exact ski
 - `docs/email-verification.md` — verification flow, rules, error codes, mail setup.
 - `docs/web.md` — web app: dev proxy, routes and guards, API client, forms, test helpers.
 - `docs/design.md` — locked design tokens (colors, shape, type) for `apps/web`.
-- `docs/bots-connections.md` — bots/exchange-accounts/connections routes, rules, error codes.
+- `docs/bots-connections.md` — strategies and users' bots (each with its own sub-account): routes, rules, the decision, error codes.
 - `docs/connection-guide.md` — start-trading flow, per-exchange guide and screenshots, adding an exchange.
 - `docs/binance-adapter.md` — the Binance testnet adapter, `BINANCE_NETWORK`, one connection per sub-account, why testnet only.
 - `docs/roadmap.md` — what's committed next; `/new-feature` checks it before branching.

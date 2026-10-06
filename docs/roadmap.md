@@ -5,38 +5,74 @@ starting a new branch and asks first if the branch name skips it.
 
 ## Committed next
 
-Nothing is committed: the user picks the next feature. Shipped most recently:
-`feature/binance-adapter` (Binance testnet adapter, one connection per sub-account) - see
-`docs/binance-adapter.md` - and before it `feature/subaccount-connection-flow` (exchange choice,
-editable step-by-step guide, key) - see `docs/connection-guide.md`. Binance is the first exchange;
-the user's direction is that more exchanges follow one by one, so nothing in that flow may assume a
-single exchange.
+`feature/replace-exchange-key` - a new key for a bot's sub-account (below, "Replacing an exchange
+key"). Chosen with the user's blessing ("סומך עליך", 2026-10-06), because a bot shown as "אין קישוריות"
+has no action yet. The branch already exists, empty, cut from `dev` before `feature/bot-owns-account`:
+bring it up to date with `dev` and use it rather than cutting a new one.
+
+After it, in this order: `feature/switch-trading-account` (below), then the signal worker and the
+connectivity monitor. Shipped most recently: `feature/bot-owns-account` - the sub-account lives
+inside the bot, there is no accounts page (`docs/bots-connections.md`, "Decision") - and before it
+`feature/binance-adapter` (`docs/binance-adapter.md`) and `feature/subaccount-connection-flow`
+(`docs/connection-guide.md`). Binance is the first exchange; the user's direction is that more
+exchanges follow one by one, so nothing in the flow may assume a single exchange.
 
 ## Release conditions for real money (not for the testnet)
 
 - **Binance mainnet:** call `GET /sapi/v1/account/apiRestrictions` and refuse a key that can
   withdraw or transfer, and require `enableSpotAndMarginTrading` for "can trade" (the account flags
   the testnet adapter reads describe the account, not the key); decide how users allowlist our
-  server IP; and keep testnet and mainnet uids apart (`ExchangeAccount.exchangeUid` is not scoped
+  server IP; and keep testnet and mainnet uids apart (`Connection.account.exchangeUid` is not scoped
   to a network, which is fine only while the two never share a database). See
   `docs/binance-adapter.md`.
 
+- **Master account vs sub-account (found 2026-10-06):** nothing checks that a key belongs to a
+  _sub-account_. The adapter reads the uid, `canTrade`, `canWithdraw` and the SPOT permission only
+  (`binance-adapter.ts`), and `subAccountRef` is a label the user typed - so a user can connect their
+  main account, and the bot will trade 100% of everything in it. Find out whether Binance exposes
+  this on a key (not known); if it does not, the guide must say it in so many words.
+
 ## After that
 
-- **Replacing an exchange key (needed soon after the testnet works)** - a sub-account is now
-  unique by the exchange's uid, so a user whose key leaked or expired cannot just add the new key
-  as a second account (409), and an account that runs a bot cannot be deleted. They would have to
-  delete the bot (its positions become theirs to manage), the account, and start over. Needs a
-  "replace key" action on an existing account: verify the new key with the adapter, require the
-  **same uid**, then swap the encrypted values in place and keep the connection, the bot and the
-  `isUsable` state. Found in the `/code-review` of `feature/binance-adapter` (2026-10-04).
-  Note: `/exchange-accounts` no longer has an add form (`chore/exchange-accounts-list-only`);
-  it lists, renames and deletes, and an account that shows "לא תקין" has no action there yet, so this is
-  where "replace key" belongs. New accounts still come only from the guided flow.
-
+- **Replacing an exchange key (next - `feature/replace-exchange-key`)** - a sub-account is unique
+  by the exchange's uid, so a user whose key leaked or expired cannot just add the new key as a second
+  bot (409). Needs a "replace key" action on a bot (in "בוטים", for every bot, not only one marked
+  "אין קישוריות": a leaked key does not make the account look broken). Verify the new key through the
+  same `verifyExchangeKey` as starting a bot, require the **same uid** (a different sub-account is a
+  different feature, below, and its error must not say whether that account is taken by someone
+  else), then swap **both** encrypted values in one update so a reader never sees a key from one pair
+  and a secret from the other. The bot's own status is untouched (a paused bot stays paused; only the
+  owner turns it on); `isUsable` comes back only because the verification just succeeded. The old key
+  stays valid at the exchange until the user deletes it there - say so after success. Worth one QA
+  agent run: money, auth, exchange.
+- **Switching a bot's trading account (`feature/switch-trading-account`, after the above)** - decided
+  with the user 2026-10-06. A user who bought a strategy for a period, and ran it on Binance, can move
+  the **same bot** to another sub-account, or another exchange, without losing the strategy or its
+  history (orders point at the bot, `connectionId`). The flow: a button on the bot ("החלפת חשבון
+  מסחר"), then the same step-by-step guide and key form as starting a bot. **Nothing is saved until
+  everything has succeeded**: the new key is verified without storing it (it lives only in the
+  browser), the user confirms, the server verifies it again (never trust "already verified" from the
+  browser), and one atomic update re-points the bot at the new sub-account while the old one - keys
+  included - is gone. A sub-account that no bot runs on is never kept on the site. If the user leaves
+  midway, nothing was written, and the screen says so up front. The confirm screen says: open
+  positions at the old account do not move; the old account will no longer receive orders; delete its
+  key at the exchange.
+  - **Long-only makes funding simple, and it is the user's job**: the account holds either the coin
+    (the bot is in a position) or USDT/USD (it is not), so they move the coin or the dollars. If the
+    bot holds a coin and the new account holds dollars, the next sell does nothing (there is nothing
+    to sell) and the next buy spends 100% of the dollars on the right coin.
+  - **The bot stays on during the swap.** If a signal is being executed at that moment, it goes
+    first, the user is told what ran in the old account (so they know whether to move a coin or
+    dollars), and the swap starts again. This needs the worker to set a short lock, with an expiry,
+    on the bot while it executes a signal, and to refuse to start an order if the bot's account
+    changed since it read it. Without it the old account could receive an order after the user
+    confirmed.
+  - Another exchange needs its own adapter and guide (Coinbase is not even in `exchangeIdSchema`).
+  - Orders must keep the account's label and exchange as they were, so history still reads right
+    after the account is gone (worker feature).
 - **Connectivity monitor (release condition before real trading)** - the site can only
   act on a bot while it can reach the user's sub-account. Nothing re-checks an
-  account after it is added: `ExchangeAccount.isUsable` is set once and never
+  account after it is added: `Connection.account.isUsable` is set once and never
   flipped. Needs (with the Binance adapter / the worker): a periodic
   `verifyApiKey` per connected account; on failure mark the account unusable,
   **pause its bot with its own reason** (like `strategy_deactivated`, so it does
@@ -58,6 +94,18 @@ single exchange.
   `active`, and the account is usable. The deactivation / reactivation emails are
   fire-and-forget; give them a durable queue with the worker.
 
+- **Signal worker - what the bot/sub-account design adds (2026-10-06)** - a sell signal for a coin
+  the account does not hold is a no-op (not an error, not a buy); a buy with no quote balance is a
+  recorded failure the user is told about, and the bot stays on; the swap lock above; orders keep a
+  snapshot of the account's label and exchange.
+- **A bot's own numbers (after the worker)** - the user sees, per bot and with the permission the
+  site has: what the sub-account holds (coins / USDT), what that is worth in dollars or shekels,
+  how many trades (buys and sells) the bot made **while it was on**, and the profit in percent **since
+  the bot started** (not the strategy's own track record - that is another page). Profit is
+  computed from the bot's trades, not from the balance: the user deposits and withdraws, and a
+  balance that doubled because of a deposit is not a 100% gain. Needs the adapter to read balances
+  and a source for the rates.
+
 - **Binance adapter (testnet) - BUILT in `feature/binance-adapter`; the real-browser walk
   below is only PARTLY done and the rest is deferred by the user.** (2026-10-05: walked against
   the real testnet in an isolated in-memory sandbox - a made-up key is refused, a real key
@@ -69,8 +117,8 @@ single exchange.
   condition: do not call exchange connections done, and do not trade, before it is decided and
   walked.) Implements `ExchangeAdapter` from
   `apps/api/src/exchanges/adapter.ts`. Release condition, not optional: the
-  bots-connections-ui golden path (add exchange account → connect to a bot →
-  pause/resume → disconnect) could not be exercised end-to-end while this
+  bots-connections-ui golden path (start a bot →
+  pause/resume → delete) could not be exercised end-to-end while this
   adapter didn't exist (every real key was refused with 503) - the user
   accepted shipping the UI on tests alone only on the condition that it gets
   walked in a real browser against testnet once this adapter lands
@@ -92,11 +140,23 @@ single exchange.
   action runs, so a failed attempt leaves focus on `<body>` (move it to the error
   or back to the confirm button); `contrast.test.ts` pulls Node types into the
   whole web type-check via a triple-slash reference.
+- **Web a11y/UX polish, from `feature/bot-owns-account`:** a short success note after a bot starts
+  (today the user lands on "בוטים" with nothing said), including the next step - move the money into
+  the sub-account; the delete / turn-off note is not read when focus lands on the safe "ביטול"
+  (point `aria-describedby` at it); a live region for "name saved".
 - Signal worker - durable queue, per-signal fan-out, order execution.
 - Password reset.
 - 2FA (TOTP), mandatory for admin accounts.
 
 ## Deferred, not scheduled
+
+- **Several bots on one strategy.** Today a user runs a strategy once (unique `{ userId, botId }`);
+  more exposure means more money in the one sub-account. Allowing N would mean changing that index,
+  giving each bot a name to tell them apart, and a limit - which belongs with purchases, below. The
+  one-sub-account-one-bot index already stops two bots sharing a balance.
+- **Purchases.** What a user bought (a strategy, for a period) belongs to the **user and the
+  strategy, with an expiry** - never to a sub-account or a bot, so switching the sub-account or
+  deleting the bot never loses it. Billing is still hooks only.
 
 - BullMQ + Redis migration for the signal queue, once real scale needs it.
 - Billing (hooks only for now - plans/limits/entitlements, no implementation).

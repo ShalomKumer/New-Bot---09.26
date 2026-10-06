@@ -21,19 +21,18 @@ or set `VITE_API_URL` (the API origin) at build time and let CORS do its job.
 
 ## Routes
 
-| Path                    | Who           | Page                                                                                              |
-| ----------------------- | ------------- | ------------------------------------------------------------------------------------------------- |
-| `/`                     | everyone      | Landing for visitors; greeting + status when in.                                                  |
-| `/register`             | visitors only | Name, email, password, confirmation, Google.                                                      |
-| `/login`                | visitors only | Email, password, Google. Reads `?error=` from the Google callback.                                |
-| `/verify-email`         | signed in     | Redeems `?token=` once, resend with 60 s cooldown.                                                |
-| `/strategies`           | verified      | "אסטרטגיות": active strategies, each with "להתחיל לסחור". An admin sees all.                      |
-| `/strategies/new`       | admin         | Create a strategy (as a draft); shows the webhook secret once.                                    |
-| `/strategies/:id`       | verified      | Strategy page + "להתחיל לסחור". An admin also gets the management panel.                          |
-| `/strategies/:id/start` | verified      | Exchange choice, the exchange's step-by-step guide, then the key. See `docs/connection-guide.md`. |
-| `/bots`                 | verified      | "בוטים": the user's own bots - on/off switch, delete, strategy-off notice.                        |
-| `/exchange-accounts`    | verified      | List, rename (label only), delete own accounts. Never takes a key: new ones come via the guide.   |
-| anything else           | everyone      | Not found.                                                                                        |
+| Path                    | Who           | Page                                                                                                                                        |
+| ----------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                     | everyone      | Landing for visitors; greeting + status when in.                                                                                            |
+| `/register`             | visitors only | Name, email, password, confirmation, Google.                                                                                                |
+| `/login`                | visitors only | Email, password, Google. Reads `?error=` from the Google callback.                                                                          |
+| `/verify-email`         | signed in     | Redeems `?token=` once, resend with 60 s cooldown.                                                                                          |
+| `/strategies`           | verified      | "אסטרטגיות": active strategies, each with "להתחיל לסחור". An admin sees all.                                                                |
+| `/strategies/new`       | admin         | Create a strategy (as a draft); shows the webhook secret once.                                                                              |
+| `/strategies/:id`       | verified      | Strategy page + "להתחיל לסחור". An admin also gets the management panel.                                                                    |
+| `/strategies/:id/start` | verified      | Exchange choice, the exchange's step-by-step guide, then the key. See `docs/connection-guide.md`.                                           |
+| `/bots`                 | verified      | "בוטים": the user's own bots - the sub-account each runs on (rename it), on/off switch, delete (its key goes with it), strategy-off notice. |
+| anything else           | everyone      | Not found (the old `/exchange-accounts` page is gone: a sub-account belongs to its bot).                                                    |     |
 
 Guards (`components/guards.tsx`): `RequireGuest` sends a signed-in user home
 (or to `/verify-email` when unverified); `RequireAuth` sends a visitor to
@@ -79,8 +78,8 @@ On a 401 the client calls `POST /api/auth/refresh` once (shared between
 concurrent requests) and retries; sign-in routes are exempt. `api/messages.ts`
 maps codes to Hebrew. Server text is never shown to the user.
 
-`api/authClient.ts` (auth) and `api/botsClient.ts` (bots/exchange-accounts/
-connections) are both built on top of one `HttpClient` - `main.tsx` creates it
+`api/authClient.ts` (auth) and `api/botsClient.ts` (strategies, guides and
+the user's bots) are both built on top of one `HttpClient` - `main.tsx` creates it
 once and passes it to both, so a burst of requests across, say, `AuthContext`'s
 boot check and a page's data load still rotates the refresh token exactly
 once instead of racing two independent refreshes. `contexts/BotsClientContext`
@@ -99,13 +98,13 @@ alike.
 ## Forms
 
 Client-side checks (`pages/auth/validation.ts`,
-`pages/exchange-accounts/validation.ts`, `pages/strategies/validation.ts`)
+`pages/strategies/accountValidation.ts`, `pages/strategies/validation.ts`)
 mirror the API's rules - purely for fast feedback. The API validates again;
 its `VALIDATION_ERROR` details are mapped back onto the fields in Hebrew via
 `api/fieldErrors.ts`'s `invalidFieldsOf`, shared by every page with a form.
 
-A destructive action (delete an exchange account, disconnect, retire or
-delete a bot, rotate a webhook secret) never fires on the first click: every
+A destructive action (delete a bot and its key, retire or
+delete a strategy, rotate a webhook secret) never fires on the first click: every
 page uses the same inline two-step confirm (click → "כן, ..." / "ביטול"
 appear in place) rather than a modal or a native `confirm()`. A one-time
 secret (a bot's webhook secret, shown on create and on rotate) is rendered

@@ -38,16 +38,15 @@ carry a static reason only; the service logs the reason, never the caught error.
 
 ## One sub-account, one connection
 
-The sub-account is identified by **the exchange's own id for it** (`ExchangeAccount.exchangeUid`,
+The sub-account is identified by **the exchange's own id for it** (`Connection.account.exchangeUid`,
 Binance's `uid`), read when the key is verified - never by what the user typed.
 `subAccountRef` is only a label the user typed: it has no index, and nothing is decided from it.
 
-A unique index on `{ exchange, exchangeUid }` means no two connections, by one person or two, can
-share a sub-account; with the existing "one bot per account" index, that is what keeps two bots
-from spending one balance. A duplicate answers `409 EXCHANGE_ACCOUNT_TAKEN` for both cases (the
-same person adding it twice, or someone else holding it) with the same text, and is written to the
-audit log (`exchange_account.create`, `sub_account_already_connected`). Run `pnpm db:indexes` after
-deploying: it builds the new index.
+A unique index on `{ account.exchange, account.exchangeUid }` means no two bots, by one person or
+two, can share a sub-account; that is what keeps two bots from spending one balance. A duplicate
+answers `409 EXCHANGE_ACCOUNT_TAKEN` for both cases (the same person, or someone else holding it)
+with the same text, and is written to the audit log (`connection.create`,
+`sub_account_already_connected`). Run `pnpm db:indexes` after deploying: it builds the index.
 
 The uid is not returned to clients. An adapter that returns an empty id is treated as a failed
 verification (`422`), because the whole rule rests on it.
