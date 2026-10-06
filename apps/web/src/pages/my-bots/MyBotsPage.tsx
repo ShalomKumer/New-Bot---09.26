@@ -131,6 +131,11 @@ const BotRow = ({ connection, onToggleStatus, onRenameAccount, onDelete }: BotRo
               }}
               error={labelError}
               disabled={saving}
+              onKeyDown={(event) => {
+                if (event.key !== 'Escape' || saving) return;
+                event.preventDefault();
+                setRenaming(false);
+              }}
               autoFocus
             />
           ) : (
@@ -220,8 +225,8 @@ const BotRow = ({ connection, onToggleStatus, onRenameAccount, onDelete }: BotRo
               aria-labelledby={nameId}
               {...(heldNote !== null ? { 'aria-describedby': noteId } : {})}
               checked={isOn}
-              blocked={heldNote !== null || confirming || confirmingOff}
-              busy={busy && !confirming && !confirmingOff}
+              blocked={heldNote !== null || confirming || confirmingOff || renaming}
+              busy={busy && !confirming && !confirmingOff && !renaming}
               onCheckedChange={(next) => {
                 // Turning a bot off leaves any open position unmanaged: say so first.
                 if (!next) {

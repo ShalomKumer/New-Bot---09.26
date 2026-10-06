@@ -1,19 +1,9 @@
 import { model, Schema, Types, type InferSchemaType, type Model } from 'mongoose';
 import { connectionPauseReasonSchema, connectionStatusSchema, exchangeIdSchema } from '@app/shared';
+import { encryptedSecretSchema } from '../../platform/db/encrypted-secret-schema.js';
 
 /** The longest exchange account id we store; the service refuses an adapter's id above this. */
 export const EXCHANGE_UID_MAX_LENGTH = 64;
-
-/** Storage shape of an AES-256-GCM encrypted value. Never readable as-is. */
-const encryptedSecretSchema = new Schema(
-  {
-    v: { type: Number, required: true, default: 1 },
-    iv: { type: String, required: true },
-    ciphertext: { type: String, required: true },
-    tag: { type: String, required: true },
-  },
-  { _id: false },
-);
 
 /** The exchange sub-account a bot runs on, with its API credentials. Only ever inside a bot. */
 const exchangeAccountSchema = new Schema(

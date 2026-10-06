@@ -11,7 +11,7 @@ const SECRET_MAX_LENGTH = 256;
 
 export const validateLabel = (label: string): string | undefined => {
   const length = label.trim().length;
-  if (length === 0) return 'נא להזין שם לחשבון';
+  if (length === 0) return 'נא להזין שם לתת-החשבון';
   if (length > LABEL_MAX_LENGTH) return `השם יכול להכיל עד ${LABEL_MAX_LENGTH} תווים`;
   return undefined;
 };

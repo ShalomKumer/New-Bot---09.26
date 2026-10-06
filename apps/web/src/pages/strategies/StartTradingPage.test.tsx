@@ -88,7 +88,7 @@ const setup = ({
 };
 
 const fillKeyForm = async () => {
-  await userEvent.type(screen.getByLabelText('שם החשבון'), 'חשבון בוט BTC');
+  await userEvent.type(screen.getByLabelText('שם התת-חשבון'), 'חשבון בוט BTC');
   await userEvent.type(screen.getByLabelText('מזהה חשבון המשנה'), 'sub-1');
   await userEvent.type(screen.getByLabelText('מפתח API'), 'a-valid-looking-key');
   await userEvent.type(screen.getByLabelText('סוד API'), 'a-valid-looking-secret');

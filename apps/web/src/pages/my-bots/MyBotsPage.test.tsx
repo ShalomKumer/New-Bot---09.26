@@ -522,9 +522,38 @@ describe('MyBotsPage', () => {
       await userEvent.click(screen.getByRole('button', { name: 'שמירה' }));
 
       expect(screen.getByLabelText('שם חדש לתת-החשבון')).toHaveAccessibleDescription(
-        'נא להזין שם לחשבון',
+        'נא להזין שם לתת-החשבון',
       );
       expect(client.renameConnectionAccount).not.toHaveBeenCalled();
+    });
+
+    it('cancels on Escape, without calling the API, and puts focus back on the button', async () => {
+      const client = oneBot();
+      renderPage(client);
+      await waitForLoaded();
+
+      await userEvent.click(screen.getByRole('button', { name: 'שינוי שם התת-חשבון' }));
+      await userEvent.type(screen.getByLabelText('שם חדש לתת-החשבון'), ' בדיקה');
+      await userEvent.keyboard('{Escape}');
+
+      expect(client.renameConnectionAccount).not.toHaveBeenCalled();
+      expect(screen.getByText('Binance · שם ישן')).toBeInTheDocument();
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'שינוי שם התת-חשבון' })).toHaveFocus(),
+      );
+    });
+
+    it('holds the on/off switch while the name is being edited, so two forms never stack', async () => {
+      const client = oneBot();
+      renderPage(client);
+      await waitForLoaded();
+
+      await userEvent.click(screen.getByRole('button', { name: 'שינוי שם התת-חשבון' }));
+      await userEvent.click(switchOf('BTC 1D'));
+
+      expect(switchOf('BTC 1D')).toHaveAttribute('aria-disabled', 'true');
+      expect(screen.queryByText(/לכבות את הבוט\?/)).not.toBeInTheDocument();
+      expect(client.changeConnectionStatus).not.toHaveBeenCalled();
     });
 
     it('keeps the field open, with the reason, when saving fails', async () => {
@@ -586,14 +615,14 @@ describe('MyBotsPage', () => {
     expect(deletes[1]).toHaveAccessibleDescription('ETH 4H');
   });
 
-  it('never asks for a list of accounts: the bots carry their own', async () => {
+  it('loads the bots in one request: each carries its own sub-account', async () => {
     const client = createFakeBotsClient();
     client.listConnections.mockResolvedValue([withStrategy(strategy())]);
     renderPage(client);
     await waitForLoaded();
 
     expect(client.listConnections).toHaveBeenCalledTimes(1);
-    expect(Object.keys(client)).not.toContain('listExchangeAccounts');
+    expect(screen.getByText('Binance · חשבון בוט BTC')).toBeInTheDocument();
   });
 
   it('redirects to /verify-email when loading reports an unverified email', async () => {

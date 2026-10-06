@@ -1,8 +1,12 @@
 import { Types } from 'mongoose';
 import request from 'supertest';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app.js';
-import { ExchangeAdapterError, type ExchangeAdapter } from '../../exchanges/adapter.js';
+import {
+  ExchangeAdapterError,
+  type ExchangeAdapter,
+  type ExchangeKeyInfo,
+} from '../../exchanges/adapter.js';
 import {
   decryptSecret,
   loadEncryptionKey,
@@ -16,6 +20,7 @@ import {
   waitForAuditCount,
   waitForAuditEntry,
 } from '../../test/helpers.js';
+import { AuditLogModel } from '../audit/audit-log.model.js';
 import { BotModel } from '../bots/bot.model.js';
 import { UserModel } from '../users/user.model.js';
 import { ConnectionModel } from './connection.model.js';
@@ -62,11 +67,7 @@ const fakeBinanceAdapter: ExchangeAdapter = {
     }
     if (apiKey === 'silent-withdraw-key') {
       // An adapter that does not say whether the key can withdraw has not verified the rule.
-      return { accountId: 'uid-silent', canTrade: true } as unknown as ReturnType<
-        ExchangeAdapter['verifyApiKey']
-      > extends Promise<infer Info>
-        ? Info
-        : never;
+      return { accountId: 'uid-silent', canTrade: true } as unknown as ExchangeKeyInfo;
     }
     if (apiKey === 'padded-id-key') {
       return { accountId: '  uid-of-shared-key  ', canTrade: true, canWithdraw: false };
@@ -543,6 +544,31 @@ describe('POST /api/connections - starting a bot', () => {
       expect(await ConnectionModel.countDocuments()).toBe(1);
     });
 
+    it('treats its own double submit (same key, same strategy) as "already running", not as a key held elsewhere', async () => {
+      const { cookie: admin } = await registerAdmin();
+      const { cookie: user, userId } = await registerUser('shalom@example.com');
+      const bot = await createActiveBot(admin);
+
+      const [a, b] = await Promise.all([
+        startBot(user, bot.id, { apiKey: 'double-click-key' }),
+        startBot(user, bot.id, { apiKey: 'double-click-key' }),
+      ]);
+
+      const loser = a.status === 201 ? b : a;
+      expect([a.status, b.status].sort()).toEqual([201, 409]);
+      expect(loser.body.error.code).toBe('ALREADY_CONNECTED_TO_BOT');
+      expect(await ConnectionModel.countDocuments()).toBe(1);
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      expect(
+        await AuditLogModel.countDocuments({
+          action: 'connection.create',
+          outcome: 'failure',
+          actorUserId: userId,
+          'metadata.reason': 'sub_account_already_connected',
+        }),
+      ).toBe(0);
+    });
+
     it('lets exactly one of two simultaneous requests for one strategy win', async () => {
       const { cookie: admin } = await registerAdmin();
       const { cookie: user } = await registerUser('shalom@example.com');
@@ -892,6 +918,11 @@ describe('DELETE /api/connections/:id', () => {
 });
 
 describe('turning a bot on and off', () => {
+  // A failed assertion must not leave a spy behind for the tests after it.
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   const setBotStatus = (adminCookie: string, botId: string, status: string) =>
     request(app)
       .patch(`/api/admin/bots/${botId}/status`)
@@ -985,9 +1016,10 @@ describe('turning a bot on and off', () => {
 
     const res = await setStatus(user, connection.id, 'active');
 
-    expect(res.status).toBe(409);
+    // Told why - not a vague "changed" - and nothing was turned on.
+    expect(res.status).toBe(422);
+    expect(res.body.error.code).toBe('EXCHANGE_ACCOUNT_NOT_USABLE');
     expect((await ConnectionModel.findById(connection.id))?.status).toBe('paused');
-    vi.restoreAllMocks();
   });
 
   it('always lets the owner turn a bot off, even when its sub-account is unusable', async () => {
@@ -1019,7 +1051,6 @@ describe('turning a bot on and off', () => {
     const stored = await ConnectionModel.findById(connection.id);
     expect(stored?.status).toBe('paused');
     expect(stored?.pauseReason).toBe('strategy_deactivated');
-    vi.restoreAllMocks();
   });
 
   it('turns a bot on normally when the strategy is active and the sub-account is usable', async () => {

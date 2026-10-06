@@ -118,7 +118,7 @@ export const StartBotForm = ({ botId, exchange }: StartBotFormProps) => {
       {formError !== null && <Alert tone="error">{formError}</Alert>}
 
       <Input
-        label="שם החשבון"
+        label="שם התת-חשבון"
         name="label"
         placeholder='לדוגמה: "חשבון בוט BTC"'
         value={values.label}

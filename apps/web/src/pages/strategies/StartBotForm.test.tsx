@@ -21,7 +21,7 @@ const renderForm = () => {
 };
 
 const fill = async () => {
-  await userEvent.type(screen.getByLabelText('שם החשבון'), 'חשבון בוט BTC');
+  await userEvent.type(screen.getByLabelText('שם התת-חשבון'), 'חשבון בוט BTC');
   await userEvent.type(screen.getByLabelText('מזהה חשבון המשנה'), 'sub-1');
   await userEvent.type(screen.getByLabelText('מפתח API'), 'a-valid-looking-key');
   await userEvent.type(screen.getByLabelText('סוד API'), 'a-valid-looking-secret');
@@ -92,7 +92,9 @@ describe('StartBotForm', () => {
 
     await submit();
 
-    expect(screen.getByLabelText('שם החשבון')).toHaveAccessibleDescription('נא להזין שם לחשבון');
+    expect(screen.getByLabelText('שם התת-חשבון')).toHaveAccessibleDescription(
+      'נא להזין שם לתת-החשבון',
+    );
     expect(screen.getByLabelText('מזהה חשבון המשנה')).toHaveAccessibleDescription(
       'נא להזין את מזהה חשבון המשנה',
     );
@@ -104,7 +106,7 @@ describe('StartBotForm', () => {
   it('counts a key without its surrounding spaces, as the API does', async () => {
     const client = renderForm();
 
-    await userEvent.type(screen.getByLabelText('שם החשבון'), 'חשבון בוט BTC');
+    await userEvent.type(screen.getByLabelText('שם התת-חשבון'), 'חשבון בוט BTC');
     await userEvent.type(screen.getByLabelText('מזהה חשבון המשנה'), 'sub-1');
     // Ten characters, but only blanks: nothing the exchange could have issued.
     await userEvent.type(screen.getByLabelText('מפתח API'), '          ');
@@ -124,7 +126,9 @@ describe('StartBotForm', () => {
     await fill();
     await submit();
 
-    expect(await screen.findByLabelText('שם החשבון')).toHaveAccessibleDescription('השם אינו תקין');
+    expect(await screen.findByLabelText('שם התת-חשבון')).toHaveAccessibleDescription(
+      'השם אינו תקין',
+    );
     expect(screen.queryByText('my bots page')).not.toBeInTheDocument();
   });
 

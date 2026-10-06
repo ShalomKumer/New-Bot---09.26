@@ -7,8 +7,10 @@ starting a new branch and asks first if the branch name skips it.
 
 `feature/replace-exchange-key` - a new key for a bot's sub-account (below, "Replacing an exchange
 key"). Chosen with the user's blessing ("סומך עליך", 2026-10-06), because a bot shown as "אין קישוריות"
-has no action yet. The branch already exists, empty, cut from `dev` before `feature/bot-owns-account`:
-bring it up to date with `dev` and use it rather than cutting a new one.
+has no action yet. The branch already exists, empty, cut from `dev` before `feature/bot-owns-account`,
+and `/new-feature`'s `git checkout -b` refuses an existing branch - so, once `feature/bot-owns-account`
+is merged, do its steps by hand: `git checkout feature/replace-exchange-key`, then
+`git merge --ff-only dev` (it has no commits of its own), and go on to the plan.
 
 After it, in this order: `feature/switch-trading-account` (below), then the signal worker and the
 connectivity monitor. Shipped most recently: `feature/bot-owns-account` - the sub-account lives

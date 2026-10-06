@@ -156,15 +156,17 @@ export const createConnectionService = ({
     async create(input, userId, meta) {
       // Everything that does not need the exchange is settled first: a request that cannot
       // succeed never sends the key anywhere.
-      const bot = await BotModel.findById(input.botId);
+      // Independent reads, fetched together; the errors still come bot-first.
+      const [bot, alreadyRunning] = await Promise.all([
+        BotModel.findById(input.botId),
+        ConnectionModel.exists({ userId, botId: input.botId }),
+      ]);
       if (bot === null) throw new NotFoundError('Bot not found');
       if (bot.status !== 'active') throw new BotNotActiveError();
       if (!bot.supportedExchanges.includes(input.exchange)) {
         throw new ExchangeNotSupportedByBotError();
       }
-      if ((await ConnectionModel.exists({ userId, botId: bot._id })) !== null) {
-        throw alreadyConnectedToBot();
-      }
+      if (alreadyRunning !== null) throw alreadyConnectedToBot();
 
       let exchangeUid: string;
       try {
@@ -220,7 +222,13 @@ export const createConnectionService = ({
         return toView(connection, new Map([[bot._id.toString(), toBotSummary(bot)]]));
       } catch (error) {
         if (isDuplicateKeyOn(error, 'account.exchangeUid')) {
-          // Either this user already runs a bot on it, or someone else does. Both get the same
+          // A double submit by this very user (same key, same strategy) violates both unique
+          // indexes, and MongoDB names whichever it checks first: it is not a key held elsewhere,
+          // and must not be recorded as one.
+          if ((await ConnectionModel.exists({ userId, botId: bot._id })) !== null) {
+            throw alreadyConnectedToBot();
+          }
+          // Someone else runs a bot on it (or this user, on another strategy). Both get the same
           // answer, and both are recorded: a key for a sub-account that is already connected
           // elsewhere is worth knowing about.
           audit.record({
@@ -305,6 +313,17 @@ export const createConnectionService = ({
         { returnDocument: 'after' },
       );
       if (connection === null) {
+        // Nothing matched: either the status moved, or - turning on - the account stopped being
+        // usable between the check and the write. Say which, instead of a vague "changed".
+        if (turningOn) {
+          const now = await ConnectionModel.exists({
+            _id: id,
+            userId,
+            status: from,
+            'account.isUsable': false,
+          });
+          if (now !== null) throw new ExchangeAccountNotUsableError();
+        }
         throw new ConflictError(
           "This connection's status just changed - check it and try again",
           'STATUS_CHANGED_CONCURRENTLY',
