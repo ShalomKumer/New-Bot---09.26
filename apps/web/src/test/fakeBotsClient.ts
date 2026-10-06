@@ -4,7 +4,7 @@ import type {
   BotsClient,
   CatalogBot,
   Connection,
-  ExchangeAccount,
+  ConnectionAccount,
   Guide,
 } from '../api/botsClient.js';
 
@@ -28,18 +28,13 @@ export const sampleAdminBot = (overrides: Partial<AdminBot> = {}): AdminBot => (
   ...overrides,
 });
 
-export const sampleExchangeAccount = (
-  overrides: Partial<ExchangeAccount> = {},
-): ExchangeAccount => ({
-  id: 'acct-1',
-  userId: 'user-1',
+export const sampleConnectionAccount = (
+  overrides: Partial<ConnectionAccount> = {},
+): ConnectionAccount => ({
   exchange: 'binance',
   label: 'חשבון בוט BTC',
   subAccountRef: 'sub-1',
-  permissions: { canTrade: true, canWithdraw: false },
   isUsable: true,
-  createdAt: '2026-09-01T00:00:00.000Z',
-  updatedAt: '2026-09-01T00:00:00.000Z',
   ...overrides,
 });
 
@@ -62,7 +57,7 @@ export const sampleConnection = (overrides: Partial<Connection> = {}): Connectio
     timeframe: '1D',
     status: 'active',
   },
-  exchangeAccountId: 'acct-1',
+  account: sampleConnectionAccount(),
   status: 'active',
   createdAt: '2026-09-01T00:00:00.000Z',
   updatedAt: '2026-09-01T00:00:00.000Z',
@@ -85,14 +80,10 @@ export interface FakeBotsClient extends BotsClient {
   };
   readonly getGuide: ReturnType<typeof vi.fn<BotsClient['getGuide']>>;
   readonly guideImageUrl: ReturnType<typeof vi.fn<BotsClient['guideImageUrl']>>;
-  readonly listExchangeAccounts: ReturnType<typeof vi.fn<BotsClient['listExchangeAccounts']>>;
-  readonly getExchangeAccount: ReturnType<typeof vi.fn<BotsClient['getExchangeAccount']>>;
-  readonly createExchangeAccount: ReturnType<typeof vi.fn<BotsClient['createExchangeAccount']>>;
-  readonly renameExchangeAccount: ReturnType<typeof vi.fn<BotsClient['renameExchangeAccount']>>;
-  readonly deleteExchangeAccount: ReturnType<typeof vi.fn<BotsClient['deleteExchangeAccount']>>;
   readonly listConnections: ReturnType<typeof vi.fn<BotsClient['listConnections']>>;
   readonly getConnection: ReturnType<typeof vi.fn<BotsClient['getConnection']>>;
   readonly createConnection: ReturnType<typeof vi.fn<BotsClient['createConnection']>>;
+  readonly renameConnectionAccount: ReturnType<typeof vi.fn<BotsClient['renameConnectionAccount']>>;
   readonly changeConnectionStatus: ReturnType<typeof vi.fn<BotsClient['changeConnectionStatus']>>;
   readonly deleteConnection: ReturnType<typeof vi.fn<BotsClient['deleteConnection']>>;
 }
@@ -121,15 +112,10 @@ export const createFakeBotsClient = (): FakeBotsClient => ({
     .fn<BotsClient['guideImageUrl']>()
     .mockImplementation((imageId) => `https://api.test/api/guide-images/${imageId}`),
 
-  listExchangeAccounts: vi.fn<BotsClient['listExchangeAccounts']>().mockResolvedValue([]),
-  getExchangeAccount: vi.fn<BotsClient['getExchangeAccount']>(),
-  createExchangeAccount: vi.fn<BotsClient['createExchangeAccount']>(),
-  renameExchangeAccount: vi.fn<BotsClient['renameExchangeAccount']>(),
-  deleteExchangeAccount: vi.fn<BotsClient['deleteExchangeAccount']>().mockResolvedValue(undefined),
-
   listConnections: vi.fn<BotsClient['listConnections']>().mockResolvedValue([]),
   getConnection: vi.fn<BotsClient['getConnection']>(),
   createConnection: vi.fn<BotsClient['createConnection']>(),
+  renameConnectionAccount: vi.fn<BotsClient['renameConnectionAccount']>(),
   changeConnectionStatus: vi.fn<BotsClient['changeConnectionStatus']>(),
   deleteConnection: vi.fn<BotsClient['deleteConnection']>().mockResolvedValue(undefined),
 });

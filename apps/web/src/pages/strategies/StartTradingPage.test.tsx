@@ -8,7 +8,6 @@ import {
   createFakeBotsClient,
   sampleCatalogBot,
   sampleConnection,
-  sampleExchangeAccount,
   sampleGuide,
 } from '../../test/fakeBotsClient.js';
 import { renderApp } from '../../test/render.js';
@@ -36,7 +35,6 @@ const renderPage = (botsClient = createFakeBotsClient(), route = START) => {
         }
       />
       <Route path="/strategies/:id" element={<p>strategy page</p>} />
-      <Route path="/exchange-accounts" element={<p>exchange accounts page</p>} />
       <Route path="/bots" element={<p>my bots page</p>} />
       <Route path="/verify-email" element={<p>verify page</p>} />
       <Route path="*" element={<p>not found page</p>} />
@@ -65,14 +63,12 @@ const twoSteps: GuideStep[] = [
   },
 ];
 
-/** A client whose strategy runs on Binance, with the given accounts/connections and guide. */
+/** A client whose strategy runs on Binance, with the given bots the user already has and guide. */
 const setup = ({
-  accounts = [],
   connections = [],
   steps = twoSteps,
   botOverrides = {},
 }: {
-  accounts?: ReturnType<typeof sampleExchangeAccount>[];
   connections?: ReturnType<typeof sampleConnection>[];
   steps?: GuideStep[];
   botOverrides?: Parameters<typeof sampleCatalogBot>[0];
@@ -86,7 +82,6 @@ const setup = ({
       ...botOverrides,
     }),
   );
-  client.listExchangeAccounts.mockResolvedValue(accounts);
   client.listConnections.mockResolvedValue(connections);
   client.getGuide.mockResolvedValue(sampleGuide({ version: steps.length > 0 ? 1 : 0, steps }));
   return client;
@@ -133,35 +128,47 @@ describe('StartTradingPage', () => {
       expect(await screen.findByText('verify page')).toBeInTheDocument();
     });
 
-    it('offers nothing to start for a strategy that is not active, even with a free account', async () => {
-      const client = setup({
-        accounts: [sampleExchangeAccount({ exchange: 'binance' })],
-        botOverrides: { status: 'paused' },
-      });
+    it('offers nothing to start for a strategy that is not active', async () => {
+      const client = setup({ botOverrides: { status: 'paused' } });
       renderPage(client, `${START}?exchange=binance`);
       await waitForLoaded();
 
       expect(
         screen.getByText('האסטרטגיה אינה פעילה כרגע, ולכן אי אפשר להתחיל לסחור בה.'),
       ).toBeInTheDocument();
-      expect(screen.queryByLabelText('חשבון בורסה')).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('מפתח API')).not.toBeInTheDocument();
       expect(screen.queryByRole('heading', { name: 'בחירת בורסה' })).not.toBeInTheDocument();
       expect(client.getGuide).not.toHaveBeenCalled();
     });
 
     it('points to "my bots" instead of the flow when the user already runs this strategy', async () => {
-      const client = setup({
-        accounts: [sampleExchangeAccount({ id: 'free', exchange: 'binance' })],
-        connections: [sampleConnection({ botId: 'bot-1', exchangeAccountId: 'busy' })],
-      });
+      const client = setup({ connections: [sampleConnection({ botId: 'bot-1' })] });
       renderPage(client, `${START}?exchange=binance`);
       await waitForLoaded();
 
       expect(screen.getByText(/כבר יש לך בוט על האסטרטגיה הזו/)).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'לבוטים שלי' })).toHaveAttribute('href', '/bots');
-      expect(screen.queryByLabelText('חשבון בורסה')).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('מפתח API')).not.toBeInTheDocument();
       expect(client.getGuide).not.toHaveBeenCalled();
     });
+  });
+
+  it('still offers the flow when the user runs only other strategies', async () => {
+    const client = setup({ connections: [sampleConnection({ botId: 'other-bot' })] });
+    renderPage(client);
+    await waitForLoaded();
+
+    expect(screen.getByRole('heading', { level: 2, name: 'בחירת בורסה' })).toBeInTheDocument();
+    expect(screen.queryByText(/כבר יש לך בוט על האסטרטגיה הזו/)).not.toBeInTheDocument();
+  });
+
+  it('never asks for the exchange accounts: a sub-account is only ever started together with its bot', async () => {
+    const client = setup();
+    renderPage(client);
+    await waitForLoaded();
+
+    expect(client.getBot).toHaveBeenCalledWith('bot-1');
+    expect(client.listConnections).toHaveBeenCalledTimes(1);
   });
 
   describe('choosing an exchange', () => {
@@ -226,119 +233,17 @@ describe('StartTradingPage', () => {
     );
   });
 
-  describe('with a sub-account that is already connected', () => {
-    const free = (overrides = {}) =>
-      sampleExchangeAccount({
-        id: 'acct-1',
-        label: 'החשבון שלי',
-        exchange: 'binance',
-        ...overrides,
-      });
-
-    it('offers it, with a way to connect a new one instead', async () => {
-      const client = setup({ accounts: [free()] });
-      renderPage(client, `${START}?exchange=binance`);
-      await waitForLoaded();
-
-      expect(screen.getByLabelText('חשבון בורסה')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'חיבור תת-חשבון חדש' })).toBeInTheDocument();
-      expect(client.getGuide).not.toHaveBeenCalled();
-    });
-
-    it('goes to the guide when the user chooses to connect a new sub-account', async () => {
-      const client = setup({ accounts: [free()] });
-      renderPage(client, `${START}?exchange=binance`);
-      await waitForLoaded();
-
-      await userEvent.click(screen.getByRole('button', { name: 'חיבור תת-חשבון חדש' }));
-
-      expect(where()).toBe('?exchange=binance&step=1');
-      expect(
-        await screen.findByRole('heading', { level: 2, name: 'פתיחת תת-חשבון' }),
-      ).toBeInTheDocument();
-    });
-
-    it('only offers usable accounts on the chosen exchange', async () => {
-      const client = setup({
-        accounts: [
-          free({ id: 'good', label: 'מתאים' }),
-          free({ id: 'broken', label: 'לא תקין', isUsable: false }),
-          free({ id: 'other', label: 'בורסה אחרת', exchange: 'bybit' }),
-        ],
-      });
-      renderPage(client, `${START}?exchange=binance`);
-      await waitForLoaded();
-
-      expect(screen.getByRole('option', { name: 'מתאים' })).toBeInTheDocument();
-      expect(screen.queryByRole('option', { name: 'לא תקין' })).not.toBeInTheDocument();
-      expect(screen.queryByRole('option', { name: 'בורסה אחרת' })).not.toBeInTheDocument();
-    });
-
-    it('does not offer an account that already runs another bot', async () => {
-      const client = setup({
-        accounts: [free({ id: 'busy', label: 'תפוס' }), free({ id: 'free', label: 'פנוי' })],
-        connections: [sampleConnection({ botId: 'other-bot', exchangeAccountId: 'busy' })],
-      });
-      renderPage(client, `${START}?exchange=binance`);
-      await waitForLoaded();
-
-      expect(screen.getByRole('option', { name: 'פנוי' })).toBeInTheDocument();
-      expect(screen.queryByRole('option', { name: 'תפוס' })).not.toBeInTheDocument();
-    });
-
-    it('goes straight to the guide when every account is busy', async () => {
-      const client = setup({
-        accounts: [free({ id: 'busy' })],
-        connections: [sampleConnection({ botId: 'other-bot', exchangeAccountId: 'busy' })],
-      });
-      renderPage(client, `${START}?exchange=binance`);
-
-      expect(
-        await screen.findByRole('heading', { level: 2, name: 'פתיחת תת-חשבון' }),
-      ).toBeInTheDocument();
-      expect(screen.queryByLabelText('חשבון בורסה')).not.toBeInTheDocument();
-    });
-
+  describe('the start notice', () => {
     it('tells the user, before they start, what the bot depends on and what becomes theirs', async () => {
-      const client = setup({ accounts: [free()] });
-      renderPage(client, `${START}?exchange=binance`);
-      await waitForLoaded();
+      const client = setup();
+      renderPage(client, `${START}?exchange=binance&step=connect`);
+      await screen.findByLabelText('מפתח API');
 
       const notice = screen.getByRole('status');
       expect(notice).toHaveTextContent('הבוט פועל רק כל עוד האתר מחובר לתת-החשבון');
       expect(notice).toHaveTextContent('אם מנהל ישבית את האסטרטגיה, הבוט יופסק');
       expect(notice).toHaveTextContent('האתר לא מבצע עבורכם כניסות ויציאות מפוזיציות');
       expect(notice).toHaveTextContent('באחריותכם');
-    });
-
-    it('starts the bot on the chosen account and moves on to "my bots"', async () => {
-      const client = setup({ accounts: [free()] });
-      client.createConnection.mockResolvedValue(sampleConnection());
-      renderPage(client, `${START}?exchange=binance`);
-      await waitForLoaded();
-
-      const submit = screen.getByRole('button', { name: 'להתחיל לסחור' });
-      expect(submit).toBeDisabled();
-      await userEvent.selectOptions(screen.getByLabelText('חשבון בורסה'), 'החשבון שלי');
-      await userEvent.click(submit);
-
-      expect(client.createConnection).toHaveBeenCalledWith({
-        botId: 'bot-1',
-        exchangeAccountId: 'acct-1',
-      });
-      expect(await screen.findByText('my bots page')).toBeInTheDocument();
-    });
-
-    it('shows a friendly message when starting is refused', async () => {
-      const client = setup({ accounts: [free()] });
-      client.createConnection.mockRejectedValue(new ApiError(409, 'ALREADY_CONNECTED_TO_BOT', 'x'));
-      renderPage(client, `${START}?exchange=binance`);
-      await waitForLoaded();
-
-      await userEvent.selectOptions(screen.getByLabelText('חשבון בורסה'), 'החשבון שלי');
-      await userEvent.click(screen.getByRole('button', { name: 'להתחיל לסחור' }));
-
-      expect(await screen.findByRole('alert')).toHaveTextContent('כבר יש לכם בוט על האסטרטגיה הזו');
     });
   });
 
@@ -483,23 +388,9 @@ describe('StartTradingPage', () => {
       expect(where()).toBe('');
     });
 
-    it('goes back from the first step to the existing accounts when there are some', async () => {
-      const client = setup({
-        accounts: [sampleExchangeAccount({ id: 'acct-1', exchange: 'binance' })],
-      });
-      renderPage(client, `${START}?exchange=binance&step=1`);
-      await screen.findByRole('heading', { level: 2, name: 'פתיחת תת-חשבון' });
-
-      await userEvent.click(screen.getByRole('button', { name: 'הקודם' }));
-
-      expect(await screen.findByLabelText('חשבון בורסה')).toBeInTheDocument();
-      expect(where()).toBe('?exchange=binance');
-    });
-
     it('says so, but still lets the user enter a key they already have, when the guide cannot be loaded', async () => {
       const client = setup();
       client.getGuide.mockRejectedValue(new ApiError(500, 'INTERNAL_ERROR', 'x'));
-      client.createExchangeAccount.mockResolvedValue(sampleExchangeAccount({ id: 'acct-new' }));
       client.createConnection.mockResolvedValue(sampleConnection());
       renderPage(client, `${START}?exchange=binance&step=1`);
 
@@ -530,31 +421,28 @@ describe('StartTradingPage', () => {
     });
   });
 
-  describe('connecting a new sub-account', () => {
+  describe('starting the bot with a new sub-account', () => {
     const gotoKey = async (client: ReturnType<typeof setup>) => {
       renderPage(client, `${START}?exchange=binance&step=connect`);
       await screen.findByLabelText('מפתח API');
     };
 
-    it('saves the account on the chosen exchange, then starts the bot on it', async () => {
+    it('sends the strategy and the sub-account together, in one request, then moves on to "my bots"', async () => {
       const client = setup();
-      client.createExchangeAccount.mockResolvedValue(sampleExchangeAccount({ id: 'acct-new' }));
       client.createConnection.mockResolvedValue(sampleConnection());
       await gotoKey(client);
 
       await fillKeyForm();
       await userEvent.click(screen.getByRole('button', { name: 'חיבור והתחלת מסחר' }));
 
-      expect(client.createExchangeAccount).toHaveBeenCalledWith({
+      expect(client.createConnection).toHaveBeenCalledTimes(1);
+      expect(client.createConnection).toHaveBeenCalledWith({
+        botId: 'bot-1',
         exchange: 'binance',
         label: 'חשבון בוט BTC',
         subAccountRef: 'sub-1',
         apiKey: 'a-valid-looking-key',
         apiSecret: 'a-valid-looking-secret',
-      });
-      expect(client.createConnection).toHaveBeenCalledWith({
-        botId: 'bot-1',
-        exchangeAccountId: 'acct-new',
       });
       expect(await screen.findByText('my bots page')).toBeInTheDocument();
     });
@@ -573,64 +461,36 @@ describe('StartTradingPage', () => {
       expect(screen.getByText(/מפתח שמאפשר משיכת כספים יידחה/)).toBeInTheDocument();
     });
 
-    it('starts nothing when the exchange rejects the key', async () => {
+    it('starts nothing when the exchange rejects the key, and lets the user fix it and try again', async () => {
       const client = setup();
-      client.createExchangeAccount.mockRejectedValue(
-        new ApiError(422, 'WITHDRAWAL_PERMISSION_DETECTED', 'x'),
-      );
-      await gotoKey(client);
-
-      await fillKeyForm();
-      await userEvent.click(screen.getByRole('button', { name: 'חיבור והתחלת מסחר' }));
-
-      expect(await screen.findByRole('alert')).toHaveTextContent('המפתח מאפשר משיכת כספים');
-      expect(client.createConnection).not.toHaveBeenCalled();
-      expect(screen.queryByText('my bots page')).not.toBeInTheDocument();
-    });
-
-    it('keeps the saved account and retries only the start when starting fails', async () => {
-      const client = setup();
-      client.createExchangeAccount.mockResolvedValue(sampleExchangeAccount({ id: 'acct-new' }));
       client.createConnection
-        .mockRejectedValueOnce(new ApiError(409, 'BOT_NOT_ACTIVE', 'x'))
+        .mockRejectedValueOnce(new ApiError(422, 'WITHDRAWAL_PERMISSION_DETECTED', 'x'))
         .mockResolvedValueOnce(sampleConnection());
       await gotoKey(client);
 
       await fillKeyForm();
       await userEvent.click(screen.getByRole('button', { name: 'חיבור והתחלת מסחר' }));
 
-      expect(await screen.findByRole('alert')).toHaveTextContent('האסטרטגיה אינה פעילה');
-      expect(screen.getByText('החשבון נשמר.')).toBeInTheDocument();
-      // The key form is gone: nothing to retype, nothing that could save the account twice.
-      expect(screen.queryByLabelText('מפתח API')).not.toBeInTheDocument();
-      expect(screen.getByRole('link', { name: 'לחשבונות שלי' })).toHaveAttribute(
-        'href',
-        '/exchange-accounts',
-      );
+      expect(await screen.findByRole('alert')).toHaveTextContent('המפתח מאפשר משיכת כספים');
+      expect(screen.queryByText('my bots page')).not.toBeInTheDocument();
+      // Nothing was saved, so the form is still here with what was typed - no half-saved account.
+      expect(screen.getByLabelText('מפתח API')).toHaveValue('a-valid-looking-key');
 
-      await userEvent.click(screen.getByRole('button', { name: 'ניסיון חוזר' }));
-
+      await userEvent.click(screen.getByRole('button', { name: 'חיבור והתחלת מסחר' }));
       expect(await screen.findByText('my bots page')).toBeInTheDocument();
-      expect(client.createExchangeAccount).toHaveBeenCalledTimes(1);
       expect(client.createConnection).toHaveBeenCalledTimes(2);
-      expect(client.createConnection).toHaveBeenLastCalledWith({
-        botId: 'bot-1',
-        exchangeAccountId: 'acct-new',
-      });
     });
 
-    it('puts focus on the result when the form is replaced by it', async () => {
+    it('says why the strategy cannot be started, and keeps the form', async () => {
       const client = setup();
-      client.createExchangeAccount.mockResolvedValue(sampleExchangeAccount({ id: 'acct-new' }));
       client.createConnection.mockRejectedValue(new ApiError(409, 'BOT_NOT_ACTIVE', 'x'));
       await gotoKey(client);
 
       await fillKeyForm();
       await userEvent.click(screen.getByRole('button', { name: 'חיבור והתחלת מסחר' }));
 
-      const saved = (await screen.findByText('החשבון נשמר.')).closest('[tabindex="-1"]');
-      expect(saved).not.toBeNull();
-      await waitFor(() => expect(saved).toHaveFocus());
+      expect(await screen.findByRole('alert')).toHaveTextContent('האסטרטגיה אינה פעילה');
+      expect(screen.getByLabelText('מפתח API')).toBeInTheDocument();
     });
 
     it('goes back from the key to the last guide step', async () => {

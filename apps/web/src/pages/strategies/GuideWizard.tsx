@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
 import { EXCHANGE_NAMES } from '@app/shared';
 import type { ExchangeId } from '@app/shared';
-import type { CatalogBot, ExchangeAccount, Guide } from '../../api/botsClient.js';
+import type { CatalogBot, Guide } from '../../api/botsClient.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/Alert.js';
 import { Button } from '../../components/Button.js';
@@ -10,13 +9,11 @@ import { LoadingState } from '../../components/LoadingState.js';
 import { TextButton } from '../../components/TextButton.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
-import { useFocusOnMount } from '../../hooks/useFocusOnMount.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
-import { ExchangeAccountForm } from '../exchange-accounts/ExchangeAccountForm.js';
 import { GuideBlocks } from '../guides/GuideBlocks.js';
 import { GuideEditor } from '../guides/GuideEditor.js';
+import { StartBotForm } from './StartBotForm.js';
 import { StartNotice } from './StartNotice.js';
-import { useStartBot } from './useStartBot.js';
 
 /** A guide step by its 1-based number, or the last screen: entering the key. */
 export type WizardStep = number | 'connect';
@@ -42,80 +39,26 @@ interface KeyStepProps {
   readonly onBack: () => void;
 }
 
-interface SavedPanelProps {
-  readonly starting: boolean;
-  readonly error: string | null;
-  readonly onRetry: () => void;
-}
-
-/** Shown in place of the key form once the account is saved; it takes focus, as the form is gone. */
-const SavedPanel = ({ starting, error, onRetry }: SavedPanelProps) => {
-  const ref = useFocusOnMount<HTMLDivElement>();
-
-  return (
-    <div ref={ref} tabIndex={-1} className="flex max-w-md flex-col gap-4 outline-none">
-      <Alert tone="success">החשבון נשמר.</Alert>
-      {starting && <LoadingState />}
-      {error !== null && (
-        <>
-          <Alert tone="error">{error}</Alert>
-          <p className="text-sm text-ink-muted">
-            החשבון כבר שמור, ואין צורך להזין את המפתח שוב. אפשר לנסות לחבר אליו את הבוט מחדש.
-          </p>
-          <div className="flex flex-wrap items-center gap-3">
-            <Button onClick={onRetry} loading={starting}>
-              ניסיון חוזר
-            </Button>
-            <Link
-              to="/exchange-accounts"
-              className="font-medium text-accent underline-offset-4 hover:underline"
-            >
-              לחשבונות שלי
-            </Link>
-          </div>
-        </>
-      )}
-    </div>
-  );
-};
-
 /**
- * The last screen: the key goes in, the account is saved, and the bot is started on it. If the
- * account is saved but starting fails, the account is kept and only the start is retried - a
- * second submit of the form would be refused as a duplicate and would make the user retype the key.
+ * The last screen: the sub-account and its key go in, and the bot is started on it - one request,
+ * so it either starts or nothing is saved. A failure leaves the form as it was, ready for another try.
  */
-const KeyStep = ({ bot, exchange, guideIsEmpty, onBack }: KeyStepProps) => {
-  const { start, starting, error } = useStartBot(bot.id);
-  const [created, setCreated] = useState<ExchangeAccount | null>(null);
-
-  if (created !== null) {
-    return <SavedPanel starting={starting} error={error} onRetry={() => void start(created.id)} />;
-  }
-
-  return (
-    <div className="flex max-w-md flex-col gap-5">
-      {guideIsEmpty && <Alert tone="info">המדריך לבורסה הזו עדיין לא נכתב.</Alert>}
-      <p className="text-ink-muted">
-        הזינו את פרטי תת-החשבון ב-{EXCHANGE_NAMES[exchange]} ואת המפתח שיצרתם. המפתח חייב להיות עם
-        הרשאת מסחר בלבד. מפתח שמאפשר משיכת כספים יידחה.
-      </p>
-      <StartNotice />
-      <ExchangeAccountForm
-        exchange={exchange}
-        submitLabel="חיבור והתחלת מסחר"
-        onCreated={(account) => {
-          setCreated(account);
-          void start(account.id);
-        }}
-      />
-      <div>
-        <Button variant="secondary" onClick={onBack}>
-          הקודם
-        </Button>
-      </div>
+const KeyStep = ({ bot, exchange, guideIsEmpty, onBack }: KeyStepProps) => (
+  <div className="flex max-w-md flex-col gap-5">
+    {guideIsEmpty && <Alert tone="info">המדריך לבורסה הזו עדיין לא נכתב.</Alert>}
+    <p className="text-ink-muted">
+      הזינו את פרטי תת-החשבון ב-{EXCHANGE_NAMES[exchange]} ואת המפתח שיצרתם. המפתח חייב להיות עם
+      הרשאת מסחר בלבד. מפתח שמאפשר משיכת כספים יידחה.
+    </p>
+    <StartNotice />
+    <StartBotForm botId={bot.id} exchange={exchange} />
+    <div>
+      <Button variant="secondary" onClick={onBack}>
+        הקודם
+      </Button>
     </div>
-  );
-};
+  </div>
+);
 
 /**
  * The step-by-step path to a connected sub-account: the exchange's guide, one step per screen,

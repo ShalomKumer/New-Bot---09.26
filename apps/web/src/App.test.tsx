@@ -52,18 +52,13 @@ describe('App routing', () => {
     expect(screen.getByRole('link', { name: 'לדף הבית' })).toHaveAttribute('href', '/');
   });
 
-  it('keeps the exchange accounts page behind sign-in and verification', async () => {
-    renderAt('/exchange-accounts');
-    expect(await screen.findByRole('heading', { level: 1, name: 'התחברות' })).toBeVisible();
-  });
-
-  it('serves the exchange accounts page to a verified user', async () => {
+  it('has no accounts page any more: a sub-account belongs to its bot', async () => {
     const client = createFakeAuthClient();
     client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
 
     renderAt('/exchange-accounts', client);
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'חשבונות בורסה' })).toBeVisible();
+    expect(await screen.findByRole('heading', { level: 1, name: 'הדף לא נמצא' })).toBeVisible();
   });
 
   it.each(['/bots', '/strategies', '/strategies/bot-1', '/strategies/bot-1/start'])(

@@ -24,11 +24,9 @@ const byCode: Readonly<Record<string, string>> = {
   WITHDRAWAL_PERMISSION_DETECTED:
     'המפתח מאפשר משיכת כספים ולכן נדחה. יש ליצור מפתח ללא הרשאת משיכה',
   EXCHANGE_ACCOUNT_TAKEN: 'תת-החשבון הזה כבר מחובר לאתר',
-  EXCHANGE_ACCOUNT_CONNECTED: 'לא ניתן למחוק חשבון בורסה שיש עליו בוט. מחקו קודם את הבוט',
   EXCHANGE_ACCOUNT_NOT_USABLE: 'חשבון הבורסה אינו תקין כרגע. בדקו את פרטי החיבור אצל הבורסה',
-  EXCHANGE_NOT_SUPPORTED_BY_BOT: 'הבורסה של חשבון זה אינה נתמכת על ידי האסטרטגיה הזו',
+  EXCHANGE_NOT_SUPPORTED_BY_BOT: 'הבורסה הזו אינה נתמכת על ידי האסטרטגיה',
   ALREADY_CONNECTED_TO_BOT: 'כבר יש לכם בוט על האסטרטגיה הזו',
-  EXCHANGE_ACCOUNT_ALREADY_CONNECTED: 'על חשבון הבורסה הזה כבר יש בוט אחר',
 
   // connection guide
   GUIDE_VERSION_CONFLICT: 'המדריך שונה בינתיים על ידי מישהו אחר. טענו אותו מחדש ונסו שוב',

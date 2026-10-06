@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { exchangeIdSchema, isSupportedExchange } from '@app/shared';
 import type { ExchangeId } from '@app/shared';
-import type { CatalogBot, Connection, ExchangeAccount } from '../../api/botsClient.js';
+import type { CatalogBot, Connection } from '../../api/botsClient.js';
 import { ApiError } from '../../api/http.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/Alert.js';
@@ -12,7 +12,6 @@ import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
 import { NotFoundPage } from '../NotFoundPage.js';
 import { ExchangePicker } from './ExchangePicker.js';
-import { AccountChoice } from './AccountChoice.js';
 import { GuideWizard, type WizardStep } from './GuideWizard.js';
 
 type Load =
@@ -22,7 +21,6 @@ type Load =
   | {
       readonly status: 'ready';
       readonly bot: CatalogBot;
-      readonly accounts: readonly ExchangeAccount[];
       readonly connections: readonly Connection[];
     };
 
@@ -38,10 +36,10 @@ export const StartTradingPage = () => {
     if (id === undefined) return;
     let cancelled = false;
 
-    Promise.all([client.getBot(id), client.listExchangeAccounts(), client.listConnections()])
-      .then(([bot, accounts, connections]) => {
+    Promise.all([client.getBot(id), client.listConnections()])
+      .then(([bot, connections]) => {
         if (cancelled) return;
-        setLoad({ status: 'ready', bot, accounts, connections });
+        setLoad({ status: 'ready', bot, connections });
       })
       .catch((error: unknown) => {
         if (cancelled || redirectOnUnverified(error)) return;
@@ -73,17 +71,9 @@ export const StartTradingPage = () => {
     );
   }
 
-  const { bot, accounts, connections } = load;
-  // One sub-account runs one bot, and a user runs a strategy once: offer only free accounts, and
-  // do not offer the form at all when they already have a bot on this strategy.
-  const takenAccountIds = new Set(connections.map((connection) => connection.exchangeAccountId));
+  const { bot, connections } = load;
+  // A user runs a strategy once: do not offer the flow at all when they already have a bot on it.
   const alreadyRunning = connections.some((connection) => connection.botId === bot.id);
-  const eligibleAccounts = accounts.filter(
-    (account) =>
-      account.isUsable &&
-      bot.supportedExchanges.includes(account.exchange) &&
-      !takenAccountIds.has(account.id),
-  );
 
   // The URL is the flow's state: `?exchange=binance&step=3`. Anything it names that the strategy
   // or the platform does not offer is ignored, and the user is back at the exchange choice.
@@ -95,8 +85,6 @@ export const StartTradingPage = () => {
       ? requested.data
       : null;
   const step = parseStep(searchParams.get('step'));
-  const freeAccounts =
-    exchange === null ? [] : eligibleAccounts.filter((a) => a.exchange === exchange);
 
   const pickExchange = (id: ExchangeId) => setSearchParams({ exchange: id });
   const chooseExchange = () => setSearchParams({});
@@ -126,14 +114,6 @@ export const StartTradingPage = () => {
           </Alert>
         ) : exchange === null ? (
           <ExchangePicker bot={bot} onPick={pickExchange} />
-        ) : step === null && freeAccounts.length > 0 ? (
-          <AccountChoice
-            botId={bot.id}
-            exchange={exchange}
-            accounts={freeAccounts}
-            onConnectNew={() => setSearchParams({ exchange, step: '1' })}
-            onChooseOtherExchange={chooseExchange}
-          />
         ) : (
           <GuideWizard
             key={exchange}
@@ -141,9 +121,7 @@ export const StartTradingPage = () => {
             exchange={exchange}
             step={step ?? 1}
             onStep={(next) => setSearchParams({ exchange, step: String(next) })}
-            onLeave={() =>
-              freeAccounts.length > 0 ? setSearchParams({ exchange }) : chooseExchange()
-            }
+            onLeave={chooseExchange}
           />
         )}
       </section>

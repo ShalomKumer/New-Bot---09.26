@@ -7,7 +7,7 @@ import { ApiError } from '../../api/http.js';
 import {
   createFakeBotsClient,
   sampleConnection,
-  sampleExchangeAccount,
+  sampleConnectionAccount,
 } from '../../test/fakeBotsClient.js';
 import { renderApp } from '../../test/render.js';
 import { MyBotsPage } from './MyBotsPage.js';
@@ -41,7 +41,9 @@ const withStrategy = (bot: ConnectionBot | null, overrides: Partial<Connection> 
 const STRATEGY_OFF_NOTE =
   'האסטרטגיה הושבתה על ידי מנהל ואינה פעילה יותר: היא לא שולחת אותות קנייה ומכירה, ולכן הבוט שלך עליה הופסק.';
 const CONNECTIVITY_NOTE =
-  'האתר לא מצליח להתחבר לתת-החשבון (ייתכן שהמפתח שונה, בוטל או שההרשאות הוסרו), ולכן הבוט לא יכול לפעול. בדקו את החשבון תחת "חשבונות בורסה".';
+  'האתר לא מצליח להתחבר לתת-החשבון (ייתכן שהמפתח שונה, בוטל או שההרשאות הוסרו), ולכן הבוט לא יכול לפעול. בדקו את המפתח וההרשאות אצל הבורסה.';
+const DELETE_NOTE =
+  'למחוק את הבוט? תת-החשבון והמפתח שלו יימחקו מהאתר. מומלץ למחוק את המפתח גם בבורסה.';
 const STRATEGY_BACK_NOTE = 'האסטרטגיה חזרה לפעילות. הבוט שלך נשאר כבוי עד שתפעיל אותו בעצמך.';
 const MANAGE_YOURSELF =
   'מעתה האתר לא מבצע עבורך כניסות ויציאות מפוזיציות, וניהול תת-החשבון, כולל כל פוזיציה פתוחה, הוא באחריותך.';
@@ -63,19 +65,17 @@ describe('MyBotsPage', () => {
     );
   });
 
-  it('lists a running bot with its strategy name and account, and an "on" switch named after it', async () => {
+  it('lists a running bot with its strategy name and sub-account, and an "on" switch named after it', async () => {
     const client = createFakeBotsClient();
     client.listConnections.mockResolvedValue([
-      withStrategy(strategy(), { exchangeAccountId: 'acct-1' }),
-    ]);
-    client.listExchangeAccounts.mockResolvedValue([
-      sampleExchangeAccount({ id: 'acct-1', label: 'חשבון ראשי' }),
+      withStrategy(strategy(), { account: sampleConnectionAccount({ label: 'חשבון ראשי' }) }),
     ]);
     renderPage(client);
     await waitForLoaded();
 
     expect(screen.getByText('BTC 1D')).toBeInTheDocument();
-    expect(screen.getByText('חשבון ראשי')).toBeInTheDocument();
+    // Which exchange it is on, and what the user calls the sub-account.
+    expect(screen.getByText('Binance · חשבון ראשי')).toBeInTheDocument();
     expect(switchOf('BTC 1D')).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByText('פעיל')).toBeInTheDocument();
     expect(screen.queryByText('האסטרטגיה הושבתה')).not.toBeInTheDocument();
@@ -90,7 +90,6 @@ describe('MyBotsPage', () => {
       withStrategy(strategy({ id: 'bot-2', name: 'ETH 4H' }), {
         id: 'conn-2',
         botId: 'bot-2',
-        exchangeAccountId: 'acct-2',
         status: 'paused',
       }),
     ]);
@@ -335,14 +334,15 @@ describe('MyBotsPage', () => {
   });
 
   describe('no link between the site and the sub-account', () => {
+    const unusable = (overrides: Parameters<typeof sampleConnection>[0] = {}) =>
+      withStrategy(strategy(), {
+        account: sampleConnectionAccount({ isUsable: false }),
+        ...overrides,
+      });
+
     it('says so, shows the bot as not running, and holds the switch, whatever was stored', async () => {
       const client = createFakeBotsClient();
-      client.listConnections.mockResolvedValue([
-        withStrategy(strategy(), { status: 'active', exchangeAccountId: 'acct-1' }),
-      ]);
-      client.listExchangeAccounts.mockResolvedValue([
-        sampleExchangeAccount({ id: 'acct-1', isUsable: false }),
-      ]);
+      client.listConnections.mockResolvedValue([unusable({ status: 'active' })]);
       renderPage(client);
       await waitForLoaded();
 
@@ -356,14 +356,18 @@ describe('MyBotsPage', () => {
       expect(toggle).toHaveAccessibleDescription(CONNECTIVITY_NOTE);
     });
 
+    it('does not send the user to a page that is gone', async () => {
+      const client = createFakeBotsClient();
+      client.listConnections.mockResolvedValue([unusable()]);
+      renderPage(client);
+      await waitForLoaded();
+
+      expect(screen.queryByText(/חשבונות בורסה/)).not.toBeInTheDocument();
+    });
+
     it('will not turn a paused bot on', async () => {
       const client = createFakeBotsClient();
-      client.listConnections.mockResolvedValue([
-        withStrategy(strategy(), { status: 'paused', exchangeAccountId: 'acct-1' }),
-      ]);
-      client.listExchangeAccounts.mockResolvedValue([
-        sampleExchangeAccount({ id: 'acct-1', isUsable: false }),
-      ]);
+      client.listConnections.mockResolvedValue([unusable({ status: 'paused' })]);
       renderPage(client);
       await waitForLoaded();
 
@@ -372,16 +376,14 @@ describe('MyBotsPage', () => {
       expect(client.changeConnectionStatus).not.toHaveBeenCalled();
     });
 
-    it('does not claim a problem for an account that was deleted', async () => {
+    it('says nothing about connectivity for a bot the system disabled', async () => {
       const client = createFakeBotsClient();
-      client.listConnections.mockResolvedValue([
-        withStrategy(strategy(), { exchangeAccountId: 'gone' }),
-      ]);
+      client.listConnections.mockResolvedValue([unusable({ status: 'disabled' })]);
       renderPage(client);
       await waitForLoaded();
 
-      expect(screen.getByText('חשבון שנמחק')).toBeInTheDocument();
       expect(screen.queryByText('אין קישוריות')).not.toBeInTheDocument();
+      expect(screen.queryByText(CONNECTIVITY_NOTE)).not.toBeInTheDocument();
     });
   });
 
@@ -400,7 +402,7 @@ describe('MyBotsPage', () => {
     expect(screen.getByRole('button', { name: 'מחיקה' })).toBeInTheDocument();
   });
 
-  it('deletes only after confirming, warns about the sub-account, and puts focus on the safe choice', async () => {
+  it('deletes only after confirming, says the key goes with it, and puts focus on the safe choice', async () => {
     const client = createFakeBotsClient();
     client.listConnections.mockResolvedValue([withStrategy(strategy())]);
     renderPage(client);
@@ -409,7 +411,7 @@ describe('MyBotsPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'מחיקה' }));
     expect(client.deleteConnection).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'ביטול' })).toHaveFocus();
-    expect(screen.getByText('למחוק את הבוט? חשבון הבורסה ישוחרר.')).toBeInTheDocument();
+    expect(screen.getByText(DELETE_NOTE)).toBeInTheDocument();
     expect(screen.getByText(MANAGE_YOURSELF)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'ביטול' }));
@@ -435,6 +437,145 @@ describe('MyBotsPage', () => {
 
     expect(client.changeConnectionStatus).not.toHaveBeenCalled();
     expect(screen.queryByText(/לכבות את הבוט\?/)).not.toBeInTheDocument();
+  });
+
+  describe('renaming the sub-account', () => {
+    const oneBot = (label = 'שם ישן') => {
+      const client = createFakeBotsClient();
+      client.listConnections.mockResolvedValue([
+        withStrategy(strategy(), { account: sampleConnectionAccount({ label }) }),
+      ]);
+      return client;
+    };
+
+    it('opens a field with the current name, focused, and touches nothing until saved', async () => {
+      const client = oneBot();
+      renderPage(client);
+      await waitForLoaded();
+
+      await userEvent.click(screen.getByRole('button', { name: 'שינוי שם התת-חשבון' }));
+
+      const input = screen.getByLabelText('שם חדש לתת-החשבון');
+      expect(input).toHaveValue('שם ישן');
+      expect(input).toHaveFocus();
+      expect(client.renameConnectionAccount).not.toHaveBeenCalled();
+      // No way to delete from inside the rename.
+      expect(screen.queryByRole('button', { name: 'מחיקה' })).not.toBeInTheDocument();
+    });
+
+    it('saves the trimmed name, shows it, and puts focus back on the button that opened it', async () => {
+      const client = oneBot();
+      client.renameConnectionAccount.mockResolvedValue(
+        withStrategy(strategy(), { account: sampleConnectionAccount({ label: 'שם חדש' }) }),
+      );
+      renderPage(client);
+      await waitForLoaded();
+
+      await userEvent.click(screen.getByRole('button', { name: 'שינוי שם התת-חשבון' }));
+      const input = screen.getByLabelText('שם חדש לתת-החשבון');
+      await userEvent.clear(input);
+      await userEvent.type(input, '  שם חדש  ');
+      await userEvent.click(screen.getByRole('button', { name: 'שמירה' }));
+
+      expect(client.renameConnectionAccount).toHaveBeenCalledWith('conn-1', 'שם חדש');
+      expect(await screen.findByText('Binance · שם חדש')).toBeInTheDocument();
+      const trigger = screen.getByRole('button', { name: 'שינוי שם התת-חשבון' });
+      await waitFor(() => expect(trigger).toHaveFocus());
+    });
+
+    it('backs out without calling the API, and puts focus back too', async () => {
+      const client = oneBot();
+      renderPage(client);
+      await waitForLoaded();
+
+      await userEvent.click(screen.getByRole('button', { name: 'שינוי שם התת-חשבון' }));
+      await userEvent.type(screen.getByLabelText('שם חדש לתת-החשבון'), ' בדיקה');
+      await userEvent.click(screen.getByRole('button', { name: 'ביטול' }));
+
+      expect(client.renameConnectionAccount).not.toHaveBeenCalled();
+      expect(screen.getByText('Binance · שם ישן')).toBeInTheDocument();
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'שינוי שם התת-חשבון' })).toHaveFocus(),
+      );
+    });
+
+    it('starts again from the current name after a cancelled edit', async () => {
+      const client = oneBot();
+      renderPage(client);
+      await waitForLoaded();
+
+      await userEvent.click(screen.getByRole('button', { name: 'שינוי שם התת-חשבון' }));
+      await userEvent.type(screen.getByLabelText('שם חדש לתת-החשבון'), ' בדיקה');
+      await userEvent.click(screen.getByRole('button', { name: 'ביטול' }));
+      await userEvent.click(screen.getByRole('button', { name: 'שינוי שם התת-חשבון' }));
+
+      expect(screen.getByLabelText('שם חדש לתת-החשבון')).toHaveValue('שם ישן');
+    });
+
+    it('rejects an empty name without calling the API', async () => {
+      const client = oneBot();
+      renderPage(client);
+      await waitForLoaded();
+
+      await userEvent.click(screen.getByRole('button', { name: 'שינוי שם התת-חשבון' }));
+      await userEvent.clear(screen.getByLabelText('שם חדש לתת-החשבון'));
+      await userEvent.click(screen.getByRole('button', { name: 'שמירה' }));
+
+      expect(screen.getByLabelText('שם חדש לתת-החשבון')).toHaveAccessibleDescription(
+        'נא להזין שם לחשבון',
+      );
+      expect(client.renameConnectionAccount).not.toHaveBeenCalled();
+    });
+
+    it('keeps the field open, with the reason, when saving fails', async () => {
+      const client = oneBot();
+      client.renameConnectionAccount.mockRejectedValue(new ApiError(500, 'INTERNAL_ERROR', 'x'));
+      renderPage(client);
+      await waitForLoaded();
+
+      await userEvent.click(screen.getByRole('button', { name: 'שינוי שם התת-חשבון' }));
+      await userEvent.type(screen.getByLabelText('שם חדש לתת-החשבון'), ' חדש');
+      await userEvent.click(screen.getByRole('button', { name: 'שמירה' }));
+
+      expect(await screen.findByLabelText('שם חדש לתת-החשבון')).toHaveAccessibleDescription(
+        'משהו השתבש. נסו שוב',
+      );
+      expect(screen.getByLabelText('שם חדש לתת-החשבון')).toHaveValue('שם ישן חדש');
+    });
+
+    it('is still possible for a bot the system disabled', async () => {
+      const client = createFakeBotsClient();
+      client.listConnections.mockResolvedValue([withStrategy(strategy(), { status: 'disabled' })]);
+      renderPage(client);
+      await waitForLoaded();
+
+      expect(screen.getByRole('button', { name: 'שינוי שם התת-חשבון' })).toBeInTheDocument();
+    });
+
+    it('redirects to /verify-email when saving reports an unverified email', async () => {
+      const client = oneBot();
+      client.renameConnectionAccount.mockRejectedValue(
+        new ApiError(403, 'EMAIL_NOT_VERIFIED', 'x'),
+      );
+      renderPage(client);
+      await waitForLoaded();
+
+      await userEvent.click(screen.getByRole('button', { name: 'שינוי שם התת-חשבון' }));
+      await userEvent.type(screen.getByLabelText('שם חדש לתת-החשבון'), ' חדש');
+      await userEvent.click(screen.getByRole('button', { name: 'שמירה' }));
+
+      expect(await screen.findByText('verify page')).toBeInTheDocument();
+    });
+  });
+
+  it('never asks for a list of accounts: the bots carry their own', async () => {
+    const client = createFakeBotsClient();
+    client.listConnections.mockResolvedValue([withStrategy(strategy())]);
+    renderPage(client);
+    await waitForLoaded();
+
+    expect(client.listConnections).toHaveBeenCalledTimes(1);
+    expect(Object.keys(client)).not.toContain('listExchangeAccounts');
   });
 
   it('redirects to /verify-email when loading reports an unverified email', async () => {

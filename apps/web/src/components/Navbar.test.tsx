@@ -55,7 +55,6 @@ describe('Navbar', () => {
     renderNavbar(client);
 
     await screen.findByText(sampleUser().displayName);
-    expect(screen.queryByRole('link', { name: 'חשבונות בורסה' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'אסטרטגיות' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'בוטים' })).not.toBeInTheDocument();
   });
@@ -65,11 +64,11 @@ describe('Navbar', () => {
     client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
     renderNavbar(client);
 
-    expect(await screen.findByRole('link', { name: 'חשבונות בורסה' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'אסטרטגיות' })).toHaveAttribute(
       'href',
-      '/exchange-accounts',
+      '/strategies',
     );
-    expect(screen.getByRole('link', { name: 'אסטרטגיות' })).toHaveAttribute('href', '/strategies');
+    expect(screen.queryByRole('link', { name: 'חשבונות בורסה' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'בוטים' })).toHaveAttribute('href', '/bots');
   });
 
@@ -121,7 +120,7 @@ describe('Navbar', () => {
       const hrefs = within(menu as HTMLElement)
         .getAllByRole('link')
         .map((link) => link.getAttribute('href'));
-      expect(hrefs).toEqual(['/strategies', '/bots', '/exchange-accounts']);
+      expect(hrefs).toEqual(['/strategies', '/bots']);
     });
 
     it('offers an admin the same links, with no separate admin area', async () => {
@@ -130,7 +129,7 @@ describe('Navbar', () => {
 
       const menu = document.getElementById('mobile-menu') as HTMLElement;
       expect(within(menu).queryByRole('link', { name: 'ניהול' })).not.toBeInTheDocument();
-      expect(within(menu).getAllByRole('link')).toHaveLength(3);
+      expect(within(menu).getAllByRole('link')).toHaveLength(2);
     });
 
     it('closes on Escape and returns focus to its button', async () => {

@@ -1,28 +1,23 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../api/http.js';
-import { createFakeBotsClient, sampleExchangeAccount } from '../../test/fakeBotsClient.js';
+import { createFakeBotsClient, sampleConnection } from '../../test/fakeBotsClient.js';
 import { renderApp } from '../../test/render.js';
-import { ExchangeAccountForm } from './ExchangeAccountForm.js';
+import { StartBotForm } from './StartBotForm.js';
 
 const renderForm = () => {
   const client = createFakeBotsClient();
-  const onCreated = vi.fn();
   renderApp(
     <Routes>
-      <Route
-        path="/"
-        element={
-          <ExchangeAccountForm exchange="binance" submitLabel="המשך" onCreated={onCreated} />
-        }
-      />
+      <Route path="/" element={<StartBotForm botId="bot-1" exchange="binance" />} />
+      <Route path="/bots" element={<p>my bots page</p>} />
       <Route path="/verify-email" element={<p>verify page</p>} />
     </Routes>,
     { botsClient: client },
   );
-  return { client, onCreated };
+  return client;
 };
 
 const fill = async () => {
@@ -32,54 +27,68 @@ const fill = async () => {
   await userEvent.type(screen.getByLabelText('סוד API'), 'a-valid-looking-secret');
 };
 
-const submit = () => userEvent.click(screen.getByRole('button', { name: 'המשך' }));
+const submit = () => userEvent.click(screen.getByRole('button', { name: 'חיבור והתחלת מסחר' }));
 
-describe('ExchangeAccountForm', () => {
-  it('saves on the exchange it was given, with no picker to change it', async () => {
-    const { client, onCreated } = renderForm();
-    const saved = sampleExchangeAccount({ id: 'acct-9' });
-    client.createExchangeAccount.mockResolvedValue(saved);
+describe('StartBotForm', () => {
+  it('starts the bot on the exchange it was given, in one request, with no picker to change it', async () => {
+    const client = renderForm();
+    client.createConnection.mockResolvedValue(sampleConnection());
 
     expect(screen.queryByLabelText('בורסה')).not.toBeInTheDocument();
     await fill();
     await submit();
 
-    expect(client.createExchangeAccount).toHaveBeenCalledWith({
+    expect(client.createConnection).toHaveBeenCalledTimes(1);
+    expect(client.createConnection).toHaveBeenCalledWith({
+      botId: 'bot-1',
       exchange: 'binance',
       label: 'חשבון בוט BTC',
       subAccountRef: 'sub-1',
       apiKey: 'a-valid-looking-key',
       apiSecret: 'a-valid-looking-secret',
     });
-    expect(onCreated).toHaveBeenCalledWith(saved);
   });
 
-  it('clears the key and secret once the account is saved', async () => {
-    const { client } = renderForm();
-    client.createExchangeAccount.mockResolvedValue(sampleExchangeAccount());
+  it('moves on to the bots once started', async () => {
+    const client = renderForm();
+    client.createConnection.mockResolvedValue(sampleConnection());
 
     await fill();
     await submit();
 
-    await vi.waitFor(() => expect(screen.getByLabelText('מפתח API')).toHaveValue(''));
-    expect(screen.getByLabelText('סוד API')).toHaveValue('');
-    expect(screen.getByLabelText('שם החשבון')).toHaveValue('');
+    expect(await screen.findByText('my bots page')).toBeInTheDocument();
   });
 
-  it('does not report success, and keeps what was typed, when the exchange rejects the key', async () => {
-    const { client, onCreated } = renderForm();
-    client.createExchangeAccount.mockRejectedValue(new ApiError(422, 'EXCHANGE_KEY_REJECTED', 'x'));
+  it('does not move on, and keeps what was typed, when the exchange rejects the key', async () => {
+    const client = renderForm();
+    client.createConnection.mockRejectedValue(new ApiError(422, 'EXCHANGE_KEY_REJECTED', 'x'));
 
     await fill();
     await submit();
 
     expect(await screen.findByRole('alert')).toHaveTextContent('הבורסה דחתה את המפתח');
-    expect(onCreated).not.toHaveBeenCalled();
+    expect(screen.queryByText('my bots page')).not.toBeInTheDocument();
     expect(screen.getByLabelText('מפתח API')).toHaveValue('a-valid-looking-key');
+    expect(screen.getByLabelText('סוד API')).toHaveValue('a-valid-looking-secret');
+  });
+
+  it('can be submitted again after a failure - a refusal leaves nothing saved to collide with', async () => {
+    const client = renderForm();
+    client.createConnection
+      .mockRejectedValueOnce(new ApiError(503, 'SERVICE_UNAVAILABLE', 'x'))
+      .mockResolvedValueOnce(sampleConnection());
+
+    await fill();
+    await submit();
+    expect(await screen.findByRole('alert')).toHaveTextContent('השירות אינו זמין כרגע');
+    await submit();
+
+    expect(await screen.findByText('my bots page')).toBeInTheDocument();
+    expect(client.createConnection).toHaveBeenCalledTimes(2);
   });
 
   it('does not call the API for an empty form, and names every missing field', async () => {
-    const { client, onCreated } = renderForm();
+    const client = renderForm();
 
     await submit();
 
@@ -89,12 +98,11 @@ describe('ExchangeAccountForm', () => {
     );
     expect(screen.getByLabelText('מפתח API')).toHaveAccessibleDescription('נא להזין מפתח API');
     expect(screen.getByLabelText('סוד API')).toHaveAccessibleDescription('נא להזין סוד API');
-    expect(client.createExchangeAccount).not.toHaveBeenCalled();
-    expect(onCreated).not.toHaveBeenCalled();
+    expect(client.createConnection).not.toHaveBeenCalled();
   });
 
   it('counts a key without its surrounding spaces, as the API does', async () => {
-    const { client, onCreated } = renderForm();
+    const client = renderForm();
 
     await userEvent.type(screen.getByLabelText('שם החשבון'), 'חשבון בוט BTC');
     await userEvent.type(screen.getByLabelText('מזהה חשבון המשנה'), 'sub-1');
@@ -104,13 +112,12 @@ describe('ExchangeAccountForm', () => {
     await submit();
 
     expect(screen.getByText('נא להזין מפתח API')).toBeInTheDocument();
-    expect(client.createExchangeAccount).not.toHaveBeenCalled();
-    expect(onCreated).not.toHaveBeenCalled();
+    expect(client.createConnection).not.toHaveBeenCalled();
   });
 
   it('maps a VALIDATION_ERROR field back onto the matching input', async () => {
-    const { client, onCreated } = renderForm();
-    client.createExchangeAccount.mockRejectedValue(
+    const client = renderForm();
+    client.createConnection.mockRejectedValue(
       new ApiError(400, 'VALIDATION_ERROR', 'x', [{ path: 'label', message: 'too short' }]),
     );
 
@@ -118,32 +125,34 @@ describe('ExchangeAccountForm', () => {
     await submit();
 
     expect(await screen.findByLabelText('שם החשבון')).toHaveAccessibleDescription('השם אינו תקין');
-    expect(onCreated).not.toHaveBeenCalled();
+    expect(screen.queryByText('my bots page')).not.toBeInTheDocument();
   });
 
   it.each([
     [503, 'SERVICE_UNAVAILABLE', 'השירות אינו זמין כרגע'],
     [422, 'WITHDRAWAL_PERMISSION_DETECTED', 'מאפשר משיכת כספים'],
     [409, 'EXCHANGE_ACCOUNT_TAKEN', 'תת-החשבון הזה כבר מחובר לאתר'],
+    [409, 'ALREADY_CONNECTED_TO_BOT', 'כבר יש לכם בוט על האסטרטגיה הזו'],
+    [409, 'BOT_NOT_ACTIVE', 'האסטרטגיה אינה פעילה'],
+    [422, 'EXCHANGE_NOT_SUPPORTED_BY_BOT', 'אינה נתמכת על ידי האסטרטגיה'],
   ])('shows a friendly message for %i %s', async (status, code, message) => {
-    const { client, onCreated } = renderForm();
-    client.createExchangeAccount.mockRejectedValue(new ApiError(status, code, 'x'));
+    const client = renderForm();
+    client.createConnection.mockRejectedValue(new ApiError(status, code, 'x'));
 
     await fill();
     await submit();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
-    expect(onCreated).not.toHaveBeenCalled();
+    expect(screen.queryByText('my bots page')).not.toBeInTheDocument();
   });
 
-  it('redirects to /verify-email when saving reports an unverified email', async () => {
-    const { client, onCreated } = renderForm();
-    client.createExchangeAccount.mockRejectedValue(new ApiError(403, 'EMAIL_NOT_VERIFIED', 'x'));
+  it('redirects to /verify-email when starting reports an unverified email', async () => {
+    const client = renderForm();
+    client.createConnection.mockRejectedValue(new ApiError(403, 'EMAIL_NOT_VERIFIED', 'x'));
 
     await fill();
     await submit();
 
     expect(await screen.findByText('verify page')).toBeInTheDocument();
-    expect(onCreated).not.toHaveBeenCalled();
   });
 });

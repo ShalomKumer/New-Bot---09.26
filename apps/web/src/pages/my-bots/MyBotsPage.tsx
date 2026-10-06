@@ -1,23 +1,28 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import type { Connection, ExchangeAccount } from '../../api/botsClient.js';
+import { EXCHANGE_NAMES } from '@app/shared';
+import type { Connection } from '../../api/botsClient.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/Alert.js';
 import { Button } from '../../components/Button.js';
+import { Input } from '../../components/Input.js';
 import { Layout } from '../../components/Layout.js';
 import { LoadingState } from '../../components/LoadingState.js';
 import { Switch } from '../../components/Switch.js';
 import { TextButton } from '../../components/TextButton.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
+import { validateLabel } from '../strategies/accountValidation.js';
 
 const UNKNOWN_STRATEGY_NAME = 'אסטרטגיה שהוסרה';
-const UNKNOWN_ACCOUNT_LABEL = 'חשבון שנמחק';
 
 const STRATEGY_OFF_NOTE =
   'האסטרטגיה הושבתה על ידי מנהל ואינה פעילה יותר: היא לא שולחת אותות קנייה ומכירה, ולכן הבוט שלך עליה הופסק.';
 const CONNECTIVITY_NOTE =
-  'האתר לא מצליח להתחבר לתת-החשבון (ייתכן שהמפתח שונה, בוטל או שההרשאות הוסרו), ולכן הבוט לא יכול לפעול. בדקו את החשבון תחת "חשבונות בורסה".';
+  'האתר לא מצליח להתחבר לתת-החשבון (ייתכן שהמפתח שונה, בוטל או שההרשאות הוסרו), ולכן הבוט לא יכול לפעול. בדקו את המפתח וההרשאות אצל הבורסה.';
+/** Said before a delete: the key goes from the site, but only the exchange can cancel it there. */
+const DELETE_NOTE =
+  'למחוק את הבוט? תת-החשבון והמפתח שלו יימחקו מהאתר. מומלץ למחוק את המפתח גם בבורסה.';
 const STRATEGY_BACK_NOTE = 'האסטרטגיה חזרה לפעילות. הבוט שלך נשאר כבוי עד שתפעיל אותו בעצמך.';
 /** Said whenever a bot is not running: the site does not trade for them, so the sub-account is theirs. */
 const MANAGE_YOURSELF =
@@ -28,20 +33,12 @@ const PROBLEM_BADGE = 'shrink-0 rounded-full bg-down/10 px-2.5 py-1 text-xs font
 
 interface BotRowProps {
   readonly connection: Connection;
-  readonly accountLabel: string;
-  /** True only when the account is known and flagged unusable; a deleted (unknown) account does not block. */
-  readonly accountUnusable: boolean;
   readonly onToggleStatus: (id: string, next: 'active' | 'paused') => Promise<void>;
+  readonly onRenameAccount: (id: string, label: string) => Promise<void>;
   readonly onDelete: (id: string) => Promise<void>;
 }
 
-const BotRow = ({
-  connection,
-  accountLabel,
-  accountUnusable,
-  onToggleStatus,
-  onDelete,
-}: BotRowProps) => {
+const BotRow = ({ connection, onToggleStatus, onRenameAccount, onDelete }: BotRowProps) => {
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
   const nameId = useId();
   const noteId = useId();
@@ -50,9 +47,23 @@ const BotRow = ({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const { account } = connection;
+  const [renaming, setRenaming] = useState(false);
+  const [labelValue, setLabelValue] = useState(account.label);
+  const [labelError, setLabelError] = useState<string | undefined>(undefined);
+  const [saving, setSaving] = useState(false);
+  // Closing the rename field removes the control that has focus: put it back on the button that
+  // opened it, instead of letting it fall to the top of the page.
+  const renameTrigger = useRef<HTMLButtonElement>(null);
+  const wasRenaming = useRef(false);
+  useEffect(() => {
+    if (wasRenaming.current && !renaming) renameTrigger.current?.focus();
+    wasRenaming.current = renaming;
+  }, [renaming]);
+
   const strategy = connection.bot;
   const strategyOff = strategy === null || strategy.status !== 'active';
-  const connectivityLost = accountUnusable && connection.status !== 'disabled';
+  const connectivityLost = !account.isUsable && connection.status !== 'disabled';
   // What the bot is doing, not just what the user last chose: on a switched-off strategy, or
   // with no link to the sub-account, it trades nothing - so it must never read "פעיל".
   const isOn = connection.status === 'active' && !strategyOff && !connectivityLost;
@@ -78,14 +89,55 @@ const BotRow = ({
     }
   };
 
+  const startRename = () => {
+    setLabelValue(account.label);
+    setLabelError(undefined);
+    setRenaming(true);
+  };
+
+  const handleRename = async () => {
+    const validationError = validateLabel(labelValue);
+    if (validationError !== undefined) {
+      setLabelError(validationError);
+      return;
+    }
+    setSaving(true);
+    try {
+      await onRenameAccount(connection.id, labelValue.trim());
+      setRenaming(false);
+    } catch (err) {
+      if (redirectOnUnverified(err)) return;
+      setLabelError(describeError(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <li className="flex flex-col gap-3 rounded-xl border border-line p-4">
       <div className="flex items-start justify-between gap-4">
-        <div>
+        <div className={renaming ? 'flex flex-1 flex-col gap-3' : undefined}>
           <p id={nameId} className="font-medium">
             {strategy?.name ?? UNKNOWN_STRATEGY_NAME}
           </p>
-          <p className="text-sm text-ink-muted">{accountLabel}</p>
+          {renaming ? (
+            <Input
+              label="שם חדש לתת-החשבון"
+              name={`label-${connection.id}`}
+              value={labelValue}
+              onChange={(event) => {
+                setLabelValue(event.target.value);
+                setLabelError(undefined);
+              }}
+              error={labelError}
+              disabled={saving}
+              autoFocus
+            />
+          ) : (
+            <p className="text-sm text-ink-muted">
+              {EXCHANGE_NAMES[account.exchange]} · {account.label}
+            </p>
+          )}
         </div>
         {strategyOff ? (
           <span className={PROBLEM_BADGE}>האסטרטגיה הושבתה</span>
@@ -109,6 +161,27 @@ const BotRow = ({
       )}
 
       {!isOn && <p className="text-sm font-medium">{MANAGE_YOURSELF}</p>}
+
+      {renaming && (
+        <div className="flex items-center gap-2">
+          <Button
+            variant="secondary"
+            onClick={handleRename}
+            loading={saving}
+            className="h-9 px-4 text-sm"
+          >
+            שמירה
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={saving}
+            onClick={() => setRenaming(false)}
+            className="h-9 px-4 text-sm"
+          >
+            ביטול
+          </Button>
+        </div>
+      )}
 
       {confirmingOff && (
         <div className="flex flex-col gap-3 rounded-xl bg-surface-secondary p-3">
@@ -167,7 +240,7 @@ const BotRow = ({
         <div className="flex flex-wrap items-center gap-2">
           {confirming ? (
             <>
-              <span className="text-sm text-ink-muted">למחוק את הבוט? חשבון הבורסה ישוחרר.</span>
+              <span className="text-sm text-ink-muted">{DELETE_NOTE}</span>
               <span className="w-full text-sm font-medium">{MANAGE_YOURSELF}</span>
               <Button
                 variant="secondary"
@@ -187,10 +260,15 @@ const BotRow = ({
                 ביטול
               </Button>
             </>
-          ) : (
-            <TextButton tone="danger" onClick={() => setConfirming(true)}>
-              מחיקה
-            </TextButton>
+          ) : renaming ? null : (
+            <>
+              <TextButton ref={renameTrigger} onClick={startRename}>
+                שינוי שם התת-חשבון
+              </TextButton>
+              <TextButton tone="danger" onClick={() => setConfirming(true)}>
+                מחיקה
+              </TextButton>
+            </>
           )}
         </div>
       </div>
@@ -203,17 +281,15 @@ export const MyBotsPage = () => {
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
 
   const [connections, setConnections] = useState<readonly Connection[] | null>(null);
-  const [accounts, setAccounts] = useState<ReadonlyMap<string, ExchangeAccount>>(new Map());
   const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
 
-    Promise.all([client.listConnections(), client.listExchangeAccounts()])
-      .then(([connectionList, accountList]) => {
-        if (cancelled) return;
-        setConnections(connectionList);
-        setAccounts(new Map(accountList.map((account) => [account.id, account])));
+    client
+      .listConnections()
+      .then((connectionList) => {
+        if (!cancelled) setConnections(connectionList);
       })
       .catch((error: unknown) => {
         if (cancelled || redirectOnUnverified(error)) return;
@@ -228,6 +304,13 @@ export const MyBotsPage = () => {
 
   const handleToggleStatus = async (id: string, next: 'active' | 'paused') => {
     const updated = await client.changeConnectionStatus(id, next);
+    setConnections((current) =>
+      (current ?? []).map((connection) => (connection.id === id ? updated : connection)),
+    );
+  };
+
+  const handleRenameAccount = async (id: string, label: string) => {
+    const updated = await client.renameConnectionAccount(id, label);
     setConnections((current) =>
       (current ?? []).map((connection) => (connection.id === id ? updated : connection)),
     );
@@ -249,9 +332,7 @@ export const MyBotsPage = () => {
       connection.pauseReason === 'strategy_deactivated',
   );
   const hasLostConnectivity = rows.some(
-    (connection) =>
-      connection.status !== 'disabled' &&
-      accounts.get(connection.exchangeAccountId)?.isUsable === false,
+    (connection) => connection.status !== 'disabled' && !connection.account.isUsable,
   );
 
   return (
@@ -293,19 +374,15 @@ export const MyBotsPage = () => {
 
       {connections !== null && connections.length > 0 && (
         <ul className="flex flex-col gap-3">
-          {connections.map((connection) => {
-            const account = accounts.get(connection.exchangeAccountId);
-            return (
-              <BotRow
-                key={connection.id}
-                connection={connection}
-                accountLabel={account?.label ?? UNKNOWN_ACCOUNT_LABEL}
-                accountUnusable={account?.isUsable === false}
-                onToggleStatus={handleToggleStatus}
-                onDelete={handleDelete}
-              />
-            );
-          })}
+          {connections.map((connection) => (
+            <BotRow
+              key={connection.id}
+              connection={connection}
+              onToggleStatus={handleToggleStatus}
+              onRenameAccount={handleRenameAccount}
+              onDelete={handleDelete}
+            />
+          ))}
         </ul>
       )}
     </Layout>

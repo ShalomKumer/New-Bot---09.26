@@ -48,7 +48,6 @@ const useProductLinks = (): readonly ProductLink[] | null => {
   return [
     { to: '/strategies', label: 'אסטרטגיות' },
     { to: '/bots', label: 'בוטים' },
-    { to: '/exchange-accounts', label: 'חשבונות בורסה' },
   ];
 };
 
