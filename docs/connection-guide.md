@@ -5,14 +5,17 @@ forward and refresh land where the user was:
 
 ```
 ?                              pick an exchange
-?exchange=binance              the user has a free sub-account there -> use it, or connect a new one
-?exchange=binance&step=3       guide step 3 (a new sub-account; or no free one exists)
+?exchange=binance              the guide, from step 1
+?exchange=binance&step=3       guide step 3
 ?exchange=binance&step=connect the last screen: enter the key
 ```
 
-Saving the account and starting the bot are two separate steps. If the account is saved but
-starting fails, the saved account is kept and only the start is retried, so nobody retypes a key
-or trips the duplicate check.
+Starting the bot is **one request**: the last screen sends the strategy and the sub-account with its
+key together (`POST /api/connections`), so it either starts or nothing is saved. A refusal (a key that
+can withdraw, a key the exchange rejects, a sub-account already in use) leaves the form as it was,
+with what was typed, ready for another try - there is no half-saved account to retry or clean up. A
+sub-account exists only inside its bot, so the flow always goes through the guide: there is no list of
+accounts to pick from.
 
 ## Exchanges
 

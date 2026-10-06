@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createHttpClient } from './http.js';
 import { createBotsClient } from './botsClient.js';
-import type { AdminBot, CatalogBot, Connection, ExchangeAccount } from './botsClient.js';
+import type { AdminBot, CatalogBot, Connection } from './botsClient.js';
 
 const json = (status: number, body: unknown): Response =>
   new Response(JSON.stringify(body), {
@@ -41,24 +41,17 @@ const adminBot: AdminBot = {
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
 
-const exchangeAccount: ExchangeAccount = {
-  id: 'acct-1',
-  userId: 'user-1',
-  exchange: 'binance',
-  label: 'BTC sub-account',
-  subAccountRef: 'sub-1',
-  permissions: { canTrade: true, canWithdraw: false },
-  isUsable: true,
-  createdAt: '2026-01-01T00:00:00.000Z',
-  updatedAt: '2026-01-01T00:00:00.000Z',
-};
-
 const connection: Connection = {
   id: 'conn-1',
   userId: 'user-1',
   botId: 'bot-1',
   bot: { id: 'bot-1', name: 'BTC 1D', symbol: 'BTCUSDT', timeframe: '1D', status: 'active' },
-  exchangeAccountId: 'acct-1',
+  account: {
+    exchange: 'binance',
+    label: 'BTC sub-account',
+    subAccountRef: 'sub-1',
+    isUsable: true,
+  },
   status: 'active',
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
@@ -140,71 +133,28 @@ describe('createBotsClient - admin', () => {
   });
 });
 
-describe('createBotsClient - exchange accounts', () => {
-  it('creates, lists, gets, renames, and deletes an exchange account', async () => {
+describe('createBotsClient - connections', () => {
+  it('starts, lists, gets, renames the account of, changes status of, and deletes a bot', async () => {
     const { client, fetchImpl } = setup(
-      json(201, { exchangeAccount }),
-      json(200, { exchangeAccounts: [exchangeAccount] }),
-      json(200, { exchangeAccount }),
-      json(200, { exchangeAccount: { ...exchangeAccount, label: 'Renamed' } }),
+      json(201, { connection }),
+      json(200, { connections: [connection] }),
+      json(200, { connection }),
+      json(200, {
+        connection: { ...connection, account: { ...connection.account, label: 'Renamed' } },
+      }),
+      json(200, { connection: { ...connection, status: 'paused' } }),
       json(204, undefined),
     );
 
     await expect(
-      client.createExchangeAccount({
+      client.createConnection({
+        botId: 'bot-1',
         exchange: 'binance',
         label: 'BTC sub-account',
         subAccountRef: 'sub-1',
         apiKey: 'key',
         apiSecret: 'secret',
       }),
-    ).resolves.toEqual(exchangeAccount);
-    expect(callOf(fetchImpl, 0)).toEqual({
-      url: 'https://api.test/api/exchange-accounts',
-      method: 'POST',
-    });
-
-    await expect(client.listExchangeAccounts()).resolves.toEqual([exchangeAccount]);
-    expect(callOf(fetchImpl, 1)).toEqual({
-      url: 'https://api.test/api/exchange-accounts',
-      method: 'GET',
-    });
-
-    await expect(client.getExchangeAccount('acct-1')).resolves.toEqual(exchangeAccount);
-    expect(callOf(fetchImpl, 2)).toEqual({
-      url: 'https://api.test/api/exchange-accounts/acct-1',
-      method: 'GET',
-    });
-
-    await expect(client.renameExchangeAccount('acct-1', 'Renamed')).resolves.toEqual({
-      ...exchangeAccount,
-      label: 'Renamed',
-    });
-    expect(callOf(fetchImpl, 3)).toEqual({
-      url: 'https://api.test/api/exchange-accounts/acct-1',
-      method: 'PATCH',
-    });
-
-    await expect(client.deleteExchangeAccount('acct-1')).resolves.toBeUndefined();
-    expect(callOf(fetchImpl, 4)).toEqual({
-      url: 'https://api.test/api/exchange-accounts/acct-1',
-      method: 'DELETE',
-    });
-  });
-});
-
-describe('createBotsClient - connections', () => {
-  it('creates, lists, gets, changes status, and deletes a connection', async () => {
-    const { client, fetchImpl } = setup(
-      json(201, { connection }),
-      json(200, { connections: [connection] }),
-      json(200, { connection }),
-      json(200, { connection: { ...connection, status: 'paused' } }),
-      json(204, undefined),
-    );
-
-    await expect(
-      client.createConnection({ botId: 'bot-1', exchangeAccountId: 'acct-1' }),
     ).resolves.toEqual(connection);
     expect(callOf(fetchImpl, 0)).toEqual({
       url: 'https://api.test/api/connections',
@@ -223,17 +173,26 @@ describe('createBotsClient - connections', () => {
       method: 'GET',
     });
 
+    await expect(client.renameConnectionAccount('conn-1', 'Renamed')).resolves.toEqual({
+      ...connection,
+      account: { ...connection.account, label: 'Renamed' },
+    });
+    expect(callOf(fetchImpl, 3)).toEqual({
+      url: 'https://api.test/api/connections/conn-1/account',
+      method: 'PATCH',
+    });
+
     await expect(client.changeConnectionStatus('conn-1', 'paused')).resolves.toEqual({
       ...connection,
       status: 'paused',
     });
-    expect(callOf(fetchImpl, 3)).toEqual({
+    expect(callOf(fetchImpl, 4)).toEqual({
       url: 'https://api.test/api/connections/conn-1/status',
       method: 'PATCH',
     });
 
     await expect(client.deleteConnection('conn-1')).resolves.toBeUndefined();
-    expect(callOf(fetchImpl, 4)).toEqual({
+    expect(callOf(fetchImpl, 5)).toEqual({
       url: 'https://api.test/api/connections/conn-1',
       method: 'DELETE',
     });

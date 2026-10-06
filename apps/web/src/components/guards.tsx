@@ -49,7 +49,7 @@ export const RequireGuest = () => {
 };
 
 /**
- * Every product route (bots, exchange accounts, connections, ...) - the site
+ * Every product route (strategies, bots, guides, ...) - the site
  * has no unverified-but-functional tier. A visitor is sent to sign in and
  * brought back afterwards, exactly like `RequireAuth`; a signed-in but
  * unverified user is sent to finish verifying instead of seeing the page.

@@ -20,8 +20,6 @@ import {
 import { createAdminBotsRouter, createBotsCatalogRouter } from './modules/bots/bot.routes.js';
 import { createBotNotifier } from './modules/bots/bot-notifier.js';
 import { createBotService } from './modules/bots/bot.service.js';
-import { createExchangeAccountsRouter } from './modules/exchange-accounts/exchange-account.routes.js';
-import { createExchangeAccountService } from './modules/exchange-accounts/exchange-account.service.js';
 import { createExchangeAdapterRegistry, type ExchangeAdapter } from './exchanges/adapter.js';
 import { createConnectionsRouter } from './modules/connections/connection.routes.js';
 import { createConnectionService } from './modules/connections/connection.service.js';
@@ -93,7 +91,7 @@ export const createApp = ({
   app.use(cookieParser());
 
   const requireAuth = createRequireAuth(env);
-  // Every product route (bots, exchange accounts, connections, ...) additionally
+  // Every product route (strategies, connections, guides, ...) additionally
   // requires a verified email - the site has no unverified-but-functional tier.
   // `/api/auth/*` is deliberately exempt (see auth.routes.ts) so an unverified
   // user can still resend the link, check `/me`, or log out.
@@ -134,20 +132,12 @@ export const createApp = ({
     createBotsCatalogRouter({ service: botService, requireAuth: requireVerifiedAuth }),
   );
 
-  const exchangeAccountService = createExchangeAccountService({
+  // A bot carries its own exchange sub-account: starting one verifies the key through these.
+  const connectionService = createConnectionService({
     env,
     logger,
     adapters: createExchangeAdapterRegistry(exchangeAdapters),
   });
-  app.use(
-    '/api/exchange-accounts',
-    createExchangeAccountsRouter({
-      service: exchangeAccountService,
-      requireAuth: requireVerifiedAuth,
-    }),
-  );
-
-  const connectionService = createConnectionService({ logger });
   app.use(
     '/api/connections',
     createConnectionsRouter({ service: connectionService, requireAuth: requireVerifiedAuth }),

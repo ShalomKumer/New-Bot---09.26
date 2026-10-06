@@ -1,9 +1,13 @@
-import { Types } from 'mongoose';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app.js';
 import { createMemoryMailer } from '../../platform/mail/mailer.js';
-import { createTestEnv, createTestLogger, useMemoryMongo } from '../../test/helpers.js';
+import {
+  connectionAccountFixture,
+  createTestEnv,
+  createTestLogger,
+  useMemoryMongo,
+} from '../../test/helpers.js';
 import { AuditLogModel } from '../audit/audit-log.model.js';
 import { ConnectionModel } from '../connections/connection.model.js';
 import { UserModel } from '../users/user.model.js';
@@ -500,7 +504,7 @@ describe('switching a strategy off', () => {
     await ConnectionModel.create({
       userId,
       botId,
-      exchangeAccountId: new Types.ObjectId(),
+      account: connectionAccountFixture(),
     });
   };
 

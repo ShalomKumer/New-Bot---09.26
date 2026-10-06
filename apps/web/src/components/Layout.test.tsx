@@ -29,8 +29,8 @@ describe('Layout', () => {
     expect(document.title).toBe('החיבורים שלי · מסחר אוטומטי');
     unmount();
 
-    const second = renderApp(<Layout title="חשבונות בורסה">x</Layout>);
-    expect(document.title).toBe('חשבונות בורסה · מסחר אוטומטי');
+    const second = renderApp(<Layout title="בוטים">x</Layout>);
+    expect(document.title).toBe('בוטים · מסחר אוטומטי');
     second.unmount();
 
     // The landing page is titled by the site name itself - no "מסחר אוטומטי · מסחר אוטומטי".

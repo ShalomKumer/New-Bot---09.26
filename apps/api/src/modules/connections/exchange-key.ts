@@ -1,0 +1,124 @@
+import type { ExchangeId } from '@app/shared';
+import type { Logger } from '../../platform/logger.js';
+import { AppError, ServiceUnavailableError } from '../../platform/http/errors.js';
+import { encryptSecret, type EncryptedSecret } from '../../platform/crypto/secret-box.js';
+import {
+  ExchangeAdapterError,
+  type ExchangeAdapterRegistry,
+  type ExchangeCredentials,
+} from '../../exchanges/adapter.js';
+import { EXCHANGE_UID_MAX_LENGTH } from './connection.model.js';
+
+export class ExchangeKeyRejectedError extends AppError {
+  constructor() {
+    // Deliberately generic: the exchange's own error text is never shown to
+    // the caller - it could describe internals we don't want to expose.
+    super('The exchange rejected this API key', 422, 'EXCHANGE_KEY_REJECTED');
+  }
+}
+
+export class WithdrawalPermissionError extends AppError {
+  constructor() {
+    super(
+      'This key has withdrawal permission enabled. Create a trade-only key and try again.',
+      422,
+      'WITHDRAWAL_PERMISSION_DETECTED',
+    );
+  }
+}
+
+/** Turns whatever an adapter threw into the right HTTP-facing error, safely. */
+const toVerificationError = (error: unknown): AppError => {
+  if (error instanceof ExchangeAdapterError && error.reason === 'unreachable') {
+    return new ServiceUnavailableError('The exchange could not be reached. Try again shortly.');
+  }
+  return new ExchangeKeyRejectedError();
+};
+
+/** What a key that passed every check tells us. */
+export interface VerifiedExchangeKey {
+  /** The exchange's own id for the account the key belongs to: the sub-account's identity. */
+  readonly exchangeUid: string;
+}
+
+/**
+ * Asks the exchange about a key and refuses it unless it is safe to store: it must be one the
+ * exchange accepts, able to trade, unable to withdraw, and the exchange must say whose it is.
+ *
+ * Every key the site stores passes through here - starting a bot today, replacing a key or moving
+ * a bot to another account later - so the withdrawal rule lives in exactly one place.
+ */
+export const verifyExchangeKey = async ({
+  adapters,
+  logger,
+  exchange,
+  credentials,
+}: {
+  adapters: ExchangeAdapterRegistry;
+  logger: Logger;
+  exchange: ExchangeId;
+  credentials: ExchangeCredentials;
+}): Promise<VerifiedExchangeKey> => {
+  const adapter = adapters.resolve(exchange);
+  if (adapter === undefined) {
+    throw new ServiceUnavailableError(`${exchange} is not available yet`);
+  }
+
+  let keyInfo: Awaited<ReturnType<typeof adapter.verifyApiKey>>;
+  try {
+    keyInfo = await adapter.verifyApiKey(credentials);
+  } catch (error) {
+    // Never log the caught error itself: a future adapter's HTTP client
+    // can echo the signed request (including the key/secret) on its
+    // error object. Log only a safe, static classification.
+    logger.warn(
+      { exchange, reason: error instanceof ExchangeAdapterError ? error.reason : 'unknown' },
+      'Exchange rejected an API key',
+    );
+    throw toVerificationError(error);
+  }
+
+  // Fail closed: only an adapter that says, in so many words, that the key cannot withdraw gets
+  // past this. One that leaves the answer out has not verified the rule.
+  const canWithdraw: unknown = keyInfo.canWithdraw;
+  if (canWithdraw !== false) throw new WithdrawalPermissionError();
+  if (!keyInfo.canTrade) throw new ExchangeKeyRejectedError();
+
+  // The id the whole "one sub-account, one bot" rule rests on. An adapter that cannot say
+  // whose key this is has not verified anything.
+  const reportedId: unknown = keyInfo.accountId;
+  const exchangeUid = typeof reportedId === 'string' ? reportedId.trim() : '';
+  if (exchangeUid === '' || exchangeUid.length > EXCHANGE_UID_MAX_LENGTH) {
+    logger.error({ exchange }, 'Exchange adapter returned no usable account id');
+    throw new ExchangeKeyRejectedError();
+  }
+
+  return { exchangeUid };
+};
+
+type SecretField = 'apiKeyEncrypted' | 'apiSecretEncrypted';
+
+/**
+ * What each encrypted value is bound to: the bot that holds it and the field it sits in. A
+ * ciphertext copied into another bot, or into the other field, does not decrypt.
+ */
+export const secretContext = (connectionId: string, field: SecretField): string =>
+  `connection:${connectionId}:account.${field}`;
+
+/** Encrypts a verified key and secret for the bot `connectionId`. */
+export const encryptCredentials = (
+  encryptionKey: Buffer,
+  connectionId: string,
+  credentials: ExchangeCredentials,
+): Record<SecretField, EncryptedSecret> => ({
+  apiKeyEncrypted: encryptSecret(
+    encryptionKey,
+    credentials.apiKey,
+    secretContext(connectionId, 'apiKeyEncrypted'),
+  ),
+  apiSecretEncrypted: encryptSecret(
+    encryptionKey,
+    credentials.apiSecret,
+    secretContext(connectionId, 'apiSecretEncrypted'),
+  ),
+});

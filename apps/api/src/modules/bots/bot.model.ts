@@ -1,15 +1,6 @@
 import { model, Schema, Types, type InferSchemaType, type Model } from 'mongoose';
 import { botStatusSchema, exchangeIdSchema } from '@app/shared';
-
-const encryptedSecretSchema = new Schema(
-  {
-    v: { type: Number, required: true, default: 1 },
-    iv: { type: String, required: true },
-    ciphertext: { type: String, required: true },
-    tag: { type: String, required: true },
-  },
-  { _id: false },
-);
+import { encryptedSecretSchema } from '../../platform/db/encrypted-secret-schema.js';
 
 /**
  * The public trading bot users subscribe to: one strategy, one pair, one

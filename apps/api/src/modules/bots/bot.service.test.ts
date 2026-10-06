@@ -1,7 +1,12 @@
 import { Types } from 'mongoose';
 import { describe, expect, it, vi } from 'vitest';
 import type { BotStatus } from '@app/shared';
-import { createTestEnv, createTestLogger, useMemoryMongo } from '../../test/helpers.js';
+import {
+  connectionAccountFixture,
+  createTestEnv,
+  createTestLogger,
+  useMemoryMongo,
+} from '../../test/helpers.js';
 import { AuditLogModel } from '../audit/audit-log.model.js';
 import { ConnectionModel } from '../connections/connection.model.js';
 import type { BotNotifier } from './bot-notifier.js';
@@ -150,7 +155,7 @@ describe("the users' bots follow the strategy", () => {
     ConnectionModel.create({
       userId: new Types.ObjectId(),
       botId,
-      exchangeAccountId: new Types.ObjectId(),
+      account: connectionAccountFixture(),
       status,
       ...extra,
     });

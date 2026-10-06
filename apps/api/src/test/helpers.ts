@@ -1,6 +1,7 @@
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
 import { afterAll, afterEach, beforeAll, expect, vi } from 'vitest';
+import type { ExchangeId } from '@app/shared';
 import { parseEnv, type Env } from '../platform/env.js';
 import { createLogger } from '../platform/logger.js';
 // Registers every model so `syncIndexes()` builds the real unique constraints.
@@ -43,6 +44,28 @@ export const useMemoryMongo = (): void => {
     await mongoose.disconnect();
     await server.stop();
   });
+};
+
+let fixtureAccountCount = 0;
+
+/**
+ * A valid sub-account to embed in a connection a test writes straight to the database. Each call
+ * is a different sub-account (its own uid), as the unique index requires. The "encrypted" values
+ * are placeholders: nothing in a test that uses this ever decrypts them.
+ */
+export const connectionAccountFixture = (overrides: Record<string, unknown> = {}) => {
+  fixtureAccountCount += 1;
+  const placeholder = { v: 1, iv: 'aXY=', ciphertext: 'Y3Q=', tag: 'dGFn' };
+  return {
+    exchange: 'binance' as ExchangeId,
+    label: 'BTC sub-account',
+    subAccountRef: `sub-${fixtureAccountCount}`,
+    exchangeUid: `fixture-uid-${fixtureAccountCount}`,
+    apiKeyEncrypted: placeholder,
+    apiSecretEncrypted: placeholder,
+    permissions: { canTrade: true, canWithdraw: false },
+    ...overrides,
+  };
 };
 
 /**

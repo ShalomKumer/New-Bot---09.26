@@ -5,10 +5,6 @@
  * populates a `ref`, so both entry points and the test harness import this once.
  */
 export { UserModel, type User } from '../../modules/users/user.model.js';
-export {
-  ExchangeAccountModel,
-  type ExchangeAccount,
-} from '../../modules/exchange-accounts/exchange-account.model.js';
 export { BotModel, type Bot } from '../../modules/bots/bot.model.js';
 export { ConnectionModel, type Connection } from '../../modules/connections/connection.model.js';
 export { GuideModel, type Guide } from '../../modules/guides/guide.model.js';

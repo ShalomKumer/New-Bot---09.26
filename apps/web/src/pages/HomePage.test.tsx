@@ -41,9 +41,7 @@ describe('HomePage', () => {
 
     const main = within(screen.getByRole('main'));
     expect(main.getByRole('link', { name: 'לאסטרטגיות' })).toHaveAttribute('href', '/strategies');
-    expect(main.getByRole('link', { name: 'חשבונות בורסה' })).toHaveAttribute(
-      'href',
-      '/exchange-accounts',
-    );
+    expect(main.getByRole('link', { name: 'הבוטים שלי' })).toHaveAttribute('href', '/bots');
+    expect(main.queryByRole('link', { name: 'חשבונות בורסה' })).not.toBeInTheDocument();
   });
 });

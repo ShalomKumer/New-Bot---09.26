@@ -55,32 +55,6 @@ export interface UpdateBotInput {
   readonly supportedExchanges?: readonly ExchangeId[];
 }
 
-export interface ExchangeAccount {
-  readonly id: string;
-  readonly userId: string;
-  readonly exchange: ExchangeId;
-  readonly label: string;
-  readonly subAccountRef: string;
-  readonly permissions: {
-    readonly canTrade: boolean;
-    readonly canWithdraw: boolean;
-    readonly verifiedAt?: string;
-  };
-  readonly isUsable: boolean;
-  readonly lastVerifiedAt?: string;
-  readonly lastErrorAt?: string;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-}
-
-export interface CreateExchangeAccountInput {
-  readonly exchange: ExchangeId;
-  readonly label: string;
-  readonly subAccountRef: string;
-  readonly apiKey: string;
-  readonly apiSecret: string;
-}
-
 /**
  * The strategy behind one of the caller's own bots. It is here because the catalog stops
  * listing a strategy an admin switched off, while its users still need its name and that
@@ -94,13 +68,24 @@ export interface ConnectionBot {
   readonly status: BotStatus;
 }
 
+/**
+ * The exchange sub-account a bot runs on. It lives inside the bot: there is no account without one,
+ * and deleting the bot deletes it. The keys and the exchange's own id for it are never sent here.
+ */
+export interface ConnectionAccount {
+  readonly exchange: ExchangeId;
+  readonly label: string;
+  readonly subAccountRef: string;
+  readonly isUsable: boolean;
+}
+
 /** A user's bot: one strategy running on one of their exchange sub-accounts. */
 export interface Connection {
   readonly id: string;
   readonly userId: string;
   readonly botId: string;
   readonly bot: ConnectionBot | null;
-  readonly exchangeAccountId: string;
+  readonly account: ConnectionAccount;
   readonly status: ConnectionStatus;
   /** Present when the system, not the owner, paused it (the strategy was switched off). */
   readonly pauseReason?: ConnectionPauseReason;
@@ -110,9 +95,14 @@ export interface Connection {
   readonly updatedAt: string;
 }
 
+/** Starting a bot: the strategy, and the sub-account it runs on with its key. One request. */
 export interface CreateConnectionInput {
   readonly botId: string;
-  readonly exchangeAccountId: string;
+  readonly exchange: ExchangeId;
+  readonly label: string;
+  readonly subAccountRef: string;
+  readonly apiKey: string;
+  readonly apiSecret: string;
 }
 
 /** The connection guide of one exchange. `version` 0 means nobody has written it yet. */
@@ -155,17 +145,11 @@ export interface BotsClient {
   /** Where an uploaded guide screenshot is served from. */
   guideImageUrl(imageId: string): string;
 
-  // The caller's own exchange accounts.
-  listExchangeAccounts(): Promise<readonly ExchangeAccount[]>;
-  getExchangeAccount(id: string): Promise<ExchangeAccount>;
-  createExchangeAccount(input: CreateExchangeAccountInput): Promise<ExchangeAccount>;
-  renameExchangeAccount(id: string, label: string): Promise<ExchangeAccount>;
-  deleteExchangeAccount(id: string): Promise<void>;
-
-  // The caller's own connections.
+  // The caller's own bots. Each carries its exchange sub-account.
   listConnections(): Promise<readonly Connection[]>;
   getConnection(id: string): Promise<Connection>;
   createConnection(input: CreateConnectionInput): Promise<Connection>;
+  renameConnectionAccount(id: string, label: string): Promise<Connection>;
   changeConnectionStatus(id: string, status: 'active' | 'paused'): Promise<Connection>;
   deleteConnection(id: string): Promise<void>;
 }
@@ -227,27 +211,6 @@ export const createBotsClient = ({ http }: BotsClientOptions): BotsClient => {
       request<{ guide: Guide }>(`/api/guides/${exchange}`, { method: 'GET' }).then((p) => p.guide),
     guideImageUrl: (imageId) => `${http.baseUrl}${guideImagePath(imageId)}`,
 
-    listExchangeAccounts: () =>
-      request<{ exchangeAccounts: readonly ExchangeAccount[] }>('/api/exchange-accounts', {
-        method: 'GET',
-      }).then((p) => p.exchangeAccounts),
-    getExchangeAccount: (id) =>
-      request<{ exchangeAccount: ExchangeAccount }>(`/api/exchange-accounts/${id}`, {
-        method: 'GET',
-      }).then((p) => p.exchangeAccount),
-    createExchangeAccount: (input) =>
-      request<{ exchangeAccount: ExchangeAccount }>('/api/exchange-accounts', {
-        method: 'POST',
-        body: input,
-      }).then((p) => p.exchangeAccount),
-    renameExchangeAccount: (id, label) =>
-      request<{ exchangeAccount: ExchangeAccount }>(`/api/exchange-accounts/${id}`, {
-        method: 'PATCH',
-        body: { label },
-      }).then((p) => p.exchangeAccount),
-    deleteExchangeAccount: (id) =>
-      request<void>(`/api/exchange-accounts/${id}`, { method: 'DELETE' }),
-
     listConnections: () =>
       request<{ connections: readonly Connection[] }>('/api/connections', { method: 'GET' }).then(
         (p) => p.connections,
@@ -260,6 +223,11 @@ export const createBotsClient = ({ http }: BotsClientOptions): BotsClient => {
       request<{ connection: Connection }>('/api/connections', { method: 'POST', body: input }).then(
         (p) => p.connection,
       ),
+    renameConnectionAccount: (id, label) =>
+      request<{ connection: Connection }>(`/api/connections/${id}/account`, {
+        method: 'PATCH',
+        body: { label },
+      }).then((p) => p.connection),
     changeConnectionStatus: (id, status) =>
       request<{ connection: Connection }>(`/api/connections/${id}/status`, {
         method: 'PATCH',

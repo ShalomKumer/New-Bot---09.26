@@ -38,13 +38,13 @@ export const HomePage = () => {
 
   return (
     <Layout title={`שלום, ${user.displayName}`}>
-      <p className="text-ink-muted">החשבון מוכן. בחרו אסטרטגיה וחברו חשבון בורסה כדי להתחיל.</p>
+      <p className="text-ink-muted">החשבון מוכן. בחרו אסטרטגיה וחברו תת-חשבון בבורסה כדי להתחיל.</p>
       <div className="flex flex-col gap-3 sm:flex-row">
         <Link to="/strategies" className={buttonClassName('primary', 'flex-1')}>
           לאסטרטגיות
         </Link>
-        <Link to="/exchange-accounts" className={buttonClassName('secondary', 'flex-1')}>
-          חשבונות בורסה
+        <Link to="/bots" className={buttonClassName('secondary', 'flex-1')}>
+          הבוטים שלי
         </Link>
       </div>
     </Layout>

@@ -64,21 +64,30 @@ pnpm db:indexes
 **This is a required step, not a convenience.** Several indexes are unique
 constraints that the platform's money-safety guarantees depend on:
 
-| Constraint                          | What it prevents                                    |
-| ----------------------------------- | --------------------------------------------------- |
-| one bot per exchange sub-account    | two bots each spending 100% of the same balance     |
-| one order per signal per connection | a retried fan-out trading twice for the same person |
-| unique signal dedupe key            | a replayed webhook creating a second signal         |
-| one guide per exchange              | two admins' first saves both creating a guide       |
-| one connection per exchange account | two people (or bots) trading one sub-account        |
+| Constraint                                                  | What it prevents                                      |
+| ----------------------------------------------------------- | ----------------------------------------------------- |
+| one bot per exchange sub-account (by the exchange's own id) | two bots each spending 100% of the same balance       |
+| one order per signal per connection                         | a retried fan-out trading twice for the same person   |
+| unique signal dedupe key                                    | a replayed webhook creating a second signal           |
+| one guide per exchange                                      | two admins' first saves both creating a guide         |
+| one bot per user per strategy                               | a user running a strategy twice, doubling every trade |
 
-If `db:indexes` ever fails on `exchangeaccounts` with a duplicate `exchangeUid: null`, the
-collection holds accounts saved before that field existed (none can exist in a normal deployment:
-every create answered `503` until the Binance adapter shipped). Delete or backfill them first.
+Moving a database from the old shape (an exchange account as its own collection, a bot pointing at
+it) to the current one (the sub-account inside the bot) is one command, for development databases:
 
-`db:indexes` also drops indexes the models no longer declare, so it removes the old per-user
-`subAccountRef` index from a database that built it; until it runs there, a user adding two
-different sub-accounts under the same name still gets a misleading `409`.
+```bash
+pnpm --filter @app/api db:migrate:bot-owns-account          # reports which database and what it would delete
+pnpm --filter @app/api db:migrate:bot-owns-account -- --yes # then does it
+```
+
+Run bare, it only reports and changes nothing (`NODE_ENV` says nothing about which cluster
+`MONGODB_URI` points at). With `--yes` it deletes the bots stored in the old shape, drops the old `exchangeaccounts` collection (its
+encrypted keys included) and builds the indexes. It refuses to run in production: it was written
+while no real user existed, and a production database holding old-shape bots would need their
+sub-accounts carried over, not deleted. Until it has run, the new unique index on a sub-account's
+exchange id cannot be built.
+
+`db:indexes` also drops indexes the models no longer declare, so it removes an index a model gave up.
 
 Without these indexes the application still runs — it is simply no longer safe.
 In production `autoIndex` is disabled, so this command is part of deployment.

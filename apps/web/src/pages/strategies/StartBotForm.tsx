@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
+import { useNavigate } from 'react-router';
 import type { ExchangeId } from '@app/shared';
-import type { ExchangeAccount } from '../../api/botsClient.js';
 import { invalidFieldsOf } from '../../api/fieldErrors.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/Alert.js';
@@ -14,7 +14,7 @@ import {
   validateApiSecret,
   validateLabel,
   validateSubAccountRef,
-} from './validation.js';
+} from './accountValidation.js';
 
 type Field = 'label' | 'subAccountRef' | 'apiKey' | 'apiSecret';
 type Values = Record<Field, string>;
@@ -40,24 +40,21 @@ const validate = (values: Values): Errors => ({
 const hasErrors = (errors: Errors): boolean =>
   Object.values(errors).some((message) => message !== undefined);
 
-export interface ExchangeAccountFormProps {
-  /** The exchange the account is saved on: the guided flow has already chosen it. */
+export interface StartBotFormProps {
+  readonly botId: string;
+  /** The exchange the sub-account is on: the guided flow has already chosen it. */
   readonly exchange: ExchangeId;
-  readonly submitLabel: string;
-  /** Called with the saved account, after the form has cleared the key and secret it held. */
-  readonly onCreated: (account: ExchangeAccount) => void;
 }
 
 /**
- * The form that saves an exchange account. The API checks the key with the exchange and refuses
- * one that can withdraw before anything is stored; this only collects the four values.
+ * The last screen of starting a bot: the sub-account and its key, sent with the strategy in one
+ * request. The API checks the key with the exchange and refuses one that can withdraw, and stores
+ * the bot and its sub-account together or not at all - so a failure leaves nothing behind, and the
+ * form keeps what was typed for another try. This only collects the four values.
  */
-export const ExchangeAccountForm = ({
-  exchange,
-  submitLabel,
-  onCreated,
-}: ExchangeAccountFormProps) => {
+export const StartBotForm = ({ botId, exchange }: StartBotFormProps) => {
   const client = useBotsClient();
+  const navigate = useNavigate();
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
 
   const [values, setValues] = useState<Values>(EMPTY);
@@ -95,9 +92,9 @@ export const ExchangeAccountForm = ({
 
     setSubmitting(true);
     setFormError(null);
-    let created: ExchangeAccount;
     try {
-      created = await client.createExchangeAccount({
+      await client.createConnection({
+        botId,
         exchange,
         label: values.label.trim(),
         subAccountRef: values.subAccountRef.trim(),
@@ -110,11 +107,10 @@ export const ExchangeAccountForm = ({
       return;
     }
 
-    // Saved. The secret is no longer needed on this page: drop it, and only then hand over - what
-    // the caller does next is its own business and never a failure of the save.
+    // Started. The secret is no longer needed on this page: drop it, then move on to the bots.
     setValues(EMPTY);
     setSubmitting(false);
-    onCreated(created);
+    navigate('/bots');
   };
 
   return (
@@ -122,7 +118,7 @@ export const ExchangeAccountForm = ({
       {formError !== null && <Alert tone="error">{formError}</Alert>}
 
       <Input
-        label="שם החשבון"
+        label="שם התת-חשבון"
         name="label"
         placeholder='לדוגמה: "חשבון בוט BTC"'
         value={values.label}
@@ -162,7 +158,7 @@ export const ExchangeAccountForm = ({
       />
 
       <Button type="submit" loading={submitting} className="mt-1 w-full">
-        {submitLabel}
+        חיבור והתחלת מסחר
       </Button>
     </form>
   );

@@ -8,7 +8,6 @@ import { ThemeProvider } from './contexts/ThemeContext.js';
 import { LoginPage } from './pages/auth/LoginPage.js';
 import { RegisterPage } from './pages/auth/RegisterPage.js';
 import { VerifyEmailPage } from './pages/auth/VerifyEmailPage.js';
-import { ExchangeAccountsPage } from './pages/exchange-accounts/ExchangeAccountsPage.js';
 import { HomePage } from './pages/HomePage.js';
 import { MyBotsPage } from './pages/my-bots/MyBotsPage.js';
 import { NotFoundPage } from './pages/NotFoundPage.js';
@@ -40,7 +39,6 @@ export const App = ({ client, botsClient }: AppProps) => (
             <Route path="/strategies/:id" element={<StrategyDetailPage />} />
             <Route path="/strategies/:id/start" element={<StartTradingPage />} />
             <Route path="/bots" element={<MyBotsPage />} />
-            <Route path="/exchange-accounts" element={<ExchangeAccountsPage />} />
           </Route>
           <Route element={<RequireAdmin />}>
             <Route path="/strategies/new" element={<StrategyCreatePage />} />
