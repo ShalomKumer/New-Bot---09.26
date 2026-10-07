@@ -1,0 +1,150 @@
+import { useId, useState } from 'react';
+import type { ChangeEvent, FormEvent, KeyboardEvent } from 'react';
+import { invalidFieldsOf } from '../../api/fieldErrors.js';
+import { describeError } from '../../api/messages.js';
+import { Alert } from '../../components/Alert.js';
+import { Button } from '../../components/Button.js';
+import { Input } from '../../components/Input.js';
+import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
+import { validateApiKey, validateApiSecret } from '../strategies/accountValidation.js';
+
+type Field = 'apiKey' | 'apiSecret';
+type Values = Record<Field, string>;
+type Errors = Partial<Record<Field, string | undefined>>;
+
+const SERVER_FIELD_MESSAGES: Readonly<Record<Field, string>> = {
+  apiKey: 'מפתח ה-API אינו תקין',
+  apiSecret: 'סוד ה-API אינו תקין',
+};
+
+export interface ReplaceKeyFormProps {
+  /** What the sub-account is called, so the form says which one the key is for. */
+  readonly accountLabel: string;
+  /** Sends the key. Resolves when it was stored; rejects with the API's error otherwise. */
+  readonly onReplace: (input: { apiKey: string; apiSecret: string }) => Promise<void>;
+  readonly onCancel: () => void;
+}
+
+/**
+ * A new key for the sub-account a bot already runs on, opened inside the bot's card. The API
+ * checks the key with the exchange and refuses one that can withdraw or that belongs to another
+ * sub-account; a refusal leaves the old key in place, and the form keeps what was typed for
+ * another try. The caller closes the form on success, which drops the secret from memory.
+ */
+export const ReplaceKeyForm = ({ accountLabel, onReplace, onCancel }: ReplaceKeyFormProps) => {
+  const redirectOnUnverified = useRedirectOnEmailNotVerified();
+  const titleId = useId();
+  const hintId = useId();
+  const [values, setValues] = useState<Values>({ apiKey: '', apiSecret: '' });
+  const [errors, setErrors] = useState<Errors>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const update = (field: Field) => (event: ChangeEvent<HTMLInputElement>) => {
+    const { value } = event.target;
+    setValues((current) => ({ ...current, [field]: value }));
+    setErrors((current) => ({ ...current, [field]: undefined }));
+  };
+
+  const showFailure = (error: unknown) => {
+    const invalid = invalidFieldsOf(error);
+    const next: Errors = {};
+    if (invalid.has('apiKey')) next.apiKey = SERVER_FIELD_MESSAGES.apiKey;
+    if (invalid.has('apiSecret')) next.apiSecret = SERVER_FIELD_MESSAGES.apiSecret;
+    if (next.apiKey !== undefined || next.apiSecret !== undefined) {
+      setErrors(next);
+      return;
+    }
+    setFormError(describeError(error));
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    const nextErrors: Errors = {
+      apiKey: validateApiKey(values.apiKey),
+      apiSecret: validateApiSecret(values.apiSecret),
+    };
+    if (nextErrors.apiKey !== undefined || nextErrors.apiSecret !== undefined) {
+      setErrors(nextErrors);
+      return;
+    }
+
+    setSubmitting(true);
+    setFormError(null);
+    try {
+      await onReplace({ apiKey: values.apiKey, apiSecret: values.apiSecret });
+    } catch (error) {
+      if (!redirectOnUnverified(error)) showFailure(error);
+      setSubmitting(false);
+    }
+    // On success the caller unmounts this form: nothing to reset here, and no state to set on a
+    // component that is gone.
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
+    if (event.key !== 'Escape' || submitting) return;
+    event.preventDefault();
+    onCancel();
+  };
+
+  return (
+    <form
+      noValidate
+      aria-labelledby={titleId}
+      onSubmit={handleSubmit}
+      onKeyDown={handleKeyDown}
+      className="flex flex-col gap-4 rounded-xl bg-surface-secondary p-4"
+    >
+      <div className="flex flex-col gap-1">
+        <p id={titleId} className="text-sm font-medium">
+          החלפת מפתח לתת-החשבון &quot;{accountLabel}&quot;
+        </p>
+        <p id={hintId} className="text-sm text-ink-muted">
+          הזינו מפתח חדש של אותו תת-חשבון, ללא הרשאת משיכה. המפתח הישן יישאר תקף בבורסה עד שתמחקו
+          אותו שם.
+        </p>
+      </div>
+
+      {formError !== null && <Alert tone="error">{formError}</Alert>}
+
+      <Input
+        label="מפתח API חדש"
+        name="apiKey"
+        dir="ltr"
+        autoComplete="off"
+        // Focus lands here: the rules for the key are read with it, after any error.
+        aria-describedby={hintId}
+        value={values.apiKey}
+        onChange={update('apiKey')}
+        error={errors.apiKey}
+        disabled={submitting}
+        autoFocus
+      />
+      <Input
+        label="סוד API חדש"
+        type="password"
+        name="apiSecret"
+        autoComplete="off"
+        value={values.apiSecret}
+        onChange={update('apiSecret')}
+        error={errors.apiSecret}
+        disabled={submitting}
+      />
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="submit" variant="secondary" loading={submitting} className="h-9 px-4 text-sm">
+          החלפת מפתח
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={submitting}
+          onClick={onCancel}
+          className="h-9 px-4 text-sm"
+        >
+          ביטול
+        </Button>
+      </div>
+    </form>
+  );
+};

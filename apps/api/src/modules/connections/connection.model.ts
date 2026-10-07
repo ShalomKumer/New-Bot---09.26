@@ -115,11 +115,59 @@ connectionSchema.index({ userId: 1, botId: 1 }, { unique: true });
  */
 connectionSchema.index({ 'account.exchange': 1, 'account.exchangeUid': 1 }, { unique: true });
 
+const WITHDRAWAL_REFUSED = 'Refusing to store an API key that has withdrawal permission';
+
 connectionSchema.pre('validate', function preValidate() {
   if (this.account?.permissions?.canWithdraw === true) {
     // The single most important money-safety rule in the platform.
-    throw new Error('Refusing to store an API key that has withdrawal permission');
+    throw new Error(WITHDRAWAL_REFUSED);
   }
+});
+
+/**
+ * Every field an update writes, however it spells that: Mongoose accepts plain top-level fields
+ * (it wraps them in a `$set` itself, after the hooks have run) as well as `$set` and `$setOnInsert`.
+ */
+const fieldsWrittenBy = (update: unknown): Record<string, unknown> => {
+  if (typeof update !== 'object' || update === null || Array.isArray(update)) return {};
+  const { $set, $setOnInsert, ...plain } = update as Record<string, unknown>;
+  const operators = [$setOnInsert, $set].filter(
+    (fields): fields is Record<string, unknown> => typeof fields === 'object' && fields !== null,
+  );
+  return Object.assign({}, plain, ...operators);
+};
+
+/** The permissions an update writes, whichever way it names them. */
+const permissionsWrittenBy = (update: unknown): unknown[] => {
+  const fields = fieldsWrittenBy(update);
+  const account = fields['account'];
+  return [
+    ...('account.permissions.canWithdraw' in fields
+      ? [{ canWithdraw: fields['account.permissions.canWithdraw'] }]
+      : []),
+    ...('account.permissions' in fields ? [fields['account.permissions']] : []),
+    ...(typeof account === 'object' && account !== null
+      ? [(account as { permissions?: unknown }).permissions]
+      : []),
+  ];
+};
+
+/**
+ * `pre('validate')` does not run for updates, and the sub-account is rewritten by updates (a
+ * replaced key today, a moved bot later). So the same rule here: an update that writes permissions
+ * must say, in so many words, that the key cannot withdraw. It covers `findOneAndUpdate`,
+ * `updateOne` and `updateMany` with plain, `$set` and `$setOnInsert` fields; replacing a whole
+ * document, `bulkWrite` and aggregation-pipeline updates are not seen here, so they must not be
+ * used on a connection's account.
+ */
+connectionSchema.pre(['findOneAndUpdate', 'updateOne', 'updateMany'], function preUpdate() {
+  const refused = permissionsWrittenBy(this.getUpdate()).some(
+    (permissions) =>
+      typeof permissions !== 'object' ||
+      permissions === null ||
+      (permissions as { canWithdraw?: unknown }).canWithdraw !== false,
+  );
+  if (refused) throw new Error(WITHDRAWAL_REFUSED);
 });
 
 export type Connection = InferSchemaType<typeof connectionSchema>;

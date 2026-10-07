@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { EXCHANGE_NAMES } from '@app/shared';
-import type { Connection } from '../../api/botsClient.js';
+import type { Connection, ReplaceConnectionKeyInput } from '../../api/botsClient.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/Alert.js';
 import { Button } from '../../components/Button.js';
@@ -13,16 +13,19 @@ import { TextButton } from '../../components/TextButton.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
 import { validateLabel } from '../strategies/accountValidation.js';
+import { ReplaceKeyForm } from './ReplaceKeyForm.js';
 
 const UNKNOWN_STRATEGY_NAME = 'אסטרטגיה שהוסרה';
 
 const STRATEGY_OFF_NOTE =
   'האסטרטגיה הושבתה על ידי מנהל ואינה פעילה יותר: היא לא שולחת אותות קנייה ומכירה, ולכן הבוט שלך עליה הופסק.';
 const CONNECTIVITY_NOTE =
-  'האתר לא מצליח להתחבר לתת-החשבון (ייתכן שהמפתח שונה, בוטל או שההרשאות הוסרו), ולכן הבוט לא יכול לפעול. בדקו את המפתח וההרשאות אצל הבורסה.';
+  'האתר לא מצליח להתחבר לתת-החשבון (ייתכן שהמפתח שונה, בוטל או שההרשאות הוסרו), ולכן הבוט לא יכול לפעול. בדקו את המפתח וההרשאות אצל הבורסה, או החליפו את המפתח של הבוט.';
 /** Said before a delete: the key goes from the site, but only the exchange can cancel it there. */
 const DELETE_NOTE =
   'למחוק את הבוט? תת-החשבון והמפתח שלו יימחקו מהאתר. מומלץ למחוק את המפתח גם בבורסה.';
+/** Said after a key was replaced: the new one is stored, but only the exchange can cancel the old. */
+const KEY_REPLACED_NOTE = 'המפתח הוחלף. המפתח הישן עדיין תקף בבורסה - מחקו אותו שם.';
 const STRATEGY_BACK_NOTE = 'האסטרטגיה חזרה לפעילות. הבוט שלך נשאר כבוי עד שתפעיל אותו בעצמך.';
 /** Said whenever a bot is not running: the site does not trade for them, so the sub-account is theirs. */
 const MANAGE_YOURSELF =
@@ -35,10 +38,17 @@ interface BotRowProps {
   readonly connection: Connection;
   readonly onToggleStatus: (id: string, next: 'active' | 'paused') => Promise<void>;
   readonly onRenameAccount: (id: string, label: string) => Promise<void>;
+  readonly onReplaceKey: (id: string, input: ReplaceConnectionKeyInput) => Promise<void>;
   readonly onDelete: (id: string) => Promise<void>;
 }
 
-const BotRow = ({ connection, onToggleStatus, onRenameAccount, onDelete }: BotRowProps) => {
+const BotRow = ({
+  connection,
+  onToggleStatus,
+  onRenameAccount,
+  onReplaceKey,
+  onDelete,
+}: BotRowProps) => {
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
   const nameId = useId();
   const noteId = useId();
@@ -60,6 +70,18 @@ const BotRow = ({ connection, onToggleStatus, onRenameAccount, onDelete }: BotRo
     if (wasRenaming.current && !renaming) renameTrigger.current?.focus();
     wasRenaming.current = renaming;
   }, [renaming]);
+
+  const [replacingKey, setReplacingKey] = useState(false);
+  // Said after a key was replaced, until the owner opens the form again.
+  const [keyReplaced, setKeyReplaced] = useState(false);
+  const replaceTrigger = useRef<HTMLButtonElement>(null);
+  const wasReplacingKey = useRef(false);
+  useEffect(() => {
+    if (wasReplacingKey.current && !replacingKey) replaceTrigger.current?.focus();
+    wasReplacingKey.current = replacingKey;
+  }, [replacingKey]);
+  // One form at a time inside a card: the switch is held and the other actions are hidden.
+  const editing = renaming || replacingKey;
 
   const strategy = connection.bot;
   const strategyOff = strategy === null || strategy.status !== 'active';
@@ -93,6 +115,17 @@ const BotRow = ({ connection, onToggleStatus, onRenameAccount, onDelete }: BotRo
     setLabelValue(account.label);
     setLabelError(undefined);
     setRenaming(true);
+  };
+
+  const startReplaceKey = () => {
+    setKeyReplaced(false);
+    setReplacingKey(true);
+  };
+
+  const handleReplaceKey = async (input: ReplaceConnectionKeyInput) => {
+    await onReplaceKey(connection.id, input);
+    setReplacingKey(false);
+    setKeyReplaced(true);
   };
 
   const handleRename = async () => {
@@ -159,6 +192,16 @@ const BotRow = ({ connection, onToggleStatus, onRenameAccount, onDelete }: BotRo
 
       {error !== null && <Alert tone="error">{error}</Alert>}
 
+      {/* Always in the page, so the text added to it is announced. Empty, it takes no room: the
+          negative margin cancels the card's gap above it. */}
+      <div aria-live="polite" aria-atomic="true" className="empty:-mt-3">
+        {keyReplaced && (
+          <Alert tone="success" silent>
+            {KEY_REPLACED_NOTE}
+          </Alert>
+        )}
+      </div>
+
       {(heldNote ?? infoNote) !== null && (
         <p id={noteId} className="text-sm text-ink-muted">
           {heldNote ?? infoNote}
@@ -186,6 +229,14 @@ const BotRow = ({ connection, onToggleStatus, onRenameAccount, onDelete }: BotRo
             ביטול
           </Button>
         </div>
+      )}
+
+      {replacingKey && (
+        <ReplaceKeyForm
+          accountLabel={account.label}
+          onReplace={handleReplaceKey}
+          onCancel={() => setReplacingKey(false)}
+        />
       )}
 
       {confirmingOff && (
@@ -225,8 +276,8 @@ const BotRow = ({ connection, onToggleStatus, onRenameAccount, onDelete }: BotRo
               aria-labelledby={nameId}
               {...(heldNote !== null ? { 'aria-describedby': noteId } : {})}
               checked={isOn}
-              blocked={heldNote !== null || confirming || confirmingOff || renaming}
-              busy={busy && !confirming && !confirmingOff && !renaming}
+              blocked={heldNote !== null || confirming || confirmingOff || editing}
+              busy={busy && !confirming && !confirmingOff && !editing}
               onCheckedChange={(next) => {
                 // Turning a bot off leaves any open position unmanaged: say so first.
                 if (!next) {
@@ -265,11 +316,14 @@ const BotRow = ({ connection, onToggleStatus, onRenameAccount, onDelete }: BotRo
                 ביטול
               </Button>
             </>
-          ) : renaming ? null : (
+          ) : editing ? null : (
             <>
-              {/* Every card has these two: the strategy's name says which bot they act on. */}
+              {/* Every card has these three: the strategy's name says which bot they act on. */}
               <TextButton ref={renameTrigger} aria-describedby={nameId} onClick={startRename}>
                 שינוי שם התת-חשבון
+              </TextButton>
+              <TextButton ref={replaceTrigger} aria-describedby={nameId} onClick={startReplaceKey}>
+                החלפת מפתח
               </TextButton>
               <TextButton
                 tone="danger"
@@ -312,18 +366,22 @@ export const MyBotsPage = () => {
     };
   }, [client, redirectOnUnverified]);
 
-  const handleToggleStatus = async (id: string, next: 'active' | 'paused') => {
-    const updated = await client.changeConnectionStatus(id, next);
+  /** Puts the connection the API just returned in place of the one on screen. */
+  const show = (updated: Connection) =>
     setConnections((current) =>
-      (current ?? []).map((connection) => (connection.id === id ? updated : connection)),
+      (current ?? []).map((connection) => (connection.id === updated.id ? updated : connection)),
     );
+
+  const handleToggleStatus = async (id: string, next: 'active' | 'paused') => {
+    show(await client.changeConnectionStatus(id, next));
   };
 
   const handleRenameAccount = async (id: string, label: string) => {
-    const updated = await client.renameConnectionAccount(id, label);
-    setConnections((current) =>
-      (current ?? []).map((connection) => (connection.id === id ? updated : connection)),
-    );
+    show(await client.renameConnectionAccount(id, label));
+  };
+
+  const handleReplaceKey = async (id: string, input: ReplaceConnectionKeyInput) => {
+    show(await client.replaceConnectionKey(id, input));
   };
 
   const handleDelete = async (id: string) => {
@@ -390,6 +448,7 @@ export const MyBotsPage = () => {
               connection={connection}
               onToggleStatus={handleToggleStatus}
               onRenameAccount={handleRenameAccount}
+              onReplaceKey={handleReplaceKey}
               onDelete={handleDelete}
             />
           ))}
