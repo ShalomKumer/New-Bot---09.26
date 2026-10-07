@@ -27,6 +27,8 @@ const byCode: Readonly<Record<string, string>> = {
     'המפתח מאפשר משיכת כספים ולכן נדחה. יש ליצור מפתח ללא הרשאת משיכה',
   EXCHANGE_ACCOUNT_TAKEN: 'תת-החשבון הזה כבר מחובר לאתר',
   EXCHANGE_ACCOUNT_NOT_USABLE: 'חשבון הבורסה אינו תקין כרגע. בדקו את פרטי החיבור אצל הבורסה',
+  EXCHANGE_ACCOUNT_MISMATCH:
+    'המפתח הזה שייך לתת-חשבון אחר. יש להזין מפתח של אותו תת-חשבון שהבוט פועל עליו',
   EXCHANGE_NOT_SUPPORTED_BY_BOT: 'הבורסה הזו אינה נתמכת על ידי האסטרטגיה',
   ALREADY_CONNECTED_TO_BOT: 'כבר יש לכם בוט על האסטרטגיה הזו',
 

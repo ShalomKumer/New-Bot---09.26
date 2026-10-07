@@ -20,6 +20,13 @@ describe('describeError', () => {
     expect(describeError(new ApiError(404, 'NOT_FOUND', 'x'))).toMatch(/נמחק בינתיים/);
   });
 
+  it('says a replacement key must come from the same sub-account, without naming another', () => {
+    const message = describeError(new ApiError(422, 'EXCHANGE_ACCOUNT_MISMATCH', 'x'));
+
+    expect(message).toMatch(/אותו תת-חשבון/);
+    expect(message).not.toMatch(/תפוס|כבר מחובר/);
+  });
+
   it('explains the guide errors an admin can hit', () => {
     expect(describeError(new ApiError(409, 'GUIDE_VERSION_CONFLICT', 'x'))).toMatch(/מישהו אחר/);
     expect(describeError(new ApiError(415, 'UNSUPPORTED_IMAGE_TYPE', 'x'))).toMatch(/PNG, JPEG/);

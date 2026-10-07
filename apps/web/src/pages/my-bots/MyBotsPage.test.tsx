@@ -1,4 +1,4 @@
-import { screen, waitFor, waitForElementToBeRemoved } from '@testing-library/react';
+import { screen, waitFor, waitForElementToBeRemoved, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -41,9 +41,10 @@ const withStrategy = (bot: ConnectionBot | null, overrides: Partial<Connection> 
 const STRATEGY_OFF_NOTE =
   'האסטרטגיה הושבתה על ידי מנהל ואינה פעילה יותר: היא לא שולחת אותות קנייה ומכירה, ולכן הבוט שלך עליה הופסק.';
 const CONNECTIVITY_NOTE =
-  'האתר לא מצליח להתחבר לתת-החשבון (ייתכן שהמפתח שונה, בוטל או שההרשאות הוסרו), ולכן הבוט לא יכול לפעול. בדקו את המפתח וההרשאות אצל הבורסה.';
+  'האתר לא מצליח להתחבר לתת-החשבון (ייתכן שהמפתח שונה, בוטל או שההרשאות הוסרו), ולכן הבוט לא יכול לפעול. בדקו את המפתח וההרשאות אצל הבורסה, או החליפו את המפתח של הבוט.';
 const DELETE_NOTE =
   'למחוק את הבוט? תת-החשבון והמפתח שלו יימחקו מהאתר. מומלץ למחוק את המפתח גם בבורסה.';
+const KEY_REPLACED_NOTE = 'המפתח הוחלף. המפתח הישן עדיין תקף בבורסה - מחקו אותו שם.';
 const STRATEGY_BACK_NOTE = 'האסטרטגיה חזרה לפעילות. הבוט שלך נשאר כבוי עד שתפעיל אותו בעצמך.';
 const MANAGE_YOURSELF =
   'מעתה האתר לא מבצע עבורך כניסות ויציאות מפוזיציות, וניהול תת-החשבון, כולל כל פוזיציה פתוחה, הוא באחריותך.';
@@ -597,7 +598,245 @@ describe('MyBotsPage', () => {
     });
   });
 
-  it('says which bot each rename and delete button belongs to, as every card has the same two', async () => {
+  describe('replacing the key', () => {
+    const keyOf = () => screen.getByLabelText('מפתח API חדש');
+    const secretOf = () => screen.getByLabelText('סוד API חדש');
+    const openForm = () => userEvent.click(screen.getByRole('button', { name: 'החלפת מפתח' }));
+    const fillAndSend = async () => {
+      await userEvent.type(keyOf(), 'a-brand-new-key');
+      await userEvent.type(secretOf(), 'a-brand-new-secret');
+      // The card's own "החלפת מפתח" opener is hidden while the form is open, but with several
+      // cards the other cards still have one: ask the form for its button.
+      await userEvent.click(
+        within(screen.getByRole('form', { name: /החלפת מפתח/ })).getByRole('button', {
+          name: 'החלפת מפתח',
+        }),
+      );
+    };
+
+    const oneBot = (overrides: Partial<Connection> = {}) => {
+      const client = createFakeBotsClient();
+      client.listConnections.mockResolvedValue([withStrategy(strategy(), overrides)]);
+      return client;
+    };
+
+    it('opens a form for the key and the secret, focused, and sends nothing until submitted', async () => {
+      const client = oneBot();
+      renderPage(client);
+      await waitForLoaded();
+
+      await openForm();
+
+      expect(keyOf()).toHaveFocus();
+      expect(secretOf()).toHaveAttribute('type', 'password');
+      expect(client.replaceConnectionKey).not.toHaveBeenCalled();
+      expect(
+        screen.getByRole('form', { name: /החלפת מפתח לתת-החשבון "חשבון בוט BTC"/ }),
+      ).toBeInTheDocument();
+    });
+
+    it('keeps the card to one form at a time: the other actions and the switch step aside', async () => {
+      const client = oneBot();
+      renderPage(client);
+      await waitForLoaded();
+
+      await openForm();
+
+      expect(screen.queryByRole('button', { name: 'שינוי שם התת-חשבון' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'מחיקה' })).not.toBeInTheDocument();
+      await userEvent.click(switchOf('BTC 1D'));
+      expect(switchOf('BTC 1D')).toHaveAttribute('aria-disabled', 'true');
+      expect(screen.queryByText(/לכבות את הבוט\?/)).not.toBeInTheDocument();
+      expect(client.changeConnectionStatus).not.toHaveBeenCalled();
+    });
+
+    it('sends the key, closes the form, puts focus back, and says the old key must be deleted at the exchange', async () => {
+      const client = oneBot();
+      client.replaceConnectionKey.mockResolvedValue(withStrategy(strategy()));
+      renderPage(client);
+      await waitForLoaded();
+
+      await openForm();
+      await fillAndSend();
+
+      expect(client.replaceConnectionKey).toHaveBeenCalledWith('conn-1', {
+        apiKey: 'a-brand-new-key',
+        apiSecret: 'a-brand-new-secret',
+      });
+      expect(await screen.findByText(KEY_REPLACED_NOTE)).toBeInTheDocument();
+      expect(screen.queryByLabelText('מפתח API חדש')).not.toBeInTheDocument();
+      // Back on the button that opened it, with the card as it was.
+      await waitFor(() => expect(screen.getByRole('button', { name: 'החלפת מפתח' })).toHaveFocus());
+      expect(switchOf('BTC 1D')).toHaveAttribute('aria-checked', 'true');
+    });
+
+    it('announces the note through a live region that was already on the page', async () => {
+      const client = oneBot();
+      client.replaceConnectionKey.mockResolvedValue(withStrategy(strategy()));
+      renderPage(client);
+      await waitForLoaded();
+      const regionsBefore = document.querySelectorAll('[aria-live="polite"]');
+      expect(regionsBefore).toHaveLength(1);
+      expect(regionsBefore[0]).toBeEmptyDOMElement();
+
+      await openForm();
+      await fillAndSend();
+
+      await screen.findByText(KEY_REPLACED_NOTE);
+      expect(regionsBefore[0]).toBeInTheDocument();
+      expect(regionsBefore[0]).toHaveTextContent(KEY_REPLACED_NOTE);
+    });
+
+    it('lets the note go when the form is opened again', async () => {
+      const client = oneBot();
+      client.replaceConnectionKey.mockResolvedValue(withStrategy(strategy()));
+      renderPage(client);
+      await waitForLoaded();
+
+      await openForm();
+      await fillAndSend();
+      await screen.findByText(KEY_REPLACED_NOTE);
+      await openForm();
+
+      expect(screen.queryByText(KEY_REPLACED_NOTE)).not.toBeInTheDocument();
+    });
+
+    it('brings back a bot that had lost its connection, once the API says it is usable - and does not turn it on', async () => {
+      const client = createFakeBotsClient();
+      client.listConnections.mockResolvedValue([
+        withStrategy(strategy(), {
+          status: 'paused',
+          account: sampleConnectionAccount({ isUsable: false }),
+        }),
+      ]);
+      client.replaceConnectionKey.mockResolvedValue(
+        withStrategy(strategy(), { status: 'paused', account: sampleConnectionAccount() }),
+      );
+      renderPage(client);
+      await waitForLoaded();
+      expect(screen.getByText('אין קישוריות')).toBeInTheDocument();
+      expect(screen.getByText(CONNECTIVITY_NOTE)).toBeInTheDocument();
+
+      await openForm();
+      await fillAndSend();
+
+      await screen.findByText(KEY_REPLACED_NOTE);
+      expect(screen.queryByText('אין קישוריות')).not.toBeInTheDocument();
+      expect(screen.queryByText(CONNECTIVITY_NOTE)).not.toBeInTheDocument();
+      // Only its owner turns it on.
+      expect(switchOf('BTC 1D')).toHaveAttribute('aria-checked', 'false');
+      expect(switchOf('BTC 1D')).not.toHaveAttribute('aria-disabled', 'true');
+      expect(client.changeConnectionStatus).not.toHaveBeenCalled();
+    });
+
+    it('is offered on a bot that looks fine - a leaked key does not make the account look broken', async () => {
+      const client = oneBot();
+      renderPage(client);
+      await waitForLoaded();
+
+      expect(screen.getByRole('button', { name: 'החלפת מפתח' })).toBeInTheDocument();
+    });
+
+    it('is still possible for a bot the system disabled, or whose strategy was switched off', async () => {
+      const client = createFakeBotsClient();
+      client.listConnections.mockResolvedValue([
+        withStrategy(strategy(), { id: 'conn-1', status: 'disabled' }),
+        withStrategy(strategy({ id: 'bot-2', name: 'ETH 4H', status: 'paused' }), {
+          id: 'conn-2',
+          botId: 'bot-2',
+        }),
+      ]);
+      renderPage(client);
+      await waitForLoaded();
+
+      expect(screen.getAllByRole('button', { name: 'החלפת מפתח' })).toHaveLength(2);
+    });
+
+    it('keeps the form open, with the reason and what was typed, when the key is refused', async () => {
+      const client = oneBot();
+      client.replaceConnectionKey.mockRejectedValue(
+        new ApiError(422, 'EXCHANGE_ACCOUNT_MISMATCH', 'x'),
+      );
+      renderPage(client);
+      await waitForLoaded();
+
+      await openForm();
+      await fillAndSend();
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('שייך לתת-חשבון אחר');
+      expect(keyOf()).toHaveValue('a-brand-new-key');
+      expect(secretOf()).toHaveValue('a-brand-new-secret');
+      expect(screen.queryByText(KEY_REPLACED_NOTE)).not.toBeInTheDocument();
+    });
+
+    it('backs out on the cancel button and on Escape, without calling the API, and puts focus back', async () => {
+      const client = oneBot();
+      renderPage(client);
+      await waitForLoaded();
+
+      await openForm();
+      await userEvent.type(keyOf(), 'a-brand-new-key');
+      await userEvent.click(screen.getByRole('button', { name: 'ביטול' }));
+      await waitFor(() => expect(screen.getByRole('button', { name: 'החלפת מפתח' })).toHaveFocus());
+
+      await openForm();
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(screen.getByRole('button', { name: 'החלפת מפתח' })).toHaveFocus());
+
+      expect(client.replaceConnectionKey).not.toHaveBeenCalled();
+      expect(screen.queryByLabelText('מפתח API חדש')).not.toBeInTheDocument();
+    });
+
+    it('opens empty every time: what was typed and cancelled is not kept', async () => {
+      const client = oneBot();
+      renderPage(client);
+      await waitForLoaded();
+
+      await openForm();
+      await userEvent.type(keyOf(), 'a-brand-new-key');
+      await userEvent.type(secretOf(), 'a-brand-new-secret');
+      await userEvent.keyboard('{Escape}');
+      await openForm();
+
+      expect(keyOf()).toHaveValue('');
+      expect(secretOf()).toHaveValue('');
+    });
+
+    it('redirects to /verify-email when replacing reports an unverified email', async () => {
+      const client = oneBot();
+      client.replaceConnectionKey.mockRejectedValue(new ApiError(403, 'EMAIL_NOT_VERIFIED', 'x'));
+      renderPage(client);
+      await waitForLoaded();
+
+      await openForm();
+      await fillAndSend();
+
+      expect(await screen.findByText('verify page')).toBeInTheDocument();
+    });
+
+    it('acts on its own bot only when there are several', async () => {
+      const client = createFakeBotsClient();
+      client.listConnections.mockResolvedValue([
+        withStrategy(strategy({ id: 'bot-1', name: 'BTC 1D' }), { id: 'conn-1', botId: 'bot-1' }),
+        withStrategy(strategy({ id: 'bot-2', name: 'ETH 4H' }), { id: 'conn-2', botId: 'bot-2' }),
+      ]);
+      client.replaceConnectionKey.mockResolvedValue(
+        withStrategy(strategy({ id: 'bot-2', name: 'ETH 4H' }), { id: 'conn-2', botId: 'bot-2' }),
+      );
+      renderPage(client);
+      await waitForLoaded();
+
+      await userEvent.click(screen.getAllByRole('button', { name: 'החלפת מפתח' })[1]!);
+      await fillAndSend();
+
+      expect(client.replaceConnectionKey).toHaveBeenCalledWith('conn-2', expect.any(Object));
+      expect(await screen.findAllByText(KEY_REPLACED_NOTE)).toHaveLength(1);
+      // The first card was never touched.
+      expect(screen.getAllByRole('button', { name: 'החלפת מפתח' })).toHaveLength(2);
+    });
+  });
+
+  it('says which bot each rename, replace-key and delete button belongs to, as every card has the same three', async () => {
     const client = createFakeBotsClient();
     client.listConnections.mockResolvedValue([
       withStrategy(strategy({ id: 'bot-1', name: 'BTC 1D' }), { id: 'conn-1', botId: 'bot-1' }),
@@ -608,7 +847,10 @@ describe('MyBotsPage', () => {
 
     const renames = screen.getAllByRole('button', { name: 'שינוי שם התת-חשבון' });
     const deletes = screen.getAllByRole('button', { name: 'מחיקה' });
+    const replaces = screen.getAllByRole('button', { name: 'החלפת מפתח' });
     expect(renames.map((b) => b.getAttribute('aria-describedby'))).toHaveLength(2);
+    expect(replaces[0]).toHaveAccessibleDescription('BTC 1D');
+    expect(replaces[1]).toHaveAccessibleDescription('ETH 4H');
     expect(renames[0]).toHaveAccessibleDescription('BTC 1D');
     expect(renames[1]).toHaveAccessibleDescription('ETH 4H');
     expect(deletes[0]).toHaveAccessibleDescription('BTC 1D');

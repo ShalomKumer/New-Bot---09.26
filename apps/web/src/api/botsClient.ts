@@ -105,6 +105,15 @@ export interface CreateConnectionInput {
   readonly apiSecret: string;
 }
 
+/**
+ * A new key for the sub-account a bot already runs on. Nothing else travels with it: the exchange
+ * is the bot's own, and which sub-account the key belongs to is read from the exchange.
+ */
+export interface ReplaceConnectionKeyInput {
+  readonly apiKey: string;
+  readonly apiSecret: string;
+}
+
 /** The connection guide of one exchange. `version` 0 means nobody has written it yet. */
 export interface Guide {
   readonly exchange: ExchangeId;
@@ -150,6 +159,7 @@ export interface BotsClient {
   getConnection(id: string): Promise<Connection>;
   createConnection(input: CreateConnectionInput): Promise<Connection>;
   renameConnectionAccount(id: string, label: string): Promise<Connection>;
+  replaceConnectionKey(id: string, input: ReplaceConnectionKeyInput): Promise<Connection>;
   changeConnectionStatus(id: string, status: 'active' | 'paused'): Promise<Connection>;
   deleteConnection(id: string): Promise<void>;
 }
@@ -227,6 +237,11 @@ export const createBotsClient = ({ http }: BotsClientOptions): BotsClient => {
       request<{ connection: Connection }>(`/api/connections/${id}/account`, {
         method: 'PATCH',
         body: { label },
+      }).then((p) => p.connection),
+    replaceConnectionKey: (id, input) =>
+      request<{ connection: Connection }>(`/api/connections/${id}/account/key`, {
+        method: 'PUT',
+        body: input,
       }).then((p) => p.connection),
     changeConnectionStatus: (id, status) =>
       request<{ connection: Connection }>(`/api/connections/${id}/status`, {

@@ -198,6 +198,21 @@ describe('createBotsClient - connections', () => {
     });
   });
 
+  it('replaces the key behind a bot with a PUT that carries only the key and the secret', async () => {
+    const { client, fetchImpl } = setup(json(200, { connection }));
+
+    await expect(
+      client.replaceConnectionKey('conn-1', { apiKey: 'new-key', apiSecret: 'new-secret' }),
+    ).resolves.toEqual(connection);
+
+    expect(callOf(fetchImpl, 0)).toEqual({
+      url: 'https://api.test/api/connections/conn-1/account/key',
+      method: 'PUT',
+    });
+    const init = fetchImpl.mock.calls[0]?.[1] as RequestInit;
+    expect(JSON.parse(String(init.body))).toEqual({ apiKey: 'new-key', apiSecret: 'new-secret' });
+  });
+
   it('reads and saves the connection guide, and uploads a screenshot as a raw image', async () => {
     const guide = { exchange: 'binance', steps: [], version: 0, updatedAt: null };
     const saved = { ...guide, version: 1, updatedAt: '2026-01-01T00:00:00.000Z' };
