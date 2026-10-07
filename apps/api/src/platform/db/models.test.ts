@@ -164,6 +164,25 @@ describe('Connection', () => {
       expect(stored?.account.permissions?.canWithdraw).toBe(false);
     });
 
+    it.each([
+      [
+        'without $set (Mongoose wraps the fields in one)',
+        { 'account.permissions.canWithdraw': true },
+      ],
+      [
+        'through $setOnInsert on an upsert',
+        { $setOnInsert: { 'account.permissions.canWithdraw': true } },
+      ],
+    ])('refuses an update written %s', async (_name, update) => {
+      const connection = await setup();
+
+      await expect(
+        ConnectionModel.updateOne({ _id: connection._id }, update as never),
+      ).rejects.toThrow(/withdrawal permission/);
+      const stored = await ConnectionModel.findById(connection._id);
+      expect(stored?.account.permissions?.canWithdraw).toBe(false);
+    });
+
     it('lets an update that says the key cannot withdraw through', async () => {
       const connection = await setup();
 

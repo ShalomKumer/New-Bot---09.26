@@ -124,11 +124,22 @@ connectionSchema.pre('validate', function preValidate() {
   }
 });
 
-/** The permissions an update's `$set` writes, whichever way it names them. */
+/**
+ * Every field an update writes, however it spells that: Mongoose accepts plain top-level fields
+ * (it wraps them in a `$set` itself, after the hooks have run) as well as `$set` and `$setOnInsert`.
+ */
+const fieldsWrittenBy = (update: unknown): Record<string, unknown> => {
+  if (typeof update !== 'object' || update === null || Array.isArray(update)) return {};
+  const { $set, $setOnInsert, ...plain } = update as Record<string, unknown>;
+  const operators = [$setOnInsert, $set].filter(
+    (fields): fields is Record<string, unknown> => typeof fields === 'object' && fields !== null,
+  );
+  return Object.assign({}, plain, ...operators);
+};
+
+/** The permissions an update writes, whichever way it names them. */
 const permissionsWrittenBy = (update: unknown): unknown[] => {
-  const set = (update as { $set?: unknown } | null)?.$set;
-  if (typeof set !== 'object' || set === null) return [];
-  const fields = set as Record<string, unknown>;
+  const fields = fieldsWrittenBy(update);
   const account = fields['account'];
   return [
     ...('account.permissions.canWithdraw' in fields
@@ -144,7 +155,10 @@ const permissionsWrittenBy = (update: unknown): unknown[] => {
 /**
  * `pre('validate')` does not run for updates, and the sub-account is rewritten by updates (a
  * replaced key today, a moved bot later). So the same rule here: an update that writes permissions
- * must say, in so many words, that the key cannot withdraw.
+ * must say, in so many words, that the key cannot withdraw. It covers `findOneAndUpdate`,
+ * `updateOne` and `updateMany` with plain, `$set` and `$setOnInsert` fields; replacing a whole
+ * document, `bulkWrite` and aggregation-pipeline updates are not seen here, so they must not be
+ * used on a connection's account.
  */
 connectionSchema.pre(['findOneAndUpdate', 'updateOne', 'updateMany'], function preUpdate() {
   const refused = permissionsWrittenBy(this.getUpdate()).some(
