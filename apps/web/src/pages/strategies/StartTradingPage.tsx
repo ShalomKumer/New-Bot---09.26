@@ -114,7 +114,7 @@ export const StartTradingPage = () => {
             </Link>
           </Alert>
         ) : exchange === null ? (
-          <ExchangePicker bot={bot} onPick={pickExchange} />
+          <ExchangePicker supportedExchanges={bot.supportedExchanges} onPick={pickExchange} />
         ) : (
           <GuideWizard
             key={exchange}

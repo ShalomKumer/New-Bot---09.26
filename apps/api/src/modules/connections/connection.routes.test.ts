@@ -250,6 +250,7 @@ describe('POST /api/connections - starting a bot', () => {
       label: 'My BTC sub-account',
       subAccountRef: 'sub-main',
       isUsable: true,
+      token: expect.stringMatching(/^[0-9a-f]{32}$/),
     });
     expect(JSON.stringify(res.body)).not.toMatch(SECRET_LOOKING);
     expect(JSON.stringify(res.body)).not.toContain('a-valid-looking-key');
@@ -676,13 +677,16 @@ describe('a malformed or foreign id on every owner route', () => {
     [
       'PUT account',
       (id: string) =>
-        request(app).put(`/api/connections/${id}/account`).send({
-          exchange: 'binance',
-          label: 'Another sub-account',
-          subAccountRef: 'another-sub',
-          apiKey: 'a-brand-new-key',
-          apiSecret: 'a-brand-new-secret',
-        }),
+        request(app)
+          .put(`/api/connections/${id}/account`)
+          .send({
+            exchange: 'binance',
+            label: 'Another sub-account',
+            subAccountRef: 'another-sub',
+            apiKey: 'a-brand-new-key',
+            apiSecret: 'a-brand-new-secret',
+            expectedAccount: 'a'.repeat(32),
+          }),
     ],
   ])("%s answers 404, never 403, for an id that is not the caller's", async (_name, call) => {
     const { connection } = await setupRunningBot();
@@ -770,6 +774,8 @@ describe('the summaries inside a connection', () => {
       symbol: 'BTCUSDT',
       timeframe: '1D',
       status: 'active',
+      // The page that moves a bot offers these - the catalog lists active strategies only.
+      supportedExchanges: ['binance'],
     };
     for (const connection of connections) expect(connection.bot).toEqual(expected);
   });
@@ -783,6 +789,7 @@ describe('the summaries inside a connection', () => {
         label: 'My account',
         subAccountRef: 'sub-main',
         isUsable: true,
+        token: expect.stringMatching(/^[0-9a-f]{32}$/),
       });
       expect(JSON.stringify(connection)).not.toMatch(SECRET_LOOKING);
     }
@@ -797,6 +804,7 @@ describe('the summaries inside a connection', () => {
       'id',
       'name',
       'status',
+      'supportedExchanges',
       'symbol',
       'timeframe',
     ]);
@@ -991,6 +999,8 @@ describe('PUT /api/connections/:id/account/key - replacing the key behind a bot'
       label: 'BTC bot sub-account',
       subAccountRef: connection.account.subAccountRef,
       isUsable: true,
+      // Replacing a key is not moving the bot: the tag of the account stays.
+      token: connection.account.token,
     });
     expect(JSON.stringify(res.body)).not.toMatch(SECRET_LOOKING);
     expect(JSON.stringify(res.body)).not.toContain('a-valid-looking-key-rotated');
@@ -1280,6 +1290,26 @@ describe('PUT /api/connections/:id/account/key - replacing the key behind a bot'
     expect(await ConnectionModel.countDocuments()).toBe(0);
   });
 
+  it('does not write a key onto an account the bot was moved to meanwhile - even one with the same id on another exchange', async () => {
+    const { user, connection } = await setupBotWithKey();
+    vi.spyOn(fakeBinanceAdapter, 'verifyApiKey').mockImplementationOnce(async () => {
+      // The bot is moved to Bybit, to an account whose id is the very string Binance reports.
+      await ConnectionModel.updateOne(
+        { _id: connection.id },
+        { $set: { 'account.exchange': 'bybit' } },
+      );
+      return { accountId: 'uid-of-a-valid-looking-key', canTrade: true, canWithdraw: false };
+    });
+
+    const res = await replace(user, connection.id);
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('ACCOUNT_CHANGED_CONCURRENTLY');
+    const { stored, apiKey } = await storedKeys(connection.id);
+    expect(stored.account.exchange).toBe('bybit');
+    expect(apiKey).toBe('a-valid-looking-key');
+  });
+
   it('writes the key and the secret in ONE update, that names the sub-account and touches nothing of the bot', async () => {
     const { user, connection } = await setupBotWithKey();
     const one = vi.spyOn(ConnectionModel, 'findOneAndUpdate');
@@ -1395,7 +1425,17 @@ describe('moving a bot to another sub-account - POST .../account/check and PUT .
       .set('Cookie', cookie)
       .send(checkBody(overrides));
 
-  const switchTo = (
+  /** The tag of the account the user is shown right now - what the page hands back with the move. */
+  const shownTag = async (
+    cookie: string,
+    id: string,
+    targetApp: typeof app = app,
+  ): Promise<string> => {
+    const res = await request(targetApp).get(`/api/connections/${id}`).set('Cookie', cookie);
+    return (res.body?.connection?.account?.token as string | undefined) ?? 'f'.repeat(32);
+  };
+
+  const switchTo = async (
     cookie: string,
     id: string,
     overrides: Record<string, unknown> = {},
@@ -1404,7 +1444,7 @@ describe('moving a bot to another sub-account - POST .../account/check and PUT .
     request(targetApp)
       .put(`/api/connections/${id}/account`)
       .set('Cookie', cookie)
-      .send(switchBody(overrides));
+      .send(switchBody({ expectedAccount: await shownTag(cookie, id, targetApp), ...overrides }));
 
   /** A user's running bot, on a sub-account whose key is `old-account-key`. */
   const setupBotOnOldAccount = async (botOverrides: Record<string, unknown> = {}) => {
@@ -1676,7 +1716,10 @@ describe('moving a bot to another sub-account - POST .../account/check and PUT .
         label: 'New sub-account',
         subAccountRef: 'new-sub',
         isUsable: true,
+        // Another account is another tag.
+        token: expect.stringMatching(/^[0-9a-f]{32}$/),
       });
+      expect(res.body.connection.account.token).not.toBe(connection.account.token);
       expect(JSON.stringify(res.body)).not.toMatch(SECRET_LOOKING);
       expect(JSON.stringify(res.body)).not.toContain(NEW_KEY);
       expect(JSON.stringify(res.body)).not.toContain('a-new-account-secret');
@@ -1711,8 +1754,14 @@ describe('moving a bot to another sub-account - POST .../account/check and PUT .
         actorUserId: userId,
         targetId: connection.id,
       });
-      expect(entry.metadata).toEqual({ fromExchange: 'binance', toExchange: 'binance' });
-      expect(JSON.stringify(entry)).not.toContain(NEW_KEY);
+      expect(entry.metadata).toEqual({
+        fromExchange: 'binance',
+        fromExchangeUid: OLD_UID,
+        toExchange: 'binance',
+        toExchangeUid: 'uid-of-a-key-of-the-new-account',
+      });
+      // The exchange's own ids are in the record; the key and the secret never are.
+      expect(JSON.stringify(entry)).not.toMatch(/apiKey|apiSecret|a-new-account-secret|ciphertext/);
     });
 
     it('trims a key pasted with stray whitespace, so what is verified is what is stored', async () => {
@@ -2029,6 +2078,17 @@ describe('moving a bot to another sub-account - POST .../account/check and PUT .
         });
       });
 
+      it('does not even send the key to the exchange while a signal is in flight', async () => {
+        const { user, connection } = await setupBotOnOldAccount();
+        await lockUntil(connection.id, new Date(Date.now() + 60_000));
+
+        const res = await expectNoExchangeCall(() => switchTo(user, connection.id));
+
+        expect(res.status).toBe(409);
+        expect(res.body.error.code).toBe('SIGNAL_IN_PROGRESS');
+        await expectStillOnOldAccount(connection.id);
+      });
+
       it('goes through once the lock has expired', async () => {
         const { user, connection } = await setupBotOnOldAccount();
         await lockUntil(connection.id, new Date(Date.now() + 60_000));
@@ -2061,6 +2121,76 @@ describe('moving a bot to another sub-account - POST .../account/check and PUT .
 
         expect(JSON.stringify(one.body)).not.toContain('signalLockUntil');
         expect(JSON.stringify(all.body)).not.toContain('signalLockUntil');
+      });
+    });
+
+    describe('the account the user was shown', () => {
+      it('is named by an opaque tag - the same on every answer, and not the exchange’s own id', async () => {
+        const { user, connection } = await setupBotOnOldAccount();
+
+        const one = await request(app).get(`/api/connections/${connection.id}`).set('Cookie', user);
+        const all = await request(app).get('/api/connections').set('Cookie', user);
+
+        const tag = one.body.connection.account.token as string;
+        expect(tag).toMatch(/^[0-9a-f]{32}$/);
+        expect(all.body.connections[0].account.token).toBe(tag);
+        expect(connection.account.token).toBe(tag);
+        expect(JSON.stringify([one.body, all.body])).not.toContain(OLD_UID);
+      });
+
+      it('keeps the tag when a key is replaced or the account renamed, and changes it when the bot moves', async () => {
+        const { user, connection } = await setupBotOnOldAccount();
+        const tag = connection.account.token as string;
+        await request(app)
+          .put(`/api/connections/${connection.id}/account/key`)
+          .set('Cookie', user)
+          .send({ apiKey: 'old-account-key-rotated', apiSecret: 'a-rotated-secret' });
+        await request(app)
+          .patch(`/api/connections/${connection.id}/account`)
+          .set('Cookie', user)
+          .send({ label: 'Renamed' });
+        expect(await shownTag(user, connection.id)).toBe(tag);
+
+        const moved = await switchTo(user, connection.id);
+
+        expect(moved.status).toBe(200);
+        expect(moved.body.connection.account.token).not.toBe(tag);
+      });
+
+      it('refuses a move confirmed on a screen that is out of date - before asking the exchange', async () => {
+        const { user, userId, connection } = await setupBotOnOldAccount();
+        const stale = connection.account.token as string;
+        // Another tab moves the bot on to a middle account; this tab still shows the old one.
+        expect(
+          (await switchTo(user, connection.id, { apiKey: 'a-key-of-the-middle-account' })).status,
+        ).toBe(200);
+
+        const res = await expectNoExchangeCall(() =>
+          switchTo(user, connection.id, { expectedAccount: stale }),
+        );
+
+        expect(res.status).toBe(409);
+        expect(res.body.error.code).toBe('ACCOUNT_CHANGED_CONCURRENTLY');
+        const { account } = await storedAccount(connection.id);
+        expect(account.exchangeUid).toBe('uid-of-a-key-of-the-middle-account');
+        await waitForAuditEntry({
+          action: 'connection.account_switch',
+          outcome: 'failure',
+          actorUserId: userId,
+          'metadata.reason': 'account_changed_concurrently',
+        });
+      });
+
+      it('refuses a tag that never belonged to this bot, the same way', async () => {
+        const { user, connection } = await setupBotOnOldAccount();
+
+        const res = await expectNoExchangeCall(() =>
+          switchTo(user, connection.id, { expectedAccount: 'a'.repeat(32) }),
+        );
+
+        expect(res.status).toBe(409);
+        expect(res.body.error.code).toBe('ACCOUNT_CHANGED_CONCURRENTLY');
+        await expectStillOnOldAccount(connection.id);
       });
     });
 
@@ -2228,6 +2358,9 @@ describe('moving a bot to another sub-account - POST .../account/check and PUT .
         ['a usable flag', { isUsable: true }],
         ['permissions', { permissions: { canWithdraw: false } }],
         ['a lock', { signalLockUntil: '2020-01-01T00:00:00Z' }],
+        ['no account tag', { expectedAccount: undefined }],
+        ['an account tag that is not one', { expectedAccount: 'not-a-tag' }],
+        ['an upper-case account tag', { expectedAccount: 'A'.repeat(32) }],
       ])('400s for %s', async (_name, overrides) => {
         const { user, connection } = await setupBotOnOldAccount();
 

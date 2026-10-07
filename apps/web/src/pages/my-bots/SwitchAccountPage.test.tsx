@@ -3,10 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import type { GuideStep } from '@app/shared';
+import type { ConnectionBot } from '../../api/botsClient.js';
 import { ApiError } from '../../api/http.js';
 import {
   createFakeBotsClient,
-  sampleCatalogBot,
   sampleConnection,
   sampleConnectionAccount,
   sampleGuide,
@@ -65,24 +65,27 @@ const setup = ({
   botOverrides = {},
 }: {
   steps?: GuideStep[];
-  botOverrides?: Parameters<typeof sampleCatalogBot>[0];
+  botOverrides?: Partial<ConnectionBot>;
 } = {}) => {
   const client = createFakeBotsClient();
   client.getConnection.mockResolvedValue(
     sampleConnection({
       id: 'conn-1',
       botId: 'bot-1',
+      bot: {
+        id: 'bot-1',
+        name: 'BTC 1D',
+        symbol: 'BTCUSDT',
+        timeframe: '1D',
+        status: 'active',
+        supportedExchanges: ['binance'],
+        ...botOverrides,
+      },
       account: sampleConnectionAccount({ label: 'חשבון ישן' }),
     }),
   );
-  client.getBot.mockResolvedValue(
-    sampleCatalogBot({
-      id: 'bot-1',
-      name: 'BTC 1D',
-      supportedExchanges: ['binance'],
-      ...botOverrides,
-    }),
-  );
+  // The catalog answers 404 for a strategy that is not active, and the page must never need it.
+  client.getBot.mockRejectedValue(new ApiError(404, 'NOT_FOUND', 'x'));
   client.getGuide.mockResolvedValue(sampleGuide({ version: steps.length > 0 ? 1 : 0, steps }));
   client.switchConnectionAccount.mockResolvedValue(
     sampleConnection({
@@ -177,11 +180,24 @@ describe('SwitchAccountPage', () => {
       },
     );
 
-    it('does not hold the move back for a strategy an admin switched off', async () => {
-      renderPage(setup({ botOverrides: { status: 'paused' } }), KEY_ROUTE);
+    it('does not hold the move back for a strategy an admin switched off - the catalog would say 404 for it', async () => {
+      const client = setup({ botOverrides: { status: 'paused' } });
+      renderPage(client, KEY_ROUTE);
       await waitForLoaded();
 
       expect(screen.getByLabelText('מפתח API')).toBeInTheDocument();
+      // The strategy is read from the bot itself, and has no page to link to while it is off.
+      expect(client.getBot).not.toHaveBeenCalled();
+      expect(screen.getByText('BTC 1D')).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'BTC 1D' })).not.toBeInTheDocument();
+    });
+
+    it('shows "not found" for a bot whose strategy is gone - there is nothing to offer', async () => {
+      const client = createFakeBotsClient();
+      client.getConnection.mockResolvedValue(sampleConnection({ id: 'conn-1', bot: null }));
+      renderPage(client);
+
+      expect(await screen.findByText('הדף לא נמצא')).toBeInTheDocument();
     });
 
     it('shows "not found" for a bot that is not the caller’s, or does not exist', async () => {
@@ -371,6 +387,8 @@ describe('SwitchAccountPage', () => {
         subAccountRef: 'new-sub',
         apiKey: NEW_KEY,
         apiSecret: NEW_SECRET,
+        // The account the user was shown: the server refuses the move if the bot is elsewhere now.
+        expectedAccount: '0123456789abcdef0123456789abcdef',
       });
     });
 
@@ -472,6 +490,64 @@ describe('SwitchAccountPage', () => {
       },
     );
 
+    describe('when the bot is on another account than the one this page showed', () => {
+      const elsewhere = () =>
+        sampleConnection({
+          id: 'conn-1',
+          account: sampleConnectionAccount({ label: 'חשבון מלשונית אחרת', token: 'f'.repeat(32) }),
+        });
+
+      it('says so, shows what is connected now, and asks for a new confirmation of that', async () => {
+        const client = setup();
+        client.switchConnectionAccount.mockRejectedValueOnce(
+          new ApiError(409, 'ACCOUNT_CHANGED_CONCURRENTLY', 'x'),
+        );
+        await reachConfirmation(client);
+        client.getConnection.mockResolvedValue(elsewhere());
+
+        await confirm();
+
+        await screen.findByText('מחובר כרגע ל-Binance · חשבון מלשונית אחרת');
+        expect(screen.getByRole('alert')).toHaveTextContent('השתנה בינתיים');
+        expect(screen.getAllByRole('definition')[0]).toHaveTextContent(
+          'Binance · חשבון מלשונית אחרת',
+        );
+        // The next confirmation is of the account that is on screen now.
+        await confirm();
+        await screen.findByRole('heading', { name: 'החשבון הוחלף' });
+        expect(client.switchConnectionAccount).toHaveBeenCalledTimes(2);
+        expect(client.switchConnectionAccount).toHaveBeenLastCalledWith(
+          'conn-1',
+          expect.objectContaining({ expectedAccount: 'f'.repeat(32) }),
+        );
+      });
+
+      it('is a success, not an error, when that account is the very one this page was moving the bot to', async () => {
+        const client = setup();
+        client.switchConnectionAccount.mockRejectedValueOnce(
+          new ApiError(409, 'ACCOUNT_CHANGED_CONCURRENTLY', 'x'),
+        );
+        await reachConfirmation(client);
+        // An earlier try went through and only its answer got lost.
+        client.getConnection.mockResolvedValue(
+          sampleConnection({
+            id: 'conn-1',
+            account: sampleConnectionAccount({
+              label: 'חשבון חדש',
+              subAccountRef: 'new-sub',
+              token: 'e'.repeat(32),
+            }),
+          }),
+        );
+
+        await confirm();
+
+        expect(await screen.findByRole('heading', { name: 'החשבון הוחלף' })).toBeInTheDocument();
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        expect(client.switchConnectionAccount).toHaveBeenCalledTimes(1);
+      });
+    });
+
     it('redirects to /verify-email when the move reports an unverified email', async () => {
       const client = setup();
       client.switchConnectionAccount.mockRejectedValue(
@@ -509,6 +585,29 @@ describe('SwitchAccountPage', () => {
       expect(screen.queryByLabelText('סוד API')).not.toBeInTheDocument();
       expect(screen.queryByLabelText('מפתח API')).not.toBeInTheDocument();
     });
+  });
+
+  it('does not pull the user back into the flow when they left while the key was being checked', async () => {
+    const client = setup();
+    let finish: () => void = () => undefined;
+    client.checkConnectionAccount.mockReturnValue(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    renderPage(client, KEY_ROUTE);
+    await waitForLoaded();
+    await fillKeyForm();
+    await check();
+
+    await userEvent.click(screen.getByRole('link', { name: 'ביטול וחזרה לבוטים' }));
+    await screen.findByText('my bots page');
+    finish();
+    // Give the late answer its chance to misbehave.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(screen.getByText('my bots page')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'אישור החלפת חשבון' })).not.toBeInTheDocument();
   });
 
   it('leaves without a trace when the user cancels: nothing was sent', async () => {

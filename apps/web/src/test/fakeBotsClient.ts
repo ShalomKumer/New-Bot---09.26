@@ -35,6 +35,7 @@ export const sampleConnectionAccount = (
   label: 'חשבון בוט BTC',
   subAccountRef: 'sub-1',
   isUsable: true,
+  token: '0123456789abcdef0123456789abcdef',
   ...overrides,
 });
 
@@ -56,6 +57,7 @@ export const sampleConnection = (overrides: Partial<Connection> = {}): Connectio
     symbol: 'BTCUSDT',
     timeframe: '1D',
     status: 'active',
+    supportedExchanges: ['binance'],
   },
   account: sampleConnectionAccount(),
   status: 'active',

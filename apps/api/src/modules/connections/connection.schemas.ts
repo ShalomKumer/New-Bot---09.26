@@ -31,7 +31,14 @@ export type CreateConnectionInput = z.infer<typeof createConnectionSchema>;
  * Moving a bot to another sub-account, on this exchange or another: the whole new account, key
  * included. The bot itself is the one in the URL, and its identity is not up for change.
  */
-export const switchConnectionAccountSchema = z.object(accountFields).strict();
+export const switchConnectionAccountSchema = z
+  .object({
+    ...accountFields,
+    // The tag of the account the user was shown (`accountTokenOf`): the move is refused if the bot
+    // is on another one by now.
+    expectedAccount: z.string().regex(/^[0-9a-f]{32}$/, 'must be an account tag'),
+  })
+  .strict();
 export type SwitchConnectionAccountInput = z.infer<typeof switchConnectionAccountSchema>;
 
 /**

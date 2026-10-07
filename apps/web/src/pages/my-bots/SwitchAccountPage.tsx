@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { EXCHANGE_NAMES, exchangeIdSchema, isSupportedExchange } from '@app/shared';
 import type { ExchangeId } from '@app/shared';
-import type { CatalogBot, Connection } from '../../api/botsClient.js';
+import type { Connection, ConnectionBot } from '../../api/botsClient.js';
 import { ApiError } from '../../api/http.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/Alert.js';
@@ -23,7 +23,7 @@ type Load =
   | { readonly status: 'loading' }
   | { readonly status: 'not-found' }
   | { readonly status: 'error'; readonly message: string }
-  | { readonly status: 'ready'; readonly connection: Connection; readonly bot: CatalogBot };
+  | { readonly status: 'ready'; readonly connection: Connection; readonly bot: ConnectionBot };
 
 /** A key the exchange accepted, waiting for the user's confirmation. Held in memory only. */
 interface Checked {
@@ -112,15 +112,28 @@ export const SwitchAccountPage = () => {
   const [failure, setFailure] = useState<SwitchFailure | null>(null);
   const [moved, setMoved] = useState<Connection | null>(null);
 
+  // A check that was in flight when the user left must not carry them back into the flow.
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+
   useEffect(() => {
     if (id === undefined) return;
     let cancelled = false;
 
+    // The strategy is read from the bot itself, not from the catalog: the catalog lists active
+    // strategies only, and the owner of a bot whose strategy was switched off can still move it.
     client
       .getConnection(id)
-      .then(async (connection) => ({ connection, bot: await client.getBot(connection.botId) }))
-      .then(({ connection, bot }) => {
-        if (!cancelled) setLoad({ status: 'ready', connection, bot });
+      .then((connection) => {
+        if (cancelled) return;
+        // A bot whose strategy is gone cannot say which exchanges it runs on: nothing to offer.
+        if (connection.bot === null) setLoad({ status: 'not-found' });
+        else setLoad({ status: 'ready', connection, bot: connection.bot });
       })
       .catch((error: unknown) => {
         if (cancelled || redirectOnUnverified(error)) return;
@@ -190,9 +203,36 @@ export const SwitchAccountPage = () => {
   };
 
   const handleChecked = (exchangeOfKey: ExchangeId, values: AccountFormValues) => {
+    if (!alive.current) return;
     setChecked({ exchange: exchangeOfKey, values });
     setFailure(null);
     goTo('confirm');
+  };
+
+  /**
+   * The bot is on another account than the one this page showed. Show what is connected now, so
+   * the next confirmation is of what the user can see. And if that is the very account this page
+   * was moving the bot to - an earlier try whose answer got lost, or another tab - the move is
+   * done, not failed.
+   */
+  const showWhatIsConnected = async (sent: Checked) => {
+    let fresh: Connection;
+    try {
+      fresh = await client.getConnection(connection.id);
+    } catch {
+      return;
+    }
+    const isTheMove =
+      fresh.account.exchange === sent.exchange &&
+      fresh.account.label === sent.values.label &&
+      fresh.account.subAccountRef === sent.values.subAccountRef;
+    if (isTheMove) {
+      setFailure(null);
+      setChecked(null);
+      setMoved(fresh);
+      return;
+    }
+    setLoad({ status: 'ready', connection: fresh, bot: fresh.bot ?? bot });
   };
 
   const handleConfirm = async () => {
@@ -203,12 +243,18 @@ export const SwitchAccountPage = () => {
       const updated = await client.switchConnectionAccount(connection.id, {
         exchange: checked.exchange,
         ...checked.values,
+        // Which account the user was shown: the move is refused if the bot is elsewhere by now.
+        expectedAccount: connection.account.token,
       });
       // Moved. The secret is no longer needed on this page: drop it.
       setChecked(null);
       setMoved(updated);
     } catch (error) {
-      if (!redirectOnUnverified(error)) setFailure(failureOf(error));
+      if (redirectOnUnverified(error)) return;
+      setFailure(failureOf(error));
+      if (error instanceof ApiError && error.code === 'ACCOUNT_CHANGED_CONCURRENTLY') {
+        await showWhatIsConnected(checked);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -218,13 +264,17 @@ export const SwitchAccountPage = () => {
     <Layout title={TITLE} maxWidth="lg">
       <div className="flex flex-col gap-1 text-ink-muted">
         <p>
-          בוט:{' '}
-          <Link
-            to={`/strategies/${bot.id}`}
-            className="font-medium text-ink underline underline-offset-4"
-          >
-            {bot.name}
-          </Link>{' '}
+          בוט: {/* A strategy that was switched off has no page to go to. */}
+          {bot.status === 'active' ? (
+            <Link
+              to={`/strategies/${bot.id}`}
+              className="font-medium text-ink underline underline-offset-4"
+            >
+              {bot.name}
+            </Link>
+          ) : (
+            <span className="font-medium text-ink">{bot.name}</span>
+          )}{' '}
           · {bot.symbol} · {bot.timeframe}
         </p>
         <p>
@@ -243,7 +293,10 @@ export const SwitchAccountPage = () => {
         )}
 
         {exchange === null ? (
-          <ExchangePicker bot={bot} onPick={(picked) => setSearchParams({ exchange: picked })} />
+          <ExchangePicker
+            supportedExchanges={bot.supportedExchanges}
+            onPick={(picked) => setSearchParams({ exchange: picked })}
+          />
         ) : confirming ? (
           <SwitchConfirm
             from={connection.account}

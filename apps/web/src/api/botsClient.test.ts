@@ -45,12 +45,20 @@ const connection: Connection = {
   id: 'conn-1',
   userId: 'user-1',
   botId: 'bot-1',
-  bot: { id: 'bot-1', name: 'BTC 1D', symbol: 'BTCUSDT', timeframe: '1D', status: 'active' },
+  bot: {
+    id: 'bot-1',
+    name: 'BTC 1D',
+    symbol: 'BTCUSDT',
+    timeframe: '1D',
+    status: 'active',
+    supportedExchanges: ['binance'],
+  },
   account: {
     exchange: 'binance',
     label: 'BTC sub-account',
     subAccountRef: 'sub-1',
     isUsable: true,
+    token: '0123456789abcdef0123456789abcdef',
   },
   status: 'active',
   createdAt: '2026-01-01T00:00:00.000Z',
@@ -245,6 +253,7 @@ describe('createBotsClient - connections', () => {
       subAccountRef: 'new-sub',
       apiKey: 'new-key',
       apiSecret: 'new-secret',
+      expectedAccount: '0123456789abcdef0123456789abcdef',
     } as const;
 
     await expect(client.switchConnectionAccount('conn-1', input)).resolves.toEqual(connection);

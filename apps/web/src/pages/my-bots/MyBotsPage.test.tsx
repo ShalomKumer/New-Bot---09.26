@@ -35,6 +35,7 @@ const strategy = (overrides: Partial<ConnectionBot> = {}): ConnectionBot => ({
   symbol: 'BTCUSDT',
   timeframe: '1D',
   status: 'active',
+  supportedExchanges: ['binance'],
   ...overrides,
 });
 

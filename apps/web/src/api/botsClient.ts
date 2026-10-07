@@ -66,6 +66,8 @@ export interface ConnectionBot {
   readonly symbol: string;
   readonly timeframe: string;
   readonly status: BotStatus;
+  /** Which exchanges the strategy runs on - known here even when the catalog no longer lists it. */
+  readonly supportedExchanges: readonly ExchangeId[];
 }
 
 /**
@@ -77,6 +79,11 @@ export interface ConnectionAccount {
   readonly label: string;
   readonly subAccountRef: string;
   readonly isUsable: boolean;
+  /**
+   * An opaque tag of which sub-account this is. It changes when the bot is moved, not when a key is
+   * replaced or the account renamed, and is handed back with a move to say which account was shown.
+   */
+  readonly token: string;
 }
 
 /** A user's bot: one strategy running on one of their exchange sub-accounts. */
@@ -128,6 +135,8 @@ export interface CheckConnectionAccountInput {
 export interface SwitchConnectionAccountInput extends CheckConnectionAccountInput {
   readonly label: string;
   readonly subAccountRef: string;
+  /** The `token` of the account the user was shown: the move is refused if the bot is elsewhere by now. */
+  readonly expectedAccount: string;
 }
 
 /** The connection guide of one exchange. `version` 0 means nobody has written it yet. */

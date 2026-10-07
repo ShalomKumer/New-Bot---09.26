@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Types, type HydratedDocument } from 'mongoose';
 import {
   canTransitionConnectionStatus,
@@ -87,11 +88,18 @@ const alreadyConnectedToBot = () =>
 const exchangeAccountTaken = () =>
   new ConflictError('This exchange sub-account is already connected', 'EXCHANGE_ACCOUNT_TAKEN');
 
+const accountChanged = () =>
+  new ConflictError(
+    "This bot's account just changed - check it and try again",
+    'ACCOUNT_CHANGED_CONCURRENTLY',
+  );
+
 /**
  * What a user may know about the bot behind their own connection. It exists so
  * "my bots" can name the strategy - and say it was switched off - even after the
- * strategy left the catalog. A closed list of fields: never the key, the
- * webhook secret, or who created it.
+ * strategy left the catalog, and so the page that moves a bot knows which exchanges it may offer
+ * without asking the catalog (which lists active strategies only). A closed list of fields: never
+ * the key, the webhook secret, or who created it.
  */
 export interface ConnectionBotSummary {
   readonly id: string;
@@ -99,6 +107,7 @@ export interface ConnectionBotSummary {
   readonly symbol: string;
   readonly timeframe: string;
   readonly status: BotStatus;
+  readonly supportedExchanges: readonly ExchangeId[];
 }
 
 /**
@@ -110,7 +119,29 @@ export interface ConnectionAccountSummary {
   readonly label: string;
   readonly subAccountRef: string;
   readonly isUsable: boolean;
+  /** Which sub-account this is, as an opaque tag - see `accountTokenOf`. */
+  readonly token: string;
 }
+
+/**
+ * An opaque tag of WHICH sub-account a bot runs on. It changes when the bot is moved and not when a
+ * key is replaced or the account renamed. A page hands it back to say "this is the account I showed
+ * the user", so a move confirmed on a stale screen is refused instead of leaving funds behind on an
+ * account the user never saw. The exchange's own id never leaves the server and is not recoverable
+ * from this: it is hashed together with the bot's id, truncated, and means nothing outside it.
+ */
+export const accountTokenOf = ({
+  _id,
+  account,
+}: Pick<HydratedDocument<Connection>, '_id' | 'account'>): string =>
+  createHash('sha256')
+    .update(`${_id.toString()}:${account.exchange}:${account.exchangeUid}`)
+    .digest('hex')
+    .slice(0, 32);
+
+/** A lock that is still in the future: a signal is being executed. Missing, null or lapsed is free. */
+const isLocked = (lockUntil: Date | null | undefined, now: Date): boolean =>
+  lockUntil !== null && lockUntil !== undefined && lockUntil > now;
 
 /** A connection as the API returns it: the stored link plus its bot's and its account's summary. */
 export type ConnectionView = Omit<ReturnType<HydratedDocument<Connection>['toJSON']>, 'account'> & {
@@ -118,23 +149,28 @@ export type ConnectionView = Omit<ReturnType<HydratedDocument<Connection>['toJSO
   readonly bot: ConnectionBotSummary | null;
 };
 
-const BOT_SUMMARY_FIELDS = 'name symbol timeframe status';
+const BOT_SUMMARY_FIELDS = 'name symbol timeframe status supportedExchanges';
 
 const toBotSummary = (
-  bot: Pick<HydratedDocument<Bot>, '_id' | 'name' | 'symbol' | 'timeframe' | 'status'>,
+  bot: Pick<
+    HydratedDocument<Bot>,
+    '_id' | 'name' | 'symbol' | 'timeframe' | 'status' | 'supportedExchanges'
+  >,
 ): ConnectionBotSummary => ({
   id: bot._id.toString(),
   name: bot.name,
   symbol: bot.symbol,
   timeframe: bot.timeframe,
   status: bot.status as BotStatus,
+  supportedExchanges: [...bot.supportedExchanges] as ExchangeId[],
 });
 
-const toAccountSummary = ({ account }: HydratedDocument<Connection>): ConnectionAccountSummary => ({
-  exchange: account.exchange as ExchangeId,
-  label: account.label,
-  subAccountRef: account.subAccountRef,
-  isUsable: account.isUsable,
+const toAccountSummary = (connection: HydratedDocument<Connection>): ConnectionAccountSummary => ({
+  exchange: connection.account.exchange as ExchangeId,
+  label: connection.account.label,
+  subAccountRef: connection.account.subAccountRef,
+  isUsable: connection.account.isUsable,
+  token: accountTokenOf(connection),
 });
 
 const toView = (
@@ -461,10 +497,11 @@ export const createConnectionService = ({
       // One update for everything: a reader sees the old pair or the new pair, never a key from
       // one and a secret from the other. The bot's own status is not touched - a paused bot stays
       // paused, and only its owner turns it on. `isUsable` comes back because the exchange has
-      // just accepted this key. The uid is in the filter so the key can only ever land on the
-      // account it was verified against.
+      // just accepted this key. The exchange and the uid are in the filter so the key can only
+      // ever land on the account it was verified against - a bot can be moved to another account
+      // (even one with the same uid on another exchange) while the exchange is being asked.
       const connection = await ConnectionModel.findOneAndUpdate(
-        { _id: id, userId, 'account.exchangeUid': exchangeUid },
+        { _id: id, userId, 'account.exchange': exchange, 'account.exchangeUid': exchangeUid },
         {
           $set: {
             'account.apiKeyEncrypted': secrets.apiKeyEncrypted,
@@ -478,9 +515,15 @@ export const createConnectionService = ({
         },
         { returnDocument: 'after' },
       );
-      // Nothing matched: the bot was deleted while the exchange was being asked. (Its uid never
-      // changes, so nothing else can make the filter miss.)
-      if (connection === null) throw new NotFoundError(NOT_FOUND_MESSAGE);
+      // Nothing matched: the bot was deleted while the exchange was being asked, or it was moved to
+      // another account. Say which.
+      if (connection === null) {
+        if ((await ConnectionModel.exists({ _id: current._id, userId })) !== null) {
+          failure('account_changed_concurrently');
+          throw accountChanged();
+        }
+        throw new NotFoundError(NOT_FOUND_MESSAGE);
+      }
 
       audit.record({
         action: 'connection.key_replace',
@@ -503,6 +546,27 @@ export const createConnectionService = ({
 
     async switchAccount(id, input, userId, meta) {
       const current = await findOneOrThrow(ConnectionModel, id, { userId }, NOT_FOUND_MESSAGE);
+      const failure = accountFailure(
+        'connection.account_switch',
+        current,
+        userId,
+        meta,
+        input.exchange,
+      );
+
+      // Two refusals that need nothing from the exchange, so the key goes nowhere for them. The
+      // user confirmed a screen that named an account: if the bot is on another one by now (moved
+      // from another tab, or by an earlier request whose answer got lost), moving it again would
+      // leave whatever is on that account behind without the user ever having seen it. And a
+      // signal in flight goes first. The write's filter decides both again, atomically.
+      if (input.expectedAccount !== accountTokenOf(current)) {
+        failure('account_changed_concurrently');
+        throw accountChanged();
+      }
+      if (isLocked(current.signalLockUntil, new Date())) {
+        failure('signal_in_progress');
+        throw new SignalInProgressError();
+      }
 
       // Verified again, here: "already checked" from the browser is never taken on trust.
       const exchangeUid = await verifyNewAccount(
@@ -511,14 +575,6 @@ export const createConnectionService = ({
         userId,
         'connection.account_switch',
         meta,
-      );
-
-      const failure = accountFailure(
-        'connection.account_switch',
-        current,
-        userId,
-        meta,
-        input.exchange,
       );
 
       const now = new Date();
@@ -564,7 +620,7 @@ export const createConnectionService = ({
       if (connection === null) {
         // Nothing matched. Say which of the reasons it was, instead of a vague "changed".
         const latest = await ConnectionModel.findOne({ _id: current._id, userId }).select(
-          'signalLockUntil account.exchange account.exchangeUid',
+          'account.exchange account.exchangeUid',
         );
         if (latest === null) throw new NotFoundError(NOT_FOUND_MESSAGE);
         if (
@@ -572,11 +628,10 @@ export const createConnectionService = ({
           latest.account.exchangeUid !== current.account.exchangeUid
         ) {
           failure('account_changed_concurrently');
-          throw new ConflictError(
-            "This bot's account just changed - check it and try again",
-            'ACCOUNT_CHANGED_CONCURRENTLY',
-          );
+          throw accountChanged();
         }
+        // The account is the one the user was shown, so what stood in the way is the lock. (If it
+        // lapsed in the meantime, the advice is the same and now right: press again.)
         failure('signal_in_progress');
         throw new SignalInProgressError();
       }
@@ -588,7 +643,14 @@ export const createConnectionService = ({
         targetId: connection._id.toString(),
         ip: meta.ip,
         userAgent: meta.userAgent,
-        metadata: { fromExchange: current.account.exchange, toExchange: input.exchange },
+        // The exchange's own ids are not secrets and never reach a client; they are what settles
+        // "which sub-account was the bot trading on, and when" if that is ever disputed.
+        metadata: {
+          fromExchange: current.account.exchange,
+          fromExchangeUid: current.account.exchangeUid,
+          toExchange: input.exchange,
+          toExchangeUid: exchangeUid,
+        },
       });
 
       return viewOf(connection);
