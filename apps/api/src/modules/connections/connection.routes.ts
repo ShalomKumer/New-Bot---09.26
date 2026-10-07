@@ -4,13 +4,17 @@ import { requireJsonBody, validateBody } from '../../platform/http/validate.js';
 import { metaOf } from '../auth/request-meta.js';
 import {
   changeConnectionStatusSchema,
+  checkConnectionAccountSchema,
   createConnectionSchema,
   renameConnectionAccountSchema,
   replaceConnectionKeySchema,
+  switchConnectionAccountSchema,
   type ChangeConnectionStatusInput,
+  type CheckConnectionAccountInput,
   type CreateConnectionInput,
   type RenameConnectionAccountInput,
   type ReplaceConnectionKeyInput,
+  type SwitchConnectionAccountInput,
 } from './connection.schemas.js';
 import type { ConnectionService } from './connection.service.js';
 
@@ -74,6 +78,40 @@ export const createConnectionsRouter = ({
       const connection = await service.replaceKey(
         idParam(req),
         req.body as ReplaceConnectionKeyInput,
+        user.id,
+        metaOf(req),
+      );
+      res.json({ connection });
+    },
+  );
+
+  // Asks the exchange about a key for a new account and saves nothing: the screen before the
+  // user confirms moving the bot. POST, because it makes a signed request to the exchange.
+  router.post(
+    '/:id/account/check',
+    requireJsonBody,
+    validateBody(checkConnectionAccountSchema),
+    async (req, res) => {
+      const user = currentUser(req);
+      await service.checkAccount(
+        idParam(req),
+        req.body as CheckConnectionAccountInput,
+        user.id,
+        metaOf(req),
+      );
+      res.json({ verified: true });
+    },
+  );
+
+  router.put(
+    '/:id/account',
+    requireJsonBody,
+    validateBody(switchConnectionAccountSchema),
+    async (req, res) => {
+      const user = currentUser(req);
+      const connection = await service.switchAccount(
+        idParam(req),
+        req.body as SwitchConnectionAccountInput,
         user.id,
         metaOf(req),
       );

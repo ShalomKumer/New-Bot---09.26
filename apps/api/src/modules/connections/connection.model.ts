@@ -81,6 +81,13 @@ const connectionSchema = new Schema(
     pauseReason: { type: String, enum: connectionPauseReasonSchema.options },
 
     lastTradeAt: { type: Date },
+
+    /**
+     * Held by the signal worker while it executes a signal for this bot, with an expiry so a worker
+     * that dies cannot hold it forever. Nothing writes it yet; moving the bot to another account is
+     * refused while it is in the future, so an order never lands on an account the user just left.
+     */
+    signalLockUntil: { type: Date },
   },
   {
     timestamps: true,
@@ -88,6 +95,8 @@ const connectionSchema = new Schema(
       virtuals: true,
       transform: (_doc, ret: Record<string, unknown>) => {
         delete ret['__v'];
+        // The worker's business, not a client's.
+        delete ret['signalLockUntil'];
         const account = ret['account'];
         if (typeof account === 'object' && account !== null) {
           const fields = account as Record<string, unknown>;
