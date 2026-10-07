@@ -248,12 +248,10 @@ export const createConnectionService = ({
   const encryptionKey = loadEncryptionKey(env.ENCRYPTION_KEY);
   const audit = createAuditService(logger);
 
-  type AccountAction = 'connection.account_check' | 'connection.account_switch';
-
-  /** Records why a move to another account was refused, against the bot it was for. */
-  const accountFailure =
+  /** Records why a request on a bot's account was refused, against the bot it was for. */
+  const failureRecorder =
     (
-      action: AccountAction,
+      action: string,
       current: HydratedDocument<Connection>,
       userId: string,
       meta: RequestMeta,
@@ -280,12 +278,8 @@ export const createConnectionService = ({
   const verifyNewAccount = async (
     current: HydratedDocument<Connection>,
     input: CheckConnectionAccountInput,
-    userId: string,
-    action: AccountAction,
-    meta: RequestMeta,
+    failure: (reason: string) => void,
   ): Promise<string> => {
-    const failure = accountFailure(action, current, userId, meta, input.exchange);
-
     // A strategy that cannot be found cannot say what it supports: closed, like everything here.
     const bot = await BotModel.findById(current.botId).select('supportedExchanges');
     if (bot === null || !bot.supportedExchanges.includes(input.exchange)) {
@@ -462,17 +456,7 @@ export const createConnectionService = ({
       const current = await findOneOrThrow(ConnectionModel, id, { userId }, NOT_FOUND_MESSAGE);
       const exchange = current.account.exchange as ExchangeId;
 
-      const failure = (reason: string) =>
-        audit.record({
-          action: 'connection.key_replace',
-          outcome: 'failure',
-          actorUserId: userId,
-          targetType: 'connection',
-          targetId: current._id.toString(),
-          ip: meta.ip,
-          userAgent: meta.userAgent,
-          metadata: { reason, exchange },
-        });
+      const failure = failureRecorder('connection.key_replace', current, userId, meta, exchange);
 
       // The same check as starting a bot, withdrawal rule included: there is one door for keys.
       let exchangeUid: string;
@@ -544,12 +528,16 @@ export const createConnectionService = ({
     async checkAccount(id, input, userId, meta) {
       // The owner check comes first: someone else's bot is a 404 before the key goes anywhere.
       const current = await findOneOrThrow(ConnectionModel, id, { userId }, NOT_FOUND_MESSAGE);
-      await verifyNewAccount(current, input, userId, 'connection.account_check', meta);
+      await verifyNewAccount(
+        current,
+        input,
+        failureRecorder('connection.account_check', current, userId, meta, input.exchange),
+      );
     },
 
     async switchAccount(id, input, userId, meta) {
       const current = await findOneOrThrow(ConnectionModel, id, { userId }, NOT_FOUND_MESSAGE);
-      const failure = accountFailure(
+      const failure = failureRecorder(
         'connection.account_switch',
         current,
         userId,
@@ -572,13 +560,7 @@ export const createConnectionService = ({
       }
 
       // Verified again, here: "already checked" from the browser is never taken on trust.
-      const exchangeUid = await verifyNewAccount(
-        current,
-        input,
-        userId,
-        'connection.account_switch',
-        meta,
-      );
+      const exchangeUid = await verifyNewAccount(current, input, failure);
 
       const now = new Date();
       // The whole account, written as one value: nothing of the old one - key, secret, uid, a

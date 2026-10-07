@@ -66,8 +66,9 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
   - **The lock.** The move already refuses while `Connection.signalLockUntil` is in the future
     (`SIGNAL_IN_PROGRESS`, shown to the user as a calm "the bot is in the middle of an action, press
     again" notice). Nothing writes it yet: the worker must set it, with a short expiry, while it
-    executes a signal, and must refuse to place an order if the bot's account changed since it read
-    it. Without both, the old account could still receive an order after the user confirmed.
+    executes a signal (written with the database's own clock or a safety margin: the move compares
+    it with the API server's), and must refuse to place an order if the bot's account changed since it
+    read it. Without both, the old account could still receive an order after the user confirmed.
   - **What ran in the old account.** The user's wish was to be told what the signal in flight did, so
     they know whether to move a coin or dollars. Today the notice is generic (the worker does not
     exist); the detail comes with it.
