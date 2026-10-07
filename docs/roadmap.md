@@ -5,16 +5,13 @@ starting a new branch and asks first if the branch name skips it.
 
 ## Committed next
 
-`feature/replace-exchange-key` - a new key for a bot's sub-account (below, "Replacing an exchange
-key"). Chosen with the user's blessing ("סומך עליך", 2026-10-06), because a bot shown as "אין קישוריות"
-has no action yet. The branch already exists, empty, cut from `dev` before `feature/bot-owns-account`,
-and `/new-feature`'s `git checkout -b` refuses an existing branch - so, once `feature/bot-owns-account`
-is merged, do its steps by hand: `git checkout feature/replace-exchange-key`, then
-`git merge --ff-only dev` (it has no commits of its own), and go on to the plan.
+`feature/switch-trading-account` - move a bot to another sub-account or exchange (below,
+"Switching a bot's trading account"). Agreed with the user 2026-10-06 ("סומך עליך" on the order).
 
-After it, in this order: `feature/switch-trading-account` (below), then the signal worker and the
-connectivity monitor. Shipped most recently: `feature/bot-owns-account` - the sub-account lives
-inside the bot, there is no accounts page (`docs/bots-connections.md`, "Decision") - and before it
+After it, in this order: the signal worker and the connectivity monitor, then the bot's own numbers.
+Shipped most recently: `feature/replace-exchange-key` - a new key for the same sub-account, from the
+bot's card (`docs/bots-connections.md`) - and before it `feature/bot-owns-account` - the sub-account
+lives inside the bot, there is no accounts page (`docs/bots-connections.md`, "Decision") -,
 `feature/binance-adapter` (`docs/binance-adapter.md`) and `feature/subaccount-connection-flow`
 (`docs/connection-guide.md`). Binance is the first exchange; the user's direction is that more
 exchanges follow one by one, so nothing in the flow may assume a single exchange.
@@ -28,7 +25,8 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
   to a network, which is fine only while the two never share a database). See
   `docs/binance-adapter.md`.
 
-- **Rate limit on starting a bot (QA, 2026-10-06):** `POST /api/connections` makes one signed
+- **Rate limit on starting a bot (QA, 2026-10-06):** `POST /api/connections` - and, since
+  `feature/replace-exchange-key`, `PUT /api/connections/:id/account/key` - makes one signed
   request to the exchange per call, and the only limit is the global per-IP one. Add a per-user
   limit before mainnet, so a verified account cannot burn the server's exchange request weight (a
   Binance 418/429 is treated as "unreachable", which would also hit order placement).
@@ -40,19 +38,16 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
 
 ## After that
 
-- **Replacing an exchange key (next - `feature/replace-exchange-key`)** - a sub-account is unique
-  by the exchange's uid, so a user whose key leaked or expired cannot just add the new key as a second
-  bot (409). Needs a "replace key" action on a bot (in "בוטים", for every bot, not only one marked
-  "אין קישוריות": a leaked key does not make the account look broken). Verify the new key through the
-  same `verifyExchangeKey` as starting a bot, require the **same uid** (a different sub-account is a
-  different feature, below, and its error must not say whether that account is taken by someone
-  else), then swap **both** encrypted values in one update so a reader never sees a key from one pair
-  and a secret from the other. The bot's own status is untouched (a paused bot stays paused; only the
-  owner turns it on); `isUsable` comes back only because the verification just succeeded. The old key
-  stays valid at the exchange until the user deletes it there - say so after success. Worth one QA
-  agent run: money, auth, exchange.
-- **Switching a bot's trading account (`feature/switch-trading-account`, after the above)** - decided
-  with the user 2026-10-06. A user who bought a strategy for a period, and ran it on Binance, can move
+- **Replacing an exchange key - BUILT in `feature/replace-exchange-key`** (rules in
+  `docs/bots-connections.md`). One thing it deliberately leaves to the worker (the user agreed to
+  defer it, 2026-10-07): nothing sets a bot to `disabled` yet, so replacing a key on one is allowed
+  but does not bring it back. When the worker starts disabling bots for a bad key, decide how a
+  disabled bot returns after a verified replacement. Recommended: back to `paused`, never straight
+  to `active` - the same rule as a strategy that comes back - with the owner turning it on.
+- **Switching a bot's trading account (next - `feature/switch-trading-account`)** - decided
+  with the user 2026-10-06. It reuses `verifyExchangeKey`; unlike a replaced key, the account's uid
+  changes, so the unique index on `{ account.exchange, account.exchangeUid }` is what protects the
+  new account, and the old one is gone in the same update. A user who bought a strategy for a period, and ran it on Binance, can move
   the **same bot** to another sub-account, or another exchange, without losing the strategy or its
   history (orders point at the bot, `connectionId`). The flow: a button on the bot ("החלפת חשבון
   מסחר"), then the same step-by-step guide and key form as starting a bot. **Nothing is saved until
