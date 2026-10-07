@@ -114,6 +114,22 @@ export interface ReplaceConnectionKeyInput {
   readonly apiSecret: string;
 }
 
+/**
+ * Asking whether a key could become a bot's new account. The exchange it is for travels with it
+ * (it may be another exchange than the bot's own); nothing is saved by asking.
+ */
+export interface CheckConnectionAccountInput {
+  readonly exchange: ExchangeId;
+  readonly apiKey: string;
+  readonly apiSecret: string;
+}
+
+/** Moving a bot to another sub-account, on this exchange or another: the whole new account, key included. */
+export interface SwitchConnectionAccountInput extends CheckConnectionAccountInput {
+  readonly label: string;
+  readonly subAccountRef: string;
+}
+
 /** The connection guide of one exchange. `version` 0 means nobody has written it yet. */
 export interface Guide {
   readonly exchange: ExchangeId;
@@ -160,6 +176,10 @@ export interface BotsClient {
   createConnection(input: CreateConnectionInput): Promise<Connection>;
   renameConnectionAccount(id: string, label: string): Promise<Connection>;
   replaceConnectionKey(id: string, input: ReplaceConnectionKeyInput): Promise<Connection>;
+  /** Asks the exchange about a key for a new account. Saves nothing; rejects if it cannot be used. */
+  checkConnectionAccount(id: string, input: CheckConnectionAccountInput): Promise<void>;
+  /** Moves the bot to the new account in one request, the old account's keys gone with it. */
+  switchConnectionAccount(id: string, input: SwitchConnectionAccountInput): Promise<Connection>;
   changeConnectionStatus(id: string, status: 'active' | 'paused'): Promise<Connection>;
   deleteConnection(id: string): Promise<void>;
 }
@@ -240,6 +260,16 @@ export const createBotsClient = ({ http }: BotsClientOptions): BotsClient => {
       }).then((p) => p.connection),
     replaceConnectionKey: (id, input) =>
       request<{ connection: Connection }>(`/api/connections/${id}/account/key`, {
+        method: 'PUT',
+        body: input,
+      }).then((p) => p.connection),
+    checkConnectionAccount: (id, input) =>
+      request<{ verified: boolean }>(`/api/connections/${id}/account/check`, {
+        method: 'POST',
+        body: input,
+      }).then(() => undefined),
+    switchConnectionAccount: (id, input) =>
+      request<{ connection: Connection }>(`/api/connections/${id}/account`, {
         method: 'PUT',
         body: input,
       }).then((p) => p.connection),

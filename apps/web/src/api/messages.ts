@@ -30,6 +30,12 @@ const byCode: Readonly<Record<string, string>> = {
   EXCHANGE_ACCOUNT_MISMATCH:
     'המפתח הזה שייך לתת-חשבון אחר. יש להזין מפתח של אותו תת-חשבון שהבוט פועל עליו',
   EXCHANGE_NOT_SUPPORTED_BY_BOT: 'הבורסה הזו אינה נתמכת על ידי האסטרטגיה',
+  SAME_EXCHANGE_ACCOUNT:
+    'המפתח הזה שייך לתת-החשבון שהבוט כבר פועל עליו. כדי להחליף רק את המפתח, השתמשו ב"החלפת מפתח" בכרטיס הבוט',
+  SIGNAL_IN_PROGRESS:
+    'הבוט מבצע כרגע פעולה לפי אות מהאסטרטגיה, ולכן ההחלפה עוד לא בוצעה. המתינו רגע ולחצו שוב',
+  ACCOUNT_CHANGED_CONCURRENTLY:
+    'חשבון המסחר של הבוט השתנה בינתיים. חזרו לרשימת הבוטים ובדקו מה מחובר עכשיו',
   ALREADY_CONNECTED_TO_BOT: 'כבר יש לכם בוט על האסטרטגיה הזו',
 
   // connection guide

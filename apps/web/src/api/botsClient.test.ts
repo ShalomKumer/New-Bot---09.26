@@ -213,6 +213,50 @@ describe('createBotsClient - connections', () => {
     expect(JSON.parse(String(init.body))).toEqual({ apiKey: 'new-key', apiSecret: 'new-secret' });
   });
 
+  it('asks whether a key could be a bot’s new account, with a POST that carries only the key and the exchange', async () => {
+    const { client, fetchImpl } = setup(json(200, { verified: true }));
+
+    await expect(
+      client.checkConnectionAccount('conn-1', {
+        exchange: 'binance',
+        apiKey: 'new-key',
+        apiSecret: 'new-secret',
+      }),
+    ).resolves.toBeUndefined();
+
+    expect(callOf(fetchImpl, 0)).toEqual({
+      url: 'https://api.test/api/connections/conn-1/account/check',
+      method: 'POST',
+    });
+    const init = fetchImpl.mock.calls[0]?.[1] as RequestInit;
+    expect(JSON.parse(String(init.body))).toEqual({
+      exchange: 'binance',
+      apiKey: 'new-key',
+      apiSecret: 'new-secret',
+    });
+  });
+
+  it('moves a bot to a new account with a PUT, and returns the bot as it is now', async () => {
+    const connection = { id: 'conn-1', account: { label: 'New' } };
+    const { client, fetchImpl } = setup(json(200, { connection }));
+    const input = {
+      exchange: 'binance',
+      label: 'New',
+      subAccountRef: 'new-sub',
+      apiKey: 'new-key',
+      apiSecret: 'new-secret',
+    } as const;
+
+    await expect(client.switchConnectionAccount('conn-1', input)).resolves.toEqual(connection);
+
+    expect(callOf(fetchImpl, 0)).toEqual({
+      url: 'https://api.test/api/connections/conn-1/account',
+      method: 'PUT',
+    });
+    const init = fetchImpl.mock.calls[0]?.[1] as RequestInit;
+    expect(JSON.parse(String(init.body))).toEqual(input);
+  });
+
   it('reads and saves the connection guide, and uploads a screenshot as a raw image', async () => {
     const guide = { exchange: 'binance', steps: [], version: 0, updatedAt: null };
     const saved = { ...guide, version: 1, updatedAt: '2026-01-01T00:00:00.000Z' };

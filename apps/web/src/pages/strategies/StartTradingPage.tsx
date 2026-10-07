@@ -13,6 +13,7 @@ import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNot
 import { NotFoundPage } from '../NotFoundPage.js';
 import { ExchangePicker } from './ExchangePicker.js';
 import { GuideWizard, type WizardStep } from './GuideWizard.js';
+import { StartKeyStep } from './StartKeyStep.js';
 
 type Load =
   | { readonly status: 'loading' }
@@ -117,11 +118,11 @@ export const StartTradingPage = () => {
         ) : (
           <GuideWizard
             key={exchange}
-            bot={bot}
             exchange={exchange}
             step={step ?? 1}
             onStep={(next) => setSearchParams({ exchange, step: String(next) })}
             onLeave={chooseExchange}
+            keyStep={(props) => <StartKeyStep bot={bot} exchange={exchange} {...props} />}
           />
         )}
       </section>

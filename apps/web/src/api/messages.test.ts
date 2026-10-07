@@ -27,6 +27,16 @@ describe('describeError', () => {
     expect(message).not.toMatch(/תפוס|כבר מחובר/);
   });
 
+  it('explains the three ways moving a bot can be refused, in words a user can act on', () => {
+    expect(describeError(new ApiError(422, 'SAME_EXCHANGE_ACCOUNT', 'x'))).toMatch(/החלפת מפתח/);
+    expect(describeError(new ApiError(409, 'SIGNAL_IN_PROGRESS', 'x'))).toMatch(
+      /עוד לא בוצעה.*לחצו שוב/,
+    );
+    expect(describeError(new ApiError(409, 'ACCOUNT_CHANGED_CONCURRENTLY', 'x'))).toMatch(
+      /השתנה בינתיים/,
+    );
+  });
+
   it('explains the guide errors an admin can hit', () => {
     expect(describeError(new ApiError(409, 'GUIDE_VERSION_CONFLICT', 'x'))).toMatch(/מישהו אחר/);
     expect(describeError(new ApiError(415, 'UNSUPPORTED_IMAGE_TYPE', 'x'))).toMatch(/PNG, JPEG/);
