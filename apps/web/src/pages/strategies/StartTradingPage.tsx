@@ -12,7 +12,9 @@ import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
 import { NotFoundPage } from '../NotFoundPage.js';
 import { ExchangePicker } from './ExchangePicker.js';
-import { GuideWizard, type WizardStep } from './GuideWizard.js';
+import { GuideWizard } from './GuideWizard.js';
+import { StartKeyStep } from './StartKeyStep.js';
+import { parseWizardStep } from './wizardStep.js';
 
 type Load =
   | { readonly status: 'loading' }
@@ -84,7 +86,7 @@ export const StartTradingPage = () => {
     bot.supportedExchanges.includes(requested.data)
       ? requested.data
       : null;
-  const step = parseStep(searchParams.get('step'));
+  const step = parseWizardStep(searchParams.get('step'));
 
   const pickExchange = (id: ExchangeId) => setSearchParams({ exchange: id });
   const chooseExchange = () => setSearchParams({});
@@ -113,25 +115,18 @@ export const StartTradingPage = () => {
             </Link>
           </Alert>
         ) : exchange === null ? (
-          <ExchangePicker bot={bot} onPick={pickExchange} />
+          <ExchangePicker supportedExchanges={bot.supportedExchanges} onPick={pickExchange} />
         ) : (
           <GuideWizard
             key={exchange}
-            bot={bot}
             exchange={exchange}
             step={step ?? 1}
             onStep={(next) => setSearchParams({ exchange, step: String(next) })}
             onLeave={chooseExchange}
+            keyStep={(props) => <StartKeyStep bot={bot} exchange={exchange} {...props} />}
           />
         )}
       </section>
     </Layout>
   );
-};
-
-/** `?step=3` is a guide screen and `?step=connect` the last one; anything else is no step. */
-const parseStep = (raw: string | null): WizardStep | null => {
-  if (raw === 'connect') return 'connect';
-  if (raw !== null && /^[1-9][0-9]{0,2}$/.test(raw)) return Number(raw);
-  return null;
 };

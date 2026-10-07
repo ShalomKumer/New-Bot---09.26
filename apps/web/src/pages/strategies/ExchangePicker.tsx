@@ -1,18 +1,21 @@
 import { EXCHANGE_NAMES, exchangeIdSchema, isSupportedExchange } from '@app/shared';
 import type { ExchangeId } from '@app/shared';
-import type { CatalogBot } from '../../api/botsClient.js';
 import { useFocusOnMount } from '../../hooks/useFocusOnMount.js';
 
 export interface ExchangePickerProps {
-  readonly bot: CatalogBot;
+  /** The exchanges the strategy runs on: the caller knows them, from the catalog or from the bot. */
+  readonly supportedExchanges: readonly ExchangeId[];
   readonly onPick: (exchange: ExchangeId) => void;
 }
 
 type Availability = 'available' | 'soon' | 'not-for-strategy';
 
-const availabilityOf = (id: ExchangeId, bot: CatalogBot): Availability => {
+const availabilityOf = (
+  id: ExchangeId,
+  supportedExchanges: readonly ExchangeId[],
+): Availability => {
   if (!isSupportedExchange(id)) return 'soon';
-  return bot.supportedExchanges.includes(id) ? 'available' : 'not-for-strategy';
+  return supportedExchanges.includes(id) ? 'available' : 'not-for-strategy';
 };
 
 const NOTES: Readonly<Record<Exclude<Availability, 'available'>, string>> = {
@@ -25,7 +28,7 @@ const NOTES: Readonly<Record<Exclude<Availability, 'available'>, string>> = {
  * listed, so what is coming is visible, but only one that is both connected to the site and
  * supported by this strategy can be picked.
  */
-export const ExchangePicker = ({ bot, onPick }: ExchangePickerProps) => {
+export const ExchangePicker = ({ supportedExchanges, onPick }: ExchangePickerProps) => {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
 
   return (
@@ -41,7 +44,7 @@ export const ExchangePicker = ({ bot, onPick }: ExchangePickerProps) => {
 
       <ul className="flex flex-col gap-3">
         {exchangeIdSchema.options.map((id) => {
-          const availability = availabilityOf(id, bot);
+          const availability = availabilityOf(id, supportedExchanges);
           return (
             <li key={id}>
               <button

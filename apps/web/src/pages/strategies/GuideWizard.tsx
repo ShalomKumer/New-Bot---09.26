@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { EXCHANGE_NAMES } from '@app/shared';
+import type { ReactNode } from 'react';
 import type { ExchangeId } from '@app/shared';
-import type { CatalogBot, Guide } from '../../api/botsClient.js';
+import type { Guide } from '../../api/botsClient.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/Alert.js';
 import { Button } from '../../components/Button.js';
@@ -12,19 +12,29 @@ import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
 import { GuideBlocks } from '../guides/GuideBlocks.js';
 import { GuideEditor } from '../guides/GuideEditor.js';
-import { StartBotForm } from './StartBotForm.js';
-import { StartNotice } from './StartNotice.js';
 
 /** A guide step by its 1-based number, or the last screen: entering the key. */
 export type WizardStep = number | 'connect';
 
+/** What the last screen is told by the guide it sits at the end of. */
+export interface KeyStepProps {
+  /** Nobody has written the guide for this exchange yet. */
+  readonly guideIsEmpty: boolean;
+  /** Back to the last guide screen, or out of the flow when there is none. */
+  readonly onBack: () => void;
+}
+
 export interface GuideWizardProps {
-  readonly bot: CatalogBot;
   readonly exchange: ExchangeId;
   readonly step: WizardStep;
   readonly onStep: (step: WizardStep) => void;
   /** Back out of the first screen, to wherever the user came from. */
   readonly onLeave: () => void;
+  /**
+   * The last screen, where the key goes in. The guide is the same whatever the key is for -
+   * starting a bot, or moving one to another account - so the caller says what happens to it.
+   */
+  readonly keyStep: (props: KeyStepProps) => ReactNode;
 }
 
 type Load =
@@ -32,39 +42,11 @@ type Load =
   | { readonly status: 'error'; readonly message: string }
   | { readonly status: 'ready'; readonly guide: Guide };
 
-interface KeyStepProps {
-  readonly bot: CatalogBot;
-  readonly exchange: ExchangeId;
-  readonly guideIsEmpty: boolean;
-  readonly onBack: () => void;
-}
-
-/**
- * The last screen: the sub-account and its key go in, and the bot is started on it - one request,
- * so it either starts or nothing is saved. A failure leaves the form as it was, ready for another try.
- */
-const KeyStep = ({ bot, exchange, guideIsEmpty, onBack }: KeyStepProps) => (
-  <div className="flex max-w-md flex-col gap-5">
-    {guideIsEmpty && <Alert tone="info">המדריך לבורסה הזו עדיין לא נכתב.</Alert>}
-    <p className="text-ink-muted">
-      הזינו את פרטי תת-החשבון ב-{EXCHANGE_NAMES[exchange]} ואת המפתח שיצרתם. המפתח חייב להיות עם
-      הרשאת מסחר בלבד. מפתח שמאפשר משיכת כספים יידחה.
-    </p>
-    <StartNotice />
-    <StartBotForm botId={bot.id} exchange={exchange} />
-    <div>
-      <Button variant="secondary" onClick={onBack}>
-        הקודם
-      </Button>
-    </div>
-  </div>
-);
-
 /**
  * The step-by-step path to a connected sub-account: the exchange's guide, one step per screen,
  * then the key. Each screen is a place in the URL, so back and refresh land where the user was.
  */
-export const GuideWizard = ({ bot, exchange, step, onStep, onLeave }: GuideWizardProps) => {
+export const GuideWizard = ({ exchange, step, onStep, onLeave, keyStep }: GuideWizardProps) => {
   const client = useBotsClient();
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
   const { user } = useAuth();
@@ -108,7 +90,7 @@ export const GuideWizard = ({ bot, exchange, step, onStep, onLeave }: GuideWizar
       <div className="flex flex-col gap-6">
         <Alert tone="error">{load.message}</Alert>
         <p className="text-ink-muted">אם המפתח כבר מוכן, אפשר להמשיך גם בלי המדריך.</p>
-        <KeyStep bot={bot} exchange={exchange} guideIsEmpty={false} onBack={onLeave} />
+        {keyStep({ guideIsEmpty: false, onBack: onLeave })}
       </div>
     );
   }
@@ -179,7 +161,7 @@ export const GuideWizard = ({ bot, exchange, step, onStep, onLeave }: GuideWizar
       {current !== undefined ? (
         <GuideBlocks blocks={current.blocks} imageUrl={client.guideImageUrl} />
       ) : (
-        <KeyStep bot={bot} exchange={exchange} guideIsEmpty={steps.length === 0} onBack={goBack} />
+        keyStep({ guideIsEmpty: steps.length === 0, onBack: goBack })
       )}
 
       {!onKeyScreen && (

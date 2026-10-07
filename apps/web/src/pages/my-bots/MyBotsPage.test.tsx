@@ -1,6 +1,6 @@
 import { screen, waitFor, waitForElementToBeRemoved, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes } from 'react-router';
+import { Route, Routes, useParams } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import type { Connection, ConnectionBot } from '../../api/botsClient.js';
 import { ApiError } from '../../api/http.js';
@@ -12,10 +12,13 @@ import {
 import { renderApp } from '../../test/render.js';
 import { MyBotsPage } from './MyBotsPage.js';
 
+const SwitchPageStandIn = () => <p>switch page {useParams().id}</p>;
+
 const renderPage = (botsClient = createFakeBotsClient()) => {
   renderApp(
     <Routes>
       <Route path="/bots" element={<MyBotsPage />} />
+      <Route path="/bots/:id/switch-account" element={<SwitchPageStandIn />} />
       <Route path="/verify-email" element={<p>verify page</p>} />
     </Routes>,
     { route: '/bots', botsClient },
@@ -32,6 +35,7 @@ const strategy = (overrides: Partial<ConnectionBot> = {}): ConnectionBot => ({
   symbol: 'BTCUSDT',
   timeframe: '1D',
   status: 'active',
+  supportedExchanges: ['binance'],
   ...overrides,
 });
 
@@ -752,6 +756,28 @@ describe('MyBotsPage', () => {
       expect(screen.getAllByRole('button', { name: 'החלפת מפתח' })).toHaveLength(2);
     });
 
+    it('shows the account that is connected now when the bot was moved while the key was being checked', async () => {
+      const client = oneBot();
+      client.replaceConnectionKey.mockRejectedValue(
+        new ApiError(409, 'ACCOUNT_CHANGED_CONCURRENTLY', 'x'),
+      );
+      client.getConnection.mockResolvedValue(
+        withStrategy(strategy(), {
+          account: sampleConnectionAccount({ label: 'חשבון מלשונית אחרת' }),
+        }),
+      );
+      renderPage(client);
+      await waitForLoaded();
+
+      await openForm();
+      await fillAndSend();
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('השתנה בינתיים');
+      // The refusal says to look at what is connected: the card does.
+      expect(await screen.findByText('Binance · חשבון מלשונית אחרת')).toBeInTheDocument();
+      expect(client.getConnection).toHaveBeenCalledWith('conn-1');
+    });
+
     it('keeps the form open, with the reason and what was typed, when the key is refused', async () => {
       const client = oneBot();
       client.replaceConnectionKey.mockRejectedValue(
@@ -851,7 +877,7 @@ describe('MyBotsPage', () => {
     });
   });
 
-  it('says which bot each rename, replace-key and delete button belongs to, as every card has the same three', async () => {
+  it('says which bot each rename, replace-key, switch-account and delete button belongs to, as every card has the same four', async () => {
     const client = createFakeBotsClient();
     client.listConnections.mockResolvedValue([
       withStrategy(strategy({ id: 'bot-1', name: 'BTC 1D' }), { id: 'conn-1', botId: 'bot-1' }),
@@ -863,13 +889,60 @@ describe('MyBotsPage', () => {
     const renames = screen.getAllByRole('button', { name: 'שינוי שם התת-חשבון' });
     const deletes = screen.getAllByRole('button', { name: 'מחיקה' });
     const replaces = screen.getAllByRole('button', { name: 'החלפת מפתח' });
+    const switches = screen.getAllByRole('button', { name: 'החלפת חשבון מסחר' });
     expect(renames.map((b) => b.getAttribute('aria-describedby'))).toHaveLength(2);
     expect(replaces[0]).toHaveAccessibleDescription('BTC 1D');
     expect(replaces[1]).toHaveAccessibleDescription('ETH 4H');
+    expect(switches[0]).toHaveAccessibleDescription('BTC 1D');
+    expect(switches[1]).toHaveAccessibleDescription('ETH 4H');
     expect(renames[0]).toHaveAccessibleDescription('BTC 1D');
     expect(renames[1]).toHaveAccessibleDescription('ETH 4H');
     expect(deletes[0]).toHaveAccessibleDescription('BTC 1D');
     expect(deletes[1]).toHaveAccessibleDescription('ETH 4H');
+  });
+
+  describe('moving a bot to another account', () => {
+    it('opens the switch page of that bot, and nothing is sent until the user confirms there', async () => {
+      const client = createFakeBotsClient();
+      client.listConnections.mockResolvedValue([
+        withStrategy(strategy({ id: 'bot-1', name: 'BTC 1D' }), { id: 'conn-1', botId: 'bot-1' }),
+        withStrategy(strategy({ id: 'bot-2', name: 'ETH 4H' }), { id: 'conn-2', botId: 'bot-2' }),
+      ]);
+      renderPage(client);
+      await waitForLoaded();
+
+      await userEvent.click(screen.getAllByRole('button', { name: 'החלפת חשבון מסחר' })[1]!);
+
+      expect(await screen.findByText('switch page conn-2')).toBeInTheDocument();
+      expect(client.checkConnectionAccount).not.toHaveBeenCalled();
+      expect(client.switchConnectionAccount).not.toHaveBeenCalled();
+    });
+
+    it('is offered for a bot the system disabled, and for one whose strategy was switched off', async () => {
+      const client = createFakeBotsClient();
+      client.listConnections.mockResolvedValue([
+        withStrategy(strategy(), { id: 'conn-1', status: 'disabled' }),
+        withStrategy(strategy({ id: 'bot-2', name: 'ETH 4H', status: 'paused' }), {
+          id: 'conn-2',
+          botId: 'bot-2',
+        }),
+      ]);
+      renderPage(client);
+      await waitForLoaded();
+
+      expect(screen.getAllByRole('button', { name: 'החלפת חשבון מסחר' })).toHaveLength(2);
+    });
+
+    it('is put away, with the other actions, while a form is open in the card', async () => {
+      const client = createFakeBotsClient();
+      client.listConnections.mockResolvedValue([withStrategy(strategy())]);
+      renderPage(client);
+      await waitForLoaded();
+
+      await userEvent.click(screen.getByRole('button', { name: 'החלפת מפתח' }));
+
+      expect(screen.queryByRole('button', { name: 'החלפת חשבון מסחר' })).not.toBeInTheDocument();
+    });
   });
 
   it('loads the bots in one request: each carries its own sub-account', async () => {

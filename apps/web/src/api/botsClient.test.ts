@@ -45,12 +45,20 @@ const connection: Connection = {
   id: 'conn-1',
   userId: 'user-1',
   botId: 'bot-1',
-  bot: { id: 'bot-1', name: 'BTC 1D', symbol: 'BTCUSDT', timeframe: '1D', status: 'active' },
+  bot: {
+    id: 'bot-1',
+    name: 'BTC 1D',
+    symbol: 'BTCUSDT',
+    timeframe: '1D',
+    status: 'active',
+    supportedExchanges: ['binance'],
+  },
   account: {
     exchange: 'binance',
     label: 'BTC sub-account',
     subAccountRef: 'sub-1',
     isUsable: true,
+    token: '0123456789abcdef0123456789abcdef',
   },
   status: 'active',
   createdAt: '2026-01-01T00:00:00.000Z',
@@ -211,6 +219,51 @@ describe('createBotsClient - connections', () => {
     });
     const init = fetchImpl.mock.calls[0]?.[1] as RequestInit;
     expect(JSON.parse(String(init.body))).toEqual({ apiKey: 'new-key', apiSecret: 'new-secret' });
+  });
+
+  it('asks whether a key could be a bot’s new account, with a POST that carries only the key and the exchange', async () => {
+    const { client, fetchImpl } = setup(json(200, { verified: true }));
+
+    await expect(
+      client.checkConnectionAccount('conn-1', {
+        exchange: 'binance',
+        apiKey: 'new-key',
+        apiSecret: 'new-secret',
+      }),
+    ).resolves.toBeUndefined();
+
+    expect(callOf(fetchImpl, 0)).toEqual({
+      url: 'https://api.test/api/connections/conn-1/account/check',
+      method: 'POST',
+    });
+    const init = fetchImpl.mock.calls[0]?.[1] as RequestInit;
+    expect(JSON.parse(String(init.body))).toEqual({
+      exchange: 'binance',
+      apiKey: 'new-key',
+      apiSecret: 'new-secret',
+    });
+  });
+
+  it('moves a bot to a new account with a PUT, and returns the bot as it is now', async () => {
+    const connection = { id: 'conn-1', account: { label: 'New' } };
+    const { client, fetchImpl } = setup(json(200, { connection }));
+    const input = {
+      exchange: 'binance',
+      label: 'New',
+      subAccountRef: 'new-sub',
+      apiKey: 'new-key',
+      apiSecret: 'new-secret',
+      expectedAccount: '0123456789abcdef0123456789abcdef',
+    } as const;
+
+    await expect(client.switchConnectionAccount('conn-1', input)).resolves.toEqual(connection);
+
+    expect(callOf(fetchImpl, 0)).toEqual({
+      url: 'https://api.test/api/connections/conn-1/account',
+      method: 'PUT',
+    });
+    const init = fetchImpl.mock.calls[0]?.[1] as RequestInit;
+    expect(JSON.parse(String(init.body))).toEqual(input);
   });
 
   it('reads and saves the connection guide, and uploads a screenshot as a raw image', async () => {

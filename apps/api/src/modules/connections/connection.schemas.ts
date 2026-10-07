@@ -9,21 +9,50 @@ const labelSchema = z.string().trim().min(1).max(80);
 // key, and the value that is verified with the exchange is the value that is stored.
 const apiCredentialSchema = z.string().trim().min(10).max(256);
 
+/** The sub-account a bot runs on, key included: what starting a bot and moving it both take. */
+const accountFields = {
+  exchange: exchangeIdSchema,
+  label: labelSchema,
+  subAccountRef: z.string().trim().min(1).max(200),
+  apiKey: apiCredentialSchema,
+  apiSecret: apiCredentialSchema,
+};
+
 /**
  * Starting a bot: the strategy and the sub-account it runs on, key included. There is no account
  * without a bot, so the two are created together or not at all.
  */
 export const createConnectionSchema = z
-  .object({
-    botId: objectIdSchema,
-    exchange: exchangeIdSchema,
-    label: labelSchema,
-    subAccountRef: z.string().trim().min(1).max(200),
-    apiKey: apiCredentialSchema,
-    apiSecret: apiCredentialSchema,
-  })
+  .object({ botId: objectIdSchema, ...accountFields })
   .strict();
 export type CreateConnectionInput = z.infer<typeof createConnectionSchema>;
+
+/**
+ * Moving a bot to another sub-account, on this exchange or another: the whole new account, key
+ * included. The bot itself is the one in the URL, and its identity is not up for change.
+ */
+export const switchConnectionAccountSchema = z
+  .object({
+    ...accountFields,
+    // The tag of the account the user was shown (`accountTokenOf`): the move is refused if the bot
+    // is on another one by now.
+    expectedAccount: z.string().regex(/^[0-9a-f]{32}$/, 'must be an account tag'),
+  })
+  .strict();
+export type SwitchConnectionAccountInput = z.infer<typeof switchConnectionAccountSchema>;
+
+/**
+ * Asking whether a key could become the bot's new account, without saving anything: just the key
+ * and the exchange it is for. The name and reference the user types are not needed to decide.
+ */
+export const checkConnectionAccountSchema = z
+  .object({
+    exchange: accountFields.exchange,
+    apiKey: accountFields.apiKey,
+    apiSecret: accountFields.apiSecret,
+  })
+  .strict();
+export type CheckConnectionAccountInput = z.infer<typeof checkConnectionAccountSchema>;
 
 /** Renaming the sub-account behind a bot. Only the label: nothing else about it can change here. */
 export const renameConnectionAccountSchema = z.object({ label: labelSchema }).strict();

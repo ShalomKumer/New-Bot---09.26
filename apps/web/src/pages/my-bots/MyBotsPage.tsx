@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { EXCHANGE_NAMES } from '@app/shared';
 import type { Connection, ReplaceConnectionKeyInput } from '../../api/botsClient.js';
+import { ApiError } from '../../api/http.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/Alert.js';
 import { Button } from '../../components/Button.js';
@@ -50,6 +51,7 @@ const BotRow = ({
   onDelete,
 }: BotRowProps) => {
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
+  const navigate = useNavigate();
   const nameId = useId();
   const noteId = useId();
   const [confirming, setConfirming] = useState(false);
@@ -318,12 +320,19 @@ const BotRow = ({
             </>
           ) : editing ? null : (
             <>
-              {/* Every card has these three: the strategy's name says which bot they act on. */}
+              {/* Every card has these four: the strategy's name says which bot they act on. */}
               <TextButton ref={renameTrigger} aria-describedby={nameId} onClick={startRename}>
                 שינוי שם התת-חשבון
               </TextButton>
               <TextButton ref={replaceTrigger} aria-describedby={nameId} onClick={startReplaceKey}>
                 החלפת מפתח
+              </TextButton>
+              {/* A page of its own: a different account takes the guide, a key and a confirmation. */}
+              <TextButton
+                aria-describedby={nameId}
+                onClick={() => navigate(`/bots/${connection.id}/switch-account`)}
+              >
+                החלפת חשבון מסחר
               </TextButton>
               <TextButton
                 tone="danger"
@@ -381,7 +390,20 @@ export const MyBotsPage = () => {
   };
 
   const handleReplaceKey = async (id: string, input: ReplaceConnectionKeyInput) => {
-    show(await client.replaceConnectionKey(id, input));
+    try {
+      show(await client.replaceConnectionKey(id, input));
+    } catch (error) {
+      // The bot was moved to another account while the key was being checked (another tab): the
+      // refusal says to look at what is connected, so the card must show it.
+      if (error instanceof ApiError && error.code === 'ACCOUNT_CHANGED_CONCURRENTLY') {
+        try {
+          show(await client.getConnection(id));
+        } catch {
+          // The refusal is what the user needs to see; a card that stays as it was is not worse.
+        }
+      }
+      throw error;
+    }
   };
 
   const handleDelete = async (id: string) => {

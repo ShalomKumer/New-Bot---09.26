@@ -35,6 +35,7 @@ export const sampleConnectionAccount = (
   label: 'חשבון בוט BTC',
   subAccountRef: 'sub-1',
   isUsable: true,
+  token: '0123456789abcdef0123456789abcdef',
   ...overrides,
 });
 
@@ -56,6 +57,7 @@ export const sampleConnection = (overrides: Partial<Connection> = {}): Connectio
     symbol: 'BTCUSDT',
     timeframe: '1D',
     status: 'active',
+    supportedExchanges: ['binance'],
   },
   account: sampleConnectionAccount(),
   status: 'active',
@@ -85,6 +87,8 @@ export interface FakeBotsClient extends BotsClient {
   readonly createConnection: ReturnType<typeof vi.fn<BotsClient['createConnection']>>;
   readonly renameConnectionAccount: ReturnType<typeof vi.fn<BotsClient['renameConnectionAccount']>>;
   readonly replaceConnectionKey: ReturnType<typeof vi.fn<BotsClient['replaceConnectionKey']>>;
+  readonly checkConnectionAccount: ReturnType<typeof vi.fn<BotsClient['checkConnectionAccount']>>;
+  readonly switchConnectionAccount: ReturnType<typeof vi.fn<BotsClient['switchConnectionAccount']>>;
   readonly changeConnectionStatus: ReturnType<typeof vi.fn<BotsClient['changeConnectionStatus']>>;
   readonly deleteConnection: ReturnType<typeof vi.fn<BotsClient['deleteConnection']>>;
 }
@@ -118,6 +122,10 @@ export const createFakeBotsClient = (): FakeBotsClient => ({
   createConnection: vi.fn<BotsClient['createConnection']>(),
   renameConnectionAccount: vi.fn<BotsClient['renameConnectionAccount']>(),
   replaceConnectionKey: vi.fn<BotsClient['replaceConnectionKey']>(),
+  checkConnectionAccount: vi
+    .fn<BotsClient['checkConnectionAccount']>()
+    .mockResolvedValue(undefined),
+  switchConnectionAccount: vi.fn<BotsClient['switchConnectionAccount']>(),
   changeConnectionStatus: vi.fn<BotsClient['changeConnectionStatus']>(),
   deleteConnection: vi.fn<BotsClient['deleteConnection']>().mockResolvedValue(undefined),
 });
