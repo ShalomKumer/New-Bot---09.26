@@ -43,6 +43,8 @@ let exchangeCalls = 0;
  * - "padded-id-key"    -> reports the same account as "shared-key", id padded with spaces
  * - "number-id-key"    -> a broken adapter whose account id is not even a string
  * - "max-id-key"       -> an account id of exactly the longest length allowed (64)
+ * - "<key>-rotated"   -> a second key of the same account as "<key>" (same id) - what a user gets
+ *                        when they create a new key for the sub-account they already connected
  * - anything else      -> a normal trade-only key
  *
  * The account id the "exchange" reports is derived from the key, so two different keys are two
@@ -72,7 +74,7 @@ const fakeBinanceAdapter: ExchangeAdapter = {
     if (apiKey === 'padded-id-key') {
       return { accountId: '  uid-of-shared-key  ', canTrade: true, canWithdraw: false };
     }
-    const accountId = `uid-of-${apiKey}`;
+    const accountId = `uid-of-${/^(.+?)(?:-rotated)+$/.exec(apiKey)?.[1] ?? apiKey}`;
     if (apiKey === 'withdraw-key') return { accountId, canTrade: true, canWithdraw: true };
     if (apiKey === 'no-trade-key') return { accountId, canTrade: false, canWithdraw: false };
     return { accountId, canTrade: true, canWithdraw: false };
@@ -627,6 +629,13 @@ describe('a malformed or foreign id on every owner route', () => {
         request(app).patch(`/api/connections/${id}/status`).send({ status: 'paused' }),
     ],
     ['DELETE', (id: string) => request(app).delete(`/api/connections/${id}`)],
+    [
+      'PUT key',
+      (id: string) =>
+        request(app)
+          .put(`/api/connections/${id}/account/key`)
+          .send({ apiKey: 'a-brand-new-key', apiSecret: 'a-brand-new-secret' }),
+    ],
   ])("%s answers 404, never 403, for an id that is not the caller's", async (_name, call) => {
     const { connection } = await setupRunningBot();
     const { cookie: bob } = await registerUser('bob@example.com', 'Bob');
@@ -841,6 +850,390 @@ describe('PATCH /api/connections/:id/account', () => {
       exchange: 'binance',
       label: 'BTC bot sub-account',
     });
+  });
+});
+
+describe('PUT /api/connections/:id/account/key - replacing the key behind a bot', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const replace = (
+    cookie: string,
+    id: string,
+    body: Record<string, unknown> = {},
+    targetApp: typeof app = app,
+  ) =>
+    request(targetApp)
+      .put(`/api/connections/${id}/account/key`)
+      .set('Cookie', cookie)
+      .send({ apiKey: 'a-valid-looking-key-rotated', apiSecret: 'a-new-looking-secret', ...body });
+
+  /** A running bot whose key is `a-valid-looking-key`, so `<that>-rotated` is its second key. */
+  const setupBotWithKey = async () => {
+    const { cookie: admin } = await registerAdmin();
+    const { cookie: user, userId } = await registerUser('shalom@example.com');
+    const bot = await createActiveBot(admin);
+    const created = await startBot(user, bot.id, { apiKey: 'a-valid-looking-key' });
+    expect(created.status).toBe(201);
+    return { admin, user, userId, bot, connection: created.body.connection };
+  };
+
+  const storedKeys = async (id: string) => {
+    const stored = await ConnectionModel.findById(id).select(
+      '+account.apiKeyEncrypted +account.apiSecretEncrypted',
+    );
+    const encryptionKey = loadEncryptionKey(env.ENCRYPTION_KEY);
+    return {
+      stored: stored!,
+      apiKey: decryptSecret(
+        encryptionKey,
+        stored!.account.apiKeyEncrypted as EncryptedSecret,
+        `connection:${id}:account.apiKeyEncrypted`,
+      ),
+      apiSecret: decryptSecret(
+        encryptionKey,
+        stored!.account.apiSecretEncrypted as EncryptedSecret,
+        `connection:${id}:account.apiSecretEncrypted`,
+      ),
+    };
+  };
+
+  const expectOldKeyKept = async (id: string) => {
+    const { apiKey, apiSecret } = await storedKeys(id);
+    expect(apiKey).toBe('a-valid-looking-key');
+    expect(apiSecret).toBe('a-valid-looking-secret');
+  };
+
+  it('requires a signed-in user', async () => {
+    const { connection } = await setupBotWithKey();
+
+    const res = await request(app)
+      .put(`/api/connections/${connection.id}/account/key`)
+      .send({ apiKey: 'a-valid-looking-key-rotated', apiSecret: 'a-new-looking-secret' });
+
+    expect(res.status).toBe(401);
+    await expectOldKeyKept(connection.id);
+  });
+
+  it('stores the new key and secret - both, encrypted, bound to this bot - and says nothing of them', async () => {
+    const { user, userId, connection } = await setupBotWithKey();
+
+    const res = await replace(user, connection.id);
+
+    expect(res.status).toBe(200);
+    expect(res.body.connection.id).toBe(connection.id);
+    expect(res.body.connection.account).toEqual({
+      exchange: 'binance',
+      label: 'BTC bot sub-account',
+      subAccountRef: connection.account.subAccountRef,
+      isUsable: true,
+    });
+    expect(JSON.stringify(res.body)).not.toMatch(SECRET_LOOKING);
+    expect(JSON.stringify(res.body)).not.toContain('a-valid-looking-key-rotated');
+    expect(JSON.stringify(res.body)).not.toContain('a-new-looking-secret');
+
+    const { stored, apiKey, apiSecret } = await storedKeys(connection.id);
+    expect(apiKey).toBe('a-valid-looking-key-rotated');
+    expect(apiSecret).toBe('a-new-looking-secret');
+    expect(JSON.stringify(stored.account.apiKeyEncrypted)).not.toContain('rotated');
+    expect(stored.account.exchangeUid).toBe('uid-of-a-valid-looking-key');
+    expect(stored.account.permissions).toMatchObject({ canTrade: true, canWithdraw: false });
+    await waitForAuditCount(
+      { action: 'connection.key_replace', actorUserId: userId, targetId: connection.id },
+      1,
+    );
+  });
+
+  it('trims a key pasted with stray whitespace, so what is verified is what is stored', async () => {
+    const { user, connection } = await setupBotWithKey();
+
+    const res = await replace(user, connection.id, {
+      apiKey: '  a-valid-looking-key-rotated\n',
+      apiSecret: ' a-new-looking-secret ',
+    });
+
+    expect(res.status).toBe(200);
+    const { apiKey, apiSecret } = await storedKeys(connection.id);
+    expect(apiKey).toBe('a-valid-looking-key-rotated');
+    expect(apiSecret).toBe('a-new-looking-secret');
+  });
+
+  it.each(['active', 'paused'] as const)(
+    'leaves a %s bot exactly as it was - only its owner turns it on or off',
+    async (status) => {
+      const { user, connection } = await setupBotWithKey();
+      await ConnectionModel.updateOne(
+        { _id: connection.id },
+        {
+          $set: { status, ...(status === 'paused' ? { pauseReason: 'strategy_deactivated' } : {}) },
+        },
+      );
+
+      const res = await replace(user, connection.id);
+
+      expect(res.status).toBe(200);
+      const after = await ConnectionModel.findById(connection.id);
+      expect(after?.status).toBe(status);
+      expect(after?.pauseReason).toBe(status === 'paused' ? 'strategy_deactivated' : undefined);
+    },
+  );
+
+  it('works for a bot whose strategy has since been switched off - the key is the owner’s to keep current', async () => {
+    const { admin, user, bot, connection } = await setupBotWithKey();
+    await request(app)
+      .patch(`/api/admin/bots/${bot.id}/status`)
+      .set('Cookie', admin)
+      .send({ status: 'paused' });
+
+    const res = await replace(user, connection.id);
+
+    expect(res.status).toBe(200);
+    expect((await ConnectionModel.findById(connection.id))?.status).toBe('paused');
+  });
+
+  it('brings an account the exchange stopped accepting back to usable, once the new key is verified', async () => {
+    const { user, connection } = await setupBotWithKey();
+    const marked = new Date('2026-01-01T00:00:00Z');
+    await ConnectionModel.updateOne(
+      { _id: connection.id },
+      { $set: { 'account.isUsable': false, 'account.lastErrorAt': marked } },
+    );
+
+    const res = await replace(user, connection.id);
+
+    expect(res.status).toBe(200);
+    expect(res.body.connection.account.isUsable).toBe(true);
+    const after = await ConnectionModel.findById(connection.id);
+    expect(after?.account.isUsable).toBe(true);
+    expect(after?.account.lastVerifiedAt?.getTime()).toBeGreaterThan(marked.getTime());
+    // The bot's own status is not touched.
+    expect(after?.status).toBe('active');
+  });
+
+  it('does not make a still-failing key look fixed: a refused key leaves an unusable account unusable', async () => {
+    const { user, connection } = await setupBotWithKey();
+    await ConnectionModel.updateOne(
+      { _id: connection.id },
+      { $set: { 'account.isUsable': false } },
+    );
+
+    const res = await replace(user, connection.id, { apiKey: 'throws-key' });
+
+    expect(res.status).toBe(422);
+    expect((await ConnectionModel.findById(connection.id))?.account.isUsable).toBe(false);
+    await expectOldKeyKept(connection.id);
+  });
+
+  describe('a key for another sub-account is refused', () => {
+    it('422s with its own code, and leaves the old key in place', async () => {
+      const { user, userId, connection } = await setupBotWithKey();
+
+      const res = await replace(user, connection.id, { apiKey: 'a-key-of-another-account' });
+
+      expect(res.status).toBe(422);
+      expect(res.body.error.code).toBe('EXCHANGE_ACCOUNT_MISMATCH');
+      await expectOldKeyKept(connection.id);
+      await waitForAuditEntry({
+        action: 'connection.key_replace',
+        outcome: 'failure',
+        actorUserId: userId,
+        'metadata.reason': 'different_sub_account',
+      });
+    });
+
+    it('answers the same whether that other sub-account is free or run by someone else', async () => {
+      const { admin, user, connection } = await setupBotWithKey();
+      const free = await replace(user, connection.id, { apiKey: 'a-key-of-a-free-account' });
+
+      const { cookie: bob } = await registerUser('bob@example.com', 'Bob');
+      const otherBot = await createActiveBot(admin);
+      expect(
+        (await startBot(bob, otherBot.id, { apiKey: 'a-key-of-a-taken-account' })).status,
+      ).toBe(201);
+      const taken = await replace(user, connection.id, { apiKey: 'a-key-of-a-taken-account' });
+
+      expect(free.status).toBe(422);
+      expect(taken.status).toBe(422);
+      expect(taken.body).toEqual(free.body);
+      expect(JSON.stringify(taken.body)).not.toMatch(/taken|already|connected/i);
+      await expectOldKeyKept(connection.id);
+    });
+
+    it('never moves a key onto the sub-account another bot already runs on', async () => {
+      const { admin, user, connection } = await setupBotWithKey();
+      const second = await createActiveBot(admin);
+      const other = await startBot(user, second.id, { apiKey: 'second-account-key' });
+      expect(other.status).toBe(201);
+
+      const res = await replace(user, connection.id, { apiKey: 'second-account-key-rotated' });
+
+      expect(res.status).toBe(422);
+      expect(res.body.error.code).toBe('EXCHANGE_ACCOUNT_MISMATCH');
+      await expectOldKeyKept(connection.id);
+      expect(await ConnectionModel.countDocuments()).toBe(2);
+    });
+  });
+
+  describe('a key the site must not keep', () => {
+    it('refuses a key with withdrawal permission, keeps the old one, and records it', async () => {
+      const { user, userId, connection } = await setupBotWithKey();
+
+      const res = await replace(user, connection.id, { apiKey: 'withdraw-key' });
+
+      expect(res.status).toBe(422);
+      expect(res.body.error.code).toBe('WITHDRAWAL_PERMISSION_DETECTED');
+      await expectOldKeyKept(connection.id);
+      await waitForAuditEntry({
+        action: 'connection.key_replace',
+        outcome: 'failure',
+        actorUserId: userId,
+        'metadata.reason': 'withdrawal_permission',
+      });
+    });
+
+    it.each([
+      ['silent-withdraw-key', 422, 'WITHDRAWAL_PERMISSION_DETECTED'],
+      ['no-trade-key', 422, 'EXCHANGE_KEY_REJECTED'],
+      ['throws-key', 422, 'EXCHANGE_KEY_REJECTED'],
+      ['missing-id-key', 422, 'EXCHANGE_KEY_REJECTED'],
+      ['long-id-key', 422, 'EXCHANGE_KEY_REJECTED'],
+      ['number-id-key', 422, 'EXCHANGE_KEY_REJECTED'],
+      ['unreachable-key', 503, 'SERVICE_UNAVAILABLE'],
+    ])('%s: %i %s, and the old key stays', async (apiKey, status, code) => {
+      const { user, connection } = await setupBotWithKey();
+
+      const res = await replace(user, connection.id, { apiKey });
+
+      expect(res.status).toBe(status);
+      expect(res.body.error.code).toBe(code);
+      expect(JSON.stringify(res.body)).not.toContain('raw internal detail');
+      await expectOldKeyKept(connection.id);
+    });
+
+    it('answers 503 when no adapter is registered for the exchange yet', async () => {
+      const { user, connection } = await setupBotWithKey();
+
+      const res = await replace(user, connection.id, {}, appWithNoAdapters);
+
+      expect(res.status).toBe(503);
+      await expectOldKeyKept(connection.id);
+    });
+  });
+
+  describe('a request that cannot succeed never reaches the exchange', () => {
+    const expectNoExchangeCall = async (send: () => Promise<request.Response>) => {
+      const before = exchangeCalls;
+      const res = await send();
+      expect(exchangeCalls).toBe(before);
+      return res;
+    };
+
+    it("404s for another user's bot, and does not send them the key", async () => {
+      const { connection } = await setupBotWithKey();
+      const { cookie: bob } = await registerUser('bob@example.com', 'Bob');
+
+      const res = await expectNoExchangeCall(() => replace(bob, connection.id));
+
+      expect(res.status).toBe(404);
+      await expectOldKeyKept(connection.id);
+    });
+
+    it.each(['not-an-id', '507f1f77bcf86cd799439011'])('404s for the id %s', async (id) => {
+      const { user } = await setupBotWithKey();
+
+      const res = await expectNoExchangeCall(() => replace(user, id));
+
+      expect(res.status).toBe(404);
+    });
+
+    it.each([
+      ['no key', { apiKey: undefined }],
+      ['no secret', { apiSecret: undefined }],
+      ['a key that is too short', { apiKey: 'short' }],
+      ['a secret that is only blanks', { apiSecret: '            ' }],
+      ['a key that is too long', { apiKey: 'k'.repeat(257) }],
+      ['a key that is not a string', { apiKey: 12345678901 }],
+      ['another exchange', { exchange: 'bybit' }],
+      ['another sub-account id', { exchangeUid: 'uid-of-something-else' }],
+      ['another label', { label: 'Renamed' }],
+      ['a usable flag', { isUsable: true }],
+      ['another bot', { botId: '507f1f77bcf86cd799439011' }],
+      ['permissions', { permissions: { canWithdraw: false } }],
+    ])('400s for %s', async (_name, overrides) => {
+      const { user, connection } = await setupBotWithKey();
+
+      const res = await expectNoExchangeCall(() => replace(user, connection.id, overrides));
+
+      expect(res.status).toBe(400);
+      await expectOldKeyKept(connection.id);
+    });
+
+    it('400s for a body that is not JSON', async () => {
+      const { user, connection } = await setupBotWithKey();
+
+      const res = await expectNoExchangeCall(() =>
+        request(app)
+          .put(`/api/connections/${connection.id}/account/key`)
+          .set('Cookie', user)
+          .set('Content-Type', 'text/plain')
+          .send('apiKey=a-valid-looking-key-rotated'),
+      );
+
+      expect(res.status).toBeGreaterThanOrEqual(400);
+      expect(res.status).toBeLessThan(500);
+      await expectOldKeyKept(connection.id);
+    });
+  });
+
+  it('404s, and stores nothing, when the bot was deleted while the exchange was being asked', async () => {
+    const { user, connection } = await setupBotWithKey();
+    vi.spyOn(fakeBinanceAdapter, 'verifyApiKey').mockImplementationOnce(async () => {
+      await ConnectionModel.deleteOne({ _id: connection.id });
+      return { accountId: 'uid-of-a-valid-looking-key', canTrade: true, canWithdraw: false };
+    });
+
+    const res = await replace(user, connection.id);
+
+    expect(res.status).toBe(404);
+    expect(await ConnectionModel.countDocuments()).toBe(0);
+  });
+
+  it('keeps the old key if the write itself fails', async () => {
+    const { user, connection } = await setupBotWithKey();
+    vi.spyOn(ConnectionModel, 'findOneAndUpdate').mockRejectedValueOnce(new Error('db is down'));
+
+    const res = await replace(user, connection.id);
+
+    expect(res.status).toBe(500);
+    expect(JSON.stringify(res.body)).not.toContain('db is down');
+    await expectOldKeyKept(connection.id);
+  });
+
+  it('can be done again - a second replacement is just another key', async () => {
+    const { user, connection } = await setupBotWithKey();
+
+    expect((await replace(user, connection.id)).status).toBe(200);
+    const again = await replace(user, connection.id, {
+      apiKey: 'a-valid-looking-key-rotated-rotated',
+      apiSecret: 'a-third-looking-secret',
+    });
+
+    expect(again.status).toBe(200);
+    const { apiKey, apiSecret } = await storedKeys(connection.id);
+    expect(apiKey).toBe('a-valid-looking-key-rotated-rotated');
+    expect(apiSecret).toBe('a-third-looking-secret');
+  });
+
+  it('shows the same summary afterwards when the bot is read back', async () => {
+    const { user, connection } = await setupBotWithKey();
+    await replace(user, connection.id);
+
+    const res = await request(app).get(`/api/connections/${connection.id}`).set('Cookie', user);
+
+    expect(res.status).toBe(200);
+    expect(JSON.stringify(res.body)).not.toMatch(SECRET_LOOKING);
+    expect(res.body.connection.account.isUsable).toBe(true);
   });
 });
 

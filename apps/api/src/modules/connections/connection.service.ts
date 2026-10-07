@@ -20,6 +20,7 @@ import type {
   ChangeConnectionStatusInput,
   CreateConnectionInput,
   RenameConnectionAccountInput,
+  ReplaceConnectionKeyInput,
 } from './connection.schemas.js';
 import {
   encryptCredentials,
@@ -44,6 +45,16 @@ export class ExchangeAccountNotUsableError extends AppError {
 export class ExchangeNotSupportedByBotError extends AppError {
   constructor() {
     super('This bot does not support that exchange', 422, 'EXCHANGE_NOT_SUPPORTED_BY_BOT');
+  }
+}
+
+/**
+ * A new key must belong to the sub-account the bot already runs on. Deliberately says nothing
+ * about the account it does belong to - least of all whether another bot runs on it.
+ */
+export class ExchangeAccountMismatchError extends AppError {
+  constructor() {
+    super('This key belongs to a different exchange sub-account', 422, 'EXCHANGE_ACCOUNT_MISMATCH');
   }
 }
 
@@ -128,6 +139,12 @@ export interface ConnectionService {
   renameAccount(
     id: string,
     input: RenameConnectionAccountInput,
+    userId: string,
+    meta: RequestMeta,
+  ): Promise<ConnectionView>;
+  replaceKey(
+    id: string,
+    input: ReplaceConnectionKeyInput,
     userId: string,
     meta: RequestMeta,
   ): Promise<ConnectionView>;
@@ -278,6 +295,84 @@ export const createConnectionService = ({
         targetId: connection._id.toString(),
         ip: meta.ip,
         userAgent: meta.userAgent,
+      });
+
+      return viewOf(connection);
+    },
+
+    async replaceKey(id, input, userId, meta) {
+      // The owner check comes first: a bot that is not the caller's is a 404 before the key goes
+      // anywhere near the exchange.
+      const current = await findOneOrThrow(ConnectionModel, id, { userId }, NOT_FOUND_MESSAGE);
+      const exchange = current.account.exchange as ExchangeId;
+
+      const failure = (reason: string) =>
+        audit.record({
+          action: 'connection.key_replace',
+          outcome: 'failure',
+          actorUserId: userId,
+          targetType: 'connection',
+          targetId: id,
+          ip: meta.ip,
+          userAgent: meta.userAgent,
+          metadata: { reason, exchange },
+        });
+
+      // The same check as starting a bot, withdrawal rule included: there is one door for keys.
+      let exchangeUid: string;
+      try {
+        ({ exchangeUid } = await verifyExchangeKey({
+          adapters,
+          logger,
+          exchange,
+          credentials: { apiKey: input.apiKey, apiSecret: input.apiSecret },
+        }));
+      } catch (error) {
+        if (error instanceof WithdrawalPermissionError) failure('withdrawal_permission');
+        throw error;
+      }
+
+      // A different sub-account is not a new key, it is another feature. Refusing it here also
+      // keeps the one-sub-account-one-bot rule: only the account's own uid ever matches.
+      if (exchangeUid !== current.account.exchangeUid) {
+        failure('different_sub_account');
+        throw new ExchangeAccountMismatchError();
+      }
+
+      const verifiedAt = new Date();
+      const secrets = encryptCredentials(encryptionKey, current._id.toString(), input);
+      // One update for everything: a reader sees the old pair or the new pair, never a key from
+      // one and a secret from the other. The bot's own status is not touched - a paused bot stays
+      // paused, and only its owner turns it on. `isUsable` comes back because the exchange has
+      // just accepted this key. The uid is in the filter so the key can only ever land on the
+      // account it was verified against.
+      const connection = await ConnectionModel.findOneAndUpdate(
+        { _id: id, userId, 'account.exchangeUid': exchangeUid },
+        {
+          $set: {
+            'account.apiKeyEncrypted': secrets.apiKeyEncrypted,
+            'account.apiSecretEncrypted': secrets.apiSecretEncrypted,
+            'account.isUsable': true,
+            'account.permissions.canTrade': true,
+            'account.permissions.canWithdraw': false,
+            'account.permissions.verifiedAt': verifiedAt,
+            'account.lastVerifiedAt': verifiedAt,
+          },
+        },
+        { returnDocument: 'after' },
+      );
+      // Nothing matched: the bot was deleted while the exchange was being asked. (Its uid never
+      // changes, so nothing else can make the filter miss.)
+      if (connection === null) throw new NotFoundError(NOT_FOUND_MESSAGE);
+
+      audit.record({
+        action: 'connection.key_replace',
+        actorUserId: userId,
+        targetType: 'connection',
+        targetId: id,
+        ip: meta.ip,
+        userAgent: meta.userAgent,
+        metadata: { exchange },
       });
 
       return viewOf(connection);
