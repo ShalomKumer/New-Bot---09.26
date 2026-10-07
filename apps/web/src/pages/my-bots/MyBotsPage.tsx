@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { EXCHANGE_NAMES } from '@app/shared';
 import type { Connection, ReplaceConnectionKeyInput } from '../../api/botsClient.js';
 import { describeError } from '../../api/messages.js';
@@ -50,6 +50,7 @@ const BotRow = ({
   onDelete,
 }: BotRowProps) => {
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
+  const navigate = useNavigate();
   const nameId = useId();
   const noteId = useId();
   const [confirming, setConfirming] = useState(false);
@@ -318,12 +319,19 @@ const BotRow = ({
             </>
           ) : editing ? null : (
             <>
-              {/* Every card has these three: the strategy's name says which bot they act on. */}
+              {/* Every card has these four: the strategy's name says which bot they act on. */}
               <TextButton ref={renameTrigger} aria-describedby={nameId} onClick={startRename}>
                 שינוי שם התת-חשבון
               </TextButton>
               <TextButton ref={replaceTrigger} aria-describedby={nameId} onClick={startReplaceKey}>
                 החלפת מפתח
+              </TextButton>
+              {/* A page of its own: a different account takes the guide, a key and a confirmation. */}
+              <TextButton
+                aria-describedby={nameId}
+                onClick={() => navigate(`/bots/${connection.id}/switch-account`)}
+              >
+                החלפת חשבון מסחר
               </TextButton>
               <TextButton
                 tone="danger"

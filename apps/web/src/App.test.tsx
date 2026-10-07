@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { App } from './App.js';
 import { createFakeAuthClient, sampleUser } from './test/fakeAuthClient.js';
-import { createFakeBotsClient, sampleCatalogBot } from './test/fakeBotsClient.js';
+import { createFakeBotsClient, sampleCatalogBot, sampleConnection } from './test/fakeBotsClient.js';
 
 const renderAt = (
   route: string,
@@ -61,13 +61,16 @@ describe('App routing', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'הדף לא נמצא' })).toBeVisible();
   });
 
-  it.each(['/bots', '/strategies', '/strategies/bot-1', '/strategies/bot-1/start'])(
-    'keeps %s behind sign-in and verification',
-    async (path) => {
-      renderAt(path);
-      expect(await screen.findByRole('heading', { level: 1, name: 'התחברות' })).toBeVisible();
-    },
-  );
+  it.each([
+    '/bots',
+    '/bots/conn-1/switch-account',
+    '/strategies',
+    '/strategies/bot-1',
+    '/strategies/bot-1/start',
+  ])('keeps %s behind sign-in and verification', async (path) => {
+    renderAt(path);
+    expect(await screen.findByRole('heading', { level: 1, name: 'התחברות' })).toBeVisible();
+  });
 
   it('serves the bots page ("בוטים") to a verified user', async () => {
     const client = createFakeAuthClient();
@@ -76,6 +79,20 @@ describe('App routing', () => {
     renderAt('/bots', client);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'בוטים' })).toBeVisible();
+  });
+
+  it('serves the page that moves a bot to another account to a verified user', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
+    const botsClient = createFakeBotsClient();
+    botsClient.getConnection.mockResolvedValue(sampleConnection({ id: 'conn-1' }));
+    botsClient.getBot.mockResolvedValue(sampleCatalogBot({ id: 'bot-1' }));
+
+    renderAt('/bots/conn-1/switch-account', client, botsClient);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'החלפת חשבון מסחר' }),
+    ).toBeVisible();
   });
 
   it('serves the strategies catalog and a strategy page to a verified user', async () => {
