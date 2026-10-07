@@ -219,7 +219,11 @@ export const SwitchAccountPage = () => {
     let fresh: Connection;
     try {
       fresh = await client.getConnection(connection.id);
-    } catch {
+    } catch (error) {
+      // Not able to look: if the bot is gone there is nothing left to move, and if the email is
+      // not verified the user is sent to do that; anything else leaves the failure on screen.
+      if (redirectOnUnverified(error)) return;
+      if (error instanceof ApiError && error.status === 404) setLoad({ status: 'not-found' });
       return;
     }
     const isTheMove =

@@ -522,6 +522,32 @@ describe('SwitchAccountPage', () => {
         );
       });
 
+      it('shows "not found" when the bot is gone by the time the page looks again', async () => {
+        const client = setup();
+        client.switchConnectionAccount.mockRejectedValueOnce(
+          new ApiError(409, 'ACCOUNT_CHANGED_CONCURRENTLY', 'x'),
+        );
+        await reachConfirmation(client);
+        client.getConnection.mockRejectedValue(new ApiError(404, 'NOT_FOUND', 'x'));
+
+        await confirm();
+
+        expect(await screen.findByText('הדף לא נמצא')).toBeInTheDocument();
+      });
+
+      it('sends the user to verify the email when looking again reports it is not verified', async () => {
+        const client = setup();
+        client.switchConnectionAccount.mockRejectedValueOnce(
+          new ApiError(409, 'ACCOUNT_CHANGED_CONCURRENTLY', 'x'),
+        );
+        await reachConfirmation(client);
+        client.getConnection.mockRejectedValue(new ApiError(403, 'EMAIL_NOT_VERIFIED', 'x'));
+
+        await confirm();
+
+        expect(await screen.findByText('verify page')).toBeInTheDocument();
+      });
+
       it('is a success, not an error, when that account is the very one this page was moving the bot to', async () => {
         const client = setup();
         client.switchConnectionAccount.mockRejectedValueOnce(

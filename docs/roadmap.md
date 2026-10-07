@@ -26,6 +26,12 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
   to a network, which is fine only while the two never share a database). See
   `docs/binance-adapter.md`.
 
+- **Account tag, keyed (QA, 2026-10-07):** `account.token` (`accountTokenOf`,
+  `connection.service.ts`) is a plain truncated SHA-256 of the bot's id, the exchange and the
+  exchange's own id, and an exchange id is short enough to be guessed back out of it. It goes only
+  to the bot's owner, so nothing leaks today; before real money, key it (HMAC-SHA256 with a secret
+  derived from `ENCRYPTION_KEY` under its own label) so a tag pasted into a ticket or a log cannot
+  be reversed.
 - **Rate limit on starting a bot (QA, 2026-10-06):** `POST /api/connections` - and, since
   `feature/replace-exchange-key`, `PUT /api/connections/:id/account/key`, and since
   `feature/switch-trading-account` `POST /api/connections/:id/account/check` and

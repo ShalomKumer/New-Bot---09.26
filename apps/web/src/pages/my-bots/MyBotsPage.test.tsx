@@ -756,6 +756,28 @@ describe('MyBotsPage', () => {
       expect(screen.getAllByRole('button', { name: 'החלפת מפתח' })).toHaveLength(2);
     });
 
+    it('shows the account that is connected now when the bot was moved while the key was being checked', async () => {
+      const client = oneBot();
+      client.replaceConnectionKey.mockRejectedValue(
+        new ApiError(409, 'ACCOUNT_CHANGED_CONCURRENTLY', 'x'),
+      );
+      client.getConnection.mockResolvedValue(
+        withStrategy(strategy(), {
+          account: sampleConnectionAccount({ label: 'חשבון מלשונית אחרת' }),
+        }),
+      );
+      renderPage(client);
+      await waitForLoaded();
+
+      await openForm();
+      await fillAndSend();
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('השתנה בינתיים');
+      // The refusal says to look at what is connected: the card does.
+      expect(await screen.findByText('Binance · חשבון מלשונית אחרת')).toBeInTheDocument();
+      expect(client.getConnection).toHaveBeenCalledWith('conn-1');
+    });
+
     it('keeps the form open, with the reason and what was typed, when the key is refused', async () => {
       const client = oneBot();
       client.replaceConnectionKey.mockRejectedValue(

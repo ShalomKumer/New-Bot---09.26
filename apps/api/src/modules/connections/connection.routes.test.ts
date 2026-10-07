@@ -1432,7 +1432,11 @@ describe('moving a bot to another sub-account - POST .../account/check and PUT .
     targetApp: typeof app = app,
   ): Promise<string> => {
     const res = await request(targetApp).get(`/api/connections/${id}`).set('Cookie', cookie);
-    return (res.body?.connection?.account?.token as string | undefined) ?? 'f'.repeat(32);
+    if (res.status === 200) return res.body.connection.account.token as string;
+    // Not the caller's bot, a malformed id, an unverified email: the move is refused for that
+    // before the tag is looked at, so any well-formed tag will do. Anything else is a broken setup.
+    if (![403, 404].includes(res.status)) throw new Error(`could not read the bot: ${res.status}`);
+    return 'f'.repeat(32);
   };
 
   const switchTo = async (
