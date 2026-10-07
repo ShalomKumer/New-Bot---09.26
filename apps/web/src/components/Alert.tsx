@@ -4,6 +4,11 @@ type Tone = 'error' | 'success' | 'info';
 
 export interface AlertProps {
   readonly tone: Tone;
+  /**
+   * For an alert placed inside a live region the page already has (so its text is announced when
+   * it appears): no role of its own, instead of announcing twice.
+   */
+  readonly silent?: boolean;
   readonly children: ReactNode;
 }
 
@@ -16,9 +21,9 @@ const tones: Record<Tone, string> = {
 };
 
 /** Errors interrupt (`alert`); good news and information are announced politely (`status`). */
-export const Alert = ({ tone, children }: AlertProps) => (
+export const Alert = ({ tone, silent = false, children }: AlertProps) => (
   <div
-    role={tone === 'error' ? 'alert' : 'status'}
+    role={silent ? undefined : tone === 'error' ? 'alert' : 'status'}
     className={`rounded-xl border px-4 py-3 text-sm ${tones[tone]}`}
   >
     {children}

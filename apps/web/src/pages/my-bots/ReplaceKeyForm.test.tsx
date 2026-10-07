@@ -42,6 +42,14 @@ describe('ReplaceKeyForm', () => {
     expect(screen.getByText(/ללא הרשאת משיכה/)).toBeInTheDocument();
   });
 
+  it('reads the rules for the key with the field that has focus: same sub-account, no withdrawal, old key stays valid', () => {
+    renderForm();
+
+    const description = screen.getByLabelText('מפתח API חדש');
+    expect(description).toHaveAccessibleDescription(/אותו תת-חשבון, ללא הרשאת משיכה/);
+    expect(description).toHaveAccessibleDescription(/המפתח הישן יישאר תקף בבורסה/);
+  });
+
   it('puts focus on the key field, and keeps the secret masked', () => {
     renderForm();
 
@@ -74,7 +82,10 @@ describe('ReplaceKeyForm', () => {
 
     await submit();
 
-    expect(screen.getByLabelText('מפתח API חדש')).toHaveAccessibleDescription('נא להזין מפתח API');
+    // The error comes first, then the rules for the key that the field always carries.
+    expect(screen.getByLabelText('מפתח API חדש')).toHaveAccessibleDescription(
+      /^נא להזין מפתח API הזינו מפתח חדש/,
+    );
     expect(screen.getByLabelText('סוד API חדש')).toHaveAccessibleDescription('נא להזין סוד API');
     expect(onReplace).not.toHaveBeenCalled();
   });
@@ -98,7 +109,7 @@ describe('ReplaceKeyForm', () => {
     await userEvent.type(screen.getByLabelText('מפתח API חדש'), 'a');
 
     expect(screen.getByLabelText('מפתח API חדש')).not.toHaveAccessibleDescription(
-      'נא להזין מפתח API',
+      /נא להזין מפתח API/,
     );
     expect(screen.getByLabelText('סוד API חדש')).toHaveAccessibleDescription('נא להזין סוד API');
   });

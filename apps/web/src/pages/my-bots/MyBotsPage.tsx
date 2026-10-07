@@ -196,9 +196,9 @@ const BotRow = ({
           negative margin cancels the card's gap above it. */}
       <div aria-live="polite" aria-atomic="true" className="empty:-mt-3">
         {keyReplaced && (
-          <p className="rounded-xl border border-up/30 bg-up/10 px-4 py-3 text-sm text-ink">
+          <Alert tone="success" silent>
             {KEY_REPLACED_NOTE}
-          </p>
+          </Alert>
         )}
       </div>
 

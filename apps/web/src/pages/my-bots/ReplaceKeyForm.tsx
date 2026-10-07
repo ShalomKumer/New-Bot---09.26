@@ -34,6 +34,7 @@ export interface ReplaceKeyFormProps {
 export const ReplaceKeyForm = ({ accountLabel, onReplace, onCancel }: ReplaceKeyFormProps) => {
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
   const titleId = useId();
+  const hintId = useId();
   const [values, setValues] = useState<Values>({ apiKey: '', apiSecret: '' });
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -99,7 +100,7 @@ export const ReplaceKeyForm = ({ accountLabel, onReplace, onCancel }: ReplaceKey
         <p id={titleId} className="text-sm font-medium">
           החלפת מפתח לתת-החשבון &quot;{accountLabel}&quot;
         </p>
-        <p className="text-sm text-ink-muted">
+        <p id={hintId} className="text-sm text-ink-muted">
           הזינו מפתח חדש של אותו תת-חשבון, ללא הרשאת משיכה. המפתח הישן יישאר תקף בבורסה עד שתמחקו
           אותו שם.
         </p>
@@ -112,6 +113,8 @@ export const ReplaceKeyForm = ({ accountLabel, onReplace, onCancel }: ReplaceKey
         name="apiKey"
         dir="ltr"
         autoComplete="off"
+        // Focus lands here: the rules for the key are read with it, after any error.
+        aria-describedby={hintId}
         value={values.apiKey}
         onChange={update('apiKey')}
         error={errors.apiKey}

@@ -148,6 +148,11 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
   (today the user lands on "בוטים" with nothing said), including the next step - move the money into
   the sub-account; the delete / turn-off note is not read when focus lands on the safe "ביטול"
   (point `aria-describedby` at it); a live region for "name saved".
+- **Web a11y, from `feature/replace-exchange-key`:** the field border (`line`) is about 1.5:1 against
+  the page in light and about 1.7:1 in dark; WCAG 1.4.11 asks 3:1 for the boundary of a control that
+  the label alone does not identify. It is every input on the site, so it is a decision about the
+  locked tokens (`docs/design.md`), not something one feature fixes. The text buttons in a card
+  (`TextButton`) are 36px high; the pill buttons are 44px on a phone.
 - Signal worker - durable queue, per-signal fan-out, order execution.
 - Password reset.
 - 2FA (TOTP), mandatory for admin accounts.

@@ -21,4 +21,21 @@ describe('Alert', () => {
     expect(statuses).toHaveLength(2);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
+
+  it('can be silent, for a page that already has a live region around it', () => {
+    render(
+      <>
+        <Alert tone="success" silent>
+          נשמר
+        </Alert>
+        <Alert tone="error" silent>
+          נכשל
+        </Alert>
+      </>,
+    );
+
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByText('נשמר')).toBeInTheDocument();
+  });
 });
