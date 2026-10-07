@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Link } from 'react-router';
 import { EXCHANGE_NAMES } from '@app/shared';
 import type { ConnectionAccount } from '../../api/botsClient.js';
@@ -41,6 +42,14 @@ export const SwitchConfirm = ({
 }: SwitchConfirmProps) => {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
 
+  // The button disables itself while the request is out, and a browser may drop the focus of a
+  // control that becomes disabled. When the answer is "wait" or "no", the next thing to do is to
+  // press it again: put the user back on it instead of at the top of the page.
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (failure !== null && !submitting) confirmRef.current?.focus();
+  }, [failure, submitting]);
+
   return (
     <div className="flex max-w-lg flex-col gap-5">
       <h2 ref={headingRef} tabIndex={-1} className={HEADING}>
@@ -61,14 +70,18 @@ export const SwitchConfirm = ({
 
       <ul className="flex list-disc flex-col gap-2 ps-5 text-sm">
         <li>
-          מרגע האישור הבוט שולח פקודות רק לחשבון החדש. החשבון הנוכחי לא יקבל מהבוט פקודות, והמפתח
-          שלו יימחק מהאתר.
+          <strong className="font-semibold">הבוט עובר לחשבון החדש.</strong> מרגע האישור הוא שולח
+          פקודות רק אליו. החשבון הנוכחי לא יקבל מהבוט פקודות, והמפתח שלו יימחק מהאתר.
         </li>
         <li>
-          פוזיציה פתוחה והכסף בחשבון הנוכחי לא עוברים לבד. הבוט סוחר ב-100% מהיתרה בחשבון החדש: אם
-          הוא מחזיק כרגע מטבע, העבירו אותו לחשבון החדש; אם לא, העבירו אליו דולרים.
+          <strong className="font-semibold">הכסף והפוזיציה לא עוברים לבד.</strong> הבוט סוחר ב-100%
+          מהיתרה בחשבון החדש: אם הוא מחזיק כרגע מטבע, העבירו אותו לחשבון החדש; אם לא, העבירו אליו
+          דולרים.
         </li>
-        <li>המפתח הישן יישאר תקף בבורסה עד שתמחקו אותו שם. מצב הבוט (פעיל או כבוי) לא ישתנה.</li>
+        <li>
+          <strong className="font-semibold">המפתח הישן עדיין תקף בבורסה</strong> עד שתמחקו אותו שם.
+          מצב הבוט (פעיל או כבוי) לא ישתנה.
+        </li>
       </ul>
 
       {failure !== null &&
@@ -82,12 +95,21 @@ export const SwitchConfirm = ({
         ))}
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button onClick={onConfirm} loading={submitting}>
+        <Button ref={confirmRef} onClick={onConfirm} loading={submitting}>
           אישור והחלפה
         </Button>
         <Button variant="secondary" onClick={onBack} disabled={submitting}>
           חזרה לעריכה
         </Button>
+        {/* Leaving in the middle of a write would hide its result: the way out waits for it. */}
+        {!submitting && (
+          <Link
+            to="/bots"
+            className="inline-flex h-9 items-center rounded-full px-3 text-sm font-medium tracking-tight text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent"
+          >
+            ביטול וחזרה לבוטים
+          </Link>
+        )}
       </div>
     </div>
   );

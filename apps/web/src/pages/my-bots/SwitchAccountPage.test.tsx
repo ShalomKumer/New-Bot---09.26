@@ -321,12 +321,32 @@ describe('SwitchAccountPage', () => {
       const [current, next] = screen.getAllByRole('definition');
       expect(current).toHaveTextContent('Binance · חשבון ישן');
       expect(next).toHaveTextContent('Binance · חשבון חדש');
+      // Each point leads with a short bold sentence, so the screen can be read in three beats.
       const facts = screen.getByRole('list');
-      expect(within(facts).getByText(/הבוט שולח פקודות רק לחשבון החדש/)).toBeInTheDocument();
-      expect(
-        within(facts).getByText(/פוזיציה פתוחה והכסף בחשבון הנוכחי לא עוברים לבד/),
-      ).toBeInTheDocument();
-      expect(within(facts).getByText(/המפתח הישן יישאר תקף בבורסה/)).toBeInTheDocument();
+      expect(within(facts).getByText('הבוט עובר לחשבון החדש.')).toBeInTheDocument();
+      expect(within(facts).getByText(/מרגע האישור הוא שולח\s+פקודות רק אליו/)).toBeInTheDocument();
+      expect(within(facts).getByText('הכסף והפוזיציה לא עוברים לבד.')).toBeInTheDocument();
+      expect(within(facts).getByText(/אם הוא מחזיק כרגע מטבע, העבירו אותו/)).toBeInTheDocument();
+      expect(within(facts).getByText('המפתח הישן עדיין תקף בבורסה')).toBeInTheDocument();
+    });
+
+    it('can be abandoned from here: a way out to the bots, and nothing is sent', async () => {
+      const client = await reachConfirmation();
+
+      await userEvent.click(screen.getByRole('link', { name: 'ביטול וחזרה לבוטים' }));
+
+      expect(await screen.findByText('my bots page')).toBeInTheDocument();
+      expect(client.switchConnectionAccount).not.toHaveBeenCalled();
+    });
+
+    it('takes the way out away while the move is being written - its result must not be missed', async () => {
+      const client = setup();
+      client.switchConnectionAccount.mockReturnValue(new Promise(() => undefined));
+      await reachConfirmation(client);
+
+      await confirm();
+
+      expect(screen.queryByRole('link', { name: 'ביטול וחזרה לבוטים' })).not.toBeInTheDocument();
     });
 
     it('is a place in the URL, but the key and the secret are not', async () => {
@@ -433,6 +453,24 @@ describe('SwitchAccountPage', () => {
       // The user can still go back and change what they typed.
       expect(screen.getByRole('button', { name: 'חזרה לעריכה' })).toBeEnabled();
     });
+
+    it.each([
+      [409, 'SIGNAL_IN_PROGRESS'],
+      [409, 'EXCHANGE_ACCOUNT_TAKEN'],
+    ])(
+      'puts a keyboard user back on the confirm button after %i %s - it disabled itself while the request was out',
+      async (status, code) => {
+        const client = setup();
+        client.switchConnectionAccount.mockRejectedValue(new ApiError(status, code, 'x'));
+        await reachConfirmation(client);
+
+        await confirm();
+
+        await waitFor(() =>
+          expect(screen.getByRole('button', { name: 'אישור והחלפה' })).toHaveFocus(),
+        );
+      },
+    );
 
     it('redirects to /verify-email when the move reports an unverified email', async () => {
       const client = setup();

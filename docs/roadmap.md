@@ -156,6 +156,12 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
   the label alone does not identify. It is every input on the site, so it is a decision about the
   locked tokens (`docs/design.md`), not something one feature fixes. The text buttons in a card
   (`TextButton`) are 36px high; the pill buttons are 44px on a phone.
+- **Web a11y, from `feature/switch-trading-account`:** `Button` disables itself while `loading`, and a
+  browser may drop the focus of a control that becomes disabled. The confirmation screen puts focus
+  back on its button when the answer is "wait" or "no" (the notice tells the user to press again), but
+  `AccountForm` (start a bot, check a key), the replace-key form and the other inline forms still
+  leave a keyboard user on the page after a failed attempt. The clean fix is one decision for the
+  shared `Button`: `aria-disabled` with the click ignored, instead of `disabled`.
 - Signal worker - durable queue, per-signal fan-out, order execution.
 - Password reset.
 - 2FA (TOTP), mandatory for admin accounts.
