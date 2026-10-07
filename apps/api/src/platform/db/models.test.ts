@@ -121,6 +121,77 @@ describe('Connection', () => {
     ).rejects.toThrow(/withdrawal permission/);
   });
 
+  describe('an update cannot store a key that can withdraw either', () => {
+    const setup = async () => {
+      const user = await makeUser();
+      const bot = await makeBot(user._id);
+      return makeConnection(user._id, bot._id);
+    };
+
+    it.each([
+      ['the flag set to true', { 'account.permissions.canWithdraw': true }],
+      ['the flag set to something that is not false', { 'account.permissions.canWithdraw': 'no' }],
+      ['the flag set to nothing', { 'account.permissions.canWithdraw': null }],
+      [
+        'permissions with the flag true',
+        { 'account.permissions': { canTrade: true, canWithdraw: true } },
+      ],
+      ['permissions that leave the flag out', { 'account.permissions': { canTrade: true } }],
+      ['permissions that are not an object', { 'account.permissions': 'fine' }],
+      [
+        'a whole account with the flag true',
+        {
+          account: connectionAccountFixture({ permissions: { canTrade: true, canWithdraw: true } }),
+        },
+      ],
+      [
+        'a whole account with no permissions',
+        { account: { ...connectionAccountFixture(), permissions: undefined } },
+      ],
+    ])('refuses %s, whichever update method is used', async (_name, $set) => {
+      const connection = await setup();
+
+      await expect(
+        ConnectionModel.findOneAndUpdate({ _id: connection._id }, { $set }),
+      ).rejects.toThrow(/withdrawal permission/);
+      await expect(ConnectionModel.updateOne({ _id: connection._id }, { $set })).rejects.toThrow(
+        /withdrawal permission/,
+      );
+      await expect(ConnectionModel.updateMany({ _id: connection._id }, { $set })).rejects.toThrow(
+        /withdrawal permission/,
+      );
+      const stored = await ConnectionModel.findById(connection._id);
+      expect(stored?.account.permissions?.canWithdraw).toBe(false);
+    });
+
+    it('lets an update that says the key cannot withdraw through', async () => {
+      const connection = await setup();
+
+      await ConnectionModel.updateOne(
+        { _id: connection._id },
+        { $set: { 'account.permissions.canWithdraw': false, 'account.isUsable': false } },
+      );
+      await ConnectionModel.findOneAndUpdate(
+        { _id: connection._id },
+        { $set: { 'account.permissions': { canTrade: true, canWithdraw: false } } },
+      );
+
+      const stored = await ConnectionModel.findById(connection._id);
+      expect(stored?.account.isUsable).toBe(false);
+    });
+
+    it('does not get in the way of an update that does not touch permissions', async () => {
+      const connection = await setup();
+
+      await ConnectionModel.updateOne({ _id: connection._id }, { $set: { status: 'paused' } });
+      await ConnectionModel.updateOne({ _id: connection._id }, { $set: { 'account.label': 'x' } });
+      await ConnectionModel.updateOne({ _id: connection._id }, { $unset: { pauseReason: 1 } });
+
+      const stored = await ConnectionModel.findById(connection._id);
+      expect(stored).toMatchObject({ status: 'paused', account: { label: 'x' } });
+    });
+  });
+
   it('never exposes credentials through toJSON or a normal query', async () => {
     const user = await makeUser();
     const bot = await makeBot(user._id);

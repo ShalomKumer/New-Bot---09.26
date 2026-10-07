@@ -816,9 +816,19 @@ describe('MyBotsPage', () => {
 
     it('acts on its own bot only when there are several', async () => {
       const client = createFakeBotsClient();
+      // Both have lost their connection; only the second gets a new key.
+      const lost = { account: sampleConnectionAccount({ isUsable: false }) };
       client.listConnections.mockResolvedValue([
-        withStrategy(strategy({ id: 'bot-1', name: 'BTC 1D' }), { id: 'conn-1', botId: 'bot-1' }),
-        withStrategy(strategy({ id: 'bot-2', name: 'ETH 4H' }), { id: 'conn-2', botId: 'bot-2' }),
+        withStrategy(strategy({ id: 'bot-1', name: 'BTC 1D' }), {
+          id: 'conn-1',
+          botId: 'bot-1',
+          ...lost,
+        }),
+        withStrategy(strategy({ id: 'bot-2', name: 'ETH 4H' }), {
+          id: 'conn-2',
+          botId: 'bot-2',
+          ...lost,
+        }),
       ]);
       client.replaceConnectionKey.mockResolvedValue(
         withStrategy(strategy({ id: 'bot-2', name: 'ETH 4H' }), { id: 'conn-2', botId: 'bot-2' }),
@@ -830,9 +840,14 @@ describe('MyBotsPage', () => {
       await fillAndSend();
 
       expect(client.replaceConnectionKey).toHaveBeenCalledWith('conn-2', expect.any(Object));
-      expect(await screen.findAllByText(KEY_REPLACED_NOTE)).toHaveLength(1);
-      // The first card was never touched.
-      expect(screen.getAllByRole('button', { name: 'החלפת מפתח' })).toHaveLength(2);
+      await screen.findByText(KEY_REPLACED_NOTE);
+      const [first, second] = screen.getAllByRole('listitem');
+      // The second card got the new key: its note, no lost connection.
+      expect(within(second!).getByText(KEY_REPLACED_NOTE)).toBeInTheDocument();
+      expect(within(second!).queryByText('אין קישוריות')).not.toBeInTheDocument();
+      // The first card was never touched: still without a connection, and no note.
+      expect(within(first!).getByText('אין קישוריות')).toBeInTheDocument();
+      expect(within(first!).queryByText(KEY_REPLACED_NOTE)).not.toBeInTheDocument();
     });
   });
 
