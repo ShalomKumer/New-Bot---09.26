@@ -5,12 +5,13 @@ starting a new branch and asks first if the branch name skips it.
 
 ## Committed next
 
-`feature/switch-trading-account` - move a bot to another sub-account or exchange (below,
-"Switching a bot's trading account"). Agreed with the user 2026-10-06 ("סומך עליך" on the order).
+Nothing is committed. The user's direction (2026-10-07): everything that needs a **real** exchange
+connection - the signal worker, the connectivity monitor, the bot's own numbers - waits until most of
+the front end is done. The next feature is chosen with the user, from the front end first.
 
-After it, in this order: the signal worker and the connectivity monitor, then the bot's own numbers.
-Shipped most recently: `feature/replace-exchange-key` - a new key for the same sub-account, from the
-bot's card (`docs/bots-connections.md`) - and before it `feature/bot-owns-account` - the sub-account
+Shipped most recently: `feature/switch-trading-account` - move a bot to another sub-account or
+exchange, from its card (`docs/bots-connections.md`) -, before it `feature/replace-exchange-key` - a
+new key for the same sub-account - and before that `feature/bot-owns-account` - the sub-account
 lives inside the bot, there is no accounts page (`docs/bots-connections.md`, "Decision") -,
 `feature/binance-adapter` (`docs/binance-adapter.md`) and `feature/subaccount-connection-flow`
 (`docs/connection-guide.md`). Binance is the first exchange; the user's direction is that more
@@ -26,7 +27,9 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
   `docs/binance-adapter.md`.
 
 - **Rate limit on starting a bot (QA, 2026-10-06):** `POST /api/connections` - and, since
-  `feature/replace-exchange-key`, `PUT /api/connections/:id/account/key` - makes one signed
+  `feature/replace-exchange-key`, `PUT /api/connections/:id/account/key`, and since
+  `feature/switch-trading-account` `POST /api/connections/:id/account/check` and
+  `PUT /api/connections/:id/account` (the latter asks the exchange twice per move) - makes a signed
   request to the exchange per call, and the only limit is the global per-IP one. Add a per-user
   limit before mainnet, so a verified account cannot burn the server's exchange request weight (a
   Binance 418/429 is treated as "unreachable", which would also hit order placement).
@@ -44,31 +47,31 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
   but does not bring it back. When the worker starts disabling bots for a bad key, decide how a
   disabled bot returns after a verified replacement. Recommended: back to `paused`, never straight
   to `active` - the same rule as a strategy that comes back - with the owner turning it on.
-- **Switching a bot's trading account (next - `feature/switch-trading-account`)** - decided
-  with the user 2026-10-06. It reuses `verifyExchangeKey`; unlike a replaced key, the account's uid
-  changes, so the unique index on `{ account.exchange, account.exchangeUid }` is what protects the
-  new account, and the old one is gone in the same update. A user who bought a strategy for a period, and ran it on Binance, can move
-  the **same bot** to another sub-account, or another exchange, without losing the strategy or its
-  history (orders point at the bot, `connectionId`). The flow: a button on the bot ("החלפת חשבון
-  מסחר"), then the same step-by-step guide and key form as starting a bot. **Nothing is saved until
-  everything has succeeded**: the new key is verified without storing it (it lives only in the
-  browser), the user confirms, the server verifies it again (never trust "already verified" from the
-  browser), and one atomic update re-points the bot at the new sub-account while the old one - keys
-  included - is gone. A sub-account that no bot runs on is never kept on the site. If the user leaves
-  midway, nothing was written, and the screen says so up front. The confirm screen says: open
-  positions at the old account do not move; the old account will no longer receive orders; delete its
-  key at the exchange.
+- **Switching a bot's trading account - BUILT in `feature/switch-trading-account`** (rules in
+  `docs/bots-connections.md`; decided with the user 2026-10-06, details confirmed 2026-10-07). A user
+  who bought a strategy for a period, and ran it on Binance, can move the **same bot** to another
+  sub-account, or another exchange, without losing the strategy or its history (orders point at the
+  bot, `connectionId`). The flow: "החלפת חשבון מסחר" on the bot's card, then the same step-by-step
+  guide and key form as starting a bot. **Nothing is saved until the user confirms**: the key is
+  checked with the exchange without storing it (it lives only in the page's memory), the confirm
+  screen says what the move does not do, the server verifies the key again, and one atomic update
+  re-points the bot while the old account - keys included - is gone. Allowed at any time, also when
+  the strategy was switched off. What is left for the worker:
+  - **The lock.** The move already refuses while `Connection.signalLockUntil` is in the future
+    (`SIGNAL_IN_PROGRESS`, shown to the user as a calm "the bot is in the middle of an action, press
+    again" notice). Nothing writes it yet: the worker must set it, with a short expiry, while it
+    executes a signal, and must refuse to place an order if the bot's account changed since it read
+    it. Without both, the old account could still receive an order after the user confirmed.
+  - **What ran in the old account.** The user's wish was to be told what the signal in flight did, so
+    they know whether to move a coin or dollars. Today the notice is generic (the worker does not
+    exist); the detail comes with it.
   - **Long-only makes funding simple, and it is the user's job**: the account holds either the coin
     (the bot is in a position) or USDT/USD (it is not), so they move the coin or the dollars. If the
     bot holds a coin and the new account holds dollars, the next sell does nothing (there is nothing
-    to sell) and the next buy spends 100% of the dollars on the right coin.
-  - **The bot stays on during the swap.** If a signal is being executed at that moment, it goes
-    first, the user is told what ran in the old account (so they know whether to move a coin or
-    dollars), and the swap starts again. This needs the worker to set a short lock, with an expiry,
-    on the bot while it executes a signal, and to refuse to start an order if the bot's account
-    changed since it read it. Without it the old account could receive an order after the user
-    confirmed.
-  - Another exchange needs its own adapter and guide (Coinbase is not even in `exchangeIdSchema`).
+    to sell) and the next buy spends 100% of the dollars on the right coin. The confirm screen says
+    so.
+  - Another exchange needs its own adapter and guide (Coinbase is not even in `exchangeIdSchema`);
+    until `SUPPORTED_EXCHANGES` grows, the only move on offer is to another Binance sub-account.
   - Orders must keep the account's label and exchange as they were, so history still reads right
     after the account is gone (worker feature).
 - **Connectivity monitor (release condition before real trading)** - the site can only

@@ -17,6 +17,14 @@ with what was typed, ready for another try - there is no half-saved account to r
 sub-account exists only inside its bot, so the flow always goes through the guide: there is no list of
 accounts to pick from.
 
+**Moving a bot to another account** (`/bots/:id/switch-account`, from "החלפת חשבון מסחר" on the
+bot's card) reuses the same exchange choice, guide and key form: `GuideWizard` takes its last screen
+from the page, and `AccountForm` is the one form both flows end in. The difference is what pressing
+the button does. Here it only _checks_ the key (`POST /api/connections/:id/account/check`) and
+shows a confirmation (`?exchange=binance&step=confirm`); only the confirmation writes
+(`PUT /api/connections/:id/account`). The key and the secret stay in the page's memory - never in the
+address - so a refresh at the confirmation lands on the key form, with nothing saved.
+
 ## Exchanges
 
 `EXCHANGE_NAMES`, `SUPPORTED_EXCHANGES` and `isSupportedExchange` in `packages/shared` are the
