@@ -11,7 +11,13 @@ import {
 } from './auth.schemas.js';
 import { createAuthService } from './auth.service.js';
 import { createRequireAuth } from './auth.middleware.js';
-import { clearAuthCookies, refreshCookieOf, setAuthCookies } from './cookies.js';
+import {
+  clearAuthCookies,
+  clearChallengeCookie,
+  refreshCookieOf,
+  setAuthCookies,
+  setChallengeCookie,
+} from './cookies.js';
 import { createEmailVerificationRouter } from './email-verification/email-verification.routes.js';
 import { createEmailVerificationService } from './email-verification/email-verification.service.js';
 import type { GoogleOAuthClient } from './google/google-client.js';
@@ -20,6 +26,9 @@ import { createPasswordResetRouter } from './password-reset/password-reset.route
 import { createPasswordResetService } from './password-reset/password-reset.service.js';
 import { authRateLimit as limiter } from './rate-limit.js';
 import { metaOf } from './request-meta.js';
+import { createTwoFactorLoginRouter } from './two-factor/two-factor.routes.js';
+import { createTwoFactorLoginService } from './two-factor/two-factor-login.service.js';
+import { createTwoFactorService } from './two-factor/two-factor.service.js';
 
 export interface AuthRouterDependencies {
   readonly env: Env;
@@ -39,6 +48,11 @@ export const createAuthRouter = ({
   const verification = createEmailVerificationService({ env, logger, mailer });
   const passwordReset = createPasswordResetService({ env, logger, mailer });
   const requireAuth = createRequireAuth(env);
+  const twoFactorLogin = createTwoFactorLoginService({
+    logger,
+    twoFactor: createTwoFactorService({ env }),
+    sessions: service,
+  });
   const router = Router();
 
   if (googleClient !== undefined) {
@@ -54,6 +68,8 @@ export const createAuthRouter = ({
   );
 
   router.use('/password-reset', createPasswordResetRouter({ env, logger, service: passwordReset }));
+
+  router.use('/2fa', createTwoFactorLoginRouter({ env, service: twoFactorLogin }));
 
   router.post(
     '/register',
@@ -83,9 +99,15 @@ export const createAuthRouter = ({
     requireJsonBody,
     validateBody(loginSchema),
     async (req, res) => {
-      const { user, tokens } = await service.login(req.body as LoginInput, metaOf(req));
-      setAuthCookies(res, env, tokens);
-      res.json({ user });
+      const outcome = await service.login(req.body as LoginInput, metaOf(req));
+      if (outcome.kind === 'two_factor') {
+        // The password was right but the account wants a code: no session yet, only the challenge.
+        setChallengeCookie(res, env, outcome.challengeToken);
+        res.json({ twoFactorRequired: true });
+        return;
+      }
+      setAuthCookies(res, env, outcome.tokens);
+      res.json({ user: outcome.user });
     },
   );
 
@@ -104,6 +126,7 @@ export const createAuthRouter = ({
   router.post('/logout', async (req, res) => {
     await service.logout(refreshCookieOf(req), metaOf(req));
     clearAuthCookies(res, env);
+    clearChallengeCookie(res, env);
     res.status(204).end();
   });
 

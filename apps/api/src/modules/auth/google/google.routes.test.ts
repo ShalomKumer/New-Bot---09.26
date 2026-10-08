@@ -4,6 +4,8 @@ import { createApp } from '../../../app.js';
 import {
   createTestEnv,
   createTestLogger,
+  enableTwoFactorFor,
+  totpNow,
   useMemoryMongo,
   waitForAuditCount,
 } from '../../../test/helpers.js';
@@ -424,5 +426,74 @@ describe('displayNameFor', () => {
     expect(displayNameFor({ ...PROFILE, name: undefined, email: `${long}@x.com` })).toHaveLength(
       80,
     );
+  });
+});
+
+describe('GET /api/auth/google/callback for an account with two-factor on', () => {
+  const expectChallengeNotSession = (res: request.Response) => {
+    expect(res.status).toBe(302);
+    expect(res.headers['location']).toBe('http://localhost:5173/login/2fa');
+    const cookies = cookiesOf(res);
+    expect(cookies['tf']).toMatch(/HttpOnly/);
+    expect(cookies['tf']).toMatch(/Path=\/api\/auth(;|$)/);
+    expect(cookies['at']).toBeUndefined();
+    expect(cookies['rt']).toBeUndefined();
+    expect(valueOf(cookies[HANDSHAKE_COOKIE])).toBe('');
+  };
+
+  it('sends a returning Google user to the code, with a challenge and no session', async () => {
+    const user = await UserModel.create({
+      email: PROFILE.email,
+      displayName: 'Shalom',
+      googleId: PROFILE.subject,
+      emailVerified: true,
+    });
+    const secret = await enableTwoFactorFor(user._id, env);
+
+    const res = await signIn();
+
+    expectChallengeNotSession(res);
+    expect(await RefreshSessionModel.countDocuments({ userId: user._id })).toBe(0);
+
+    // The challenge is finished by the same route as a password sign-in.
+    const done = await request(app)
+      .post('/api/auth/2fa')
+      .set('Cookie', cookiesOf(res)['tf']!.split(';')[0]!)
+      .send({ code: totpNow(secret) });
+    expect(done.status).toBe(200);
+    expect(cookiesOf(done)['at']).toBeDefined();
+  });
+
+  it('links a verified password account but still owes the code', async () => {
+    const user = await UserModel.create({
+      email: PROFILE.email,
+      displayName: 'Shalom',
+      passwordHash: await hashPassword('correct horse battery staple'),
+      emailVerified: true,
+    });
+    await enableTwoFactorFor(user._id, env);
+
+    const res = await signIn();
+
+    expectChallengeNotSession(res);
+    // The link itself is made (Google vouched for the address); the session is what waits.
+    expect((await UserModel.findById(user._id))!.googleId).toBe(PROFILE.subject);
+    expect(await RefreshSessionModel.countDocuments({ userId: user._id })).toBe(0);
+  });
+
+  it('refuses a suspended account before any challenge is made', async () => {
+    const user = await UserModel.create({
+      email: PROFILE.email,
+      displayName: 'Shalom',
+      googleId: PROFILE.subject,
+      emailVerified: true,
+      status: 'suspended',
+    });
+    await enableTwoFactorFor(user._id, env);
+
+    const res = await signIn();
+
+    expectFailure(res, 'account_suspended');
+    expect(cookiesOf(res)['tf']).toBeUndefined();
   });
 });

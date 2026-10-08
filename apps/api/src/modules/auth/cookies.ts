@@ -1,9 +1,12 @@
 import type { CookieOptions, Request, Response } from 'express';
 import type { Env } from '../../platform/env.js';
+import { CHALLENGE_TTL_SECONDS } from './two-factor/challenge.js';
 import { ACCESS_TOKEN_TTL_SECONDS, REFRESH_TOKEN_TTL_SECONDS } from './tokens.js';
 
 export const ACCESS_COOKIE = 'at';
 export const REFRESH_COOKIE = 'rt';
+/** The two-factor challenge: proof that the password (or Google) was right, owed a code. */
+export const CHALLENGE_COOKIE = 'tf';
 
 /** The refresh cookie is only ever sent to the auth endpoints, nowhere else. */
 export const REFRESH_COOKIE_PATH = '/api/auth';
@@ -56,4 +59,28 @@ export const setAuthCookies = (res: Response, env: Env, tokens: IssuedTokens): v
 export const clearAuthCookies = (res: Response, env: Env): void => {
   res.clearCookie(ACCESS_COOKIE, { ...baseOptions(env), path: '/' });
   res.clearCookie(REFRESH_COOKIE, { ...baseOptions(env), path: REFRESH_COOKIE_PATH });
+};
+
+/**
+ * The challenge cookie is not a session: it opens one route (`/api/auth/2fa`) and does nothing
+ * else, lives five minutes, and is only sent to `/api/auth` like the refresh cookie.
+ */
+export const challengeCookieOptions = (env: Env): CookieOptions => ({
+  ...baseOptions(env),
+  path: REFRESH_COOKIE_PATH,
+  maxAge: CHALLENGE_TTL_SECONDS * 1000,
+});
+
+export const setChallengeCookie = (res: Response, env: Env, token: string): void => {
+  res.cookie(CHALLENGE_COOKIE, token, challengeCookieOptions(env));
+};
+
+export const clearChallengeCookie = (res: Response, env: Env): void => {
+  res.clearCookie(CHALLENGE_COOKIE, { ...baseOptions(env), path: REFRESH_COOKIE_PATH });
+};
+
+/** The challenge token the browser sent, if it sent a string (see `refreshCookieOf`). */
+export const challengeCookieOf = (req: Request): string | undefined => {
+  const value = (req.cookies as Record<string, unknown> | undefined)?.[CHALLENGE_COOKIE];
+  return typeof value === 'string' ? value : undefined;
 };

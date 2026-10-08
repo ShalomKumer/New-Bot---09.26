@@ -2,12 +2,7 @@ import type { Logger } from '../../../platform/logger.js';
 import { isDuplicateKeyError } from '../../../platform/db/mongo-errors.js';
 import { createAuditService } from '../../audit/audit.service.js';
 import { UserModel } from '../../users/user.model.js';
-import {
-  toPublicUser,
-  type AuthResult,
-  type RequestMeta,
-  type SessionIssuer,
-} from '../auth.service.js';
+import type { RequestMeta, SessionIssuer, SignInOutcome } from '../auth.service.js';
 import type { GoogleProfile } from './google-client.js';
 
 export type GoogleSignInFailure =
@@ -28,7 +23,8 @@ export class GoogleSignInError extends Error {
 }
 
 export interface GoogleAuthService {
-  signIn(profile: GoogleProfile, meta: RequestMeta): Promise<AuthResult>;
+  /** Google is the first factor only: an account with two-factor on still owes its code. */
+  signIn(profile: GoogleProfile, meta: RequestMeta): Promise<SignInOutcome>;
 }
 
 const DISPLAY_NAME_MIN = 2;
@@ -78,7 +74,7 @@ export const createGoogleAuthService = ({
     profile: GoogleProfile,
     meta: RequestMeta,
     retryOnRace: boolean,
-  ): Promise<AuthResult> => {
+  ): Promise<SignInOutcome> => {
     if (!profile.emailVerified) {
       return refuse('email_unverified', meta);
     }
@@ -98,8 +94,7 @@ export const createGoogleAuthService = ({
         ip: meta.ip,
         userAgent: meta.userAgent,
       });
-      const tokens = await sessions.issueSession(linked, meta);
-      return { user: toPublicUser(linked), tokens };
+      return sessions.startSignIn(linked, meta);
     }
 
     // 2. An existing account with the same email: link only when safe.
@@ -125,8 +120,7 @@ export const createGoogleAuthService = ({
         ip: meta.ip,
         userAgent: meta.userAgent,
       });
-      const tokens = await sessions.issueSession(existing, meta);
-      return { user: toPublicUser(existing), tokens };
+      return sessions.startSignIn(existing, meta);
     }
 
     // 3. Brand-new user. Google vouched for the email, so it starts verified.
@@ -144,8 +138,7 @@ export const createGoogleAuthService = ({
         ip: meta.ip,
         userAgent: meta.userAgent,
       });
-      const tokens = await sessions.issueSession(user, meta);
-      return { user: toPublicUser(user), tokens };
+      return await sessions.startSignIn(user, meta);
     } catch (error) {
       // Two callbacks for the same person racing: the unique index wins the
       // race for us, and a second pass finds the account the other one made.
