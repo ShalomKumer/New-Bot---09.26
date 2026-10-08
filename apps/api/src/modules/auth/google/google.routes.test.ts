@@ -327,7 +327,13 @@ describe('GET /api/auth/google/callback - refusals', () => {
     const [, value] = cookie.split('=');
     const [header, payload, signature] = value!.split('.');
 
-    const tampered = `${HANDSHAKE_COOKIE}=${header}.${payload}.${signature!.slice(0, -3)}abc`;
+    // Change a character in the MIDDLE of the signature (a full 6 bits, so it always decodes to
+    // different bytes); swapping the tail can leave the decoded signature unchanged.
+    const mid = Math.floor(signature!.length / 2);
+    const swapped = signature![mid] === 'A' ? 'B' : 'A';
+    const tamperedSignature = `${signature!.slice(0, mid)}${swapped}${signature!.slice(mid + 1)}`;
+    expect(tamperedSignature).not.toBe(signature);
+    const tampered = `${HANDSHAKE_COOKIE}=${header}.${payload}.${tamperedSignature}`;
     expectFailure(await callback({ code: 'auth-code', state }, tampered), 'invalid_state');
 
     const foreign = `${HANDSHAKE_COOKIE}=${await createHandshakeSealer('x'.repeat(40)).seal({
