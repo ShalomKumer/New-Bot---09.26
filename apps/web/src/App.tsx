@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router';
 import type { AuthClient } from './api/authClient.js';
 import type { BotsClient } from './api/botsClient.js';
 import { RequireAdmin, RequireAuth, RequireGuest, RequireVerified } from './components/guards.js';
+import { RouteFocus } from './components/RouteFocus.js';
 import { AuthProvider } from './contexts/AuthContext.js';
 import { BotsClientProvider } from './contexts/BotsClientContext.js';
 import { ThemeProvider } from './contexts/ThemeContext.js';
@@ -47,6 +48,7 @@ export const App = ({ client, botsClient }: AppProps) => (
           </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
+        <RouteFocus />
       </BotsClientProvider>
     </AuthProvider>
   </ThemeProvider>
