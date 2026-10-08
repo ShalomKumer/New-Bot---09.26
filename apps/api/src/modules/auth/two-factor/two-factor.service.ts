@@ -39,6 +39,23 @@ export const refusalReason = (error: unknown): string | null => {
 };
 
 /**
+ * Runs a code check and, when it refuses, hands the reason to `refuse` (the caller's audit entry) before
+ * throwing the same error on. One place for what every caller of a code check does with a refusal.
+ */
+export const auditingRefusal = async <T>(
+  check: () => Promise<T>,
+  refuse: (reason: string) => void,
+): Promise<T> => {
+  try {
+    return await check();
+  } catch (error) {
+    const reason = refusalReason(error);
+    if (reason !== null) refuse(reason);
+    throw error;
+  }
+};
+
+/**
  * What the sealed secret is bound to: the account that owns it. A ciphertext copied onto another
  * account does not decrypt. The pending secret and the live one share the context, so promoting one
  * to the other is a plain copy of the same bytes.

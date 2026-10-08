@@ -288,6 +288,7 @@ export const TwoFactorSection = ({ hasPassword }: TwoFactorSectionProps) => {
               size={176}
               level="M"
               marginSize={4}
+              // Black on white in BOTH themes, on purpose: a scanner needs that contrast, not the page's tokens.
               bgColor="#FFFFFF"
               fgColor="#000000"
               title="קוד QR להוספת החשבון לאפליקציית האימות"

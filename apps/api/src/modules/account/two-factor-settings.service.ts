@@ -16,7 +16,7 @@ import {
   twoFactorChangedEmail,
   type TwoFactorChange,
 } from '../auth/two-factor/two-factor-changed-email.js';
-import { refusalReason, type TwoFactorService } from '../auth/two-factor/two-factor.service.js';
+import { auditingRefusal, type TwoFactorService } from '../auth/two-factor/two-factor.service.js';
 import { AccountChangedError } from './account.service.js';
 import { proveCurrentPassword } from './current-password.js';
 import type {
@@ -215,18 +215,10 @@ export const createTwoFactorSettingsService = ({
         throw new TwoFactorSetupExpiredError();
       }
 
-      let step: number;
-      try {
-        step = await twoFactor.checkSetupCode(
-          user._id,
-          twoFactor.open(user._id, pending),
-          input.code,
-        );
-      } catch (error) {
-        const reason = refusalReason(error);
-        if (reason !== null) fail(reason);
-        throw error;
-      }
+      const step = await auditingRefusal(
+        () => twoFactor.checkSetupCode(user._id, twoFactor.open(user._id, pending), input.code),
+        fail,
+      );
 
       // One write turns it on: the secret that was confirmed (and only if it is still the pending
       // one), the step the code spent, the end of every session through the version.
@@ -283,13 +275,7 @@ export const createTwoFactorSettingsService = ({
       }
       // Both factors, as for anything that matters: the password first, then the code.
       await proveCurrentPassword(user, input.currentPassword, fail);
-      try {
-        await twoFactor.verifyCode(user._id, input.code);
-      } catch (error) {
-        const reason = refusalReason(error);
-        if (reason !== null) fail(reason);
-        throw error;
-      }
+      await auditingRefusal(() => twoFactor.verifyCode(user._id, input.code), fail);
 
       const updated = await UserModel.findOneAndUpdate(
         { _id: user._id, status: 'active', twoFactorEnabled: true },

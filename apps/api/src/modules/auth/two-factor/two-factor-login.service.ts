@@ -9,7 +9,7 @@ import {
   type SessionIssuer,
 } from '../auth.service.js';
 import { findChallenge, spendChallenge } from './challenge.js';
-import { refusalReason, type TwoFactorService } from './two-factor.service.js';
+import { auditingRefusal, type TwoFactorService } from './two-factor.service.js';
 
 /**
  * One error for every challenge that cannot be used - none, unknown, expired, spent, or belonging to
@@ -77,13 +77,10 @@ export const createTwoFactorLoginService = ({
       // A password change or reset, or turning two-factor on or off, moved the version.
       if (user.sessionVersion !== challenge.sessionVersion) return fail('account_changed', userId);
 
-      try {
-        await twoFactor.verifyCode(user._id, code);
-      } catch (error) {
-        const reason = refusalReason(error);
-        if (reason !== null) record('failure', userId, reason);
-        throw error;
-      }
+      await auditingRefusal(
+        () => twoFactor.verifyCode(user._id, code),
+        (reason) => record('failure', userId, reason),
+      );
 
       if (!(await spendChallenge(challenge._id, now))) return fail('used', userId);
 

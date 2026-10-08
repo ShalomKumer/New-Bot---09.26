@@ -10,7 +10,7 @@ import type { RequestMeta } from '../auth.service.js';
 import { hashPassword, passwordContainsEmail } from '../password.js';
 import {
   createTwoFactorService,
-  refusalReason,
+  auditingRefusal,
   TwoFactorCodeRequiredError,
 } from '../two-factor/two-factor.service.js';
 import { passwordChangedEmail } from '../password-changed-email.js';
@@ -244,11 +244,9 @@ export const createPasswordResetService = ({
           });
           throw new TwoFactorCodeRequiredError();
         }
-        try {
-          await twoFactor.verifyCode(user._id, twoFactorCode);
-        } catch (error) {
-          const reason = refusalReason(error);
-          if (reason !== null) {
+        await auditingRefusal(
+          () => twoFactor.verifyCode(user._id, twoFactorCode),
+          (reason) =>
             audit.record({
               action: 'auth.password_reset',
               outcome: 'failure',
@@ -256,10 +254,8 @@ export const createPasswordResetService = ({
               ip: meta.ip,
               userAgent: meta.userAgent,
               metadata: { reason },
-            });
-          }
-          throw error;
-        }
+            }),
+        );
       }
       const passwordHash = await hashPassword(password);
 

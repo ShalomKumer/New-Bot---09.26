@@ -17,7 +17,7 @@ import { RefreshSessionModel } from '../auth/refresh-session.model.js';
 import { revokeAllSessions } from '../auth/sessions.js';
 import { hashRefreshToken } from '../auth/tokens.js';
 import {
-  refusalReason,
+  auditingRefusal,
   TwoFactorCodeRequiredError,
   type TwoFactorService,
 } from '../auth/two-factor/two-factor.service.js';
@@ -141,14 +141,9 @@ export const createAccountService = ({
       }
 
       // The second factor, last of the checks: a code is spent only on a change that can go through.
-      if (user.twoFactorEnabled && input.twoFactorCode !== undefined) {
-        try {
-          await twoFactor.verifyCode(user._id, input.twoFactorCode);
-        } catch (error) {
-          const reason = refusalReason(error);
-          if (reason !== null) fail(reason);
-          throw error;
-        }
+      const { twoFactorCode } = input;
+      if (user.twoFactorEnabled && twoFactorCode !== undefined) {
+        await auditingRefusal(() => twoFactor.verifyCode(user._id, twoFactorCode), fail);
       }
       const passwordHash = await hashPassword(input.newPassword);
 
