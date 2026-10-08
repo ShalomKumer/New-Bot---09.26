@@ -81,7 +81,9 @@ export const waitForAuditCount = (filter: Record<string, unknown>, count: number
 /**
  * Stands in for guesses that are in flight: the next `findOneAndUpdate` on users - the claim of a
  * password attempt - finds the account locked, although the request read it as unlocked a moment
- * before. Needs `vi.restoreAllMocks()` after the test.
+ * before. Needs `vi.restoreAllMocks()` after the test. It counts on the claim being the first
+ * `findOneAndUpdate` on users in the request, and on it calling `.select(...)` on the result: if
+ * either changes, the test using it fails loudly rather than passing falsely.
  */
 export const lockAccountBeforeNextClaim = (email: string): void => {
   const original = UserModel.findOneAndUpdate.bind(UserModel) as unknown as (
