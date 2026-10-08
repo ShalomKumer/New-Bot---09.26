@@ -20,6 +20,13 @@
   --color-accent: #0071e3;
   --color-up: #248a3d;
   --color-down: #d70015;
+
+  /* The Google sign-in button, in the "light" theme of Google's branding guidelines: a white fill,
+     a grey stroke, near-black label. The same in both of our themes - Google's own spec does not
+     change on a dark page. Used by GoogleSignInButton and nowhere else. */
+  --color-google: #ffffff;
+  --color-on-google: #1f1f1f;
+  --color-google-line: #747775;
 }
 
 .dark {
@@ -32,6 +39,10 @@
   --color-accent: #0a84ff;
   --color-up: #30d158;
   --color-down: #ff453a;
+
+  --color-google: #ffffff;
+  --color-on-google: #1f1f1f;
+  --color-google-line: #747775;
 }
 
 @layer base {

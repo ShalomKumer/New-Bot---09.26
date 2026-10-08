@@ -1,0 +1,191 @@
+import { useId, useState } from 'react';
+import type { ChangeEvent, FormEvent } from 'react';
+import { ApiError } from '../../api/authClient.js';
+import { invalidFieldsOf } from '../../api/fieldErrors.js';
+import { describeError } from '../../api/messages.js';
+import { Alert } from '../../components/Alert.js';
+import { Button } from '../../components/Button.js';
+import { Input } from '../../components/Input.js';
+import { useAnnounce } from '../../contexts/AnnouncerContext.js';
+import { useAuth } from '../../contexts/AuthContext.js';
+import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
+import {
+  PASSWORD_MIN_LENGTH,
+  validateChangedPassword,
+  validateExistingPassword,
+  validatePasswordConfirmation,
+} from '../auth/validation.js';
+import { sectionClassName } from './sectionStyle.js';
+
+type Field = 'currentPassword' | 'newPassword' | 'confirmation';
+type Errors = Partial<Record<Field, string | undefined>>;
+
+const DONE_MESSAGE = 'הסיסמה שונתה. כל המכשירים האחרים נותקו, והדפדפן הזה נשאר מחובר';
+
+export interface PasswordSectionProps {
+  /** False for an account that signs in with Google only: there is no password to change. */
+  readonly hasPassword: boolean;
+}
+
+export const PasswordSection = ({ hasPassword }: PasswordSectionProps) => {
+  const { user, changePassword } = useAuth();
+  const announce = useAnnounce();
+  const headingId = useId();
+
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [errors, setErrors] = useState<Errors>({});
+  const [formError, setFormError] = useState<string | undefined>(undefined);
+  const [done, setDone] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const { formRef, focusFirstInvalid } = useFocusFirstInvalid();
+
+  if (user === null) return null;
+
+  if (!hasPassword) {
+    return (
+      <section aria-labelledby={headingId} className={sectionClassName}>
+        <h2 id={headingId} className="text-lg font-semibold tracking-tight">
+          סיסמה
+        </h2>
+        <p className="text-ink-muted">
+          החשבון הזה נכנס עם Google, ולכן אין לו סיסמה לשנות. את הכניסה והאבטחה של החשבון מנהל
+          Google.
+        </p>
+      </section>
+    );
+  }
+
+  const update = (field: Field) => (event: ChangeEvent<HTMLInputElement>) => {
+    const { value } = event.target;
+    if (field === 'currentPassword') setCurrentPassword(value);
+    else if (field === 'newPassword') setNewPassword(value);
+    else setConfirmation(value);
+    setErrors((current) => ({ ...current, [field]: undefined }));
+    setDone(false);
+  };
+
+  const showFailure = (error: unknown) => {
+    if (error instanceof ApiError && error.code === 'INCORRECT_PASSWORD') {
+      setErrors({ currentPassword: 'הסיסמה הנוכחית שגויה' });
+      focusFirstInvalid();
+      return;
+    }
+    const fields = invalidFieldsOf(error);
+    if (fields.has('currentPassword') || fields.has('newPassword')) {
+      setErrors({
+        // The one rule the page cannot always check by itself is the address inside the password.
+        currentPassword: fields.has('currentPassword') ? 'הסיסמה הנוכחית אינה תקינה' : undefined,
+        newPassword: fields.has('newPassword')
+          ? 'הסיסמה החדשה אינה עומדת בדרישות. אסור שתכיל את כתובת האימייל של החשבון'
+          : undefined,
+      });
+      focusFirstInvalid();
+      return;
+    }
+    setFormError(describeError(error));
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (submitting) return;
+    setFormError(undefined);
+    setDone(false);
+
+    const next: Errors = {
+      currentPassword: validateExistingPassword(currentPassword),
+      newPassword: validateChangedPassword(currentPassword, newPassword, user.email),
+      confirmation: validatePasswordConfirmation(newPassword, confirmation),
+    };
+    if (Object.values(next).some((message) => message !== undefined)) {
+      setErrors(next);
+      focusFirstInvalid();
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await changePassword(currentPassword, newPassword);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmation('');
+      setErrors({});
+      setDone(true);
+      announce(DONE_MESSAGE);
+    } catch (error) {
+      showFailure(error);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <section aria-labelledby={headingId} className={sectionClassName}>
+      <h2 id={headingId} className="text-lg font-semibold tracking-tight">
+        שינוי סיסמה
+      </h2>
+
+      {formError !== undefined && <Alert tone="error">{formError}</Alert>}
+      {done && (
+        <Alert tone="success" silent>
+          {DONE_MESSAGE}.
+        </Alert>
+      )}
+
+      <form ref={formRef} noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
+        {/* So a password manager can offer to update the saved entry of THIS account. Invisible and
+            out of the tab order: the address is not something to edit here. */}
+        <input
+          type="text"
+          name="username"
+          autoComplete="username"
+          value={user.email}
+          readOnly
+          tabIndex={-1}
+          aria-hidden="true"
+          className="sr-only"
+        />
+        <Input
+          label="סיסמה נוכחית"
+          type="password"
+          name="currentPassword"
+          autoComplete="current-password"
+          value={currentPassword}
+          onChange={update('currentPassword')}
+          error={errors.currentPassword}
+          readOnly={submitting}
+        />
+        <Input
+          label="סיסמה חדשה"
+          type="password"
+          name="newPassword"
+          autoComplete="new-password"
+          hint={`לפחות ${PASSWORD_MIN_LENGTH} תווים`}
+          value={newPassword}
+          onChange={update('newPassword')}
+          error={errors.newPassword}
+          readOnly={submitting}
+        />
+        <Input
+          label="אימות סיסמה חדשה"
+          type="password"
+          name="confirmation"
+          autoComplete="new-password"
+          value={confirmation}
+          onChange={update('confirmation')}
+          error={errors.confirmation}
+          readOnly={submitting}
+        />
+
+        <p className="text-sm text-ink-muted">
+          אחרי השינוי כל המכשירים האחרים שמחוברים לחשבון יתנתקו, ונשלח אליכם אימייל על כך.
+        </p>
+
+        <Button type="submit" loading={submitting} className="w-full">
+          שינוי סיסמה
+        </Button>
+      </form>
+    </section>
+  );
+};

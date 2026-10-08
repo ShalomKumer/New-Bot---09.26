@@ -25,6 +25,10 @@ export interface FakeAuthClient extends AuthClient {
   readonly resendVerification: ReturnType<typeof vi.fn<AuthClient['resendVerification']>>;
   readonly requestPasswordReset: ReturnType<typeof vi.fn<AuthClient['requestPasswordReset']>>;
   readonly resetPassword: ReturnType<typeof vi.fn<AuthClient['resetPassword']>>;
+  readonly account: ReturnType<typeof vi.fn<AuthClient['account']>>;
+  readonly updateDisplayName: ReturnType<typeof vi.fn<AuthClient['updateDisplayName']>>;
+  readonly changePassword: ReturnType<typeof vi.fn<AuthClient['changePassword']>>;
+  readonly signOutOthers: ReturnType<typeof vi.fn<AuthClient['signOutOthers']>>;
 }
 
 /** Starts signed out; every method is a spy tests can re-program. */
@@ -38,4 +42,10 @@ export const createFakeAuthClient = (): FakeAuthClient => ({
   resendVerification: vi.fn<AuthClient['resendVerification']>().mockResolvedValue(undefined),
   requestPasswordReset: vi.fn<AuthClient['requestPasswordReset']>().mockResolvedValue(undefined),
   resetPassword: vi.fn<AuthClient['resetPassword']>().mockResolvedValue(undefined),
+  account: vi
+    .fn<AuthClient['account']>()
+    .mockResolvedValue({ user: sampleUser(), signIn: { password: true, google: false } }),
+  updateDisplayName: vi.fn<AuthClient['updateDisplayName']>(),
+  changePassword: vi.fn<AuthClient['changePassword']>().mockResolvedValue(undefined),
+  signOutOthers: vi.fn<AuthClient['signOutOthers']>().mockResolvedValue(undefined),
 });

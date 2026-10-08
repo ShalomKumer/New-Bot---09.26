@@ -119,6 +119,35 @@ describe('App routing', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'בוטים' })).toBeVisible();
   });
 
+  it('serves the account page to a verified user', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
+    client.account.mockResolvedValue({
+      user: sampleUser({ emailVerified: true }),
+      signIn: { password: true, google: false },
+    });
+
+    renderAt('/account', client);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'החשבון שלי' })).toBeVisible();
+    expect(await screen.findByRole('heading', { level: 2, name: 'שינוי סיסמה' })).toBeVisible();
+  });
+
+  it('keeps the account page behind sign-in, and behind verification', async () => {
+    renderAt('/account');
+    expect(await screen.findByRole('heading', { level: 1, name: 'התחברות' })).toBeVisible();
+  });
+
+  it('sends an unverified user from the account page to verification', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ emailVerified: false }));
+
+    renderAt('/account', client);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'אימות אימייל' })).toBeVisible();
+    expect(client.account).not.toHaveBeenCalled();
+  });
+
   it('serves the page that moves a bot to another account to a verified user', async () => {
     const client = createFakeAuthClient();
     client.me.mockResolvedValue(sampleUser({ emailVerified: true }));

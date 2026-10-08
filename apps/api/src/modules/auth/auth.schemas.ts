@@ -2,12 +2,13 @@ import { z } from 'zod';
 import { passwordContainsEmail, passwordSchema } from './password.js';
 
 export const emailSchema = z.string().trim().toLowerCase().email().max(254);
+export const displayNameSchema = z.string().trim().min(2).max(80);
 
 export const registerSchema = z
   .object({
     email: emailSchema,
     password: passwordSchema,
-    displayName: z.string().trim().min(2).max(80),
+    displayName: displayNameSchema,
   })
   .strict()
   .superRefine((value, ctx) => {

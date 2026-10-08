@@ -11,7 +11,13 @@ import {
   createSecurityHeaders,
 } from './platform/security/middleware.js';
 import { createHealthRouter } from './modules/health/health.routes.js';
+import {
+  createAccountRouter,
+  createSignOutOthersRouter,
+} from './modules/account/account.routes.js';
+import { createAccountService } from './modules/account/account.service.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
+import { createAuthService } from './modules/auth/auth.service.js';
 import { createRequireAuth, requireVerifiedEmail } from './modules/auth/auth.middleware.js';
 import {
   createGoogleOAuthClient,
@@ -116,6 +122,23 @@ export const createApp = ({
       mailer: appMailer,
       googleClient: resolveGoogleClient(env, googleClient),
     }),
+  );
+
+  // Managing one's own account: name, password, other devices. Verified accounts only, like the
+  // rest of the product - the sign-in itself lives under `/api/auth`.
+  const accountService = createAccountService({
+    logger,
+    mailer: appMailer,
+    sessions: createAuthService({ env, logger }),
+  });
+  app.use(
+    '/api/account',
+    createAccountRouter({ env, service: accountService, requireAuth: requireVerifiedAuth }),
+  );
+  // Under `/api/auth` on purpose: the refresh cookie is only sent there, and this needs it.
+  app.use(
+    '/api/auth/sign-out-others',
+    createSignOutOthersRouter({ env, service: accountService, requireAuth: requireVerifiedAuth }),
   );
 
   const botService = createBotService({

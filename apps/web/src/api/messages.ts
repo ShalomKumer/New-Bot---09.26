@@ -10,6 +10,9 @@ const byCode: Readonly<Record<string, string>> = {
   UNAUTHORIZED: 'יש להתחבר כדי להמשיך',
   INVALID_VERIFICATION_TOKEN: 'הקישור אינו תקין או שפג תוקפו. בקשו קישור חדש',
   INVALID_RESET_TOKEN: 'הקישור אינו תקין או שפג תוקפו. בקשו קישור חדש',
+  INCORRECT_PASSWORD: 'הסיסמה הנוכחית שגויה',
+  NO_PASSWORD: 'החשבון הזה נכנס עם Google ואין לו סיסמה',
+  ACCOUNT_CHANGED: 'החשבון השתנה בזמן הפעולה (למשל באיפוס סיסמה). רעננו את הדף ונסו שוב',
   EMAIL_ALREADY_VERIFIED: 'האימייל כבר אומת',
   VERIFICATION_COOLDOWN: 'נשלח קישור לפני פחות מדקה. המתינו רגע ונסו שוב',
 

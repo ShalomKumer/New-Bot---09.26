@@ -81,7 +81,18 @@ const SessionMenu = () => {
 
   return (
     <>
-      <span className="hidden truncate text-sm text-ink-muted sm:inline">{user.displayName}</span>
+      {user.emailVerified ? (
+        // The name is the way to the account page; the accessible name says where it goes.
+        <NavLink
+          to="/account"
+          aria-label={`החשבון של ${user.displayName}`}
+          className="hidden min-w-0 shrink truncate rounded-full px-3 py-1.5 text-sm text-ink-muted transition-colors hover:bg-surface-secondary hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:inline"
+        >
+          {user.displayName}
+        </NavLink>
+      ) : (
+        <span className="hidden truncate text-sm text-ink-muted sm:inline">{user.displayName}</span>
+      )}
       <button
         type="button"
         onClick={handleLogout}
@@ -169,6 +180,11 @@ export const Navbar = () => {
                 </NavLink>
               </li>
             ))}
+            <li>
+              <NavLink to="/account" className={menuLink}>
+                החשבון שלי
+              </NavLink>
+            </li>
           </ul>
         )}
       </nav>

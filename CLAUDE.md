@@ -59,7 +59,9 @@ minimalist UI, Hebrew RTL, light default + dark.
   withdraw, before anything is ever stored (see `docs/bots-connections.md`).
 - Auth: httpOnly SameSite=Lax cookies, rotating refresh tokens with reuse detection,
   `requireAuth` reloads the user from the DB (never trust the token's role) and compares the token's
-  `sv` with the user's `sessionVersion`, so a password reset kills access tokens at once.
+  `sv` with the user's `sessionVersion`, so a password reset - or a password change from the account
+  page, which asks for the current password and counts a wrong one against the login lock - kills
+  access tokens at once.
 - Google sign-in: identity is Google's `sub`, never the email. Auto-link to an existing account
   only when its email is already verified on our side (see `docs/google-oauth.md`).
 - Email links are single-use and only their SHA-256 is stored. Verification: 24h, redeemed only by
@@ -140,6 +142,7 @@ Check the session's skill list at the start of every session for their exact ski
 - `docs/google-oauth.md` — Google sign-in flow, error codes, console setup.
 - `docs/email-verification.md` — verification flow, rules, error codes, mail setup.
 - `docs/password-reset.md` — password reset: the link, the sessions it ends, the rules, the error codes.
+- `docs/account.md` — the account page: rename, change password (shares the login lock), sign out other devices.
 - `docs/web.md` — web app: dev proxy, routes and guards, API client, forms, test helpers.
 - `docs/design.md` — locked design tokens (colors, shape, type) for `apps/web`.
 - `docs/bots-connections.md` — strategies and users' bots (each with its own sub-account): routes, rules, the decision, error codes.

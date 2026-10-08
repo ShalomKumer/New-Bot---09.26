@@ -68,12 +68,19 @@ describe.each([
     ['down', 'surface'],
     // Primary button: the label is `text-surface` on `bg-accent`.
     ['surface', 'accent'],
+    // Google sign-in button: the label is `text-on-google` on `bg-google`.
+    ['on-google', 'google'],
   ])('%s text on %s', (foreground, background) => {
     expect(contrast(token(foreground), token(background))).toBeGreaterThanOrEqual(AA);
   });
 
   // A field is bordered by `line-strong` (not the quiet `line` of cards and separators) so that its
   // edge can be found. It sits on the page, and - in the replace-key form - on a secondary panel.
+  // The Google button is white on both pages: its stroke is what marks its edge on a white page.
+  it.each(['surface'])('the Google button stroke against %s', (background) => {
+    expect(contrast(token('google-line'), token(background))).toBeGreaterThanOrEqual(NON_TEXT);
+  });
+
   it.each(['surface', 'surface-secondary'])('the field border against %s', (background) => {
     expect(contrast(token('line-strong'), token(background))).toBeGreaterThanOrEqual(NON_TEXT);
   });

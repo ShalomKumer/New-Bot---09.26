@@ -80,6 +80,26 @@ describe('Navbar', () => {
     expect(await screen.findByRole('link', { name: 'אסטרטגיות' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'ניהול' })).not.toBeInTheDocument();
   });
+  it('turns a verified user’s name into the way to their account', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ displayName: 'דנה', emailVerified: true }));
+    renderNavbar(client);
+
+    const link = await screen.findByRole('link', { name: 'החשבון של דנה' });
+
+    expect(link).toHaveAttribute('href', '/account');
+    expect(link).toHaveTextContent('דנה');
+  });
+
+  it('leaves an unverified user’s name as text: the account page is not theirs yet', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ displayName: 'דנה', emailVerified: false }));
+    renderNavbar(client);
+
+    expect(await screen.findByText('דנה')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /החשבון של/ })).not.toBeInTheDocument();
+  });
+
   describe('mobile menu', () => {
     const renderVerified = async (role: 'user' | 'admin' = 'user') => {
       const client = createFakeAuthClient();
@@ -120,7 +140,7 @@ describe('Navbar', () => {
       const hrefs = within(menu as HTMLElement)
         .getAllByRole('link')
         .map((link) => link.getAttribute('href'));
-      expect(hrefs).toEqual(['/strategies', '/bots']);
+      expect(hrefs).toEqual(['/strategies', '/bots', '/account']);
     });
 
     it('offers an admin the same links, with no separate admin area', async () => {
@@ -129,7 +149,7 @@ describe('Navbar', () => {
 
       const menu = document.getElementById('mobile-menu') as HTMLElement;
       expect(within(menu).queryByRole('link', { name: 'ניהול' })).not.toBeInTheDocument();
-      expect(within(menu).getAllByRole('link')).toHaveLength(2);
+      expect(within(menu).getAllByRole('link')).toHaveLength(3);
     });
 
     it('closes on Escape and returns focus to its button', async () => {

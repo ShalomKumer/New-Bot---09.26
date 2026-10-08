@@ -1,4 +1,4 @@
-import { Router, type Request } from 'express';
+import { Router } from 'express';
 import type { Env } from '../../platform/env.js';
 import type { Logger } from '../../platform/logger.js';
 import type { Mailer } from '../../platform/mail/mailer.js';
@@ -11,7 +11,7 @@ import {
 } from './auth.schemas.js';
 import { createAuthService } from './auth.service.js';
 import { createRequireAuth } from './auth.middleware.js';
-import { clearAuthCookies, REFRESH_COOKIE, setAuthCookies } from './cookies.js';
+import { clearAuthCookies, refreshCookieOf, setAuthCookies } from './cookies.js';
 import { createEmailVerificationRouter } from './email-verification/email-verification.routes.js';
 import { createEmailVerificationService } from './email-verification/email-verification.service.js';
 import type { GoogleOAuthClient } from './google/google-client.js';
@@ -20,9 +20,6 @@ import { createPasswordResetRouter } from './password-reset/password-reset.route
 import { createPasswordResetService } from './password-reset/password-reset.service.js';
 import { authRateLimit as limiter } from './rate-limit.js';
 import { metaOf } from './request-meta.js';
-
-const refreshCookieOf = (req: Request): string | undefined =>
-  (req.cookies as Record<string, string | undefined> | undefined)?.[REFRESH_COOKIE];
 
 export interface AuthRouterDependencies {
   readonly env: Env;

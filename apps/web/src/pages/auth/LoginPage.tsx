@@ -5,6 +5,7 @@ import { invalidFieldsOf } from '../../api/fieldErrors.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/Alert.js';
 import { Button } from '../../components/Button.js';
+import { EmailOption } from '../../components/EmailOption.js';
 import { GoogleSignInButton, OrDivider } from '../../components/GoogleSignInButton.js';
 import { returnPathOf } from '../../components/guards.js';
 import { Input } from '../../components/Input.js';
@@ -94,42 +95,45 @@ export const LoginPage = () => {
       <GoogleSignInButton />
       <OrDivider />
 
-      <form ref={formRef} noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
-        <Input
-          label="אימייל"
-          type="email"
-          name="email"
-          autoComplete="email"
-          inputMode="email"
-          autoCapitalize="none"
-          spellCheck={false}
-          value={values.email}
-          onChange={update('email')}
-          error={errors.email}
-          readOnly={submitting}
-        />
-        <Input
-          label="סיסמה"
-          type="password"
-          name="password"
-          autoComplete="current-password"
-          value={values.password}
-          onChange={update('password')}
-          error={errors.password}
-          readOnly={submitting}
-        />
+      <EmailOption>
+        <form ref={formRef} noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
+          <Input
+            label="אימייל"
+            type="email"
+            name="email"
+            autoComplete="email"
+            inputMode="email"
+            autoCapitalize="none"
+            spellCheck={false}
+            value={values.email}
+            onChange={update('email')}
+            error={errors.email}
+            readOnly={submitting}
+            autoFocus
+          />
+          <Input
+            label="סיסמה"
+            type="password"
+            name="password"
+            autoComplete="current-password"
+            value={values.password}
+            onChange={update('password')}
+            error={errors.password}
+            readOnly={submitting}
+          />
 
-        <Link
-          to="/forgot-password"
-          className="-mt-2 -ms-3 inline-flex h-9 items-center self-start rounded-full px-3 text-sm font-medium text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent"
-        >
-          שכחתי סיסמה
-        </Link>
+          <Link
+            to="/forgot-password"
+            className="-mt-2 -ms-3 inline-flex h-9 items-center self-start rounded-full px-3 text-sm font-medium text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent"
+          >
+            שכחתי סיסמה
+          </Link>
 
-        <Button type="submit" loading={submitting} className="w-full">
-          התחברות
-        </Button>
-      </form>
+          <Button type="submit" variant="secondary" loading={submitting} className="w-full">
+            התחברות
+          </Button>
+        </form>
+      </EmailOption>
 
       <p className="text-center text-sm text-ink-muted">
         אין לך חשבון?{' '}

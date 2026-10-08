@@ -6,6 +6,7 @@ import { invalidFieldsOf } from '../../api/fieldErrors.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/Alert.js';
 import { Button } from '../../components/Button.js';
+import { EmailOption } from '../../components/EmailOption.js';
 import { GoogleSignInButton, OrDivider } from '../../components/GoogleSignInButton.js';
 import { Input } from '../../components/Input.js';
 import { Layout } from '../../components/Layout.js';
@@ -117,55 +118,58 @@ export const RegisterPage = () => {
       <GoogleSignInButton />
       <OrDivider />
 
-      <form ref={formRef} noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
-        <Input
-          label="שם"
-          name="displayName"
-          autoComplete="name"
-          value={values.displayName}
-          onChange={update('displayName')}
-          error={errors.displayName}
-          readOnly={submitting}
-        />
-        <Input
-          label="אימייל"
-          type="email"
-          name="email"
-          autoComplete="email"
-          inputMode="email"
-          autoCapitalize="none"
-          spellCheck={false}
-          value={values.email}
-          onChange={update('email')}
-          error={errors.email}
-          readOnly={submitting}
-        />
-        <Input
-          label="סיסמה"
-          type="password"
-          name="password"
-          autoComplete="new-password"
-          hint={`לפחות ${PASSWORD_MIN_LENGTH} תווים`}
-          value={values.password}
-          onChange={update('password')}
-          error={errors.password}
-          readOnly={submitting}
-        />
-        <Input
-          label="אימות סיסמה"
-          type="password"
-          name="confirmation"
-          autoComplete="new-password"
-          value={values.confirmation}
-          onChange={update('confirmation')}
-          error={errors.confirmation}
-          readOnly={submitting}
-        />
+      <EmailOption>
+        <form ref={formRef} noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
+          <Input
+            label="שם"
+            name="displayName"
+            autoComplete="name"
+            value={values.displayName}
+            onChange={update('displayName')}
+            error={errors.displayName}
+            readOnly={submitting}
+            autoFocus
+          />
+          <Input
+            label="אימייל"
+            type="email"
+            name="email"
+            autoComplete="email"
+            inputMode="email"
+            autoCapitalize="none"
+            spellCheck={false}
+            value={values.email}
+            onChange={update('email')}
+            error={errors.email}
+            readOnly={submitting}
+          />
+          <Input
+            label="סיסמה"
+            type="password"
+            name="password"
+            autoComplete="new-password"
+            hint={`לפחות ${PASSWORD_MIN_LENGTH} תווים`}
+            value={values.password}
+            onChange={update('password')}
+            error={errors.password}
+            readOnly={submitting}
+          />
+          <Input
+            label="אימות סיסמה"
+            type="password"
+            name="confirmation"
+            autoComplete="new-password"
+            value={values.confirmation}
+            onChange={update('confirmation')}
+            error={errors.confirmation}
+            readOnly={submitting}
+          />
 
-        <Button type="submit" loading={submitting} className="mt-1 w-full">
-          הרשמה
-        </Button>
-      </form>
+          <Button type="submit" variant="secondary" loading={submitting} className="mt-1 w-full">
+            הרשמה
+          </Button>
+        </form>
+      </EmailOption>
 
       <p className="text-center text-sm text-ink-muted">
         כבר יש לך חשבון?{' '}

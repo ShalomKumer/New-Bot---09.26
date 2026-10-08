@@ -21,12 +21,23 @@ under `.dark` (set on `<html>` by `ThemeContext`) — components never write `da
 | `accent`            | `#0071E3` | `#0A84FF` | Links, primary actions, focus rings, info.   |
 | `up`                | `#248A3D` | `#30D158` | Gains, success.                              |
 | `down`              | `#D70015` | `#FF453A` | Losses, destructive actions, form errors.    |
+| `google`            | `#FFFFFF` | `#FFFFFF` | Fill of the Google sign-in button.           |
+| `on-google`         | `#1F1F1F` | `#1F1F1F` | Its label.                                   |
+| `google-line`       | `#747775` | `#747775` | Its stroke.                                  |
 
 Tinted backgrounds (alert panels, badges) use the opacity modifier on the same token for the
 fill and border — `bg-down/10 border-down/30` — instead of a separate `-50`/`-950` pair per
 tone, and keep the text `ink`: a tone's own color on its 10% tint measures 3.9–4.5:1 in the
 light theme, under WCAG AA (4.5:1) for small text. The tone is carried by the tint, the
 border, and the label itself.
+
+The three `google*` tokens are not part of the Apple palette: they exist for one control, the
+Google sign-in button, and follow Google's branding guidelines, which allow a light, a dark or a
+neutral button and never a colour of our own. It is Google's **light** theme (the user's choice,
+2026-10-08, after trying the dark one): a white pill with a grey stroke, the same in both of our themes.
+The login and registration pages offer two ways in - Google first, and a `secondary` "המשך עם אימייל"
+that opens the form in its place (`components/EmailOption.tsx`); the form's own submit is `secondary`
+too.
 
 The primary button's label is `text-surface` on `bg-accent` — white on the light accent
 (4.7:1), black on the brighter dark accent (5.8:1). A literal `text-white` is 3.7:1 in dark.
