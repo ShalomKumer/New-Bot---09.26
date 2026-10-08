@@ -13,6 +13,10 @@ describe('describeError', () => {
     expect(describeError(new ApiError(429, 'VERIFICATION_COOLDOWN', 'x'))).toMatch(/פחות מדקה/);
   });
 
+  it('has one sentence for every bad reset link, pointing at a new one', () => {
+    expect(describeError(new ApiError(400, 'INVALID_RESET_TOKEN', 'x'))).toMatch(/בקשו קישור חדש/);
+  });
+
   it('explains a bot that changed or vanished under the user, instead of a generic failure', () => {
     expect(describeError(new ApiError(409, 'STATUS_CHANGED_CONCURRENTLY', 'x'))).toMatch(
       /השתנה בינתיים/,

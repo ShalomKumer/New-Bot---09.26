@@ -89,9 +89,12 @@ export const LoginPage = () => {
 
   return (
     <Layout title="התחברות">
-      <form ref={formRef} noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
-        {formError !== undefined && <Alert tone="error">{formError}</Alert>}
+      {formError !== undefined && <Alert tone="error">{formError}</Alert>}
 
+      <GoogleSignInButton />
+      <OrDivider />
+
+      <form ref={formRef} noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
         <Input
           label="אימייל"
           type="email"
@@ -116,13 +119,17 @@ export const LoginPage = () => {
           readOnly={submitting}
         />
 
-        <Button type="submit" loading={submitting} className="mt-1 w-full">
+        <Link
+          to="/forgot-password"
+          className="-mt-2 -ms-3 inline-flex h-9 items-center self-start rounded-full px-3 text-sm font-medium text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent"
+        >
+          שכחתי סיסמה
+        </Link>
+
+        <Button type="submit" loading={submitting} className="w-full">
           התחברות
         </Button>
       </form>
-
-      <OrDivider />
-      <GoogleSignInButton />
 
       <p className="text-center text-sm text-ink-muted">
         אין לך חשבון?{' '}

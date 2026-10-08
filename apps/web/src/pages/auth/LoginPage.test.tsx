@@ -68,6 +68,32 @@ describe('LoginPage', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('puts the Google option first, and the password form after it', () => {
+    renderPage();
+
+    const google = screen.getByRole('link', { name: 'המשך עם Google' });
+    const form = fields().email.closest('form')!;
+    expect(google.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('keeps a failure from Google above the Google option', () => {
+    renderPage({ route: '/login?error=google_failed' });
+
+    const alert = screen.getByRole('alert');
+    const google = screen.getByRole('link', { name: 'המשך עם Google' });
+    expect(alert.compareDocumentPosition(google) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('links to the password reset from the password field', () => {
+    renderPage();
+
+    const link = screen.getByRole('link', { name: 'שכחתי סיסמה' });
+    expect(link).toHaveAttribute('href', '/forgot-password');
+    expect(
+      fields().password.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it('refuses an empty submit without calling the API', async () => {
     const client = renderPage();
 

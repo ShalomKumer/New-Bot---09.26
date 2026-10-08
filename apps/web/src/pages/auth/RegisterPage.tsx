@@ -112,9 +112,12 @@ export const RegisterPage = () => {
 
   return (
     <Layout title="הרשמה">
-      <form ref={formRef} noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
-        {formError !== null && <Alert tone="error">{formError}</Alert>}
+      {formError !== null && <Alert tone="error">{formError}</Alert>}
 
+      <GoogleSignInButton />
+      <OrDivider />
+
+      <form ref={formRef} noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
         <Input
           label="שם"
           name="displayName"
@@ -163,9 +166,6 @@ export const RegisterPage = () => {
           הרשמה
         </Button>
       </form>
-
-      <OrDivider />
-      <GoogleSignInButton />
 
       <p className="text-center text-sm text-ink-muted">
         כבר יש לך חשבון?{' '}

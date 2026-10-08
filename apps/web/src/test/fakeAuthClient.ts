@@ -23,6 +23,8 @@ export interface FakeAuthClient extends AuthClient {
   readonly me: ReturnType<typeof vi.fn<AuthClient['me']>>;
   readonly verifyEmail: ReturnType<typeof vi.fn<AuthClient['verifyEmail']>>;
   readonly resendVerification: ReturnType<typeof vi.fn<AuthClient['resendVerification']>>;
+  readonly requestPasswordReset: ReturnType<typeof vi.fn<AuthClient['requestPasswordReset']>>;
+  readonly resetPassword: ReturnType<typeof vi.fn<AuthClient['resetPassword']>>;
 }
 
 /** Starts signed out; every method is a spy tests can re-program. */
@@ -34,4 +36,6 @@ export const createFakeAuthClient = (): FakeAuthClient => ({
   me: vi.fn<AuthClient['me']>().mockRejectedValue(unauthorized()),
   verifyEmail: vi.fn<AuthClient['verifyEmail']>(),
   resendVerification: vi.fn<AuthClient['resendVerification']>().mockResolvedValue(undefined),
+  requestPasswordReset: vi.fn<AuthClient['requestPasswordReset']>().mockResolvedValue(undefined),
+  resetPassword: vi.fn<AuthClient['resetPassword']>().mockResolvedValue(undefined),
 });

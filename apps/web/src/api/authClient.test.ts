@@ -128,6 +128,42 @@ describe('createAuthClient', () => {
     expect(JSON.parse(String(callOf(fetchImpl, 0).init.body))).toEqual({});
   });
 
+  describe('password reset', () => {
+    it('asks for a link with just the address, and never refreshes a session for it', async () => {
+      const { client, fetchImpl } = setup(json(202, { ok: true }));
+
+      await expect(client.requestPasswordReset('dana@example.com')).resolves.toBeUndefined();
+
+      const { url, init } = callOf(fetchImpl, 0);
+      expect(url).toBe('https://api.test/api/auth/password-reset/request');
+      expect(init.method).toBe('POST');
+      expect(JSON.parse(String(init.body))).toEqual({ email: 'dana@example.com' });
+    });
+
+    it('sets the password with the token in the body, never in the address', async () => {
+      const token = 't'.repeat(43);
+      const { client, fetchImpl } = setup(json(200, { ok: true }));
+
+      await expect(client.resetPassword(token, 'a brand new passphrase')).resolves.toBeUndefined();
+
+      const { url, init } = callOf(fetchImpl, 0);
+      expect(url).toBe('https://api.test/api/auth/password-reset');
+      expect(url).not.toContain(token);
+      expect(JSON.parse(String(init.body))).toEqual({ token, password: 'a brand new passphrase' });
+    });
+
+    it('does not try to refresh a session when the API says 401', async () => {
+      const { client, fetchImpl } = setup(json(401, errorBody('UNAUTHORIZED')));
+
+      const error = (await client
+        .resetPassword('t'.repeat(43), 'a brand new passphrase')
+        .catch((e: unknown) => e)) as ApiError;
+
+      expect(error).toBeInstanceOf(ApiError);
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('expired access token', () => {
     it('refreshes once and retries the original request', async () => {
       const user = sampleUser();

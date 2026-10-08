@@ -9,6 +9,7 @@ const byCode: Readonly<Record<string, string>> = {
   TOO_MANY_REQUESTS: 'יותר מדי בקשות. נסו שוב בעוד כמה דקות',
   UNAUTHORIZED: 'יש להתחבר כדי להמשיך',
   INVALID_VERIFICATION_TOKEN: 'הקישור אינו תקין או שפג תוקפו. בקשו קישור חדש',
+  INVALID_RESET_TOKEN: 'הקישור אינו תקין או שפג תוקפו. בקשו קישור חדש',
   EMAIL_ALREADY_VERIFIED: 'האימייל כבר אומת',
   VERIFICATION_COOLDOWN: 'נשלח קישור לפני פחות מדקה. המתינו רגע ונסו שוב',
 
