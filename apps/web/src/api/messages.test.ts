@@ -17,6 +17,14 @@ describe('describeError', () => {
     expect(describeError(new ApiError(400, 'INVALID_RESET_TOKEN', 'x'))).toMatch(/בקשו קישור חדש/);
   });
 
+  it('has a sentence for the account page’s own refusals', () => {
+    expect(describeError(new ApiError(400, 'INCORRECT_PASSWORD', 'x'))).toBe(
+      'הסיסמה הנוכחית שגויה',
+    );
+    expect(describeError(new ApiError(409, 'NO_PASSWORD', 'x'))).toMatch(/Google/);
+    expect(describeError(new ApiError(409, 'ACCOUNT_CHANGED', 'x'))).toMatch(/רעננו את הדף/);
+  });
+
   it('explains a bot that changed or vanished under the user, instead of a generic failure', () => {
     expect(describeError(new ApiError(409, 'STATUS_CHANGED_CONCURRENTLY', 'x'))).toMatch(
       /השתנה בינתיים/,

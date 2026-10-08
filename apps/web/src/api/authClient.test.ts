@@ -164,6 +164,71 @@ describe('createAuthClient', () => {
     });
   });
 
+  describe('account', () => {
+    it('reads the account with the session cookie', async () => {
+      const summary = { user: sampleUser(), signIn: { password: true, google: false } };
+      const { client, fetchImpl } = setup(json(200, summary));
+
+      await expect(client.account()).resolves.toEqual(summary);
+
+      const { url, init } = callOf(fetchImpl, 0);
+      expect(url).toBe('https://api.test/api/account');
+      expect(init.method).toBe('GET');
+      expect(init.credentials).toBe('include');
+    });
+
+    it('renames with PATCH and returns the user', async () => {
+      const user = sampleUser({ displayName: 'דנה כהן' });
+      const { client, fetchImpl } = setup(json(200, { user }));
+
+      await expect(client.updateDisplayName('דנה כהן')).resolves.toEqual(user);
+
+      const { url, init } = callOf(fetchImpl, 0);
+      expect(url).toBe('https://api.test/api/account');
+      expect(init.method).toBe('PATCH');
+      expect(JSON.parse(String(init.body))).toEqual({ displayName: 'דנה כהן' });
+    });
+
+    it('changes the password with both passwords in the body, never in the address', async () => {
+      const { client, fetchImpl } = setup(json(200, { ok: true }));
+
+      await expect(
+        client.changePassword('correct horse battery staple', 'a brand new passphrase'),
+      ).resolves.toBeUndefined();
+
+      const { url, init } = callOf(fetchImpl, 0);
+      expect(url).toBe('https://api.test/api/account/password');
+      expect(init.method).toBe('POST');
+      expect(JSON.parse(String(init.body))).toEqual({
+        currentPassword: 'correct horse battery staple',
+        newPassword: 'a brand new passphrase',
+      });
+    });
+
+    it('a wrong current password is an error with its code, not a lost session', async () => {
+      const { client, fetchImpl } = setup(json(400, errorBody('INCORRECT_PASSWORD')));
+
+      const error = (await client
+        .changePassword('wrong', 'a brand new passphrase')
+        .catch((e: unknown) => e)) as ApiError;
+
+      expect(error).toBeInstanceOf(ApiError);
+      expect(error.code).toBe('INCORRECT_PASSWORD');
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+    });
+
+    it('signs the other devices out with an empty JSON body', async () => {
+      const { client, fetchImpl } = setup(json(200, { ok: true }));
+
+      await expect(client.signOutOthers()).resolves.toBeUndefined();
+
+      const { url, init } = callOf(fetchImpl, 0);
+      expect(url).toBe('https://api.test/api/account/sign-out-others');
+      expect(init.method).toBe('POST');
+      expect(JSON.parse(String(init.body))).toEqual({});
+    });
+  });
+
   describe('expired access token', () => {
     it('refreshes once and retries the original request', async () => {
       const user = sampleUser();

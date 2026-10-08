@@ -5,6 +5,7 @@ import {
   validateDisplayName,
   validateEmail,
   validateExistingPassword,
+  validateChangedPassword,
   validateNewPassword,
   validatePasswordConfirmation,
 } from './validation.js';
@@ -35,6 +36,31 @@ describe('validateDisplayName', () => {
     expect(validateDisplayName('   ')).toBe('נא להזין שם');
     expect(validateDisplayName('ד')).toMatch(/2 עד 80/);
     expect(validateDisplayName('a'.repeat(81))).toMatch(/2 עד 80/);
+  });
+});
+
+describe('validateChangedPassword', () => {
+  const email = 'dana.levi@example.com';
+  const current = 'correct horse battery staple';
+
+  it('accepts a different password that meets the policy', () => {
+    expect(validateChangedPassword(current, 'a brand new passphrase', email)).toBeUndefined();
+  });
+
+  it('applies the policy first', () => {
+    expect(validateChangedPassword(current, 'short', email)).toMatch(/לפחות 10/);
+    expect(validateChangedPassword(current, `${email} is my password`, email)).toBe(
+      'הסיסמה לא יכולה להכיל את כתובת האימייל',
+    );
+  });
+
+  it('refuses the password the account already has', () => {
+    expect(validateChangedPassword(current, current, email)).toBe('הסיסמה החדשה זהה לנוכחית');
+  });
+
+  it('treats a different case or a trailing space as a different password', () => {
+    expect(validateChangedPassword(current, current.toUpperCase(), email)).toBeUndefined();
+    expect(validateChangedPassword(current, `${current} `, email)).toBeUndefined();
   });
 });
 

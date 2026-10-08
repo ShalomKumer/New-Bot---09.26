@@ -54,6 +54,14 @@ export const validateNewPassword = (password: string, email: string): string | u
   return undefined;
 };
 
+/** A new password for an account that already has one: the policy, and not the same one again. */
+export const validateChangedPassword = (
+  current: string,
+  next: string,
+  email: string,
+): string | undefined =>
+  validateNewPassword(next, email) ?? (next === current ? 'הסיסמה החדשה זהה לנוכחית' : undefined);
+
 export const validatePasswordConfirmation = (
   password: string,
   confirmation: string,

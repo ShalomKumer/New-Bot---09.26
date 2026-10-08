@@ -1,7 +1,13 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ApiError } from '../api/authClient.js';
-import type { AuthClient, LoginInput, RegisterInput, User } from '../api/authClient.js';
+import type {
+  AccountSummary,
+  AuthClient,
+  LoginInput,
+  RegisterInput,
+  User,
+} from '../api/authClient.js';
 
 export interface AuthContextValue {
   readonly user: User | null;
@@ -15,6 +21,11 @@ export interface AuthContextValue {
   readonly resendVerification: () => Promise<void>;
   readonly requestPasswordReset: (email: string) => Promise<void>;
   readonly resetPassword: (token: string, password: string) => Promise<void>;
+  readonly account: () => Promise<AccountSummary>;
+  /** The new name is also the one in `user` from then on. */
+  readonly updateDisplayName: (displayName: string) => Promise<User>;
+  readonly changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
+  readonly signOutOthers: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -83,6 +94,12 @@ export const AuthProvider = ({ client, children }: AuthProviderProps) => {
       // Public calls: a 401 here says nothing about the session, so nothing is forgotten.
       requestPasswordReset: (email) => client.requestPasswordReset(email),
       resetPassword: (token, password) => client.resetPassword(token, password),
+      account: () => forgetUserOn401(client.account()),
+      updateDisplayName: (displayName) =>
+        forgetUserOn401(client.updateDisplayName(displayName)).then(adopt),
+      changePassword: (currentPassword, newPassword) =>
+        forgetUserOn401(client.changePassword(currentPassword, newPassword)),
+      signOutOthers: () => forgetUserOn401(client.signOutOthers()),
     };
   }, [client, user, loading]);
 

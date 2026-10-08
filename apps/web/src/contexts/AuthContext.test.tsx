@@ -32,6 +32,12 @@ const Probe = () => {
       <button onClick={swallow(() => auth.resetPassword('token', 'a brand new passphrase'))}>
         reset
       </button>
+      <button onClick={swallow(() => auth.account())}>account</button>
+      <button onClick={swallow(() => auth.updateDisplayName('דנה כהן'))}>rename</button>
+      <button onClick={swallow(() => auth.changePassword('old passphrase', 'new passphrase'))}>
+        change
+      </button>
+      <button onClick={swallow(() => auth.signOutOthers())}>others</button>
     </div>
   );
 };
@@ -162,6 +168,56 @@ describe('AuthProvider', () => {
     expect(client.requestPasswordReset).toHaveBeenCalledWith('dana@example.com');
     expect(client.resetPassword).toHaveBeenCalledWith('token', 'a brand new passphrase');
     // These calls are public: a 401 says nothing about the session.
+    expect(state()).toHaveTextContent('dana@example.com');
+  });
+
+  it('adopts the renamed user: the name shown everywhere follows', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ displayName: 'דנה' }));
+    client.updateDisplayName.mockResolvedValue(
+      sampleUser({ displayName: 'דנה כהן', email: 'renamed@example.com' }),
+    );
+    renderProbe(client);
+    await waitFor(() => expect(state()).toHaveTextContent('dana@example.com'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'rename' }));
+
+    expect(client.updateDisplayName).toHaveBeenCalledWith('דנה כהן');
+    await waitFor(() => expect(state()).toHaveTextContent('renamed@example.com'));
+  });
+
+  it.each([
+    ['account', 'account'],
+    ['rename', 'updateDisplayName'],
+    ['change', 'changePassword'],
+    ['others', 'signOutOthers'],
+  ] as const)(
+    'forgets the user when the API says the session is gone (%s)',
+    async (button, method) => {
+      const client = createFakeAuthClient();
+      client.me.mockResolvedValue(sampleUser());
+      client[method].mockRejectedValue(unauthorized());
+      renderProbe(client);
+      await waitFor(() => expect(state()).toHaveTextContent('dana@example.com'));
+
+      await userEvent.click(screen.getByRole('button', { name: button }));
+
+      await waitFor(() => expect(state()).toHaveTextContent('signed-out'));
+    },
+  );
+
+  it('keeps the user for a wrong current password: that is not a lost session', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser());
+    client.changePassword.mockRejectedValue(
+      new ApiError(400, 'INCORRECT_PASSWORD', 'The current password is incorrect'),
+    );
+    renderProbe(client);
+    await waitFor(() => expect(state()).toHaveTextContent('dana@example.com'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'change' }));
+
+    expect(client.changePassword).toHaveBeenCalledWith('old passphrase', 'new passphrase');
     expect(state()).toHaveTextContent('dana@example.com');
   });
 

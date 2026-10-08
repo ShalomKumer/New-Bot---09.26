@@ -16,6 +16,12 @@ export interface User {
   readonly createdAt: string;
 }
 
+/** The signed-in user's own account: the user, and how they can sign in. */
+export interface AccountSummary {
+  readonly user: User;
+  readonly signIn: { readonly password: boolean; readonly google: boolean };
+}
+
 export interface RegisterInput {
   readonly email: string;
   readonly password: string;
@@ -40,6 +46,15 @@ export interface AuthClient {
   requestPasswordReset(email: string): Promise<void>;
   /** Sets the new password with the emailed token. Signs nobody in: every session has ended. */
   resetPassword(token: string, password: string): Promise<void>;
+  account(): Promise<AccountSummary>;
+  updateDisplayName(displayName: string): Promise<User>;
+  /**
+   * Needs the current password. Every other session of the account ends; this browser gets a fresh
+   * one (the API sets its cookies), so the user stays signed in here.
+   */
+  changePassword(currentPassword: string, newPassword: string): Promise<void>;
+  /** Ends every other session of the account. This browser stays signed in. */
+  signOutOthers(): Promise<void>;
 }
 
 export type AuthClientOptions =
@@ -110,5 +125,23 @@ export const createAuthClient = (options: AuthClientOptions): AuthClient => {
         body: { token, password },
         refreshOnUnauthorized: false,
       }).then(() => undefined),
+
+    account: () => request<AccountSummary>('/api/account', { method: 'GET' }),
+
+    updateDisplayName: (displayName) =>
+      request<{ user: User }>('/api/account', { method: 'PATCH', body: { displayName } }).then(
+        userOf,
+      ),
+
+    changePassword: (currentPassword, newPassword) =>
+      request<{ ok: true }>('/api/account/password', {
+        method: 'POST',
+        body: { currentPassword, newPassword },
+      }).then(() => undefined),
+
+    signOutOthers: () =>
+      request<{ ok: true }>('/api/account/sign-out-others', { method: 'POST', body: {} }).then(
+        () => undefined,
+      ),
   };
 };
