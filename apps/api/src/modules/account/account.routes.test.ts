@@ -385,6 +385,60 @@ describe('POST /api/account/password', () => {
     );
   });
 
+  it(`checks only ${MAX_FAILED_LOGINS} of the guesses that all arrive at the same moment`, async () => {
+    await makeUser();
+    const cookie = await signIn();
+
+    const results = await Promise.all(
+      Array.from({ length: 20 }, (_unused, i) =>
+        change(cookie, { currentPassword: `parallel guess number ${String(i)}` }),
+      ),
+    );
+
+    // The attempt is claimed before the password is looked at: the rest never get that far.
+    const statuses = results.map((res) => res.status);
+    expect(statuses.filter((s) => s === 400)).toHaveLength(MAX_FAILED_LOGINS);
+    expect(statuses.filter((s) => s === 429)).toHaveLength(20 - MAX_FAILED_LOGINS);
+    const user = await storedUser();
+    expect(user!.failedLoginCount).toBe(MAX_FAILED_LOGINS);
+    expect(user!.lockedUntil).toBeInstanceOf(Date);
+    expect(await verifyPassword(user!.passwordHash!, PASSWORD)).toBe(true);
+    await waitForAuditCount(
+      { action: 'account.password_change', 'metadata.reason': 'wrong_password' },
+      MAX_FAILED_LOGINS,
+    );
+  });
+
+  it('changes the password on the last attempt before the limit, and does not leave the account locked', async () => {
+    await makeUser();
+    const cookie = await signIn();
+    await UserModel.updateOne(
+      { email: EMAIL },
+      { $set: { failedLoginCount: MAX_FAILED_LOGINS - 1 } },
+    );
+
+    const res = await change(cookie);
+
+    expect(res.status).toBe(200);
+    const user = await storedUser();
+    expect(user!.failedLoginCount).toBe(0);
+    expect(user!.lockedUntil).toBeUndefined();
+  });
+
+  it('forgives the earlier wrong guesses when the right password is followed by a refusal', async () => {
+    await makeUser();
+    const cookie = await signIn();
+    await change(cookie, { currentPassword: 'a wrong guess' });
+    await change(cookie, { currentPassword: 'another wrong guess' });
+    expect((await storedUser())!.failedLoginCount).toBe(2);
+
+    // The current password is right, so the guesses are forgiven; the new one is refused over the address.
+    const res = await change(cookie, { newPassword: `${EMAIL} is my new password` });
+
+    expect(res.status).toBe(400);
+    expect((await storedUser())!.failedLoginCount).toBe(0);
+  });
+
   it('shares the count with the login page', async () => {
     await makeUser();
     const cookie = await signIn();
@@ -553,11 +607,16 @@ describe('POST /api/account/password', () => {
     const original = UserModel.findOneAndUpdate.bind(UserModel) as unknown as (
       ...args: unknown[]
     ) => unknown;
-    // The write is the first findOneAndUpdate of a correct change: a reset lands just before it.
-    vi.spyOn(UserModel, 'findOneAndUpdate').mockImplementationOnce(((...args: unknown[]) =>
-      UserModel.updateOne({ email: EMAIL }, { $set: { passwordHash: otherHash } }).then(() =>
+    // The first findOneAndUpdate of a correct change claims the attempt; the second is the write of
+    // the new password, and a reset lands just before that one.
+    let calls = 0;
+    vi.spyOn(UserModel, 'findOneAndUpdate').mockImplementation(((...args: unknown[]) => {
+      calls += 1;
+      if (calls === 1) return original(...args);
+      return UserModel.updateOne({ email: EMAIL }, { $set: { passwordHash: otherHash } }).then(() =>
         original(...args),
-      )) as never);
+      );
+    }) as never);
 
     const res = await change(laptop);
 

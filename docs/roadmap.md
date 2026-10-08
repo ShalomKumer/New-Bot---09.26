@@ -9,7 +9,9 @@ Nothing is committed. The user's direction (2026-10-07): everything that needs a
 connection - the signal worker, the connectivity monitor, the bot's own numbers - waits until most of
 the front end is done. The next feature is chosen with the user, from the front end first.
 
-Shipped most recently: `feature/account-page` - rename, change password, sign out the other devices
+Shipped most recently: `fix/login-lock-claim-first` - the login lock claims the attempt before the
+password is checked, so guesses sent at the same moment cannot all be checked (`docs/account.md`,
+"Lock") -, before it `feature/account-page` - rename, change password, sign out the other devices
 (`docs/account.md`); Google sign-in is the main action of the login and registration pages -, before
 it `feature/password-reset` - the reset link, and every session of the account ending with it
 (`docs/password-reset.md`) -, before it `feature/web-polish` - keyboard and screen-reader behaviour of the web
@@ -163,12 +165,6 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
 - Signal worker - durable queue, per-signal fan-out, order execution.
 - 2FA (TOTP), mandatory for admin accounts. When it lands, a password reset and a password change
   must demand the second factor too (`docs/password-reset.md`, `docs/account.md`, "Not covered yet").
-- **Login lock, claim first (QA of `feature/account-page`, 2026-10-08):** the lock is read at the start
-  of a request and a failure is counted after the password was checked, at the login page and at the
-  account page's password change alike, so guesses in flight at the same moment all get checked. Claim
-  the attempt before checking (one atomic update that counts, and answers "locked" past the limit;
-  reset the count on success and when a lock runs out). One change for both places, in its own
-  branch, before real users.
 - Account page extras (`docs/account.md`, "Not covered yet"): adding a password to a Google-only
   account (needs a fresh Google sign-in first), changing the email, deleting the account, listing the
   devices one by one. Changing the password while signed in is BUILT in `feature/account-page`.

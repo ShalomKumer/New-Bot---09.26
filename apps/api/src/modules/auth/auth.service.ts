@@ -7,7 +7,7 @@ import { AppError, ConflictError, UnauthorizedError } from '../../platform/http/
 import { createAuditService } from '../audit/audit.service.js';
 import { UserModel } from '../users/user.model.js';
 import type { IssuedTokens } from './cookies.js';
-import { isLockedOut, recordFailedPassword } from './lockout.js';
+import { claimPasswordAttempt, clearFailedPasswords, isLockedOut } from './lockout.js';
 import { getDummyHash, hashPassword, verifyPassword } from './password.js';
 import { RefreshSessionModel } from './refresh-session.model.js';
 import type { LoginInput, RegisterInput } from './auth.schemas.js';
@@ -169,7 +169,7 @@ export const createAuthService = ({ env, logger }: { env: Env; logger: Logger })
 
     async login(input, meta) {
       const user = await UserModel.findOne({ email: input.email }).select(
-        '+passwordHash +failedLoginCount +lockedUntil',
+        '+passwordHash +lockedUntil',
       );
 
       if (user === null || typeof user.passwordHash !== 'string') {
@@ -185,7 +185,10 @@ export const createAuthService = ({ env, logger }: { env: Env; logger: Logger })
         throw new InvalidCredentialsError();
       }
 
-      if (isLockedOut(user)) {
+      // The attempt is claimed BEFORE the password is looked at (see `claimPasswordAttempt`): a
+      // lock set by the guesses in flight stops the rest of them. The first test only saves the write.
+      const attempt = isLockedOut(user) ? null : await claimPasswordAttempt(user._id);
+      if (attempt === null) {
         audit.record({
           action: 'auth.login',
           outcome: 'failure',
@@ -199,19 +202,24 @@ export const createAuthService = ({ env, logger }: { env: Env; logger: Logger })
 
       const passwordOk = await verifyPassword(user.passwordHash, input.password);
       if (!passwordOk) {
-        const { failedLoginCount, locked } = await recordFailedPassword(user._id);
         audit.record({
           action: 'auth.login',
           outcome: 'failure',
           actorUserId: user._id,
           ip: meta.ip,
           userAgent: meta.userAgent,
-          metadata: { reason: 'wrong_password', failedLoginCount, locked },
+          metadata: {
+            reason: 'wrong_password',
+            failedLoginCount: attempt.failedLoginCount,
+            locked: attempt.locked,
+          },
         });
         throw new InvalidCredentialsError();
       }
 
       if (user.status !== 'active') {
+        // The password was right: the guesses before it are forgiven, whatever the answer is.
+        await clearFailedPasswords(user._id);
         audit.record({
           action: 'auth.login',
           outcome: 'failure',
