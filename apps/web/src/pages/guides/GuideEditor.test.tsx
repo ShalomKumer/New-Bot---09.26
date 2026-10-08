@@ -42,7 +42,9 @@ const setup = (guideSteps: GuideStep[] = steps()) => {
 
 const renderFlow = (client: ReturnType<typeof setup>, role: 'admin' | 'user') => {
   const auth = createFakeAuthClient();
-  auth.me.mockResolvedValue(sampleUser({ role, emailVerified: true }));
+  auth.me.mockResolvedValue(
+    sampleUser({ role, emailVerified: true, twoFactorEnabled: role === 'admin' }),
+  );
   renderApp(
     <Routes>
       <Route path="/strategies/:id/start" element={<StartTradingPage />} />

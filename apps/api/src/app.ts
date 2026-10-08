@@ -16,6 +16,8 @@ import {
   createSignOutOthersRouter,
 } from './modules/account/account.routes.js';
 import { createAccountService } from './modules/account/account.service.js';
+import { createTwoFactorSettingsService } from './modules/account/two-factor-settings.service.js';
+import { createTwoFactorService } from './modules/auth/two-factor/two-factor.service.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { createAuthService } from './modules/auth/auth.service.js';
 import { createRequireAuth, requireVerifiedEmail } from './modules/auth/auth.middleware.js';
@@ -126,14 +128,27 @@ export const createApp = ({
 
   // Managing one's own account: name, password, other devices. Verified accounts only, like the
   // rest of the product - the sign-in itself lives under `/api/auth`.
+  const sessions = createAuthService({ env, logger });
+  const twoFactor = createTwoFactorService({ env });
   const accountService = createAccountService({
     logger,
     mailer: appMailer,
-    sessions: createAuthService({ env, logger }),
+    sessions,
+    twoFactor,
   });
   app.use(
     '/api/account',
-    createAccountRouter({ env, service: accountService, requireAuth: requireVerifiedAuth }),
+    createAccountRouter({
+      env,
+      service: accountService,
+      twoFactor: createTwoFactorSettingsService({
+        logger,
+        mailer: appMailer,
+        sessions,
+        twoFactor,
+      }),
+      requireAuth: requireVerifiedAuth,
+    }),
   );
   // Under `/api/auth` on purpose: the refresh cookie is only sent there, and this needs it.
   app.use(

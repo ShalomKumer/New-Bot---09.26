@@ -227,3 +227,94 @@ describe('AuthProvider', () => {
     expect(() => render(<Probe />)).toThrow('useAuth must be used within an AuthProvider');
   });
 });
+
+describe('AuthProvider - two-factor', () => {
+  const TwoFactorProbe = () => {
+    const auth = useAuth();
+    const swallow = (action: () => Promise<unknown>) => () => action().catch(() => undefined);
+    return (
+      <div>
+        <output data-testid="state">
+          {auth.loading ? 'loading' : auth.user === null ? 'signed-out' : auth.user.email}
+        </output>
+        <output data-testid="enabled">{String(auth.user?.twoFactorEnabled ?? '')}</output>
+        <button onClick={swallow(() => auth.login({ email: 'dana@example.com', password: 'pw' }))}>
+          login
+        </button>
+        <button onClick={swallow(() => auth.verifyTwoFactor('123456'))}>verify</button>
+        <button onClick={swallow(() => auth.startTwoFactorSetup('pw'))}>setup</button>
+        <button onClick={swallow(() => auth.enableTwoFactor('123456'))}>enable</button>
+        <button onClick={swallow(() => auth.disableTwoFactor('pw', '123456'))}>disable</button>
+      </div>
+    );
+  };
+
+  const renderTwoFactorProbe = (client = createFakeAuthClient()) => {
+    render(
+      <AuthProvider client={client}>
+        <TwoFactorProbe />
+      </AuthProvider>,
+    );
+    return client;
+  };
+
+  it('does not sign anyone in while a code is still owed', async () => {
+    const client = createFakeAuthClient();
+    client.login.mockResolvedValue({ twoFactorRequired: true });
+    renderTwoFactorProbe(client);
+    await waitFor(() => expect(state()).toHaveTextContent('signed-out'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'login' }));
+
+    expect(client.login).toHaveBeenCalled();
+    expect(state()).toHaveTextContent('signed-out');
+  });
+
+  it('signs the user in when the code finishes the sign-in', async () => {
+    const client = createFakeAuthClient();
+    client.verifyTwoFactor.mockResolvedValue(sampleUser({ twoFactorEnabled: true }));
+    renderTwoFactorProbe(client);
+    await waitFor(() => expect(state()).toHaveTextContent('signed-out'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'verify' }));
+
+    await waitFor(() => expect(state()).toHaveTextContent('dana@example.com'));
+    expect(client.verifyTwoFactor).toHaveBeenCalledWith('123456');
+  });
+
+  it('adopts the user that turning two-factor on or off returns', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ role: 'admin', twoFactorEnabled: false }));
+    client.enableTwoFactor.mockResolvedValue(sampleUser({ role: 'admin', twoFactorEnabled: true }));
+    client.disableTwoFactor.mockResolvedValue(
+      sampleUser({ role: 'admin', twoFactorEnabled: false }),
+    );
+    renderTwoFactorProbe(client);
+    await waitFor(() => expect(state()).toHaveTextContent('dana@example.com'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'enable' }));
+    await waitFor(() => expect(screen.getByTestId('enabled')).toHaveTextContent('true'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'disable' }));
+    await waitFor(() => expect(screen.getByTestId('enabled')).toHaveTextContent('false'));
+  });
+
+  it.each([
+    ['setup', 'startTwoFactorSetup'],
+    ['enable', 'enableTwoFactor'],
+    ['disable', 'disableTwoFactor'],
+  ] as const)(
+    'forgets the user when the API says the session is gone (%s)',
+    async (button, method) => {
+      const client = createFakeAuthClient();
+      client.me.mockResolvedValue(sampleUser({ role: 'admin' }));
+      client[method].mockRejectedValue(unauthorized());
+      renderTwoFactorProbe(client);
+      await waitFor(() => expect(state()).toHaveTextContent('dana@example.com'));
+
+      await userEvent.click(screen.getByRole('button', { name: button }));
+
+      await waitFor(() => expect(state()).toHaveTextContent('signed-out'));
+    },
+  );
+});

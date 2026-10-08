@@ -2,7 +2,7 @@ import { Router, type Request, type Response } from 'express';
 import type { Env } from '../../../platform/env.js';
 import type { Logger } from '../../../platform/logger.js';
 import type { SessionIssuer } from '../auth.service.js';
-import { clearAuthCookies, setAuthCookies } from '../cookies.js';
+import { clearAuthCookies, setAuthCookies, setChallengeCookie } from '../cookies.js';
 import { authRateLimit } from '../rate-limit.js';
 import { metaOf } from '../request-meta.js';
 import { GoogleAuthError, type GoogleOAuthClient } from './google-client.js';
@@ -107,10 +107,16 @@ export const createGoogleAuthRouter = ({
         codeVerifier: handshake.codeVerifier,
         nonce: handshake.nonce,
       });
-      const { tokens } = await service.signIn(profile, metaOf(req));
+      const outcome = await service.signIn(profile, metaOf(req));
 
       clearHandshakeCookie(res, env);
-      setAuthCookies(res, env, tokens);
+      if (outcome.kind === 'two_factor') {
+        // Google proved who this is; the account still owes its code, so no session yet.
+        setChallengeCookie(res, env, outcome.challengeToken);
+        res.redirect(302, webUrl('/login/2fa'));
+        return;
+      }
+      setAuthCookies(res, env, outcome.tokens);
       res.redirect(302, webUrl('/'));
     } catch (error) {
       if (error instanceof GoogleAuthError) {

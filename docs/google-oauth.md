@@ -15,7 +15,10 @@ password login.
    secret + verifier, verifies the ID token (signature via Google's JWKS,
    issuer, audience, expiry, `nonce`), and signs the person in.
 4. Redirect to `WEB_APP_URL/` with session cookies, or to
-   `WEB_APP_URL/login?error=<code>` without them.
+   `WEB_APP_URL/login?error=<code>` without them. For an account with **two-factor on**, Google is only
+   the first factor: no session is issued, the browser gets the challenge cookie and is sent to
+   `WEB_APP_URL/login/2fa` (`docs/two-factor.md`) - this holds for the automatic link to a password
+   account too.
 
 The redirect target is always derived from `WEB_APP_URL`. Nothing in the
 request can change it.

@@ -321,3 +321,98 @@ describe('createAuthClient', () => {
     });
   });
 });
+
+describe('createAuthClient - two-factor', () => {
+  it('returns the user for a login, and a marker when a code is still owed', async () => {
+    const user = sampleUser({ emailVerified: true });
+    const { client } = setup(json(200, { user }), json(200, { twoFactorRequired: true }));
+
+    expect(await client.login({ email: 'dana@example.com', password: 'pw' })).toEqual(user);
+    expect(await client.login({ email: 'dana@example.com', password: 'pw' })).toEqual({
+      twoFactorRequired: true,
+    });
+  });
+
+  it('finishes a sign-in with the code, and never retries it as a refresh', async () => {
+    const user = sampleUser({ emailVerified: true, twoFactorEnabled: true });
+    const { client, fetchImpl } = setup(json(200, { user }));
+
+    expect(await client.verifyTwoFactor('123456')).toEqual(user);
+
+    const { url, init } = callOf(fetchImpl, 0);
+    expect(url).toBe('https://api.test/api/auth/2fa');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(String(init.body))).toEqual({ code: '123456' });
+  });
+
+  it('does not try a refresh when the code is refused as a 401-like failure', async () => {
+    const { client, fetchImpl } = setup(json(400, errorBody('SIGN_IN_EXPIRED')));
+
+    await expect(client.verifyTwoFactor('123456')).rejects.toMatchObject({
+      code: 'SIGN_IN_EXPIRED',
+    });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends the code with a password change or a reset only when there is one', async () => {
+    const { client, fetchImpl } = setup(
+      json(200, { ok: true }),
+      json(200, { ok: true }),
+      json(200, { ok: true }),
+      json(200, { ok: true }),
+    );
+
+    await client.changePassword('old', 'new');
+    await client.changePassword('old', 'new', '123456');
+    await client.resetPassword('token', 'new');
+    await client.resetPassword('token', 'new', '123456');
+
+    expect(JSON.parse(String(callOf(fetchImpl, 0).init.body))).toEqual({
+      currentPassword: 'old',
+      newPassword: 'new',
+    });
+    expect(JSON.parse(String(callOf(fetchImpl, 1).init.body))).toEqual({
+      currentPassword: 'old',
+      newPassword: 'new',
+      twoFactorCode: '123456',
+    });
+    expect(JSON.parse(String(callOf(fetchImpl, 2).init.body))).toEqual({
+      token: 'token',
+      password: 'new',
+    });
+    expect(JSON.parse(String(callOf(fetchImpl, 3).init.body))).toEqual({
+      token: 'token',
+      password: 'new',
+      twoFactorCode: '123456',
+    });
+  });
+
+  it('sets up, turns on and turns off', async () => {
+    const on = sampleUser({ role: 'admin', twoFactorEnabled: true });
+    const off = sampleUser({ role: 'admin', twoFactorEnabled: false });
+    const { client, fetchImpl } = setup(
+      json(200, { secret: 'ABCD', otpauthUrl: 'otpauth://totp/x' }),
+      json(200, { user: on }),
+      json(200, { user: off }),
+    );
+
+    expect(await client.startTwoFactorSetup('pw')).toEqual({
+      secret: 'ABCD',
+      otpauthUrl: 'otpauth://totp/x',
+    });
+    expect(await client.enableTwoFactor('123456')).toEqual(on);
+    expect(await client.disableTwoFactor('pw', '654321')).toEqual(off);
+
+    const calls = [0, 1, 2].map((i) => callOf(fetchImpl, i));
+    expect(calls.map((c) => c.url)).toEqual([
+      'https://api.test/api/account/2fa/setup',
+      'https://api.test/api/account/2fa/enable',
+      'https://api.test/api/account/2fa/disable',
+    ]);
+    expect(calls.map((c) => JSON.parse(String(c.init.body)))).toEqual([
+      { currentPassword: 'pw' },
+      { code: '123456' },
+      { currentPassword: 'pw', code: '654321' },
+    ]);
+  });
+});

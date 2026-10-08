@@ -13,7 +13,9 @@ import { StrategyDetailPage } from './StrategyDetailPage.js';
 // The panel lives on the strategy's own page, so it is exercised the way an admin meets it.
 const renderAsAdmin = (botsClient = createFakeBotsClient(), route = '/strategies/bot-1') => {
   const client = createFakeAuthClient();
-  client.me.mockResolvedValue(sampleUser({ role: 'admin', emailVerified: true }));
+  client.me.mockResolvedValue(
+    sampleUser({ role: 'admin', emailVerified: true, twoFactorEnabled: true }),
+  );
   renderApp(
     <Routes>
       <Route path="/strategies" element={<p>strategies list page</p>} />
@@ -342,7 +344,9 @@ describe('the admin panel across strategies', () => {
       );
     };
     const auth = createFakeAuthClient();
-    auth.me.mockResolvedValue(sampleUser({ role: 'admin', emailVerified: true }));
+    auth.me.mockResolvedValue(
+      sampleUser({ role: 'admin', emailVerified: true, twoFactorEnabled: true }),
+    );
     renderApp(
       <Routes>
         <Route

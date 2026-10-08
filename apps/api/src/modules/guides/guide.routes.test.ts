@@ -3,7 +3,12 @@ import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { GUIDE_IMAGE_MAX_BYTES, type GuideStep } from '@app/shared';
 import { createApp } from '../../app.js';
-import { createTestEnv, createTestLogger, useMemoryMongo } from '../../test/helpers.js';
+import {
+  createTestEnv,
+  createTestLogger,
+  enableTwoFactorFor,
+  useMemoryMongo,
+} from '../../test/helpers.js';
 import { AuditLogModel } from '../audit/audit-log.model.js';
 import { UserModel } from '../users/user.model.js';
 import { GuideModel } from './guide.model.js';
@@ -28,7 +33,7 @@ const cookieHeader = (res: request.Response): string => {
   return list.map((c) => c.split(';')[0]!).join('; ');
 };
 
-const registerUser = async (email: string, role?: 'admin') => {
+const registerUser = async (email: string, role?: 'admin', twoFactor = true) => {
   const res = await request(app)
     .post('/api/auth/register')
     .send({ email, password: PASSWORD, displayName: 'Shalom' });
@@ -38,10 +43,15 @@ const registerUser = async (email: string, role?: 'admin') => {
     { _id: userId },
     { $set: { emailVerified: true, ...(role !== undefined ? { role } : {}) } },
   );
+  // Admin routes want two-factor on (`requireRole`): the account is left the way the product leaves it.
+  if (role === 'admin' && twoFactor) await enableTwoFactorFor(userId, env);
   return { cookie: cookieHeader(res), userId };
 };
 
 const registerAdmin = (email = 'admin@example.com') => registerUser(email, 'admin');
+/** An admin who has not turned two-factor on: the role alone, what a stolen password gets. */
+const registerAdminWithoutTwoFactor = (email = 'weak-admin@example.com') =>
+  registerUser(email, 'admin', false);
 
 const step = (overrides: Partial<GuideStep> = {}): GuideStep => ({
   id: 's1',
@@ -545,6 +555,25 @@ describe('GET /api/guide-images/:id', () => {
     expect(res.headers['cache-control']).toContain('max-age=300');
   });
 
+  it('keeps an unpublished screenshot from an admin without two-factor too, and gives it back with it', async () => {
+    const admin = await registerAdmin();
+    const id = await uploadAs(admin.cookie);
+    expect(
+      (await request(app).get(`/api/guide-images/${id}`).set('Cookie', admin.cookie)).status,
+    ).toBe(200);
+
+    // The same session, the same account: only the flag changes.
+    await UserModel.updateOne({ _id: admin.userId }, { $set: { twoFactorEnabled: false } });
+    expect(
+      (await request(app).get(`/api/guide-images/${id}`).set('Cookie', admin.cookie)).status,
+    ).toBe(404);
+
+    await UserModel.updateOne({ _id: admin.userId }, { $set: { twoFactorEnabled: true } });
+    expect(
+      (await request(app).get(`/api/guide-images/${id}`).set('Cookie', admin.cookie)).status,
+    ).toBe(200);
+  });
+
   it('keeps an uploaded screenshot from everyone but admins until a saved guide shows it', async () => {
     const admin = await registerAdmin();
     const user = await registerUser('user@example.com');
@@ -624,3 +653,19 @@ const auditEntry = (action: string) =>
     expect(entry).not.toBeNull();
     return entry!;
   });
+
+describe('the admin guide routes for an admin without two-factor', () => {
+  it('closes writing a guide and uploading a screenshot, and writes nothing', async () => {
+    const weak = await registerAdminWithoutTwoFactor();
+
+    const saved = await save(weak.cookie, { expectedVersion: 0, steps: [step()] });
+    const uploaded = await upload(weak.cookie, PNG);
+
+    for (const res of [saved, uploaded]) {
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe('TWO_FACTOR_REQUIRED');
+    }
+    expect(await GuideModel.countDocuments()).toBe(0);
+    expect(await GuideImageModel.countDocuments()).toBe(0);
+  });
+});

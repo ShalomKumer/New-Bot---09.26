@@ -7,15 +7,17 @@ import { buttonClassName } from '../../components/Button.js';
 import { Layout } from '../../components/Layout.js';
 import { LoadingState } from '../../components/LoadingState.js';
 import { useAuth } from '../../contexts/AuthContext.js';
+import { TwoFactorNotice } from '../../components/TwoFactorNotice.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
+import { useAdminAccess } from '../../hooks/useAdminAccess.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
 import { BOT_STATUS_LABELS, BOT_STATUS_TONES } from './statusDisplay.js';
 
 export const StrategiesPage = () => {
   const client = useBotsClient();
-  const { user, loading: authLoading } = useAuth();
+  const { loading: authLoading } = useAuth();
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
-  const isAdmin = user?.role === 'admin';
+  const { isAdmin, needsTwoFactor } = useAdminAccess();
 
   const [strategies, setStrategies] = useState<readonly (CatalogBot | AdminBot)[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -45,6 +47,7 @@ export const StrategiesPage = () => {
 
   return (
     <Layout title="אסטרטגיות" maxWidth="lg">
+      {needsTwoFactor && <TwoFactorNotice />}
       {isAdmin && (
         <div className="flex items-center justify-between gap-4">
           <p className="text-ink-muted">

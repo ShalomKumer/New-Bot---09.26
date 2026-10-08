@@ -2,6 +2,7 @@ import { screen, waitForElementToBeRemoved } from '@testing-library/react';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../api/http.js';
+import { createFakeAuthClient, sampleUser } from '../../test/fakeAuthClient.js';
 import { createFakeBotsClient, sampleCatalogBot } from '../../test/fakeBotsClient.js';
 import { renderApp } from '../../test/render.js';
 import { StrategyDetailPage } from './StrategyDetailPage.js';
@@ -86,5 +87,27 @@ describe('StrategyDetailPage', () => {
     renderPage(client);
 
     expect(await screen.findByText('verify page')).toBeInTheDocument();
+  });
+});
+
+describe('StrategyDetailPage as an admin without two-factor', () => {
+  it('shows the public page, says how to get the admin tools, and never calls the admin API', async () => {
+    const auth = createFakeAuthClient();
+    auth.me.mockResolvedValue(
+      sampleUser({ role: 'admin', emailVerified: true, twoFactorEnabled: false }),
+    );
+    const client = createFakeBotsClient();
+    client.getBot.mockResolvedValue(sampleCatalogBot({ id: 'bot-1', name: 'BTC 1D' }));
+    renderApp(
+      <Routes>
+        <Route path="/strategies/:id" element={<StrategyDetailPage />} />
+      </Routes>,
+      { route: '/strategies/bot-1', botsClient: client, client: auth },
+    );
+    await waitForLoaded();
+
+    expect(screen.getByRole('heading', { level: 1, name: 'BTC 1D' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('יש להפעיל אימות דו-שלבי');
+    expect(client.admin.getBot).not.toHaveBeenCalled();
   });
 });

@@ -7,6 +7,8 @@ import { createMemoryMailer, type Mailer } from '../../../platform/mail/mailer.j
 import {
   createTestEnv,
   createTestLogger,
+  enableTwoFactorFor,
+  totpNow,
   useMemoryMongo,
   waitForAuditCount,
   waitForAuditEntry,
@@ -688,5 +690,112 @@ describe('POST /api/auth/password-reset', () => {
     const dump = JSON.stringify(await AuditLogModel.find({}).lean());
     expect(dump).not.toContain(token);
     expect(dump).not.toContain(NEW_PASSWORD);
+  });
+});
+
+describe('POST /api/auth/password-reset for an account with two-factor on', () => {
+  const wrongCode = (secret: string): string =>
+    totpNow(secret, 0) === '000000' ? '111111' : '000000';
+
+  const protectedUser = async () => {
+    const user = await makeUser();
+    const secret = await enableTwoFactorFor(user._id, env);
+    return { user, secret };
+  };
+
+  it('resets with the link AND a right code', async () => {
+    const { user, secret } = await protectedUser();
+    const token = await requestToken();
+
+    const res = await redeem({ token, password: NEW_PASSWORD, twoFactorCode: totpNow(secret) });
+
+    expect(res.status).toBe(200);
+    const row = await UserModel.findById(user._id).select('+passwordHash');
+    expect(await verifyPassword(row!.passwordHash!, NEW_PASSWORD)).toBe(true);
+  });
+
+  it('asks for the code without spending the link', async () => {
+    const { user, secret } = await protectedUser();
+    const token = await requestToken();
+
+    const asked = await redeem({ token, password: NEW_PASSWORD });
+
+    expect(asked.status).toBe(400);
+    expect(asked.body.error.code).toBe('TWO_FACTOR_CODE_REQUIRED');
+    const row = await UserModel.findById(user._id).select('+passwordHash +twoFactorFailedCount');
+    expect(await verifyPassword(row!.passwordHash!, PASSWORD)).toBe(true);
+    expect(row!.twoFactorFailedCount).toBe(0);
+    // The same link still works once the code is there.
+    const done = await redeem({ token, password: NEW_PASSWORD, twoFactorCode: totpNow(secret) });
+    expect(done.status).toBe(200);
+  });
+
+  it('refuses a wrong code without spending the link, and the password stays', async () => {
+    const { user, secret } = await protectedUser();
+    const token = await requestToken();
+
+    const bad = await redeem({ token, password: NEW_PASSWORD, twoFactorCode: wrongCode(secret) });
+
+    expect(bad.status).toBe(400);
+    expect(bad.body.error.code).toBe('INVALID_TWO_FACTOR_CODE');
+    const row = await UserModel.findById(user._id).select('+passwordHash');
+    expect(await verifyPassword(row!.passwordHash!, PASSWORD)).toBe(true);
+    expect(await PasswordResetTokenModel.countDocuments({ userId: user._id, usedAt: null })).toBe(
+      1,
+    );
+    const entry = await waitForAuditEntry({ action: 'auth.password_reset', outcome: 'failure' });
+    expect(entry.metadata).toEqual({ reason: 'wrong_code' });
+  });
+
+  it('locks the codes after the allowance of wrong ones: the link alone is no way round it', async () => {
+    const { secret } = await protectedUser();
+    const token = await requestToken();
+    for (let i = 0; i < 5; i += 1) {
+      const res = await redeem({ token, password: NEW_PASSWORD, twoFactorCode: wrongCode(secret) });
+      expect(res.status).toBe(400);
+    }
+
+    const locked = await redeem({ token, password: NEW_PASSWORD, twoFactorCode: totpNow(secret) });
+
+    expect(locked.status).toBe(429);
+    expect(locked.body.error.code).toBe('ACCOUNT_LOCKED');
+  });
+
+  it('does not spend the code on a password the rules refuse', async () => {
+    const { user, secret } = await protectedUser();
+    const token = await requestToken();
+
+    const res = await redeem({
+      token,
+      password: `my-${EMAIL}-pass`,
+      twoFactorCode: totpNow(secret),
+    });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    const row = await UserModel.findById(user._id).select('+twoFactorLastStep');
+    expect(row!.twoFactorLastStep).toBeUndefined();
+  });
+
+  it('does not ask an account without two-factor for a code, and ignores one', async () => {
+    await makeUser();
+    const token = await requestToken();
+
+    const res = await redeem({ token, password: NEW_PASSWORD, twoFactorCode: '000000' });
+
+    expect(res.status).toBe(200);
+  });
+
+  it('keeps the dead-link answer for a bad link, whatever the code is', async () => {
+    await protectedUser();
+
+    const res = await redeem({
+      token: 'A'.repeat(43),
+      password: NEW_PASSWORD,
+      twoFactorCode: '123456',
+    });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('INVALID_RESET_TOKEN');
   });
 });

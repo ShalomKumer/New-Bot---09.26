@@ -222,7 +222,9 @@ describe('App routing', () => {
 
   it('serves the new-strategy page to a verified admin', async () => {
     const client = createFakeAuthClient();
-    client.me.mockResolvedValue(sampleUser({ role: 'admin', emailVerified: true }));
+    client.me.mockResolvedValue(
+      sampleUser({ role: 'admin', emailVerified: true, twoFactorEnabled: true }),
+    );
 
     renderAt('/strategies/new', client);
 
@@ -240,4 +242,45 @@ describe('App routing', () => {
       expect(await screen.findByRole('heading', { level: 1, name: 'הדף לא נמצא' })).toBeVisible();
     },
   );
+});
+
+describe('App routing - the second step of signing in', () => {
+  it('serves the code page to a visitor', async () => {
+    renderAt('/login/2fa');
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'אימות דו-שלבי' })).toBeVisible();
+    expect(screen.getByLabelText('קוד אימות')).toBeVisible();
+  });
+
+  it('sends someone who is already signed in away from it, like the login page', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
+
+    renderAt('/login/2fa', client);
+
+    expect(await screen.findByRole('heading', { level: 1, name: /^שלום, / })).toBeVisible();
+    expect(screen.queryByLabelText('קוד אימות')).not.toBeInTheDocument();
+  });
+
+  it('walks the whole way: password, then the code, then in', async () => {
+    const client = createFakeAuthClient();
+    client.login.mockResolvedValue({ twoFactorRequired: true });
+    client.verifyTwoFactor.mockImplementation(() => {
+      client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
+      return Promise.resolve(sampleUser({ emailVerified: true }));
+    });
+    renderAt('/login', client);
+    await userEvent.click(await screen.findByRole('button', { name: 'המשך עם אימייל' }));
+    await userEvent.type(screen.getByLabelText('אימייל'), 'dana@example.com');
+    await userEvent.type(screen.getByLabelText('סיסמה'), 'a password');
+    await userEvent.click(screen.getByRole('button', { name: 'התחברות' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'אימות דו-שלבי' })).toBeVisible();
+
+    await userEvent.type(screen.getByLabelText('קוד אימות'), '123456');
+    await userEvent.click(screen.getByRole('button', { name: 'אימות' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: /^שלום, / })).toBeVisible();
+    expect(client.verifyTwoFactor).toHaveBeenCalledWith('123456');
+  });
 });

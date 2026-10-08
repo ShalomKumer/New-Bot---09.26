@@ -11,6 +11,7 @@ import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage.js';
 import { LoginPage } from './pages/auth/LoginPage.js';
 import { RegisterPage } from './pages/auth/RegisterPage.js';
 import { ResetPasswordPage } from './pages/auth/ResetPasswordPage.js';
+import { TwoFactorLoginPage } from './pages/auth/TwoFactorLoginPage.js';
 import { VerifyEmailPage } from './pages/auth/VerifyEmailPage.js';
 import { AccountPage } from './pages/account/AccountPage.js';
 import { HomePage } from './pages/HomePage.js';
@@ -37,6 +38,7 @@ export const App = ({ client, botsClient }: AppProps) => (
             <Route element={<RequireGuest />}>
               <Route path="/register" element={<RegisterPage />} />
               <Route path="/login" element={<LoginPage />} />
+              <Route path="/login/2fa" element={<TwoFactorLoginPage />} />
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             </Route>
             {/* Open to everyone: the emailed link must work for whoever holds it, signed in or not. */}

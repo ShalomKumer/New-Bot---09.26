@@ -1,4 +1,4 @@
-import { pino, type Logger } from 'pino';
+import { pino, type DestinationStream, type Logger } from 'pino';
 import type { Env } from './env.js';
 
 /**
@@ -13,6 +13,9 @@ const REDACTED_PATHS = [
   'currentPassword',
   'newPassword',
   'passwordHash',
+  'twoFactorCode',
+  'twoFactorSecret',
+  'otpauthUrl',
   'apiKey',
   'apiSecret',
   'secretKey',
@@ -22,6 +25,9 @@ const REDACTED_PATHS = [
   '*.currentPassword',
   '*.newPassword',
   '*.passwordHash',
+  '*.twoFactorCode',
+  '*.twoFactorSecret',
+  '*.otpauthUrl',
   '*.apiKey',
   '*.apiSecret',
   '*.secretKey',
@@ -34,13 +40,17 @@ const REDACTED_PATHS = [
   '*.*.apiSecret',
 ];
 
-export const createLogger = (env: Env): Logger =>
-  pino({
-    level: env.LOG_LEVEL,
-    redact: { paths: REDACTED_PATHS, censor: '[redacted]' },
-    formatters: {
-      level: (label) => ({ level: label }),
+/** `destination` is for tests that read what would have been written; production writes to stdout. */
+export const createLogger = (env: Env, destination?: DestinationStream): Logger =>
+  pino(
+    {
+      level: env.LOG_LEVEL,
+      redact: { paths: REDACTED_PATHS, censor: '[redacted]' },
+      formatters: {
+        level: (label) => ({ level: label }),
+      },
     },
-  });
+    destination,
+  );
 
 export type { Logger };

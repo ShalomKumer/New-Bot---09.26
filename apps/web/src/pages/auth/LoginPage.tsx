@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { isTwoFactorRequired } from '../../api/authClient.js';
 import { invalidFieldsOf } from '../../api/fieldErrors.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/Alert.js';
@@ -78,8 +79,13 @@ export const LoginPage = () => {
 
     setSubmitting(true);
     try {
-      const user = await login({ email: values.email.trim(), password: values.password });
-      const fallback = user.emailVerified ? '/' : '/verify-email';
+      const result = await login({ email: values.email.trim(), password: values.password });
+      if (isTwoFactorRequired(result)) {
+        // The password was right; the code is the other half. Where to return to travels along.
+        navigate('/login/2fa', { replace: true, state: location.state });
+        return;
+      }
+      const fallback = result.emailVerified ? '/' : '/verify-email';
       navigate(returnPathOf(location.state) ?? fallback, { replace: true });
     } catch (error) {
       setSubmitting(false);

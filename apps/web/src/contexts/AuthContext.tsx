@@ -1,11 +1,14 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ApiError } from '../api/authClient.js';
+import { isTwoFactorRequired } from '../api/authClient.js';
 import type {
   AccountSummary,
   AuthClient,
   LoginInput,
+  LoginResult,
   RegisterInput,
+  TwoFactorSetup,
   User,
 } from '../api/authClient.js';
 
@@ -15,16 +18,30 @@ export interface AuthContextValue {
   readonly loading: boolean;
   readonly googleSignInUrl: string;
   readonly register: (input: RegisterInput) => Promise<User>;
-  readonly login: (input: LoginInput) => Promise<User>;
+  /** The user when signed in; `{ twoFactorRequired: true }` when a code is still owed. */
+  readonly login: (input: LoginInput) => Promise<LoginResult>;
+  readonly verifyTwoFactor: (code: string) => Promise<User>;
   readonly logout: () => Promise<void>;
   readonly verifyEmail: (token: string) => Promise<User>;
   readonly resendVerification: () => Promise<void>;
   readonly requestPasswordReset: (email: string) => Promise<void>;
-  readonly resetPassword: (token: string, password: string) => Promise<void>;
+  readonly resetPassword: (
+    token: string,
+    password: string,
+    twoFactorCode?: string,
+  ) => Promise<void>;
   readonly account: () => Promise<AccountSummary>;
   /** The new name is also the one in `user` from then on. */
   readonly updateDisplayName: (displayName: string) => Promise<User>;
-  readonly changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
+  readonly changePassword: (
+    currentPassword: string,
+    newPassword: string,
+    twoFactorCode?: string,
+  ) => Promise<void>;
+  readonly startTwoFactorSetup: (currentPassword: string) => Promise<TwoFactorSetup>;
+  /** The user it returns (two-factor on) is the one in `user` from then on. */
+  readonly enableTwoFactor: (code: string) => Promise<User>;
+  readonly disableTwoFactor: (currentPassword: string, code: string) => Promise<User>;
   readonly signOutOthers: () => Promise<void>;
 }
 
@@ -81,7 +98,11 @@ export const AuthProvider = ({ client, children }: AuthProviderProps) => {
       loading,
       googleSignInUrl: client.googleSignInUrl,
       register: (input) => client.register(input).then(adopt),
-      login: (input) => client.login(input).then(adopt),
+      login: (input) =>
+        client
+          .login(input)
+          .then((result) => (isTwoFactorRequired(result) ? result : adopt(result))),
+      verifyTwoFactor: (code) => client.verifyTwoFactor(code).then(adopt),
       logout: async () => {
         try {
           await client.logout();
@@ -93,12 +114,16 @@ export const AuthProvider = ({ client, children }: AuthProviderProps) => {
       resendVerification: () => forgetUserOn401(client.resendVerification()),
       // Public calls: a 401 here says nothing about the session, so nothing is forgotten.
       requestPasswordReset: (email) => client.requestPasswordReset(email),
-      resetPassword: (token, password) => client.resetPassword(token, password),
+      resetPassword: (...args) => client.resetPassword(...args),
       account: () => forgetUserOn401(client.account()),
       updateDisplayName: (displayName) =>
         forgetUserOn401(client.updateDisplayName(displayName)).then(adopt),
-      changePassword: (currentPassword, newPassword) =>
-        forgetUserOn401(client.changePassword(currentPassword, newPassword)),
+      changePassword: (...args) => forgetUserOn401(client.changePassword(...args)),
+      startTwoFactorSetup: (currentPassword) =>
+        forgetUserOn401(client.startTwoFactorSetup(currentPassword)),
+      enableTwoFactor: (code) => forgetUserOn401(client.enableTwoFactor(code)).then(adopt),
+      disableTwoFactor: (currentPassword, code) =>
+        forgetUserOn401(client.disableTwoFactor(currentPassword, code)).then(adopt),
       signOutOthers: () => forgetUserOn401(client.signOutOthers()),
     };
   }, [client, user, loading]);

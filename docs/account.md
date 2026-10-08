@@ -10,6 +10,9 @@ every one needs a verified email, like the rest of the product.
 | `PATCH /api/account`             | `{ displayName }` - the same rule as registration (2-80 characters, trimmed).                        |
 | `POST /api/account/password`     | `{ currentPassword, newPassword }` - see below.                                                      |
 | `POST /api/auth/sign-out-others` | `{}` - ends every other session of the account. Under `/api/auth`, see below.                        |
+| `POST /api/account/2fa/setup`    | `{ currentPassword }` - admins: start turning two-factor on. See `docs/two-factor.md`.               |
+| `POST /api/account/2fa/enable`   | `{ code }` - the first code from the app turns it on and ends every other session.                   |
+| `POST /api/account/2fa/disable`  | `{ currentPassword, code }` - turns it off and ends every other session.                             |
 
 Bodies are JSON only (`415` otherwise) and strict: a field the route does not name is a `400`, so a
 `role` slipped into the rename changes nothing.
@@ -21,6 +24,10 @@ Bodies are JSON only (`415` otherwise) and strict: a field the route does not na
 2. The new password must meet the policy (10-128 characters, not only whitespace), must differ from the
    current one, and must not contain the account's email address. All of that is checked before the
    current password is, except the email rule, which needs the account and so comes right after it.
+   An account with **two-factor on** also sends `twoFactorCode` (`400 TWO_FACTOR_CODE_REQUIRED` when it is
+   missing, asked before anything is counted). The code is checked **after** the password and the
+   address rule, so a wrong password or a new password the rules refuse never burns a code
+   (`docs/two-factor.md`).
 3. One write sets the new password hash and `$inc`s `sessionVersion`, filtered on the account still
    being `active` **and still having the password hash that was checked** (the new hash is computed in
    between). A reset or a second change that landed meanwhile is never overwritten: it answers
@@ -90,7 +97,9 @@ changes the password, which ends every session.
 An account with no password has nothing to change: `POST /api/account/password` answers
 `409 NO_PASSWORD`, and the page shows a line saying so instead of a form. **Nothing here adds a
 password to such an account.** If it did, a stolen session could plant one and keep the account for
-good; doing it safely needs a fresh Google sign-in right before, which is its own feature.
+good; doing it safely needs a fresh Google sign-in right before, which is its own feature. Until it
+exists, a Google-only **admin** cannot turn two-factor on either (it asks for the password), so its
+admin routes stay closed (`docs/two-factor.md`).
 
 ## Error codes
 
@@ -132,5 +141,5 @@ and "מכשירים מחוברים". The user's name in the bar is the way in; t
 - **Changing the email**, which touches verification and the automatic link to Google.
 - **Deleting the account**, which touches bots and exchange keys.
 - **Listing the devices** one by one: only "all the others" is offered.
-- **2FA.** When it lands, changing the password must demand the second factor too, and so must a reset
-  (`docs/roadmap.md`).
+- **Two-factor for regular users**, and backup codes: for now it is for admins (`docs/two-factor.md`).
+  Changing the password and a reset already demand the code from an account that has it on.

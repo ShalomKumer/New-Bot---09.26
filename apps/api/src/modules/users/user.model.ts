@@ -1,5 +1,6 @@
 import { model, Schema, type InferSchemaType, type Model } from 'mongoose';
 import { userRoleSchema, userStatusSchema } from '@app/shared';
+import { encryptedSecretSchema } from '../../platform/db/encrypted-secret-schema.js';
 
 /**
  * A person with an account.
@@ -36,9 +37,30 @@ const userSchema = new Schema(
     role: { type: String, required: true, enum: userRoleSchema.options, default: 'user' },
     status: { type: String, required: true, enum: userStatusSchema.options, default: 'active' },
 
-    /** TOTP shared secret, encrypted. Mandatory for admins before they can act. */
-    twoFactorSecret: { type: String, select: false },
+    /**
+     * TOTP shared secret (base32), AES-256-GCM, bound to this user (`two-factor.service.ts`).
+     * Present exactly while `twoFactorEnabled` is true. Mandatory for admins before they can act.
+     */
+    twoFactorSecret: { type: encryptedSecretSchema, select: false },
     twoFactorEnabled: { type: Boolean, required: true, default: false },
+
+    /**
+     * A secret that is being set up: it becomes `twoFactorSecret` only when its owner types a code
+     * from it, so a setup that is abandoned changes nothing. A new setup replaces it.
+     */
+    twoFactorPendingSecret: { type: encryptedSecretSchema, select: false },
+    twoFactorPendingUntil: { type: Date, select: false },
+
+    /**
+     * The newest time step whose code was accepted. A code is good once: a step at or below this
+     * one is refused, so a code that was seen (over a shoulder, in a proxy log) cannot be replayed
+     * inside its 90-second window.
+     */
+    twoFactorLastStep: { type: Number, select: false },
+
+    /** The lock for wrong CODES - its own, so a right password does not hand out fresh guesses. */
+    twoFactorFailedCount: { type: Number, required: true, default: 0, select: false },
+    twoFactorLockedUntil: { type: Date, select: false },
 
     lastLoginAt: { type: Date },
 
@@ -71,6 +93,11 @@ const userSchema = new Schema(
         // survive serialisation to a client.
         delete ret['passwordHash'];
         delete ret['twoFactorSecret'];
+        delete ret['twoFactorPendingSecret'];
+        delete ret['twoFactorPendingUntil'];
+        delete ret['twoFactorLastStep'];
+        delete ret['twoFactorFailedCount'];
+        delete ret['twoFactorLockedUntil'];
         delete ret['failedLoginCount'];
         delete ret['lockedUntil'];
         delete ret['sessionVersion'];

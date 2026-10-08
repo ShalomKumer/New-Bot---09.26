@@ -74,3 +74,13 @@ export const validatePasswordConfirmation = (
 /** A login only checks that something was typed; the policy applies to new passwords. */
 export const validateExistingPassword = (password: string): string | undefined =>
   password === '' ? 'נא להזין סיסמה' : undefined;
+
+/** An authenticator app shows the code in two groups of three ("123 456"): the space is not part of it. */
+export const normalizeTwoFactorCode = (value: string): string => value.replace(/\s+/g, '');
+
+export const validateTwoFactorCode = (value: string): string | undefined => {
+  const code = normalizeTwoFactorCode(value);
+  if (code === '') return 'נא להזין את הקוד מהאפליקציה';
+  if (!/^\d{6}$/.test(code)) return 'הקוד הוא בן 6 ספרות';
+  return undefined;
+};

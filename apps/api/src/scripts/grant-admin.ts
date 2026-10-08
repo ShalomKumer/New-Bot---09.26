@@ -22,7 +22,7 @@ const main = async (): Promise<void> => {
 
   await connectToDatabase({ env, logger });
 
-  const user = await UserModel.findOne({ email });
+  const user = await UserModel.findOne({ email }).select('+passwordHash');
   if (user === null) {
     throw new Error(`No account found for ${email}`);
   }
@@ -31,6 +31,17 @@ const main = async (): Promise<void> => {
   } else {
     await UserModel.updateOne({ _id: user._id }, { $set: { role: 'admin' } });
     console.warn(`${email} is now an admin.`);
+  }
+  // Admin routes stay closed until the account has two-factor on, and turning it on asks for the
+  // password - so an account that signs in with Google only can never open them (docs/two-factor.md).
+  if (typeof user.passwordHash !== 'string') {
+    console.warn(
+      `Warning: ${email} has no password (it signs in with Google). Two-factor cannot be turned on without one, so its admin pages will stay closed.`,
+    );
+  } else if (!user.twoFactorEnabled) {
+    console.warn(
+      `${email} must turn on two-factor authentication at /account before the admin pages open.`,
+    );
   }
 
   await disconnectFromDatabase();

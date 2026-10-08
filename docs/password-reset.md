@@ -24,19 +24,20 @@ issued to, so a logged copy is worth nothing.)
 
 ## Rules
 
-| Rule                                                                    | Why                                                                                                                       |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| The request route answers every address identically, and answers first. | The body, the status and the time it takes say nothing about whether an account exists. The work happens after the reply. |
-| Only the newest link works; each link works once.                       | A link found later in an inbox or a log is worthless. The single use is one atomic update.                                |
-| Links expire after 60 minutes (`PASSWORD_RESET_TTL_MINUTES`).           | Shorter than a verification link on purpose: this one can take over an account.                                           |
-| Only the SHA-256 of the token is stored.                                | A database leak does not hand out valid links.                                                                            |
-| The link is tied to the address it was sent to.                         | Changing the account's email later must not leave a live link behind.                                                     |
-| One error for every bad link (`INVALID_RESET_TOKEN`).                   | No oracle for which tokens exist, expired, were used, or belong to a suspended account.                                   |
-| A new password is checked before the link is spent.                     | A password the policy refuses costs the user nothing; they try another with the same link.                                |
-| Success ends every session of the account.                              | See "Sessions" below.                                                                                                     |
-| 60 s cooldown per account, plus 5 requests / 15 min per IP.             | No mail-bombing. The cooldown is one atomic claim on the user, so two requests at once cannot both send.                  |
-| A suspended account gets nothing, and cannot redeem a link.             | Suspension must not be undone by an email.                                                                                |
-| Redeeming verifies the address (`emailVerified: true`).                 | The link reached the inbox, which is the proof verification asks for.                                                     |
+| Rule                                                                              | Why                                                                                                                                                     |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The request route answers every address identically, and answers first.           | The body, the status and the time it takes say nothing about whether an account exists. The work happens after the reply.                               |
+| Only the newest link works; each link works once.                                 | A link found later in an inbox or a log is worthless. The single use is one atomic update.                                                              |
+| Links expire after 60 minutes (`PASSWORD_RESET_TTL_MINUTES`).                     | Shorter than a verification link on purpose: this one can take over an account.                                                                         |
+| Only the SHA-256 of the token is stored.                                          | A database leak does not hand out valid links.                                                                                                          |
+| The link is tied to the address it was sent to.                                   | Changing the account's email later must not leave a live link behind.                                                                                   |
+| One error for every bad link (`INVALID_RESET_TOKEN`).                             | No oracle for which tokens exist, expired, were used, or belong to a suspended account.                                                                 |
+| A new password is checked before the link is spent.                               | A password the policy refuses costs the user nothing; they try another with the same link.                                                              |
+| An account with two-factor on needs its code too, asked before the link is spent. | The link alone is a mailbox, which is what two-factor is meant not to be enough. A missing or wrong code costs the link nothing (`docs/two-factor.md`). |
+| Success ends every session of the account.                                        | See "Sessions" below.                                                                                                                                   |
+| 60 s cooldown per account, plus 5 requests / 15 min per IP.                       | No mail-bombing. The cooldown is one atomic claim on the user, so two requests at once cannot both send.                                                |
+| A suspended account gets nothing, and cannot redeem a link.                       | Suspension must not be undone by an email.                                                                                                              |
+| Redeeming verifies the address (`emailVerified: true`).                           | The link reached the inbox, which is the proof verification asks for.                                                                                   |
 
 ## Sessions
 
@@ -70,12 +71,15 @@ A reset never adds a password to a Google-only account: there is no token to red
 
 ## Error codes
 
-| Code                     | Status | Meaning                                                                                                                                                                        |
-| ------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `INVALID_RESET_TOKEN`    | 400    | Unknown, expired, used, superseded, another address, or a suspended account.                                                                                                   |
-| `VALIDATION_ERROR`       | 400    | Not an email; a token that is not 43 base64url characters; a password that breaks the policy (including "contains your email" - `details` points at `password`); extra fields. |
-| `UNSUPPORTED_MEDIA_TYPE` | 415    | The body is not JSON.                                                                                                                                                          |
-| `TOO_MANY_REQUESTS`      | 429    | The per-IP limit.                                                                                                                                                              |
+| Code                       | Status | Meaning                                                                                                                                                                        |
+| -------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `INVALID_RESET_TOKEN`      | 400    | Unknown, expired, used, superseded, another address, or a suspended account.                                                                                                   |
+| `TWO_FACTOR_CODE_REQUIRED` | 400    | The account has two-factor on and the body carries no `twoFactorCode`. The link is not spent.                                                                                  |
+| `INVALID_TWO_FACTOR_CODE`  | 400    | The code is wrong or was already used. The link is not spent.                                                                                                                  |
+| `ACCOUNT_LOCKED`           | 429    | Too many wrong codes (the code lock, `docs/two-factor.md`).                                                                                                                    |
+| `VALIDATION_ERROR`         | 400    | Not an email; a token that is not 43 base64url characters; a password that breaks the policy (including "contains your email" - `details` points at `password`); extra fields. |
+| `UNSUPPORTED_MEDIA_TYPE`   | 415    | The body is not JSON.                                                                                                                                                          |
+| `TOO_MANY_REQUESTS`        | 429    | The per-IP limit.                                                                                                                                                              |
 
 The request route returns `400`/`415`/`429` only for a malformed body or the IP limit - never for
 anything about the account.
@@ -94,8 +98,9 @@ the reason, for us - never for the client. The log never holds a token or a pass
 
 ## Not covered yet
 
-- **2FA.** There is none today. When it lands, a reset must demand the second factor too, or it is a
-  way around it (`docs/roadmap.md`).
+- **Two-factor** is built (`docs/two-factor.md`): a reset of an account that has it on needs the code
+  as well, or the reset would be a way around it. An admin who lost the phone uses `pnpm admin:reset-2fa`,
+  not this link.
 - **Changing a password while signed in** is `docs/account.md`: it uses the same session-version bump.
 - The per-IP limit is the only limit on the request route besides the per-account cooldown; the
   cooldown is invisible to the caller by design.

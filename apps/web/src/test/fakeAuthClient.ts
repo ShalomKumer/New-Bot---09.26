@@ -19,6 +19,7 @@ export const unauthorized = (): ApiError => new ApiError(401, 'UNAUTHORIZED', 'N
 export interface FakeAuthClient extends AuthClient {
   readonly register: ReturnType<typeof vi.fn<AuthClient['register']>>;
   readonly login: ReturnType<typeof vi.fn<AuthClient['login']>>;
+  readonly verifyTwoFactor: ReturnType<typeof vi.fn<AuthClient['verifyTwoFactor']>>;
   readonly logout: ReturnType<typeof vi.fn<AuthClient['logout']>>;
   readonly me: ReturnType<typeof vi.fn<AuthClient['me']>>;
   readonly verifyEmail: ReturnType<typeof vi.fn<AuthClient['verifyEmail']>>;
@@ -28,6 +29,9 @@ export interface FakeAuthClient extends AuthClient {
   readonly account: ReturnType<typeof vi.fn<AuthClient['account']>>;
   readonly updateDisplayName: ReturnType<typeof vi.fn<AuthClient['updateDisplayName']>>;
   readonly changePassword: ReturnType<typeof vi.fn<AuthClient['changePassword']>>;
+  readonly startTwoFactorSetup: ReturnType<typeof vi.fn<AuthClient['startTwoFactorSetup']>>;
+  readonly enableTwoFactor: ReturnType<typeof vi.fn<AuthClient['enableTwoFactor']>>;
+  readonly disableTwoFactor: ReturnType<typeof vi.fn<AuthClient['disableTwoFactor']>>;
   readonly signOutOthers: ReturnType<typeof vi.fn<AuthClient['signOutOthers']>>;
 }
 
@@ -36,6 +40,7 @@ export const createFakeAuthClient = (): FakeAuthClient => ({
   googleSignInUrl: 'https://api.test/api/auth/google',
   register: vi.fn<AuthClient['register']>(),
   login: vi.fn<AuthClient['login']>(),
+  verifyTwoFactor: vi.fn<AuthClient['verifyTwoFactor']>(),
   logout: vi.fn<AuthClient['logout']>().mockResolvedValue(undefined),
   me: vi.fn<AuthClient['me']>().mockRejectedValue(unauthorized()),
   verifyEmail: vi.fn<AuthClient['verifyEmail']>(),
@@ -47,5 +52,8 @@ export const createFakeAuthClient = (): FakeAuthClient => ({
     .mockResolvedValue({ user: sampleUser(), signIn: { password: true, google: false } }),
   updateDisplayName: vi.fn<AuthClient['updateDisplayName']>(),
   changePassword: vi.fn<AuthClient['changePassword']>().mockResolvedValue(undefined),
+  startTwoFactorSetup: vi.fn<AuthClient['startTwoFactorSetup']>(),
+  enableTwoFactor: vi.fn<AuthClient['enableTwoFactor']>(),
+  disableTwoFactor: vi.fn<AuthClient['disableTwoFactor']>(),
   signOutOthers: vi.fn<AuthClient['signOutOthers']>().mockResolvedValue(undefined),
 });

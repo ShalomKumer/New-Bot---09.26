@@ -6,6 +6,7 @@ import { UserModel } from '../users/user.model.js';
 import { ACCESS_COOKIE } from './cookies.js';
 import { createAccessTokenSigner } from './tokens.js';
 import { toPublicUser, type PublicUser } from './auth.service.js';
+import { isActingAdmin } from './admin-access.js';
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -91,7 +92,20 @@ export const requireVerifiedEmail: RequestHandler = (req, _res, next) => {
   next();
 };
 
-/** Must run after `requireAuth`. */
+/** An admin who has not turned on two-factor authentication: nothing an admin does is open to them. */
+export class TwoFactorRequiredError extends AppError {
+  constructor() {
+    super('Turn on two-factor authentication to use admin features', 403, 'TWO_FACTOR_REQUIRED');
+  }
+}
+
+/**
+ * Must run after `requireAuth`.
+ *
+ * A route that only an admin may use also needs the admin to have two-factor on: the role alone
+ * (which a password can lose to a stranger) is not enough to act for every user's bots. An admin
+ * without it still signs in and uses the site as anyone else does - it is the admin routes that close.
+ */
 export const requireRole =
   (...roles: readonly UserRole[]): RequestHandler =>
   (req, _res, next) => {
@@ -101,6 +115,10 @@ export const requireRole =
     }
     if (!roles.includes(req.user.role)) {
       next(new ForbiddenError());
+      return;
+    }
+    if (req.user.role === 'admin' && !roles.includes('user') && !isActingAdmin(req.user)) {
+      next(new TwoFactorRequiredError());
       return;
     }
     next();

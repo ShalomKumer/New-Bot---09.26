@@ -11,6 +11,7 @@ import { claimPasswordAttempt, clearFailedPasswords } from './lockout.js';
 import { getDummyHash, hashPassword, verifyPassword } from './password.js';
 import { RefreshSessionModel } from './refresh-session.model.js';
 import type { LoginInput, RegisterInput } from './auth.schemas.js';
+import { createChallenge } from './two-factor/challenge.js';
 import {
   createAccessTokenSigner,
   generateRefreshToken,
@@ -68,15 +69,31 @@ export interface AuthResult {
   readonly tokens: IssuedTokens;
 }
 
+/**
+ * How a sign-in ends once the FIRST factor (the password, or Google) is proven: a session, or - for
+ * an account with two-factor on - a challenge that only a right code turns into one.
+ */
+export type SignInOutcome =
+  | { readonly kind: 'session'; readonly user: PublicUser; readonly tokens: IssuedTokens }
+  | { readonly kind: 'two_factor'; readonly challengeToken: string };
+
 /** Anything that can start a session for an already-authenticated user (e.g. Google sign-in). */
 export interface SessionIssuer {
-  /** Starts a brand-new session family. The caller has ALREADY verified who this is. */
+  /**
+   * Starts a brand-new session family. The caller has ALREADY verified who this is - ALL of it,
+   * the second factor included. A first factor alone goes through `startSignIn`.
+   */
   issueSession(user: UserLike, meta: RequestMeta): Promise<IssuedTokens>;
+  /**
+   * The first factor is proven. An account with two-factor on gets a challenge and NO session; any
+   * other gets its session. Every way of signing in that is not the second factor itself ends here.
+   */
+  startSignIn(user: UserLike, meta: RequestMeta): Promise<SignInOutcome>;
 }
 
 export interface AuthService extends SessionIssuer {
   register(input: RegisterInput, meta: RequestMeta): Promise<AuthResult>;
-  login(input: LoginInput, meta: RequestMeta): Promise<AuthResult>;
+  login(input: LoginInput, meta: RequestMeta): Promise<SignInOutcome>;
   refresh(refreshToken: string | undefined, meta: RequestMeta): Promise<IssuedTokens>;
   logout(refreshToken: string | undefined, meta: RequestMeta): Promise<void>;
 }
@@ -134,8 +151,19 @@ export const createAuthService = ({ env, logger }: { env: Env; logger: Logger })
     return { accessToken, refreshToken };
   };
 
+  const issueSession = (user: UserLike, meta: RequestMeta): Promise<IssuedTokens> =>
+    issueTokens(user, randomUUID(), meta);
+
+  const startSignIn = async (user: UserLike, meta: RequestMeta): Promise<SignInOutcome> => {
+    if (user.twoFactorEnabled) {
+      return { kind: 'two_factor', challengeToken: await createChallenge(user) };
+    }
+    return { kind: 'session', user: toPublicUser(user), tokens: await issueSession(user, meta) };
+  };
+
   return {
-    issueSession: (user, meta) => issueTokens(user, randomUUID(), meta),
+    issueSession,
+    startSignIn,
 
     async register(input, meta) {
       const existing = await UserModel.exists({ email: input.email });
@@ -230,20 +258,26 @@ export const createAuthService = ({ env, logger }: { env: Env; logger: Logger })
         throw new AccountSuspendedError();
       }
 
+      // With two-factor on, signing in is not done yet: `lastLoginAt` is stamped when the code is.
       await UserModel.updateOne(
         { _id: user._id },
-        { $set: { failedLoginCount: 0, lastLoginAt: new Date() }, $unset: { lockedUntil: 1 } },
+        {
+          $set: {
+            failedLoginCount: 0,
+            ...(user.twoFactorEnabled ? {} : { lastLoginAt: new Date() }),
+          },
+          $unset: { lockedUntil: 1 },
+        },
       );
 
       audit.record({
-        action: 'auth.login',
+        action: user.twoFactorEnabled ? 'auth.two_factor_challenge' : 'auth.login',
         actorUserId: user._id,
         ip: meta.ip,
         userAgent: meta.userAgent,
       });
 
-      const tokens = await issueTokens(user, randomUUID(), meta);
-      return { user: toPublicUser(user), tokens };
+      return startSignIn(user, meta);
     },
 
     async refresh(refreshToken, meta) {

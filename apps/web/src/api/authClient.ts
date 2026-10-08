@@ -33,26 +33,61 @@ export interface LoginInput {
   readonly password: string;
 }
 
+/**
+ * The password was right but the account has two-factor on: there is no session yet, only a
+ * challenge (a cookie the API set) that a six-digit code turns into one.
+ */
+export interface TwoFactorRequired {
+  readonly twoFactorRequired: true;
+}
+
+export type LoginResult = User | TwoFactorRequired;
+
+export const isTwoFactorRequired = (result: LoginResult): result is TwoFactorRequired =>
+  'twoFactorRequired' in result;
+
+/** What an authenticator app needs to add the account. Shown once; the API never sends it again. */
+export interface TwoFactorSetup {
+  readonly secret: string;
+  readonly otpauthUrl: string;
+}
+
 export interface AuthClient {
   /** Full-page navigation target that starts the Google sign-in handshake. */
   readonly googleSignInUrl: string;
   register(input: RegisterInput): Promise<User>;
-  login(input: LoginInput): Promise<User>;
+  login(input: LoginInput): Promise<LoginResult>;
+  /** The second step of a sign-in: the code from the authenticator app finishes it. */
+  verifyTwoFactor(code: string): Promise<User>;
   logout(): Promise<void>;
   me(): Promise<User>;
   verifyEmail(token: string): Promise<User>;
   resendVerification(): Promise<void>;
   /** Always resolves for a well-formed address: the API never says whether an account exists. */
   requestPasswordReset(email: string): Promise<void>;
-  /** Sets the new password with the emailed token. Signs nobody in: every session has ended. */
-  resetPassword(token: string, password: string): Promise<void>;
+  /**
+   * Sets the new password with the emailed token. Signs nobody in: every session has ended. An
+   * account with two-factor on also needs its code (`TWO_FACTOR_CODE_REQUIRED` when it is missing).
+   */
+  resetPassword(token: string, password: string, twoFactorCode?: string): Promise<void>;
   account(): Promise<AccountSummary>;
   updateDisplayName(displayName: string): Promise<User>;
   /**
    * Needs the current password. Every other session of the account ends; this browser gets a fresh
-   * one (the API sets its cookies), so the user stays signed in here.
+   * one (the API sets its cookies), so the user stays signed in here. An account with two-factor
+   * on also needs its code.
    */
-  changePassword(currentPassword: string, newPassword: string): Promise<void>;
+  changePassword(
+    currentPassword: string,
+    newPassword: string,
+    twoFactorCode?: string,
+  ): Promise<void>;
+  /** Step one of turning two-factor on (admins): the password, and a secret comes back. Nothing is on yet. */
+  startTwoFactorSetup(currentPassword: string): Promise<TwoFactorSetup>;
+  /** Step two: the first code from the app turns it on. Every other session ends. */
+  enableTwoFactor(code: string): Promise<User>;
+  /** Needs the password AND a code. Every other session ends. */
+  disableTwoFactor(currentPassword: string, code: string): Promise<User>;
   /** Ends every other session of the account. This browser stays signed in. */
   signOutOthers(): Promise<void>;
 }
@@ -91,9 +126,18 @@ export const createAuthClient = (options: AuthClientOptions): AuthClient => {
       }).then(userOf),
 
     login: (input) =>
-      request<{ user: User }>('/api/auth/login', {
+      request<{ user: User } | TwoFactorRequired>('/api/auth/login', {
         method: 'POST',
         body: input,
+        refreshOnUnauthorized: false,
+      }).then((payload) =>
+        'twoFactorRequired' in payload ? { twoFactorRequired: true } : payload.user,
+      ),
+
+    verifyTwoFactor: (code) =>
+      request<{ user: User }>('/api/auth/2fa', {
+        method: 'POST',
+        body: { code },
         refreshOnUnauthorized: false,
       }).then(userOf),
 
@@ -119,10 +163,10 @@ export const createAuthClient = (options: AuthClientOptions): AuthClient => {
         refreshOnUnauthorized: false,
       }).then(() => undefined),
 
-    resetPassword: (token, password) =>
+    resetPassword: (token, password, twoFactorCode) =>
       request<{ ok: true }>('/api/auth/password-reset', {
         method: 'POST',
-        body: { token, password },
+        body: { token, password, ...(twoFactorCode !== undefined ? { twoFactorCode } : {}) },
         refreshOnUnauthorized: false,
       }).then(() => undefined),
 
@@ -133,11 +177,32 @@ export const createAuthClient = (options: AuthClientOptions): AuthClient => {
         userOf,
       ),
 
-    changePassword: (currentPassword, newPassword) =>
+    changePassword: (currentPassword, newPassword, twoFactorCode) =>
       request<{ ok: true }>('/api/account/password', {
         method: 'POST',
-        body: { currentPassword, newPassword },
+        body: {
+          currentPassword,
+          newPassword,
+          ...(twoFactorCode !== undefined ? { twoFactorCode } : {}),
+        },
       }).then(() => undefined),
+
+    startTwoFactorSetup: (currentPassword) =>
+      request<TwoFactorSetup>('/api/account/2fa/setup', {
+        method: 'POST',
+        body: { currentPassword },
+      }),
+
+    enableTwoFactor: (code) =>
+      request<{ user: User }>('/api/account/2fa/enable', { method: 'POST', body: { code } }).then(
+        userOf,
+      ),
+
+    disableTwoFactor: (currentPassword, code) =>
+      request<{ user: User }>('/api/account/2fa/disable', {
+        method: 'POST',
+        body: { currentPassword, code },
+      }).then(userOf),
 
     signOutOthers: () =>
       request<{ ok: true }>('/api/auth/sign-out-others', { method: 'POST', body: {} }).then(
