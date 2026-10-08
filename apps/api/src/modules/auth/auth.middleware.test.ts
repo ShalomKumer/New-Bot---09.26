@@ -34,7 +34,7 @@ const makeUser = (role: 'user' | 'admin') =>
 
 const asUser = async (role: 'user' | 'admin') => {
   const user = await makeUser(role);
-  const token = await signer.sign({ sub: user._id.toString(), role });
+  const token = await signer.sign({ sub: user._id.toString(), role, sv: 0 });
   return `${ACCESS_COOKIE}=${token}`;
 };
 
@@ -55,6 +55,24 @@ describe('requireAuth', () => {
       (await request(app).get('/user-only').set('Cookie', `${ACCESS_COOKIE}=x.y.z`)).status,
     ).toBe(401);
   });
+
+  it('rejects a token minted before the account’s session version moved', async () => {
+    const user = await makeUser('user');
+    const token = await signer.sign({ sub: user._id.toString(), role: 'user', sv: 0 });
+    const cookie = `${ACCESS_COOKIE}=${token}`;
+    expect((await request(app).get('/user-only').set('Cookie', cookie)).status).toBe(200);
+
+    await UserModel.updateOne({ _id: user._id }, { $inc: { sessionVersion: 1 } });
+
+    expect((await request(app).get('/user-only').set('Cookie', cookie)).status).toBe(401);
+  });
+
+  it('rejects a token that claims a newer session version than the database has', async () => {
+    const user = await makeUser('user');
+    const token = await signer.sign({ sub: user._id.toString(), role: 'user', sv: 1 });
+    const res = await request(app).get('/user-only').set('Cookie', `${ACCESS_COOKIE}=${token}`);
+    expect(res.status).toBe(401);
+  });
 });
 
 describe('requireRole', () => {
@@ -72,7 +90,7 @@ describe('requireRole', () => {
   it('does not trust the role inside the token - the database wins', async () => {
     // Token says admin, database says user: a stolen/old token must not escalate.
     const user = await makeUser('user');
-    const token = await signer.sign({ sub: user._id.toString(), role: 'admin' });
+    const token = await signer.sign({ sub: user._id.toString(), role: 'admin', sv: 0 });
     const res = await request(app).get('/admin-only').set('Cookie', `${ACCESS_COOKIE}=${token}`);
     expect(res.status).toBe(403);
   });

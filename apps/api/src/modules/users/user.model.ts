@@ -43,6 +43,19 @@ const userSchema = new Schema(
     lastLoginAt: { type: Date },
 
     /**
+     * Stamped into every access token (`sv`) and compared on every request. Bumping it
+     * (a password reset does) kills the account's access tokens at once, rather than
+     * up to 15 minutes later - the refresh sessions are revoked beside it.
+     */
+    sessionVersion: { type: Number, required: true, default: 0 },
+
+    /**
+     * When the last password-reset email was claimed for this account. One atomic
+     * update on it is the 60-second cooldown, so two requests cannot both send.
+     */
+    passwordResetSentAt: { type: Date, select: false },
+
+    /**
      * Brute-force protection. Counted per account (not per IP) so an attacker
      * rotating addresses still hits the lock. Reset to zero on a successful login.
      */
@@ -60,6 +73,8 @@ const userSchema = new Schema(
         delete ret['twoFactorSecret'];
         delete ret['failedLoginCount'];
         delete ret['lockedUntil'];
+        delete ret['sessionVersion'];
+        delete ret['passwordResetSentAt'];
         delete ret['__v'];
         return ret;
       },

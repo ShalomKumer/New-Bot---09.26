@@ -91,6 +91,7 @@ export interface UserLike {
   status: UserStatus;
   emailVerified: boolean;
   twoFactorEnabled: boolean;
+  sessionVersion: number;
   createdAt?: Date;
 }
 
@@ -126,7 +127,11 @@ export const createAuthService = ({ env, logger }: { env: Env; logger: Logger })
       ...(meta.userAgent !== undefined ? { userAgent: meta.userAgent } : {}),
     });
 
-    const accessToken = await signer.sign({ sub: user._id.toString(), role: user.role });
+    const accessToken = await signer.sign({
+      sub: user._id.toString(),
+      role: user.role,
+      sv: user.sessionVersion,
+    });
     return { accessToken, refreshToken };
   };
 
