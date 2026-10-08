@@ -626,6 +626,18 @@ describe('POST /api/auth/sign-out-others', () => {
     });
   });
 
+  it('treats a refresh cookie that is not a string as none: a refusal, not a crash', async () => {
+    await makeUser();
+    const cookie = await signIn();
+
+    // `cookie-parser` turns a value that starts with `j:` into an object.
+    const res = await signOutOthers(`${cookieOf(cookie, 'at')}; rt=j:{"a":1}`);
+
+    expect(res.status).toBe(401);
+    expect(res.headers['set-cookie']).toBeUndefined();
+    expect((await storedUser())!.sessionVersion).toBe(0);
+  });
+
   it('refuses a refresh token that belongs to another account', async () => {
     await makeUser();
     const bystander = await makeBystander();

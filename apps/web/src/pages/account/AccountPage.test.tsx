@@ -200,6 +200,24 @@ describe('details', () => {
     expect(client.updateDisplayName).toHaveBeenCalledTimes(1);
   });
 
+  it('says the rule when the API refuses a name the page had accepted', async () => {
+    await ready((c) => {
+      c.updateDisplayName.mockRejectedValue(
+        new ApiError(400, 'VALIDATION_ERROR', 'Invalid request', [
+          { path: 'displayName', message: 'too short' },
+        ]),
+      );
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'שינוי שם' }));
+    await userEvent.type(screen.getByLabelText('שם חדש'), ' כהן');
+    await userEvent.click(screen.getByRole('button', { name: 'שמירה' }));
+
+    const field = await screen.findByLabelText('שם חדש');
+    await waitFor(() => expect(field).toHaveAccessibleDescription('השם חייב להכיל 2 עד 80 תווים'));
+    expect(field).toHaveFocus();
+  });
+
   it('holds the field and the buttons while it saves', async () => {
     let finish: (() => void) | undefined;
     await ready((c) => {
@@ -364,6 +382,25 @@ describe('password', () => {
     expect(field('סיסמה חדשה')).toHaveValue(NEXT);
     expect(inPage().queryByText(/הסיסמה שונתה/)).not.toBeInTheDocument();
     expectAvailable(submit());
+  });
+
+  it('puts a refused current password on its own field, with the focus', async () => {
+    await ready((c) => {
+      c.changePassword.mockRejectedValue(
+        new ApiError(400, 'VALIDATION_ERROR', 'Invalid request', [
+          { path: 'currentPassword', message: 'too long' },
+        ]),
+      );
+    });
+
+    await fill();
+    await userEvent.click(submit());
+
+    await waitFor(() =>
+      expect(field('סיסמה נוכחית')).toHaveAccessibleDescription('הסיסמה הנוכחית אינה תקינה'),
+    );
+    expect(field('סיסמה נוכחית')).toHaveFocus();
+    expect(field('סיסמה חדשה')).not.toHaveAttribute('aria-invalid');
   });
 
   it('explains a new password the API refuses over the address', async () => {

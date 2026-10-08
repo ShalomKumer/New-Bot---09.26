@@ -1,4 +1,4 @@
-import type { CookieOptions, Response } from 'express';
+import type { CookieOptions, Request, Response } from 'express';
 import type { Env } from '../../platform/env.js';
 import { ACCESS_TOKEN_TTL_SECONDS, REFRESH_TOKEN_TTL_SECONDS } from './tokens.js';
 
@@ -31,6 +31,16 @@ export const refreshCookieOptions = (env: Env): CookieOptions => ({
   path: REFRESH_COOKIE_PATH,
   maxAge: REFRESH_TOKEN_TTL_SECONDS * 1000,
 });
+
+/**
+ * The refresh token the browser sent, if any. Only requests under `/api/auth` ever carry it. A
+ * cookie whose value starts with `j:` is turned into an object by `cookie-parser`: that is not a
+ * token, so it counts as none rather than reaching the hasher.
+ */
+export const refreshCookieOf = (req: Request): string | undefined => {
+  const value = (req.cookies as Record<string, unknown> | undefined)?.[REFRESH_COOKIE];
+  return typeof value === 'string' ? value : undefined;
+};
 
 export interface IssuedTokens {
   readonly accessToken: string;

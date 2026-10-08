@@ -9,7 +9,7 @@ import { UserModel } from '../../users/user.model.js';
 import type { RequestMeta } from '../auth.service.js';
 import { hashPassword, passwordContainsEmail } from '../password.js';
 import { passwordChangedEmail } from '../password-changed-email.js';
-import { RefreshSessionModel } from '../refresh-session.model.js';
+import { revokeAllSessions } from '../sessions.js';
 import { PasswordResetTokenModel } from './password-reset-token.model.js';
 
 /** Short on purpose: unlike a verification link, this one can take over an account. */
@@ -240,10 +240,7 @@ export const createPasswordResetService = ({
         },
       );
       if (written.matchedCount === 0) return fail('changed_meanwhile', userId);
-      await RefreshSessionModel.updateMany(
-        { userId: user._id, revokedAt: { $exists: false } },
-        { $set: { revokedAt: now } },
-      );
+      await revokeAllSessions(user._id, now);
       await PasswordResetTokenModel.deleteMany({ userId: user._id });
 
       audit.record({

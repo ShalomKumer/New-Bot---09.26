@@ -21,6 +21,7 @@ import { passwordChangedEmail } from '../auth/password-changed-email.js';
 import { PasswordResetTokenModel } from '../auth/password-reset/password-reset-token.model.js';
 import { hashPassword, passwordContainsEmail, verifyPassword } from '../auth/password.js';
 import { RefreshSessionModel } from '../auth/refresh-session.model.js';
+import { revokeAllSessions } from '../auth/sessions.js';
 import { hashRefreshToken } from '../auth/tokens.js';
 import type { ChangePasswordInput } from './account.schemas.js';
 
@@ -88,14 +89,6 @@ export const createAccountService = ({
   sessions,
 }: AccountDependencies): AccountService => {
   const audit = createAuditService(logger);
-
-  /** Every refresh session of the account ends; the new one is issued after this, never before. */
-  const revokeAllSessions = async (userId: PublicUser['id']): Promise<void> => {
-    await RefreshSessionModel.updateMany(
-      { userId, revokedAt: { $exists: false } },
-      { $set: { revokedAt: new Date() } },
-    );
-  };
 
   return {
     async get(userId) {
