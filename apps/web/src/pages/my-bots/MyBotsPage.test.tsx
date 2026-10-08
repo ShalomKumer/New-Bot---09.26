@@ -1124,6 +1124,21 @@ describe('MyBotsPage', () => {
       await waitFor(() => expect(announcement()).toHaveTextContent('הצעד הבא'));
     });
 
+    it('names USDT only when the strategy’s pair is quoted in it', async () => {
+      const client = createFakeBotsClient();
+      client.listConnections.mockResolvedValue([
+        withStrategy(strategy({ symbol: 'ETHBTC' }), {
+          account: sampleConnectionAccount({ label: 'חשבון בוט ETH' }),
+        }),
+      ]);
+      renderAfterStart(client);
+      await waitForLoaded();
+
+      const next = inPage().getByText(/הצעד הבא/);
+      expect(next).toHaveTextContent('את הדולרים שתרצו');
+      expect(next).not.toHaveTextContent('USDT');
+    });
+
     it('says it once: it is taken out of the history entry, so a reload does not repeat it', async () => {
       renderAfterStart(oneBot());
       await waitForLoaded();

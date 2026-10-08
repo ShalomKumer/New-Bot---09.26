@@ -1,5 +1,6 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { StrictMode } from 'react';
 import { Link, Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { renderApp } from '../test/render.js';
@@ -45,6 +46,19 @@ const renderRoutes = (route = '/') =>
 describe('RouteFocus', () => {
   it('leaves the focus alone on the first load: that is the browser’s page load', () => {
     renderRoutes();
+
+    expect(document.body).toHaveFocus();
+  });
+
+  it('leaves the focus alone on the first load under StrictMode too, which runs effects twice', () => {
+    renderApp(
+      <StrictMode>
+        <Routes>
+          <Route path="/" element={<Layout title="דף ראשון">x</Layout>} />
+        </Routes>
+        <RouteFocus />
+      </StrictMode>,
+    );
 
     expect(document.body).toHaveFocus();
   });

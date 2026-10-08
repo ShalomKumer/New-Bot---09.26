@@ -141,7 +141,8 @@ the form-level message of the earlier attempt is cleared when the next one start
 
 After a bot is started, `StartBotForm` navigates to `/bots` with `{ startedConnectionId }` in the
 router state - the id and nothing else - and "בוטים" builds the note from that bot's own card (connected
-to the sub-account; next, move USDT into it at the exchange; the bot trades 100% of the balance). The
+to the sub-account; next, move the dollars into it at the exchange - "(USDT)" only for a USDT pair; the bot
+trades 100% of the balance). The
 state is taken out of the history entry once read, so a reload or Back does not say it again.
 
 A destructive action (delete a bot and its key, retire or
