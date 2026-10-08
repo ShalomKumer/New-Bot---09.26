@@ -48,6 +48,11 @@ export const createRequireAuth = (env: Env): RequestHandler => {
         next(new UnauthorizedError());
         return;
       }
+      // A password reset bumps the version: tokens minted before it are dead on the spot.
+      if (claims.sv !== user.sessionVersion) {
+        next(new UnauthorizedError());
+        return;
+      }
       if (user.status !== 'active') {
         next(new ForbiddenError('This account is suspended'));
         return;

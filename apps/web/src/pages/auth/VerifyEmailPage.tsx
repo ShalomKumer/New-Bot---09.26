@@ -6,6 +6,7 @@ import { Alert } from '../../components/Alert.js';
 import { Button, buttonClassName } from '../../components/Button.js';
 import { Layout } from '../../components/Layout.js';
 import { useAuth } from '../../contexts/AuthContext.js';
+import { useCooldown } from '../../hooks/useCooldown.js';
 
 /** Mirrors the API's per-account cooldown on the resend route. */
 export const RESEND_COOLDOWN_SECONDS = 60;
@@ -34,8 +35,7 @@ export const VerifyEmailPage = () => {
 
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState<Notice | undefined>(undefined);
-  const [cooldown, setCooldown] = useState(0);
-  const counting = cooldown > 0;
+  const { remaining: cooldown, counting, start: setCooldown } = useCooldown();
 
   // Redeem once the session is known: the link only works for the account it was sent to.
   useEffect(() => {
@@ -50,12 +50,6 @@ export const VerifyEmailPage = () => {
         setRedemption({ status: 'failed', message: describeError(error) }),
       );
   }, [user, token, verifyEmail, setSearchParams]);
-
-  useEffect(() => {
-    if (!counting) return;
-    const timer = setInterval(() => setCooldown((seconds) => Math.max(0, seconds - 1)), 1000);
-    return () => clearInterval(timer);
-  }, [counting]);
 
   if (user === null) return null;
 

@@ -9,8 +9,11 @@ Nothing is committed. The user's direction (2026-10-07): everything that needs a
 connection - the signal worker, the connectivity monitor, the bot's own numbers - waits until most of
 the front end is done. The next feature is chosen with the user, from the front end first.
 
-Shipped most recently: `feature/switch-trading-account` - move a bot to another sub-account or
-exchange, from its card (`docs/bots-connections.md`) -, before it `feature/replace-exchange-key` - a
+Shipped most recently: `feature/password-reset` - the reset link, and every session of the account
+ending with it (`docs/password-reset.md`); Google sign-in now comes first on the login and
+registration pages -, before it `feature/web-polish` - keyboard and screen-reader behaviour of the web
+app (`docs/web.md`) -, `feature/switch-trading-account` - move a bot to another sub-account or
+exchange, from its card (`docs/bots-connections.md`) -, `feature/replace-exchange-key` - a
 new key for the same sub-account - and before that `feature/bot-owns-account` - the sub-account
 lives inside the bot, there is no accounts page (`docs/bots-connections.md`, "Decision") -,
 `feature/binance-adapter` (`docs/binance-adapter.md`) and `feature/subaccount-connection-flow`
@@ -157,8 +160,10 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
   of this entry, the field border at 1.5:1, was settled with the user in `feature/web-polish`: a
   `line-strong` token for fields, 3:1 on both surfaces, `docs/design.md`.)
 - Signal worker - durable queue, per-signal fan-out, order execution.
-- Password reset.
-- 2FA (TOTP), mandatory for admin accounts.
+- 2FA (TOTP), mandatory for admin accounts. When it lands, a password reset must demand the second
+  factor too (`docs/password-reset.md`, "Not covered yet").
+- Changing the password while signed in (the same `sessionVersion` bump ends the other sessions).
+  Password reset itself is BUILT in `feature/password-reset`.
 
 ## Deferred, not scheduled
 

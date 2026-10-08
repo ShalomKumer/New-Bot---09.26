@@ -50,6 +50,14 @@ describe('RegisterPage', () => {
     expect(screen.getByRole('link', { name: 'להתחברות' })).toHaveAttribute('href', '/login');
   });
 
+  it('puts the Google option first, and the password form after it', () => {
+    renderPage();
+
+    const google = screen.getByRole('link', { name: 'המשך עם Google' });
+    const form = screen.getByLabelText('אימייל').closest('form')!;
+    expect(google.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('refuses an empty submit without calling the API', async () => {
     const client = renderPage();
 

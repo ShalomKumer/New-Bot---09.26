@@ -91,6 +91,7 @@ export interface UserLike {
   status: UserStatus;
   emailVerified: boolean;
   twoFactorEnabled: boolean;
+  sessionVersion: number;
   createdAt?: Date;
 }
 
@@ -121,12 +122,17 @@ export const createAuthService = ({ env, logger }: { env: Env; logger: Logger })
       userId: user._id,
       tokenHash: hashRefreshToken(refreshToken),
       familyId,
+      sessionVersion: user.sessionVersion,
       expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_SECONDS * 1000),
       ...(meta.ip !== undefined ? { ip: meta.ip } : {}),
       ...(meta.userAgent !== undefined ? { userAgent: meta.userAgent } : {}),
     });
 
-    const accessToken = await signer.sign({ sub: user._id.toString(), role: user.role });
+    const accessToken = await signer.sign({
+      sub: user._id.toString(),
+      role: user.role,
+      sv: user.sessionVersion,
+    });
     return { accessToken, refreshToken };
   };
 
@@ -294,6 +300,10 @@ export const createAuthService = ({ env, logger }: { env: Env; logger: Logger })
 
       const user = await UserModel.findById(session.userId);
       if (user === null) {
+        throw new UnauthorizedError();
+      }
+      // This sign-in started before a password reset moved the version: it is over, whatever its row says.
+      if (session.sessionVersion !== user.sessionVersion) {
         throw new UnauthorizedError();
       }
       if (user.status !== 'active') {

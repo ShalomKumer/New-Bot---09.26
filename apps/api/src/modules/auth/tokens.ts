@@ -1,7 +1,7 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { jwtVerify, SignJWT } from 'jose';
 import { userRoleSchema, type UserRole } from '@app/shared';
-import { randomUrlSafeToken } from '../../platform/crypto/random-token.js';
+import { randomUrlSafeToken, sha256Hex } from '../../platform/crypto/random-token.js';
 
 export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 export const REFRESH_TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60;
@@ -13,6 +13,8 @@ const JWT_ALGORITHM = 'HS256';
 export interface AccessTokenClaims {
   readonly sub: string;
   readonly role: UserRole;
+  /** The user's `sessionVersion` when the token was minted; a newer one in the database kills it. */
+  readonly sv: number;
 }
 
 export interface AccessTokenSigner {
@@ -27,14 +29,16 @@ export interface AccessTokenSigner {
  * They are deliberately not revocable on their own - revocation happens by
  * killing the refresh session, after which no new access token can be minted.
  * That is why the TTL is only 15 minutes: it bounds how long a stolen token or
- * a stale role can be used.
+ * a stale role can be used. The one exception is `sv`: the user's `sessionVersion`
+ * is compared on every request (`requireAuth`), so a password reset cuts off the
+ * tokens already out there at once.
  */
 export const createAccessTokenSigner = (secret: string): AccessTokenSigner => {
   const key = new TextEncoder().encode(secret);
 
   return {
     sign: (claims) =>
-      new SignJWT({ role: claims.role })
+      new SignJWT({ role: claims.role, sv: claims.sv })
         .setProtectedHeader({ alg: JWT_ALGORITHM })
         // Unique per token, so two tokens minted in the same second still differ.
         .setJti(randomUUID())
@@ -54,10 +58,18 @@ export const createAccessTokenSigner = (secret: string): AccessTokenSigner => {
         });
 
         const role = userRoleSchema.safeParse(payload['role']);
-        if (typeof payload.sub !== 'string' || payload.sub.length === 0 || !role.success) {
+        const sv = payload['sv'];
+        if (
+          typeof payload.sub !== 'string' ||
+          payload.sub.length === 0 ||
+          !role.success ||
+          typeof sv !== 'number' ||
+          !Number.isInteger(sv) ||
+          sv < 0
+        ) {
           return null;
         }
-        return { sub: payload.sub, role: role.data };
+        return { sub: payload.sub, role: role.data, sv };
       } catch {
         return null;
       }
@@ -72,5 +84,4 @@ export const createAccessTokenSigner = (secret: string): AccessTokenSigner => {
  */
 export const generateRefreshToken = (): string => randomUrlSafeToken(32);
 
-export const hashRefreshToken = (token: string): string =>
-  createHash('sha256').update(token, 'utf8').digest('hex');
+export const hashRefreshToken = (token: string): string => sha256Hex(token);

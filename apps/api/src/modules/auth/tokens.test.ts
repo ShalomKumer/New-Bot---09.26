@@ -11,19 +11,19 @@ const SECRET = 'test-only-jwt-secret-that-is-at-least-32-chars-long';
 const signer = createAccessTokenSigner(SECRET);
 
 describe('access tokens', () => {
-  it('round-trips subject and role', async () => {
-    const token = await signer.sign({ sub: 'user-1', role: 'admin' });
-    expect(await signer.verify(token)).toEqual({ sub: 'user-1', role: 'admin' });
+  it('round-trips subject, role and session version', async () => {
+    const token = await signer.sign({ sub: 'user-1', role: 'admin', sv: 3 });
+    expect(await signer.verify(token)).toEqual({ sub: 'user-1', role: 'admin', sv: 3 });
   });
 
   it('rejects a token signed with a different secret', async () => {
     const other = createAccessTokenSigner('a-completely-different-secret-value-32chars');
-    const token = await other.sign({ sub: 'user-1', role: 'user' });
+    const token = await other.sign({ sub: 'user-1', role: 'user', sv: 0 });
     expect(await signer.verify(token)).toBeNull();
   });
 
   it('rejects a tampered token', async () => {
-    const token = await signer.sign({ sub: 'user-1', role: 'user' });
+    const token = await signer.sign({ sub: 'user-1', role: 'user', sv: 0 });
     const [header, payload, signature] = token.split('.');
     // Flip the role to admin in the payload; the signature no longer matches.
     const forged = Buffer.from(
@@ -38,13 +38,13 @@ describe('access tokens', () => {
   it('rejects garbage, empty, and truncated tokens', async () => {
     expect(await signer.verify('')).toBeNull();
     expect(await signer.verify('not.a.jwt')).toBeNull();
-    const token = await signer.sign({ sub: 'user-1', role: 'user' });
+    const token = await signer.sign({ sub: 'user-1', role: 'user', sv: 0 });
     expect(await signer.verify(token.slice(0, -5))).toBeNull();
   });
 
   it('rejects an expired token', async () => {
     const key = new TextEncoder().encode(SECRET);
-    const expired = await new SignJWT({ role: 'user' })
+    const expired = await new SignJWT({ role: 'user', sv: 0 })
       .setProtectedHeader({ alg: 'HS256' })
       .setSubject('user-1')
       .setIssuer('automatic-trading')
@@ -57,7 +57,7 @@ describe('access tokens', () => {
 
   it('rejects a token for a different issuer or audience', async () => {
     const key = new TextEncoder().encode(SECRET);
-    const wrongIssuer = await new SignJWT({ role: 'user' })
+    const wrongIssuer = await new SignJWT({ role: 'user', sv: 0 })
       .setProtectedHeader({ alg: 'HS256' })
       .setSubject('user-1')
       .setIssuer('someone-else')
@@ -74,6 +74,7 @@ describe('access tokens', () => {
       JSON.stringify({
         sub: 'user-1',
         role: 'admin',
+        sv: 0,
         iss: 'automatic-trading',
         aud: 'automatic-trading/api',
       }),
@@ -83,7 +84,7 @@ describe('access tokens', () => {
 
   it('rejects a valid signature carrying an unknown role', async () => {
     const key = new TextEncoder().encode(SECRET);
-    const token = await new SignJWT({ role: 'superuser' })
+    const token = await new SignJWT({ role: 'superuser', sv: 0 })
       .setProtectedHeader({ alg: 'HS256' })
       .setSubject('user-1')
       .setIssuer('automatic-trading')
@@ -92,6 +93,28 @@ describe('access tokens', () => {
       .setExpirationTime('15m')
       .sign(key);
     expect(await signer.verify(token)).toBeNull();
+  });
+});
+
+describe('access tokens - session version', () => {
+  const signedWith = (claims: Record<string, unknown>) =>
+    new SignJWT(claims)
+      .setProtectedHeader({ alg: 'HS256' })
+      .setSubject('user-1')
+      .setIssuer('automatic-trading')
+      .setAudience('automatic-trading/api')
+      .setIssuedAt()
+      .setExpirationTime('15m')
+      .sign(new TextEncoder().encode(SECRET));
+
+  it('rejects a validly signed token that carries no session version', async () => {
+    expect(await signer.verify(await signedWith({ role: 'user' }))).toBeNull();
+  });
+
+  it('rejects a session version that is not a non-negative integer', async () => {
+    for (const sv of [-1, 1.5, '0', null, Number.NaN]) {
+      expect(await signer.verify(await signedWith({ role: 'user', sv }))).toBeNull();
+    }
   });
 });
 

@@ -2,8 +2,9 @@
 
 Proves that the person who registered with a password controls the address.
 `emailVerified` is what lets Google sign-in auto-link to an existing account
-(see `docs/google-oauth.md`) and will gate password reset, notifications, and
-trading.
+(see `docs/google-oauth.md`) and will gate notifications and trading. Password reset does not
+need it: it works for an unverified account, and finishing a reset verifies the address (see
+`docs/password-reset.md`).
 
 ## Flow
 

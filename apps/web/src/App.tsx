@@ -7,8 +7,10 @@ import { AnnouncerProvider } from './contexts/AnnouncerContext.js';
 import { AuthProvider } from './contexts/AuthContext.js';
 import { BotsClientProvider } from './contexts/BotsClientContext.js';
 import { ThemeProvider } from './contexts/ThemeContext.js';
+import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage.js';
 import { LoginPage } from './pages/auth/LoginPage.js';
 import { RegisterPage } from './pages/auth/RegisterPage.js';
+import { ResetPasswordPage } from './pages/auth/ResetPasswordPage.js';
 import { VerifyEmailPage } from './pages/auth/VerifyEmailPage.js';
 import { HomePage } from './pages/HomePage.js';
 import { MyBotsPage } from './pages/my-bots/MyBotsPage.js';
@@ -34,7 +36,10 @@ export const App = ({ client, botsClient }: AppProps) => (
             <Route element={<RequireGuest />}>
               <Route path="/register" element={<RegisterPage />} />
               <Route path="/login" element={<LoginPage />} />
+              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             </Route>
+            {/* Open to everyone: the emailed link must work for whoever holds it, signed in or not. */}
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route element={<RequireAuth />}>
               <Route path="/verify-email" element={<VerifyEmailPage />} />
             </Route>

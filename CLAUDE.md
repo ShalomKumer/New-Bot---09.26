@@ -58,12 +58,16 @@ minimalist UI, Hebrew RTL, light default + dark.
   registry unless `BINANCE_NETWORK` switches one on — 503 until then) and refused if it can
   withdraw, before anything is ever stored (see `docs/bots-connections.md`).
 - Auth: httpOnly SameSite=Lax cookies, rotating refresh tokens with reuse detection,
-  `requireAuth` reloads the user from the DB (never trust the token's role).
+  `requireAuth` reloads the user from the DB (never trust the token's role) and compares the token's
+  `sv` with the user's `sessionVersion`, so a password reset kills access tokens at once.
 - Google sign-in: identity is Google's `sub`, never the email. Auto-link to an existing account
   only when its email is already verified on our side (see `docs/google-oauth.md`).
-- Email links (verification, later reset): single-use, 24h, only the SHA-256 stored, redeemed only
-  by the signed-in account they were issued to (see `docs/email-verification.md`). Emails go
-  through `platform/mail/mailer.ts`; the console mailer refuses to run in production.
+- Email links are single-use and only their SHA-256 is stored. Verification: 24h, redeemed only by
+  the signed-in account it was issued to (see `docs/email-verification.md`). Password reset: 1h,
+  redeemed WITHOUT a session (whoever forgot the password cannot sign in), so it is the one link that
+  can take over an account - the request route answers every address identically and before it works,
+  and redeeming ends every session of the account and signs nobody in (see `docs/password-reset.md`).
+  Emails go through `platform/mail/mailer.ts`; the console mailer refuses to run in production.
 
 ## Feature lifecycle (use the repo skills, every time)
 
@@ -135,6 +139,7 @@ Check the session's skill list at the start of every session for their exact ski
 - `docs/database.md` — Atlas setup, indexes, backups (required before real users).
 - `docs/google-oauth.md` — Google sign-in flow, error codes, console setup.
 - `docs/email-verification.md` — verification flow, rules, error codes, mail setup.
+- `docs/password-reset.md` — password reset: the link, the sessions it ends, the rules, the error codes.
 - `docs/web.md` — web app: dev proxy, routes and guards, API client, forms, test helpers.
 - `docs/design.md` — locked design tokens (colors, shape, type) for `apps/web`.
 - `docs/bots-connections.md` — strategies and users' bots (each with its own sub-account): routes, rules, the decision, error codes.

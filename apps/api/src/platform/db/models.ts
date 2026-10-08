@@ -20,3 +20,7 @@ export {
   EmailVerificationTokenModel,
   type EmailVerificationToken,
 } from '../../modules/auth/email-verification/email-verification-token.model.js';
+export {
+  PasswordResetTokenModel,
+  type PasswordResetToken,
+} from '../../modules/auth/password-reset/password-reset-token.model.js';

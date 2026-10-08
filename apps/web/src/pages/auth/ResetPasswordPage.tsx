@@ -1,0 +1,177 @@
+import { useEffect, useRef, useState } from 'react';
+import type { ChangeEvent, FormEvent } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
+import { ApiError } from '../../api/authClient.js';
+import { invalidFieldsOf } from '../../api/fieldErrors.js';
+import { describeError } from '../../api/messages.js';
+import { Alert } from '../../components/Alert.js';
+import { Button, buttonClassName } from '../../components/Button.js';
+import { Input } from '../../components/Input.js';
+import { Layout } from '../../components/Layout.js';
+import { useAnnounce } from '../../contexts/AnnouncerContext.js';
+import { useAuth } from '../../contexts/AuthContext.js';
+import { focusPageHeading } from '../../hooks/focusPageHeading.js';
+import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
+import {
+  PASSWORD_MIN_LENGTH,
+  validateNewPassword,
+  validatePasswordConfirmation,
+} from './validation.js';
+
+type Field = 'password' | 'confirmation';
+type Errors = Partial<Record<Field, string | undefined>>;
+/** `dead`: the link is missing, wrong, expired or used - nothing here can work any more. */
+type Stage = 'form' | 'done' | 'dead';
+
+const DONE_MESSAGE = 'הסיסמה שונתה. כל ההתחברויות הקודמות לחשבון נותקו';
+
+/** The link carries its token in the fragment, which no server - ours, a CDN, a proxy - ever sees. */
+const tokenOfHash = (hash: string): string | null =>
+  new URLSearchParams(hash.replace(/^#/, '')).get('token');
+
+/**
+ * The page the emailed link opens. It is NOT behind a sign-in (whoever forgot the password cannot
+ * sign in) and not behind the guest guard either: someone who is signed in elsewhere in this
+ * browser must still be able to use the link.
+ */
+export const ResetPasswordPage = () => {
+  const { user, logout, resetPassword } = useAuth();
+  const announce = useAnnounce();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  // Captured once, then taken out of the address bar and the history entry.
+  const [token] = useState(() => tokenOfHash(location.hash));
+  const cleared = useRef(false);
+  const [stage, setStage] = useState<Stage>(token === null ? 'dead' : 'form');
+  const firstStage = useRef(stage);
+
+  const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [errors, setErrors] = useState<Errors>({});
+  const [formError, setFormError] = useState<string | undefined>(undefined);
+  const [submitting, setSubmitting] = useState(false);
+  const { formRef, focusFirstInvalid } = useFocusFirstInvalid();
+
+  useEffect(() => {
+    if (token === null || cleared.current) return;
+    cleared.current = true;
+    navigate(location.pathname, { replace: true });
+  }, [token, navigate, location.pathname]);
+
+  // The form is replaced by the outcome: hand the focus to the page, not to nowhere. (Not on load.)
+  useEffect(() => {
+    if (stage !== firstStage.current) focusPageHeading();
+  }, [stage]);
+
+  const update = (field: Field) => (event: ChangeEvent<HTMLInputElement>) => {
+    const { value } = event.target;
+    if (field === 'password') setPassword(value);
+    else setConfirmation(value);
+    setErrors((current) => ({ ...current, [field]: undefined }));
+  };
+
+  const showFailure = (error: unknown) => {
+    if (
+      (error instanceof ApiError && error.code === 'INVALID_RESET_TOKEN') ||
+      invalidFieldsOf(error).has('token')
+    ) {
+      setStage('dead');
+      return;
+    }
+    if (invalidFieldsOf(error).has('password')) {
+      // The only rule the page cannot check itself: it does not know the account's address.
+      setErrors({ password: 'הסיסמה אינה עומדת בדרישות. אסור שתכיל את כתובת האימייל של החשבון' });
+      focusFirstInvalid();
+      return;
+    }
+    setFormError(describeError(error));
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (submitting || token === null) return;
+    setFormError(undefined);
+
+    const next: Errors = {
+      password: validateNewPassword(password, ''),
+      confirmation: validatePasswordConfirmation(password, confirmation),
+    };
+    if (Object.values(next).some((message) => message !== undefined)) {
+      setErrors(next);
+      focusFirstInvalid();
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await resetPassword(token, password);
+      // The API ended every session, this browser's included: do not keep showing a signed-in user.
+      if (user !== null) await logout().catch(() => undefined);
+      setStage('done');
+      announce(DONE_MESSAGE);
+    } catch (error) {
+      showFailure(error);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Layout title="בחירת סיסמה חדשה">
+      {stage === 'dead' && (
+        <>
+          <Alert tone="error">
+            הקישור אינו תקין, שפג תוקפו, או שכבר נעשה בו שימוש. אפשר לבקש קישור חדש.
+          </Alert>
+          <Link to="/forgot-password" className={buttonClassName('primary', 'w-full')}>
+            בקשת קישור חדש
+          </Link>
+        </>
+      )}
+
+      {stage === 'done' && (
+        <>
+          <Alert tone="success" silent>
+            {DONE_MESSAGE}.
+          </Alert>
+          <Link to="/login" className={buttonClassName('primary', 'w-full')}>
+            להתחברות
+          </Link>
+        </>
+      )}
+
+      {stage === 'form' && (
+        <form ref={formRef} noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
+          {formError !== undefined && <Alert tone="error">{formError}</Alert>}
+
+          <Input
+            label="סיסמה חדשה"
+            type="password"
+            name="password"
+            autoComplete="new-password"
+            hint={`לפחות ${PASSWORD_MIN_LENGTH} תווים`}
+            value={password}
+            onChange={update('password')}
+            error={errors.password}
+            readOnly={submitting}
+          />
+          <Input
+            label="אימות סיסמה"
+            type="password"
+            name="confirmation"
+            autoComplete="new-password"
+            value={confirmation}
+            onChange={update('confirmation')}
+            error={errors.confirmation}
+            readOnly={submitting}
+          />
+
+          <Button type="submit" loading={submitting} className="mt-1 w-full">
+            שמירת הסיסמה
+          </Button>
+        </form>
+      )}
+    </Layout>
+  );
+};

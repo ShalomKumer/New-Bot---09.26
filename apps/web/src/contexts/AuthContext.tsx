@@ -13,6 +13,8 @@ export interface AuthContextValue {
   readonly logout: () => Promise<void>;
   readonly verifyEmail: (token: string) => Promise<User>;
   readonly resendVerification: () => Promise<void>;
+  readonly requestPasswordReset: (email: string) => Promise<void>;
+  readonly resetPassword: (token: string, password: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -78,6 +80,9 @@ export const AuthProvider = ({ client, children }: AuthProviderProps) => {
       },
       verifyEmail: (token) => forgetUserOn401(client.verifyEmail(token)).then(adopt),
       resendVerification: () => forgetUserOn401(client.resendVerification()),
+      // Public calls: a 401 here says nothing about the session, so nothing is forgotten.
+      requestPasswordReset: (email) => client.requestPasswordReset(email),
+      resetPassword: (token, password) => client.resetPassword(token, password),
     };
   }, [client, user, loading]);
 

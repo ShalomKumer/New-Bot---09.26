@@ -28,6 +28,10 @@ const Probe = () => {
       <button onClick={swallow(() => auth.logout())}>logout</button>
       <button onClick={swallow(() => auth.verifyEmail('token'))}>verify</button>
       <button onClick={swallow(() => auth.resendVerification())}>resend</button>
+      <button onClick={swallow(() => auth.requestPasswordReset('dana@example.com'))}>forgot</button>
+      <button onClick={swallow(() => auth.resetPassword('token', 'a brand new passphrase'))}>
+        reset
+      </button>
     </div>
   );
 };
@@ -141,6 +145,23 @@ describe('AuthProvider', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'resend' }));
 
+    expect(state()).toHaveTextContent('dana@example.com');
+  });
+
+  it('passes the password-reset calls through, and a 401 from them keeps the session', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser());
+    client.requestPasswordReset.mockRejectedValue(unauthorized());
+    client.resetPassword.mockRejectedValue(unauthorized());
+    renderProbe(client);
+    await waitFor(() => expect(state()).toHaveTextContent('dana@example.com'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'forgot' }));
+    await userEvent.click(screen.getByRole('button', { name: 'reset' }));
+
+    expect(client.requestPasswordReset).toHaveBeenCalledWith('dana@example.com');
+    expect(client.resetPassword).toHaveBeenCalledWith('token', 'a brand new passphrase');
+    // These calls are public: a 401 says nothing about the session.
     expect(state()).toHaveTextContent('dana@example.com');
   });
 

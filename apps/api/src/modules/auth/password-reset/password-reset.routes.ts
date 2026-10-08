@@ -1,0 +1,69 @@
+import { Router } from 'express';
+import type { Env } from '../../../platform/env.js';
+import type { Logger } from '../../../platform/logger.js';
+import { requireJsonBody, validateBody } from '../../../platform/http/validate.js';
+import { clearAuthCookies } from '../cookies.js';
+import { authRateLimit as limiter } from '../rate-limit.js';
+import { metaOf } from '../request-meta.js';
+import {
+  requestPasswordResetSchema,
+  resetPasswordSchema,
+  type RequestPasswordResetInput,
+  type ResetPasswordInput,
+} from './password-reset.schemas.js';
+import type { PasswordResetService } from './password-reset.service.js';
+
+export interface PasswordResetRouterDependencies {
+  readonly env: Env;
+  readonly logger: Logger;
+  readonly service: PasswordResetService;
+}
+
+/**
+ * Mounted at `/api/auth/password-reset`. Both routes are public: whoever forgot the password
+ * cannot sign in. What protects them is that the link is secret, short-lived and single-use, that
+ * the request route reveals nothing about which addresses have an account, and the rate limits.
+ */
+export const createPasswordResetRouter = ({
+  env,
+  logger,
+  service,
+}: PasswordResetRouterDependencies): Router => {
+  const router = Router();
+
+  router.post(
+    '/request',
+    limiter(env, 5, 15),
+    requireJsonBody,
+    validateBody(requestPasswordResetSchema),
+    async (req, res) => {
+      const { email } = req.body as RequestPasswordResetInput;
+
+      // Answered first, identically for every address: how long the lookup and the mail take
+      // would otherwise tell a caller which addresses are registered.
+      res.status(202).json({ ok: true });
+
+      try {
+        await service.request(email, metaOf(req));
+      } catch (error) {
+        logger.error({ err: error }, 'Failed to handle a password-reset request');
+      }
+    },
+  );
+
+  router.post(
+    '/',
+    limiter(env, 10, 15),
+    requireJsonBody,
+    validateBody(resetPasswordSchema),
+    async (req, res) => {
+      const { token, password } = req.body as ResetPasswordInput;
+      await service.reset(token, password, metaOf(req));
+      // Whatever cookies this browser holds belong to a session that no longer exists.
+      clearAuthCookies(res, env);
+      res.json({ ok: true });
+    },
+  );
+
+  return router;
+};

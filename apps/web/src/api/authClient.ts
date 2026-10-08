@@ -36,6 +36,10 @@ export interface AuthClient {
   me(): Promise<User>;
   verifyEmail(token: string): Promise<User>;
   resendVerification(): Promise<void>;
+  /** Always resolves for a well-formed address: the API never says whether an account exists. */
+  requestPasswordReset(email: string): Promise<void>;
+  /** Sets the new password with the emailed token. Signs nobody in: every session has ended. */
+  resetPassword(token: string, password: string): Promise<void>;
 }
 
 export type AuthClientOptions =
@@ -92,5 +96,19 @@ export const createAuthClient = (options: AuthClientOptions): AuthClient => {
       request<{ ok: true }>('/api/auth/verify-email/send', { method: 'POST', body: {} }).then(
         () => undefined,
       ),
+
+    requestPasswordReset: (email) =>
+      request<{ ok: true }>('/api/auth/password-reset/request', {
+        method: 'POST',
+        body: { email },
+        refreshOnUnauthorized: false,
+      }).then(() => undefined),
+
+    resetPassword: (token, password) =>
+      request<{ ok: true }>('/api/auth/password-reset', {
+        method: 'POST',
+        body: { token, password },
+        refreshOnUnauthorized: false,
+      }).then(() => undefined),
   };
 };

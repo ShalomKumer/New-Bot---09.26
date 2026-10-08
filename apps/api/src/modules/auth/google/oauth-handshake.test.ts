@@ -102,7 +102,7 @@ describe('handshake sealer', () => {
   it('is never interchangeable with an access token, even with the same secret', async () => {
     const accessTokens = createAccessTokenSigner(SECRET);
 
-    const accessToken = await accessTokens.sign({ sub: 'user-1', role: 'admin' });
+    const accessToken = await accessTokens.sign({ sub: 'user-1', role: 'admin', sv: 0 });
     expect(await sealer.open(accessToken)).toBeNull();
 
     const sealed = await sealer.seal(createHandshake());

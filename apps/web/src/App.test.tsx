@@ -40,6 +40,34 @@ describe('App routing', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'הרשמה' })).toHaveFocus();
   });
 
+  it('serves the password reset pages: asking for a link to a visitor...', async () => {
+    renderAt('/forgot-password');
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'איפוס סיסמה' })).toBeVisible();
+  });
+
+  it('...and sends someone who is already signed in away from asking for one', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
+
+    renderAt('/forgot-password', client);
+
+    expect(await screen.findByRole('heading', { level: 1, name: /^שלום, / })).toBeVisible();
+  });
+
+  it('opens the emailed link for everyone, a signed-in user included', async () => {
+    const token = 'a'.repeat(43);
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
+
+    renderAt(`/reset-password#token=${token}`, client);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'בחירת סיסמה חדשה' }),
+    ).toBeVisible();
+    expect(screen.getByLabelText('סיסמה חדשה')).toBeVisible();
+  });
+
   it('keeps the verification page behind sign-in', async () => {
     renderAt('/verify-email?token=abc');
 

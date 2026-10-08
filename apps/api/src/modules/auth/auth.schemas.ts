@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { passwordContainsEmail, passwordSchema } from './password.js';
 
-const emailSchema = z.string().trim().toLowerCase().email().max(254);
+export const emailSchema = z.string().trim().toLowerCase().email().max(254);
 
 export const registerSchema = z
   .object({
