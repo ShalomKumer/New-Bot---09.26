@@ -12,7 +12,10 @@ import {
 import type { IssuedTokens } from '../auth/cookies.js';
 import { revokeAllSessions } from '../auth/sessions.js';
 import { generateTotpSecret, otpauthUrl } from '../auth/two-factor/totp.js';
-import { twoFactorChangedEmail } from '../auth/two-factor/two-factor-changed-email.js';
+import {
+  twoFactorChangedEmail,
+  type TwoFactorChange,
+} from '../auth/two-factor/two-factor-changed-email.js';
 import { refusalReason, type TwoFactorService } from '../auth/two-factor/two-factor.service.js';
 import { AccountChangedError } from './account.service.js';
 import { proveCurrentPassword } from './current-password.js';
@@ -128,10 +131,10 @@ export const createTwoFactorSettingsService = ({
   const tellTheOwner = (
     user: { email: string; displayName: string },
     userId: string,
-    enabled: boolean,
+    change: TwoFactorChange,
   ): void => {
     void Promise.resolve()
-      .then(() => mailer.send(twoFactorChangedEmail(user, enabled)))
+      .then(() => mailer.send(twoFactorChangedEmail(user, change)))
       .catch((error: unknown) => {
         logger.error({ err: error, userId }, 'Failed to send the two-factor email');
       });
@@ -155,7 +158,9 @@ export const createTwoFactorSettingsService = ({
 
       const secret = generateTotpSecret();
       const written = await UserModel.updateOne(
-        { _id: user._id, status: 'active', twoFactorEnabled: false },
+        // `$ne: true`, not `false`: an account written before the flag existed has no such field, and
+        // the default is only applied when it is read.
+        { _id: user._id, status: 'active', twoFactorEnabled: { $ne: true } },
         {
           $set: {
             twoFactorPendingSecret: twoFactor.seal(user._id, secret),
@@ -174,6 +179,9 @@ export const createTwoFactorSettingsService = ({
         ip: meta.ip,
         userAgent: meta.userAgent,
       });
+      // Anyone with the password can get this far, and until the owner enrols the account is first come,
+      // first served: the owner hears the moment a setup starts, not only when it is finished.
+      tellTheOwner(user, userId, 'setup');
       return {
         secret,
         otpauthUrl: otpauthUrl({
@@ -226,7 +234,7 @@ export const createTwoFactorSettingsService = ({
         {
           _id: user._id,
           status: 'active',
-          twoFactorEnabled: false,
+          twoFactorEnabled: { $ne: true },
           'twoFactorPendingSecret.iv': pending.iv,
           'twoFactorPendingSecret.tag': pending.tag,
         },
@@ -258,7 +266,7 @@ export const createTwoFactorSettingsService = ({
         ip: meta.ip,
         userAgent: meta.userAgent,
       });
-      tellTheOwner(user, userId, true);
+      tellTheOwner(user, userId, 'enabled');
       await revokeAllSessions(userId);
       const tokens = await sessions.issueSession(updated, meta);
       return { user: toPublicUser(updated), tokens };
@@ -309,7 +317,7 @@ export const createTwoFactorSettingsService = ({
         ip: meta.ip,
         userAgent: meta.userAgent,
       });
-      tellTheOwner(user, userId, false);
+      tellTheOwner(user, userId, 'disabled');
       await revokeAllSessions(userId);
       const tokens = await sessions.issueSession(updated, meta);
       return { user: toPublicUser(updated), tokens };

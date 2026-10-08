@@ -6,6 +6,7 @@ import { UserModel } from '../users/user.model.js';
 import { ACCESS_COOKIE } from './cookies.js';
 import { createAccessTokenSigner } from './tokens.js';
 import { toPublicUser, type PublicUser } from './auth.service.js';
+import { isActingAdmin } from './admin-access.js';
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -116,7 +117,7 @@ export const requireRole =
       next(new ForbiddenError());
       return;
     }
-    if (req.user.role === 'admin' && !roles.includes('user') && !req.user.twoFactorEnabled) {
+    if (req.user.role === 'admin' && !roles.includes('user') && !isActingAdmin(req.user)) {
       next(new TwoFactorRequiredError());
       return;
     }

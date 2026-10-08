@@ -454,6 +454,8 @@ describe('GET /api/auth/google/callback for an account with two-factor on', () =
 
     expectChallengeNotSession(res);
     expect(await RefreshSessionModel.countDocuments({ userId: user._id })).toBe(0);
+    // Signing in is not done: the time of it is stamped by the code.
+    expect((await UserModel.findById(user._id))!.lastLoginAt).toBeUndefined();
 
     // The challenge is finished by the same route as a password sign-in.
     const done = await request(app)
@@ -462,6 +464,7 @@ describe('GET /api/auth/google/callback for an account with two-factor on', () =
       .send({ code: totpNow(secret) });
     expect(done.status).toBe(200);
     expect(cookiesOf(done)['at']).toBeDefined();
+    expect((await UserModel.findById(user._id))!.lastLoginAt).toBeInstanceOf(Date);
   });
 
   it('links a verified password account but still owes the code', async () => {
@@ -478,6 +481,7 @@ describe('GET /api/auth/google/callback for an account with two-factor on', () =
     expectChallengeNotSession(res);
     // The link itself is made (Google vouched for the address); the session is what waits.
     expect((await UserModel.findById(user._id))!.googleId).toBe(PROFILE.subject);
+    expect((await UserModel.findById(user._id))!.lastLoginAt).toBeUndefined();
     expect(await RefreshSessionModel.countDocuments({ userId: user._id })).toBe(0);
   });
 

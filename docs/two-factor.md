@@ -21,7 +21,7 @@ All of it is `/api/account/2fa/*`, for a signed-in admin with a verified email.
    login page, `docs/account.md`). The answer is `{ secret, otpauthUrl }` - the base32 secret and the
    `otpauth://` link a QR code carries - with `Cache-Control: no-store`. This is the only time the API ever
    says the secret. It is stored **pending** (`twoFactorPendingSecret`, 15 minutes) and nothing is on yet. A
-   second setup replaces the first.
+   second setup replaces the first. **The owner is emailed the moment a setup starts**, not only when it ends.
 2. `POST /api/account/2fa/enable` `{ code }` - the first code from the app, checked against the pending secret.
    One write moves the secret to `twoFactorSecret`, sets the flag, records the time step the code spent, and
    bumps `sessionVersion`. **Every session of the account ends** (refresh sessions revoked, access tokens
@@ -89,6 +89,15 @@ Known and accepted: someone who knows the password can keep the **codes** locked
 owner, not a way in), and someone who just used a code for one thing must wait for the next code for
 the next (up to 30 seconds).
 
+**Enrolment is first come, first served.** Until an admin has turned it on, whoever has the password
+(or a reset link, which asks for no code while it is off) can run setup and enable with their own phone.
+The owner is then locked out of the admin routes and of changing the password, and only the operator's
+`admin:reset-2fa` gets the account back. This is how any password-protected enrolment works, and an
+attacker with the password of an admin who has not enrolled already had that admin's power before this
+feature - but the window is real: it is open after `pnpm admin:grant`, after `pnpm admin:reset-2fa`, and for
+any admin who has not enrolled yet. **Enrol immediately after either**; the emails at the start and at the end
+of a setup are how the owner finds out otherwise.
+
 ## Storage
 
 On the user (`select: false`, never serialised): `twoFactorSecret` (AES-256-GCM through `secret-box`, bound
@@ -103,7 +112,9 @@ If `ENCRYPTION_KEY` is ever changed, every stored secret stops opening and every
 
 `requireRole('admin')` (`auth.middleware.ts`) also requires `twoFactorEnabled` on the account, reloaded
 from the database on every request like the role: turning it off closes the admin routes **at once**.
-A route that regular users may use too is unaffected. The web app does not call admin routes for an admin
+A route that regular users may use too is unaffected. Anything inside a shared route that only an admin may
+see (today the unpublished guide screenshots) uses the same definition, `isActingAdmin` (`auth/admin-access.ts`):
+the role AND two-factor, so there is one rule to keep. The web app does not call admin routes for an admin
 without it: it shows a notice with a link to `/account` (`hooks/useAdminAccess.ts`).
 
 ## Lost phone

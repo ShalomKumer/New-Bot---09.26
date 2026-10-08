@@ -223,6 +223,12 @@ describe('POST /api/auth/2fa', () => {
 
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('SIGN_IN_EXPIRED');
+    // A dead challenge looks at nothing: no guess counted, no code spent.
+    const row = await UserModel.findOne({ email: CREDENTIALS.email }).select(
+      '+twoFactorFailedCount +twoFactorLastStep',
+    );
+    expect(row!.twoFactorFailedCount).toBe(0);
+    expect(row!.twoFactorLastStep).toBeUndefined();
   });
 
   it.each([

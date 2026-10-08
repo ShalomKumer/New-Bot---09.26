@@ -12,6 +12,7 @@ import { currentUser, idParam } from '../../platform/http/request-helpers.js';
 import { requireJsonBody, validateBody } from '../../platform/http/validate.js';
 import { requireRole } from '../auth/auth.middleware.js';
 import { metaOf } from '../auth/request-meta.js';
+import { isActingAdmin } from '../auth/admin-access.js';
 import type { GuideService } from './guide.service.js';
 
 export interface GuideRouterDependencies {
@@ -104,7 +105,8 @@ export const createGuideImagesRouter = ({
 
   router.get('/:id', async (req, res) => {
     const { contentType, data } = await service.getImage(idParam(req), {
-      includeUnpublished: currentUser(req).role === 'admin',
+      // Screenshots that are in no published guide: an admin's, and only one who may act as one.
+      includeUnpublished: isActingAdmin(currentUser(req)),
     });
     res
       .type(contentType)

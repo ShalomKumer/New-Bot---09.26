@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app.js';
 import { createMemoryMailer } from '../../platform/mail/mailer.js';
 import {
@@ -13,8 +13,10 @@ import {
 import { createAuthService, MAX_FAILED_LOGINS } from '../auth/auth.service.js';
 import { hashPassword, verifyPassword } from '../auth/password.js';
 import { RefreshSessionModel } from '../auth/refresh-session.model.js';
+import { generateTotpSecret } from '../auth/two-factor/totp.js';
 import { createTwoFactorService } from '../auth/two-factor/two-factor.service.js';
 import { UserModel } from '../users/user.model.js';
+import { createTwoFactorSettingsService } from './two-factor-settings.service.js';
 
 useMemoryMongo();
 
@@ -73,6 +75,8 @@ const me = (cookie: string) => request(app).get('/api/auth/me').set('Cookie', co
 const startSetup = async (cookie: string): Promise<string> => {
   const res = await setup(cookie);
   expect(res.status).toBe(200);
+  // The mail about a setup STARTING is its own test; the rest count the mails of what comes after.
+  mailer.clear();
   return res.body.secret as string;
 };
 
@@ -109,6 +113,11 @@ describe('POST /api/account/2fa/setup', () => {
     expect(twoFactor.open(admin._id, row!.twoFactorPendingSecret!)).toBe(secret);
     // Nothing about the session moved.
     expect((await me(cookie)).status).toBe(200);
+    // The owner hears the moment a setup STARTS - anyone with the password can get this far.
+    await vi.waitFor(() => expect(mailer.sent).toHaveLength(1));
+    expect(mailer.sent[0]!.to).toBe(EMAIL);
+    expect(mailer.sent[0]!.subject).toBe('התחילו להגדיר אימות דו-שלבי בחשבון שלך');
+    expect(JSON.stringify(mailer.sent)).not.toContain(secret);
     const entry = await waitForAuditEntry({
       action: 'account.two_factor_setup',
       outcome: 'success',
@@ -618,5 +627,56 @@ describe('POST /api/account/password for an account with two-factor on', () => {
       twoFactorCode: '000000',
     });
     expect(res.status).toBe(200);
+  });
+});
+
+describe('an account written before the two-factor fields existed', () => {
+  it('can still set it up and turn it on: a missing flag is "off", not "changed meanwhile"', async () => {
+    const admin = await makeAdmin();
+    // As an old document is: no flag, no counter - the defaults are only applied when it is read.
+    await UserModel.collection.updateOne(
+      { _id: admin._id },
+      { $unset: { twoFactorEnabled: 1, twoFactorFailedCount: 1 } },
+    );
+    const cookie = await browserFor(admin.id);
+
+    const secret = await startSetup(cookie);
+    const res = await enable(cookie, totpNow(secret));
+
+    expect(res.status).toBe(200);
+    expect(res.body.user).toMatchObject({ twoFactorEnabled: true });
+    expect((await fieldsOf(admin.id))!.twoFactorEnabled).toBe(true);
+  });
+});
+
+describe('enable, when the pending secret is replaced while the code is being checked', () => {
+  it('refuses, and promotes nothing', async () => {
+    const admin = await makeAdmin();
+    const cookie = await browserFor(admin.id);
+    const first = await startSetup(cookie);
+    const stranger = generateTotpSecret();
+
+    // A second setup lands between the code being checked (against the first secret) and the write.
+    const racing: typeof twoFactor = {
+      ...twoFactor,
+      checkSetupCode: async (...args) => {
+        const step = await twoFactor.checkSetupCode(...args);
+        await UserModel.updateOne(
+          { _id: admin._id },
+          { $set: { twoFactorPendingSecret: twoFactor.seal(admin._id, stranger) } },
+        );
+        return step;
+      },
+    };
+    const service = createTwoFactorSettingsService({ logger, mailer, sessions, twoFactor: racing });
+
+    await expect(
+      service.enable(admin.id, { code: totpNow(first) }, { ip: undefined, userAgent: undefined }),
+    ).rejects.toMatchObject({ code: 'ACCOUNT_CHANGED' });
+
+    const row = await fieldsOf(admin.id);
+    expect(row!.twoFactorEnabled).toBe(false);
+    expect(row!.twoFactorSecret).toBeUndefined();
+    expect(twoFactor.open(admin._id, row!.twoFactorPendingSecret!)).toBe(stranger);
   });
 });

@@ -87,7 +87,10 @@ export const createGoogleAuthService = ({
       if (linked.status !== 'active') {
         return refuse('account_suspended', meta, linked._id.toString());
       }
-      await UserModel.updateOne({ _id: linked._id }, { $set: { lastLoginAt: now } });
+      // With two-factor on, signing in is not done: `lastLoginAt` is stamped when the code is.
+      if (!linked.twoFactorEnabled) {
+        await UserModel.updateOne({ _id: linked._id }, { $set: { lastLoginAt: now } });
+      }
       audit.record({
         action: 'auth.google_login',
         actorUserId: linked._id,
@@ -109,7 +112,12 @@ export const createGoogleAuthService = ({
       // Atomic: only link if nobody linked a Google account in the meantime.
       const result = await UserModel.updateOne(
         { _id: existing._id, googleId: { $exists: false } },
-        { $set: { googleId: profile.subject, lastLoginAt: now } },
+        {
+          $set: {
+            googleId: profile.subject,
+            ...(existing.twoFactorEnabled ? {} : { lastLoginAt: now }),
+          },
+        },
       );
       if (result.modifiedCount !== 1) {
         return refuse('link_required', meta, existing._id.toString());
