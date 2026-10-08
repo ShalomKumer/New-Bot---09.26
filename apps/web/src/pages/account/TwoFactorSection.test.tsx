@@ -149,7 +149,10 @@ describe('TwoFactorSection - turning it on', () => {
       'dir',
       'ltr',
     );
-    expect(inSection().getByRole('button', { name: 'העתקה' })).toBeInTheDocument();
+    // The key and its copy button are one named group (a `code` element cannot be named itself).
+    const key = inSection().getByRole('group', { name: 'מפתח להזנה ידנית' });
+    expect(within(key).getByText('JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP')).toBeInTheDocument();
+    expect(within(key).getByRole('button', { name: 'העתקה' })).toBeInTheDocument();
     expect(inSection().getByRole('link', { name: 'פתיחה באפליקציה במכשיר הזה' })).toHaveAttribute(
       'href',
       OTPAUTH,

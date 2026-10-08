@@ -299,8 +299,13 @@ export const TwoFactorSection = ({ hasPassword }: TwoFactorSectionProps) => {
             <p id={keyLabelId} className="text-sm font-medium">
               מפתח להזנה ידנית
             </p>
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3">
-              <code dir="ltr" aria-labelledby={keyLabelId} className="min-w-0 font-mono text-sm">
+            {/* `code` has no name of its own (ARIA forbids naming it): the label belongs to the group. */}
+            <div
+              role="group"
+              aria-labelledby={keyLabelId}
+              className="flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3"
+            >
+              <code dir="ltr" className="min-w-0 font-mono text-sm">
                 {grouped(setup.secret)}
               </code>
               <CopyButton value={setup.secret} />

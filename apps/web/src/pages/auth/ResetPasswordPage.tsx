@@ -195,7 +195,7 @@ export const ResetPasswordPage = () => {
               value={twoFactorCode}
               onChange={update('twoFactorCode')}
               error={errors.twoFactorCode}
-              hint="בחשבון הזה מופעל אימות דו-שלבי. הקוד שמוצג עכשיו באפליקציה"
+              hint="הקוד שמוצג עכשיו באפליקציית האימות"
               readOnly={submitting}
               autoFocus
             />
