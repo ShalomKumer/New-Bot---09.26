@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { ApiError } from '../../api/authClient.js';
 import { invalidFieldsOf } from '../../api/fieldErrors.js';
 import { describeError } from '../../api/messages.js';
@@ -25,6 +25,10 @@ type Stage = 'form' | 'done' | 'dead';
 
 const DONE_MESSAGE = 'הסיסמה שונתה. כל ההתחברויות הקודמות לחשבון נותקו';
 
+/** The link carries its token in the fragment, which no server - ours, a CDN, a proxy - ever sees. */
+const tokenOfHash = (hash: string): string | null =>
+  new URLSearchParams(hash.replace(/^#/, '')).get('token');
+
 /**
  * The page the emailed link opens. It is NOT behind a sign-in (whoever forgot the password cannot
  * sign in) and not behind the guest guard either: someone who is signed in elsewhere in this
@@ -33,10 +37,11 @@ const DONE_MESSAGE = 'הסיסמה שונתה. כל ההתחברויות הקו�
 export const ResetPasswordPage = () => {
   const { user, logout, resetPassword } = useAuth();
   const announce = useAnnounce();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
 
   // Captured once, then taken out of the address bar and the history entry.
-  const [token] = useState(() => searchParams.get('token'));
+  const [token] = useState(() => tokenOfHash(location.hash));
   const cleared = useRef(false);
   const [stage, setStage] = useState<Stage>(token === null ? 'dead' : 'form');
   const firstStage = useRef(stage);
@@ -51,8 +56,8 @@ export const ResetPasswordPage = () => {
   useEffect(() => {
     if (token === null || cleared.current) return;
     cleared.current = true;
-    setSearchParams({}, { replace: true });
-  }, [token, setSearchParams]);
+    navigate(location.pathname, { replace: true });
+  }, [token, navigate, location.pathname]);
 
   // The form is replaced by the outcome: hand the focus to the page, not to nowhere. (Not on load.)
   useEffect(() => {

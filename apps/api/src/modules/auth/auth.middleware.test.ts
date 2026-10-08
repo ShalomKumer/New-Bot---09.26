@@ -1,5 +1,6 @@
 import express from 'express';
 import { describe, expect, it } from 'vitest';
+import { SignJWT } from 'jose';
 import request from 'supertest';
 import cookieParser from 'cookie-parser';
 import { createErrorHandler } from '../../platform/http/error-handler.js';
@@ -65,6 +66,32 @@ describe('requireAuth', () => {
     await UserModel.updateOne({ _id: user._id }, { $inc: { sessionVersion: 1 } });
 
     expect((await request(app).get('/user-only').set('Cookie', cookie)).status).toBe(401);
+  });
+
+  it('treats a user document from before the field existed as version 0', async () => {
+    const user = await makeUser('user');
+    await UserModel.collection.updateOne({ _id: user._id }, { $unset: { sessionVersion: 1 } });
+    const token = await signer.sign({ sub: user._id.toString(), role: 'user', sv: 0 });
+
+    const res = await request(app).get('/user-only').set('Cookie', `${ACCESS_COOKIE}=${token}`);
+
+    expect(res.status).toBe(200);
+  });
+
+  it('rejects a validly signed token minted before the claim existed', async () => {
+    const user = await makeUser('user');
+    const legacy = await new SignJWT({ role: 'user' })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setSubject(user._id.toString())
+      .setIssuer('automatic-trading')
+      .setAudience('automatic-trading/api')
+      .setIssuedAt()
+      .setExpirationTime('15m')
+      .sign(new TextEncoder().encode(env.JWT_SECRET));
+
+    const res = await request(app).get('/user-only').set('Cookie', `${ACCESS_COOKIE}=${legacy}`);
+
+    expect(res.status).toBe(401);
   });
 
   it('rejects a token that claims a newer session version than the database has', async () => {

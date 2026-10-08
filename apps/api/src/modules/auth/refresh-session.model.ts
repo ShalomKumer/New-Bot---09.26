@@ -18,6 +18,13 @@ const refreshSessionSchema = new Schema(
     /** Links every rotation of one sign-in together. */
     familyId: { type: String, required: true, index: true },
 
+    /**
+     * The user's `sessionVersion` when this sign-in started. A password reset moves the user's
+     * version, which ends every session that started under the old one - even one the reset's
+     * sweep over the rows missed (a sign-in that was in flight, or a sweep that never finished).
+     */
+    sessionVersion: { type: Number, required: true, default: 0 },
+
     expiresAt: { type: Date, required: true },
     revokedAt: { type: Date },
     replacedByHash: { type: String },

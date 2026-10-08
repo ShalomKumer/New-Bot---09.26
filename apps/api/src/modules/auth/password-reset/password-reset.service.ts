@@ -191,7 +191,7 @@ export const createPasswordResetService = ({
       });
 
       await mailer.send(
-        resetEmail(recipient, webUrl(`/reset-password?token=${encodeURIComponent(token)}`)),
+        resetEmail(recipient, webUrl(`/reset-password#token=${encodeURIComponent(token)}`)),
       );
       audit.record({
         action: 'auth.password_reset_requested',
@@ -243,17 +243,20 @@ export const createPasswordResetService = ({
       if (consumed === null) return fail('used', userId);
 
       // The password and the session version move in ONE write: from here on, no access token
-      // minted before this moment passes `requireAuth`. The refresh sessions follow right after;
-      // `refresh` creates the new session before it retires the old one, so a refresh racing this
-      // either fails or leaves a session this very sweep revokes.
-      await UserModel.updateOne(
-        { _id: user._id },
+      // minted before this moment passes `requireAuth`, and no refresh session that started before it
+      // passes `refresh` (each carries the version it started under). The sweep below also revokes the
+      // rows; `refresh` creates the new session before it retires the old one, so a refresh racing
+      // this either fails or leaves a session the sweep revokes. The filter repeats the checks made
+      // before the hash: the account may have been suspended, or its address changed, meanwhile.
+      const written = await UserModel.updateOne(
+        { _id: user._id, status: 'active', email: stored.email },
         {
           $set: { passwordHash, emailVerified: true, failedLoginCount: 0 },
           $unset: { lockedUntil: 1 },
           $inc: { sessionVersion: 1 },
         },
       );
+      if (written.matchedCount === 0) return fail('changed_meanwhile', userId);
       await RefreshSessionModel.updateMany(
         { userId: user._id, revokedAt: { $exists: false } },
         { $set: { revokedAt: now } },
@@ -267,14 +270,13 @@ export const createPasswordResetService = ({
         userAgent: meta.userAgent,
       });
 
-      // The password is already changed: a mail outage must not turn that into a failure.
-      try {
-        await mailer.send(
-          passwordChangedEmail({ email: user.email, displayName: user.displayName }),
-        );
-      } catch (error) {
-        logger.error({ err: error, userId }, 'Failed to send the password-changed email');
-      }
+      // The password is already changed: a mail outage - or a mailer that hangs - must neither hold
+      // the answer nor turn it into a failure.
+      void mailer
+        .send(passwordChangedEmail({ email: user.email, displayName: user.displayName }))
+        .catch((error: unknown) => {
+          logger.error({ err: error, userId }, 'Failed to send the password-changed email');
+        });
     },
   };
 };

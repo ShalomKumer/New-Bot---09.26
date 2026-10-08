@@ -60,7 +60,7 @@ describe('App routing', () => {
     const client = createFakeAuthClient();
     client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
 
-    renderAt(`/reset-password?token=${token}`, client);
+    renderAt(`/reset-password#token=${token}`, client);
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'בחירת סיסמה חדשה' }),

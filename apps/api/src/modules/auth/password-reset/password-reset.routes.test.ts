@@ -2,7 +2,8 @@ import { pino } from 'pino';
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../../app.js';
-import { createMemoryMailer } from '../../../platform/mail/mailer.js';
+import { sha256Hex } from '../../../platform/crypto/random-token.js';
+import { createMemoryMailer, type Mailer } from '../../../platform/mail/mailer.js';
 import {
   createTestEnv,
   createTestLogger,
@@ -11,7 +12,9 @@ import {
   waitForAuditEntry,
 } from '../../../test/helpers.js';
 import { UserModel } from '../../users/user.model.js';
-import { hashPassword } from '../password.js';
+import { createAuthService } from '../auth.service.js';
+import { hashPassword, verifyPassword } from '../password.js';
+import { RefreshSessionModel } from '../refresh-session.model.js';
 import { PasswordResetTokenModel } from './password-reset-token.model.js';
 import {
   PASSWORD_RESET_TTL_MINUTES,
@@ -30,6 +33,7 @@ const app = createApp({
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   mailer.clear();
   mailer.failWith(null);
 });
@@ -37,7 +41,7 @@ afterEach(() => {
 const PASSWORD = 'correct horse battery staple';
 const NEW_PASSWORD = 'a brand new passphrase 42';
 const PASSWORD_HASH = await hashPassword(PASSWORD);
-const TOKEN_PATTERN = /reset-password\?token=([A-Za-z0-9_-]{43})/;
+const TOKEN_PATTERN = /reset-password#token=([A-Za-z0-9_-]{43})/;
 const EMAIL = 'shalom@example.com';
 
 const makeUser = (email = EMAIL, overrides: Record<string, unknown> = {}) =>
@@ -113,8 +117,8 @@ describe('POST /api/auth/password-reset/request', () => {
     expect(email.subject).toBe('איפוס הסיסמה שלך');
     const token = TOKEN_PATTERN.exec(email.text)?.[1];
     expect(token).toBeDefined();
-    expect(email.text).toContain(`http://localhost:5173/reset-password?token=${token}`);
-    expect(email.html).toContain(`href="http://localhost:5173/reset-password?token=${token}"`);
+    expect(email.text).toContain(`http://localhost:5173/reset-password#token=${token}`);
+    expect(email.html).toContain(`href="http://localhost:5173/reset-password#token=${token}"`);
 
     const rows = await PasswordResetTokenModel.find({ userId: user._id });
     expect(rows).toHaveLength(1);
@@ -267,6 +271,30 @@ describe('POST /api/auth/password-reset/request', () => {
     expect(lines.join('\n')).not.toContain('token=');
   });
 
+  it('answers before the work is done: a mailer that hangs does not hold the reply', async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const slowMailer: Mailer = { send: () => gate };
+    const slowApp = createApp({
+      env,
+      logger: createTestLogger(env),
+      isDatabaseConnected: () => true,
+      mailer: slowMailer,
+    });
+    await makeUser();
+
+    // If the route awaited the mailer first, this would never resolve.
+    const res = await request(slowApp)
+      .post('/api/auth/password-reset/request')
+      .send({ email: EMAIL });
+    release();
+
+    expect(res.status).toBe(202);
+    expect(res.body).toEqual({ ok: true });
+  });
+
   it('rejects a body that is not an email, has extra fields, or is not JSON', async () => {
     const bad = await Promise.all([
       request(app).post('/api/auth/password-reset/request').send({ email: 'not-an-email' }),
@@ -344,6 +372,59 @@ describe('POST /api/auth/password-reset', () => {
 
     expect(res.status).toBe(200);
     expect((await me(await signIn(EMAIL, NEW_PASSWORD))).status).toBe(200);
+  });
+
+  it('does not wait for the notice: a mailer that hangs does not hold the answer', async () => {
+    const user = await makeUser();
+    const token = 'h'.repeat(43);
+    await PasswordResetTokenModel.create({
+      userId: user._id,
+      tokenHash: sha256Hex(token),
+      email: EMAIL,
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+    const slowMailer: Mailer = { send: () => new Promise<void>(() => undefined) };
+    const slowApp = createApp({
+      env,
+      logger: createTestLogger(env),
+      isDatabaseConnected: () => true,
+      mailer: slowMailer,
+    });
+
+    const res = await request(slowApp)
+      .post('/api/auth/password-reset')
+      .send({ token, password: NEW_PASSWORD });
+
+    expect(res.status).toBe(200);
+    expect((await me(await signIn(EMAIL, NEW_PASSWORD))).status).toBe(200);
+  });
+
+  it('refuses to set the password when the account is suspended while it is being hashed', async () => {
+    await makeUser();
+    const token = await requestToken();
+    const consume = PasswordResetTokenModel.findOneAndUpdate.bind(
+      PasswordResetTokenModel,
+    ) as unknown as (...args: unknown[]) => unknown;
+    // The link is spent right after the hash: suspend the account in between.
+    vi.spyOn(PasswordResetTokenModel, 'findOneAndUpdate').mockImplementationOnce(((
+      ...args: unknown[]
+    ) =>
+      UserModel.updateOne({ email: EMAIL }, { $set: { status: 'suspended' } }).then(() =>
+        consume(...args),
+      )) as never);
+
+    const res = await redeem({ token, password: NEW_PASSWORD });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('INVALID_RESET_TOKEN');
+    const user = await UserModel.findOne({ email: EMAIL }).select('+passwordHash');
+    expect(await verifyPassword(user!.passwordHash!, PASSWORD)).toBe(true);
+    expect(user!.sessionVersion).toBe(0);
+    await waitForAuditEntry({
+      action: 'auth.password_reset',
+      outcome: 'failure',
+      'metadata.reason': 'changed_meanwhile',
+    });
   });
 
   it('works once: the same link is refused the second time', async () => {
@@ -499,6 +580,58 @@ describe('POST /api/auth/password-reset', () => {
     await redeem({ token, password: NEW_PASSWORD });
 
     expect((await UserModel.findOne({ email: EMAIL }))?.emailVerified).toBe(true);
+  });
+
+  it('ends a sign-in whose refresh session the sweep never reached', async () => {
+    await makeUser();
+    const phone = await signIn();
+    // The version moved, but the rows were not revoked: a crash between the two writes, or a
+    // sign-in that finished after the sweep.
+    await UserModel.updateOne({ email: EMAIL }, { $inc: { sessionVersion: 1 } });
+
+    const refreshed = await request(app).post('/api/auth/refresh').set('Cookie', phone);
+
+    expect(refreshed.status).toBe(401);
+  });
+
+  it('lets a session started under the current version refresh, also after a reset', async () => {
+    await makeUser();
+    const token = await requestToken();
+    await redeem({ token, password: NEW_PASSWORD });
+
+    const phone = await signIn(EMAIL, NEW_PASSWORD);
+    const refreshed = await request(app).post('/api/auth/refresh').set('Cookie', phone);
+
+    expect(refreshed.status).toBe(200);
+    expect(
+      (
+        await RefreshSessionModel.find({ userId: (await UserModel.findOne({ email: EMAIL }))!._id })
+      ).every((row) => row.sessionVersion === 1),
+    ).toBe(true);
+  });
+
+  it('keeps a session from before the field existed working for a user who never reset', async () => {
+    await makeUser();
+    const phone = await signIn();
+    await RefreshSessionModel.collection.updateMany({}, { $unset: { sessionVersion: 1 } });
+    await UserModel.collection.updateMany({}, { $unset: { sessionVersion: 1 } });
+
+    expect((await request(app).post('/api/auth/refresh').set('Cookie', phone)).status).toBe(200);
+  });
+
+  it('starts a working session for a user whose version has moved (the path Google sign-in uses)', async () => {
+    const user = await makeUser();
+    await UserModel.updateOne({ _id: user._id }, { $inc: { sessionVersion: 2 } });
+    const fresh = await UserModel.findById(user._id);
+    const service = createAuthService({ env, logger: createTestLogger(env) });
+
+    const tokens = await service.issueSession(fresh!, { ip: undefined, userAgent: undefined });
+
+    expect((await me(`at=${tokens.accessToken}`)).status).toBe(200);
+    const refreshed = await request(app)
+      .post('/api/auth/refresh')
+      .set('Cookie', `rt=${tokens.refreshToken}`);
+    expect(refreshed.status).toBe(200);
   });
 
   it('leaves other people’s sessions alone', async () => {

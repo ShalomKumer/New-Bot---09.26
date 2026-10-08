@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
-import { Route, Routes, useLocation } from 'react-router';
+import { Route, Routes, useLocation, useNavigate } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { ApiError, NetworkError } from '../../api/authClient.js';
 import { expectAvailable, expectFieldLocked } from '../../test/availability.js';
@@ -19,12 +19,22 @@ const inPage = () => within(screen.getByRole('main'));
 const LocationProbe = () => {
   const location = useLocation();
   // Not <output>: its implicit "status" role would collide with the page's own alerts.
-  return <span data-testid="location">{location.pathname + location.search}</span>;
+  return <span data-testid="location">{location.pathname + location.search + location.hash}</span>;
+};
+
+/** Goes back one history entry: if the page had pushed a new one, the token's address is behind it. */
+const BackProbe = () => {
+  const navigate = useNavigate();
+  return (
+    <button type="button" onClick={() => void navigate(-1)}>
+      probe-back
+    </button>
+  );
 };
 
 const renderPage = ({
   client = createFakeAuthClient(),
-  route = `/reset-password?token=${TOKEN}`,
+  route = `/reset-password#token=${TOKEN}`,
 } = {}) => {
   renderApp(
     <StrictMode>
@@ -34,6 +44,7 @@ const renderPage = ({
         <Route path="/forgot-password" element={<p>forgot page</p>} />
       </Routes>
       <LocationProbe />
+      <BackProbe />
     </StrictMode>,
     { route, client },
   );
@@ -66,6 +77,25 @@ describe('ResetPasswordPage', () => {
     for (const input of document.querySelectorAll('input'))
       expect(input.value).not.toContain(TOKEN);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('takes the token out of the history entry, not just the address bar', async () => {
+    renderPage();
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(/^\/reset-password$/),
+    );
+
+    // Back must not lead to an address that still holds the token.
+    await userEvent.click(screen.getByRole('button', { name: 'probe-back' }));
+
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/reset-password$/);
+  });
+
+  it('ignores a token in the query string: the link never puts it there', () => {
+    const client = renderPage({ route: `/reset-password?token=${TOKEN}` });
+
+    expect(screen.getByRole('alert')).toHaveTextContent('הקישור אינו תקין');
+    expect(client.resetPassword).not.toHaveBeenCalled();
   });
 
   it('sets the password with the link’s token, then offers sign-in', async () => {
