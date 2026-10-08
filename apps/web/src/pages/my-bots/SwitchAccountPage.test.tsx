@@ -477,7 +477,7 @@ describe('SwitchAccountPage', () => {
       [409, 'SIGNAL_IN_PROGRESS'],
       [409, 'EXCHANGE_ACCOUNT_TAKEN'],
     ])(
-      'puts a keyboard user back on the confirm button after %i %s - it disabled itself while the request was out',
+      'puts the user back on the confirm button after %i %s: the next thing to do is to press it again',
       async (status, code) => {
         const client = setup();
         client.switchConnectionAccount.mockRejectedValue(new ApiError(status, code, 'x'));

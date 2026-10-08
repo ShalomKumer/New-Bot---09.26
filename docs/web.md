@@ -64,6 +64,29 @@ It appears only when the product links do: never for a visitor or an unverified 
 Page titles: `Layout` sets `document.title` to `<page> · מסחר אוטומטי` from its `title`
 prop, so every route has its own title for tabs, history and screen readers.
 
+## Keyboard and screen readers
+
+- **Skip link.** `Layout` starts with "דלג לתוכן", the first Tab stop, hidden until it has focus. It
+  moves focus to `<main id="content" tabindex="-1">` from its click handler and does not touch the
+  address (a bare `#content` link would be read by the router as a navigation).
+- **After a route change** `components/RouteFocus.tsx` (rendered after the routes in `App`) puts focus
+  on the new page's `h1` - the control that was pressed is gone with the old page, and the old
+  scroll position would otherwise stay. Not on the first render (that is the browser's page load), not
+  for `?step=` changes (a page's own business), and not when the page already put focus in its
+  content (an `autoFocus` field, or an in-flow heading through `useFocusOnMount`). `h1` and `main`
+  are `tabIndex={-1}`; `hooks/focusPageHeading.ts` is the same move for a page whose focused control
+  was removed (a deleted bot's card).
+- **Silent changes are announced** through one polite live region, `contexts/AnnouncerContext.tsx`
+  (`useAnnounce()`, provided in `App` and in the test renderer): "השם נשמר", "הבוט הופעל",
+  "הבוט כובה", "הבוט נמחק", "הועתק ללוח", and what to do after a bot starts. The same words twice in
+  a row are still spoken twice; they are cleared after 5 s. Errors never go here: they are an
+  `Alert`, which interrupts. A text the page already shows inside its own live region (the
+  key-replaced note in a card) stays there.
+- **A closing confirmation hands the focus back**: the switch-off confirmation to the switch, a
+  cancelled delete to "מחיקה", a deleted card to the heading. The warning in each confirmation
+  describes both of its buttons (`aria-describedby`), so it is read whichever has focus.
+- The spinner is slowed down under `prefers-reduced-motion`, not stopped.
+
 ## Talking to the API
 
 `api/http.ts` is the only place that calls `fetch`. `createHttpClient` sends
@@ -104,6 +127,23 @@ mirror the API's rules - purely for fast feedback. The API validates again;
 its `VALIDATION_ERROR` details are mapped back onto the fields in Hebrew via
 `api/fieldErrors.ts`'s `invalidFieldsOf`, shared by every page with a form.
 
+**A control that cannot be used right now keeps its focus.** `components/Button.tsx` is
+`aria-disabled` (with the click swallowed) while it is `loading` or `disabled` - never the `disabled`
+attribute, which can make a browser drop the focus of the key the user just pressed - and a form
+holds its fields with `readOnly` while it submits, for the same reason. Enter inside a field
+therefore cannot send a second request, and every submit handler also ignores a submit while one is in
+flight. Genuinely unavailable options (a "coming soon" exchange, "move up" on the first step) stay
+`disabled`. After a failed attempt `hooks/useFocusFirstInvalid.ts` moves focus to the first field
+marked `aria-invalid` (a form calls `focusFirstInvalid()` next to the `setErrors` that shows them), and
+the form-level message of the earlier attempt is cleared when the next one starts. A longer text
+(a strategy's full description) is `components/Textarea.tsx`, with the same label, hint and error as
+`Input`; the strategy page keeps its line breaks (`whitespace-pre-line`).
+
+After a bot is started, `StartBotForm` navigates to `/bots` with `{ startedConnectionId }` in the
+router state - the id and nothing else - and "בוטים" builds the note from that bot's own card (connected
+to the sub-account; next, move USDT into it at the exchange; the bot trades 100% of the balance). The
+state is taken out of the history entry once read, so a reload or Back does not say it again.
+
 A destructive action (delete a bot and its key, retire or
 delete a strategy, rotate a webhook secret) never fires on the first click: every
 page uses the same inline two-step confirm (click → "כן, ..." / "ביטול"
@@ -114,11 +154,13 @@ again - it never touches `localStorage` or a log.
 
 ## Tests
 
-`src/test/render.tsx` renders with every provider (auth, bots client, theme)
-at a given route; `src/test/fakeAuthClient.ts` and `src/test/fakeBotsClient.ts`
-give spy-backed clients that start signed out / empty. Pages are tested
-through the DOM (labels, roles, accessible descriptions), never through
-implementation details.
+`src/test/render.tsx` renders with every provider (auth, bots client, theme, announcer)
+at a given route (a path, or a location with state); `src/test/fakeAuthClient.ts` and
+`src/test/fakeBotsClient.ts` give spy-backed clients that start signed out / empty. Pages are
+tested through the DOM (labels, roles, accessible descriptions), never through implementation
+details. `src/test/availability.ts` says what a held control looks like: `expectUnavailable` /
+`expectAvailable` for a `Button` (`aria-disabled`; jest-dom's `toBeDisabled` does not see it) and
+`expectFieldLocked` / `expectFieldOpen` for a field a form holds with `readOnly`.
 
 ## Strategies and bots (UI vocabulary)
 

@@ -42,9 +42,9 @@ export const SwitchConfirm = ({
 }: SwitchConfirmProps) => {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
 
-  // The button disables itself while the request is out, and a browser may drop the focus of a
-  // control that becomes disabled. When the answer is "wait" or "no", the next thing to do is to
-  // press it again: put the user back on it instead of at the top of the page.
+  // When the answer is "wait" or "no", the next thing to do is to press the button again: put the
+  // user back on it. (`Button` keeps its own focus while busy, but a browser that does not focus a
+  // button on click - Safari - would leave a mouse user's focus on the page.)
   const confirmRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (failure !== null && !submitting) confirmRef.current?.focus();
