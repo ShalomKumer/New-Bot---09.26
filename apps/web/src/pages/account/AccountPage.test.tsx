@@ -103,6 +103,8 @@ describe('details', () => {
     const details = within(screen.getByRole('region', { name: 'פרטים' }));
     expect(details.getByText(EMAIL)).toHaveAttribute('dir', 'ltr');
     expect(details.getByText('דנה')).toBeInTheDocument();
+    // The button says what it renames: a reader announces the current name after it.
+    expect(screen.getByRole('button', { name: 'שינוי שם' })).toHaveAccessibleDescription('דנה');
   });
 
   it('renames in place: the field has the current name and the focus, and it comes back to the button', async () => {

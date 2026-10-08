@@ -16,7 +16,7 @@ export const ProfileSection = () => {
   const { user, updateDisplayName } = useAuth();
   const announce = useAnnounce();
   const headingId = useId();
-  const nameId = useId();
+  const valueId = useId();
 
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState('');
@@ -84,9 +84,7 @@ export const ProfileSection = () => {
         </div>
 
         <div className="flex flex-col gap-1">
-          <dt id={nameId} className="text-sm text-ink-muted">
-            שם
-          </dt>
+          <dt className="text-sm text-ink-muted">שם</dt>
           <dd>
             {editing ? (
               <form ref={formRef} noValidate onSubmit={save} className="flex flex-col gap-3">
@@ -129,8 +127,10 @@ export const ProfileSection = () => {
               </form>
             ) : (
               <div className="flex items-center justify-between gap-4">
-                <span className="min-w-0 break-words">{user.displayName}</span>
-                <TextButton ref={trigger} aria-describedby={nameId} onClick={start}>
+                <span id={valueId} className="min-w-0 break-words">
+                  {user.displayName}
+                </span>
+                <TextButton ref={trigger} aria-describedby={valueId} onClick={start}>
                   שינוי שם
                 </TextButton>
               </div>
