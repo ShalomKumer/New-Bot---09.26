@@ -21,7 +21,8 @@
     "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:run",
     "db:ping": "pnpm --filter @app/api db:ping",
     "db:indexes": "pnpm --filter @app/api db:indexes",
-    "admin:grant": "pnpm --filter @app/api admin:grant"
+    "admin:grant": "pnpm --filter @app/api admin:grant",
+    "admin:reset-2fa": "pnpm --filter @app/api admin:reset-2fa"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",

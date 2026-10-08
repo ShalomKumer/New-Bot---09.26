@@ -191,6 +191,11 @@ export const createTwoFactorSettingsService = ({
         '+twoFactorPendingSecret +twoFactorPendingUntil',
       );
       if (user === null || user.status !== 'active') throw new UnauthorizedError();
+      // The setup was started by an admin; an account demoted since does not finish it.
+      if (user.role !== 'admin') {
+        fail('not_admin');
+        throw new TwoFactorForAdminsOnlyError();
+      }
       if (user.twoFactorEnabled) {
         fail('already_on');
         throw new TwoFactorAlreadyOnError();

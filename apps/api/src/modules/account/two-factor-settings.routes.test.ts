@@ -313,6 +313,19 @@ describe('POST /api/account/2fa/enable', () => {
     expect((await fieldsOf(admin.id))!.twoFactorEnabled).toBe(false);
   });
 
+  it('is not finished by an account that stopped being an admin meanwhile', async () => {
+    const admin = await makeAdmin();
+    const cookie = await browserFor(admin.id);
+    const secret = await startSetup(cookie);
+    await UserModel.updateOne({ _id: admin._id }, { $set: { role: 'user' } });
+
+    const res = await enable(cookie, totpNow(secret));
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('TWO_FACTOR_ADMINS_ONLY');
+    expect((await fieldsOf(admin.id))!.twoFactorEnabled).toBe(false);
+  });
+
   it('refuses an account that already has it on', async () => {
     const admin = await makeAdmin();
     await enableTwoFactorFor(admin._id, env);
