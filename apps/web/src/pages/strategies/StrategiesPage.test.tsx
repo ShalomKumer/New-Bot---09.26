@@ -121,7 +121,9 @@ describe('StrategiesPage', () => {
 describe('StrategiesPage as an admin', () => {
   const renderAsAdmin = (client: ReturnType<typeof createFakeBotsClient>) => {
     const auth = createFakeAuthClient();
-    auth.me.mockResolvedValue(sampleUser({ role: 'admin', emailVerified: true }));
+    auth.me.mockResolvedValue(
+      sampleUser({ role: 'admin', emailVerified: true, twoFactorEnabled: true }),
+    );
     return renderPage(client, auth);
   };
 
@@ -168,5 +170,40 @@ describe('StrategiesPage as an admin', () => {
       '/strategies/new',
     );
     expect(screen.getByText('עדיין לא נוצרו אסטרטגיות.')).toBeInTheDocument();
+  });
+});
+
+describe('StrategiesPage as an admin without two-factor', () => {
+  it('shows the catalog like anyone else, says how to get the admin tools, and never calls the admin API', async () => {
+    const auth = createFakeAuthClient();
+    auth.me.mockResolvedValue(
+      sampleUser({ role: 'admin', emailVerified: true, twoFactorEnabled: false }),
+    );
+    const client = createFakeBotsClient();
+    client.listBots.mockResolvedValue([sampleCatalogBot({ name: 'BTC 1D' })]);
+    renderPage(client, auth);
+    await waitForLoaded();
+
+    expect(screen.getByRole('link', { name: 'BTC 1D' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'כדי לנהל אסטרטגיות ומדריכים יש להפעיל אימות דו-שלבי בחשבון.',
+    );
+    expect(screen.getByRole('link', { name: 'להפעלה בעמוד החשבון' })).toHaveAttribute(
+      'href',
+      '/account',
+    );
+    expect(screen.queryByRole('link', { name: 'אסטרטגיה חדשה' })).not.toBeInTheDocument();
+    expect(client.admin.listBots).not.toHaveBeenCalled();
+  });
+
+  it('shows no such notice to an admin who has it on, or to a regular user', async () => {
+    const auth = createFakeAuthClient();
+    auth.me.mockResolvedValue(
+      sampleUser({ role: 'admin', emailVerified: true, twoFactorEnabled: true }),
+    );
+    renderPage(createFakeBotsClient(), auth);
+    await waitForLoaded();
+
+    expect(screen.queryByText(/יש להפעיל אימות דו-שלבי/)).not.toBeInTheDocument();
   });
 });

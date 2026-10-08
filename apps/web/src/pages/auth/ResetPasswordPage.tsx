@@ -7,18 +7,21 @@ import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/Alert.js';
 import { Button, buttonClassName } from '../../components/Button.js';
 import { Input } from '../../components/Input.js';
+import { TwoFactorCodeInput } from '../../components/TwoFactorCodeInput.js';
 import { Layout } from '../../components/Layout.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { focusPageHeading } from '../../hooks/focusPageHeading.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import {
+  normalizeTwoFactorCode,
   PASSWORD_MIN_LENGTH,
   validateNewPassword,
   validatePasswordConfirmation,
+  validateTwoFactorCode,
 } from './validation.js';
 
-type Field = 'password' | 'confirmation';
+type Field = 'password' | 'confirmation' | 'twoFactorCode';
 type Errors = Partial<Record<Field, string | undefined>>;
 /** `dead`: the link is missing, wrong, expired or used - nothing here can work any more. */
 type Stage = 'form' | 'done' | 'dead';
@@ -48,6 +51,10 @@ export const ResetPasswordPage = () => {
 
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
+  // The page cannot know whether the account has two-factor on; the API says so (and the link is
+  // not spent), and the field appears.
+  const [twoFactorCode, setTwoFactorCode] = useState('');
+  const [needsCode, setNeedsCode] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | undefined>(undefined);
   const [submitting, setSubmitting] = useState(false);
@@ -67,6 +74,7 @@ export const ResetPasswordPage = () => {
   const update = (field: Field) => (event: ChangeEvent<HTMLInputElement>) => {
     const { value } = event.target;
     if (field === 'password') setPassword(value);
+    else if (field === 'twoFactorCode') setTwoFactorCode(value);
     else setConfirmation(value);
     setErrors((current) => ({ ...current, [field]: undefined }));
   };
@@ -77,6 +85,17 @@ export const ResetPasswordPage = () => {
       invalidFieldsOf(error).has('token')
     ) {
       setStage('dead');
+      return;
+    }
+    if (error instanceof ApiError && error.code === 'TWO_FACTOR_CODE_REQUIRED') {
+      setNeedsCode(true);
+      setFormError(describeError(error));
+      return;
+    }
+    if (error instanceof ApiError && error.code === 'INVALID_TWO_FACTOR_CODE') {
+      setNeedsCode(true);
+      setErrors({ twoFactorCode: describeError(error) });
+      focusFirstInvalid();
       return;
     }
     if (invalidFieldsOf(error).has('password')) {
@@ -96,6 +115,7 @@ export const ResetPasswordPage = () => {
     const next: Errors = {
       password: validateNewPassword(password, ''),
       confirmation: validatePasswordConfirmation(password, confirmation),
+      ...(needsCode ? { twoFactorCode: validateTwoFactorCode(twoFactorCode) } : {}),
     };
     if (Object.values(next).some((message) => message !== undefined)) {
       setErrors(next);
@@ -105,7 +125,11 @@ export const ResetPasswordPage = () => {
 
     setSubmitting(true);
     try {
-      await resetPassword(token, password);
+      if (needsCode) {
+        await resetPassword(token, password, normalizeTwoFactorCode(twoFactorCode));
+      } else {
+        await resetPassword(token, password);
+      }
       // The API ended every session, this browser's included: do not keep showing a signed-in user.
       if (user !== null) await logout().catch(() => undefined);
       setStage('done');
@@ -166,6 +190,16 @@ export const ResetPasswordPage = () => {
             error={errors.confirmation}
             readOnly={submitting}
           />
+          {needsCode && (
+            <TwoFactorCodeInput
+              value={twoFactorCode}
+              onChange={update('twoFactorCode')}
+              error={errors.twoFactorCode}
+              hint="בחשבון הזה מופעל אימות דו-שלבי. הקוד שמוצג עכשיו באפליקציה"
+              readOnly={submitting}
+              autoFocus
+            />
+          )}
 
           <Button type="submit" loading={submitting} className="mt-1 w-full">
             שמירת הסיסמה

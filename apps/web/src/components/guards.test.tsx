@@ -157,7 +157,9 @@ describe('RequireAdmin', () => {
 
   it('lets a verified admin through', async () => {
     const client = createFakeAuthClient();
-    client.me.mockResolvedValue(sampleUser({ role: 'admin', emailVerified: true }));
+    client.me.mockResolvedValue(
+      sampleUser({ role: 'admin', emailVerified: true, twoFactorEnabled: true }),
+    );
 
     renderRoutes('/admin/bots', client);
 
@@ -178,5 +180,37 @@ describe('returnPathOf', () => {
     expect(returnPathOf({})).toBeUndefined();
     expect(returnPathOf({ from: { pathname: 'https://evil.test', search: '' } })).toBeUndefined();
     expect(returnPathOf({ from: { pathname: '//evil.test', search: '' } })).toBeUndefined();
+  });
+});
+
+describe('RequireAdmin - an admin without two-factor', () => {
+  it('shows why the admin pages are closed, and the way to open them', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(
+      sampleUser({ role: 'admin', emailVerified: true, twoFactorEnabled: false }),
+    );
+
+    renderRoutes('/admin/bots', client);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'נדרש אימות דו-שלבי' }),
+    ).toBeVisible();
+    expect(screen.queryByText('admin bots page')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'לעמוד החשבון' })).toHaveAttribute('href', '/account');
+    expect(screen.getByRole('link', { name: 'להפעלה בעמוד החשבון' })).toHaveAttribute(
+      'href',
+      '/account',
+    );
+  });
+
+  it('keeps a regular user out exactly as before: the page that is not found', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(
+      sampleUser({ role: 'user', emailVerified: true, twoFactorEnabled: true }),
+    );
+
+    renderRoutes('/admin/bots', client);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'הדף לא נמצא' })).toBeVisible();
   });
 });

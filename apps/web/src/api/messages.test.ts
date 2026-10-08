@@ -71,3 +71,25 @@ describe('describeError', () => {
     expect(describeError(undefined)).toBe(GENERIC_ERROR_MESSAGE);
   });
 });
+
+describe('describeError - two-factor', () => {
+  it.each([
+    ['INVALID_TWO_FACTOR_CODE', /שגוי או שכבר שומש/],
+    ['TWO_FACTOR_CODE_REQUIRED', /אימות דו-שלבי/],
+    ['SIGN_IN_EXPIRED', /יש להתחבר מחדש/],
+    ['TWO_FACTOR_REQUIRED', /להפעיל אימות דו-שלבי/],
+    ['TWO_FACTOR_ADMINS_ONLY', /מנהלים בלבד/],
+    ['TWO_FACTOR_ALREADY_ON', /כבר מופעל/],
+    ['TWO_FACTOR_NOT_ON', /אינו מופעל/],
+    ['TWO_FACTOR_SETUP_EXPIRED', /ההגדרה פגה/],
+  ])('has a Hebrew sentence for %s', (code, pattern) => {
+    expect(describeError(new ApiError(400, code, 'x'))).toMatch(pattern);
+    expect(describeError(new ApiError(400, code, 'x'))).not.toBe(GENERIC_ERROR_MESSAGE);
+  });
+
+  it('never repeats the server text', () => {
+    expect(
+      describeError(new ApiError(400, 'INVALID_TWO_FACTOR_CODE', 'Secret server text')),
+    ).not.toMatch(/Secret/);
+  });
+});

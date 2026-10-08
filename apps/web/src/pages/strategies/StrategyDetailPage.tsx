@@ -8,7 +8,9 @@ import { buttonClassName } from '../../components/Button.js';
 import { Layout } from '../../components/Layout.js';
 import { LoadingState } from '../../components/LoadingState.js';
 import { useAuth } from '../../contexts/AuthContext.js';
+import { TwoFactorNotice } from '../../components/TwoFactorNotice.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
+import { useAdminAccess } from '../../hooks/useAdminAccess.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
 import { NotFoundPage } from '../NotFoundPage.js';
 import { StrategyAdminPanel } from './StrategyAdminPanel.js';
@@ -26,9 +28,9 @@ const isAdminBot = (strategy: Strategy): strategy is AdminBot => 'key' in strate
 export const StrategyDetailPage = () => {
   const { id } = useParams<{ id: string }>();
   const client = useBotsClient();
-  const { user, loading: authLoading } = useAuth();
+  const { loading: authLoading } = useAuth();
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
-  const isAdmin = user?.role === 'admin';
+  const { isAdmin, needsTwoFactor } = useAdminAccess();
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
 
@@ -93,6 +95,8 @@ export const StrategyDetailPage = () => {
           להתחיל לסחור
         </Link>
       )}
+
+      {needsTwoFactor && <TwoFactorNotice />}
 
       {isAdmin && isAdminBot(strategy) && (
         <StrategyAdminPanel

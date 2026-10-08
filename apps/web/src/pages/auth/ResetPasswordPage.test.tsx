@@ -267,3 +267,82 @@ describe('ResetPasswordPage', () => {
     expect(await inPage().findByText(/הסיסמה שונתה/)).toBeInTheDocument();
   });
 });
+
+describe('ResetPasswordPage - an account with two-factor on', () => {
+  const codeField = () => screen.getByLabelText('קוד אימות');
+
+  it('has no code field until the API says the account wants one - and the link is not spent', async () => {
+    const client = renderPage();
+    client.resetPassword.mockRejectedValueOnce(new ApiError(400, 'TWO_FACTOR_CODE_REQUIRED', 'x'));
+    expect(screen.queryByLabelText('קוד אימות')).not.toBeInTheDocument();
+
+    await fill();
+    await userEvent.click(submit());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'בחשבון הזה מופעל אימות דו-שלבי. יש להזין את הקוד מהאפליקציה',
+    );
+    expect(codeField()).toHaveAttribute('autocomplete', 'one-time-code');
+    expect(codeField()).toHaveFocus();
+    // Still the form, with what was typed: the same link works once the code is there.
+    expect(passwordField()).toHaveValue(PASSWORD);
+    expect(screen.getByRole('button', { name: 'שמירת הסיסמה' })).toBeInTheDocument();
+  });
+
+  it('then sends the code, without the space in it, with the token and the password', async () => {
+    const client = renderPage();
+    client.resetPassword.mockRejectedValueOnce(new ApiError(400, 'TWO_FACTOR_CODE_REQUIRED', 'x'));
+    await fill();
+    await userEvent.click(submit());
+    await screen.findByLabelText('קוד אימות');
+
+    await userEvent.type(codeField(), '123 456');
+    await userEvent.click(submit());
+
+    expect(client.resetPassword).toHaveBeenLastCalledWith(TOKEN, PASSWORD, '123456');
+    expect(await inPage().findByText(/הסיסמה שונתה/)).toBeInTheDocument();
+  });
+
+  it('does not send without the code once it is asked for', async () => {
+    const client = renderPage();
+    client.resetPassword.mockRejectedValueOnce(new ApiError(400, 'TWO_FACTOR_CODE_REQUIRED', 'x'));
+    await fill();
+    await userEvent.click(submit());
+    await screen.findByLabelText('קוד אימות');
+
+    await userEvent.click(submit());
+
+    expect(client.resetPassword).toHaveBeenCalledTimes(1);
+    expect(codeField()).toBeInvalid();
+    expect(codeField()).toHaveAccessibleDescription(/נא להזין את הקוד מהאפליקציה/);
+  });
+
+  it('says a wrong code is wrong, on the code field, and keeps the form', async () => {
+    const client = renderPage();
+    client.resetPassword
+      .mockRejectedValueOnce(new ApiError(400, 'TWO_FACTOR_CODE_REQUIRED', 'x'))
+      .mockRejectedValueOnce(new ApiError(400, 'INVALID_TWO_FACTOR_CODE', 'x'));
+    await fill();
+    await userEvent.click(submit());
+    await screen.findByLabelText('קוד אימות');
+
+    await userEvent.type(codeField(), '123456');
+    await userEvent.click(submit());
+
+    await waitFor(() => expect(codeField()).toBeInvalid());
+    expect(codeField()).toHaveAccessibleDescription(/הקוד שגוי או שכבר שומש/);
+    expect(codeField()).toHaveFocus();
+    expect(screen.queryByText('בחירת סיסמה חדשה', { selector: 'p' })).not.toBeInTheDocument();
+  });
+
+  it('still shows the dead end when the link itself is the problem', async () => {
+    const client = renderPage();
+    client.resetPassword.mockRejectedValueOnce(new ApiError(400, 'INVALID_RESET_TOKEN', 'x'));
+
+    await fill();
+    await userEvent.click(submit());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('הקישור אינו תקין');
+    expect(screen.queryByLabelText('קוד אימות')).not.toBeInTheDocument();
+  });
+});

@@ -8,6 +8,8 @@ import {
   validateChangedPassword,
   validateNewPassword,
   validatePasswordConfirmation,
+  normalizeTwoFactorCode,
+  validateTwoFactorCode,
 } from './validation.js';
 
 describe('validateEmail', () => {
@@ -118,5 +120,30 @@ describe('validateExistingPassword', () => {
   it('only requires something to be typed', () => {
     expect(validateExistingPassword('')).toBe('נא להזין סיסמה');
     expect(validateExistingPassword('x')).toBeUndefined();
+  });
+});
+
+describe('two-factor code', () => {
+  it('drops the spaces an authenticator app puts in the middle', () => {
+    expect(normalizeTwoFactorCode(' 123 456 ')).toBe('123456');
+    expect(normalizeTwoFactorCode('123\u00a0456')).toBe('123456');
+    expect(normalizeTwoFactorCode('123456')).toBe('123456');
+  });
+
+  it('accepts exactly six digits, with or without that space', () => {
+    expect(validateTwoFactorCode('123456')).toBeUndefined();
+    expect(validateTwoFactorCode('123 456')).toBeUndefined();
+    expect(validateTwoFactorCode('000000')).toBeUndefined();
+  });
+
+  it.each([
+    ['', 'נא להזין את הקוד מהאפליקציה'],
+    ['   ', 'נא להזין את הקוד מהאפליקציה'],
+    ['12345', 'הקוד הוא בן 6 ספרות'],
+    ['1234567', 'הקוד הוא בן 6 ספרות'],
+    ['12345a', 'הקוד הוא בן 6 ספרות'],
+    ['١٢٣٤٥٦', 'הקוד הוא בן 6 ספרות'],
+  ])('refuses %j', (value, message) => {
+    expect(validateTwoFactorCode(value)).toBe(message);
   });
 });

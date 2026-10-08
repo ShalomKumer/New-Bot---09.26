@@ -2,6 +2,7 @@ import { Navigate, Outlet, useLocation } from 'react-router';
 import type { Location } from 'react-router';
 import { useAuth } from '../contexts/AuthContext.js';
 import { NotFoundPage } from '../pages/NotFoundPage.js';
+import { TwoFactorNeededPage } from '../pages/TwoFactorNeededPage.js';
 import { SpinnerIcon } from './icons.js';
 
 /** Where a sign-in should return to, carried in the router state by `RequireAuth`. */
@@ -91,5 +92,8 @@ export const RequireAdmin = () => {
   // that confirms an admin area exists behind the email-verification wall.
   if (user.role !== 'admin') return <NotFoundPage />;
   if (!user.emailVerified) return <Navigate to="/verify-email" replace />;
+  // The API closes admin routes to an admin without two-factor; say why instead of showing a page
+  // whose every call would fail.
+  if (!user.twoFactorEnabled) return <TwoFactorNeededPage />;
   return <Outlet />;
 };

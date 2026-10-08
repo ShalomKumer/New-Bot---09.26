@@ -10,6 +10,7 @@ import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNot
 import { PasswordSection } from './PasswordSection.js';
 import { ProfileSection } from './ProfileSection.js';
 import { SessionsSection } from './SessionsSection.js';
+import { TwoFactorSection } from './TwoFactorSection.js';
 
 /** The signed-in user's own account: name, password, and the other devices signed in to it. */
 export const AccountPage = () => {
@@ -69,6 +70,7 @@ export const AccountPage = () => {
         <>
           <ProfileSection />
           <PasswordSection hasPassword={summary.signIn.password} />
+          <TwoFactorSection hasPassword={summary.signIn.password} />
           <SessionsSection />
         </>
       )}

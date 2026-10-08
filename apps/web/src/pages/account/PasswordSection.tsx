@@ -6,18 +6,21 @@ import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/Alert.js';
 import { Button } from '../../components/Button.js';
 import { Input } from '../../components/Input.js';
+import { TwoFactorCodeInput } from '../../components/TwoFactorCodeInput.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import {
+  normalizeTwoFactorCode,
   PASSWORD_MIN_LENGTH,
   validateChangedPassword,
   validateExistingPassword,
   validatePasswordConfirmation,
+  validateTwoFactorCode,
 } from '../auth/validation.js';
 import { sectionClassName } from './sectionStyle.js';
 
-type Field = 'currentPassword' | 'newPassword' | 'confirmation';
+type Field = 'currentPassword' | 'newPassword' | 'confirmation' | 'twoFactorCode';
 type Errors = Partial<Record<Field, string | undefined>>;
 
 const DONE_MESSAGE = 'הסיסמה שונתה. כל המכשירים האחרים נותקו, והדפדפן הזה נשאר מחובר';
@@ -35,6 +38,7 @@ export const PasswordSection = ({ hasPassword }: PasswordSectionProps) => {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
+  const [twoFactorCode, setTwoFactorCode] = useState('');
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | undefined>(undefined);
   const [done, setDone] = useState(false);
@@ -61,6 +65,7 @@ export const PasswordSection = ({ hasPassword }: PasswordSectionProps) => {
     const { value } = event.target;
     if (field === 'currentPassword') setCurrentPassword(value);
     else if (field === 'newPassword') setNewPassword(value);
+    else if (field === 'twoFactorCode') setTwoFactorCode(value);
     else setConfirmation(value);
     setErrors((current) => ({ ...current, [field]: undefined }));
     setDone(false);
@@ -69,6 +74,14 @@ export const PasswordSection = ({ hasPassword }: PasswordSectionProps) => {
   const showFailure = (error: unknown) => {
     if (error instanceof ApiError && error.code === 'INCORRECT_PASSWORD') {
       setErrors({ currentPassword: 'הסיסמה הנוכחית שגויה' });
+      focusFirstInvalid();
+      return;
+    }
+    if (
+      error instanceof ApiError &&
+      (error.code === 'INVALID_TWO_FACTOR_CODE' || error.code === 'TWO_FACTOR_CODE_REQUIRED')
+    ) {
+      setErrors({ twoFactorCode: describeError(error) });
       focusFirstInvalid();
       return;
     }
@@ -97,6 +110,7 @@ export const PasswordSection = ({ hasPassword }: PasswordSectionProps) => {
       currentPassword: validateExistingPassword(currentPassword),
       newPassword: validateChangedPassword(currentPassword, newPassword, user.email),
       confirmation: validatePasswordConfirmation(newPassword, confirmation),
+      ...(user.twoFactorEnabled ? { twoFactorCode: validateTwoFactorCode(twoFactorCode) } : {}),
     };
     if (Object.values(next).some((message) => message !== undefined)) {
       setErrors(next);
@@ -106,10 +120,15 @@ export const PasswordSection = ({ hasPassword }: PasswordSectionProps) => {
 
     setSubmitting(true);
     try {
-      await changePassword(currentPassword, newPassword);
+      if (user.twoFactorEnabled) {
+        await changePassword(currentPassword, newPassword, normalizeTwoFactorCode(twoFactorCode));
+      } else {
+        await changePassword(currentPassword, newPassword);
+      }
       setCurrentPassword('');
       setNewPassword('');
       setConfirmation('');
+      setTwoFactorCode('');
       setErrors({});
       setDone(true);
       announce(DONE_MESSAGE);
@@ -177,6 +196,15 @@ export const PasswordSection = ({ hasPassword }: PasswordSectionProps) => {
           error={errors.confirmation}
           readOnly={submitting}
         />
+        {user.twoFactorEnabled && (
+          <TwoFactorCodeInput
+            value={twoFactorCode}
+            onChange={update('twoFactorCode')}
+            error={errors.twoFactorCode}
+            hint="הקוד שמוצג עכשיו באפליקציית האימות"
+            readOnly={submitting}
+          />
+        )}
 
         <p className="text-sm text-ink-muted">
           אחרי השינוי כל המכשירים האחרים שמחוברים לחשבון יתנתקו, ונשלח אליכם אימייל על כך.

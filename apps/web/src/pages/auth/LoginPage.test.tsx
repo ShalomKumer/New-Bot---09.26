@@ -344,3 +344,52 @@ describe('LoginPage', () => {
     });
   });
 });
+
+describe('LoginPage - an account with two-factor on', () => {
+  const StateProbe = () => {
+    const location = useLocation();
+    const from = (location.state as { from?: { pathname: string } } | null)?.from?.pathname;
+    return <p>code page, from={from ?? 'nowhere'}</p>;
+  };
+
+  const renderWithCodePage = (state?: unknown) => {
+    const client = createFakeAuthClient();
+    client.login.mockResolvedValue({ twoFactorRequired: true });
+    render(
+      <MemoryRouter
+        initialEntries={[{ pathname: '/login', ...(state !== undefined ? { state } : {}) }]}
+      >
+        <ThemeProvider>
+          <AuthProvider client={client}>
+            <Routes>
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/login/2fa" element={<StateProbe />} />
+              <Route path="/" element={<p>home page</p>} />
+            </Routes>
+          </AuthProvider>
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
+    openEmailForm();
+    return client;
+  };
+
+  it('sends a right password on to the code page, and signs nobody in', async () => {
+    renderWithCodePage();
+
+    await fillValidForm();
+    await userEvent.click(fields().submit);
+
+    expect(await screen.findByText('code page, from=nowhere')).toBeInTheDocument();
+    expect(screen.queryByText('home page')).not.toBeInTheDocument();
+  });
+
+  it('takes the page the person was going to along to the code page', async () => {
+    renderWithCodePage({ from: { pathname: '/strategies', search: '' } });
+
+    await fillValidForm();
+    await userEvent.click(fields().submit);
+
+    expect(await screen.findByText('code page, from=/strategies')).toBeInTheDocument();
+  });
+});

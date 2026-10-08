@@ -7,8 +7,8 @@ import { Alert } from '../../components/Alert.js';
 import { Button } from '../../components/Button.js';
 import { LoadingState } from '../../components/LoadingState.js';
 import { TextButton } from '../../components/TextButton.js';
-import { useAuth } from '../../contexts/AuthContext.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
+import { useAdminAccess } from '../../hooks/useAdminAccess.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
 import { GuideBlocks } from '../guides/GuideBlocks.js';
 import { GuideEditor } from '../guides/GuideEditor.js';
@@ -49,9 +49,8 @@ type Load =
 export const GuideWizard = ({ exchange, step, onStep, onLeave, keyStep }: GuideWizardProps) => {
   const client = useBotsClient();
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
-  const { user } = useAuth();
-  // Presentation only: the API refuses a guide write from anyone who is not an admin.
-  const isAdmin = user?.role === 'admin';
+  // Presentation only: the API refuses a guide write from anyone who is not an admin with two-factor on.
+  const { isAdmin } = useAdminAccess();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [editing, setEditing] = useState(false);
   const [reloads, setReloads] = useState(0);
