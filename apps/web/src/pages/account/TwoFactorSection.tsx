@@ -185,9 +185,9 @@ export const TwoFactorSection = ({ hasPassword }: TwoFactorSectionProps) => {
     />
   );
 
-  const buttons = (label: string) => (
+  const buttons = (label: string, variant: 'primary' | 'secondary' = 'primary') => (
     <div className="flex flex-col gap-3">
-      <Button type="submit" loading={submitting} className="w-full">
+      <Button type="submit" variant={variant} loading={submitting} className="w-full">
         {label}
       </Button>
       <Button variant="secondary" disabled={submitting} onClick={reset} className="w-full">
@@ -300,18 +300,14 @@ export const TwoFactorSection = ({ hasPassword }: TwoFactorSectionProps) => {
               מפתח להזנה ידנית
             </p>
             <div className="flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3">
-              <code
-                dir="ltr"
-                aria-labelledby={keyLabelId}
-                className="min-w-0 break-all font-mono text-sm"
-              >
+              <code dir="ltr" aria-labelledby={keyLabelId} className="min-w-0 font-mono text-sm">
                 {grouped(setup.secret)}
               </code>
               <CopyButton value={setup.secret} />
             </div>
             <a
               href={setup.otpauthUrl}
-              className="self-start text-sm font-medium text-accent underline-offset-4 hover:underline"
+              className="-ms-3 inline-flex h-9 items-center self-start rounded-full px-3 text-sm font-medium text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent"
             >
               פתיחה באפליקציה במכשיר הזה
             </a>
@@ -345,7 +341,7 @@ export const TwoFactorSection = ({ hasPassword }: TwoFactorSectionProps) => {
             error={errors.code}
             readOnly={submitting}
           />
-          {buttons('כיבוי')}
+          {buttons('כיבוי', 'secondary')}
         </form>
       )}
     </section>
