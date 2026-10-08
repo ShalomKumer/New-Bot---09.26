@@ -42,6 +42,17 @@ describe('StrategyDetailPage', () => {
     expect(client.getBot).toHaveBeenCalledWith('bot-1');
   });
 
+  it('keeps the line breaks the admin typed in the description', async () => {
+    const client = createFakeBotsClient();
+    client.getBot.mockResolvedValue(
+      sampleCatalogBot({ id: 'bot-1', description: 'שורה ראשונה\nשורה שנייה' }),
+    );
+    renderPage(client);
+    await waitForLoaded();
+
+    expect(screen.getByText(/שורה ראשונה/)).toHaveClass('whitespace-pre-line');
+  });
+
   it('gives a regular user no management panel and never calls the admin API', async () => {
     const client = createFakeBotsClient();
     client.getBot.mockResolvedValue(sampleCatalogBot({ id: 'bot-1', name: 'BTC 1D' }));

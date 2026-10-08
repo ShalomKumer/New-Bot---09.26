@@ -44,6 +44,8 @@ const tint = (foreground: Rgb, background: Rgb, alpha: number): Rgb =>
   foreground.map((v, i) => v * alpha + (background[i] as number) * (1 - alpha)) as unknown as Rgb;
 
 const AA = 4.5;
+// WCAG 1.4.11: the boundary of a control that its label alone does not identify.
+const NON_TEXT = 3;
 
 // The palette is locked (docs/design.md); this pins the text/background pairs the components
 // actually use, so a token tweak or a new pairing cannot quietly drop below WCAG AA.
@@ -68,6 +70,12 @@ describe.each([
     ['surface', 'accent'],
   ])('%s text on %s', (foreground, background) => {
     expect(contrast(token(foreground), token(background))).toBeGreaterThanOrEqual(AA);
+  });
+
+  // A field is bordered by `line-strong` (not the quiet `line` of cards and separators) so that its
+  // edge can be found. It sits on the page, and - in the replace-key form - on a secondary panel.
+  it.each(['surface', 'surface-secondary'])('the field border against %s', (background) => {
+    expect(contrast(token('line-strong'), token(background))).toBeGreaterThanOrEqual(NON_TEXT);
   });
 
   it.each(['up', 'accent', 'down'])('ink text on the 10%% %s tint (badges and alerts)', (tone) => {

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { EXCHANGE_NAMES } from '@app/shared';
 import type { Connection, ReplaceConnectionKeyInput } from '../../api/botsClient.js';
 import { ApiError } from '../../api/http.js';
@@ -11,10 +11,13 @@ import { Layout } from '../../components/Layout.js';
 import { LoadingState } from '../../components/LoadingState.js';
 import { Switch } from '../../components/Switch.js';
 import { TextButton } from '../../components/TextButton.js';
+import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
+import { focusPageHeading } from '../../hooks/focusPageHeading.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
 import { validateLabel } from '../strategies/accountValidation.js';
 import { ReplaceKeyForm } from './ReplaceKeyForm.js';
+import { startedConnectionIdOf } from './startedState.js';
 
 const UNKNOWN_STRATEGY_NAME = 'אסטרטגיה שהוסרה';
 
@@ -52,8 +55,12 @@ const BotRow = ({
 }: BotRowProps) => {
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
   const navigate = useNavigate();
+  const announce = useAnnounce();
   const nameId = useId();
   const noteId = useId();
+  const offNoteId = useId();
+  const deleteNoteId = useId();
+  const manageId = useId();
   const [confirming, setConfirming] = useState(false);
   const [confirmingOff, setConfirmingOff] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -84,6 +91,21 @@ const BotRow = ({
   }, [replacingKey]);
   // One form at a time inside a card: the switch is held and the other actions are hidden.
   const editing = renaming || replacingKey;
+
+  // A confirmation takes the button that had focus with it when it closes: put focus back on what
+  // opened it (the switch, or "מחיקה"), instead of letting it fall to the top of the page.
+  const switchRef = useRef<HTMLButtonElement>(null);
+  const deleteTrigger = useRef<HTMLButtonElement>(null);
+  const wasConfirmingOff = useRef(false);
+  const wasConfirming = useRef(false);
+  useEffect(() => {
+    if (wasConfirmingOff.current && !confirmingOff) switchRef.current?.focus();
+    wasConfirmingOff.current = confirmingOff;
+  }, [confirmingOff]);
+  useEffect(() => {
+    if (wasConfirming.current && !confirming) deleteTrigger.current?.focus();
+    wasConfirming.current = confirming;
+  }, [confirming]);
 
   const strategy = connection.bot;
   const strategyOff = strategy === null || strategy.status !== 'active';
@@ -140,6 +162,7 @@ const BotRow = ({
     try {
       await onRenameAccount(connection.id, labelValue.trim());
       setRenaming(false);
+      announce('השם נשמר');
     } catch (err) {
       if (redirectOnUnverified(err)) return;
       setLabelError(describeError(err));
@@ -165,7 +188,7 @@ const BotRow = ({
                 setLabelError(undefined);
               }}
               error={labelError}
-              disabled={saving}
+              readOnly={saving}
               onKeyDown={(event) => {
                 if (event.key !== 'Escape' || saving) return;
                 event.preventDefault();
@@ -243,15 +266,19 @@ const BotRow = ({
 
       {confirmingOff && (
         <div className="flex flex-col gap-3 rounded-xl bg-surface-secondary p-3">
-          <p className="text-sm">לכבות את הבוט? {MANAGE_YOURSELF}</p>
+          <p id={offNoteId} className="text-sm">
+            לכבות את הבוט? {MANAGE_YOURSELF}
+          </p>
           <div className="flex flex-wrap gap-2">
             <Button
               variant="secondary"
               loading={busy}
+              aria-describedby={offNoteId}
               onClick={() =>
                 runAction(async () => {
                   await onToggleStatus(connection.id, 'paused');
                   setConfirmingOff(false);
+                  announce('הבוט כובה');
                 })
               }
               className="h-9 px-4 text-sm"
@@ -261,6 +288,7 @@ const BotRow = ({
             <Button
               variant="secondary"
               disabled={busy}
+              aria-describedby={offNoteId}
               onClick={() => setConfirmingOff(false)}
               autoFocus
               className="h-9 px-4 text-sm"
@@ -275,6 +303,7 @@ const BotRow = ({
         {connection.status !== 'disabled' ? (
           <div className="-ms-1 flex items-center gap-2">
             <Switch
+              ref={switchRef}
               aria-labelledby={nameId}
               {...(heldNote !== null ? { 'aria-describedby': noteId } : {})}
               checked={isOn}
@@ -286,7 +315,10 @@ const BotRow = ({
                   setConfirmingOff(true);
                   return;
                 }
-                void runAction(() => onToggleStatus(connection.id, 'active'));
+                void runAction(async () => {
+                  await onToggleStatus(connection.id, 'active');
+                  announce('הבוט הופעל');
+                });
               }}
             />
             <span className="text-sm">{isOn ? 'פעיל' : 'לא פעיל'}</span>
@@ -298,12 +330,22 @@ const BotRow = ({
         <div className="flex flex-wrap items-center gap-2">
           {confirming ? (
             <>
-              <span className="text-sm text-ink-muted">{DELETE_NOTE}</span>
-              <span className="w-full text-sm font-medium">{MANAGE_YOURSELF}</span>
+              <span id={deleteNoteId} className="text-sm text-ink-muted">
+                {DELETE_NOTE}
+              </span>
+              <span id={manageId} className="w-full text-sm font-medium">
+                {MANAGE_YOURSELF}
+              </span>
               <Button
                 variant="secondary"
                 loading={busy}
-                onClick={() => runAction(() => onDelete(connection.id))}
+                aria-describedby={`${deleteNoteId} ${manageId}`}
+                onClick={() =>
+                  runAction(async () => {
+                    await onDelete(connection.id);
+                    announce('הבוט נמחק');
+                  })
+                }
                 className="h-9 px-4 text-sm"
               >
                 כן, למחוק
@@ -311,6 +353,7 @@ const BotRow = ({
               <Button
                 variant="secondary"
                 disabled={busy}
+                aria-describedby={`${deleteNoteId} ${manageId}`}
                 onClick={() => setConfirming(false)}
                 autoFocus
                 className="h-9 px-4 text-sm"
@@ -335,6 +378,7 @@ const BotRow = ({
                 החלפת חשבון מסחר
               </TextButton>
               <TextButton
+                ref={deleteTrigger}
                 tone="danger"
                 aria-describedby={nameId}
                 onClick={() => setConfirming(true)}
@@ -349,12 +393,50 @@ const BotRow = ({
   );
 };
 
+/**
+ * Said to the user who has just started this bot: it is connected, and there is nothing in the
+ * sub-account to trade yet. The site never moves money, so the next step is theirs, at the exchange.
+ */
+const StartedNote = ({ connection }: { readonly connection: Connection }) => {
+  // A strategy's symbol is any pair; only a USDT pair is funded with USDT, and sending a user to move
+  // the wrong currency would leave the bot with nothing to buy with.
+  const inUsdt = connection.bot?.symbol.endsWith('USDT') === true;
+  return (
+    <Alert tone="success" silent>
+      <p className="font-medium">
+        הבוט חובר לתת-החשבון &quot;{connection.account.label}&quot; ב-
+        {EXCHANGE_NAMES[connection.account.exchange]}.
+      </p>
+      <p>
+        הצעד הבא: העבירו לתת-החשבון, בבורסה, את הדולרים{inUsdt ? ' (USDT)' : ''} שתרצו שהבוט יסחר
+        בהם. הבוט סוחר ב-100% מהיתרה שבתת-החשבון, ולכן העבירו רק את הסכום שאתם מוכנים לסחור בו.
+      </p>
+    </Alert>
+  );
+};
+
 export const MyBotsPage = () => {
   const client = useBotsClient();
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const announce = useAnnounce();
 
   const [connections, setConnections] = useState<readonly Connection[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  // Which bot the user has just started (from the start flow), read once. The note is for this
+  // visit only: it is taken out of the history entry, since a reload keeps an entry's state and
+  // coming Back to it would say it again.
+  const [startedId] = useState(() => startedConnectionIdOf(location.state));
+  useEffect(() => {
+    if (startedConnectionIdOf(location.state) === null) return;
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+  }, [location.pathname, location.search, location.state, navigate]);
+  // Counts deleted bots: the card with the focus is gone, and the heading is the place to land.
+  const [deleted, setDeleted] = useState(0);
+  useEffect(() => {
+    if (deleted > 0) focusPageHeading();
+  }, [deleted]);
 
   useEffect(() => {
     let cancelled = false;
@@ -409,9 +491,17 @@ export const MyBotsPage = () => {
   const handleDelete = async (id: string) => {
     await client.deleteConnection(id);
     setConnections((current) => (current ?? []).filter((connection) => connection.id !== id));
+    setDeleted((count) => count + 1);
   };
 
   const rows = connections ?? [];
+  const started = startedId === null ? undefined : rows.find((row) => row.id === startedId);
+  const announcedStart = useRef(false);
+  useEffect(() => {
+    if (started === undefined || announcedStart.current) return;
+    announcedStart.current = true;
+    announce('הבוט חובר לתת-החשבון. הצעד הבא: להעביר דולרים לתת-החשבון בבורסה.');
+  }, [started, announce]);
   const hasSwitchedOffStrategy = rows.some(
     (connection) => connection.bot === null || connection.bot.status !== 'active',
   );
@@ -430,6 +520,8 @@ export const MyBotsPage = () => {
       {connections === null && <LoadingState />}
 
       {connections !== null && loadError !== null && <Alert tone="error">{loadError}</Alert>}
+
+      {started !== undefined && <StartedNote connection={started} />}
 
       {connections !== null && loadError === null && hasSwitchedOffStrategy && (
         <Alert tone="info">

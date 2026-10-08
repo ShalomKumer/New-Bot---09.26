@@ -142,33 +142,20 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
   sandbox - mobile nav, contrast, targets and focus fixed in that PR - but that
   does not replace the testnet walk: a real exchange's latency and errors are
   what is still unseen.)
-- **Web a11y/UX polish** - left over from the bots-connections-ui browser
-  walk: a skip-to-content link; a live region for silent status changes
-  (rename saved, bot activated/paused, "הועתק"); a focus target and title
-  announcement on client-side route changes; `motion-reduce` for the spinner;
-  bot detail's account select lists accounts already connected elsewhere (the
-  API refuses them) and its "no suitable account" text does not mention an
-  unusable one; admin "תיאור מלא" is a one-line input, should be a textarea;
-  a stale form-level alert stays after a field error replaces the cause; the
-  "ביטול" that receives `autoFocus` on an inline confirm is disabled while the
-  action runs, so a failed attempt leaves focus on `<body>` (move it to the error
-  or back to the confirm button); `contrast.test.ts` pulls Node types into the
-  whole web type-check via a triple-slash reference.
-- **Web a11y/UX polish, from `feature/bot-owns-account`:** a short success note after a bot starts
-  (today the user lands on "בוטים" with nothing said), including the next step - move the money into
-  the sub-account; the delete / turn-off note is not read when focus lands on the safe "ביטול"
-  (point `aria-describedby` at it); a live region for "name saved".
-- **Web a11y, from `feature/replace-exchange-key`:** the field border (`line`) is about 1.5:1 against
-  the page in light and about 1.7:1 in dark; WCAG 1.4.11 asks 3:1 for the boundary of a control that
-  the label alone does not identify. It is every input on the site, so it is a decision about the
-  locked tokens (`docs/design.md`), not something one feature fixes. The text buttons in a card
-  (`TextButton`) are 36px high; the pill buttons are 44px on a phone.
-- **Web a11y, from `feature/switch-trading-account`:** `Button` disables itself while `loading`, and a
-  browser may drop the focus of a control that becomes disabled. The confirmation screen puts focus
-  back on its button when the answer is "wait" or "no" (the notice tells the user to press again), but
-  `AccountForm` (start a bot, check a key), the replace-key form and the other inline forms still
-  leave a keyboard user on the page after a failed attempt. The clean fix is one decision for the
-  shared `Button`: `aria-disabled` with the click ignored, instead of `disabled`.
+- **Web a11y/UX polish - BUILT in `feature/web-polish`** (`docs/web.md`, "Keyboard and screen
+  readers" and "Forms"): the skip link, focus on the heading after a route change, one announcer for
+  silent changes, `motion-reduce` for the spinner, a textarea for the full description, stale
+  form-level messages cleared, focus kept on a pressed control (`aria-disabled` in the shared `Button`,
+  `readOnly` fields), focus handed back by a closing confirmation, the confirmations' warning read with
+  their buttons, and the note after a bot starts. Two items from the old list are gone: bot detail has
+  no account select any more (the sub-account lives in the bot), and `contrast.test.ts` keeps its
+  triple-slash `node` reference - a `?raw` import of the CSS comes back empty under the suite's
+  `css: false`, so the file is read from disk; moving that one test to its own tsconfig would be the
+  clean way out of the global Node types.
+- **Web a11y, from `feature/replace-exchange-key`:** the text buttons in a card (`TextButton`) are 36px
+  high - above WCAG 2.2's 24px minimum, below the 44px of the pill buttons on a phone. (The other item
+  of this entry, the field border at 1.5:1, was settled with the user in `feature/web-polish`: a
+  `line-strong` token for fields, 3:1 on both surfaces, `docs/design.md`.)
 - Signal worker - durable queue, per-signal fan-out, order execution.
 - Password reset.
 - 2FA (TOTP), mandatory for admin accounts.

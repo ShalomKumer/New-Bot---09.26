@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/http.js';
+import { expectFieldLocked, expectUnavailable } from '../../test/availability.js';
 import { renderApp } from '../../test/render.js';
 import { ReplaceKeyForm } from './ReplaceKeyForm.js';
 
@@ -182,14 +183,50 @@ describe('ReplaceKeyForm', () => {
     await fill();
     await submit();
 
-    expect(screen.getByLabelText('מפתח API חדש')).toBeDisabled();
-    expect(screen.getByLabelText('סוד API חדש')).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'החלפת מפתח' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'ביטול' })).toBeDisabled();
+    expectFieldLocked(screen.getByLabelText('מפתח API חדש'));
+    expectFieldLocked(screen.getByLabelText('סוד API חדש'));
+    expectUnavailable(screen.getByRole('button', { name: 'החלפת מפתח' }));
+    expectUnavailable(screen.getByRole('button', { name: 'ביטול' }));
     // Escape must not walk away from a request that is already on its way.
     await userEvent.keyboard('{Escape}');
     expect(onCancel).not.toHaveBeenCalled();
     expect(onReplace).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not send the key again when Enter is pressed in a field while it is being checked', async () => {
+    const { onReplace } = renderForm();
+    onReplace.mockReturnValue(new Promise(() => undefined));
+
+    await fill();
+    await submit();
+    await userEvent.type(screen.getByLabelText('סוד API חדש'), '{Enter}{Enter}');
+
+    expect(onReplace).toHaveBeenCalledTimes(1);
+  });
+
+  it('moves focus to the secret when it is the only thing missing', async () => {
+    const { onReplace } = renderForm();
+
+    await userEvent.type(screen.getByLabelText('מפתח API חדש'), 'a-brand-new-key');
+    await submit();
+
+    expect(screen.getByLabelText('סוד API חדש')).toHaveFocus();
+    expect(onReplace).not.toHaveBeenCalled();
+  });
+
+  it('does not leave an earlier refusal on screen when the next attempt is refused on the page', async () => {
+    const { onReplace } = renderForm();
+    onReplace.mockRejectedValueOnce(new ApiError(422, 'EXCHANGE_KEY_REJECTED', 'x'));
+
+    await fill();
+    await submit();
+    expect(await screen.findByRole('alert')).toHaveTextContent('הבורסה דחתה את המפתח');
+
+    await userEvent.clear(screen.getByLabelText('סוד API חדש'));
+    await submit();
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('סוד API חדש')).toHaveFocus();
   });
 
   it('cancels on the cancel button and on Escape, without sending anything', async () => {

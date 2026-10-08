@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { App } from './App.js';
@@ -28,6 +29,15 @@ describe('App routing', () => {
   it('serves the public auth pages to a visitor', async () => {
     renderAt('/register');
     expect(await screen.findByRole('heading', { level: 1, name: 'הרשמה' })).toBeVisible();
+  });
+
+  it('puts focus on the heading of the page a link leads to', async () => {
+    renderAt('/login');
+    await screen.findByRole('heading', { level: 1, name: 'התחברות' });
+
+    await userEvent.click(screen.getByRole('link', { name: 'להרשמה' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'הרשמה' })).toHaveFocus();
   });
 
   it('keeps the verification page behind sign-in', async () => {

@@ -1,5 +1,6 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useLocation } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { renderApp } from '../test/render.js';
 import { Layout } from './Layout.js';
@@ -36,6 +37,35 @@ describe('Layout', () => {
     // The landing page is titled by the site name itself - no "מסחר אוטומטי · מסחר אוטומטי".
     renderApp(<Layout title="מסחר אוטומטי">x</Layout>);
     expect(document.title).toBe('מסחר אוטומטי');
+  });
+
+  it('offers a skip link first, which lands on the content without changing the address', async () => {
+    const Where = () => {
+      const { pathname, hash } = useLocation();
+      return <p data-testid="where">{`${pathname}${hash}`}</p>;
+    };
+    renderApp(
+      <>
+        <Layout title="דף">
+          <button type="button">בתוך הדף</button>
+        </Layout>
+        <Where />
+      </>,
+      { route: '/somewhere' },
+    );
+
+    await userEvent.tab();
+    const skip = screen.getByRole('link', { name: 'דלג לתוכן' });
+    expect(skip).toHaveFocus();
+
+    await userEvent.keyboard('{Enter}');
+
+    expect(screen.getByRole('main')).toHaveFocus();
+    expect(screen.getByTestId('where')).toHaveTextContent('/somewhere');
+    expect(screen.getByTestId('where')).not.toHaveTextContent('#');
+    // The next Tab is the first thing in the page, not the navigation bar again.
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'בתוך הדף' })).toHaveFocus();
   });
 
   it('switches the theme from the navigation bar', async () => {

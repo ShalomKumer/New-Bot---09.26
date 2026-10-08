@@ -2,6 +2,8 @@ import { Route, Routes } from 'react-router';
 import type { AuthClient } from './api/authClient.js';
 import type { BotsClient } from './api/botsClient.js';
 import { RequireAdmin, RequireAuth, RequireGuest, RequireVerified } from './components/guards.js';
+import { RouteFocus } from './components/RouteFocus.js';
+import { AnnouncerProvider } from './contexts/AnnouncerContext.js';
 import { AuthProvider } from './contexts/AuthContext.js';
 import { BotsClientProvider } from './contexts/BotsClientContext.js';
 import { ThemeProvider } from './contexts/ThemeContext.js';
@@ -26,27 +28,30 @@ export const App = ({ client, botsClient }: AppProps) => (
   <ThemeProvider>
     <AuthProvider client={client}>
       <BotsClientProvider client={botsClient}>
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route element={<RequireGuest />}>
-            <Route path="/register" element={<RegisterPage />} />
-            <Route path="/login" element={<LoginPage />} />
-          </Route>
-          <Route element={<RequireAuth />}>
-            <Route path="/verify-email" element={<VerifyEmailPage />} />
-          </Route>
-          <Route element={<RequireVerified />}>
-            <Route path="/strategies" element={<StrategiesPage />} />
-            <Route path="/strategies/:id" element={<StrategyDetailPage />} />
-            <Route path="/strategies/:id/start" element={<StartTradingPage />} />
-            <Route path="/bots" element={<MyBotsPage />} />
-            <Route path="/bots/:id/switch-account" element={<SwitchAccountPage />} />
-          </Route>
-          <Route element={<RequireAdmin />}>
-            <Route path="/strategies/new" element={<StrategyCreatePage />} />
-          </Route>
-          <Route path="*" element={<NotFoundPage />} />
-        </Routes>
+        <AnnouncerProvider>
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route element={<RequireGuest />}>
+              <Route path="/register" element={<RegisterPage />} />
+              <Route path="/login" element={<LoginPage />} />
+            </Route>
+            <Route element={<RequireAuth />}>
+              <Route path="/verify-email" element={<VerifyEmailPage />} />
+            </Route>
+            <Route element={<RequireVerified />}>
+              <Route path="/strategies" element={<StrategiesPage />} />
+              <Route path="/strategies/:id" element={<StrategyDetailPage />} />
+              <Route path="/strategies/:id/start" element={<StartTradingPage />} />
+              <Route path="/bots" element={<MyBotsPage />} />
+              <Route path="/bots/:id/switch-account" element={<SwitchAccountPage />} />
+            </Route>
+            <Route element={<RequireAdmin />}>
+              <Route path="/strategies/new" element={<StrategyCreatePage />} />
+            </Route>
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+          <RouteFocus />
+        </AnnouncerProvider>
       </BotsClientProvider>
     </AuthProvider>
   </ThemeProvider>

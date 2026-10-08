@@ -4,6 +4,7 @@ import { Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { GUIDE_IMAGE_MAX_BYTES, GUIDE_LIMITS, type GuideStep } from '@app/shared';
 import { ApiError } from '../../api/http.js';
+import { expectUnavailable } from '../../test/availability.js';
 import { sampleUser, createFakeAuthClient } from '../../test/fakeAuthClient.js';
 import { createFakeBotsClient, sampleCatalogBot, sampleGuide } from '../../test/fakeBotsClient.js';
 import { renderApp } from '../../test/render.js';
@@ -398,7 +399,7 @@ describe('GuideEditor', () => {
         blocks: [],
       }));
       await openEditor(setup(many));
-      expect(screen.getByRole('button', { name: 'הוספת שלב' })).toBeDisabled();
+      expectUnavailable(screen.getByRole('button', { name: 'הוספת שלב' }));
     });
 
     it('stops offering more items in a step at the maximum', async () => {
@@ -415,7 +416,7 @@ describe('GuideEditor', () => {
       ];
       await openEditor(setup(full));
 
-      expect(screen.getByRole('button', { name: 'הוספת פסקה' })).toBeDisabled();
+      expectUnavailable(screen.getByRole('button', { name: 'הוספת פסקה' }));
       expect(screen.getByLabelText('הוספת תמונה לשלב 1')).toBeDisabled();
     });
   });

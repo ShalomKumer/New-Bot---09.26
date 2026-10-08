@@ -80,7 +80,9 @@ export const StrategyDetailPage = () => {
         <p className="text-sm text-ink-muted">
           {strategy.symbol} · {strategy.timeframe}
         </p>
-        {strategy.description !== undefined && <p className="text-ink">{strategy.description}</p>}
+        {strategy.description !== undefined && (
+          <p className="whitespace-pre-line text-ink">{strategy.description}</p>
+        )}
       </div>
 
       {strategy.status === 'active' && (

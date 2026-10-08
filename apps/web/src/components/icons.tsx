@@ -55,8 +55,12 @@ export const EyeOffIcon = (props: IconProps) => (
   </Svg>
 );
 
+// Slowed down, not stopped, for a user who asked for less motion: a still arc would read as broken.
 export const SpinnerIcon = ({ className = 'size-5', ...rest }: IconProps) => (
-  <Svg className={`animate-spin ${className}`} {...rest}>
+  <Svg
+    className={`animate-spin motion-reduce:animate-[spin_3s_linear_infinite] ${className}`}
+    {...rest}
+  >
     <path d="M12 3a9 9 0 1 0 9 9" />
   </Svg>
 );

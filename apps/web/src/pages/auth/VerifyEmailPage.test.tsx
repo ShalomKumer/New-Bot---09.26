@@ -5,6 +5,7 @@ import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, NetworkError } from '../../api/authClient.js';
 import type { User } from '../../api/authClient.js';
+import { expectAvailable, expectUnavailable } from '../../test/availability.js';
 import { createFakeAuthClient, sampleUser, unauthorized } from '../../test/fakeAuthClient.js';
 import { renderApp } from '../../test/render.js';
 import { RESEND_COOLDOWN_SECONDS, VerifyEmailPage } from './VerifyEmailPage.js';
@@ -61,7 +62,7 @@ describe('VerifyEmailPage', () => {
 
     expect(await heading()).toBeInTheDocument();
     expect(screen.getByText('dana@example.com')).toHaveAttribute('dir', 'ltr');
-    expect(resendButton()).toBeEnabled();
+    expectAvailable(resendButton());
     expect(client.verifyEmail).not.toHaveBeenCalled();
     expect(client.resendVerification).not.toHaveBeenCalled();
   });
@@ -85,16 +86,16 @@ describe('VerifyEmailPage', () => {
 
       expect(client.resendVerification).toHaveBeenCalledOnce();
       expect(await screen.findByRole('status')).toHaveTextContent('קישור חדש נשלח');
-      expect(resendButton()).toBeDisabled();
+      expectUnavailable(resendButton());
       expect(resendButton()).toHaveTextContent(`בעוד ${RESEND_COOLDOWN_SECONDS} שניות`);
 
       await act(() => vi.advanceTimersByTimeAsync((RESEND_COOLDOWN_SECONDS - 1) * 1000));
       expect(resendButton()).toHaveTextContent('בעוד 1 שניות');
-      expect(resendButton()).toBeDisabled();
+      expectUnavailable(resendButton());
 
       await act(() => vi.advanceTimersByTimeAsync(1000));
       expect(resendButton()).toHaveTextContent('שליחת קישור חדש');
-      expect(resendButton()).toBeEnabled();
+      expectAvailable(resendButton());
     });
 
     it('starts the cooldown when the API says a link was just sent', async () => {
@@ -107,7 +108,7 @@ describe('VerifyEmailPage', () => {
       await userEvent.click(resendButton());
 
       expect(await screen.findByRole('alert')).toHaveTextContent('פחות מדקה');
-      expect(resendButton()).toBeDisabled();
+      expectUnavailable(resendButton());
     });
 
     it('leaves the button usable after any other failure', async () => {
@@ -118,7 +119,7 @@ describe('VerifyEmailPage', () => {
       await userEvent.click(resendButton());
 
       expect(await screen.findByRole('alert')).toHaveTextContent('אין חיבור לשרת');
-      expect(resendButton()).toBeEnabled();
+      expectAvailable(resendButton());
     });
   });
 
@@ -142,7 +143,7 @@ describe('VerifyEmailPage', () => {
       );
 
       expect(await screen.findByRole('alert')).toHaveTextContent('הקישור אינו תקין או שפג תוקפו');
-      expect(resendButton()).toBeEnabled();
+      expectAvailable(resendButton());
       await waitFor(() => expect(screen.getByTestId('location')).not.toHaveTextContent('token'));
     });
 

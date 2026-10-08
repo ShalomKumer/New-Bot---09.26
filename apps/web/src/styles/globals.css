@@ -16,6 +16,7 @@
   --color-ink: #1d1d1f;
   --color-ink-muted: #6e6e73;
   --color-line: #d2d2d7;
+  --color-line-strong: #8a8a8e;
   --color-accent: #0071e3;
   --color-up: #248a3d;
   --color-down: #d70015;
@@ -27,6 +28,7 @@
   --color-ink: #f5f5f7;
   --color-ink-muted: #98989d;
   --color-line: #38383a;
+  --color-line-strong: #68686c;
   --color-accent: #0a84ff;
   --color-up: #30d158;
   --color-down: #ff453a;
@@ -37,6 +39,9 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    /* The bar is sticky (56px): a field or heading that takes focus - by Tab, by script, by the
+       skip link - must not end up underneath it. */
+    scroll-padding-top: 4.5rem;
   }
 
   body {

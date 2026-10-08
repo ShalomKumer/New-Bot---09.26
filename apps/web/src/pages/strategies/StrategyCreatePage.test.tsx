@@ -37,6 +37,46 @@ const fillValidForm = async () => {
 };
 
 describe('AdminBotCreatePage', () => {
+  it('takes the full description as several lines, and sends them as typed', async () => {
+    const client = createFakeBotsClient();
+    client.admin.createBot.mockResolvedValue({
+      bot: sampleAdminBot({ id: 'bot-1' }),
+      webhookSecret: 's3cr3t',
+    });
+    renderPage(client);
+    const f = await fillValidForm();
+
+    const description = screen.getByLabelText('תיאור מלא');
+    expect(description.tagName).toBe('TEXTAREA');
+    await userEvent.type(description, 'שורה ראשונה{Enter}שורה שנייה');
+    await userEvent.click(f.submit);
+
+    await screen.findByText('s3cr3t');
+    expect(client.admin.createBot).toHaveBeenCalledWith(
+      expect.objectContaining({ description: 'שורה ראשונה\nשורה שנייה' }),
+    );
+  });
+
+  it('does not create the strategy twice when Enter is pressed in a field while the first is in flight', async () => {
+    const client = createFakeBotsClient();
+    client.admin.createBot.mockReturnValue(new Promise(() => undefined));
+    renderPage(client);
+    const f = await fillValidForm();
+
+    await userEvent.click(f.submit);
+    await userEvent.type(f.timeframe, '{Enter}{Enter}');
+
+    expect(client.admin.createBot).toHaveBeenCalledTimes(1);
+  });
+
+  it('moves focus to the first field that needs fixing', async () => {
+    renderPage();
+
+    await userEvent.click(fields().submit);
+
+    expect(fields().key).toHaveFocus();
+  });
+
   it('refuses an empty submit without calling the API', async () => {
     const client = renderPage();
 

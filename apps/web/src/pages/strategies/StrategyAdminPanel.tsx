@@ -10,8 +10,10 @@ import { Alert } from '../../components/Alert.js';
 import { Button } from '../../components/Button.js';
 import { CopyButton } from '../../components/CopyButton.js';
 import { Input } from '../../components/Input.js';
+import { Textarea } from '../../components/Textarea.js';
 import { TextButton } from '../../components/TextButton.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
+import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
 import { BOT_STATUS_LABELS, BOT_STATUS_NOTES, BOT_STATUS_TONES } from './statusDisplay.js';
 import {
@@ -76,6 +78,7 @@ export const StrategyAdminPanel = ({ bot, onBotChange }: StrategyAdminPanelProps
   const client = useBotsClient();
   const navigate = useNavigate();
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
+  const { formRef, focusFirstInvalid } = useFocusFirstInvalid();
 
   const [values, setValues] = useState<Values | null>(null);
   const [errors, setErrors] = useState<Errors>({});
@@ -101,13 +104,14 @@ export const StrategyAdminPanel = ({ bot, onBotChange }: StrategyAdminPanelProps
   // flight, whichever response landed last would overwrite the other.
   const mutating = saving || changingStatus || deleting;
 
-  const update = (field: EditField) => (event: ChangeEvent<HTMLInputElement>) => {
-    const { value } = event.target;
-    // Updater form: two onChange events in the same tick (password-manager autofill) would
-    // otherwise both close over the same render's values and the second would overwrite the first.
-    setValues((current) => ({ ...(current ?? valuesOf(bot)), [field]: value }));
-    setErrors((current) => ({ ...current, [field]: undefined }));
-  };
+  const update =
+    (field: EditField) => (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      const { value } = event.target;
+      // Updater form: two onChange events in the same tick (password-manager autofill) would
+      // otherwise both close over the same render's values and the second would overwrite the first.
+      setValues((current) => ({ ...(current ?? valuesOf(bot)), [field]: value }));
+      setErrors((current) => ({ ...current, [field]: undefined }));
+    };
 
   const showFailure = (error: unknown) => {
     const invalid = invalidFieldsOf(error);
@@ -124,14 +128,16 @@ export const StrategyAdminPanel = ({ bot, onBotChange }: StrategyAdminPanelProps
 
   const handleSave = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (mutating) return;
+    setFormError(null);
     const nextErrors = validate(currentValues);
     if (hasErrors(nextErrors)) {
       setErrors(nextErrors);
+      focusFirstInvalid();
       return;
     }
 
     setSaving(true);
-    setFormError(null);
     try {
       const updated = await client.admin.updateBot(bot.id, {
         name: currentValues.name.trim(),
@@ -150,6 +156,7 @@ export const StrategyAdminPanel = ({ bot, onBotChange }: StrategyAdminPanelProps
     } catch (error) {
       if (redirectOnUnverified(error)) return;
       showFailure(error);
+      focusFirstInvalid();
     } finally {
       setSaving(false);
     }
@@ -285,7 +292,7 @@ export const StrategyAdminPanel = ({ bot, onBotChange }: StrategyAdminPanelProps
         {bot.status === 'retired' ? (
           <p className="text-sm text-ink-muted">אסטרטגיה שהוצאה משימוש אינה ניתנת לעריכה.</p>
         ) : (
-          <form noValidate onSubmit={handleSave} className="flex flex-col gap-5">
+          <form ref={formRef} noValidate onSubmit={handleSave} className="flex flex-col gap-5">
             {formError !== null && <Alert tone="error">{formError}</Alert>}
 
             <Input
@@ -294,7 +301,7 @@ export const StrategyAdminPanel = ({ bot, onBotChange }: StrategyAdminPanelProps
               value={currentValues.name}
               onChange={update('name')}
               error={errors.name}
-              disabled={saving}
+              readOnly={saving}
             />
             <Input
               label="סימבול"
@@ -303,7 +310,7 @@ export const StrategyAdminPanel = ({ bot, onBotChange }: StrategyAdminPanelProps
               value={currentValues.symbol}
               onChange={update('symbol')}
               error={errors.symbol}
-              disabled={saving}
+              readOnly={saving}
             />
             <Input
               label="טווח זמן"
@@ -312,7 +319,7 @@ export const StrategyAdminPanel = ({ bot, onBotChange }: StrategyAdminPanelProps
               value={currentValues.timeframe}
               onChange={update('timeframe')}
               error={errors.timeframe}
-              disabled={saving}
+              readOnly={saving}
             />
             <Input
               label="תיאור קצר"
@@ -320,15 +327,15 @@ export const StrategyAdminPanel = ({ bot, onBotChange }: StrategyAdminPanelProps
               value={currentValues.shortDescription}
               onChange={update('shortDescription')}
               error={errors.shortDescription}
-              disabled={saving}
+              readOnly={saving}
             />
-            <Input
+            <Textarea
               label="תיאור מלא"
               name="description"
               value={currentValues.description}
               onChange={update('description')}
               error={errors.description}
-              disabled={saving}
+              readOnly={saving}
             />
             <Input
               label="קישור לתמונה"
@@ -337,7 +344,7 @@ export const StrategyAdminPanel = ({ bot, onBotChange }: StrategyAdminPanelProps
               value={currentValues.imageUrl}
               onChange={update('imageUrl')}
               error={errors.imageUrl}
-              disabled={saving}
+              readOnly={saving}
             />
 
             <Button type="submit" loading={saving} disabled={mutating} className="mt-1 w-full">

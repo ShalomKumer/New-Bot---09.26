@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { ApiError, NetworkError } from '../../api/authClient.js';
 import { AuthProvider } from '../../contexts/AuthContext.js';
 import { ThemeProvider } from '../../contexts/ThemeContext.js';
+import { expectFieldLocked, expectFieldOpen } from '../../test/availability.js';
 import { createFakeAuthClient, sampleUser } from '../../test/fakeAuthClient.js';
 import { renderApp } from '../../test/render.js';
 import { LoginPage } from './LoginPage.js';
@@ -117,7 +118,7 @@ describe('LoginPage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('האימייל או הסיסמה שגויים');
     expect(f.submit).not.toHaveAttribute('aria-busy');
-    expect(f.password).toBeEnabled();
+    expectFieldOpen(f.password);
   });
 
   it('explains a locked or suspended account', async () => {
@@ -166,7 +167,68 @@ describe('LoginPage', () => {
     await userEvent.click(f.submit);
 
     expect(f.submit).toHaveAttribute('aria-busy', 'true');
-    expect(f.email).toBeDisabled();
+    expectFieldLocked(f.email);
+  });
+
+  it('does not send the request again when Enter is pressed in a field while it is in flight', async () => {
+    const client = renderPage();
+    client.login.mockReturnValue(new Promise(() => undefined));
+    const f = await fillValidForm();
+
+    await userEvent.click(f.submit);
+    await userEvent.type(f.password, '{Enter}{Enter}');
+
+    expect(client.login).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the keyboard focus in the field after a refused attempt made with Enter', async () => {
+    const client = renderPage();
+    client.login.mockRejectedValue(new ApiError(401, 'INVALID_CREDENTIALS', 'x'));
+    const f = await fillValidForm();
+
+    await userEvent.type(f.password, '{Enter}');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('האימייל או הסיסמה שגויים');
+    expect(f.password).toHaveFocus();
+  });
+
+  it('moves focus to the first field that needs fixing', async () => {
+    renderPage();
+
+    await userEvent.click(fields().submit);
+    expect(fields().email).toHaveFocus();
+
+    await userEvent.type(fields().email, 'dana@example.com');
+    await userEvent.click(fields().submit);
+    expect(fields().password).toHaveFocus();
+  });
+
+  it('moves focus to the field the server rejects', async () => {
+    const client = renderPage();
+    client.login.mockRejectedValue(
+      new ApiError(400, 'VALIDATION_ERROR', 'Invalid request', [
+        { path: 'email', message: 'Invalid email' },
+      ]),
+    );
+    const f = await fillValidForm();
+
+    await userEvent.click(f.submit);
+
+    await waitFor(() => expect(f.email).toHaveFocus());
+  });
+
+  it('does not leave an earlier failure on screen when the next attempt is refused on the page', async () => {
+    const client = renderPage();
+    client.login.mockRejectedValue(new ApiError(401, 'INVALID_CREDENTIALS', 'x'));
+    const f = await fillValidForm();
+    await userEvent.click(f.submit);
+    expect(await screen.findByRole('alert')).toHaveTextContent('האימייל או הסיסמה שגויים');
+
+    await userEvent.clear(f.password);
+    await userEvent.click(f.submit);
+
+    expect(f.password).toHaveAccessibleDescription('נא להזין סיסמה');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   describe('coming back from Google', () => {

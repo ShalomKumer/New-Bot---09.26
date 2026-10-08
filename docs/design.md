@@ -10,16 +10,17 @@ Defined once in `apps/web/src/styles/globals.css`, generating `bg-*`/`text-*`/`b
 `outline-*` utilities. Each has a light and a dark value; the dark value applies automatically
 under `.dark` (set on `<html>` by `ThemeContext`) — components never write `dark:` for these.
 
-| Token               | Light     | Dark      | Use                                        |
-| ------------------- | --------- | --------- | ------------------------------------------ |
-| `surface`           | `#FFFFFF` | `#000000` | Page background.                           |
-| `surface-secondary` | `#F5F5F7` | `#1C1C1E` | Cards, hover fills, secondary surfaces.    |
-| `ink`               | `#1D1D1F` | `#F5F5F7` | Primary text.                              |
-| `ink-muted`         | `#6E6E73` | `#98989D` | Secondary text, hints, placeholders.       |
-| `line`              | `#D2D2D7` | `#38383A` | Borders, separators.                       |
-| `accent`            | `#0071E3` | `#0A84FF` | Links, primary actions, focus rings, info. |
-| `up`                | `#248A3D` | `#30D158` | Gains, success.                            |
-| `down`              | `#D70015` | `#FF453A` | Losses, destructive actions, form errors.  |
+| Token               | Light     | Dark      | Use                                          |
+| ------------------- | --------- | --------- | -------------------------------------------- |
+| `surface`           | `#FFFFFF` | `#000000` | Page background.                             |
+| `surface-secondary` | `#F5F5F7` | `#1C1C1E` | Cards, hover fills, secondary surfaces.      |
+| `ink`               | `#1D1D1F` | `#F5F5F7` | Primary text.                                |
+| `ink-muted`         | `#6E6E73` | `#98989D` | Secondary text, hints, placeholders.         |
+| `line`              | `#D2D2D7` | `#38383A` | Borders, separators.                         |
+| `line-strong`       | `#8A8A8E` | `#68686C` | The border of a field (`Input`, `Textarea`). |
+| `accent`            | `#0071E3` | `#0A84FF` | Links, primary actions, focus rings, info.   |
+| `up`                | `#248A3D` | `#30D158` | Gains, success.                              |
+| `down`              | `#D70015` | `#FF453A` | Losses, destructive actions, form errors.    |
 
 Tinted backgrounds (alert panels, badges) use the opacity modifier on the same token for the
 fill and border — `bg-down/10 border-down/30` — instead of a separate `-50`/`-950` pair per
@@ -31,7 +32,10 @@ The primary button's label is `text-surface` on `bg-accent` — white on the lig
 (4.7:1), black on the brighter dark accent (5.8:1). A literal `text-white` is 3.7:1 in dark.
 
 `apps/web/src/styles/contrast.test.ts` pins these pairs in both themes; a new pairing that
-drops below 4.5:1 should be added there and fail, not ship.
+drops below 4.5:1 should be added there and fail, not ship. A field is bordered by `line-strong`, not
+the quiet `line` of cards and separators: WCAG 1.4.11 asks 3:1 for the edge of a control that its label
+alone does not identify, and the test holds it above that on `surface` and on `surface-secondary` (the
+replace-key form puts fields on a secondary panel).
 
 ## Shape & type
 

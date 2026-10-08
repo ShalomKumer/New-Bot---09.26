@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router';
 import type { ExchangeId } from '@app/shared';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
+import { startedState } from '../my-bots/startedState.js';
 import { AccountForm } from './AccountForm.js';
 
 export interface StartBotFormProps {
@@ -23,8 +24,9 @@ export const StartBotForm = ({ botId, exchange }: StartBotFormProps) => {
     <AccountForm
       submitLabel="חיבור והתחלת מסחר"
       onSubmit={async (values) => {
-        await client.createConnection({ botId, exchange, ...values });
-        navigate('/bots');
+        const connection = await client.createConnection({ botId, exchange, ...values });
+        // "בוטים" says what to do next for the bot that was just started.
+        navigate('/bots', { state: startedState(connection.id) });
       }}
     />
   );
