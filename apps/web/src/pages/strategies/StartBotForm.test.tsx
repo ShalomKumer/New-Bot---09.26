@@ -1,18 +1,23 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes } from 'react-router';
+import { Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../api/http.js';
 import { createFakeBotsClient, sampleConnection } from '../../test/fakeBotsClient.js';
 import { renderApp } from '../../test/render.js';
 import { StartBotForm } from './StartBotForm.js';
 
+const BotsProbe = () => {
+  const { state } = useLocation();
+  return <p data-state={JSON.stringify(state)}>my bots page</p>;
+};
+
 const renderForm = () => {
   const client = createFakeBotsClient();
   renderApp(
     <Routes>
       <Route path="/" element={<StartBotForm botId="bot-1" exchange="binance" />} />
-      <Route path="/bots" element={<p>my bots page</p>} />
+      <Route path="/bots" element={<BotsProbe />} />
       <Route path="/verify-email" element={<p>verify page</p>} />
     </Routes>,
     { botsClient: client },
@@ -80,6 +85,17 @@ describe('StartBotForm', () => {
     await submit();
 
     expect(await screen.findByText('my bots page')).toBeInTheDocument();
+  });
+
+  it('tells "בוטים" which bot was started - its id and nothing else, never the key', async () => {
+    const client = renderForm();
+    client.createConnection.mockResolvedValue(sampleConnection({ id: 'conn-7' }));
+
+    await fill();
+    await submit();
+
+    const page = await screen.findByText('my bots page');
+    expect(page.dataset['state']).toBe('{"startedConnectionId":"conn-7"}');
   });
 
   it('does not move on, and keeps what was typed, when the exchange rejects the key', async () => {

@@ -1,6 +1,6 @@
 import { screen, waitFor, waitForElementToBeRemoved, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes, useParams } from 'react-router';
+import { Route, Routes, useLocation, useParams } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import type { Connection, ConnectionBot } from '../../api/botsClient.js';
 import { ApiError } from '../../api/http.js';
@@ -1081,6 +1081,105 @@ describe('MyBotsPage', () => {
       expect(await screen.findByRole('alert')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'כן, למחוק' })).toHaveFocus();
       expect(announcement()).toBeEmptyDOMElement();
+    });
+  });
+
+  describe('right after starting a bot', () => {
+    // The announcer (outside <main>) says the same words aloud: these are about what is on the page.
+    const inPage = () => within(screen.getByRole('main'));
+
+    const StateProbe = () => <p data-testid="state">{JSON.stringify(useLocation().state)}</p>;
+
+    const renderAfterStart = (
+      client: ReturnType<typeof createFakeBotsClient>,
+      state: unknown = { startedConnectionId: 'conn-1' },
+    ) =>
+      renderApp(
+        <>
+          <Routes>
+            <Route path="/bots" element={<MyBotsPage />} />
+          </Routes>
+          <StateProbe />
+        </>,
+        { route: { pathname: '/bots', state }, botsClient: client },
+      );
+
+    const oneBot = () => {
+      const client = createFakeBotsClient();
+      client.listConnections.mockResolvedValue([
+        withStrategy(strategy(), { account: sampleConnectionAccount({ label: 'חשבון בוט BTC' }) }),
+      ]);
+      return client;
+    };
+
+    it('says the bot is connected and what to do next: money goes in at the exchange', async () => {
+      renderAfterStart(oneBot());
+      await waitForLoaded();
+
+      const note = inPage().getByText(/הבוט חובר לתת-החשבון/);
+      expect(note).toHaveTextContent('"חשבון בוט BTC" ב-Binance');
+      const next = inPage().getByText(/הצעד הבא/);
+      expect(next).toHaveTextContent('העבירו לתת-החשבון, בבורסה, את הדולרים (USDT)');
+      expect(next).toHaveTextContent('100% מהיתרה');
+      await waitFor(() => expect(announcement()).toHaveTextContent('הצעד הבא'));
+    });
+
+    it('says it once: it is taken out of the history entry, so a reload does not repeat it', async () => {
+      renderAfterStart(oneBot());
+      await waitForLoaded();
+
+      await waitFor(() => expect(screen.getByTestId('state')).toHaveTextContent('null'));
+      expect(inPage().getByText(/הצעד הבא/)).toBeInTheDocument();
+    });
+
+    it('says nothing to a user who just opened the page', async () => {
+      renderApp(<MyBotsPage />, { route: '/bots', botsClient: oneBot() });
+      await waitForLoaded();
+
+      expect(inPage().queryByText(/הצעד הבא/)).not.toBeInTheDocument();
+      expect(announcement()).toBeEmptyDOMElement();
+    });
+
+    it('says nothing for a bot that is not among theirs any more', async () => {
+      renderAfterStart(oneBot(), { startedConnectionId: 'conn-gone' });
+      await waitForLoaded();
+
+      expect(inPage().queryByText(/הצעד הבא/)).not.toBeInTheDocument();
+    });
+
+    it.each([
+      [{ startedConnectionId: 42 }],
+      [{ startedConnectionId: '' }],
+      [{}],
+      ['conn-1'],
+      [null],
+    ])('ignores a state that is not the id of a started bot (%j)', async (state) => {
+      renderAfterStart(oneBot(), state);
+      await waitForLoaded();
+
+      expect(inPage().queryByText(/הצעד הבא/)).not.toBeInTheDocument();
+    });
+
+    it('is about the bot that was started, not the others', async () => {
+      const client = createFakeBotsClient();
+      client.listConnections.mockResolvedValue([
+        withStrategy(strategy({ id: 'bot-1', name: 'BTC 1D' }), {
+          id: 'conn-1',
+          botId: 'bot-1',
+          account: sampleConnectionAccount({ label: 'ישן' }),
+        }),
+        withStrategy(strategy({ id: 'bot-2', name: 'ETH 4H' }), {
+          id: 'conn-2',
+          botId: 'bot-2',
+          account: sampleConnectionAccount({ label: 'חדש' }),
+        }),
+      ]);
+      renderAfterStart(client, { startedConnectionId: 'conn-2' });
+      await waitForLoaded();
+
+      const note = inPage().getByText(/הבוט חובר לתת-החשבון/);
+      expect(note).toHaveTextContent('"חדש"');
+      expect(note).not.toHaveTextContent('ישן');
     });
   });
 

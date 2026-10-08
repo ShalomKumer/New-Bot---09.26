@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { EXCHANGE_NAMES } from '@app/shared';
 import type { Connection, ReplaceConnectionKeyInput } from '../../api/botsClient.js';
 import { ApiError } from '../../api/http.js';
@@ -17,6 +17,7 @@ import { focusPageHeading } from '../../hooks/focusPageHeading.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
 import { validateLabel } from '../strategies/accountValidation.js';
 import { ReplaceKeyForm } from './ReplaceKeyForm.js';
+import { startedConnectionIdOf } from './startedState.js';
 
 const UNKNOWN_STRATEGY_NAME = 'אסטרטגיה שהוסרה';
 
@@ -392,12 +393,40 @@ const BotRow = ({
   );
 };
 
+/**
+ * Said to the user who has just started this bot: it is connected, and there is nothing in the
+ * sub-account to trade yet. The site never moves money, so the next step is theirs, at the exchange.
+ */
+const StartedNote = ({ connection }: { readonly connection: Connection }) => (
+  <Alert tone="success" silent>
+    <p className="font-medium">
+      הבוט חובר לתת-החשבון &quot;{connection.account.label}&quot; ב-
+      {EXCHANGE_NAMES[connection.account.exchange]}.
+    </p>
+    <p>
+      הצעד הבא: העבירו לתת-החשבון, בבורסה, את הדולרים (USDT) שתרצו שהבוט יסחר בהם. הבוט סוחר ב-100%
+      מהיתרה שבתת-החשבון, ולכן העבירו רק את הסכום שאתם מוכנים לסחור בו.
+    </p>
+  </Alert>
+);
+
 export const MyBotsPage = () => {
   const client = useBotsClient();
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const announce = useAnnounce();
 
   const [connections, setConnections] = useState<readonly Connection[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  // Which bot the user has just started (from the start flow), read once. The note is for this
+  // visit only: it is taken out of the history entry, since a reload keeps an entry's state and
+  // coming Back to it would say it again.
+  const [startedId] = useState(() => startedConnectionIdOf(location.state));
+  useEffect(() => {
+    if (startedConnectionIdOf(location.state) === null) return;
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+  }, [location.pathname, location.search, location.state, navigate]);
   // Counts deleted bots: the card with the focus is gone, and the heading is the place to land.
   const [deleted, setDeleted] = useState(0);
   useEffect(() => {
@@ -461,6 +490,13 @@ export const MyBotsPage = () => {
   };
 
   const rows = connections ?? [];
+  const started = startedId === null ? undefined : rows.find((row) => row.id === startedId);
+  const announcedStart = useRef(false);
+  useEffect(() => {
+    if (started === undefined || announcedStart.current) return;
+    announcedStart.current = true;
+    announce('הבוט חובר לתת-החשבון. הצעד הבא: להעביר דולרים לתת-החשבון בבורסה.');
+  }, [started, announce]);
   const hasSwitchedOffStrategy = rows.some(
     (connection) => connection.bot === null || connection.bot.status !== 'active',
   );
@@ -479,6 +515,8 @@ export const MyBotsPage = () => {
       {connections === null && <LoadingState />}
 
       {connections !== null && loadError !== null && <Alert tone="error">{loadError}</Alert>}
+
+      {started !== undefined && <StartedNote connection={started} />}
 
       {connections !== null && loadError === null && hasSwitchedOffStrategy && (
         <Alert tone="info">
