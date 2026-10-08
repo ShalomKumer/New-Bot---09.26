@@ -57,8 +57,8 @@ export const createPasswordResetRouter = ({
     requireJsonBody,
     validateBody(resetPasswordSchema),
     async (req, res) => {
-      const { token, password } = req.body as ResetPasswordInput;
-      await service.reset(token, password, metaOf(req));
+      const { token, password, twoFactorCode } = req.body as ResetPasswordInput;
+      await service.reset(token, password, twoFactorCode, metaOf(req));
       // Whatever cookies this browser holds belong to a session that no longer exists.
       clearAuthCookies(res, env);
       res.json({ ok: true });

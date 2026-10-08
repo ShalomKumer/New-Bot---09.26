@@ -3,7 +3,12 @@ import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { GUIDE_IMAGE_MAX_BYTES, type GuideStep } from '@app/shared';
 import { createApp } from '../../app.js';
-import { createTestEnv, createTestLogger, useMemoryMongo } from '../../test/helpers.js';
+import {
+  createTestEnv,
+  createTestLogger,
+  enableTwoFactorFor,
+  useMemoryMongo,
+} from '../../test/helpers.js';
 import { AuditLogModel } from '../audit/audit-log.model.js';
 import { UserModel } from '../users/user.model.js';
 import { GuideModel } from './guide.model.js';
@@ -38,6 +43,8 @@ const registerUser = async (email: string, role?: 'admin') => {
     { _id: userId },
     { $set: { emailVerified: true, ...(role !== undefined ? { role } : {}) } },
   );
+  // Admin routes want two-factor on (`requireRole`): the account is left the way the product leaves it.
+  if (role === 'admin') await enableTwoFactorFor(userId, env);
   return { cookie: cookieHeader(res), userId };
 };
 

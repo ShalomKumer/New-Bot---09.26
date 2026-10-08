@@ -23,18 +23,22 @@ app.get('/admin-only', createRequireAuth(env), requireRole('admin'), (_req, res)
   res.json({ ok: true }),
 );
 app.get('/role-without-auth', requireRole('admin'), (_req, res) => res.json({ ok: true }));
+app.get('/any-role', createRequireAuth(env), requireRole('user', 'admin'), (_req, res) =>
+  res.json({ ok: true }),
+);
 app.use(createErrorHandler(createTestLogger(env)));
 
-const makeUser = (role: 'user' | 'admin') =>
+const makeUser = (role: 'user' | 'admin', twoFactorEnabled = false) =>
   UserModel.create({
     email: `${role}@example.com`,
     displayName: role,
     passwordHash: '$argon2id$fake',
     role,
+    twoFactorEnabled,
   });
 
-const asUser = async (role: 'user' | 'admin') => {
-  const user = await makeUser(role);
+const asUser = async (role: 'user' | 'admin', twoFactorEnabled = false) => {
+  const user = await makeUser(role, twoFactorEnabled);
   const token = await signer.sign({ sub: user._id.toString(), role, sv: 0 });
   return `${ACCESS_COOKIE}=${token}`;
 };
@@ -103,9 +107,46 @@ describe('requireAuth', () => {
 });
 
 describe('requireRole', () => {
-  it('allows an admin into an admin route', async () => {
-    const cookie = await asUser('admin');
+  it('allows an admin who has two-factor on into an admin route', async () => {
+    const cookie = await asUser('admin', true);
     expect((await request(app).get('/admin-only').set('Cookie', cookie)).status).toBe(200);
+  });
+
+  it('closes an admin route to an admin who has not turned two-factor on', async () => {
+    const cookie = await asUser('admin', false);
+
+    const res = await request(app).get('/admin-only').set('Cookie', cookie);
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('TWO_FACTOR_REQUIRED');
+  });
+
+  it('closes it again the moment two-factor is turned off', async () => {
+    const cookie = await asUser('admin', true);
+    expect((await request(app).get('/admin-only').set('Cookie', cookie)).status).toBe(200);
+
+    await UserModel.updateOne(
+      { email: 'admin@example.com' },
+      { $set: { twoFactorEnabled: false } },
+    );
+
+    const res = await request(app).get('/admin-only').set('Cookie', cookie);
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('TWO_FACTOR_REQUIRED');
+  });
+
+  it('does not ask a regular user for two-factor: they are simply not allowed', async () => {
+    const cookie = await asUser('user', true);
+
+    const res = await request(app).get('/admin-only').set('Cookie', cookie);
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('FORBIDDEN');
+  });
+
+  it('does not make an admin route out of a route that regular users may use too', async () => {
+    const cookie = await asUser('admin', false);
+    expect((await request(app).get('/any-role').set('Cookie', cookie)).status).toBe(200);
   });
 
   it('forbids a regular user from an admin route', async () => {

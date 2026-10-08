@@ -16,6 +16,7 @@ import {
   connectionAccountFixture,
   createTestEnv,
   createTestLogger,
+  enableTwoFactorFor,
   useMemoryMongo,
   waitForAuditCount,
   waitForAuditEntry,
@@ -147,6 +148,8 @@ const registerUser = async (email: string, displayName = 'Shalom') => {
 const registerAdmin = async (email = 'admin@example.com') => {
   const { cookie, userId } = await registerUser(email, 'Admin');
   await UserModel.updateOne({ _id: userId }, { $set: { role: 'admin' } });
+  // Admin routes want two-factor on (requireRole): the account is left the way the product leaves it.
+  await enableTwoFactorFor(userId, env);
   return { cookie, userId };
 };
 

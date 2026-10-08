@@ -7,17 +7,28 @@ import { authRateLimit as limiter } from '../auth/rate-limit.js';
 import { metaOf } from '../auth/request-meta.js';
 import {
   changePasswordSchema,
+  disableTwoFactorSchema,
+  enableTwoFactorSchema,
   endOtherSessionsSchema,
+  startTwoFactorSetupSchema,
   updateAccountSchema,
   type ChangePasswordInput,
+  type DisableTwoFactorInput,
+  type EnableTwoFactorInput,
+  type StartTwoFactorSetupInput,
   type UpdateAccountInput,
 } from './account.schemas.js';
 import type { AccountService } from './account.service.js';
+import type { TwoFactorSettingsService } from './two-factor-settings.service.js';
 
 export interface AccountRouterDependencies {
   readonly env: Env;
   readonly service: AccountService;
   readonly requireAuth: RequestHandler;
+}
+
+export interface AccountRouterWithTwoFactorDependencies extends AccountRouterDependencies {
+  readonly twoFactor: TwoFactorSettingsService;
 }
 
 /**
@@ -27,8 +38,9 @@ export interface AccountRouterDependencies {
 export const createAccountRouter = ({
   env,
   service,
+  twoFactor,
   requireAuth,
-}: AccountRouterDependencies): Router => {
+}: AccountRouterWithTwoFactorDependencies): Router => {
   const router = Router();
   router.use(requireAuth);
 
@@ -62,6 +74,57 @@ export const createAccountRouter = ({
       // Every session ended with the old password - this browser gets a fresh one.
       setAuthCookies(res, env, tokens);
       res.json({ ok: true });
+    },
+  );
+
+  // Two-factor authentication. Each of these needs the password, and turning it on or off ends every
+  // session of the account and gives this browser a fresh one, like a password change.
+  router.post(
+    '/2fa/setup',
+    limiter(env, 10, 15),
+    requireJsonBody,
+    validateBody(startTwoFactorSetupSchema),
+    async (req, res) => {
+      const setup = await twoFactor.setup(
+        currentUser(req).id,
+        req.body as StartTwoFactorSetupInput,
+        metaOf(req),
+      );
+      // The secret is in this answer and nowhere else: it must not be kept by a cache.
+      res.set('Cache-Control', 'no-store');
+      res.json(setup);
+    },
+  );
+
+  router.post(
+    '/2fa/enable',
+    limiter(env, 10, 15),
+    requireJsonBody,
+    validateBody(enableTwoFactorSchema),
+    async (req, res) => {
+      const { user, tokens } = await twoFactor.enable(
+        currentUser(req).id,
+        req.body as EnableTwoFactorInput,
+        metaOf(req),
+      );
+      setAuthCookies(res, env, tokens);
+      res.json({ user });
+    },
+  );
+
+  router.post(
+    '/2fa/disable',
+    limiter(env, 10, 15),
+    requireJsonBody,
+    validateBody(disableTwoFactorSchema),
+    async (req, res) => {
+      const { user, tokens } = await twoFactor.disable(
+        currentUser(req).id,
+        req.body as DisableTwoFactorInput,
+        metaOf(req),
+      );
+      setAuthCookies(res, env, tokens);
+      res.json({ user });
     },
   );
 

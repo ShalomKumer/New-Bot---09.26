@@ -8,6 +8,11 @@ import { createAuditService } from '../../audit/audit.service.js';
 import { UserModel } from '../../users/user.model.js';
 import type { RequestMeta } from '../auth.service.js';
 import { hashPassword, passwordContainsEmail } from '../password.js';
+import {
+  createTwoFactorService,
+  refusalReason,
+  TwoFactorCodeRequiredError,
+} from '../two-factor/two-factor.service.js';
 import { passwordChangedEmail } from '../password-changed-email.js';
 import { revokeAllSessions } from '../sessions.js';
 import { PasswordResetTokenModel } from './password-reset-token.model.js';
@@ -39,9 +44,16 @@ export interface PasswordResetService {
   /**
    * Redeems a link and sets the new password. Every session of the account ends with it - refresh
    * sessions are revoked and the session version moves, so access tokens already out are dead too.
-   * It does not sign anyone in.
+   * It does not sign anyone in. An account with two-factor on also needs its code, asked for before
+   * the link is spent (a refused attempt costs the person nothing) - the link alone is a mailbox, and
+   * a mailbox is what two-factor is meant not to be enough.
    */
-  reset(token: string, password: string, meta: RequestMeta): Promise<void>;
+  reset(
+    token: string,
+    password: string,
+    twoFactorCode: string | undefined,
+    meta: RequestMeta,
+  ): Promise<void>;
 }
 
 export interface PasswordResetDependencies {
@@ -109,6 +121,7 @@ export const createPasswordResetService = ({
   mailer,
 }: PasswordResetDependencies): PasswordResetService => {
   const audit = createAuditService(logger);
+  const twoFactor = createTwoFactorService({ env });
 
   /** Always our own web app - never a host taken from the request. */
   const webUrl = (path: string): string => `${env.WEB_APP_URL.replace(/\/+$/, '')}${path}`;
@@ -185,7 +198,7 @@ export const createPasswordResetService = ({
       });
     },
 
-    async reset(token, password, meta) {
+    async reset(token, password, twoFactorCode, meta) {
       const fail = (reason: string, actorUserId?: string): never => {
         audit.record({
           action: 'auth.password_reset',
@@ -215,6 +228,38 @@ export const createPasswordResetService = ({
         throw new ValidationError([
           { path: 'password', message: 'must not contain your email address' },
         ]);
+      }
+
+      // The second factor, after the cheap checks and before the link is spent. The link holder is at
+      // least the mailbox owner, so these answers are specific - they say what to do next.
+      if (user.twoFactorEnabled) {
+        if (twoFactorCode === undefined) {
+          audit.record({
+            action: 'auth.password_reset',
+            outcome: 'failure',
+            actorUserId: userId,
+            ip: meta.ip,
+            userAgent: meta.userAgent,
+            metadata: { reason: 'two_factor_code_required' },
+          });
+          throw new TwoFactorCodeRequiredError();
+        }
+        try {
+          await twoFactor.verifyCode(user._id, twoFactorCode);
+        } catch (error) {
+          const reason = refusalReason(error);
+          if (reason !== null) {
+            audit.record({
+              action: 'auth.password_reset',
+              outcome: 'failure',
+              actorUserId: userId,
+              ip: meta.ip,
+              userAgent: meta.userAgent,
+              metadata: { reason },
+            });
+          }
+          throw error;
+        }
       }
       const passwordHash = await hashPassword(password);
 

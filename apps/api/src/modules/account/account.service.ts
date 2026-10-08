@@ -1,43 +1,28 @@
-import {
-  AppError,
-  ConflictError,
-  UnauthorizedError,
-  ValidationError,
-} from '../../platform/http/errors.js';
+import { ConflictError, UnauthorizedError, ValidationError } from '../../platform/http/errors.js';
 import type { Logger } from '../../platform/logger.js';
 import type { Mailer } from '../../platform/mail/mailer.js';
 import { createAuditService } from '../audit/audit.service.js';
 import { UserModel } from '../users/user.model.js';
 import {
-  AccountLockedError,
   toPublicUser,
   type PublicUser,
   type RequestMeta,
   type SessionIssuer,
 } from '../auth/auth.service.js';
 import type { IssuedTokens } from '../auth/cookies.js';
-import { claimPasswordAttempt, clearFailedPasswords } from '../auth/lockout.js';
 import { passwordChangedEmail } from '../auth/password-changed-email.js';
 import { PasswordResetTokenModel } from '../auth/password-reset/password-reset-token.model.js';
-import { hashPassword, passwordContainsEmail, verifyPassword } from '../auth/password.js';
+import { hashPassword, passwordContainsEmail } from '../auth/password.js';
 import { RefreshSessionModel } from '../auth/refresh-session.model.js';
 import { revokeAllSessions } from '../auth/sessions.js';
 import { hashRefreshToken } from '../auth/tokens.js';
+import {
+  refusalReason,
+  TwoFactorCodeRequiredError,
+  type TwoFactorService,
+} from '../auth/two-factor/two-factor.service.js';
 import type { ChangePasswordInput } from './account.schemas.js';
-
-/** A wrong current password. Not a 401: the caller IS signed in, and a 401 means "sign in again". */
-export class IncorrectPasswordError extends AppError {
-  constructor() {
-    super('The current password is incorrect', 400, 'INCORRECT_PASSWORD');
-  }
-}
-
-/** A Google-only account has no password to change (and none is added here - see docs/account.md). */
-export class NoPasswordError extends ConflictError {
-  constructor() {
-    super('This account signs in with Google and has no password', 'NO_PASSWORD');
-  }
-}
+import { proveCurrentPassword } from './current-password.js';
 
 /** The account changed while the request was being handled (a reset, another change). */
 export class AccountChangedError extends ConflictError {
@@ -81,12 +66,14 @@ export interface AccountDependencies {
   readonly logger: Logger;
   readonly mailer: Mailer;
   readonly sessions: SessionIssuer;
+  readonly twoFactor: TwoFactorService;
 }
 
 export const createAccountService = ({
   logger,
   mailer,
   sessions,
+  twoFactor,
 }: AccountDependencies): AccountService => {
   const audit = createAuditService(logger);
 
@@ -134,32 +121,16 @@ export const createAccountService = ({
 
       const user = await UserModel.findById(userId).select('+passwordHash');
       if (user === null || user.status !== 'active') throw new UnauthorizedError();
-      const oldHash = user.passwordHash;
-      if (typeof oldHash !== 'string') {
-        fail('no_password');
-        throw new NoPasswordError();
+      // An account with two-factor on needs its code too: asked for before anything is counted.
+      if (user.twoFactorEnabled && input.twoFactorCode === undefined) {
+        fail('two_factor_code_required');
+        throw new TwoFactorCodeRequiredError();
       }
 
       // The same lock as the login page: a stolen session is no faster at guessing than a stranger.
-      // The attempt is claimed BEFORE the password is looked at (see `claimPasswordAttempt`), so
-      // guesses sent at the same moment cannot all be checked; a locked account is refused by the
-      // claim itself.
-      const attempt = await claimPasswordAttempt(user._id);
-      if (attempt === null) {
-        fail('locked');
-        throw new AccountLockedError();
-      }
-
-      if (!(await verifyPassword(oldHash, input.currentPassword))) {
-        fail('wrong_password', {
-          failedLoginCount: attempt.failedLoginCount,
-          locked: attempt.locked,
-        });
-        throw new IncorrectPasswordError();
-      }
-      // Right: the guesses before it are forgiven, and the lock this very attempt may have set is
-      // lifted - whatever happens to the new password below is not a guess at the old one.
-      await clearFailedPasswords(user._id);
+      // A right password forgives the guesses before it and lifts the lock the attempt may have set,
+      // so whatever happens to the new password below is not a guess at the old one.
+      const oldHash = await proveCurrentPassword(user, input.currentPassword, fail);
 
       // The one rule the request schema cannot check by itself: it does not know the address.
       if (passwordContainsEmail(input.newPassword, user.email)) {
@@ -167,6 +138,17 @@ export const createAccountService = ({
         throw new ValidationError([
           { path: 'newPassword', message: 'must not contain your email address' },
         ]);
+      }
+
+      // The second factor, last of the checks: a code is spent only on a change that can go through.
+      if (user.twoFactorEnabled && input.twoFactorCode !== undefined) {
+        try {
+          await twoFactor.verifyCode(user._id, input.twoFactorCode);
+        } catch (error) {
+          const reason = refusalReason(error);
+          if (reason !== null) fail(reason);
+          throw error;
+        }
       }
       const passwordHash = await hashPassword(input.newPassword);
 
