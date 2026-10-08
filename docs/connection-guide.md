@@ -59,8 +59,8 @@ title and a list of items, each item a paragraph or a screenshot. Everything is 
 | `GET /api/guide-images/:id`               | any verified user | The image bytes.                                  |
 
 A path segment that is not a known exchange is a 404. The web hides the edit button from everyone
-but admins, but that is presentation; `requireRole('admin')` is the boundary, and a regular user's
-page never calls the admin routes.
+but admins with two-factor on, but that is presentation; `requireRole('admin')` is the boundary (it
+also closes to an admin without two-factor), and a regular user's page never calls the admin routes.
 
 ### Saving: one version at a time
 

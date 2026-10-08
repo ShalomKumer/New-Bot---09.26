@@ -9,7 +9,10 @@ Nothing is committed. The user's direction (2026-10-07): everything that needs a
 connection - the signal worker, the connectivity monitor, the bot's own numbers - waits until most of
 the front end is done. The next feature is chosen with the user, from the front end first.
 
-Shipped most recently: `fix/login-lock-claim-first` - the login lock claims the attempt before the
+Shipped most recently: `feature/admin-2fa` - two-factor authentication (TOTP) for admins, mandatory for
+them: a code after the password (and after Google), and for a password change, a reset, and turning it off;
+admin routes closed to an admin without it; `pnpm admin:reset-2fa` for a lost phone (`docs/two-factor.md`) -,
+before it `fix/login-lock-claim-first` - the login lock claims the attempt before the
 password is checked, so guesses sent at the same moment cannot all be checked (`docs/account.md`,
 "Lock") -, before it `feature/account-page` - rename, change password, sign out the other devices
 (`docs/account.md`); Google sign-in is the main action of the login and registration pages -, before
@@ -163,8 +166,9 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
   of this entry, the field border at 1.5:1, was settled with the user in `feature/web-polish`: a
   `line-strong` token for fields, 3:1 on both surfaces, `docs/design.md`.)
 - Signal worker - durable queue, per-signal fan-out, order execution.
-- 2FA (TOTP), mandatory for admin accounts. When it lands, a password reset and a password change
-  must demand the second factor too (`docs/password-reset.md`, `docs/account.md`, "Not covered yet").
+- **Two-factor, what is left** (`docs/two-factor.md`, "Not covered yet"): backup codes, and with them
+  two-factor for regular users; and Google-only admins, who cannot turn it on until a password can be added
+  to a Google-only account (below) - their admin routes stay closed meanwhile.
 - Account page extras (`docs/account.md`, "Not covered yet"): adding a password to a Google-only
   account (needs a fresh Google sign-in first), changing the email, deleting the account, listing the
   devices one by one. Changing the password while signed in is BUILT in `feature/account-page`.
