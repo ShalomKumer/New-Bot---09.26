@@ -7,6 +7,7 @@ import { AppError, ConflictError, UnauthorizedError } from '../../platform/http/
 import { createAuditService } from '../audit/audit.service.js';
 import { UserModel } from '../users/user.model.js';
 import type { IssuedTokens } from './cookies.js';
+import { isLockedOut, recordFailedPassword } from './lockout.js';
 import { getDummyHash, hashPassword, verifyPassword } from './password.js';
 import { RefreshSessionModel } from './refresh-session.model.js';
 import type { LoginInput, RegisterInput } from './auth.schemas.js';
@@ -17,10 +18,7 @@ import {
   REFRESH_TOKEN_TTL_SECONDS,
 } from './tokens.js';
 
-/** Lock the account after this many consecutive failures... */
-export const MAX_FAILED_LOGINS = 5;
-/** ...for this long. Long enough to kill online guessing, short enough not to punish a typo. */
-export const LOCKOUT_MINUTES = 15;
+export { LOCKOUT_MINUTES, MAX_FAILED_LOGINS } from './lockout.js';
 
 export class InvalidCredentialsError extends AppError {
   constructor() {
@@ -187,11 +185,7 @@ export const createAuthService = ({ env, logger }: { env: Env; logger: Logger })
         throw new InvalidCredentialsError();
       }
 
-      if (
-        user.lockedUntil !== undefined &&
-        user.lockedUntil !== null &&
-        user.lockedUntil > new Date()
-      ) {
+      if (isLockedOut(user)) {
         audit.record({
           action: 'auth.login',
           outcome: 'failure',
@@ -205,26 +199,14 @@ export const createAuthService = ({ env, logger }: { env: Env; logger: Logger })
 
       const passwordOk = await verifyPassword(user.passwordHash, input.password);
       if (!passwordOk) {
-        const failedLoginCount = user.failedLoginCount + 1;
-        const lock = failedLoginCount >= MAX_FAILED_LOGINS;
-        await UserModel.updateOne(
-          { _id: user._id },
-          lock
-            ? {
-                $set: {
-                  failedLoginCount,
-                  lockedUntil: new Date(Date.now() + LOCKOUT_MINUTES * 60 * 1000),
-                },
-              }
-            : { $set: { failedLoginCount } },
-        );
+        const { failedLoginCount, locked } = await recordFailedPassword(user._id);
         audit.record({
           action: 'auth.login',
           outcome: 'failure',
           actorUserId: user._id,
           ip: meta.ip,
           userAgent: meta.userAgent,
-          metadata: { reason: 'wrong_password', failedLoginCount, locked: lock },
+          metadata: { reason: 'wrong_password', failedLoginCount, locked },
         });
         throw new InvalidCredentialsError();
       }

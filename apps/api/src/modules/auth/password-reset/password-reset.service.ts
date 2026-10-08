@@ -8,6 +8,7 @@ import { createAuditService } from '../../audit/audit.service.js';
 import { UserModel } from '../../users/user.model.js';
 import type { RequestMeta } from '../auth.service.js';
 import { hashPassword, passwordContainsEmail } from '../password.js';
+import { passwordChangedEmail } from '../password-changed-email.js';
 import { RefreshSessionModel } from '../refresh-session.model.js';
 import { PasswordResetTokenModel } from './password-reset-token.model.js';
 
@@ -98,24 +99,6 @@ const googleOnlyEmail = (to: Recipient, loginUrl: string): OutgoingEmail => ({
     '<p>ביקשו לאפס את הסיסמה של החשבון שלך, אבל החשבון הזה נכנס עם Google ואין לו סיסמה.</p>',
     `<p>כדי להיכנס, יש ללחוץ על &quot;המשך עם Google&quot; <a href="${escapeHtml(loginUrl)}">בדף הכניסה</a>.</p>`,
     '<p>אם לא ביקשת זאת, אפשר להתעלם מהודעה זו - לא השתנה דבר בחשבון.</p>',
-    '</div>',
-  ].join('\n'),
-});
-
-const passwordChangedEmail = (to: Recipient): OutgoingEmail => ({
-  to: to.email,
-  subject: 'הסיסמה שלך שונתה',
-  text: [
-    `שלום ${to.displayName},`,
-    '',
-    'הסיסמה של החשבון שלך שונתה הרגע, וכל ההתחברויות הקודמות נותקו.',
-    'אם לא שינית אותה, יש לבקש איפוס סיסמה מחדש מיד, ולוודא שרק לך יש גישה לתיבת הדואר.',
-  ].join('\n'),
-  html: [
-    '<div dir="rtl" style="font-family:sans-serif;line-height:1.6">',
-    `<p>שלום ${escapeHtml(to.displayName)},</p>`,
-    '<p>הסיסמה של החשבון שלך שונתה הרגע, וכל ההתחברויות הקודמות נותקו.</p>',
-    '<p>אם לא שינית אותה, יש לבקש איפוס סיסמה מחדש מיד, ולוודא שרק לך יש גישה לתיבת הדואר.</p>',
     '</div>',
   ].join('\n'),
 });

@@ -1,0 +1,591 @@
+import request from 'supertest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createApp } from '../../app.js';
+import { createMemoryMailer, type Mailer } from '../../platform/mail/mailer.js';
+import {
+  createTestEnv,
+  createTestLogger,
+  useMemoryMongo,
+  waitForAuditCount,
+  waitForAuditEntry,
+} from '../../test/helpers.js';
+import { createAuthService, LOCKOUT_MINUTES, MAX_FAILED_LOGINS } from '../auth/auth.service.js';
+import { hashPassword, verifyPassword } from '../auth/password.js';
+import { PasswordResetTokenModel } from '../auth/password-reset/password-reset-token.model.js';
+import { RefreshSessionModel } from '../auth/refresh-session.model.js';
+import { UserModel } from '../users/user.model.js';
+
+useMemoryMongo();
+
+const env = createTestEnv();
+const mailer = createMemoryMailer();
+const app = createApp({
+  env,
+  logger: createTestLogger(env),
+  isDatabaseConnected: () => true,
+  mailer,
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  mailer.clear();
+  mailer.failWith(null);
+});
+
+const PASSWORD = 'correct horse battery staple';
+const NEW_PASSWORD = 'a brand new passphrase 42';
+const PASSWORD_HASH = await hashPassword(PASSWORD);
+const EMAIL = 'shalom@example.com';
+
+const makeUser = (overrides: Record<string, unknown> = {}) =>
+  UserModel.create({
+    email: EMAIL,
+    displayName: 'Shalom',
+    passwordHash: PASSWORD_HASH,
+    emailVerified: true,
+    ...overrides,
+  });
+
+/** The `Cookie` header a browser would send back after this response. */
+const cookieHeader = (res: request.Response): string => {
+  const raw = res.headers['set-cookie'];
+  const list: string[] = Array.isArray(raw) ? raw : typeof raw === 'string' ? [raw] : [];
+  return list.map((c) => c.split(';')[0]!).join('; ');
+};
+
+const signIn = async (password = PASSWORD) => {
+  const res = await request(app).post('/api/auth/login').send({ email: EMAIL, password });
+  expect(res.status).toBe(200);
+  return cookieHeader(res);
+};
+
+const me = (cookie: string) => request(app).get('/api/auth/me').set('Cookie', cookie);
+const refresh = (cookie: string) => request(app).post('/api/auth/refresh').set('Cookie', cookie);
+const account = (cookie: string) => request(app).get('/api/account').set('Cookie', cookie);
+const rename = (cookie: string, body: unknown) =>
+  request(app)
+    .patch('/api/account')
+    .set('Cookie', cookie)
+    .send(body as object);
+const changePassword = (cookie: string, body: unknown) =>
+  request(app)
+    .post('/api/account/password')
+    .set('Cookie', cookie)
+    .send(body as object);
+const signOutOthers = (cookie: string, body: unknown = {}) =>
+  request(app)
+    .post('/api/account/sign-out-others')
+    .set('Cookie', cookie)
+    .send(body as object);
+
+/** A session for an account that cannot sign in with a password. */
+const sessionFor = async (userId: string): Promise<string> => {
+  const user = await UserModel.findById(userId);
+  const tokens = await createAuthService({
+    env,
+    logger: createTestLogger(env),
+  }).issueSession(user!, { ip: undefined, userAgent: undefined });
+  return `at=${tokens.accessToken}; rt=${tokens.refreshToken}`;
+};
+
+const storedUser = () =>
+  UserModel.findOne({ email: EMAIL }).select('+passwordHash +failedLoginCount +lockedUntil');
+
+describe('GET /api/account', () => {
+  it('needs a session', async () => {
+    const res = await request(app).get('/api/account');
+    expect(res.status).toBe(401);
+  });
+
+  it('is closed to an account whose email is not verified', async () => {
+    await makeUser({ emailVerified: false });
+    const res = await account(await signIn());
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('EMAIL_NOT_VERIFIED');
+  });
+
+  it('says how the account signs in, and never shows the hash', async () => {
+    await makeUser({ googleId: 'google-sub-1' });
+
+    const res = await account(await signIn());
+
+    expect(res.status).toBe(200);
+    expect(res.body.user).toMatchObject({ email: EMAIL, displayName: 'Shalom' });
+    expect(res.body.signIn).toEqual({ password: true, google: true });
+    expect(JSON.stringify(res.body)).not.toContain('argon2');
+    expect(JSON.stringify(res.body)).not.toContain('passwordHash');
+  });
+
+  it('reports a Google-only account as having no password', async () => {
+    await makeUser({ passwordHash: undefined, googleId: 'google-sub-1' });
+    const user = await UserModel.findOne({ email: EMAIL });
+    const cookie = await sessionFor(user!._id.toString());
+
+    const res = await account(cookie);
+
+    expect(res.body.signIn).toEqual({ password: false, google: true });
+  });
+});
+
+describe('PATCH /api/account', () => {
+  it('needs a session', async () => {
+    const res = await request(app).patch('/api/account').send({ displayName: 'Shalom K' });
+    expect(res.status).toBe(401);
+  });
+
+  it('changes the name, trimmed, and every later request sees it', async () => {
+    await makeUser();
+    const cookie = await signIn();
+
+    const res = await rename(cookie, { displayName: '  Shalom Kumer  ' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.user.displayName).toBe('Shalom Kumer');
+    expect((await me(cookie)).body.user.displayName).toBe('Shalom Kumer');
+    await waitForAuditCount({ action: 'account.rename', outcome: 'success' }, 1);
+  });
+
+  it('keeps the other sessions: a name is not a credential', async () => {
+    await makeUser();
+    const phone = await signIn();
+    const laptop = await signIn();
+
+    await rename(laptop, { displayName: 'Shalom K' });
+
+    expect((await me(phone)).status).toBe(200);
+  });
+
+  it.each([
+    ['too short', { displayName: 'S' }],
+    ['only spaces', { displayName: '    ' }],
+    ['too long', { displayName: 'x'.repeat(81) }],
+    ['missing', {}],
+    ['not a string', { displayName: 42 }],
+    ['a field it must not accept', { displayName: 'Shalom K', role: 'admin' }],
+  ])('refuses a name that is %s', async (_label, body) => {
+    await makeUser();
+    const cookie = await signIn();
+
+    const res = await rename(cookie, body);
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    const user = await UserModel.findOne({ email: EMAIL });
+    expect(user!.displayName).toBe('Shalom');
+    expect(user!.role).toBe('user');
+  });
+
+  it('refuses a body that is not JSON', async () => {
+    await makeUser();
+    const cookie = await signIn();
+
+    const res = await request(app)
+      .patch('/api/account')
+      .set('Cookie', cookie)
+      .type('form')
+      .send('displayName=Shalom+K');
+
+    expect(res.status).toBe(415);
+  });
+});
+
+describe('POST /api/account/password', () => {
+  const change = (cookie: string, overrides: Record<string, unknown> = {}) =>
+    changePassword(cookie, { currentPassword: PASSWORD, newPassword: NEW_PASSWORD, ...overrides });
+
+  it('needs a session', async () => {
+    const res = await request(app)
+      .post('/api/account/password')
+      .send({ currentPassword: PASSWORD, newPassword: NEW_PASSWORD });
+    expect(res.status).toBe(401);
+  });
+
+  it('is closed to an account whose email is not verified', async () => {
+    await makeUser({ emailVerified: false });
+    const res = await change(await signIn());
+    expect(res.status).toBe(403);
+    expect((await storedUser())!.sessionVersion).toBe(0);
+  });
+
+  it('sets the new password, ends every other session, and keeps this browser signed in', async () => {
+    await makeUser();
+    const phone = await signIn();
+    const laptop = await signIn();
+
+    const res = await change(laptop);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ ok: true });
+
+    // This browser got a fresh session, set as cookies...
+    const fresh = cookieHeader(res);
+    expect(fresh).toMatch(/at=[^;]+/);
+    expect(fresh).toMatch(/rt=[^;]+/);
+    expect((await me(fresh)).status).toBe(200);
+    expect((await refresh(fresh)).status).toBe(200);
+
+    // ...and every session that existed before is dead, this browser's old one included.
+    expect((await me(phone)).status).toBe(401);
+    expect((await refresh(phone)).status).toBe(401);
+    expect((await me(laptop)).status).toBe(401);
+    expect((await refresh(laptop)).status).toBe(401);
+
+    const oldLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ email: EMAIL, password: PASSWORD });
+    expect(oldLogin.status).toBe(401);
+    expect((await me(await signIn(NEW_PASSWORD))).status).toBe(200);
+
+    const user = await storedUser();
+    expect(user!.sessionVersion).toBe(1);
+    expect(user!.passwordHash).toMatch(/^\$argon2id\$/);
+    expect(user!.emailVerified).toBe(true);
+    await waitForAuditCount({ action: 'account.password_change', outcome: 'success' }, 1);
+  });
+
+  it('leaves exactly one live refresh session behind', async () => {
+    const user = await makeUser();
+    await signIn();
+    const cookie = await signIn();
+
+    await change(cookie);
+
+    const live = await RefreshSessionModel.countDocuments({
+      userId: user._id,
+      revokedAt: { $exists: false },
+    });
+    expect(live).toBe(1);
+  });
+
+  it('emails the owner, without the password in it', async () => {
+    await makeUser();
+
+    await change(await signIn());
+
+    await vi.waitFor(() => {
+      expect(mailer.sent).toHaveLength(1);
+    });
+    const notice = mailer.sent[0]!;
+    expect(notice.to).toBe(EMAIL);
+    expect(notice.subject).toBe('הסיסמה שלך שונתה');
+    for (const text of [notice.text, notice.html ?? '']) {
+      expect(text).not.toContain(NEW_PASSWORD);
+      expect(text).not.toContain(PASSWORD);
+    }
+  });
+
+  it('still succeeds when the notice cannot be sent', async () => {
+    await makeUser();
+    const cookie = await signIn();
+    mailer.failWith(new Error('mail provider down'));
+
+    const res = await change(cookie);
+
+    expect(res.status).toBe(200);
+    expect((await me(await signIn(NEW_PASSWORD))).status).toBe(200);
+  });
+
+  it('does not wait for the notice: a mailer that hangs does not hold the answer', async () => {
+    await makeUser();
+    const slowMailer: Mailer = { send: () => new Promise<void>(() => undefined) };
+    const slowApp = createApp({
+      env,
+      logger: createTestLogger(env),
+      isDatabaseConnected: () => true,
+      mailer: slowMailer,
+    });
+
+    const res = await request(slowApp)
+      .post('/api/account/password')
+      .set('Cookie', await signIn())
+      .send({ currentPassword: PASSWORD, newPassword: NEW_PASSWORD });
+
+    expect(res.status).toBe(200);
+  });
+
+  it('kills a reset link that was asked for earlier', async () => {
+    const user = await makeUser();
+    await PasswordResetTokenModel.create({
+      userId: user._id,
+      tokenHash: 'a'.repeat(64),
+      email: EMAIL,
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+
+    await change(await signIn());
+
+    expect(await PasswordResetTokenModel.countDocuments({ userId: user._id })).toBe(0);
+  });
+
+  it('refuses a wrong current password and changes nothing', async () => {
+    await makeUser();
+    const phone = await signIn();
+    const laptop = await signIn();
+
+    const res = await change(laptop, { currentPassword: 'not the password at all' });
+
+    // 400, never 401: a 401 tells the web app the session is gone.
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('INCORRECT_PASSWORD');
+    expect(res.headers['set-cookie']).toBeUndefined();
+    const user = await storedUser();
+    expect(await verifyPassword(user!.passwordHash!, PASSWORD)).toBe(true);
+    expect(user!.sessionVersion).toBe(0);
+    expect(user!.failedLoginCount).toBe(1);
+    expect((await me(phone)).status).toBe(200);
+    expect((await me(laptop)).status).toBe(200);
+    expect(mailer.sent).toHaveLength(0);
+    await waitForAuditEntry({
+      action: 'account.password_change',
+      outcome: 'failure',
+      'metadata.reason': 'wrong_password',
+    });
+  });
+
+  it(`locks the account after ${MAX_FAILED_LOGINS} wrong passwords - the login page's lock`, async () => {
+    await makeUser();
+    const cookie = await signIn();
+
+    for (let i = 0; i < MAX_FAILED_LOGINS; i += 1) {
+      const res = await change(cookie, { currentPassword: `wrong guess number ${String(i)}` });
+      expect(res.body.error.code).toBe('INCORRECT_PASSWORD');
+    }
+
+    // Even the right password is refused now, here...
+    const locked = await change(cookie);
+    expect(locked.status).toBe(429);
+    expect(locked.body.error.code).toBe('ACCOUNT_LOCKED');
+    // ...and on the login page: one lock, not two counters.
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: EMAIL, password: PASSWORD });
+    expect(login.status).toBe(429);
+
+    const user = await storedUser();
+    expect(await verifyPassword(user!.passwordHash!, PASSWORD)).toBe(true);
+    expect(user!.lockedUntil!.getTime()).toBeGreaterThan(Date.now());
+    expect(user!.lockedUntil!.getTime()).toBeLessThanOrEqual(
+      Date.now() + LOCKOUT_MINUTES * 60 * 1000,
+    );
+  });
+
+  it('shares the count with the login page', async () => {
+    await makeUser();
+    const cookie = await signIn();
+    for (let i = 0; i < MAX_FAILED_LOGINS - 1; i += 1) {
+      await request(app)
+        .post('/api/auth/login')
+        .send({ email: EMAIL, password: `wrong guess number ${String(i)}` });
+    }
+
+    // One more wrong guess - made here - is the one that locks.
+    await change(cookie, { currentPassword: 'one wrong guess too many' });
+
+    expect((await storedUser())!.lockedUntil).toBeInstanceOf(Date);
+  });
+
+  it('counts guesses sent at the same moment: none is lost', async () => {
+    await makeUser();
+    const cookie = await signIn();
+
+    const results = await Promise.all(
+      Array.from({ length: 4 }, (_unused, i) =>
+        change(cookie, { currentPassword: `parallel guess number ${String(i)}` }),
+      ),
+    );
+
+    for (const res of results) expect(res.body.error.code).toBe('INCORRECT_PASSWORD');
+    expect((await storedUser())!.failedLoginCount).toBe(4);
+  });
+
+  it('works again once the lock has run out, and clears the count', async () => {
+    await makeUser();
+    const cookie = await signIn();
+    await UserModel.updateOne(
+      { email: EMAIL },
+      { $set: { failedLoginCount: MAX_FAILED_LOGINS, lockedUntil: new Date(Date.now() - 1000) } },
+    );
+
+    const res = await change(cookie);
+
+    expect(res.status).toBe(200);
+    const user = await storedUser();
+    expect(user!.failedLoginCount).toBe(0);
+    expect(user!.lockedUntil).toBeUndefined();
+  });
+
+  it('clears earlier wrong guesses when the change succeeds', async () => {
+    await makeUser();
+    const cookie = await signIn();
+    await change(cookie, { currentPassword: 'a wrong guess' });
+    expect((await storedUser())!.failedLoginCount).toBe(1);
+
+    await change(cookie);
+
+    expect((await storedUser())!.failedLoginCount).toBe(0);
+  });
+
+  it('refuses an account that has no password, and changes nothing', async () => {
+    await makeUser({ passwordHash: undefined, googleId: 'google-sub-1' });
+    const user = await UserModel.findOne({ email: EMAIL });
+    const cookie = await sessionFor(user!._id.toString());
+
+    const res = await change(cookie);
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('NO_PASSWORD');
+    const after = await storedUser();
+    expect(after!.passwordHash).toBeUndefined();
+    expect(after!.sessionVersion).toBe(0);
+    expect((await me(cookie)).status).toBe(200);
+  });
+
+  it.each([
+    ['shorter than the policy', { newPassword: 'short' }],
+    ['only whitespace', { newPassword: '          ' }],
+    ['longer than the hasher accepts', { newPassword: 'x'.repeat(129) }],
+    ['the same as the current one', { newPassword: PASSWORD }],
+    ['missing', { newPassword: undefined }],
+    ['accompanied by a field it must not accept', { role: 'admin' }],
+  ])('refuses a new password that is %s, before the old one is even checked', async (_l, extra) => {
+    await makeUser();
+    const cookie = await signIn();
+
+    const res = await change(cookie, extra);
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    const user = await storedUser();
+    expect(await verifyPassword(user!.passwordHash!, PASSWORD)).toBe(true);
+    expect(user!.sessionVersion).toBe(0);
+    expect(user!.failedLoginCount).toBe(0);
+  });
+
+  it('refuses a missing current password', async () => {
+    await makeUser();
+    const res = await changePassword(await signIn(), { newPassword: NEW_PASSWORD });
+    expect(res.status).toBe(400);
+  });
+
+  it('refuses a new password that contains the email address, and keeps every session', async () => {
+    await makeUser();
+    const cookie = await signIn();
+
+    const res = await change(cookie, { newPassword: `my ${EMAIL} passphrase` });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    expect(res.body.error.details).toEqual([
+      { path: 'newPassword', message: 'must not contain your email address' },
+    ]);
+    const user = await storedUser();
+    expect(await verifyPassword(user!.passwordHash!, PASSWORD)).toBe(true);
+    expect(user!.sessionVersion).toBe(0);
+    expect((await me(cookie)).status).toBe(200);
+  });
+
+  it('refuses a body that is not JSON', async () => {
+    await makeUser();
+    const res = await request(app)
+      .post('/api/account/password')
+      .set('Cookie', await signIn())
+      .type('form')
+      .send(`currentPassword=${PASSWORD}&newPassword=${NEW_PASSWORD}`);
+    expect(res.status).toBe(415);
+  });
+
+  it('refuses to overwrite a password that changed while the new one was being hashed', async () => {
+    await makeUser();
+    const phone = await signIn();
+    const laptop = await signIn();
+    const otherHash = await hashPassword('somebody elses passphrase 99');
+    const original = UserModel.findOneAndUpdate.bind(UserModel) as unknown as (
+      ...args: unknown[]
+    ) => unknown;
+    // The write is the first findOneAndUpdate of a correct change: a reset lands just before it.
+    vi.spyOn(UserModel, 'findOneAndUpdate').mockImplementationOnce(((...args: unknown[]) =>
+      UserModel.updateOne({ email: EMAIL }, { $set: { passwordHash: otherHash } }).then(() =>
+        original(...args),
+      )) as never);
+
+    const res = await change(laptop);
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('ACCOUNT_CHANGED');
+    const user = await storedUser();
+    expect(user!.passwordHash).toBe(otherHash);
+    expect(user!.sessionVersion).toBe(0);
+    expect((await me(phone)).status).toBe(200);
+    await waitForAuditEntry({
+      action: 'account.password_change',
+      outcome: 'failure',
+      'metadata.reason': 'changed_meanwhile',
+    });
+  });
+});
+
+describe('POST /api/account/sign-out-others', () => {
+  it('needs a session', async () => {
+    const res = await request(app).post('/api/account/sign-out-others').send({});
+    expect(res.status).toBe(401);
+  });
+
+  it('ends every other session and keeps this browser signed in, with the password untouched', async () => {
+    await makeUser();
+    const phone = await signIn();
+    const laptop = await signIn();
+
+    const res = await signOutOthers(laptop);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ ok: true });
+    const fresh = cookieHeader(res);
+    expect((await me(fresh)).status).toBe(200);
+    expect((await refresh(fresh)).status).toBe(200);
+
+    expect((await me(phone)).status).toBe(401);
+    expect((await refresh(phone)).status).toBe(401);
+    expect((await me(laptop)).status).toBe(401);
+
+    const user = await storedUser();
+    expect(user!.sessionVersion).toBe(1);
+    expect(await verifyPassword(user!.passwordHash!, PASSWORD)).toBe(true);
+    expect((await me(await signIn())).status).toBe(200);
+    expect(mailer.sent).toHaveLength(0);
+    await waitForAuditCount({ action: 'account.sign_out_others', outcome: 'success' }, 1);
+  });
+
+  it('works for an account that signs in with Google only', async () => {
+    await makeUser({ passwordHash: undefined, googleId: 'google-sub-1' });
+    const user = await UserModel.findOne({ email: EMAIL });
+    const phone = await sessionFor(user!._id.toString());
+    const laptop = await sessionFor(user!._id.toString());
+
+    const res = await signOutOthers(laptop);
+
+    expect(res.status).toBe(200);
+    expect((await me(phone)).status).toBe(401);
+    expect((await me(cookieHeader(res))).status).toBe(200);
+  });
+
+  it('refuses a body with anything in it', async () => {
+    await makeUser();
+    const cookie = await signIn();
+
+    const res = await signOutOthers(cookie, { all: true });
+
+    expect(res.status).toBe(400);
+    expect((await storedUser())!.sessionVersion).toBe(0);
+    expect((await me(cookie)).status).toBe(200);
+  });
+
+  it('refuses a body that is not JSON', async () => {
+    await makeUser();
+    const res = await request(app)
+      .post('/api/account/sign-out-others')
+      .set('Cookie', await signIn())
+      .type('form')
+      .send('x=1');
+    expect(res.status).toBe(415);
+  });
+});

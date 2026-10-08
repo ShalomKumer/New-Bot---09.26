@@ -11,7 +11,10 @@ import {
   createSecurityHeaders,
 } from './platform/security/middleware.js';
 import { createHealthRouter } from './modules/health/health.routes.js';
+import { createAccountRouter } from './modules/account/account.routes.js';
+import { createAccountService } from './modules/account/account.service.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
+import { createAuthService } from './modules/auth/auth.service.js';
 import { createRequireAuth, requireVerifiedEmail } from './modules/auth/auth.middleware.js';
 import {
   createGoogleOAuthClient,
@@ -115,6 +118,21 @@ export const createApp = ({
       logger,
       mailer: appMailer,
       googleClient: resolveGoogleClient(env, googleClient),
+    }),
+  );
+
+  // Managing one's own account: name, password, other devices. Verified accounts only, like the
+  // rest of the product - the sign-in itself lives under `/api/auth`.
+  app.use(
+    '/api/account',
+    createAccountRouter({
+      env,
+      requireAuth: requireVerifiedAuth,
+      service: createAccountService({
+        logger,
+        mailer: appMailer,
+        sessions: createAuthService({ env, logger }),
+      }),
     }),
   );
 
