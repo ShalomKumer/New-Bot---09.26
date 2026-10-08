@@ -1,5 +1,6 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { expectUnavailable } from '../../test/availability.js';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/http.js';
@@ -184,8 +185,8 @@ describe('ReplaceKeyForm', () => {
 
     expect(screen.getByLabelText('מפתח API חדש')).toBeDisabled();
     expect(screen.getByLabelText('סוד API חדש')).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'החלפת מפתח' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'ביטול' })).toBeDisabled();
+    expectUnavailable(screen.getByRole('button', { name: 'החלפת מפתח' }));
+    expectUnavailable(screen.getByRole('button', { name: 'ביטול' }));
     // Escape must not walk away from a request that is already on its way.
     await userEvent.keyboard('{Escape}');
     expect(onCancel).not.toHaveBeenCalled();

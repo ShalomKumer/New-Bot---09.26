@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { expectUnavailable } from '../../test/availability.js';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { GUIDE_IMAGE_MAX_BYTES, GUIDE_LIMITS, type GuideStep } from '@app/shared';
@@ -398,7 +399,7 @@ describe('GuideEditor', () => {
         blocks: [],
       }));
       await openEditor(setup(many));
-      expect(screen.getByRole('button', { name: 'הוספת שלב' })).toBeDisabled();
+      expectUnavailable(screen.getByRole('button', { name: 'הוספת שלב' }));
     });
 
     it('stops offering more items in a step at the maximum', async () => {
@@ -415,7 +416,7 @@ describe('GuideEditor', () => {
       ];
       await openEditor(setup(full));
 
-      expect(screen.getByRole('button', { name: 'הוספת פסקה' })).toBeDisabled();
+      expectUnavailable(screen.getByRole('button', { name: 'הוספת פסקה' }));
       expect(screen.getByLabelText('הוספת תמונה לשלב 1')).toBeDisabled();
     });
   });

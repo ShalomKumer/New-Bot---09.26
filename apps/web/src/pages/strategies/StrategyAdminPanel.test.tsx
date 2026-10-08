@@ -1,5 +1,6 @@
 import { screen, waitFor, waitForElementToBeRemoved } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { expectAvailable, expectUnavailable } from '../../test/availability.js';
 import { Route, Routes, useNavigate } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import type { AdminBot } from '../../api/botsClient.js';
@@ -267,10 +268,10 @@ describe('the admin panel on a strategy page', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'שמירה' }));
 
-    expect(screen.getByRole('button', { name: 'השבתה' })).toBeDisabled();
+    expectUnavailable(screen.getByRole('button', { name: 'השבתה' }));
 
     save.resolve(sampleAdminBot({ id: 'bot-1', status: 'active' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'השבתה' })).toBeEnabled());
+    await waitFor(() => expectAvailable(screen.getByRole('button', { name: 'השבתה' })));
   });
 
   it('blocks saving while a status change is in flight', async () => {
@@ -283,10 +284,10 @@ describe('the admin panel on a strategy page', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'פרסום' }));
 
-    expect(screen.getByRole('button', { name: 'שמירה' })).toBeDisabled();
+    expectUnavailable(screen.getByRole('button', { name: 'שמירה' }));
 
     change.resolve(sampleAdminBot({ id: 'bot-1', status: 'active' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'שמירה' })).toBeEnabled());
+    await waitFor(() => expectAvailable(screen.getByRole('button', { name: 'שמירה' })));
   });
 
   it('shows why a status change failed', async () => {

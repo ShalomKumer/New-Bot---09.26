@@ -1,5 +1,6 @@
 import { screen, waitFor, waitForElementToBeRemoved, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { expectAvailable, expectUnavailable } from '../../test/availability.js';
 import { Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import type { GuideStep } from '@app/shared';
@@ -423,8 +424,8 @@ describe('SwitchAccountPage', () => {
       await confirm();
       await userEvent.click(screen.getByRole('button', { name: 'אישור והחלפה' }));
 
-      expect(screen.getByRole('button', { name: 'אישור והחלפה' })).toBeDisabled();
-      expect(screen.getByRole('button', { name: 'חזרה לעריכה' })).toBeDisabled();
+      expectUnavailable(screen.getByRole('button', { name: 'אישור והחלפה' }));
+      expectUnavailable(screen.getByRole('button', { name: 'חזרה לעריכה' }));
       expect(client.switchConnectionAccount).toHaveBeenCalledTimes(1);
     });
 
@@ -443,7 +444,7 @@ describe('SwitchAccountPage', () => {
         expect(notice).toHaveTextContent('ההחלפה עוד לא בוצעה');
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
         expect(screen.getByRole('heading', { name: 'אישור החלפת חשבון' })).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'אישור והחלפה' })).toBeEnabled();
+        expectAvailable(screen.getByRole('button', { name: 'אישור והחלפה' }));
 
         await confirm();
 
@@ -469,7 +470,7 @@ describe('SwitchAccountPage', () => {
       expect(screen.getByRole('heading', { name: 'אישור החלפת חשבון' })).toBeInTheDocument();
       expect(screen.queryByRole('heading', { name: 'החשבון הוחלף' })).not.toBeInTheDocument();
       // The user can still go back and change what they typed.
-      expect(screen.getByRole('button', { name: 'חזרה לעריכה' })).toBeEnabled();
+      expectAvailable(screen.getByRole('button', { name: 'חזרה לעריכה' }));
     });
 
     it.each([
