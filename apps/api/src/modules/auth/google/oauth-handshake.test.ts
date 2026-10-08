@@ -82,7 +82,15 @@ describe('handshake sealer', () => {
     expect(await sealer.open('')).toBeNull();
     expect(await sealer.open('not-a-jwt')).toBeNull();
     expect(await sealer.open(`${header}.${payload}.`)).toBeNull();
-    expect(await sealer.open(`${header}.${payload}.${signature!.slice(0, -2)}xx`)).toBeNull();
+
+    // Change a character in the MIDDLE of the signature: every char there carries a full 6 bits,
+    // so a different char always decodes to different bytes. (The last char carries only 4 bits,
+    // so swapping the tail can leave the decoded signature unchanged.)
+    const mid = Math.floor(signature!.length / 2);
+    const swapped = signature![mid] === 'A' ? 'B' : 'A';
+    const tampered = `${signature!.slice(0, mid)}${swapped}${signature!.slice(mid + 1)}`;
+    expect(tampered).not.toBe(signature);
+    expect(await sealer.open(`${header}.${payload}.${tampered}`)).toBeNull();
 
     // Swap the state inside the payload and keep the original signature.
     const forgedPayload = Buffer.from(
