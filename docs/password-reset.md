@@ -96,8 +96,7 @@ the reason, for us - never for the client. The log never holds a token or a pass
 
 - **2FA.** There is none today. When it lands, a reset must demand the second factor too, or it is a
   way around it (`docs/roadmap.md`).
-- **Changing a password while signed in** is a separate feature; the same session-version bump is the
-  tool for it.
+- **Changing a password while signed in** is `docs/account.md`: it uses the same session-version bump.
 - The per-IP limit is the only limit on the request route besides the per-account cooldown; the
   cooldown is invisible to the caller by design.
 - **Anyone who knows an address can make its owner's inbox receive a reset email a minute apart, and
