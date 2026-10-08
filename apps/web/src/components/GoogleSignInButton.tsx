@@ -1,7 +1,7 @@
 import { useAuth } from '../contexts/AuthContext.js';
 
 const GoogleLogo = () => (
-  <svg viewBox="0 0 24 24" aria-hidden="true" className="size-5">
+  <svg viewBox="0 0 24 24" aria-hidden="true" className="size-[18px]">
     <path
       fill="#4285F4"
       d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.63v3h3.87c2.27-2.09 3.55-5.17 3.55-8.87z"
@@ -24,6 +24,10 @@ const GoogleLogo = () => (
 /**
  * A link, not a button: the handshake is a full-page redirect to the API,
  * which then sends the browser on to Google (see docs/google-oauth.md).
+ *
+ * The main action of the pages that show it: a solid pill in Google's own dark (on a light page) or
+ * light (on a dark page) theme - never our accent, which Google's guidelines do not allow - with
+ * the "G" on a white disc so it is never on the dark fill (docs/design.md).
  */
 export const GoogleSignInButton = () => {
   const { googleSignInUrl } = useAuth();
@@ -31,9 +35,11 @@ export const GoogleSignInButton = () => {
   return (
     <a
       href={googleSignInUrl}
-      className="inline-flex h-11 w-full items-center justify-center gap-3 rounded-full border border-line bg-surface px-6 text-base font-medium tracking-tight text-ink transition-colors hover:bg-surface-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:opacity-70"
+      className="inline-flex h-11 w-full items-center justify-center gap-3 rounded-full bg-google px-6 text-base font-medium tracking-tight text-on-google transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:opacity-80"
     >
-      <GoogleLogo />
+      <span className="flex size-7 items-center justify-center rounded-full bg-google-mark">
+        <GoogleLogo />
+      </span>
       המשך עם Google
     </a>
   );

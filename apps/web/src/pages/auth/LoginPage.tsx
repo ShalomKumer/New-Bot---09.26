@@ -126,7 +126,7 @@ export const LoginPage = () => {
           שכחתי סיסמה
         </Link>
 
-        <Button type="submit" loading={submitting} className="w-full">
+        <Button type="submit" variant="secondary" loading={submitting} className="w-full">
           התחברות
         </Button>
       </form>

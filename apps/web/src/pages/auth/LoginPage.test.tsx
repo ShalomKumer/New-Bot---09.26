@@ -76,6 +76,17 @@ describe('LoginPage', () => {
     expect(google.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it('makes Google the main action: a solid pill, with the password form as the second choice', () => {
+    renderPage();
+
+    const google = screen.getByRole('link', { name: 'המשך עם Google' });
+    expect(google).toHaveClass('bg-google', 'text-on-google');
+    expect(google).not.toHaveClass('border');
+    const submit = fields().submit;
+    expect(submit).toHaveClass('border', 'bg-transparent');
+    expect(submit).not.toHaveClass('bg-accent');
+  });
+
   it('keeps a failure from Google above the Google option', () => {
     renderPage({ route: '/login?error=google_failed' });
 

@@ -162,7 +162,7 @@ export const RegisterPage = () => {
           readOnly={submitting}
         />
 
-        <Button type="submit" loading={submitting} className="mt-1 w-full">
+        <Button type="submit" variant="secondary" loading={submitting} className="mt-1 w-full">
           הרשמה
         </Button>
       </form>

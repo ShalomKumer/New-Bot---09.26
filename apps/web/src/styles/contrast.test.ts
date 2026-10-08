@@ -68,6 +68,8 @@ describe.each([
     ['down', 'surface'],
     // Primary button: the label is `text-surface` on `bg-accent`.
     ['surface', 'accent'],
+    // Google sign-in button: the label is `text-on-google` on `bg-google`.
+    ['on-google', 'google'],
   ])('%s text on %s', (foreground, background) => {
     expect(contrast(token(foreground), token(background))).toBeGreaterThanOrEqual(AA);
   });
