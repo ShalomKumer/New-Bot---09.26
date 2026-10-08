@@ -16,6 +16,8 @@ import { createEmailVerificationRouter } from './email-verification/email-verifi
 import { createEmailVerificationService } from './email-verification/email-verification.service.js';
 import type { GoogleOAuthClient } from './google/google-client.js';
 import { createGoogleAuthRouter } from './google/google.routes.js';
+import { createPasswordResetRouter } from './password-reset/password-reset.routes.js';
+import { createPasswordResetService } from './password-reset/password-reset.service.js';
 import { authRateLimit as limiter } from './rate-limit.js';
 import { metaOf } from './request-meta.js';
 
@@ -38,6 +40,7 @@ export const createAuthRouter = ({
 }: AuthRouterDependencies): Router => {
   const service = createAuthService({ env, logger });
   const verification = createEmailVerificationService({ env, logger, mailer });
+  const passwordReset = createPasswordResetService({ env, logger, mailer });
   const requireAuth = createRequireAuth(env);
   const router = Router();
 
@@ -52,6 +55,8 @@ export const createAuthRouter = ({
     '/verify-email',
     createEmailVerificationRouter({ env, service: verification, requireAuth }),
   );
+
+  router.use('/password-reset', createPasswordResetRouter({ env, logger, service: passwordReset }));
 
   router.post(
     '/register',
