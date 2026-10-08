@@ -1,7 +1,7 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { jwtVerify, SignJWT } from 'jose';
 import { userRoleSchema, type UserRole } from '@app/shared';
-import { randomUrlSafeToken } from '../../platform/crypto/random-token.js';
+import { randomUrlSafeToken, sha256Hex } from '../../platform/crypto/random-token.js';
 
 export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 export const REFRESH_TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60;
@@ -84,5 +84,4 @@ export const createAccessTokenSigner = (secret: string): AccessTokenSigner => {
  */
 export const generateRefreshToken = (): string => randomUrlSafeToken(32);
 
-export const hashRefreshToken = (token: string): string =>
-  createHash('sha256').update(token, 'utf8').digest('hex');
+export const hashRefreshToken = (token: string): string => sha256Hex(token);

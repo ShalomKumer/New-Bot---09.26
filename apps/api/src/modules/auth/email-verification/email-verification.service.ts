@@ -1,4 +1,5 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
+import { sha256Hex } from '../../../platform/crypto/random-token.js';
 import type { Env } from '../../../platform/env.js';
 import { AppError } from '../../../platform/http/errors.js';
 import type { Logger } from '../../../platform/logger.js';
@@ -68,9 +69,6 @@ export interface EmailVerificationDependencies {
   readonly mailer: Mailer;
 }
 
-const hashToken = (token: string): string =>
-  createHash('sha256').update(token, 'utf8').digest('hex');
-
 const verificationEmail = (user: PublicUser, url: string): OutgoingEmail => {
   const hours = String(EMAIL_VERIFICATION_TTL_HOURS);
   return {
@@ -115,7 +113,7 @@ export const createEmailVerificationService = ({
     await EmailVerificationTokenModel.deleteMany({ userId: user.id });
     await EmailVerificationTokenModel.create({
       userId: user.id,
-      tokenHash: hashToken(token),
+      tokenHash: sha256Hex(token),
       email: user.email,
       expiresAt: new Date(Date.now() + EMAIL_VERIFICATION_TTL_HOURS * 60 * 60 * 1000),
     });
@@ -174,7 +172,7 @@ export const createEmailVerificationService = ({
       if (user.emailVerified) throw new EmailAlreadyVerifiedError();
 
       const now = new Date();
-      const stored = await EmailVerificationTokenModel.findOne({ tokenHash: hashToken(token) });
+      const stored = await EmailVerificationTokenModel.findOne({ tokenHash: sha256Hex(token) });
       if (stored === null) return fail('unknown');
       if (stored.userId.toString() !== user.id) return fail('wrong_user');
       if (stored.email !== user.email) return fail('email_changed');

@@ -201,6 +201,16 @@ describe('POST /api/auth/password-reset/request', () => {
     expect(await PasswordResetTokenModel.countDocuments({})).toBe(0);
   });
 
+  it('treats an account with both Google and a password like a password account', async () => {
+    const user = await makeUser(EMAIL, { googleId: 'google-sub-2' });
+
+    await askForReset(EMAIL);
+    await waitForMail(1);
+
+    expect(mailer.sent[0]!.text).toMatch(TOKEN_PATTERN);
+    expect(await PasswordResetTokenModel.countDocuments({ userId: user._id })).toBe(1);
+  });
+
   it('sends a second email only after the cooldown, and the older link dies with it', async () => {
     await makeUser();
     const first = await requestToken();
@@ -425,6 +435,29 @@ describe('POST /api/auth/password-reset', () => {
       outcome: 'failure',
       'metadata.reason': 'changed_meanwhile',
     });
+  });
+
+  it('refuses to set the password when the address changes while it is being hashed', async () => {
+    await makeUser();
+    const token = await requestToken();
+    const consume = PasswordResetTokenModel.findOneAndUpdate.bind(
+      PasswordResetTokenModel,
+    ) as unknown as (...args: unknown[]) => unknown;
+    vi.spyOn(PasswordResetTokenModel, 'findOneAndUpdate').mockImplementationOnce(((
+      ...args: unknown[]
+    ) =>
+      UserModel.updateOne({ email: EMAIL }, { $set: { email: 'moved@example.com' } }).then(() =>
+        consume(...args),
+      )) as never);
+
+    const res = await redeem({ token, password: NEW_PASSWORD });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('INVALID_RESET_TOKEN');
+    const user = await UserModel.findOne({ email: 'moved@example.com' }).select('+passwordHash');
+    expect(await verifyPassword(user!.passwordHash!, PASSWORD)).toBe(true);
+    expect(user!.emailVerified).toBe(true);
+    expect(user!.sessionVersion).toBe(0);
   });
 
   it('works once: the same link is refused the second time', async () => {

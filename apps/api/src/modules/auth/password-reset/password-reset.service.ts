@@ -270,10 +270,12 @@ export const createPasswordResetService = ({
         userAgent: meta.userAgent,
       });
 
-      // The password is already changed: a mail outage - or a mailer that hangs - must neither hold
-      // the answer nor turn it into a failure.
-      void mailer
-        .send(passwordChangedEmail({ email: user.email, displayName: user.displayName }))
+      // The password is already changed: a mail outage - or a mailer that hangs, or one that throws
+      // before it even returns a promise - must neither hold the answer nor turn it into a failure.
+      void Promise.resolve()
+        .then(() =>
+          mailer.send(passwordChangedEmail({ email: user.email, displayName: user.displayName })),
+        )
         .catch((error: unknown) => {
           logger.error({ err: error, userId }, 'Failed to send the password-changed email');
         });
