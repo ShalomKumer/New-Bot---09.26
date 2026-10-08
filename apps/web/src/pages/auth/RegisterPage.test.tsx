@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -8,7 +8,10 @@ import { createFakeAuthClient, sampleUser } from '../../test/fakeAuthClient.js';
 import { renderApp } from '../../test/render.js';
 import { RegisterPage } from './RegisterPage.js';
 
-const renderPage = (client = createFakeAuthClient()) => {
+/** The form is behind "המשך עם אימייל" until it is asked for; most tests want it open. */
+const openEmailForm = () => fireEvent.click(screen.getByRole('button', { name: 'המשך עם אימייל' }));
+
+const renderPage = (client = createFakeAuthClient(), { open = true } = {}) => {
   renderApp(
     <Routes>
       <Route path="/register" element={<RegisterPage />} />
@@ -17,6 +20,7 @@ const renderPage = (client = createFakeAuthClient()) => {
     </Routes>,
     { route: '/register', client },
   );
+  if (open) openEmailForm();
   return client;
 };
 
@@ -48,6 +52,45 @@ describe('RegisterPage', () => {
       'https://api.test/api/auth/google',
     );
     expect(screen.getByRole('link', { name: 'להתחברות' })).toHaveAttribute('href', '/login');
+  });
+
+  describe('the two ways in', () => {
+    it('starts with two options and no form: Google, then "המשך עם אימייל"', () => {
+      renderPage(undefined, { open: false });
+
+      const google = screen.getByRole('link', { name: 'המשך עם Google' });
+      const email = screen.getByRole('button', { name: 'המשך עם אימייל' });
+      expect(email).toHaveAttribute('aria-expanded', 'false');
+      expect(google.compareDocumentPosition(email) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(google).toHaveClass('bg-google');
+      expect(email).toHaveClass('border', 'bg-transparent');
+      expect(email).not.toHaveClass('bg-accent');
+      for (const label of ['שם', 'אימייל', 'סיסמה', 'אימות סיסמה']) {
+        expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
+      }
+      expect(screen.queryByRole('button', { name: 'הרשמה' })).not.toBeInTheDocument();
+    });
+
+    it('opens the form in its place when the email option is pressed, with the focus on its first field', async () => {
+      renderPage(undefined, { open: false });
+
+      await userEvent.click(screen.getByRole('button', { name: 'המשך עם אימייל' }));
+
+      expect(screen.queryByRole('button', { name: 'המשך עם אימייל' })).not.toBeInTheDocument();
+      expect(screen.getByLabelText('שם')).toHaveFocus();
+      // Google stays one press away.
+      expect(screen.getByRole('link', { name: 'המשך עם Google' })).toBeInTheDocument();
+    });
+
+    it('opens with the keyboard', async () => {
+      renderPage(undefined, { open: false });
+
+      // Tab reaches it after the skip link, the bar and the Google link; the press is what matters.
+      act(() => screen.getByRole('button', { name: 'המשך עם אימייל' }).focus());
+      await userEvent.keyboard('{Enter}');
+
+      expect(screen.getByLabelText('שם')).toHaveFocus();
+    });
   });
 
   it('puts the Google option first, and the password form after it', () => {

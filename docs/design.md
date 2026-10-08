@@ -35,8 +35,9 @@ The three `google*` tokens are not part of the Apple palette: they exist for one
 Google sign-in button, and follow Google's branding guidelines, which allow a light, a dark or a
 neutral button and never a colour of our own - so it is the dark one on a light page and the light
 one on a dark page. It is the **main** action of the login and registration pages (the user's
-decision, 2026-10-08): a solid pill as heavy as the accent one, with the password form below it as a
-`secondary` button.
+decision, 2026-10-08): a solid pill as heavy as the accent one. The page offers two ways in - Google,
+and a `secondary` "המשך עם אימייל" that opens the form in its place (`components/EmailOption.tsx`); the
+form's own submit is `secondary` too.
 
 The primary button's label is `text-surface` on `bg-accent` — white on the light accent
 (4.7:1), black on the brighter dark accent (5.8:1). A literal `text-white` is 3.7:1 in dark.
