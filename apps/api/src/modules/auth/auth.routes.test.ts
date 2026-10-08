@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../../app.js';
 import {
   createTestEnv,
   createTestLogger,
+  lockAccountBeforeNextClaim,
   useMemoryMongo,
   waitForAuditCount,
 } from '../../test/helpers.js';
@@ -13,6 +14,10 @@ import { RefreshSessionModel } from './refresh-session.model.js';
 import { LOCKOUT_MINUTES, MAX_FAILED_LOGINS } from './auth.service.js';
 
 useMemoryMongo();
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const env = createTestEnv();
 const app = createApp({ env, logger: createTestLogger(env), isDatabaseConnected: () => true });
@@ -179,6 +184,23 @@ describe('POST /api/auth/login', () => {
     );
   });
 
+  it('refuses even the right password when the account was locked after the request read it', async () => {
+    await register();
+    // Guesses in flight lock the account between this request's read and its claim.
+    lockAccountBeforeNextClaim(VALID.email);
+
+    const res = await login({ email: VALID.email, password: VALID.password });
+
+    // The claim comes first: a right password that loses it is never checked, so it signs nobody in.
+    expect(res.status).toBe(429);
+    expect(res.body.error.code).toBe('ACCOUNT_LOCKED');
+    expect(cookiesOf(res)['at']).toBeUndefined();
+    expect(cookiesOf(res)['rt']).toBeUndefined();
+    const user = await UserModel.findOne({ email: VALID.email }).select('+failedLoginCount');
+    expect(user?.failedLoginCount).toBe(0);
+    await waitForAuditCount({ action: 'auth.login', 'metadata.reason': 'locked' }, 1);
+  });
+
   it('signs in on the last attempt before the limit, and the account is not left locked', async () => {
     await register();
     await UserModel.updateOne(
@@ -243,18 +265,22 @@ describe('POST /api/auth/login', () => {
     expect(res.body.error.code).toBe('ACCOUNT_SUSPENDED');
   });
 
-  it('forgives the earlier wrong guesses of a suspended account that proves its password', async () => {
+  it('forgives the guesses of a suspended account that proves its password, and lifts the lock the attempt set', async () => {
     await register();
+    // One guess short of the limit: the claim of this attempt reaches it, and locks.
     await UserModel.updateOne(
       { email: VALID.email },
-      { $set: { status: 'suspended', failedLoginCount: MAX_FAILED_LOGINS - 2 } },
+      { $set: { status: 'suspended', failedLoginCount: MAX_FAILED_LOGINS - 1 } },
     );
 
     const res = await login({ email: VALID.email, password: VALID.password });
 
     expect(res.status).toBe(403);
-    const user = await UserModel.findOne({ email: VALID.email }).select('+failedLoginCount');
+    const user = await UserModel.findOne({ email: VALID.email }).select(
+      '+failedLoginCount +lockedUntil',
+    );
     expect(user?.failedLoginCount).toBe(0);
+    expect(user?.lockedUntil).toBeUndefined();
   });
 
   it('records both failed and successful attempts in the audit log', async () => {

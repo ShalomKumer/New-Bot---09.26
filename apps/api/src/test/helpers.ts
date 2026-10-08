@@ -7,6 +7,7 @@ import { createLogger } from '../platform/logger.js';
 // Registers every model so `syncIndexes()` builds the real unique constraints.
 import '../platform/db/models.js';
 import { AuditLogModel } from '../modules/audit/audit-log.model.js';
+import { UserModel } from '../modules/users/user.model.js';
 
 /** A complete, valid environment for tests. Override any single value per test. */
 export const createTestEnv = (overrides: Record<string, string> = {}): Env =>
@@ -76,6 +77,28 @@ export const waitForAuditCount = (filter: Record<string, unknown>, count: number
   vi.waitFor(async () => {
     expect(await AuditLogModel.countDocuments(filter)).toBe(count);
   });
+
+/**
+ * Stands in for guesses that are in flight: the next `findOneAndUpdate` on users - the claim of a
+ * password attempt - finds the account locked, although the request read it as unlocked a moment
+ * before. Needs `vi.restoreAllMocks()` after the test.
+ */
+export const lockAccountBeforeNextClaim = (email: string): void => {
+  const original = UserModel.findOneAndUpdate.bind(UserModel) as unknown as (
+    ...args: unknown[]
+  ) => {
+    select: (...fields: unknown[]) => Promise<unknown>;
+  };
+  vi.spyOn(UserModel, 'findOneAndUpdate').mockImplementationOnce(((...args: unknown[]) => ({
+    select: async (...fields: unknown[]) => {
+      await UserModel.updateOne(
+        { email },
+        { $set: { lockedUntil: new Date(Date.now() + 60_000) } },
+      );
+      return original(...args).select(...fields);
+    },
+  })) as never);
+};
 
 export const waitForAuditEntry = (filter: Record<string, unknown>) =>
   vi.waitFor(async () => {

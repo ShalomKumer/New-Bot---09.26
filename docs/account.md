@@ -52,6 +52,18 @@ is proven, before the new one is judged, so a new password the rules refuse is n
 one. The login page does the same, and does it also for a suspended account that proves its password.
 A request that dies between the claim and the check leaves the attempt counted - the safe way round.
 
+Two consequences, both known and accepted:
+
+- **A short lock for the owner.** When the count is already 4 or more (also after a lock has run out),
+  the claim of even a right password sets a fresh lock, which stays until the clear lands - about the
+  time one password check takes. A second request for that account in that window (a double submit,
+  a second tab) gets `429`; if the clear itself fails, the lock stands for its 15 minutes. It fails
+  closed.
+- **The owner's success forgives guesses in flight.** The clear is unconditional, so a right password
+  that is being checked at the same moment as an attacker's guesses wipes the ones already counted:
+  about 4 extra guesses claimed before it, then a fresh allowance of 5. The attacker cannot trigger or
+  time the owner's sign-in, and the per-account cap holds across addresses.
+
 The count is **not** reset when a lock runs out: the first wrong guess after it locks again, so a
 guesser gets one try per 15 minutes rather than five. (A person who mistypes once after a lock waits
 another 15 minutes; a successful sign-in clears everything.)
