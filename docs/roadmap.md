@@ -152,11 +152,10 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
   triple-slash `node` reference - a `?raw` import of the CSS comes back empty under the suite's
   `css: false`, so the file is read from disk; moving that one test to its own tsconfig would be the
   clean way out of the global Node types.
-- **Web a11y, from `feature/replace-exchange-key`:** the field border (`line`) is about 1.5:1 against
-  the page in light and about 1.7:1 in dark; WCAG 1.4.11 asks 3:1 for the boundary of a control that
-  the label alone does not identify. It is every input on the site, so it is a decision about the
-  locked tokens (`docs/design.md`), not something one feature fixes. The text buttons in a card
-  (`TextButton`) are 36px high; the pill buttons are 44px on a phone.
+- **Web a11y, from `feature/replace-exchange-key`:** the text buttons in a card (`TextButton`) are 36px
+  high - above WCAG 2.2's 24px minimum, below the 44px of the pill buttons on a phone. (The other item
+  of this entry, the field border at 1.5:1, was settled with the user in `feature/web-polish`: a
+  `line-strong` token for fields, 3:1 on both surfaces, `docs/design.md`.)
 - Signal worker - durable queue, per-signal fan-out, order execution.
 - Password reset.
 - 2FA (TOTP), mandatory for admin accounts.

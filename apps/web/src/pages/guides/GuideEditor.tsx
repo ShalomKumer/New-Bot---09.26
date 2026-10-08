@@ -30,7 +30,7 @@ const ACCEPTED_TYPES: readonly string[] = GUIDE_IMAGE_CONTENT_TYPES;
 const MAX_MB = GUIDE_IMAGE_MAX_BYTES / (1024 * 1024);
 
 const textareaClass =
-  'min-h-24 w-full rounded-xl border border-line bg-surface px-4 py-3 text-base text-ink transition-colors focus:outline-2 focus:outline-offset-0 focus:outline-accent disabled:cursor-not-allowed disabled:opacity-50';
+  'min-h-24 w-full rounded-xl border border-line-strong bg-surface px-4 py-3 text-base text-ink transition-colors focus:outline-2 focus:outline-offset-0 focus:outline-accent disabled:cursor-not-allowed disabled:opacity-50';
 
 export interface GuideEditorProps {
   readonly exchange: ExchangeId;

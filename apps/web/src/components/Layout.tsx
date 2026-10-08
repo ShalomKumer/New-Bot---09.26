@@ -41,18 +41,15 @@ export const Layout = ({ title, children, maxWidth = 'md' }: LayoutProps) => {
         דלג לתוכן
       </a>
       <Navbar />
-      {/* Focusable so the skip link has somewhere to land; the sticky bar is 56px high. */}
+      {/* Focusable so the skip link has somewhere to land. */}
       <main
         ref={main}
         id="content"
         tabIndex={-1}
-        className={`mx-auto flex w-full flex-1 scroll-mt-14 flex-col gap-8 px-4 py-10 outline-none ${maxWidths[maxWidth]}`}
+        className={`mx-auto flex w-full flex-1 flex-col gap-8 px-4 py-10 outline-none ${maxWidths[maxWidth]}`}
       >
         {/* Focusable for `RouteFocus`, which lands here after a client-side route change. */}
-        <h1
-          tabIndex={-1}
-          className="scroll-mt-20 text-3xl font-semibold tracking-tight outline-none"
-        >
+        <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight outline-none">
           {title}
         </h1>
         {children}

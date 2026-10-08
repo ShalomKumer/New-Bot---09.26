@@ -41,7 +41,7 @@ export const Textarea = ({
           'w-full resize-y rounded-xl border bg-surface px-4 py-3 text-base text-ink transition-colors ' +
           'placeholder:text-ink-muted focus:outline-2 focus:outline-offset-0 ' +
           'disabled:cursor-not-allowed disabled:opacity-50 read-only:cursor-not-allowed read-only:opacity-50 ' +
-          (hasError ? 'border-down focus:outline-down' : 'border-line focus:outline-accent')
+          (hasError ? 'border-down focus:outline-down' : 'border-line-strong focus:outline-accent')
         }
         {...rest}
       />
