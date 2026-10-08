@@ -74,21 +74,34 @@ describe('User', () => {
     await expect(makeUser({ email: 'person@example.com' })).rejects.toThrow();
   });
 
-  it('never serialises the password hash or 2FA secret', async () => {
-    const user = await makeUser({ twoFactorSecret: 'totp-secret' });
+  it('never serialises the password hash or anything of the 2FA', async () => {
+    const sealed = (ciphertext: string) => ({ v: 1, iv: 'aXY=', ciphertext, tag: 'dGFn' });
+    const user = await makeUser({
+      twoFactorSecret: sealed('sealed-secret'),
+      twoFactorPendingSecret: sealed('sealed-pending'),
+      twoFactorPendingUntil: new Date(),
+      twoFactorLastStep: 12345,
+      twoFactorFailedCount: 3,
+      twoFactorLockedUntil: new Date(),
+    });
     const json = JSON.stringify(user.toJSON());
 
     expect(json).not.toContain('argon2id$fake');
-    expect(json).not.toContain('totp-secret');
     expect(json).not.toContain('passwordHash');
+    expect(json).not.toContain('sealed-secret');
+    expect(json).not.toContain('sealed-pending');
+    expect(json).not.toMatch(/twoFactor(Secret|Pending|LastStep|FailedCount|LockedUntil)/);
   });
 
-  it('does not load the password hash on a normal query', async () => {
-    const created = await makeUser();
+  it('does not load the password hash or the 2FA secrets on a normal query', async () => {
+    const created = await makeUser({
+      twoFactorSecret: { v: 1, iv: 'aXY=', ciphertext: 'Y3Q=', tag: 'dGFn' },
+    });
     const found = await UserModel.findById(created._id);
 
     expect(found).not.toBeNull();
     expect(found?.passwordHash).toBeUndefined();
+    expect(found?.twoFactorSecret).toBeUndefined();
   });
 });
 
