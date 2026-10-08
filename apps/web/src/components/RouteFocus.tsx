@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router';
+import { focusPageHeading } from '../hooks/focusPageHeading.js';
 
 /**
  * Moves focus to the page's heading after a client-side route change. A page load does this for
@@ -22,7 +23,7 @@ export const RouteFocus = () => {
     }
     const main = document.querySelector('main');
     if (main === null || main.contains(document.activeElement)) return;
-    main.querySelector<HTMLElement>('h1')?.focus();
+    focusPageHeading();
   }, [pathname]);
 
   return null;

@@ -55,6 +55,9 @@ const MANAGE_YOURSELF =
 
 const switchOf = (name: string) => screen.getByRole('switch', { name });
 
+/** The page's one polite live region: what a screen reader is told about a silent change. */
+const announcement = () => document.querySelector('.sr-only[aria-live]');
+
 describe('MyBotsPage', () => {
   it('shows a spinner, then the empty state pointing at the strategies', async () => {
     renderPage();
@@ -679,7 +682,8 @@ describe('MyBotsPage', () => {
       client.replaceConnectionKey.mockResolvedValue(withStrategy(strategy()));
       renderPage(client);
       await waitForLoaded();
-      const regionsBefore = document.querySelectorAll('[aria-live="polite"]');
+      // The page-wide announcer (`.sr-only`) is a region of its own; this is the card's.
+      const regionsBefore = document.querySelectorAll('[aria-live="polite"]:not(.sr-only)');
       expect(regionsBefore).toHaveLength(1);
       expect(regionsBefore[0]).toBeEmptyDOMElement();
 
@@ -942,6 +946,141 @@ describe('MyBotsPage', () => {
       await userEvent.click(screen.getByRole('button', { name: 'החלפת מפתח' }));
 
       expect(screen.queryByRole('button', { name: 'החלפת חשבון מסחר' })).not.toBeInTheDocument();
+    });
+  });
+
+  describe('what a screen reader is told, and where the keyboard lands', () => {
+    const oneBot = (overrides: Partial<Connection> = {}) => {
+      const client = createFakeBotsClient();
+      client.listConnections.mockResolvedValue([withStrategy(strategy(), overrides)]);
+      return client;
+    };
+
+    it('says the name was saved', async () => {
+      const client = oneBot();
+      client.renameConnectionAccount.mockResolvedValue(
+        withStrategy(strategy(), { account: sampleConnectionAccount({ label: 'שם חדש' }) }),
+      );
+      renderPage(client);
+      await waitForLoaded();
+
+      await userEvent.click(screen.getByRole('button', { name: 'שינוי שם התת-חשבון' }));
+      await userEvent.click(screen.getByRole('button', { name: 'שמירה' }));
+
+      await waitFor(() => expect(announcement()).toHaveTextContent('השם נשמר'));
+    });
+
+    it('says the bot was switched on', async () => {
+      const client = oneBot({ status: 'paused' });
+      client.changeConnectionStatus.mockResolvedValue(
+        withStrategy(strategy(), { status: 'active' }),
+      );
+      renderPage(client);
+      await waitForLoaded();
+
+      await userEvent.click(switchOf('BTC 1D'));
+
+      await waitFor(() => expect(announcement()).toHaveTextContent('הבוט הופעל'));
+    });
+
+    it('says nothing when switching on is refused: the error speaks for itself', async () => {
+      const client = oneBot({ status: 'paused' });
+      client.changeConnectionStatus.mockRejectedValue(new ApiError(500, 'INTERNAL_ERROR', 'x'));
+      renderPage(client);
+      await waitForLoaded();
+
+      await userEvent.click(switchOf('BTC 1D'));
+
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+      expect(announcement()).toBeEmptyDOMElement();
+    });
+
+    it('says the bot was switched off, and puts focus back on the switch that was pressed', async () => {
+      const client = oneBot({ status: 'active' });
+      client.changeConnectionStatus.mockResolvedValue(
+        withStrategy(strategy(), { status: 'paused' }),
+      );
+      renderPage(client);
+      await waitForLoaded();
+
+      await userEvent.click(switchOf('BTC 1D'));
+      await userEvent.click(screen.getByRole('button', { name: 'כן, לכבות' }));
+
+      await waitFor(() => expect(announcement()).toHaveTextContent('הבוט כובה'));
+      await waitFor(() => expect(switchOf('BTC 1D')).toHaveFocus());
+    });
+
+    it('puts focus back on the switch when switching off is cancelled', async () => {
+      renderPage(oneBot());
+      await waitForLoaded();
+
+      await userEvent.click(switchOf('BTC 1D'));
+      await userEvent.click(screen.getByRole('button', { name: 'ביטול' }));
+
+      await waitFor(() => expect(switchOf('BTC 1D')).toHaveFocus());
+    });
+
+    it('reads the warning with the buttons of the switch-off confirmation', async () => {
+      renderPage(oneBot());
+      await waitForLoaded();
+
+      await userEvent.click(switchOf('BTC 1D'));
+
+      const warning = `לכבות את הבוט? ${MANAGE_YOURSELF}`;
+      expect(screen.getByRole('button', { name: 'ביטול' })).toHaveAccessibleDescription(warning);
+      expect(screen.getByRole('button', { name: 'כן, לכבות' })).toHaveAccessibleDescription(
+        warning,
+      );
+    });
+
+    it('reads the warning with the buttons of the delete confirmation', async () => {
+      renderPage(oneBot());
+      await waitForLoaded();
+
+      await userEvent.click(screen.getByRole('button', { name: 'מחיקה' }));
+
+      const warning = `${DELETE_NOTE} ${MANAGE_YOURSELF}`;
+      expect(screen.getByRole('button', { name: 'ביטול' })).toHaveAccessibleDescription(warning);
+      expect(screen.getByRole('button', { name: 'כן, למחוק' })).toHaveAccessibleDescription(
+        warning,
+      );
+    });
+
+    it('puts focus back on "מחיקה" when a delete is cancelled', async () => {
+      renderPage(oneBot());
+      await waitForLoaded();
+
+      await userEvent.click(screen.getByRole('button', { name: 'מחיקה' }));
+      await userEvent.click(screen.getByRole('button', { name: 'ביטול' }));
+
+      await waitFor(() => expect(screen.getByRole('button', { name: 'מחיקה' })).toHaveFocus());
+    });
+
+    it('says the bot was deleted, and puts focus on the heading: the card that had it is gone', async () => {
+      renderPage(oneBot());
+      await waitForLoaded();
+
+      await userEvent.click(screen.getByRole('button', { name: 'מחיקה' }));
+      await userEvent.click(screen.getByRole('button', { name: 'כן, למחוק' }));
+
+      await waitFor(() => expect(announcement()).toHaveTextContent('הבוט נמחק'));
+      await waitFor(() =>
+        expect(screen.getByRole('heading', { level: 1, name: 'בוטים' })).toHaveFocus(),
+      );
+    });
+
+    it('keeps focus on the buttons while a delete is being sent, and where it was after a refusal', async () => {
+      const client = oneBot();
+      client.deleteConnection.mockRejectedValue(new ApiError(500, 'INTERNAL_ERROR', 'x'));
+      renderPage(client);
+      await waitForLoaded();
+
+      await userEvent.click(screen.getByRole('button', { name: 'מחיקה' }));
+      await userEvent.click(screen.getByRole('button', { name: 'כן, למחוק' }));
+
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'כן, למחוק' })).toHaveFocus();
+      expect(announcement()).toBeEmptyDOMElement();
     });
   });
 

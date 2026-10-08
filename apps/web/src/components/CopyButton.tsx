@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useAnnounce } from '../contexts/AnnouncerContext.js';
 
 export interface CopyButtonProps {
   readonly value: string;
@@ -7,6 +8,7 @@ export interface CopyButtonProps {
 type Status = 'idle' | 'copied' | 'failed';
 
 export const CopyButton = ({ value }: CopyButtonProps) => {
+  const announce = useAnnounce();
   const [status, setStatus] = useState<Status>('idle');
   const resetTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -16,8 +18,15 @@ export const CopyButton = ({ value }: CopyButtonProps) => {
     clearTimeout(resetTimer.current);
     navigator.clipboard
       .writeText(value)
-      .then(() => setStatus('copied'))
-      .catch(() => setStatus('failed'));
+      .then(() => {
+        setStatus('copied');
+        // The button's own label changes, but a screen reader does not speak a change under focus.
+        announce('הועתק ללוח');
+      })
+      .catch(() => {
+        setStatus('failed');
+        announce('ההעתקה נכשלה');
+      });
     resetTimer.current = setTimeout(() => setStatus('idle'), 2000);
   };
 
