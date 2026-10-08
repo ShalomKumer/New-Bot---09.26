@@ -5,7 +5,7 @@ subscriber's own exchange sub-account. Real money. Correctness and security over
 
 ## Stack
 
-pnpm monorepo, Node 22. `apps/api` (Express 5 + TS, Mongoose 8) · `apps/web` (React 19 + Vite +
+pnpm monorepo, Node 22. `apps/api` (Express 5 + TS, Mongoose 9) · `apps/web` (React 19 + Vite +
 Tailwind 4 + React Router 8) · `packages/shared` (Zod schemas + domain types). Tests: Vitest +
 Supertest + mongodb-memory-server (api), Vitest + Testing Library + jsdom (web). Apple.com-style
 minimalist UI, Hebrew RTL, light default + dark.
@@ -61,7 +61,9 @@ minimalist UI, Hebrew RTL, light default + dark.
   `requireAuth` reloads the user from the DB (never trust the token's role) and compares the token's
   `sv` with the user's `sessionVersion`, so a password reset - or a password change from the account
   page, which asks for the current password and counts a wrong one against the login lock - kills
-  access tokens at once.
+  access tokens at once. Anything that checks a password claims its attempt on the lock BEFORE
+  looking at the password (`auth/lockout.ts`, `docs/account.md`), so guesses in flight cannot all
+  be checked.
 - Google sign-in: identity is Google's `sub`, never the email. Auto-link to an existing account
   only when its email is already verified on our side (see `docs/google-oauth.md`).
 - Email links are single-use and only their SHA-256 is stored. Verification: 24h, redeemed only by

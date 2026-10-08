@@ -36,15 +36,37 @@ Bodies are JSON only (`415` otherwise) and strict: a field the route does not na
 
 A wrong current password counts against the **same** counter as a wrong password at the login page
 (`auth/lockout.ts`): 5 failures lock the account for 15 minutes, for both. So a stolen session is no
-faster at guessing the password than a stranger at the login page, and the count moves with one
-atomic `$inc`, so guesses sent at the same moment are all counted. While locked, the change answers
-`429 ACCOUNT_LOCKED`, even with the right password. A successful change clears the count and the lock.
+faster at guessing the password than a stranger at the login page. While locked, the change answers
+`429 ACCOUNT_LOCKED`, even with the right password.
 
-**A known limit, shared with the login page** (`docs/roadmap.md`): the lock is read when a request
-starts and the failure is counted after the password was checked, so guesses that are in flight at the
-same moment - from many addresses, since each is limited to 10 per 15 minutes - are all checked before
-the fifth failure lands. The fix is to claim the attempt first (count, then check), for both places at
-once.
+**The attempt is claimed before the password is looked at** (`claimPasswordAttempt`). One atomic
+update counts it, and when the count reaches 5 it sets the lock in the same write; an account that is
+already locked is refused by that very update. Guesses sent at the same moment - from many addresses,
+since each is limited to 10 per 15 minutes - each take their own number, so exactly 5 of them are ever
+checked and the rest are `429`. (The count used to be written after the check, which let every guess
+already in flight be checked.)
+
+Because the attempt is counted on the way in, **a right password must forgive it**
+(`clearFailedPasswords`): the change clears the count and the lock as soon as the current password
+is proven, before the new one is judged, so a new password the rules refuse is not a guess at the old
+one. The login page does the same, and does it also for a suspended account that proves its password.
+A request that dies between the claim and the check leaves the attempt counted - the safe way round.
+
+Two consequences, both known and accepted:
+
+- **A short lock for the owner.** When the count is already 4 or more (also after a lock has run out),
+  the claim of even a right password sets a fresh lock, which stays until the clear lands - about the
+  time one password check takes. A second request for that account in that window (a double submit,
+  a second tab) gets `429`; if the clear itself fails, the lock stands for its 15 minutes. It fails
+  closed.
+- **The owner's success forgives guesses in flight.** The clear is unconditional, so a right password
+  that is being checked at the same moment as an attacker's guesses wipes the ones already counted:
+  about 4 extra guesses claimed before it, then a fresh allowance of 5. The attacker cannot trigger or
+  time the owner's sign-in, and the per-account cap holds across addresses.
+
+The count is **not** reset when a lock runs out: the first wrong guess after it locks again, so a
+guesser gets one try per 15 minutes rather than five. (A person who mistypes once after a lock waits
+another 15 minutes; a successful sign-in clears everything.)
 
 ## Sign out other devices
 

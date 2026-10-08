@@ -16,7 +16,7 @@ import {
   type SessionIssuer,
 } from '../auth/auth.service.js';
 import type { IssuedTokens } from '../auth/cookies.js';
-import { isLockedOut, recordFailedPassword } from '../auth/lockout.js';
+import { claimPasswordAttempt, clearFailedPasswords } from '../auth/lockout.js';
 import { passwordChangedEmail } from '../auth/password-changed-email.js';
 import { PasswordResetTokenModel } from '../auth/password-reset/password-reset-token.model.js';
 import { hashPassword, passwordContainsEmail, verifyPassword } from '../auth/password.js';
@@ -132,9 +132,7 @@ export const createAccountService = ({
         });
       };
 
-      const user = await UserModel.findById(userId).select(
-        '+passwordHash +failedLoginCount +lockedUntil',
-      );
+      const user = await UserModel.findById(userId).select('+passwordHash');
       if (user === null || user.status !== 'active') throw new UnauthorizedError();
       const oldHash = user.passwordHash;
       if (typeof oldHash !== 'string') {
@@ -143,16 +141,25 @@ export const createAccountService = ({
       }
 
       // The same lock as the login page: a stolen session is no faster at guessing than a stranger.
-      if (isLockedOut(user)) {
+      // The attempt is claimed BEFORE the password is looked at (see `claimPasswordAttempt`), so
+      // guesses sent at the same moment cannot all be checked; a locked account is refused by the
+      // claim itself.
+      const attempt = await claimPasswordAttempt(user._id);
+      if (attempt === null) {
         fail('locked');
         throw new AccountLockedError();
       }
 
       if (!(await verifyPassword(oldHash, input.currentPassword))) {
-        const { failedLoginCount, locked } = await recordFailedPassword(user._id);
-        fail('wrong_password', { failedLoginCount, locked });
+        fail('wrong_password', {
+          failedLoginCount: attempt.failedLoginCount,
+          locked: attempt.locked,
+        });
         throw new IncorrectPasswordError();
       }
+      // Right: the guesses before it are forgiven, and the lock this very attempt may have set is
+      // lifted - whatever happens to the new password below is not a guess at the old one.
+      await clearFailedPasswords(user._id);
 
       // The one rule the request schema cannot check by itself: it does not know the address.
       if (passwordContainsEmail(input.newPassword, user.email)) {
