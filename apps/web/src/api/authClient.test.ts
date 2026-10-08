@@ -223,7 +223,8 @@ describe('createAuthClient', () => {
       await expect(client.signOutOthers()).resolves.toBeUndefined();
 
       const { url, init } = callOf(fetchImpl, 0);
-      expect(url).toBe('https://api.test/api/account/sign-out-others');
+      // Under /api/auth: the refresh cookie is only sent there, and the API needs it.
+      expect(url).toBe('https://api.test/api/auth/sign-out-others');
       expect(init.method).toBe('POST');
       expect(JSON.parse(String(init.body))).toEqual({});
     });

@@ -140,7 +140,7 @@ export const createAuthClient = (options: AuthClientOptions): AuthClient => {
       }).then(() => undefined),
 
     signOutOthers: () =>
-      request<{ ok: true }>('/api/account/sign-out-others', { method: 'POST', body: {} }).then(
+      request<{ ok: true }>('/api/auth/sign-out-others', { method: 'POST', body: {} }).then(
         () => undefined,
       ),
   };

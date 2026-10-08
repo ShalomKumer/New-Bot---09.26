@@ -4,12 +4,12 @@ The signed-in user manages their own account: the name, the password, and the ot
 in to it. Every route is for the account the session belongs to - there is no id in any path - and
 every one needs a verified email, like the rest of the product.
 
-| Route                               | Does                                                                                                 |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `GET /api/account`                  | The user, and how the account can sign in: `{ user, signIn: { password, google } }`. Never the hash. |
-| `PATCH /api/account`                | `{ displayName }` - the same rule as registration (2-80 characters, trimmed).                        |
-| `POST /api/account/password`        | `{ currentPassword, newPassword }` - see below.                                                      |
-| `POST /api/account/sign-out-others` | `{}` - ends every other session of the account.                                                      |
+| Route                            | Does                                                                                                 |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `GET /api/account`               | The user, and how the account can sign in: `{ user, signIn: { password, google } }`. Never the hash. |
+| `PATCH /api/account`             | `{ displayName }` - the same rule as registration (2-80 characters, trimmed).                        |
+| `POST /api/account/password`     | `{ currentPassword, newPassword }` - see below.                                                      |
+| `POST /api/auth/sign-out-others` | `{}` - ends every other session of the account. Under `/api/auth`, see below.                        |
 
 Bodies are JSON only (`415` otherwise) and strict: a field the route does not name is a `400`, so a
 `role` slipped into the rename changes nothing.
@@ -40,13 +40,28 @@ faster at guessing the password than a stranger at the login page, and the count
 atomic `$inc`, so guesses sent at the same moment are all counted. While locked, the change answers
 `429 ACCOUNT_LOCKED`, even with the right password. A successful change clears the count and the lock.
 
+**A known limit, shared with the login page** (`docs/roadmap.md`): the lock is read when a request
+starts and the failure is counted after the password was checked, so guesses that are in flight at the
+same moment - from many addresses, since each is limited to 10 per 15 minutes - are all checked before
+the fifth failure lands. The fix is to claim the attempt first (count, then check), for both places at
+once.
+
 ## Sign out other devices
 
 `$inc`s `sessionVersion`, revokes every refresh session, and returns a fresh session for this
 browser. It needs no password: it is cheap to undo (the other devices sign in again) and it is what
-the owner reaches for when they suspect someone else is in. A thief using a stolen session could
-press it too - and be the only one left - but they could already do far worse from that session, and
-the owner signing in again ends it.
+the owner reaches for when they suspect someone else is in.
+
+**It needs a whole sign-in, not only the access cookie.** It mints a 30-day session, and an access
+token alone is worth 15 minutes - so the route lives under `/api/auth` (the only path the refresh
+cookie is sent to) and refuses unless the caller also presents a live refresh token **of this
+account** (not revoked, not already used, not expired). An access cookie that leaked on its own gets
+`401` and no `Set-Cookie`. The version is compared in the same write, so a change that lands meanwhile
+wins and nothing is ended.
+
+Someone who holds a whole stolen sign-in could press it too, and be the only one left. Signing in
+again does not end their session (a login revokes nothing): the owner presses it themselves, or
+changes the password, which ends every session.
 
 ## Google-only accounts
 
@@ -69,16 +84,18 @@ good; doing it safely needs a fresh Google sign-in right before, which is its ow
 | `UNSUPPORTED_MEDIA_TYPE` | 415    | The body is not JSON.                                                                                                                                                   |
 | `TOO_MANY_REQUESTS`      | 429    | The per-IP limit (30 renames, 10 password changes, 10 sign-outs per 15 minutes).                                                                                        |
 
-Every attempt - including the refused ones, with the reason - is written to the audit log
-(`account.rename`, `account.password_change`, `account.sign_out_others`). The log never holds a
-password.
+Every attempt that reaches the service - the refused ones too, with the reason - is written to the
+audit log (`account.rename`, `account.password_change`, `account.sign_out_others`). A request whose body
+fails validation never gets that far, so it is not there. The log never holds a password, and the
+request logger redacts `currentPassword`, `newPassword` and `passwordHash`.
 
 ## If something dies in the middle
 
-The password write is the point of no return. If revoking the sessions or issuing the new one fails
-after it, the request answers `500`, but the password **has** changed, every old session is dead (the
-version moved) and the user signs in with the new password. Nothing is left half-changed in a way that
-keeps an old session alive.
+The password write is the point of no return, so the audit record and the owner's email come
+**right after it**, before the sessions are revoked or the new one issued. If one of those later steps
+fails, the request answers `500`, but the password **has** changed, the change is on the record, the
+owner has been told, every old session is dead (the version moved) and the user signs in with the new
+password. Nothing is left half-changed in a way that keeps an old session alive.
 
 ## Web
 

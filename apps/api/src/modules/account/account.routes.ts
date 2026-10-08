@@ -2,7 +2,7 @@ import { Router, type RequestHandler } from 'express';
 import type { Env } from '../../platform/env.js';
 import { currentUser } from '../../platform/http/request-helpers.js';
 import { requireJsonBody, validateBody } from '../../platform/http/validate.js';
-import { setAuthCookies } from '../auth/cookies.js';
+import { REFRESH_COOKIE, setAuthCookies } from '../auth/cookies.js';
 import { authRateLimit as limiter } from '../auth/rate-limit.js';
 import { metaOf } from '../auth/request-meta.js';
 import {
@@ -65,13 +65,34 @@ export const createAccountRouter = ({
     },
   );
 
+  return router;
+};
+
+/**
+ * Mounted at `/api/auth/sign-out-others`, not under `/api/account`: the refresh cookie is only ever
+ * sent to `/api/auth`, and this action must see it. It mints a long-lived session, so it needs the
+ * caller to hold one (the access cookie alone is worth 15 minutes).
+ */
+export const createSignOutOthersRouter = ({
+  env,
+  service,
+  requireAuth,
+}: AccountRouterDependencies): Router => {
+  const router = Router();
+
   router.post(
-    '/sign-out-others',
+    '/',
+    requireAuth,
     limiter(env, 10, 15),
     requireJsonBody,
     validateBody(endOtherSessionsSchema),
     async (req, res) => {
-      const tokens = await service.endOtherSessions(currentUser(req).id, metaOf(req));
+      const cookies = req.cookies as Record<string, string | undefined> | undefined;
+      const tokens = await service.endOtherSessions(
+        currentUser(req).id,
+        cookies?.[REFRESH_COOKIE],
+        metaOf(req),
+      );
       setAuthCookies(res, env, tokens);
       res.json({ ok: true });
     },

@@ -163,6 +163,12 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
 - Signal worker - durable queue, per-signal fan-out, order execution.
 - 2FA (TOTP), mandatory for admin accounts. When it lands, a password reset and a password change
   must demand the second factor too (`docs/password-reset.md`, `docs/account.md`, "Not covered yet").
+- **Login lock, claim first (QA of `feature/account-page`, 2026-10-08):** the lock is read at the start
+  of a request and a failure is counted after the password was checked, at the login page and at the
+  account page's password change alike, so guesses in flight at the same moment all get checked. Claim
+  the attempt before checking (one atomic update that counts, and answers "locked" past the limit;
+  reset the count on success and when a lock runs out). One change for both places, in its own
+  branch, before real users.
 - Account page extras (`docs/account.md`, "Not covered yet"): adding a password to a Google-only
   account (needs a fresh Google sign-in first), changing the email, deleting the account, listing the
   devices one by one. Changing the password while signed in is BUILT in `feature/account-page`.

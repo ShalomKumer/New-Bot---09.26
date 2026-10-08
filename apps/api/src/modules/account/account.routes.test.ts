@@ -53,11 +53,27 @@ const cookieHeader = (res: request.Response): string => {
   return list.map((c) => c.split(';')[0]!).join('; ');
 };
 
-const signIn = async (password = PASSWORD) => {
-  const res = await request(app).post('/api/auth/login').send({ email: EMAIL, password });
+const signInAs = async (email: string, password = PASSWORD) => {
+  const res = await request(app).post('/api/auth/login').send({ email, password });
   expect(res.status).toBe(200);
   return cookieHeader(res);
 };
+const signIn = (password = PASSWORD) => signInAs(EMAIL, password);
+
+/** One cookie of a `Cookie` header: `at` is the access token, `rt` the refresh token. */
+const cookieOf = (header: string, name: 'at' | 'rt'): string =>
+  header
+    .split('; ')
+    .filter((c) => c.startsWith(`${name}=`))
+    .join('; ');
+
+const makeBystander = () =>
+  UserModel.create({
+    email: 'bystander@example.com',
+    displayName: 'Bystander',
+    passwordHash: PASSWORD_HASH,
+    emailVerified: true,
+  });
 
 const me = (cookie: string) => request(app).get('/api/auth/me').set('Cookie', cookie);
 const refresh = (cookie: string) => request(app).post('/api/auth/refresh').set('Cookie', cookie);
@@ -74,7 +90,7 @@ const changePassword = (cookie: string, body: unknown) =>
     .send(body as object);
 const signOutOthers = (cookie: string, body: unknown = {}) =>
   request(app)
-    .post('/api/account/sign-out-others')
+    .post('/api/auth/sign-out-others')
     .set('Cookie', cookie)
     .send(body as object);
 
@@ -461,6 +477,36 @@ describe('POST /api/account/password', () => {
     expect(user!.failedLoginCount).toBe(0);
   });
 
+  it('refuses a bad new password before it looks at the current one: a wrong guess is not counted', async () => {
+    await makeUser();
+    const cookie = await signIn();
+
+    const res = await change(cookie, { currentPassword: 'not it at all', newPassword: 'short' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    expect((await storedUser())!.failedLoginCount).toBe(0);
+  });
+
+  it('records the change and tells the owner even when ending the old sessions fails afterwards', async () => {
+    await makeUser();
+    const cookie = await signIn();
+    vi.spyOn(RefreshSessionModel, 'updateMany').mockRejectedValueOnce(new Error('db hiccup'));
+
+    const res = await change(cookie);
+
+    expect(res.status).toBe(500);
+    const user = await storedUser();
+    expect(await verifyPassword(user!.passwordHash!, NEW_PASSWORD)).toBe(true);
+    expect(user!.sessionVersion).toBe(1);
+    await vi.waitFor(() => {
+      expect(mailer.sent).toHaveLength(1);
+    });
+    await waitForAuditCount({ action: 'account.password_change', outcome: 'success' }, 1);
+    // The sweep failed, but the version moved: the old session is dead all the same.
+    expect((await me(cookie)).status).toBe(401);
+  });
+
   it('refuses a missing current password', async () => {
     await makeUser();
     const res = await changePassword(await signIn(), { newPassword: NEW_PASSWORD });
@@ -478,6 +524,11 @@ describe('POST /api/account/password', () => {
     expect(res.body.error.details).toEqual([
       { path: 'newPassword', message: 'must not contain your email address' },
     ]);
+    await waitForAuditEntry({
+      action: 'account.password_change',
+      outcome: 'failure',
+      'metadata.reason': 'contains_email',
+    });
     const user = await storedUser();
     expect(await verifyPassword(user!.passwordHash!, PASSWORD)).toBe(true);
     expect(user!.sessionVersion).toBe(0);
@@ -524,9 +575,9 @@ describe('POST /api/account/password', () => {
   });
 });
 
-describe('POST /api/account/sign-out-others', () => {
+describe('POST /api/auth/sign-out-others', () => {
   it('needs a session', async () => {
-    const res = await request(app).post('/api/account/sign-out-others').send({});
+    const res = await request(app).post('/api/auth/sign-out-others').send({});
     expect(res.status).toBe(401);
   });
 
@@ -553,6 +604,87 @@ describe('POST /api/account/sign-out-others', () => {
     expect((await me(await signIn())).status).toBe(200);
     expect(mailer.sent).toHaveLength(0);
     await waitForAuditCount({ action: 'account.sign_out_others', outcome: 'success' }, 1);
+  });
+
+  it('refuses a caller who holds only the access cookie, and gives it nothing', async () => {
+    await makeUser();
+    const phone = await signIn();
+    const laptop = await signIn();
+
+    const res = await signOutOthers(cookieOf(laptop, 'at'));
+
+    expect(res.status).toBe(401);
+    // No new refresh token: a 15-minute pass must not become a 30-day session.
+    expect(res.headers['set-cookie']).toBeUndefined();
+    expect((await storedUser())!.sessionVersion).toBe(0);
+    expect((await me(phone)).status).toBe(200);
+    expect((await me(laptop)).status).toBe(200);
+    await waitForAuditEntry({
+      action: 'account.sign_out_others',
+      outcome: 'failure',
+      'metadata.reason': 'no_refresh_token',
+    });
+  });
+
+  it('refuses a refresh token that belongs to another account', async () => {
+    await makeUser();
+    const bystander = await makeBystander();
+    const mine = await signIn();
+    const theirs = await signInAs('bystander@example.com');
+
+    const res = await signOutOthers(`${cookieOf(mine, 'at')}; ${cookieOf(theirs, 'rt')}`);
+
+    expect(res.status).toBe(401);
+    expect(res.headers['set-cookie']).toBeUndefined();
+    expect((await storedUser())!.sessionVersion).toBe(0);
+    expect((await UserModel.findById(bystander._id))!.sessionVersion).toBe(0);
+    expect((await me(mine)).status).toBe(200);
+    expect((await me(theirs)).status).toBe(200);
+  });
+
+  it.each([
+    ['revoked', { revokedAt: new Date() }],
+    ['expired', { expiresAt: new Date(Date.now() - 1000) }],
+    ['already used and replaced', { replacedByHash: 'f'.repeat(64) }],
+  ])('refuses a refresh token that is %s', async (_label, patch) => {
+    const user = await makeUser();
+    const cookie = await signIn();
+    await RefreshSessionModel.updateMany({ userId: user._id }, { $set: patch });
+
+    const res = await signOutOthers(cookie);
+
+    expect(res.status).toBe(401);
+    expect(res.headers['set-cookie']).toBeUndefined();
+    expect((await storedUser())!.sessionVersion).toBe(0);
+    await waitForAuditEntry({
+      action: 'account.sign_out_others',
+      outcome: 'failure',
+      'metadata.reason': 'refresh_token_not_live',
+    });
+  });
+
+  it('gives way to a change that lands in between, and does not end anything', async () => {
+    await makeUser();
+    const cookie = await signIn();
+    const original = UserModel.findOneAndUpdate.bind(UserModel) as unknown as (
+      ...args: unknown[]
+    ) => unknown;
+    // The version moves just before this action's own write: the filter must notice.
+    vi.spyOn(UserModel, 'findOneAndUpdate').mockImplementationOnce(((...args: unknown[]) =>
+      UserModel.updateOne({ email: EMAIL }, { $inc: { sessionVersion: 1 } }).then(() =>
+        original(...args),
+      )) as never);
+
+    const res = await signOutOthers(cookie);
+
+    expect(res.status).toBe(401);
+    expect(res.headers['set-cookie']).toBeUndefined();
+    expect((await storedUser())!.sessionVersion).toBe(1);
+    await waitForAuditEntry({
+      action: 'account.sign_out_others',
+      outcome: 'failure',
+      'metadata.reason': 'changed_meanwhile',
+    });
   });
 
   it('works for an account that signs in with Google only', async () => {
@@ -582,10 +714,39 @@ describe('POST /api/account/sign-out-others', () => {
   it('refuses a body that is not JSON', async () => {
     await makeUser();
     const res = await request(app)
-      .post('/api/account/sign-out-others')
+      .post('/api/auth/sign-out-others')
       .set('Cookie', await signIn())
       .type('form')
       .send('x=1');
     expect(res.status).toBe(415);
+  });
+});
+
+describe('other accounts', () => {
+  it.each([
+    [
+      'changing a password',
+      (cookie: string) =>
+        changePassword(cookie, { currentPassword: PASSWORD, newPassword: NEW_PASSWORD }),
+    ],
+    ['signing out the other devices', (cookie: string) => signOutOthers(cookie)],
+  ])('are left alone by %s', async (_label, act) => {
+    await makeUser();
+    const bystander = await makeBystander();
+    const theirs = await signInAs('bystander@example.com');
+    await PasswordResetTokenModel.create({
+      userId: bystander._id,
+      tokenHash: 'b'.repeat(64),
+      email: 'bystander@example.com',
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+
+    const res = await act(await signIn());
+
+    expect(res.status).toBe(200);
+    expect((await me(theirs)).status).toBe(200);
+    expect((await refresh(theirs)).status).toBe(200);
+    expect((await UserModel.findById(bystander._id))!.sessionVersion).toBe(0);
+    expect(await PasswordResetTokenModel.countDocuments({ userId: bystander._id })).toBe(1);
   });
 });

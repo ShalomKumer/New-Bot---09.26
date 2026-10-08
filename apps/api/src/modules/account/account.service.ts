@@ -21,6 +21,7 @@ import { passwordChangedEmail } from '../auth/password-changed-email.js';
 import { PasswordResetTokenModel } from '../auth/password-reset/password-reset-token.model.js';
 import { hashPassword, passwordContainsEmail, verifyPassword } from '../auth/password.js';
 import { RefreshSessionModel } from '../auth/refresh-session.model.js';
+import { hashRefreshToken } from '../auth/tokens.js';
 import type { ChangePasswordInput } from './account.schemas.js';
 
 /** A wrong current password. Not a 401: the caller IS signed in, and a 401 means "sign in again". */
@@ -63,8 +64,16 @@ export interface AccountService {
     input: ChangePasswordInput,
     meta: RequestMeta,
   ): Promise<IssuedTokens>;
-  /** Ends every session of the account and returns a fresh one for this browser. */
-  endOtherSessions(userId: string, meta: RequestMeta): Promise<IssuedTokens>;
+  /**
+   * Ends every session of the account and returns a fresh one for this browser. The caller must
+   * also present a live refresh token of THIS account: an access cookie on its own is only worth
+   * 15 minutes, and this would turn it into a 30-day session.
+   */
+  endOtherSessions(
+    userId: string,
+    refreshToken: string | undefined,
+    meta: RequestMeta,
+  ): Promise<IssuedTokens>;
 }
 
 export interface AccountDependencies {
@@ -154,6 +163,7 @@ export const createAccountService = ({
 
       // The one rule the request schema cannot check by itself: it does not know the address.
       if (passwordContainsEmail(input.newPassword, user.email)) {
+        fail('contains_email');
         throw new ValidationError([
           { path: 'newPassword', message: 'must not contain your email address' },
         ]);
@@ -177,20 +187,16 @@ export const createAccountService = ({
         throw new AccountChangedError();
       }
 
-      await revokeAllSessions(userId);
-      // A reset link asked for earlier must not outlive the password it was meant to replace.
-      await PasswordResetTokenModel.deleteMany({ userId: user._id });
-      const tokens = await sessions.issueSession(updated, meta);
-
+      // The password has changed, so the record and the owner's email come first: if one of the
+      // steps below fails, the change is still on the record and the owner still hears of it. A mail
+      // outage - or a mailer that hangs, or one that throws before it even returns a promise - must
+      // neither hold the answer nor turn it into a failure.
       audit.record({
         action: 'account.password_change',
         actorUserId: userId,
         ip: meta.ip,
         userAgent: meta.userAgent,
       });
-
-      // The password is already changed: a mail outage - or a mailer that hangs, or one that throws
-      // before it even returns a promise - must neither hold the answer nor turn it into a failure.
       void Promise.resolve()
         .then(() =>
           mailer.send(passwordChangedEmail({ email: user.email, displayName: user.displayName })),
@@ -199,19 +205,51 @@ export const createAccountService = ({
           logger.error({ err: error, userId }, 'Failed to send the password-changed email');
         });
 
-      return tokens;
+      await revokeAllSessions(userId);
+      // A reset link asked for earlier must not outlive the password it was meant to replace.
+      await PasswordResetTokenModel.deleteMany({ userId: user._id });
+      return sessions.issueSession(updated, meta);
     },
 
-    async endOtherSessions(userId, meta) {
+    async endOtherSessions(userId, refreshToken, meta) {
+      const refuse = (reason: string): never => {
+        audit.record({
+          action: 'account.sign_out_others',
+          outcome: 'failure',
+          actorUserId: userId,
+          ip: meta.ip,
+          userAgent: meta.userAgent,
+          metadata: { reason },
+        });
+        throw new UnauthorizedError();
+      };
+
+      // The access cookie got the caller this far, but on its own it is a 15-minute pass. This
+      // action mints a 30-day session, so it needs proof of a whole sign-in: a live refresh token
+      // that belongs to this very account (the cookie is only sent to `/api/auth`, which is where
+      // the route lives).
+      if (refreshToken === undefined || refreshToken.length === 0)
+        return refuse('no_refresh_token');
+      const session = await RefreshSessionModel.findOne({
+        tokenHash: hashRefreshToken(refreshToken),
+        userId,
+      });
+      if (
+        session === null ||
+        session.revokedAt ||
+        session.replacedByHash ||
+        session.expiresAt <= new Date()
+      ) {
+        return refuse('refresh_token_not_live');
+      }
+
+      // The version is compared too: a change or another sign-out that landed meanwhile wins.
       const updated = await UserModel.findOneAndUpdate(
-        { _id: userId, status: 'active' },
+        { _id: userId, status: 'active', sessionVersion: session.sessionVersion },
         { $inc: { sessionVersion: 1 } },
         { returnDocument: 'after' },
       );
-      if (updated === null) throw new UnauthorizedError();
-
-      await revokeAllSessions(userId);
-      const tokens = await sessions.issueSession(updated, meta);
+      if (updated === null) return refuse('changed_meanwhile');
 
       audit.record({
         action: 'account.sign_out_others',
@@ -219,7 +257,8 @@ export const createAccountService = ({
         ip: meta.ip,
         userAgent: meta.userAgent,
       });
-      return tokens;
+      await revokeAllSessions(userId);
+      return sessions.issueSession(updated, meta);
     },
   };
 };
