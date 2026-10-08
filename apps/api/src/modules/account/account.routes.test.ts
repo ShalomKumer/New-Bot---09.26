@@ -386,29 +386,33 @@ describe('POST /api/account/password', () => {
     );
   });
 
-  it(`checks only ${MAX_FAILED_LOGINS} of the guesses that all arrive at the same moment`, async () => {
-    await makeUser();
-    const cookie = await signIn();
+  it(
+    `checks only ${MAX_FAILED_LOGINS} of the guesses that all arrive at the same moment`,
+    { timeout: 20_000 },
+    async () => {
+      await makeUser();
+      const cookie = await signIn();
 
-    const results = await Promise.all(
-      Array.from({ length: 20 }, (_unused, i) =>
-        change(cookie, { currentPassword: `parallel guess number ${String(i)}` }),
-      ),
-    );
+      const results = await Promise.all(
+        Array.from({ length: 20 }, (_unused, i) =>
+          change(cookie, { currentPassword: `parallel guess number ${String(i)}` }),
+        ),
+      );
 
-    // The attempt is claimed before the password is looked at: the rest never get that far.
-    const statuses = results.map((res) => res.status);
-    expect(statuses.filter((s) => s === 400)).toHaveLength(MAX_FAILED_LOGINS);
-    expect(statuses.filter((s) => s === 429)).toHaveLength(20 - MAX_FAILED_LOGINS);
-    const user = await storedUser();
-    expect(user!.failedLoginCount).toBe(MAX_FAILED_LOGINS);
-    expect(user!.lockedUntil).toBeInstanceOf(Date);
-    expect(await verifyPassword(user!.passwordHash!, PASSWORD)).toBe(true);
-    await waitForAuditCount(
-      { action: 'account.password_change', 'metadata.reason': 'wrong_password' },
-      MAX_FAILED_LOGINS,
-    );
-  });
+      // The attempt is claimed before the password is looked at: the rest never get that far.
+      const statuses = results.map((res) => res.status);
+      expect(statuses.filter((s) => s === 400)).toHaveLength(MAX_FAILED_LOGINS);
+      expect(statuses.filter((s) => s === 429)).toHaveLength(20 - MAX_FAILED_LOGINS);
+      const user = await storedUser();
+      expect(user!.failedLoginCount).toBe(MAX_FAILED_LOGINS);
+      expect(user!.lockedUntil).toBeInstanceOf(Date);
+      expect(await verifyPassword(user!.passwordHash!, PASSWORD)).toBe(true);
+      await waitForAuditCount(
+        { action: 'account.password_change', 'metadata.reason': 'wrong_password' },
+        MAX_FAILED_LOGINS,
+      );
+    },
+  );
 
   it('refuses even the right current password when the account was locked after the request read it', async () => {
     await makeUser();

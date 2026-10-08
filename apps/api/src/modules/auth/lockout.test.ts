@@ -5,7 +5,6 @@ import { UserModel } from '../users/user.model.js';
 import {
   claimPasswordAttempt,
   clearFailedPasswords,
-  isLockedOut,
   LOCKOUT_MINUTES,
   MAX_FAILED_LOGINS,
 } from './lockout.js';
@@ -24,20 +23,6 @@ const claimUpToTheLimit = async (id: Types.ObjectId): Promise<void> => {
     expect(await claimPasswordAttempt(id)).not.toBeNull();
   }
 };
-
-describe('isLockedOut', () => {
-  const now = new Date('2026-10-08T12:00:00Z');
-
-  it.each([
-    ['no lock', {}, false],
-    ['a null lock', { lockedUntil: null }, false],
-    ['a lock in the future', { lockedUntil: new Date(now.getTime() + 1) }, true],
-    ['a lock that ends this very moment', { lockedUntil: now }, false],
-    ['a lock in the past', { lockedUntil: new Date(now.getTime() - 1) }, false],
-  ])('says so for %s', (_label, user, expected) => {
-    expect(isLockedOut(user, now)).toBe(expected);
-  });
-});
 
 describe('claimPasswordAttempt', () => {
   it('counts the attempt and locks nothing before the limit', async () => {
@@ -159,7 +144,8 @@ describe('claimPasswordAttempt', () => {
 
     const claimed = results.filter((r) => r !== null);
     // Exactly the allowance gets through, each with a different count; the rest are refused.
-    expect(claimed.map((r) => r.failedLoginCount).sort()).toEqual([1, 2, 3, 4, 5]);
+    const counts = claimed.map((r) => r.failedLoginCount).sort((a, b) => a - b);
+    expect(counts).toEqual(Array.from({ length: MAX_FAILED_LOGINS }, (_unused, i) => i + 1));
     expect(claimed.filter((r) => r.locked)).toHaveLength(1);
     expect(results.filter((r) => r === null)).toHaveLength(20 - MAX_FAILED_LOGINS);
     expect((await stored(user._id))!.failedLoginCount).toBe(MAX_FAILED_LOGINS);
@@ -170,7 +156,7 @@ describe('clearFailedPasswords', () => {
   it('forgives the count and lifts the lock', async () => {
     const user = await makeUser();
     for (let i = 0; i < MAX_FAILED_LOGINS; i += 1) await claimPasswordAttempt(user._id);
-    expect(isLockedOut((await stored(user._id))!)).toBe(true);
+    expect(await claimPasswordAttempt(user._id)).toBeNull();
 
     await clearFailedPasswords(user._id);
 

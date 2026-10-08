@@ -7,7 +7,7 @@ import { AppError, ConflictError, UnauthorizedError } from '../../platform/http/
 import { createAuditService } from '../audit/audit.service.js';
 import { UserModel } from '../users/user.model.js';
 import type { IssuedTokens } from './cookies.js';
-import { claimPasswordAttempt, clearFailedPasswords, isLockedOut } from './lockout.js';
+import { claimPasswordAttempt, clearFailedPasswords } from './lockout.js';
 import { getDummyHash, hashPassword, verifyPassword } from './password.js';
 import { RefreshSessionModel } from './refresh-session.model.js';
 import type { LoginInput, RegisterInput } from './auth.schemas.js';
@@ -168,9 +168,7 @@ export const createAuthService = ({ env, logger }: { env: Env; logger: Logger })
     },
 
     async login(input, meta) {
-      const user = await UserModel.findOne({ email: input.email }).select(
-        '+passwordHash +lockedUntil',
-      );
+      const user = await UserModel.findOne({ email: input.email }).select('+passwordHash');
 
       if (user === null || typeof user.passwordHash !== 'string') {
         // Burn the same time a real password check would, then fail identically.
@@ -186,8 +184,9 @@ export const createAuthService = ({ env, logger }: { env: Env; logger: Logger })
       }
 
       // The attempt is claimed BEFORE the password is looked at (see `claimPasswordAttempt`): a
-      // lock set by the guesses in flight stops the rest of them. The first test only saves the write.
-      const attempt = isLockedOut(user) ? null : await claimPasswordAttempt(user._id);
+      // lock set by the guesses in flight stops the rest of them, and a locked account is refused
+      // by the claim itself.
+      const attempt = await claimPasswordAttempt(user._id);
       if (attempt === null) {
         audit.record({
           action: 'auth.login',

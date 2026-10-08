@@ -16,7 +16,7 @@ import {
   type SessionIssuer,
 } from '../auth/auth.service.js';
 import type { IssuedTokens } from '../auth/cookies.js';
-import { claimPasswordAttempt, clearFailedPasswords, isLockedOut } from '../auth/lockout.js';
+import { claimPasswordAttempt, clearFailedPasswords } from '../auth/lockout.js';
 import { passwordChangedEmail } from '../auth/password-changed-email.js';
 import { PasswordResetTokenModel } from '../auth/password-reset/password-reset-token.model.js';
 import { hashPassword, passwordContainsEmail, verifyPassword } from '../auth/password.js';
@@ -132,7 +132,7 @@ export const createAccountService = ({
         });
       };
 
-      const user = await UserModel.findById(userId).select('+passwordHash +lockedUntil');
+      const user = await UserModel.findById(userId).select('+passwordHash');
       if (user === null || user.status !== 'active') throw new UnauthorizedError();
       const oldHash = user.passwordHash;
       if (typeof oldHash !== 'string') {
@@ -142,8 +142,9 @@ export const createAccountService = ({
 
       // The same lock as the login page: a stolen session is no faster at guessing than a stranger.
       // The attempt is claimed BEFORE the password is looked at (see `claimPasswordAttempt`), so
-      // guesses sent at the same moment cannot all be checked.
-      const attempt = isLockedOut(user) ? null : await claimPasswordAttempt(user._id);
+      // guesses sent at the same moment cannot all be checked; a locked account is refused by the
+      // claim itself.
+      const attempt = await claimPasswordAttempt(user._id);
       if (attempt === null) {
         fail('locked');
         throw new AccountLockedError();

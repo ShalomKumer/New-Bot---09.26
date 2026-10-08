@@ -6,11 +6,6 @@ export const MAX_FAILED_LOGINS = 5;
 /** ...for this long. Long enough to kill online guessing, short enough not to punish a typo. */
 export const LOCKOUT_MINUTES = 15;
 
-export const isLockedOut = (
-  user: { readonly lockedUntil?: Date | null | undefined },
-  now: Date = new Date(),
-): boolean => user.lockedUntil instanceof Date && user.lockedUntil > now;
-
 export interface PasswordAttempt {
   /** The count including this attempt. */
   readonly failedLoginCount: number;
@@ -33,6 +28,8 @@ export interface PasswordAttempt {
  * the attempt counted, which is the safe way round.
  *
  * Returns `null` when the account is locked (or gone) - nothing was counted, nothing may be checked.
+ * The filter of this update is the ONLY place that decides whether an account is locked: callers do
+ * not read `lockedUntil` themselves, so there is no second rule to drift.
  * The count is not reset when a lock runs out: the first wrong guess after it locks again.
  */
 export const claimPasswordAttempt = async (
