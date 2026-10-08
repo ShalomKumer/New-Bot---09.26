@@ -1,10 +1,10 @@
 import { screen, waitFor, waitForElementToBeRemoved } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expectAvailable, expectUnavailable } from '../../test/availability.js';
 import { Route, Routes, useNavigate } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import type { AdminBot } from '../../api/botsClient.js';
 import { ApiError } from '../../api/http.js';
+import { expectAvailable, expectUnavailable } from '../../test/availability.js';
 import { createFakeAuthClient, sampleUser } from '../../test/fakeAuthClient.js';
 import { createFakeBotsClient, sampleAdminBot } from '../../test/fakeBotsClient.js';
 import { renderApp } from '../../test/render.js';

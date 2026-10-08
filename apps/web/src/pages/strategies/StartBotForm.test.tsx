@@ -30,6 +30,29 @@ const fill = async () => {
 const submit = () => userEvent.click(screen.getByRole('button', { name: 'חיבור והתחלת מסחר' }));
 
 describe('StartBotForm', () => {
+  it('moves focus to the first field that needs fixing', async () => {
+    const client = renderForm();
+
+    await submit();
+    expect(screen.getByLabelText('שם התת-חשבון')).toHaveFocus();
+
+    await userEvent.type(screen.getByLabelText('שם התת-חשבון'), 'חשבון בוט BTC');
+    await submit();
+    expect(screen.getByLabelText('מזהה חשבון המשנה')).toHaveFocus();
+    expect(client.createConnection).not.toHaveBeenCalled();
+  });
+
+  it('does not start the bot twice when Enter is pressed in a field while the first is in flight', async () => {
+    const client = renderForm();
+    client.createConnection.mockReturnValue(new Promise(() => undefined));
+
+    await fill();
+    await submit();
+    await userEvent.type(screen.getByLabelText('סוד API'), '{Enter}{Enter}');
+
+    expect(client.createConnection).toHaveBeenCalledTimes(1);
+  });
+
   it('starts the bot on the exchange it was given, in one request, with no picker to change it', async () => {
     const client = renderForm();
     client.createConnection.mockResolvedValue(sampleConnection());

@@ -1,11 +1,11 @@
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expectAvailable, expectUnavailable } from '../../test/availability.js';
 import { StrictMode } from 'react';
 import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, NetworkError } from '../../api/authClient.js';
 import type { User } from '../../api/authClient.js';
+import { expectAvailable, expectUnavailable } from '../../test/availability.js';
 import { createFakeAuthClient, sampleUser, unauthorized } from '../../test/fakeAuthClient.js';
 import { renderApp } from '../../test/render.js';
 import { RESEND_COOLDOWN_SECONDS, VerifyEmailPage } from './VerifyEmailPage.js';

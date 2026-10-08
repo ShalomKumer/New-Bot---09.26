@@ -5,6 +5,7 @@ import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/Alert.js';
 import { Button } from '../../components/Button.js';
 import { Input } from '../../components/Input.js';
+import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
 import {
   validateApiKey,
@@ -59,6 +60,7 @@ export interface AccountFormProps {
  */
 export const AccountForm = ({ submitLabel, initial = EMPTY, onSubmit }: AccountFormProps) => {
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
+  const { formRef, focusFirstInvalid } = useFocusFirstInvalid();
 
   const [values, setValues] = useState<AccountFormValues>(initial);
   const [errors, setErrors] = useState<Errors>({});
@@ -86,15 +88,17 @@ export const AccountForm = ({ submitLabel, initial = EMPTY, onSubmit }: AccountF
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submitting) return;
+    setFormError(null);
 
     const nextErrors = validate(values);
     if (hasErrors(nextErrors)) {
       setErrors(nextErrors);
+      focusFirstInvalid();
       return;
     }
 
     setSubmitting(true);
-    setFormError(null);
     try {
       await onSubmit({
         label: values.label.trim(),
@@ -103,7 +107,10 @@ export const AccountForm = ({ submitLabel, initial = EMPTY, onSubmit }: AccountF
         apiSecret: values.apiSecret,
       });
     } catch (error) {
-      if (!redirectOnUnverified(error)) showFailure(error);
+      if (!redirectOnUnverified(error)) {
+        showFailure(error);
+        focusFirstInvalid();
+      }
       setSubmitting(false);
       return;
     }
@@ -114,7 +121,7 @@ export const AccountForm = ({ submitLabel, initial = EMPTY, onSubmit }: AccountF
   };
 
   return (
-    <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
+    <form ref={formRef} noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
       {formError !== null && <Alert tone="error">{formError}</Alert>}
 
       <Input
@@ -124,7 +131,7 @@ export const AccountForm = ({ submitLabel, initial = EMPTY, onSubmit }: AccountF
         value={values.label}
         onChange={update('label')}
         error={errors.label}
-        disabled={submitting}
+        readOnly={submitting}
       />
       <Input
         label="מזהה חשבון המשנה"
@@ -134,7 +141,7 @@ export const AccountForm = ({ submitLabel, initial = EMPTY, onSubmit }: AccountF
         value={values.subAccountRef}
         onChange={update('subAccountRef')}
         error={errors.subAccountRef}
-        disabled={submitting}
+        readOnly={submitting}
       />
       <Input
         label="מפתח API"
@@ -144,7 +151,7 @@ export const AccountForm = ({ submitLabel, initial = EMPTY, onSubmit }: AccountF
         value={values.apiKey}
         onChange={update('apiKey')}
         error={errors.apiKey}
-        disabled={submitting}
+        readOnly={submitting}
       />
       <Input
         label="סוד API"
@@ -154,7 +161,7 @@ export const AccountForm = ({ submitLabel, initial = EMPTY, onSubmit }: AccountF
         value={values.apiSecret}
         onChange={update('apiSecret')}
         error={errors.apiSecret}
-        disabled={submitting}
+        readOnly={submitting}
       />
 
       <Button type="submit" loading={submitting} className="mt-1 w-full">

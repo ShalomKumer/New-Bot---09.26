@@ -1,10 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expectUnavailable } from '../../test/availability.js';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { GUIDE_IMAGE_MAX_BYTES, GUIDE_LIMITS, type GuideStep } from '@app/shared';
 import { ApiError } from '../../api/http.js';
+import { expectUnavailable } from '../../test/availability.js';
 import { sampleUser, createFakeAuthClient } from '../../test/fakeAuthClient.js';
 import { createFakeBotsClient, sampleCatalogBot, sampleGuide } from '../../test/fakeBotsClient.js';
 import { renderApp } from '../../test/render.js';

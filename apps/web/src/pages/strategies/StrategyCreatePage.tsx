@@ -8,7 +8,9 @@ import { Button, buttonClassName } from '../../components/Button.js';
 import { CopyButton } from '../../components/CopyButton.js';
 import { Input } from '../../components/Input.js';
 import { Layout } from '../../components/Layout.js';
+import { Textarea } from '../../components/Textarea.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
+import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
 import {
   validateBotKey,
@@ -61,6 +63,7 @@ const hasErrors = (errors: Errors): boolean =>
 export const StrategyCreatePage = () => {
   const client = useBotsClient();
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
+  const { formRef, focusFirstInvalid } = useFocusFirstInvalid();
 
   const [values, setValues] = useState<Values>(EMPTY);
   const [errors, setErrors] = useState<Errors>({});
@@ -68,7 +71,7 @@ export const StrategyCreatePage = () => {
   const [submitting, setSubmitting] = useState(false);
   const [created, setCreated] = useState<{ id: string; webhookSecret: string } | null>(null);
 
-  const update = (field: Field) => (event: ChangeEvent<HTMLInputElement>) => {
+  const update = (field: Field) => (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { value } = event.target;
     setValues((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: undefined }));
@@ -89,15 +92,17 @@ export const StrategyCreatePage = () => {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submitting) return;
+    setFormError(null);
 
     const nextErrors = validate(values);
     if (hasErrors(nextErrors)) {
       setErrors(nextErrors);
+      focusFirstInvalid();
       return;
     }
 
     setSubmitting(true);
-    setFormError(null);
     try {
       const { bot, webhookSecret } = await client.admin.createBot({
         key: values.key.trim(),
@@ -114,6 +119,7 @@ export const StrategyCreatePage = () => {
     } catch (error) {
       if (redirectOnUnverified(error)) return;
       showFailure(error);
+      focusFirstInvalid();
     } finally {
       setSubmitting(false);
     }
@@ -151,7 +157,7 @@ export const StrategyCreatePage = () => {
 
   return (
     <Layout title="אסטרטגיה חדשה">
-      <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
+      <form ref={formRef} noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
         {formError !== null && <Alert tone="error">{formError}</Alert>}
 
         <Input
@@ -162,7 +168,7 @@ export const StrategyCreatePage = () => {
           value={values.key}
           onChange={update('key')}
           error={errors.key}
-          disabled={submitting}
+          readOnly={submitting}
         />
         <Input
           label="שם"
@@ -170,7 +176,7 @@ export const StrategyCreatePage = () => {
           value={values.name}
           onChange={update('name')}
           error={errors.name}
-          disabled={submitting}
+          readOnly={submitting}
         />
         <Input
           label="סימבול"
@@ -180,7 +186,7 @@ export const StrategyCreatePage = () => {
           value={values.symbol}
           onChange={update('symbol')}
           error={errors.symbol}
-          disabled={submitting}
+          readOnly={submitting}
         />
         <Input
           label="טווח זמן"
@@ -190,7 +196,7 @@ export const StrategyCreatePage = () => {
           value={values.timeframe}
           onChange={update('timeframe')}
           error={errors.timeframe}
-          disabled={submitting}
+          readOnly={submitting}
         />
         <Input
           label="תיאור קצר"
@@ -198,15 +204,15 @@ export const StrategyCreatePage = () => {
           value={values.shortDescription}
           onChange={update('shortDescription')}
           error={errors.shortDescription}
-          disabled={submitting}
+          readOnly={submitting}
         />
-        <Input
+        <Textarea
           label="תיאור מלא"
           name="description"
           value={values.description}
           onChange={update('description')}
           error={errors.description}
-          disabled={submitting}
+          readOnly={submitting}
         />
         <Input
           label="קישור לתמונה"
@@ -215,7 +221,7 @@ export const StrategyCreatePage = () => {
           value={values.imageUrl}
           onChange={update('imageUrl')}
           error={errors.imageUrl}
-          disabled={submitting}
+          readOnly={submitting}
         />
 
         <Button type="submit" loading={submitting} className="mt-1 w-full">

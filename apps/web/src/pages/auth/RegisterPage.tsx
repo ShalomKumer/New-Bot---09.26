@@ -10,6 +10,7 @@ import { GoogleSignInButton, OrDivider } from '../../components/GoogleSignInButt
 import { Input } from '../../components/Input.js';
 import { Layout } from '../../components/Layout.js';
 import { useAuth } from '../../contexts/AuthContext.js';
+import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import {
   PASSWORD_MIN_LENGTH,
   validateDisplayName,
@@ -48,6 +49,7 @@ export const RegisterPage = () => {
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<ReactNode>(null);
   const [submitting, setSubmitting] = useState(false);
+  const { formRef, focusFirstInvalid } = useFocusFirstInvalid();
 
   const update = (field: Field) => (event: ChangeEvent<HTMLInputElement>) => {
     const { value } = event.target;
@@ -83,15 +85,17 @@ export const RegisterPage = () => {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submitting) return;
+    setFormError(null);
 
     const nextErrors = validate(values);
     if (hasErrors(nextErrors)) {
       setErrors(nextErrors);
+      focusFirstInvalid();
       return;
     }
 
     setSubmitting(true);
-    setFormError(null);
     try {
       await register({
         displayName: values.displayName.trim(),
@@ -102,12 +106,13 @@ export const RegisterPage = () => {
     } catch (error) {
       setSubmitting(false);
       showFailure(error);
+      focusFirstInvalid();
     }
   };
 
   return (
     <Layout title="הרשמה">
-      <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
+      <form ref={formRef} noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
         {formError !== null && <Alert tone="error">{formError}</Alert>}
 
         <Input
@@ -117,7 +122,7 @@ export const RegisterPage = () => {
           value={values.displayName}
           onChange={update('displayName')}
           error={errors.displayName}
-          disabled={submitting}
+          readOnly={submitting}
         />
         <Input
           label="אימייל"
@@ -130,7 +135,7 @@ export const RegisterPage = () => {
           value={values.email}
           onChange={update('email')}
           error={errors.email}
-          disabled={submitting}
+          readOnly={submitting}
         />
         <Input
           label="סיסמה"
@@ -141,7 +146,7 @@ export const RegisterPage = () => {
           value={values.password}
           onChange={update('password')}
           error={errors.password}
-          disabled={submitting}
+          readOnly={submitting}
         />
         <Input
           label="אימות סיסמה"
@@ -151,7 +156,7 @@ export const RegisterPage = () => {
           value={values.confirmation}
           onChange={update('confirmation')}
           error={errors.confirmation}
-          disabled={submitting}
+          readOnly={submitting}
         />
 
         <Button type="submit" loading={submitting} className="mt-1 w-full">

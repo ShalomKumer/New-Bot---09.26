@@ -1,11 +1,11 @@
 import { screen, waitFor, waitForElementToBeRemoved, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expectAvailable, expectUnavailable } from '../../test/availability.js';
 import { Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import type { GuideStep } from '@app/shared';
 import type { ConnectionBot } from '../../api/botsClient.js';
 import { ApiError } from '../../api/http.js';
+import { expectAvailable, expectUnavailable } from '../../test/availability.js';
 import {
   createFakeBotsClient,
   sampleConnection,

@@ -5,6 +5,7 @@ import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/Alert.js';
 import { Button } from '../../components/Button.js';
 import { Input } from '../../components/Input.js';
+import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
 import { validateApiKey, validateApiSecret } from '../strategies/accountValidation.js';
 
@@ -33,6 +34,7 @@ export interface ReplaceKeyFormProps {
  */
 export const ReplaceKeyForm = ({ accountLabel, onReplace, onCancel }: ReplaceKeyFormProps) => {
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
+  const { formRef, focusFirstInvalid } = useFocusFirstInvalid();
   const titleId = useId();
   const hintId = useId();
   const [values, setValues] = useState<Values>({ apiKey: '', apiSecret: '' });
@@ -60,6 +62,8 @@ export const ReplaceKeyForm = ({ accountLabel, onReplace, onCancel }: ReplaceKey
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submitting) return;
+    setFormError(null);
 
     const nextErrors: Errors = {
       apiKey: validateApiKey(values.apiKey),
@@ -67,15 +71,18 @@ export const ReplaceKeyForm = ({ accountLabel, onReplace, onCancel }: ReplaceKey
     };
     if (nextErrors.apiKey !== undefined || nextErrors.apiSecret !== undefined) {
       setErrors(nextErrors);
+      focusFirstInvalid();
       return;
     }
 
     setSubmitting(true);
-    setFormError(null);
     try {
       await onReplace({ apiKey: values.apiKey, apiSecret: values.apiSecret });
     } catch (error) {
-      if (!redirectOnUnverified(error)) showFailure(error);
+      if (!redirectOnUnverified(error)) {
+        showFailure(error);
+        focusFirstInvalid();
+      }
       setSubmitting(false);
     }
     // On success the caller unmounts this form: nothing to reset here, and no state to set on a
@@ -90,6 +97,7 @@ export const ReplaceKeyForm = ({ accountLabel, onReplace, onCancel }: ReplaceKey
 
   return (
     <form
+      ref={formRef}
       noValidate
       aria-labelledby={titleId}
       onSubmit={handleSubmit}
@@ -118,7 +126,7 @@ export const ReplaceKeyForm = ({ accountLabel, onReplace, onCancel }: ReplaceKey
         value={values.apiKey}
         onChange={update('apiKey')}
         error={errors.apiKey}
-        disabled={submitting}
+        readOnly={submitting}
         autoFocus
       />
       <Input
@@ -129,7 +137,7 @@ export const ReplaceKeyForm = ({ accountLabel, onReplace, onCancel }: ReplaceKey
         value={values.apiSecret}
         onChange={update('apiSecret')}
         error={errors.apiSecret}
-        disabled={submitting}
+        readOnly={submitting}
       />
 
       <div className="flex flex-wrap items-center gap-2">

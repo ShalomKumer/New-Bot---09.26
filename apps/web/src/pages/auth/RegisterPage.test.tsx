@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { ApiError, NetworkError } from '../../api/authClient.js';
+import { expectFieldLocked, expectFieldOpen } from '../../test/availability.js';
 import { createFakeAuthClient, sampleUser } from '../../test/fakeAuthClient.js';
 import { renderApp } from '../../test/render.js';
 import { RegisterPage } from './RegisterPage.js';
@@ -111,8 +112,30 @@ describe('RegisterPage', () => {
     await userEvent.click(f.submit);
 
     expect(f.submit).toHaveAttribute('aria-busy', 'true');
-    expect(f.email).toBeDisabled();
-    expect(f.password).toBeDisabled();
+    expectFieldLocked(f.email);
+    expectFieldLocked(f.password);
+  });
+
+  it('does not send the request again when Enter is pressed in a field while it is in flight', async () => {
+    const client = renderPage();
+    client.register.mockReturnValue(new Promise(() => undefined));
+    const f = await fillValidForm();
+
+    await userEvent.click(f.submit);
+    await userEvent.type(f.confirmation, '{Enter}{Enter}');
+
+    expect(client.register).toHaveBeenCalledTimes(1);
+  });
+
+  it('moves focus to the first field that needs fixing', async () => {
+    renderPage();
+
+    await userEvent.click(fields().submit);
+    expect(fields().name).toHaveFocus();
+
+    await userEvent.type(fields().name, 'דנה');
+    await userEvent.click(fields().submit);
+    expect(fields().email).toHaveFocus();
   });
 
   it('offers the login page when the email is taken', async () => {
@@ -126,7 +149,7 @@ describe('RegisterPage', () => {
     expect(alert).toHaveTextContent('כבר קיים חשבון עם האימייל הזה');
     expect(screen.getAllByRole('link', { name: 'להתחברות' })[0]).toHaveAttribute('href', '/login');
     expect(f.submit).not.toHaveAttribute('aria-busy');
-    expect(f.email).toBeEnabled();
+    expectFieldOpen(f.email);
   });
 
   it('puts a server-side validation failure on the field it names', async () => {

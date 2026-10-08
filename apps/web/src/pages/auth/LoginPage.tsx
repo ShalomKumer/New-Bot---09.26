@@ -10,6 +10,7 @@ import { returnPathOf } from '../../components/guards.js';
 import { Input } from '../../components/Input.js';
 import { Layout } from '../../components/Layout.js';
 import { useAuth } from '../../contexts/AuthContext.js';
+import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import { describeGoogleError } from './googleErrors.js';
 import { validateEmail, validateExistingPassword } from './validation.js';
 
@@ -41,6 +42,7 @@ export const LoginPage = () => {
     describeGoogleError(searchParams.get('error')),
   );
   const [submitting, setSubmitting] = useState(false);
+  const { formRef, focusFirstInvalid } = useFocusFirstInvalid();
 
   const update = (field: Field) => (event: ChangeEvent<HTMLInputElement>) => {
     const { value } = event.target;
@@ -63,15 +65,17 @@ export const LoginPage = () => {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submitting) return;
+    setFormError(undefined);
 
     const nextErrors = validate(values);
     if (hasErrors(nextErrors)) {
       setErrors(nextErrors);
+      focusFirstInvalid();
       return;
     }
 
     setSubmitting(true);
-    setFormError(undefined);
     try {
       const user = await login({ email: values.email.trim(), password: values.password });
       const fallback = user.emailVerified ? '/' : '/verify-email';
@@ -79,12 +83,13 @@ export const LoginPage = () => {
     } catch (error) {
       setSubmitting(false);
       showFailure(error);
+      focusFirstInvalid();
     }
   };
 
   return (
     <Layout title="התחברות">
-      <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
+      <form ref={formRef} noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
         {formError !== undefined && <Alert tone="error">{formError}</Alert>}
 
         <Input
@@ -98,7 +103,7 @@ export const LoginPage = () => {
           value={values.email}
           onChange={update('email')}
           error={errors.email}
-          disabled={submitting}
+          readOnly={submitting}
         />
         <Input
           label="סיסמה"
@@ -108,7 +113,7 @@ export const LoginPage = () => {
           value={values.password}
           onChange={update('password')}
           error={errors.password}
-          disabled={submitting}
+          readOnly={submitting}
         />
 
         <Button type="submit" loading={submitting} className="mt-1 w-full">

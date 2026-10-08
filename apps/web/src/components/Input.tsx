@@ -50,7 +50,9 @@ export const Input = ({
           className={
             'h-11 w-full rounded-xl border bg-surface px-4 text-base text-ink transition-colors ' +
             'placeholder:text-ink-muted focus:outline-2 focus:outline-offset-0 ' +
-            'disabled:cursor-not-allowed disabled:opacity-50 ' +
+            // `readOnly`, not `disabled`, is how a form holds its fields while it submits: a field
+            // that becomes disabled can lose the focus the user is typing in.
+            'disabled:cursor-not-allowed disabled:opacity-50 read-only:cursor-not-allowed read-only:opacity-50 ' +
             (hasError ? 'border-down focus:outline-down' : 'border-line focus:outline-accent') +
             (isPassword ? ' pe-12' : '')
           }

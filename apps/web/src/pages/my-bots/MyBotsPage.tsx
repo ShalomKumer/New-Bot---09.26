@@ -165,7 +165,7 @@ const BotRow = ({
                 setLabelError(undefined);
               }}
               error={labelError}
-              disabled={saving}
+              readOnly={saving}
               onKeyDown={(event) => {
                 if (event.key !== 'Escape' || saving) return;
                 event.preventDefault();
