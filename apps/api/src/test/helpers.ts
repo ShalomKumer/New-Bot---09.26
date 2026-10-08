@@ -1,5 +1,5 @@
 import { MongoMemoryServer } from 'mongodb-memory-server';
-import mongoose from 'mongoose';
+import mongoose, { type Types } from 'mongoose';
 import { afterAll, afterEach, beforeAll, expect, vi } from 'vitest';
 import type { ExchangeId } from '@app/shared';
 import { parseEnv, type Env } from '../platform/env.js';
@@ -8,6 +8,12 @@ import { createLogger } from '../platform/logger.js';
 import '../platform/db/models.js';
 import { AuditLogModel } from '../modules/audit/audit-log.model.js';
 import { UserModel } from '../modules/users/user.model.js';
+import { createTwoFactorService } from '../modules/auth/two-factor/two-factor.service.js';
+import {
+  generateTotpSecret,
+  totpCodeForStep,
+  totpStepAt,
+} from '../modules/auth/two-factor/totp.js';
 
 /** A complete, valid environment for tests. Override any single value per test. */
 export const createTestEnv = (overrides: Record<string, string> = {}): Env =>
@@ -108,3 +114,40 @@ export const waitForAuditEntry = (filter: Record<string, unknown>) =>
     expect(entry).not.toBeNull();
     return entry!;
   });
+
+/**
+ * Leaves an account the way turning two-factor on does: the secret sealed under the test key, the
+ * flag set. Returns the base32 secret - what the authenticator app would hold. Admin routes need
+ * this, since an admin without two-factor is refused.
+ */
+export const enableTwoFactorFor = async (
+  userId: Types.ObjectId | string,
+  env: Env = createTestEnv(),
+): Promise<string> => {
+  const secret = generateTotpSecret();
+  await UserModel.updateOne(
+    { _id: userId },
+    {
+      $set: {
+        twoFactorEnabled: true,
+        twoFactorSecret: createTwoFactorService({ env }).seal(userId, secret),
+      },
+    },
+  );
+  return secret;
+};
+
+/** The code the app shows now (or `stepsAway` time steps from now). */
+export const totpNow = (secret: string, stepsAway = 0): string =>
+  totpCodeForStep(secret, totpStepAt(Date.now()) + stepsAway);
+
+/** Forgets which codes were used, so a test can present a code of the same step again as "new". */
+export const forgetUsedCodes = async (userId: Types.ObjectId | string): Promise<void> => {
+  await UserModel.updateOne(
+    { _id: userId },
+    {
+      $unset: { twoFactorLastStep: 1, twoFactorLockedUntil: 1 },
+      $set: { twoFactorFailedCount: 0 },
+    },
+  );
+};

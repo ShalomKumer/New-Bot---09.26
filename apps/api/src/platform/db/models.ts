@@ -24,3 +24,7 @@ export {
   PasswordResetTokenModel,
   type PasswordResetToken,
 } from '../../modules/auth/password-reset/password-reset-token.model.js';
+export {
+  TwoFactorChallengeModel,
+  type TwoFactorChallenge,
+} from '../../modules/auth/two-factor/challenge.model.js';
