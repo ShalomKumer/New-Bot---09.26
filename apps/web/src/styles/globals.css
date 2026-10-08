@@ -21,11 +21,12 @@
   --color-up: #248a3d;
   --color-down: #d70015;
 
-  /* The Google sign-in button, in the two themes Google's branding guidelines allow (dark fill on
-     a light page, light fill on a dark page). Used by GoogleSignInButton and nowhere else. */
-  --color-google: #131314;
-  --color-on-google: #e3e3e3;
-  --color-google-mark: #ffffff;
+  /* The Google sign-in button, in the "light" theme of Google's branding guidelines: a white fill,
+     a grey stroke, near-black label. The same in both of our themes - Google's own spec does not
+     change on a dark page. Used by GoogleSignInButton and nowhere else. */
+  --color-google: #ffffff;
+  --color-on-google: #1f1f1f;
+  --color-google-line: #747775;
 }
 
 .dark {
@@ -41,7 +42,7 @@
 
   --color-google: #ffffff;
   --color-on-google: #1f1f1f;
-  --color-google-mark: #ffffff;
+  --color-google-line: #747775;
 }
 
 @layer base {

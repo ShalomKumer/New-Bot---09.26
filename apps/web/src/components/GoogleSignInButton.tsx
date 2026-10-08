@@ -25,9 +25,9 @@ const GoogleLogo = () => (
  * A link, not a button: the handshake is a full-page redirect to the API,
  * which then sends the browser on to Google (see docs/google-oauth.md).
  *
- * The main action of the pages that show it: a solid pill in Google's own dark (on a light page) or
- * light (on a dark page) theme - never our accent, which Google's guidelines do not allow - with
- * the "G" on a white disc so it is never on the dark fill (docs/design.md).
+ * The first choice of the pages that show it: a pill in Google's own "light" theme - white, a grey
+ * stroke, the "G" in its own colors - never our accent, which Google's guidelines do not allow
+ * (docs/design.md).
  */
 export const GoogleSignInButton = () => {
   const { googleSignInUrl } = useAuth();
@@ -35,11 +35,9 @@ export const GoogleSignInButton = () => {
   return (
     <a
       href={googleSignInUrl}
-      className="inline-flex h-11 w-full items-center justify-center gap-3 rounded-full bg-google px-6 text-base font-medium tracking-tight text-on-google transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:opacity-80"
+      className="inline-flex h-11 w-full items-center justify-center gap-3 rounded-full border border-google-line bg-google px-6 text-base font-medium tracking-tight text-on-google transition-[filter] hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:brightness-90"
     >
-      <span className="flex size-7 items-center justify-center rounded-full bg-google-mark">
-        <GoogleLogo />
-      </span>
+      <GoogleLogo />
       המשך עם Google
     </a>
   );

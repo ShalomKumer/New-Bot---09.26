@@ -120,12 +120,12 @@ describe('LoginPage', () => {
     expect(google.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('makes Google the main action: a solid pill, with the password form as the second choice', () => {
+  it('makes Google the first choice, in its own light theme, with the password form as the second choice', () => {
     renderPage();
 
     const google = screen.getByRole('link', { name: 'המשך עם Google' });
     expect(google).toHaveClass('bg-google', 'text-on-google');
-    expect(google).not.toHaveClass('border');
+    expect(google).toHaveClass('border', 'border-google-line');
     const submit = fields().submit;
     expect(submit).toHaveClass('border', 'bg-transparent');
     expect(submit).not.toHaveClass('bg-accent');
