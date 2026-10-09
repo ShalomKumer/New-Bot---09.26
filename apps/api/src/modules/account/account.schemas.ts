@@ -27,6 +27,10 @@ export const changePasswordSchema = z
   });
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 
+/** The first password of an account that signed in with Google only: nothing to compare it with. */
+export const addPasswordSchema = z.object({ newPassword: passwordSchema }).strict();
+export type AddPasswordInput = z.infer<typeof addPasswordSchema>;
+
 const currentPasswordSchema = z.string().min(1).max(128);
 
 export const startTwoFactorSetupSchema = z

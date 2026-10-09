@@ -33,10 +33,10 @@ const main = async (): Promise<void> => {
     console.warn(`${email} is now an admin.`);
   }
   // Admin routes stay closed until the account has two-factor on, and turning it on asks for the
-  // password - so an account that signs in with Google only can never open them (docs/two-factor.md).
+  // password - so an account that signs in with Google only must add one first (docs/two-factor.md).
   if (typeof user.passwordHash !== 'string') {
     console.warn(
-      `Warning: ${email} has no password (it signs in with Google). Two-factor cannot be turned on without one, so its admin pages will stay closed.`,
+      `Warning: ${email} has no password (it signs in with Google). Two-factor cannot be turned on without one: add a password at /account first, then turn two-factor on, or its admin pages will stay closed.`,
     );
   } else if (!user.twoFactorEnabled) {
     console.warn(

@@ -71,7 +71,9 @@ minimalist UI, Hebrew RTL, light default + dark.
   and turning it on or off ends every session. The secret is AES-GCM-sealed and bound to its owner; the QR
   is drawn in the browser (see `docs/two-factor.md`).
 - Google sign-in: identity is Google's `sub`, never the email. Auto-link to an existing account
-  only when its email is already verified on our side (see `docs/google-oauth.md`).
+  only when its email is already verified on our side (see `docs/google-oauth.md`). A Google-only
+  account gets a password only with a single-use grant - proof that this browser has just shown Google
+  again, for the account's own `sub` - never on a session alone (`docs/account.md`).
 - Email links are single-use and only their SHA-256 is stored. Verification: 24h, redeemed only by
   the signed-in account it was issued to (see `docs/email-verification.md`). Password reset: 1h,
   redeemed WITHOUT a session (whoever forgot the password cannot sign in), so it is the one link that

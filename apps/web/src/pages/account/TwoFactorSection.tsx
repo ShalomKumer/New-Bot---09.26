@@ -226,8 +226,8 @@ export const TwoFactorSection = ({ hasPassword }: TwoFactorSectionProps) => {
             </Button>
           ) : (
             <p className="text-ink-muted">
-              ההפעלה דורשת סיסמה, והחשבון הזה נכנס עם Google בלבד. עד שיהיה אפשר להוסיף לו סיסמה,
-              פעולות הניהול יישארו חסומות.
+              ההפעלה דורשת סיסמה, והחשבון הזה נכנס עם Google בלבד. הוסיפו קודם סיסמה בכרטיס
+              &quot;סיסמה&quot;, ואז אפשר להפעיל. עד אז פעולות הניהול יישארו חסומות.
             </p>
           )}
         </>

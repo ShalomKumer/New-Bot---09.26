@@ -1,5 +1,6 @@
 import type { CookieOptions, Request, Response } from 'express';
 import type { Env } from '../../platform/env.js';
+import { ADD_PASSWORD_GRANT_TTL_SECONDS } from './add-password/grant.js';
 import { CHALLENGE_TTL_SECONDS } from './two-factor/challenge.js';
 import { ACCESS_TOKEN_TTL_SECONDS, REFRESH_TOKEN_TTL_SECONDS } from './tokens.js';
 
@@ -77,6 +78,34 @@ export const setChallengeCookie = (res: Response, env: Env, token: string): void
 
 export const clearChallengeCookie = (res: Response, env: Env): void => {
   res.clearCookie(CHALLENGE_COOKIE, { ...baseOptions(env), path: REFRESH_COOKIE_PATH });
+};
+
+/**
+ * The add-password grant: proof that Google was just proven for this account. Like the challenge it
+ * is not a session - it opens one route (`POST /api/account/password/add`), lives ten minutes, and is
+ * only sent to that route's path.
+ */
+export const GRANT_COOKIE = 'pg';
+export const GRANT_COOKIE_PATH = '/api/account/password';
+
+export const grantCookieOptions = (env: Env): CookieOptions => ({
+  ...baseOptions(env),
+  path: GRANT_COOKIE_PATH,
+  maxAge: ADD_PASSWORD_GRANT_TTL_SECONDS * 1000,
+});
+
+export const setGrantCookie = (res: Response, env: Env, token: string): void => {
+  res.cookie(GRANT_COOKIE, token, grantCookieOptions(env));
+};
+
+export const clearGrantCookie = (res: Response, env: Env): void => {
+  res.clearCookie(GRANT_COOKIE, { ...baseOptions(env), path: GRANT_COOKIE_PATH });
+};
+
+/** The grant token the browser sent, if it sent a string (see `refreshCookieOf`). */
+export const grantCookieOf = (req: Request): string | undefined => {
+  const value = (req.cookies as Record<string, unknown> | undefined)?.[GRANT_COOKIE];
+  return typeof value === 'string' ? value : undefined;
 };
 
 /** The challenge token the browser sent, if it sent a string (see `refreshCookieOf`). */

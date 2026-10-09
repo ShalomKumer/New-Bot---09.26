@@ -1,7 +1,7 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, NetworkError } from '../../api/authClient.js';
 import type { AccountSummary } from '../../api/authClient.js';
 import { expectAvailable, expectFieldLocked, expectUnavailable } from '../../test/availability.js';
@@ -455,8 +455,121 @@ describe('password', () => {
 
     const section = within(screen.getByRole('region', { name: 'סיסמה' }));
     expect(section.getByText(/נכנס עם Google, ולכן אין לו סיסמה/)).toBeInTheDocument();
+    // The two-factor card is where two-factor is explained (and only admins see it).
+    expect(section.queryByText(/אימות דו-שלבי/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText('סיסמה נוכחית')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'שינוי סיסמה' })).not.toBeInTheDocument();
+  });
+
+  describe('adding a password to an account that signs in with Google only', () => {
+    const googleOnly = (c: ReturnType<typeof createFakeAuthClient>) => {
+      c.account.mockResolvedValue(summaryOf({ password: false, google: true }));
+    };
+    const link = () =>
+      within(screen.getByRole('region', { name: 'סיסמה' })).getByRole('link', {
+        name: 'הוספת סיסמה',
+      });
+
+    const stubNavigation = () => {
+      const assign = vi.fn();
+      vi.stubGlobal('location', { ...window.location, assign });
+      return assign;
+    };
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('offers the trip through Google, as a real link', async () => {
+      const client = await ready(googleOnly);
+
+      expect(link()).toHaveAttribute('href', client.googleAddPasswordUrl);
+    });
+
+    it('renews the session first, then follows the link', async () => {
+      const assign = stubNavigation();
+      const client = await ready(googleOnly);
+      const loads = client.account.mock.calls.length;
+
+      await userEvent.click(link());
+
+      await waitFor(() => expect(assign).toHaveBeenCalledWith(client.googleAddPasswordUrl));
+      expect(client.account.mock.calls.length).toBe(loads + 1);
+    });
+
+    it('stays here and says what went wrong when the session cannot be renewed', async () => {
+      const assign = stubNavigation();
+      const client = await ready(googleOnly);
+      client.account.mockRejectedValueOnce(new NetworkError());
+
+      await userEvent.click(link());
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('אין חיבור לשרת');
+      expect(assign).not.toHaveBeenCalled();
+    });
+
+    it('starts the trip once, however many times the link is pressed meanwhile', async () => {
+      const assign = stubNavigation();
+      const client = await ready(googleOnly);
+      const loads = client.account.mock.calls.length;
+      let renewed: (summary: AccountSummary) => void = () => {};
+      client.account.mockImplementationOnce(
+        () =>
+          new Promise<AccountSummary>((resolve) => {
+            renewed = resolve;
+          }),
+      );
+
+      await userEvent.click(link());
+      await userEvent.click(link());
+      await userEvent.click(link());
+      renewed(summaryOf({ password: false, google: true }));
+
+      await waitFor(() => expect(assign).toHaveBeenCalledTimes(1));
+      expect(client.account.mock.calls.length).toBe(loads + 1);
+    });
+
+    it('can be pressed again after the session could not be renewed', async () => {
+      const assign = stubNavigation();
+      const client = await ready(googleOnly);
+      client.account.mockRejectedValueOnce(new NetworkError());
+
+      await userEvent.click(link());
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+      await userEvent.click(link());
+
+      await waitFor(() => expect(assign).toHaveBeenCalledTimes(1));
+    });
+
+    it('lets a modified click (a new tab) take the link as it is', async () => {
+      const assign = stubNavigation();
+      await ready(googleOnly);
+
+      // The browser follows the link itself (jsdom cannot): stop it after the page has had its say,
+      // and note whether the page had already taken the click over.
+      const takenOver: boolean[] = [];
+      const stopNavigation = (event: Event) => {
+        takenOver.push(event.defaultPrevented);
+        event.preventDefault();
+      };
+      document.addEventListener('click', stopNavigation);
+      try {
+        fireEvent.click(link(), { ctrlKey: true });
+        fireEvent.click(link(), { metaKey: true });
+        fireEvent.click(link(), { shiftKey: true });
+        fireEvent.click(link(), { altKey: true });
+        fireEvent.click(link(), { button: 1 });
+      } finally {
+        document.removeEventListener('click', stopNavigation);
+      }
+
+      expect(takenOver).toEqual([false, false, false, false, false]);
+      expect(assign).not.toHaveBeenCalled();
+    });
+
+    it('offers nothing of the sort to an account that has a password', async () => {
+      await ready();
+      expect(screen.queryByRole('link', { name: 'הוספת סיסמה' })).not.toBeInTheDocument();
+    });
   });
 });
 

@@ -25,6 +25,10 @@ export {
   type PasswordResetToken,
 } from '../../modules/auth/password-reset/password-reset-token.model.js';
 export {
+  AddPasswordGrantModel,
+  type AddPasswordGrant,
+} from '../../modules/auth/add-password/grant.model.js';
+export {
   TwoFactorChallengeModel,
   type TwoFactorChallenge,
 } from '../../modules/auth/two-factor/challenge.model.js';

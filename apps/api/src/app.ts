@@ -16,6 +16,7 @@ import {
   createSignOutOthersRouter,
 } from './modules/account/account.routes.js';
 import { createAccountService } from './modules/account/account.service.js';
+import { createAddPasswordService } from './modules/account/add-password.service.js';
 import { createTwoFactorSettingsService } from './modules/account/two-factor-settings.service.js';
 import { createTwoFactorService } from './modules/auth/two-factor/two-factor.service.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
@@ -141,6 +142,7 @@ export const createApp = ({
     createAccountRouter({
       env,
       service: accountService,
+      addPassword: createAddPasswordService({ logger, mailer: appMailer, sessions }),
       twoFactor: createTwoFactorSettingsService({
         logger,
         mailer: appMailer,

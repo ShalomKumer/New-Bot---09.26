@@ -1,10 +1,10 @@
-import { useId, useState } from 'react';
-import type { ChangeEvent, FormEvent } from 'react';
+import { useId, useRef, useState } from 'react';
+import type { ChangeEvent, FormEvent, MouseEvent } from 'react';
 import { ApiError } from '../../api/authClient.js';
 import { invalidFieldsOf } from '../../api/fieldErrors.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/Alert.js';
-import { Button } from '../../components/Button.js';
+import { Button, buttonClassName } from '../../components/Button.js';
 import { Input } from '../../components/Input.js';
 import { TwoFactorCodeInput } from '../../components/TwoFactorCodeInput.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
@@ -31,7 +31,7 @@ export interface PasswordSectionProps {
 }
 
 export const PasswordSection = ({ hasPassword }: PasswordSectionProps) => {
-  const { user, changePassword } = useAuth();
+  const { user, account, changePassword, googleAddPasswordUrl } = useAuth();
   const announce = useAnnounce();
   const headingId = useId();
 
@@ -43,20 +43,51 @@ export const PasswordSection = ({ hasPassword }: PasswordSectionProps) => {
   const [formError, setFormError] = useState<string | undefined>(undefined);
   const [done, setDone] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [startError, setStartError] = useState<string | undefined>(undefined);
+  // The trip through Google has been started: a second click would only start it again.
+  const starting = useRef(false);
   const { formRef, focusFirstInvalid } = useFocusFirstInvalid();
 
   if (user === null) return null;
 
   if (!hasPassword) {
+    // The way in is a full-page trip through Google. The access cookie may have run out while this
+    // page was open (the API call below renews it), and a navigation cannot renew it by itself.
+    const begin = async (event: MouseEvent<HTMLAnchorElement>) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+      }
+      event.preventDefault();
+      if (starting.current) return;
+      starting.current = true;
+      setStartError(undefined);
+      try {
+        await account();
+      } catch (error) {
+        starting.current = false;
+        setStartError(describeError(error));
+        return;
+      }
+      window.location.assign(googleAddPasswordUrl);
+    };
+
     return (
       <section aria-labelledby={headingId} className={sectionClassName}>
         <h2 id={headingId} className="text-lg font-semibold tracking-tight">
           סיסמה
         </h2>
         <p className="text-ink-muted">
-          החשבון הזה נכנס עם Google, ולכן אין לו סיסמה לשנות. את הכניסה והאבטחה של החשבון מנהל
-          Google.
+          החשבון הזה נכנס עם Google, ולכן אין לו סיסמה לשנות. אפשר להוסיף סיסמה כדי להתחבר גם בלי
+          Google. ההוספה מבקשת לאמת שוב מול Google.
         </p>
+        {startError !== undefined && <Alert tone="error">{startError}</Alert>}
+        <a
+          href={googleAddPasswordUrl}
+          onClick={begin}
+          className={buttonClassName('secondary', 'w-full')}
+        >
+          הוספת סיסמה
+        </a>
       </section>
     );
   }

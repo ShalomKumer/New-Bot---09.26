@@ -2,16 +2,23 @@ import { Router, type RequestHandler } from 'express';
 import type { Env } from '../../platform/env.js';
 import { currentUser } from '../../platform/http/request-helpers.js';
 import { requireJsonBody, validateBody } from '../../platform/http/validate.js';
-import { refreshCookieOf, setAuthCookies } from '../auth/cookies.js';
+import {
+  clearGrantCookie,
+  grantCookieOf,
+  refreshCookieOf,
+  setAuthCookies,
+} from '../auth/cookies.js';
 import { authRateLimit as limiter } from '../auth/rate-limit.js';
 import { metaOf } from '../auth/request-meta.js';
 import {
+  addPasswordSchema,
   changePasswordSchema,
   disableTwoFactorSchema,
   enableTwoFactorSchema,
   endOtherSessionsSchema,
   startTwoFactorSetupSchema,
   updateAccountSchema,
+  type AddPasswordInput,
   type ChangePasswordInput,
   type DisableTwoFactorInput,
   type EnableTwoFactorInput,
@@ -19,6 +26,7 @@ import {
   type UpdateAccountInput,
 } from './account.schemas.js';
 import type { AccountService } from './account.service.js';
+import type { AddPasswordService } from './add-password.service.js';
 import type { TwoFactorSettingsService } from './two-factor-settings.service.js';
 
 export interface AccountRouterDependencies {
@@ -29,6 +37,7 @@ export interface AccountRouterDependencies {
 
 export interface AccountRouterWithTwoFactorDependencies extends AccountRouterDependencies {
   readonly twoFactor: TwoFactorSettingsService;
+  readonly addPassword: AddPasswordService;
 }
 
 /**
@@ -39,6 +48,7 @@ export const createAccountRouter = ({
   env,
   service,
   twoFactor,
+  addPassword,
   requireAuth,
 }: AccountRouterWithTwoFactorDependencies): Router => {
   const router = Router();
@@ -72,6 +82,27 @@ export const createAccountRouter = ({
         metaOf(req),
       );
       // Every session ended with the old password - this browser gets a fresh one.
+      setAuthCookies(res, env, tokens);
+      res.json({ ok: true });
+    },
+  );
+
+  // The first password of an account that signs in with Google only. Not the current password but
+  // the grant cookie is the proof here (a Google round trip made for this account just now), and
+  // like a password change it ends every session and gives this browser a fresh one.
+  router.post(
+    '/password/add',
+    limiter(env, 10, 15),
+    requireJsonBody,
+    validateBody(addPasswordSchema),
+    async (req, res) => {
+      const tokens = await addPassword.add(
+        currentUser(req).id,
+        grantCookieOf(req),
+        (req.body as AddPasswordInput).newPassword,
+        metaOf(req),
+      );
+      clearGrantCookie(res, env);
       setAuthCookies(res, env, tokens);
       res.json({ ok: true });
     },
