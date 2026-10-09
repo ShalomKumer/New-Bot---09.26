@@ -84,6 +84,9 @@ const userSchema = new Schema(
      */
     passwordResetSentAt: { type: Date, select: false },
 
+    /** The same for the email-change link (`account/email-change`): one atomic claim is the cooldown. */
+    emailChangeSentAt: { type: Date, select: false },
+
     /**
      * Brute-force protection. Counted per account (not per IP) so an attacker
      * rotating addresses still hits the lock. Reset to zero on a successful login.
@@ -110,6 +113,7 @@ const userSchema = new Schema(
         delete ret['lockedUntil'];
         delete ret['sessionVersion'];
         delete ret['passwordResetSentAt'];
+        delete ret['emailChangeSentAt'];
         delete ret['__v'];
         return ret;
       },

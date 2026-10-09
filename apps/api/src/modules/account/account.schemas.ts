@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { displayNameSchema } from '../auth/auth.schemas.js';
+import { displayNameSchema, emailSchema } from '../auth/auth.schemas.js';
+import { VERIFICATION_TOKEN_PATTERN } from '../auth/email-verification/email-verification.schemas.js';
 import { passwordSchema } from '../auth/password.js';
 import { totpCodeSchema, twoFactorCodeSchema } from '../auth/two-factor/two-factor.schemas.js';
 
@@ -51,6 +52,25 @@ export const regenerateBackupCodesSchema = z
   .object({ currentPassword: currentPasswordSchema, code: twoFactorCodeSchema })
   .strict();
 export type RegenerateBackupCodesInput = z.infer<typeof regenerateBackupCodesSchema>;
+
+/** A new address for the account. Same proof as a password change, and the code when two-factor is on. */
+export const requestEmailChangeSchema = z
+  .object({
+    newEmail: emailSchema,
+    currentPassword: currentPasswordSchema,
+    /** Required (by the service, not here) when the account has two-factor on. */
+    twoFactorCode: twoFactorCodeSchema.optional(),
+  })
+  .strict();
+export type RequestEmailChangeInput = z.infer<typeof requestEmailChangeSchema>;
+
+/** The link's token, from the page the link opens (it holds 32 random bytes as base64url). */
+export const confirmEmailChangeSchema = z
+  .object({
+    token: z.string().regex(VERIFICATION_TOKEN_PATTERN, 'must be a confirmation token'),
+  })
+  .strict();
+export type ConfirmEmailChangeInput = z.infer<typeof confirmEmailChangeSchema>;
 
 /** The action has no input, but the body is still checked: nothing unexpected gets through. */
 export const endOtherSessionsSchema = z.object({}).strict();
