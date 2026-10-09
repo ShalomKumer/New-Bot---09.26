@@ -489,6 +489,8 @@ describe('POST /api/auth/password-reset', () => {
 
   it('gives one error for every kind of bad link', async () => {
     const user = await makeUser();
+    // Taken once the account exists, so it comes after everything the test before this one did.
+    const since = new Date();
     const superseded = await requestToken();
     await passCooldown();
     const expired = await requestToken();
@@ -506,13 +508,20 @@ describe('POST /api/auth/password-reset', () => {
 
     for (const body of bodies) expect(body).toEqual(bodies[0]);
     expect(bodies[0].error.code).toBe('INVALID_RESET_TOKEN');
-    // The audit log, which only we read, still tells them apart.
+    // The audit log, which only we read, still tells them apart. Only what happened since the test
+    // began counts: it is written without being awaited, so the loser of a race in the test before
+    // this one can land after the database was cleaned and would make it four.
+    const sinceTheTestBegan = { createdAt: { $gt: since } };
     await waitForAuditEntry({
       action: 'auth.password_reset',
       outcome: 'failure',
       'metadata.reason': 'expired',
+      ...sinceTheTestBegan,
     });
-    await waitForAuditCount({ action: 'auth.password_reset', outcome: 'failure' }, 3);
+    await waitForAuditCount(
+      { action: 'auth.password_reset', outcome: 'failure', ...sinceTheTestBegan },
+      3,
+    );
   });
 
   it('refuses a link after the account’s address changed', async () => {
@@ -743,7 +752,13 @@ describe('POST /api/auth/password-reset for an account with two-factor on', () =
     expect(await PasswordResetTokenModel.countDocuments({ userId: user._id, usedAt: null })).toBe(
       1,
     );
-    const entry = await waitForAuditEntry({ action: 'auth.password_reset', outcome: 'failure' });
+    // This account's entry only: a refusal of the test before this one can land after the database
+    // was cleaned (the audit log is written without being awaited) and look the same.
+    const entry = await waitForAuditEntry({
+      action: 'auth.password_reset',
+      outcome: 'failure',
+      actorUserId: user._id,
+    });
     expect(entry.metadata).toEqual({ reason: 'wrong_code' });
   });
 

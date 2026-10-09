@@ -294,12 +294,18 @@ describe('POST /api/auth/2fa', () => {
   );
 
   it('writes the refusals to the audit log, without the code', async () => {
-    const { secret } = await makeProtectedAccount();
+    const { user, secret } = await makeProtectedAccount();
     const challenge = await startChallenge();
     const wrong = totpNow(secret, 0) === '000000' ? '111111' : '000000';
     await complete(challenge, wrong);
 
-    const entry = await waitForAuditEntry({ action: 'auth.two_factor_login', outcome: 'failure' });
+    // This account's entry only: the audit log is written without being awaited, so the refusals of
+    // the test before this one can still land - after the database was cleaned - and look the same.
+    const entry = await waitForAuditEntry({
+      action: 'auth.two_factor_login',
+      outcome: 'failure',
+      actorUserId: user._id,
+    });
 
     expect(entry.metadata).toEqual({ reason: 'wrong_code' });
     const all = JSON.stringify(await AuditLogModel.find().lean());
@@ -378,12 +384,15 @@ describe('POST /api/auth/2fa', () => {
     });
 
     it('writes the refusal to the audit log, without the code', async () => {
-      await makeProtectedAccount();
+      const { user } = await makeProtectedAccount();
       await complete(await startChallenge(), 'aaaaa-bbbbb');
 
+      // This account's entry only: the test before this one ends on a locked refusal that is still
+      // being written when the database is cleaned, and it must not be taken for this one.
       const entry = await waitForAuditEntry({
         action: 'auth.two_factor_login',
         outcome: 'failure',
+        actorUserId: user._id,
       });
 
       expect(entry.metadata).toEqual({ reason: 'wrong_code' });
