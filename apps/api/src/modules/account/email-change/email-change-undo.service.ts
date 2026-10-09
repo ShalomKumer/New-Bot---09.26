@@ -223,10 +223,15 @@ export const createEmailChangeUndoService = ({
       );
 
       await revokeAllSessions(user._id, now);
-      // Every link the account had is dead with this: the undo links of an earlier change in a chain,
-      // and anything asked for under the address that was just taken off.
+      // This link and every LATER undo link of the account die with it, and every other kind of link
+      // asked for under the address that was just taken off. An EARLIER undo link survives: a later
+      // one in a chain was mailed to an address whoever made the chain may control, and must not be a
+      // way to cancel the owner's (A->B->C, then the link mailed to B, would otherwise erase A's).
       await Promise.all([
-        EmailChangeUndoTokenModel.deleteMany({ userId: user._id }),
+        EmailChangeUndoTokenModel.deleteMany({
+          userId: user._id,
+          createdAt: { $gte: stored.createdAt },
+        }),
         EmailChangeTokenModel.deleteMany({ userId: user._id }),
         EmailVerificationTokenModel.deleteMany({ userId: user._id }),
         PasswordResetTokenModel.deleteMany({ userId: user._id }),

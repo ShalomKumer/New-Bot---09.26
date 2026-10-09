@@ -305,6 +305,31 @@ describe('POST /api/auth/email-change-undo', () => {
     expect(await UserModel.countDocuments({ email: { $in: [EMAIL, THIRD_EMAIL] } })).toBe(0);
   });
 
+  it('cannot be used to cancel an earlier link: a chain made by whoever holds the account leaves the owner theirs', async () => {
+    const user = await makeUser();
+    const cookie = await signInAs(EMAIL);
+    // Whoever holds the account moves it twice, so that the second link is mailed to an inbox they read...
+    const first = await changeAddress(cookie, EMAIL, NEW_EMAIL);
+    const second = await changeAddress(first.cookie, NEW_EMAIL, THIRD_EMAIL);
+    await UserModel.updateOne({ _id: user._id }, { $set: { googleId: 'google-of-thief' } });
+    // ...and redeems it with a password of their own.
+    expect(
+      (await undoWith(second.undoToken, { password: 'the thieves own passphrase 7' })).status,
+    ).toBe(200);
+    expect((await UserModel.findById(user._id))!.email).toBe(NEW_EMAIL);
+
+    // The owner's link from the first change still works, and wins.
+    const res = await undoWith(first.undoToken);
+
+    expect(res.status).toBe(200);
+    const after = (await UserModel.findById(user._id))!;
+    expect(after.email).toBe(EMAIL);
+    expect(after.googleId).toBeUndefined();
+    expect((await login(EMAIL, NEW_PASSWORD)).status).toBe(200);
+    expect((await login(EMAIL, 'the thieves own passphrase 7')).status).toBe(401);
+    expect(await EmailChangeUndoTokenModel.countDocuments()).toBe(0);
+  });
+
   it('removes a Google sign-in that was linked after the change - and keeps one that was there before', async () => {
     const withoutGoogle = await makeUser();
     const cookie = await signInAs(EMAIL);
