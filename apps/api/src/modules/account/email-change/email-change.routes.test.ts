@@ -393,6 +393,22 @@ describe('POST /api/account/email', () => {
     expect(mailer.sent).toHaveLength(1);
   });
 
+  it('answers with the real reason, and still frees the person, when the undo itself fails', async () => {
+    await makeUser();
+    const cookie = await signIn();
+    mailer.failWith(new Error('smtp down'));
+    vi.spyOn(EmailChangeTokenModel, 'deleteOne').mockRejectedValueOnce(new Error('db hiccup'));
+
+    const res = await askFor(cookie);
+
+    expect(res.status).toBe(503);
+    expect(res.body.error.code).toBe('EMAIL_NOT_SENT');
+    // The claim is given back before anything that could fail, so the person is not locked out.
+    expect((await stored())!.emailChangeSentAt).toBeUndefined();
+    mailer.failWith(null);
+    expect((await askFor(cookie)).status).toBe(200);
+  });
+
   it('writes the request to the audit log without the token or the password', async () => {
     await makeUser();
     const cookie = await signIn();
@@ -544,6 +560,22 @@ describe('POST /api/account/email - two-factor, what a refusal costs', () => {
     expect((await stored())!.emailChangeSentAt).toBeUndefined();
 
     expect((await askFor(cookie, { twoFactorCode: totpNow(secret) })).status).toBe(200);
+  });
+
+  it('leaves an older pending link alone when the code is refused', async () => {
+    const { secret, cookie } = await setup();
+    expect((await askFor(cookie, { twoFactorCode: totpNow(secret) })).status).toBe(200);
+    const first = tokenIn(mailTo(NEW_EMAIL));
+    await skipCooldown();
+    mailer.clear();
+    const wrong = totpNow(secret) === '000000' ? '111111' : '000000';
+
+    const refused = await askFor(cookie, { newEmail: 'later@example.com', twoFactorCode: wrong });
+
+    expect(refused.body.error.code).toBe('INVALID_TWO_FACTOR_CODE');
+    // The refused request made nothing, so it took nothing away: the first link still works.
+    expect(await EmailChangeTokenModel.countDocuments()).toBe(1);
+    expect((await confirm(cookie, first)).status).toBe(200);
   });
 
   it('spends the code of only one of two requests at the same moment', async () => {

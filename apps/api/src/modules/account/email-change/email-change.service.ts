@@ -176,15 +176,22 @@ export const createEmailChangeService = ({
         { $set: { emailChangeSentAt: now } },
       );
       if (claimed === null) {
-        fail('cooldown');
+        fail('cooldown_or_changed');
         throw new EmailChangeCooldownError();
       }
-      const giveBack = async (): Promise<void> => {
-        await EmailChangeTokenModel.deleteMany({ userId: user._id });
-        await UserModel.updateOne(
-          { _id: user._id, emailChangeSentAt: now },
-          { $unset: { emailChangeSentAt: 1 } },
-        );
+      // Undoes this request: the claim first (it is what would lock the person out), then the link it
+      // made, by its own hash - never an older link of the account, which this request has not touched
+      // until it creates its own. Nothing here may hide the error that brought us here.
+      const giveBack = async (tokenHash?: string): Promise<void> => {
+        try {
+          await UserModel.updateOne(
+            { _id: user._id, emailChangeSentAt: now },
+            { $unset: { emailChangeSentAt: 1 } },
+          );
+          if (tokenHash !== undefined) await EmailChangeTokenModel.deleteOne({ tokenHash });
+        } catch (error) {
+          logger.error({ err: error, userId }, 'Failed to undo an email-change request');
+        }
       };
 
       // The second factor, last of the checks: a code is spent only on a request that can go through.
@@ -199,19 +206,20 @@ export const createEmailChangeService = ({
       }
 
       const token = randomUrlSafeToken(32);
+      const tokenHash = sha256Hex(token);
       try {
         // Only the newest link works: a stale one in an older email must die now.
         await EmailChangeTokenModel.deleteMany({ userId: user._id });
         await EmailChangeTokenModel.create({
           userId: user._id,
-          tokenHash: sha256Hex(token),
+          tokenHash,
           fromEmail: user.email,
           newEmail: input.newEmail,
           sessionVersion: user.sessionVersion,
           expiresAt: new Date(now.getTime() + EMAIL_CHANGE_TTL_MINUTES * 60 * 1000),
         });
       } catch (error) {
-        await giveBack();
+        await giveBack(tokenHash);
         throw error;
       }
 
@@ -222,7 +230,7 @@ export const createEmailChangeService = ({
       } catch (error) {
         // A link nobody received is worth nothing, and the person should be able to ask again at once.
         logger.error({ err: error, userId }, 'Failed to send the email-change confirmation');
-        await giveBack();
+        await giveBack(tokenHash);
         fail('mail_failed');
         throw new EmailChangeNotSentError();
       }

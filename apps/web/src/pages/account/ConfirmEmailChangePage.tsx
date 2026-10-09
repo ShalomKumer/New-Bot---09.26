@@ -20,12 +20,13 @@ type Outcome =
 const MISSING_MESSAGE = 'הקישור חסר או שגוי. פתחו אותו שוב מהאימייל, או בקשו החלפה מחדש';
 const TAKEN_MESSAGE = 'הכתובת נתפסה בינתיים על ידי חשבון אחר. בקשו החלפה לכתובת אחרת';
 const CHANGED_MESSAGE = 'החשבון השתנה בזמן האישור, והקישור כבר לא תקף. בקשו את ההחלפה מחדש';
-/** Answers that are about the link itself: it is spent or dead, so trying again cannot help. */
-const FINAL_CODES: ReadonlySet<string> = new Set([
-  'INVALID_EMAIL_CHANGE_TOKEN',
-  'EMAIL_TAKEN',
-  'ACCOUNT_CHANGED',
-]);
+/**
+ * A refusal of the request itself - the link is spent or dead, malformed, or the account cannot use
+ * it - will answer the same way again. Only what says nothing about the link (no connection, a
+ * server error, "too many requests") is worth another try.
+ */
+const isFinal = (error: unknown): boolean =>
+  error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 429;
 
 const failureOf = (error: unknown): Outcome => {
   const code = error instanceof ApiError ? error.code : undefined;
@@ -37,7 +38,7 @@ const failureOf = (error: unknown): Outcome => {
         : code === 'ACCOUNT_CHANGED'
           ? CHANGED_MESSAGE
           : describeError(error),
-    retryable: code === undefined || !FINAL_CODES.has(code),
+    retryable: !isFinal(error),
   };
 };
 

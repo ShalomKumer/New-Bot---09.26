@@ -120,6 +120,25 @@ describe('ConfirmEmailChangePage', () => {
     expect(screen.queryByRole('button', { name: 'נסו שוב' })).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['a malformed link', new ApiError(400, 'VALIDATION_ERROR', 'invalid')],
+    ['a suspended account', new ApiError(403, 'ACCOUNT_SUSPENDED', 'suspended')],
+  ])('offers no retry for %s: it would only fail the same way', async (_name, error) => {
+    renderPage(undefined, (c) => c.confirmEmailChange.mockRejectedValue(error));
+
+    await screen.findByRole('alert');
+    expect(screen.queryByRole('button', { name: 'נסו שוב' })).not.toBeInTheDocument();
+  });
+
+  it('offers a retry for a server error, which says nothing about the link', async () => {
+    renderPage(undefined, (c) =>
+      c.confirmEmailChange.mockRejectedValue(new ApiError(503, 'SERVICE_UNAVAILABLE', 'down')),
+    );
+
+    await screen.findByRole('alert');
+    expect(screen.getByRole('button', { name: 'נסו שוב' })).toBeInTheDocument();
+  });
+
   it('lets the person try the same link again after a failure that says nothing about it', async () => {
     const client = renderPage(undefined, (c) =>
       c.confirmEmailChange.mockRejectedValueOnce(new NetworkError()),
