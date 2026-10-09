@@ -82,8 +82,8 @@ For a lost phone, so that two-factor can be open to everyone. `auth/two-factor/b
   guess offline; a hash copied onto another account matches nothing. If `ENCRYPTION_KEY` is ever changed,
   every backup code stops matching - they fail **closed**, like the sealed secret - and the owner turns
   two-factor off and on again (or the operator runs `admin:reset-2fa`).
-- **Where one is accepted.** Anywhere a code is asked: the sign-in challenge, password change, password
-  reset (the emailed link is still required), turning two-factor off, and asking for a new set. The field
+- **Where one is accepted.** Anywhere a code is asked: the sign-in challenge, password change, changing the
+  email, password reset (the emailed link is still required), turning two-factor off, and asking for a new set. The field
   is the same (`code` / `twoFactorCode`); the service tells the two apart by shape (six digits = the app).
   The first code of a setup is the app's only.
 - **Same lock, same claim.** A backup code goes through the same `claimTwoFactorAttempt` as an app code - the
@@ -192,7 +192,7 @@ autofill, paste and screen readers all work - then back to where the person was 
 are left and offers a new set. Every field that asks for a code has "אין לך את הטלפון? קוד גיבוי", which turns
 it into a plain text field (`TwoFactorCodeInput`). The QR is
 drawn **in the browser** (`qrcode.react`): the secret never goes to a third party, and it lives in the
-card's memory only until the setup ends or is cancelled. The password-change card gets a code field when
+card's memory only until the setup ends or is cancelled. The password-change card and the "החלפת כתובת" form get a code field when
 the account has it on; the reset page shows the field once the API asks for it. See `docs/web.md`.
 
 ## Not covered yet
