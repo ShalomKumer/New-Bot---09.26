@@ -507,6 +507,39 @@ describe('password', () => {
       expect(assign).not.toHaveBeenCalled();
     });
 
+    it('starts the trip once, however many times the link is pressed meanwhile', async () => {
+      const assign = stubNavigation();
+      const client = await ready(googleOnly);
+      const loads = client.account.mock.calls.length;
+      let renewed: (summary: AccountSummary) => void = () => {};
+      client.account.mockImplementationOnce(
+        () =>
+          new Promise<AccountSummary>((resolve) => {
+            renewed = resolve;
+          }),
+      );
+
+      await userEvent.click(link());
+      await userEvent.click(link());
+      await userEvent.click(link());
+      renewed(summaryOf({ password: false, google: true }));
+
+      await waitFor(() => expect(assign).toHaveBeenCalledTimes(1));
+      expect(client.account.mock.calls.length).toBe(loads + 1);
+    });
+
+    it('can be pressed again after the session could not be renewed', async () => {
+      const assign = stubNavigation();
+      const client = await ready(googleOnly);
+      client.account.mockRejectedValueOnce(new NetworkError());
+
+      await userEvent.click(link());
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+      await userEvent.click(link());
+
+      await waitFor(() => expect(assign).toHaveBeenCalledTimes(1));
+    });
+
     it('lets a modified click (a new tab) take the link as it is', async () => {
       const assign = stubNavigation();
       await ready(googleOnly);

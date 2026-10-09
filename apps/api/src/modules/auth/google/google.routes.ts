@@ -109,10 +109,11 @@ export const createGoogleAuthRouter = ({
   router.get(
     '/add-password',
     authRateLimit(env, 20, 15),
-    // A browser navigating here with an ended session needs the sign-in page, not a JSON 401.
+    // A browser navigating here with a session that cannot be used (ended: 401, or the account got
+    // suspended: 403) needs the sign-in page, not a JSON body.
     (req, res, next) =>
       requireAuth(req, res, (error?: unknown) => {
-        if (error instanceof AppError && error.statusCode === 401) {
+        if (error instanceof AppError && (error.statusCode === 401 || error.statusCode === 403)) {
           res.redirect(302, webUrl('/login'));
           return;
         }

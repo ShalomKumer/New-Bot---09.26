@@ -623,6 +623,30 @@ describe('GET /api/auth/google/add-password', () => {
     expect(google.started).toHaveLength(0);
   });
 
+  it('sends an account suspended meanwhile to the sign-in page too, not a JSON body', async () => {
+    const { cookies, user } = await signedInWithoutPassword();
+    await UserModel.updateOne({ _id: user._id }, { $set: { status: 'suspended' } });
+    const trips = google.started.length;
+
+    const res = await request(app).get('/api/auth/google/add-password').set('Cookie', cookies);
+
+    expect(res.status).toBe(302);
+    expect(res.headers['location']).toBe('http://localhost:5173/login');
+    expect(cookiesOf(res)[HANDSHAKE_COOKIE]).toBeUndefined();
+    expect(google.started).toHaveLength(trips);
+  });
+
+  it('does not hide a failure of its own behind the sign-in page', async () => {
+    const { cookies } = await signedInWithoutPassword();
+    vi.spyOn(UserModel, 'findById').mockRejectedValueOnce(new Error('database down') as never);
+
+    const res = await request(app).get('/api/auth/google/add-password').set('Cookie', cookies);
+
+    expect(res.status).toBe(500);
+    expect(res.headers['location']).toBeUndefined();
+    expect(cookiesOf(res)[HANDSHAKE_COOKIE]).toBeUndefined();
+  });
+
   it('seals the signed-in account into the handshake and sends the browser to Google', async () => {
     const { cookies, user } = await signedInWithoutPassword();
 

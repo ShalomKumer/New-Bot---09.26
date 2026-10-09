@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent, MouseEvent } from 'react';
 import { ApiError } from '../../api/authClient.js';
 import { invalidFieldsOf } from '../../api/fieldErrors.js';
@@ -44,6 +44,8 @@ export const PasswordSection = ({ hasPassword }: PasswordSectionProps) => {
   const [done, setDone] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [startError, setStartError] = useState<string | undefined>(undefined);
+  // The trip through Google has been started: a second click would only start it again.
+  const starting = useRef(false);
   const { formRef, focusFirstInvalid } = useFocusFirstInvalid();
 
   if (user === null) return null;
@@ -56,10 +58,13 @@ export const PasswordSection = ({ hasPassword }: PasswordSectionProps) => {
         return;
       }
       event.preventDefault();
+      if (starting.current) return;
+      starting.current = true;
       setStartError(undefined);
       try {
         await account();
       } catch (error) {
+        starting.current = false;
         setStartError(describeError(error));
         return;
       }
