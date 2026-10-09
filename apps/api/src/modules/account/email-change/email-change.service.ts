@@ -31,9 +31,16 @@ import { AccountChangedError } from '../account.service.js';
 import { proveCurrentPassword } from '../current-password.js';
 import { emailChangeConfirmEmail, emailChangedEmail } from './email-change-emails.js';
 import { EmailChangeTokenModel } from './email-change-token.model.js';
+import { EmailChangeUndoTokenModel } from './email-change-undo-token.model.js';
 
 /** Short on purpose, like the reset link: a link that moves the account's address is worth stealing. */
 export const EMAIL_CHANGE_TTL_MINUTES = 60;
+/**
+ * How long the "this was not me" link in the old address's mail works. Long on purpose, unlike the
+ * links above: the person it is for may not read that inbox for days, and the change it undoes is
+ * the one that locked them out.
+ */
+export const EMAIL_CHANGE_UNDO_TTL_DAYS = 7;
 /** Minimum gap between two email-change mails for the same account. */
 export const EMAIL_CHANGE_COOLDOWN_SECONDS = 60;
 
@@ -116,6 +123,10 @@ export const createEmailChangeService = ({
   /** Always our own web app - never a host taken from the request. */
   const confirmUrl = (token: string): string =>
     `${env.WEB_APP_URL.replace(/\/+$/, '')}/account/confirm-email?token=${encodeURIComponent(token)}`;
+
+  /** Always our own web app. The token is in the fragment, which no server ever sees (like a reset link). */
+  const undoUrl = (token: string): string =>
+    `${env.WEB_APP_URL.replace(/\/+$/, '')}/undo-email-change#token=${encodeURIComponent(token)}`;
 
   return {
     async request(userId, input, meta) {
@@ -290,11 +301,33 @@ export const createEmailChangeService = ({
       );
       if (consumed === null) return fail('used');
 
+      // The owner's way back, made BEFORE the address moves so that no change exists without it: if
+      // the write below does not happen the row is dropped again. Only for an address that was
+      // verified - an unverified one may be a typo that belongs to a stranger, who gets no mail.
+      const undo = user.emailVerified ? { token: randomUrlSafeToken(32) } : undefined;
+      const dropUndo = async (): Promise<void> => {
+        if (undo === undefined) return;
+        await EmailChangeUndoTokenModel.deleteOne({ tokenHash: sha256Hex(undo.token) }).catch(
+          (undoError: unknown) => {
+            logger.error({ err: undoError, userId }, 'Failed to drop an unused undo link');
+          },
+        );
+      };
+
       // One write: the address and the session version move together, and only if the account is
       // still the one the link was asked for. The unique index is the last word on the address: it
       // may have been taken since the request.
       let updated;
       try {
+        if (undo !== undefined) {
+          await EmailChangeUndoTokenModel.create({
+            userId: user._id,
+            tokenHash: sha256Hex(undo.token),
+            restoreEmail: stored.fromEmail,
+            hadGoogle: typeof user.googleId === 'string',
+            expiresAt: new Date(now.getTime() + EMAIL_CHANGE_UNDO_TTL_DAYS * 24 * 60 * 60 * 1000),
+          });
+        }
         updated = await UserModel.findOneAndUpdate(
           {
             _id: user._id,
@@ -310,6 +343,7 @@ export const createEmailChangeService = ({
           { returnDocument: 'after' },
         );
       } catch (error) {
+        await dropUndo();
         if (isDuplicateKeyOn(error, 'email')) {
           // Said plainly, unlike a bad link: the person asked for this address and typed their own
           // password for it, so there is nothing to hide - and the only way on is another address.
@@ -333,6 +367,7 @@ export const createEmailChangeService = ({
         throw error;
       }
       if (updated === null) {
+        await dropUndo();
         audit.record({
           action: 'account.email_change',
           outcome: 'failure',
@@ -354,14 +389,16 @@ export const createEmailChangeService = ({
         metadata: { from: stored.fromEmail, to: stored.newEmail },
       });
       // Only an address that was verified is written to: an unverified one may be a typo that
-      // belongs to a stranger.
-      if (user.emailVerified) {
+      // belongs to a stranger. The mail carries the way back (the undo link).
+      if (undo !== undefined) {
         void Promise.resolve()
           .then(() =>
             mailer.send(
               emailChangedEmail(
                 { email: stored.fromEmail, displayName: user.displayName },
                 stored.newEmail,
+                undoUrl(undo.token),
+                EMAIL_CHANGE_UNDO_TTL_DAYS,
               ),
             ),
           )
