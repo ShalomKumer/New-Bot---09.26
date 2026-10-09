@@ -5,6 +5,7 @@ import {
   createTestEnv,
   createTestLogger,
   enableTwoFactorFor,
+  giveBackupCodesTo,
   useMemoryMongo,
 } from '../../../test/helpers.js';
 import { AuditLogModel } from '../../audit/audit-log.model.js';
@@ -31,13 +32,14 @@ const makeAdmin = (email = 'admin@example.com') =>
 
 const state = (id: unknown) =>
   UserModel.findById(id).select(
-    '+twoFactorSecret +twoFactorPendingSecret +twoFactorPendingUntil +twoFactorLastStep +twoFactorFailedCount +twoFactorLockedUntil',
+    '+twoFactorSecret +twoFactorPendingSecret +twoFactorPendingUntil +twoFactorLastStep +twoFactorFailedCount +twoFactorLockedUntil +twoFactorBackupCodes',
   );
 
 describe('resetTwoFactor', () => {
   it('turns it off, wipes every trace of the secret and ends every session', async () => {
     const admin = await makeAdmin();
     await enableTwoFactorFor(admin._id, env);
+    await giveBackupCodesTo(admin._id, env);
     await UserModel.updateOne(
       { _id: admin._id },
       {
@@ -67,6 +69,8 @@ describe('resetTwoFactor', () => {
     expect(row!.twoFactorPendingUntil).toBeUndefined();
     expect(row!.twoFactorLastStep).toBeUndefined();
     expect(row!.twoFactorLockedUntil).toBeUndefined();
+    // A code of the old set must not outlive the secret it was a stand-in for.
+    expect(row!.twoFactorBackupCodes ?? []).toHaveLength(0);
     expect(row!.twoFactorFailedCount).toBe(0);
     expect(row!.sessionVersion).toBe(1);
     expect(

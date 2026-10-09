@@ -130,7 +130,7 @@ export const createApp = ({
   // Managing one's own account: name, password, other devices. Verified accounts only, like the
   // rest of the product - the sign-in itself lives under `/api/auth`.
   const sessions = createAuthService({ env, logger });
-  const twoFactor = createTwoFactorService({ env });
+  const twoFactor = createTwoFactorService({ env, logger, mailer: appMailer });
   const accountService = createAccountService({
     logger,
     mailer: appMailer,

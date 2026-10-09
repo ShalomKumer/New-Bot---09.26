@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { displayNameSchema } from '../auth/auth.schemas.js';
 import { passwordSchema } from '../auth/password.js';
-import { twoFactorCodeSchema } from '../auth/two-factor/two-factor.schemas.js';
+import { totpCodeSchema, twoFactorCodeSchema } from '../auth/two-factor/two-factor.schemas.js';
 
 export const updateAccountSchema = z.object({ displayName: displayNameSchema }).strict();
 export type UpdateAccountInput = z.infer<typeof updateAccountSchema>;
@@ -38,13 +38,19 @@ export const startTwoFactorSetupSchema = z
   .strict();
 export type StartTwoFactorSetupInput = z.infer<typeof startTwoFactorSetupSchema>;
 
-export const enableTwoFactorSchema = z.object({ code: twoFactorCodeSchema }).strict();
+export const enableTwoFactorSchema = z.object({ code: totpCodeSchema }).strict();
 export type EnableTwoFactorInput = z.infer<typeof enableTwoFactorSchema>;
 
 export const disableTwoFactorSchema = z
   .object({ currentPassword: currentPasswordSchema, code: twoFactorCodeSchema })
   .strict();
 export type DisableTwoFactorInput = z.infer<typeof disableTwoFactorSchema>;
+
+/** A new set of backup codes: both factors, like turning it off. */
+export const regenerateBackupCodesSchema = z
+  .object({ currentPassword: currentPasswordSchema, code: twoFactorCodeSchema })
+  .strict();
+export type RegenerateBackupCodesInput = z.infer<typeof regenerateBackupCodesSchema>;
 
 /** The action has no input, but the body is still checked: nothing unexpected gets through. */
 export const endOtherSessionsSchema = z.object({}).strict();

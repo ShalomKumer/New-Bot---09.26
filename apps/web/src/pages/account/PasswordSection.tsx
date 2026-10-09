@@ -16,7 +16,7 @@ import {
   validateChangedPassword,
   validateExistingPassword,
   validatePasswordConfirmation,
-  validateTwoFactorCode,
+  validateSecondFactor,
 } from '../auth/validation.js';
 import { sectionClassName } from './sectionStyle.js';
 
@@ -39,6 +39,7 @@ export const PasswordSection = ({ hasPassword }: PasswordSectionProps) => {
   const [newPassword, setNewPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [twoFactorCode, setTwoFactorCode] = useState('');
+  const [backup, setBackup] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | undefined>(undefined);
   const [done, setDone] = useState(false);
@@ -92,6 +93,12 @@ export const PasswordSection = ({ hasPassword }: PasswordSectionProps) => {
     );
   }
 
+  const changeBackup = (next: boolean) => {
+    setBackup(next);
+    setTwoFactorCode('');
+    setErrors((current) => ({ ...current, twoFactorCode: undefined }));
+  };
+
   const update = (field: Field) => (event: ChangeEvent<HTMLInputElement>) => {
     const { value } = event.target;
     if (field === 'currentPassword') setCurrentPassword(value);
@@ -141,7 +148,9 @@ export const PasswordSection = ({ hasPassword }: PasswordSectionProps) => {
       currentPassword: validateExistingPassword(currentPassword),
       newPassword: validateChangedPassword(currentPassword, newPassword, user.email),
       confirmation: validatePasswordConfirmation(newPassword, confirmation),
-      ...(user.twoFactorEnabled ? { twoFactorCode: validateTwoFactorCode(twoFactorCode) } : {}),
+      ...(user.twoFactorEnabled
+        ? { twoFactorCode: validateSecondFactor(twoFactorCode, backup) }
+        : {}),
     };
     if (Object.values(next).some((message) => message !== undefined)) {
       setErrors(next);
@@ -234,6 +243,8 @@ export const PasswordSection = ({ hasPassword }: PasswordSectionProps) => {
             error={errors.twoFactorCode}
             hint="הקוד שמוצג עכשיו באפליקציית האימות"
             readOnly={submitting}
+            backup={backup}
+            onBackupChange={changeBackup}
           />
         )}
 

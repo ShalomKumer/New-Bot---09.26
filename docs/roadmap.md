@@ -169,8 +169,8 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
   of this entry, the field border at 1.5:1, was settled with the user in `feature/web-polish`: a
   `line-strong` token for fields, 3:1 on both surfaces, `docs/design.md`.)
 - Signal worker - durable queue, per-signal fan-out, order execution.
-- **Two-factor, what is left** (`docs/two-factor.md`, "Not covered yet"): backup codes, and with them
-  two-factor for regular users.
+- **Two-factor, what is left** (`docs/two-factor.md`, "Not covered yet"): recent re-authentication for other
+  sensitive actions. (Backup codes and two-factor for regular users: `feature/two-factor-backup-codes`.)
 - Account page extras (`docs/account.md`, "Not covered yet"): changing the email, deleting the account,
   listing the devices one by one. Changing the password while signed in is BUILT in
   `feature/account-page`; adding one to a Google-only account in `feature/google-account-password`.

@@ -6,6 +6,7 @@ import {
   createTestLogger,
   enableTwoFactorFor,
   forgetUsedCodes,
+  giveBackupCodesTo,
   totpNow,
   useMemoryMongo,
   waitForAuditEntry,
@@ -323,6 +324,71 @@ describe('POST /api/auth/2fa', () => {
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
     // Nothing was counted against the code lock.
     expect((await complete(challenge, totpNow(secret))).status).toBe(200);
+  });
+
+  describe('with a backup code', () => {
+    it('signs in, spends the code, and the same code is no good for a new challenge', async () => {
+      const { user } = await makeProtectedAccount();
+      const [first] = await giveBackupCodesTo(user._id, env);
+
+      const res = await complete(await startChallenge(), first!);
+
+      expect(res.status).toBe(200);
+      expect(res.body.user).toMatchObject({ email: CREDENTIALS.email });
+      const row = await UserModel.findById(user._id).select('+twoFactorBackupCodes');
+      expect(row!.twoFactorBackupCodes).toHaveLength(9);
+      const again = await complete(await startChallenge(), first!);
+      expect(again.status).toBe(400);
+      expect(again.body.error.code).toBe('INVALID_TWO_FACTOR_CODE');
+    });
+
+    it('takes it in capitals, with spaces and no dash', async () => {
+      const { user } = await makeProtectedAccount();
+      const codes = await giveBackupCodesTo(user._id, env);
+      const typed = ` ${codes[0]!.toUpperCase().replace('-', ' ')} `;
+
+      expect((await complete(await startChallenge(), typed)).status).toBe(200);
+    });
+
+    it('gives one session to a challenge that two backup codes race for', async () => {
+      const { user } = await makeProtectedAccount();
+      const codes = await giveBackupCodesTo(user._id, env);
+      const challenge = await startChallenge();
+
+      const results = await Promise.all([
+        complete(challenge, codes[0]!),
+        complete(challenge, codes[1]!),
+      ]);
+
+      expect(results.filter((r) => r.status === 200)).toHaveLength(1);
+    });
+
+    it('is counted on the code lock: five wrong ones close even the right backup code', async () => {
+      const { user } = await makeProtectedAccount();
+      const [good] = await giveBackupCodesTo(user._id, env);
+      const challenge = await startChallenge();
+      for (let i = 0; i < MAX_FAILED_LOGINS; i += 1) {
+        expect((await complete(challenge, 'aaaaa-bbbbb')).status).toBe(400);
+      }
+
+      const res = await complete(challenge, good!);
+
+      expect(res.status).toBe(429);
+      expect(res.body.error.code).toBe('ACCOUNT_LOCKED');
+    });
+
+    it('writes the refusal to the audit log, without the code', async () => {
+      await makeProtectedAccount();
+      await complete(await startChallenge(), 'aaaaa-bbbbb');
+
+      const entry = await waitForAuditEntry({
+        action: 'auth.two_factor_login',
+        outcome: 'failure',
+      });
+
+      expect(entry.metadata).toEqual({ reason: 'wrong_code' });
+      expect(JSON.stringify(await AuditLogModel.find().lean())).not.toContain('aaaaa');
+    });
   });
 
   it('accepts the code with spaces around it', async () => {

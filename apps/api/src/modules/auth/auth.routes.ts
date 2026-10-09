@@ -50,7 +50,7 @@ export const createAuthRouter = ({
   const requireAuth = createRequireAuth(env);
   const twoFactorLogin = createTwoFactorLoginService({
     logger,
-    twoFactor: createTwoFactorService({ env }),
+    twoFactor: createTwoFactorService({ env, logger, mailer }),
     sessions: service,
   });
   const router = Router();

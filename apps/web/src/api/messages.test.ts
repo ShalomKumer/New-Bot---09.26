@@ -78,7 +78,6 @@ describe('describeError - two-factor', () => {
     ['TWO_FACTOR_CODE_REQUIRED', /אימות דו-שלבי/],
     ['SIGN_IN_EXPIRED', /יש להתחבר מחדש/],
     ['TWO_FACTOR_REQUIRED', /להפעיל אימות דו-שלבי/],
-    ['TWO_FACTOR_ADMINS_ONLY', /מנהלים בלבד/],
     ['TWO_FACTOR_ALREADY_ON', /כבר מופעל/],
     ['TWO_FACTOR_NOT_ON', /אינו מופעל/],
     ['TWO_FACTOR_SETUP_EXPIRED', /ההגדרה פגה/],

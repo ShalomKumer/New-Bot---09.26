@@ -41,8 +41,12 @@ export interface AuthContextValue {
   ) => Promise<void>;
   readonly addPassword: (newPassword: string) => Promise<void>;
   readonly startTwoFactorSetup: (currentPassword: string) => Promise<TwoFactorSetup>;
-  /** The user it returns (two-factor on) is the one in `user` from then on. */
-  readonly enableTwoFactor: (code: string) => Promise<User>;
+  /** The user it returns (two-factor on) is the one in `user` from then on; the codes are for the page to show once. */
+  readonly enableTwoFactor: (code: string) => Promise<readonly string[]>;
+  readonly regenerateBackupCodes: (
+    currentPassword: string,
+    code: string,
+  ) => Promise<readonly string[]>;
   readonly disableTwoFactor: (currentPassword: string, code: string) => Promise<User>;
   readonly signOutOthers: () => Promise<void>;
 }
@@ -125,7 +129,13 @@ export const AuthProvider = ({ client, children }: AuthProviderProps) => {
       addPassword: (newPassword) => forgetUserOn401(client.addPassword(newPassword)),
       startTwoFactorSetup: (currentPassword) =>
         forgetUserOn401(client.startTwoFactorSetup(currentPassword)),
-      enableTwoFactor: (code) => forgetUserOn401(client.enableTwoFactor(code)).then(adopt),
+      enableTwoFactor: (code) =>
+        forgetUserOn401(client.enableTwoFactor(code)).then(({ user: enabled, backupCodes }) => {
+          adopt(enabled);
+          return backupCodes;
+        }),
+      regenerateBackupCodes: (currentPassword, code) =>
+        forgetUserOn401(client.regenerateBackupCodes(currentPassword, code)),
       disableTwoFactor: (currentPassword, code) =>
         forgetUserOn401(client.disableTwoFactor(currentPassword, code)).then(adopt),
       signOutOthers: () => forgetUserOn401(client.signOutOthers()),

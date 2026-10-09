@@ -1,8 +1,11 @@
 import { Types } from 'mongoose';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DecryptionFailedError } from '../../../platform/crypto/secret-box.js';
+import { createMemoryMailer } from '../../../platform/mail/mailer.js';
 import {
   createTestEnv,
+  createTestLogger,
+  giveBackupCodesTo,
   enableTwoFactorFor,
   forgetUsedCodes,
   totpNow,
@@ -21,7 +24,8 @@ import {
 useMemoryMongo();
 
 const env = createTestEnv();
-const service = createTwoFactorService({ env });
+const mailer = createMemoryMailer();
+const service = createTwoFactorService({ env, logger: createTestLogger(env), mailer });
 
 const makeUser = (email = 'admin@example.com') =>
   UserModel.create({ email, displayName: 'Admin', passwordHash: 'x'.repeat(40) });
@@ -275,5 +279,141 @@ describe('seal and open', () => {
     expect(service.open(owner, sealed)).toBe('JBSWY3DPEHPK3PXP');
     expect(() => service.open(new Types.ObjectId(), sealed)).toThrow(DecryptionFailedError);
     expect(JSON.stringify(sealed)).not.toContain('JBSWY3DPEHPK3PXP');
+  });
+});
+
+describe('verifyCode with a backup code', () => {
+  const withCodes = async (email?: string) => {
+    const { user, secret } = await makeProtectedUser(email);
+    const codes = await giveBackupCodesTo(user._id, env);
+    return { user, secret, codes };
+  };
+  const remaining = async (id: Types.ObjectId) =>
+    (await UserModel.findById(id).select('+twoFactorBackupCodes'))?.twoFactorBackupCodes ?? [];
+
+  it('accepts a right code, spends exactly that one and says how many are left', async () => {
+    const { user, codes } = await withCodes();
+    const result = await service.verifyCode(user._id, codes[0]!);
+    expect(result).toEqual({ backupCodesLeft: 9 });
+    expect(await remaining(user._id)).toHaveLength(9);
+  });
+
+  it('takes any way of typing it: capitals, spaces, no dash', async () => {
+    const { user, codes } = await withCodes();
+    await service.verifyCode(user._id, codes[0]!.toUpperCase());
+    await service.verifyCode(user._id, codes[1]!.replace('-', ' '));
+    await service.verifyCode(user._id, codes[2]!.replace('-', ''));
+    expect(await remaining(user._id)).toHaveLength(7);
+  });
+
+  it('is good once: the second use is refused', async () => {
+    const { user, codes } = await withCodes();
+    await service.verifyCode(user._id, codes[0]!);
+    await expect(service.verifyCode(user._id, codes[0]!)).rejects.toBeInstanceOf(
+      TwoFactorRefusedError,
+    );
+  });
+
+  it('gives exactly one success to parallel uses of the same code', async () => {
+    const { user, codes } = await withCodes();
+    const results = await Promise.allSettled(
+      Array.from({ length: 6 }, () => service.verifyCode(user._id, codes[0]!)),
+    );
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(await remaining(user._id)).toHaveLength(9);
+  });
+
+  it('refuses a wrong code and counts it on the code lock', async () => {
+    const { user } = await withCodes();
+    await expect(service.verifyCode(user._id, 'aaaaa-bbbbb')).rejects.toMatchObject({
+      code: 'INVALID_TWO_FACTOR_CODE',
+    });
+    expect((await state(user._id))?.twoFactorFailedCount).toBe(1);
+  });
+
+  it('counts a code that cannot exist on the lock, without looking anything up', async () => {
+    const { user } = await withCodes();
+    await expect(service.verifyCode(user._id, 'nope!')).rejects.toBeInstanceOf(
+      TwoFactorRefusedError,
+    );
+    expect((await state(user._id))?.twoFactorFailedCount).toBe(1);
+  });
+
+  it("refuses another account's code", async () => {
+    const mine = await withCodes('mine@example.com');
+    const theirs = await withCodes('theirs@example.com');
+    await expect(service.verifyCode(mine.user._id, theirs.codes[0]!)).rejects.toBeInstanceOf(
+      TwoFactorRefusedError,
+    );
+    expect(await remaining(theirs.user._id)).toHaveLength(10);
+  });
+
+  it("does not honour another account's hash copied into this account's list", async () => {
+    const mine = await withCodes('mine@example.com');
+    const theirs = await withCodes('theirs@example.com');
+    const theirHash = (await UserModel.findById(theirs.user._id).select('+twoFactorBackupCodes'))!
+      .twoFactorBackupCodes![0]!;
+    await UserModel.updateOne(
+      { _id: mine.user._id },
+      { $push: { twoFactorBackupCodes: theirHash } },
+    );
+
+    // Their code hashes to a value bound to THEIR id: under mine it is a different value.
+    await expect(service.verifyCode(mine.user._id, theirs.codes[0]!)).rejects.toBeInstanceOf(
+      TwoFactorRefusedError,
+    );
+  });
+
+  it('is locked out like the app code: five wrong tries close even a right code', async () => {
+    const { user, codes } = await withCodes();
+    for (let i = 0; i < MAX_FAILED_LOGINS; i += 1) {
+      await expect(service.verifyCode(user._id, 'aaaaa-bbbbb')).rejects.toBeInstanceOf(
+        TwoFactorRefusedError,
+      );
+    }
+    await expect(service.verifyCode(user._id, codes[0]!)).rejects.toBeInstanceOf(
+      AccountLockedError,
+    );
+    expect(await remaining(user._id)).toHaveLength(10);
+  });
+
+  it('forgives the count on a right code', async () => {
+    const { user, codes } = await withCodes();
+    await UserModel.updateOne({ _id: user._id }, { $set: { twoFactorFailedCount: 3 } });
+    await service.verifyCode(user._id, codes[0]!);
+    expect((await state(user._id))?.twoFactorFailedCount).toBe(0);
+  });
+
+  it('does not work for an account that has two-factor off', async () => {
+    const { user, codes } = await withCodes();
+    await UserModel.updateOne({ _id: user._id }, { $set: { twoFactorEnabled: false } });
+    await expect(service.verifyCode(user._id, codes[0]!)).rejects.toBeInstanceOf(
+      TwoFactorRefusedError,
+    );
+  });
+
+  it('emails the owner how many are left, without the code', async () => {
+    const { user, codes } = await withCodes();
+    mailer.clear();
+    await service.verifyCode(user._id, codes[0]!);
+    await vi.waitFor(() => expect(mailer.sent).toHaveLength(1));
+    const mail = mailer.sent[0]!;
+    expect(mail.to).toBe('admin@example.com');
+    expect(mail.text).toContain('נשארו 9');
+    expect(mail.text + mail.html).not.toContain(codes[0]!);
+  });
+
+  it('still succeeds when the mail cannot be sent', async () => {
+    const { user, codes } = await withCodes();
+    mailer.failWith(new Error('smtp down'));
+    await expect(service.verifyCode(user._id, codes[0]!)).resolves.toEqual({ backupCodesLeft: 9 });
+    mailer.failWith(null);
+  });
+
+  it('keeps an app code working beside the backup codes', async () => {
+    const { user, secret } = await withCodes();
+    await expect(service.verifyCode(user._id, totpNow(secret))).resolves.toEqual({
+      backupCodesLeft: null,
+    });
   });
 });

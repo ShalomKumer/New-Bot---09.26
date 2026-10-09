@@ -20,6 +20,8 @@ export interface User {
 export interface AccountSummary {
   readonly user: User;
   readonly signIn: { readonly password: boolean; readonly google: boolean };
+  /** Unused backup codes; `null` while two-factor is off. */
+  readonly backupCodesLeft: number | null;
 }
 
 export interface RegisterInput {
@@ -50,6 +52,12 @@ export const isTwoFactorRequired = (result: LoginResult): result is TwoFactorReq
 export interface TwoFactorSetup {
   readonly secret: string;
   readonly otpauthUrl: string;
+}
+
+/** Turning two-factor on: the user, and the ten backup codes - shown once, never sent again. */
+export interface TwoFactorEnabled {
+  readonly user: User;
+  readonly backupCodes: readonly string[];
 }
 
 export interface AuthClient {
@@ -95,8 +103,13 @@ export interface AuthClient {
   addPassword(newPassword: string): Promise<void>;
   /** Step one of turning two-factor on (admins): the password, and a secret comes back. Nothing is on yet. */
   startTwoFactorSetup(currentPassword: string): Promise<TwoFactorSetup>;
-  /** Step two: the first code from the app turns it on. Every other session ends. */
-  enableTwoFactor(code: string): Promise<User>;
+  /**
+   * Step two: the first code from the app turns it on. Every other session ends. The answer carries
+   * the first set of backup codes - the only time they are shown.
+   */
+  enableTwoFactor(code: string): Promise<TwoFactorEnabled>;
+  /** A new set of ten backup codes (the old set stops working). Needs the password AND a code. */
+  regenerateBackupCodes(currentPassword: string, code: string): Promise<readonly string[]>;
   /** Needs the password AND a code. Every other session ends. */
   disableTwoFactor(currentPassword: string, code: string): Promise<User>;
   /** Ends every other session of the account. This browser stays signed in. */
@@ -212,9 +225,13 @@ export const createAuthClient = (options: AuthClientOptions): AuthClient => {
       }),
 
     enableTwoFactor: (code) =>
-      request<{ user: User }>('/api/account/2fa/enable', { method: 'POST', body: { code } }).then(
-        userOf,
-      ),
+      request<TwoFactorEnabled>('/api/account/2fa/enable', { method: 'POST', body: { code } }),
+
+    regenerateBackupCodes: (currentPassword, code) =>
+      request<{ backupCodes: readonly string[] }>('/api/account/2fa/backup-codes', {
+        method: 'POST',
+        body: { currentPassword, code },
+      }).then((payload) => payload.backupCodes),
 
     disableTwoFactor: (currentPassword, code) =>
       request<{ user: User }>('/api/account/2fa/disable', {

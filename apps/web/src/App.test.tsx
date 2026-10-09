@@ -125,6 +125,7 @@ describe('App routing', () => {
     client.account.mockResolvedValue({
       user: sampleUser({ emailVerified: true }),
       signIn: { password: true, google: false },
+      backupCodesLeft: null,
     });
 
     renderAt('/account', client);

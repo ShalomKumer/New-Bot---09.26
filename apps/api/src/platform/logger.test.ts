@@ -20,6 +20,8 @@ describe('createLogger', () => {
     'newPassword',
     'twoFactorCode',
     'twoFactorSecret',
+    'twoFactorBackupCodes',
+    'backupCodes',
     'otpauthUrl',
     'apiSecret',
     'refreshToken',

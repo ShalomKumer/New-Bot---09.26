@@ -15,20 +15,24 @@ import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import {
   normalizeTwoFactorCode,
   validateExistingPassword,
+  validateSecondFactor,
   validateTwoFactorCode,
 } from '../auth/validation.js';
+import { BackupCodesPanel } from './BackupCodesPanel.js';
 import { sectionClassName } from './sectionStyle.js';
 
 /**
  * idle: the state of the account and the button that starts a change.
  * password / scan: turning it on - the password first, then the secret and the first code.
- * disable: turning it off - the password and a code.
+ * codes: the ten backup codes, shown once, after turning it on or asking for a new set.
+ * disable / renew: turning it off, or replacing the backup codes - the password and a code.
  */
-type Stage = 'idle' | 'password' | 'scan' | 'disable';
+type Stage = 'idle' | 'password' | 'scan' | 'codes' | 'disable' | 'renew';
 type Field = 'password' | 'code';
 type Errors = Partial<Record<Field, string | undefined>>;
 
 const ON_MESSAGE = 'האימות הדו-שלבי הופעל. כל ההתחברויות האחרות נותקו, והדפדפן הזה נשאר מחובר';
+const RENEWED_MESSAGE = 'נוצר סט חדש של קודי גיבוי. הקודים הישנים כבר לא תקפים';
 const OFF_MESSAGE =
   'האימות הדו-שלבי כובה. כל ההתחברויות האחרות נותקו, ופעולות הניהול חסומות עד שתפעילו אותו מחדש';
 
@@ -38,15 +42,19 @@ const grouped = (secret: string): string => secret.match(/.{1,4}/g)?.join(' ') ?
 export interface TwoFactorSectionProps {
   /** False for an account that signs in with Google only: turning it on asks for the password. */
   readonly hasPassword: boolean;
+  /** Unused backup codes as the account page loaded them; `null` while two-factor is off. */
+  readonly backupCodesLeft: number | null;
 }
 
 /**
- * Two-factor authentication, for now an admin's. Turning it on hands the secret to the page once
- * (to draw the QR code and the typed key) and keeps it in this component's memory only: it is gone
- * as soon as the setup ends or is cancelled.
+ * Two-factor authentication, for everyone (mandatory for admins). Turning it on hands the secret to
+ * the page once (to draw the QR code and the typed key) and keeps it in this component's memory
+ * only: it is gone as soon as the setup ends or is cancelled. The backup codes follow the same rule:
+ * they live in this component's memory until the person says they saved them.
  */
-export const TwoFactorSection = ({ hasPassword }: TwoFactorSectionProps) => {
-  const { user, startTwoFactorSetup, enableTwoFactor, disableTwoFactor } = useAuth();
+export const TwoFactorSection = ({ hasPassword, backupCodesLeft }: TwoFactorSectionProps) => {
+  const { user, startTwoFactorSetup, enableTwoFactor, disableTwoFactor, regenerateBackupCodes } =
+    useAuth();
   const announce = useAnnounce();
   const headingId = useId();
   const keyLabelId = useId();
@@ -55,6 +63,10 @@ export const TwoFactorSection = ({ hasPassword }: TwoFactorSectionProps) => {
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [setup, setSetup] = useState<TwoFactorSetup | null>(null);
+  const [backup, setBackup] = useState(false);
+  const [codes, setCodes] = useState<readonly string[]>([]);
+  // The count the page loaded, until this card changes it (a new set, or the first one).
+  const [left, setLeft] = useState(backupCodesLeft);
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | undefined>(undefined);
   const [notice, setNotice] = useState<string | undefined>(undefined);
@@ -64,19 +76,38 @@ export const TwoFactorSection = ({ hasPassword }: TwoFactorSectionProps) => {
   // Leaving a form removes the control that has focus: put it on the button that opens the next
   // thing, instead of letting it fall to the top of the page.
   const trigger = useRef<HTMLButtonElement>(null);
+  const renewTrigger = useRef<HTMLButtonElement>(null);
+  const disableTrigger = useRef<HTMLButtonElement>(null);
+  const lastOpened = useRef<'renew' | 'disable'>('renew');
   // The password form is replaced by the steps: focus goes to them, not to the top of the page.
   const steps = useRef<HTMLOListElement>(null);
   const previous = useRef<Stage>('idle');
+  const isOnNow = user?.twoFactorEnabled === true;
   useEffect(() => {
-    if (previous.current !== 'idle' && stage === 'idle') trigger.current?.focus();
+    if (previous.current !== 'idle' && stage === 'idle') {
+      // Back on the card: the button that opened what just closed, or the one that is left of it.
+      (isOnNow
+        ? lastOpened.current === 'disable'
+          ? disableTrigger
+          : renewTrigger
+        : trigger
+      ).current?.focus();
+    }
     if (stage === 'scan') steps.current?.focus();
     previous.current = stage;
-  }, [stage]);
+  }, [stage, isOnNow]);
+
+  // The codes are shown once and live in this component's memory: closing or reloading the tab while
+  // they are on screen would lose them for good, so the browser asks first. (Not for in-app navigation.)
+  const showingCodes = stage === 'codes';
+  useEffect(() => {
+    if (!showingCodes) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [showingCodes]);
 
   if (user === null) return null;
-  // Admins only for now - except an account that has it on and is no longer an admin, which must be
-  // able to turn it off.
-  if (!user.twoFactorEnabled && user.role !== 'admin') return null;
   const isOn = user.twoFactorEnabled;
 
   const reset = () => {
@@ -84,11 +115,20 @@ export const TwoFactorSection = ({ hasPassword }: TwoFactorSectionProps) => {
     setPassword('');
     setCode('');
     setSetup(null);
+    setBackup(false);
+    setCodes([]);
     setErrors({});
     setFormError(undefined);
   };
 
-  const begin = (next: 'password' | 'disable') => {
+  const changeBackup = (next: boolean) => {
+    setBackup(next);
+    setCode('');
+    setErrors((current) => ({ ...current, code: undefined }));
+  };
+
+  const begin = (next: 'password' | 'disable' | 'renew') => {
+    if (next !== 'password') lastOpened.current = next;
     reset();
     setNotice(undefined);
     setStage(next);
@@ -134,11 +174,14 @@ export const TwoFactorSection = ({ hasPassword }: TwoFactorSectionProps) => {
     if (submitting) return;
     setFormError(undefined);
 
+    const asksPassword = stage === 'password' || stage === 'disable' || stage === 'renew';
     const next: Errors = {
-      ...(stage === 'password' || stage === 'disable'
-        ? { password: validateExistingPassword(password) }
+      ...(asksPassword ? { password: validateExistingPassword(password) } : {}),
+      // The first code of a setup is the app's; where a backup code is accepted, the switch decides.
+      ...(stage === 'scan' ? { code: validateTwoFactorCode(code) } : {}),
+      ...(stage === 'disable' || stage === 'renew'
+        ? { code: validateSecondFactor(code, backup) }
         : {}),
-      ...(stage === 'scan' || stage === 'disable' ? { code: validateTwoFactorCode(code) } : {}),
     };
     if (Object.values(next).some((message) => message !== undefined)) {
       setErrors(next);
@@ -154,10 +197,22 @@ export const TwoFactorSection = ({ hasPassword }: TwoFactorSectionProps) => {
         setErrors({});
         setStage('scan');
       } else if (stage === 'scan') {
-        await enableTwoFactor(normalizeTwoFactorCode(code));
+        const fresh = await enableTwoFactor(normalizeTwoFactorCode(code));
+        lastOpened.current = 'renew';
         reset();
+        setCodes(fresh);
+        setLeft(fresh.length);
+        setStage('codes');
         setNotice(ON_MESSAGE);
         announce(ON_MESSAGE);
+      } else if (stage === 'renew') {
+        const fresh = await regenerateBackupCodes(password, normalizeTwoFactorCode(code));
+        lastOpened.current = 'renew';
+        reset();
+        setCodes(fresh);
+        setLeft(fresh.length);
+        setStage('codes');
+        announce(RENEWED_MESSAGE);
       } else if (stage === 'disable') {
         await disableTwoFactor(password, normalizeTwoFactorCode(code));
         reset();
@@ -202,7 +257,7 @@ export const TwoFactorSection = ({ hasPassword }: TwoFactorSectionProps) => {
         אימות דו-שלבי
       </h2>
 
-      {notice !== undefined && stage === 'idle' && (
+      {notice !== undefined && (stage === 'idle' || stage === 'codes') && (
         <Alert tone="success" silent>
           {notice}.
         </Alert>
@@ -212,8 +267,9 @@ export const TwoFactorSection = ({ hasPassword }: TwoFactorSectionProps) => {
       {stage === 'idle' && !isOn && (
         <>
           <p className="text-ink-muted">
-            אימות דו-שלבי מוסיף לסיסמה קוד בן 6 ספרות שמתחלף כל חצי דקה באפליקציה בטלפון. כמנהלים,
-            אי אפשר להשתמש בפעולות ניהול בלעדיו.
+            אימות דו-שלבי מוסיף לסיסמה קוד בן 6 ספרות שמתחלף כל חצי דקה באפליקציה בטלפון. בהפעלה
+            תקבלו עשרה קודי גיבוי למקרה שהטלפון יאבד.
+            {user.role === 'admin' && ' כמנהלים, אי אפשר להשתמש בפעולות ניהול בלעדיו.'}
           </p>
           {hasPassword ? (
             <Button
@@ -227,10 +283,20 @@ export const TwoFactorSection = ({ hasPassword }: TwoFactorSectionProps) => {
           ) : (
             <p className="text-ink-muted">
               ההפעלה דורשת סיסמה, והחשבון הזה נכנס עם Google בלבד. הוסיפו קודם סיסמה בכרטיס
-              &quot;סיסמה&quot;, ואז אפשר להפעיל. עד אז פעולות הניהול יישארו חסומות.
+              &quot;סיסמה&quot;, ואז אפשר להפעיל.
+              {user.role === 'admin' && ' עד אז פעולות הניהול יישארו חסומות.'}
             </p>
           )}
         </>
+      )}
+
+      {stage === 'codes' && (
+        <BackupCodesPanel
+          codes={codes}
+          onDone={() => {
+            reset();
+          }}
+        />
       )}
 
       {stage === 'idle' && isOn && (
@@ -239,14 +305,29 @@ export const TwoFactorSection = ({ hasPassword }: TwoFactorSectionProps) => {
             האימות הדו-שלבי <strong className="font-semibold text-ink">פעיל</strong>. כל התחברות,
             שינוי סיסמה ואיפוס סיסמה דורשים קוד מהאפליקציה.
           </p>
-          <Button
-            ref={trigger}
-            variant="secondary"
-            onClick={() => begin('disable')}
-            className="w-full"
-          >
-            כיבוי האימות הדו-שלבי
-          </Button>
+          <p className="text-ink-muted" data-testid="backup-codes-left">
+            {left === null || left === 0
+              ? 'לא נשארו קודי גיבוי. כדאי ליצור סט חדש.'
+              : `נשארו ${left} קודי גיבוי.`}
+          </p>
+          <div className="flex flex-col gap-3">
+            <Button
+              ref={renewTrigger}
+              variant="secondary"
+              onClick={() => begin('renew')}
+              className="w-full"
+            >
+              יצירת סט קודי גיבוי חדש
+            </Button>
+            <Button
+              ref={disableTrigger}
+              variant="secondary"
+              onClick={() => begin('disable')}
+              className="w-full"
+            >
+              כיבוי האימות הדו-שלבי
+            </Button>
+          </div>
         </>
       )}
 
@@ -346,8 +427,34 @@ export const TwoFactorSection = ({ hasPassword }: TwoFactorSectionProps) => {
             onChange={changeCode}
             error={errors.code}
             readOnly={submitting}
+            backup={backup}
+            onBackupChange={changeBackup}
           />
           {buttons('כיבוי', 'secondary')}
+        </form>
+      )}
+
+      {stage === 'renew' && (
+        <form
+          ref={formRef}
+          noValidate
+          onSubmit={submit}
+          onKeyDown={cancelOnEscape}
+          className="flex flex-col gap-5"
+        >
+          <Alert tone="info">
+            סט חדש מבטל את כל הקודים הישנים מיד. ההתחברויות הפתוחות לא ינותקו.
+          </Alert>
+          {passwordField}
+          <TwoFactorCodeInput
+            value={code}
+            onChange={changeCode}
+            error={errors.code}
+            readOnly={submitting}
+            backup={backup}
+            onBackupChange={changeBackup}
+          />
+          {buttons('יצירת סט חדש')}
         </form>
       )}
     </section>

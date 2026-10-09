@@ -423,7 +423,8 @@ describe('createAuthClient - two-factor', () => {
     const off = sampleUser({ role: 'admin', twoFactorEnabled: false });
     const { client, fetchImpl } = setup(
       json(200, { secret: 'ABCD', otpauthUrl: 'otpauth://totp/x' }),
-      json(200, { user: on }),
+      json(200, { user: on, backupCodes: ['abcde-fghjk'] }),
+      json(200, { backupCodes: ['mnpqr-stuvw'] }),
       json(200, { user: off }),
     );
 
@@ -431,18 +432,24 @@ describe('createAuthClient - two-factor', () => {
       secret: 'ABCD',
       otpauthUrl: 'otpauth://totp/x',
     });
-    expect(await client.enableTwoFactor('123456')).toEqual(on);
+    expect(await client.enableTwoFactor('123456')).toEqual({
+      user: on,
+      backupCodes: ['abcde-fghjk'],
+    });
+    expect(await client.regenerateBackupCodes('pw', 'abcde-fghjk')).toEqual(['mnpqr-stuvw']);
     expect(await client.disableTwoFactor('pw', '654321')).toEqual(off);
 
-    const calls = [0, 1, 2].map((i) => callOf(fetchImpl, i));
+    const calls = [0, 1, 2, 3].map((i) => callOf(fetchImpl, i));
     expect(calls.map((c) => c.url)).toEqual([
       'https://api.test/api/account/2fa/setup',
       'https://api.test/api/account/2fa/enable',
+      'https://api.test/api/account/2fa/backup-codes',
       'https://api.test/api/account/2fa/disable',
     ]);
     expect(calls.map((c) => JSON.parse(String(c.init.body)))).toEqual([
       { currentPassword: 'pw' },
       { code: '123456' },
+      { currentPassword: 'pw', code: 'abcde-fghjk' },
       { currentPassword: 'pw', code: '654321' },
     ]);
   });

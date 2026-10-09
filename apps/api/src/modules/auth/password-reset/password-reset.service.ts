@@ -121,7 +121,7 @@ export const createPasswordResetService = ({
   mailer,
 }: PasswordResetDependencies): PasswordResetService => {
   const audit = createAuditService(logger);
-  const twoFactor = createTwoFactorService({ env });
+  const twoFactor = createTwoFactorService({ env, logger, mailer });
 
   /** Always our own web app - never a host taken from the request. */
   const webUrl = (path: string): string => `${env.WEB_APP_URL.replace(/\/+$/, '')}${path}`;

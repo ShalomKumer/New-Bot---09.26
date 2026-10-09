@@ -62,6 +62,13 @@ const userSchema = new Schema(
     twoFactorFailedCount: { type: Number, required: true, default: 0, select: false },
     twoFactorLockedUntil: { type: Date, select: false },
 
+    /**
+     * The unused backup codes, each as its keyed hash (`backup-codes.ts`) - never the code. A code is
+     * spent by pulling its hash out in one atomic write, so it is good once. Present while two-factor
+     * is on; a new set replaces the whole array.
+     */
+    twoFactorBackupCodes: { type: [String], select: false },
+
     lastLoginAt: { type: Date },
 
     /**
@@ -98,6 +105,7 @@ const userSchema = new Schema(
         delete ret['twoFactorLastStep'];
         delete ret['twoFactorFailedCount'];
         delete ret['twoFactorLockedUntil'];
+        delete ret['twoFactorBackupCodes'];
         delete ret['failedLoginCount'];
         delete ret['lockedUntil'];
         delete ret['sessionVersion'];

@@ -10,7 +10,7 @@ import { Layout } from '../../components/Layout.js';
 import { TwoFactorCodeInput } from '../../components/TwoFactorCodeInput.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
-import { normalizeTwoFactorCode, validateTwoFactorCode } from './validation.js';
+import { normalizeTwoFactorCode, validateSecondFactor } from './validation.js';
 
 /**
  * The second step of signing in, for an account with two-factor on: the password (or Google) was
@@ -22,6 +22,7 @@ export const TwoFactorLoginPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [code, setCode] = useState('');
+  const [backup, setBackup] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
   const [formError, setFormError] = useState<string | undefined>(undefined);
   const [expired, setExpired] = useState(false);
@@ -33,12 +34,18 @@ export const TwoFactorLoginPage = () => {
     setError(undefined);
   };
 
+  const changeBackup = (next: boolean) => {
+    setBackup(next);
+    setCode('');
+    setError(undefined);
+  };
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (submitting) return;
     setFormError(undefined);
 
-    const problem = validateTwoFactorCode(code);
+    const problem = validateSecondFactor(code, backup);
     if (problem !== undefined) {
       setError(problem);
       focusFirstInvalid();
@@ -89,6 +96,8 @@ export const TwoFactorLoginPage = () => {
               error={error}
               readOnly={submitting}
               autoFocus
+              backup={backup}
+              onBackupChange={changeBackup}
             />
             <Button type="submit" loading={submitting} className="w-full">
               אימות

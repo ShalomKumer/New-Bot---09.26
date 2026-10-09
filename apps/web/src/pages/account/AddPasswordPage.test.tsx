@@ -14,6 +14,7 @@ const PASSWORD = 'a brand new passphrase 42';
 const summaryOf = (overrides: Partial<AccountSummary['signIn']> = {}): AccountSummary => ({
   user: sampleUser({ emailVerified: true }),
   signIn: { password: false, google: true, ...overrides },
+  backupCodesLeft: null,
 });
 
 const announcement = () => document.querySelector('.sr-only[aria-live]');

@@ -1,4 +1,4 @@
-import { AppError, ConflictError, UnauthorizedError } from '../../platform/http/errors.js';
+import { ConflictError, UnauthorizedError } from '../../platform/http/errors.js';
 import type { Logger } from '../../platform/logger.js';
 import type { Mailer } from '../../platform/mail/mailer.js';
 import { createAuditService } from '../audit/audit.service.js';
@@ -12,6 +12,7 @@ import {
 import type { IssuedTokens } from '../auth/cookies.js';
 import { revokeAllSessions } from '../auth/sessions.js';
 import { generateTotpSecret, otpauthUrl } from '../auth/two-factor/totp.js';
+import { backupCodesRenewedEmail } from '../auth/two-factor/backup-codes-email.js';
 import {
   twoFactorChangedEmail,
   type TwoFactorChange,
@@ -22,6 +23,7 @@ import { proveCurrentPassword } from './current-password.js';
 import type {
   DisableTwoFactorInput,
   EnableTwoFactorInput,
+  RegenerateBackupCodesInput,
   StartTwoFactorSetupInput,
 } from './account.schemas.js';
 
@@ -29,17 +31,6 @@ import type {
 export const TWO_FACTOR_ISSUER = 'Automatic Trading';
 /** How long a secret that is being set up waits for its first code. */
 export const SETUP_TTL_MINUTES = 15;
-
-/** For now two-factor is for admins only (`docs/two-factor.md`): there are no backup codes yet. */
-export class TwoFactorForAdminsOnlyError extends AppError {
-  constructor() {
-    super(
-      'Two-factor authentication is available to admin accounts only',
-      403,
-      'TWO_FACTOR_ADMINS_ONLY',
-    );
-  }
-}
 
 export class TwoFactorAlreadyOnError extends ConflictError {
   constructor() {
@@ -72,6 +63,15 @@ export interface TwoFactorSettingsResult {
   readonly tokens: IssuedTokens;
 }
 
+/** Turning it on also hands out the first set of backup codes: shown here, once, and never again. */
+export interface TwoFactorEnabledResult extends TwoFactorSettingsResult {
+  readonly backupCodes: readonly string[];
+}
+
+export interface BackupCodesResult {
+  readonly backupCodes: readonly string[];
+}
+
 export interface TwoFactorSettingsService {
   /**
    * Starts turning two-factor on: needs the current password (a stolen session must not be able to
@@ -85,12 +85,22 @@ export interface TwoFactorSettingsService {
   /**
    * Turns it on, with the first code from the app. Ends every session of the account and returns a
    * fresh one for this browser - so a session that was open before cannot outlive the second factor.
+   * The ten backup codes are stored (as hashes) in the same write and returned here, once.
    */
   enable(
     userId: string,
     input: EnableTwoFactorInput,
     meta: RequestMeta,
-  ): Promise<TwoFactorSettingsResult>;
+  ): Promise<TwoFactorEnabledResult>;
+  /**
+   * A new set of ten backup codes, replacing the old set at once. Both factors, like turning it off.
+   * Sessions are NOT ended (nothing about who can sign in changed); the owner is emailed.
+   */
+  regenerateBackupCodes(
+    userId: string,
+    input: RegenerateBackupCodesInput,
+    meta: RequestMeta,
+  ): Promise<BackupCodesResult>;
   /** Turns it off: the password AND a code, then the same end of every other session. */
   disable(
     userId: string,
@@ -131,10 +141,14 @@ export const createTwoFactorSettingsService = ({
   const tellTheOwner = (
     user: { email: string; displayName: string },
     userId: string,
-    change: TwoFactorChange,
+    change: TwoFactorChange | 'codes',
   ): void => {
     void Promise.resolve()
-      .then(() => mailer.send(twoFactorChangedEmail(user, change)))
+      .then(() =>
+        mailer.send(
+          change === 'codes' ? backupCodesRenewedEmail(user) : twoFactorChangedEmail(user, change),
+        ),
+      )
       .catch((error: unknown) => {
         logger.error({ err: error, userId }, 'Failed to send the two-factor email');
       });
@@ -146,10 +160,6 @@ export const createTwoFactorSettingsService = ({
 
       const user = await UserModel.findById(userId).select('+passwordHash');
       if (user === null || user.status !== 'active') throw new UnauthorizedError();
-      if (user.role !== 'admin') {
-        fail('not_admin');
-        throw new TwoFactorForAdminsOnlyError();
-      }
       if (user.twoFactorEnabled) {
         fail('already_on');
         throw new TwoFactorAlreadyOnError();
@@ -199,11 +209,6 @@ export const createTwoFactorSettingsService = ({
         '+twoFactorPendingSecret +twoFactorPendingUntil',
       );
       if (user === null || user.status !== 'active') throw new UnauthorizedError();
-      // The setup was started by an admin; an account demoted since does not finish it.
-      if (user.role !== 'admin') {
-        fail('not_admin');
-        throw new TwoFactorForAdminsOnlyError();
-      }
       if (user.twoFactorEnabled) {
         fail('already_on');
         throw new TwoFactorAlreadyOnError();
@@ -219,6 +224,8 @@ export const createTwoFactorSettingsService = ({
         () => twoFactor.checkSetupCode(user._id, twoFactor.open(user._id, pending), input.code),
         fail,
       );
+      // Only for a code that was accepted: a refused one makes nothing.
+      const backup = twoFactor.newBackupCodes(user._id);
 
       // One write turns it on: the secret that was confirmed (and only if it is still the pending
       // one), the step the code spent, the end of every session through the version.
@@ -241,6 +248,7 @@ export const createTwoFactorSettingsService = ({
             },
             twoFactorLastStep: step,
             twoFactorFailedCount: 0,
+            twoFactorBackupCodes: backup.hashes,
           },
           $unset: { twoFactorPendingSecret: 1, twoFactorPendingUntil: 1, twoFactorLockedUntil: 1 },
           $inc: { sessionVersion: 1 },
@@ -261,7 +269,7 @@ export const createTwoFactorSettingsService = ({
       tellTheOwner(user, userId, 'enabled');
       await revokeAllSessions(userId);
       const tokens = await sessions.issueSession(updated, meta);
-      return { user: toPublicUser(updated), tokens };
+      return { user: toPublicUser(updated), tokens, backupCodes: backup.codes };
     },
 
     async disable(userId, input, meta) {
@@ -287,6 +295,7 @@ export const createTwoFactorSettingsService = ({
             twoFactorPendingUntil: 1,
             twoFactorLastStep: 1,
             twoFactorLockedUntil: 1,
+            twoFactorBackupCodes: 1,
           },
           $inc: { sessionVersion: 1 },
         },
@@ -307,6 +316,39 @@ export const createTwoFactorSettingsService = ({
       await revokeAllSessions(userId);
       const tokens = await sessions.issueSession(updated, meta);
       return { user: toPublicUser(updated), tokens };
+    },
+
+    async regenerateBackupCodes(userId, input, meta) {
+      const fail = recorder('account.two_factor_backup_codes', userId, meta);
+
+      const user = await UserModel.findById(userId).select('+passwordHash');
+      if (user === null || user.status !== 'active') throw new UnauthorizedError();
+      if (!user.twoFactorEnabled) {
+        fail('not_on');
+        throw new TwoFactorNotOnError();
+      }
+      await proveCurrentPassword(user, input.currentPassword, fail);
+      // Spending a backup code to ask for a new set is fine: the whole old set goes either way.
+      await auditingRefusal(() => twoFactor.verifyCode(user._id, input.code), fail);
+
+      const backup = twoFactor.newBackupCodes(user._id);
+      const written = await UserModel.updateOne(
+        { _id: user._id, status: 'active', twoFactorEnabled: true },
+        { $set: { twoFactorBackupCodes: backup.hashes } },
+      );
+      if (written.matchedCount === 0) {
+        fail('changed_meanwhile');
+        throw new AccountChangedError();
+      }
+
+      audit.record({
+        action: 'account.two_factor_backup_codes',
+        actorUserId: userId,
+        ip: meta.ip,
+        userAgent: meta.userAgent,
+      });
+      tellTheOwner(user, userId, 'codes');
+      return { backupCodes: backup.codes };
     },
   };
 };
