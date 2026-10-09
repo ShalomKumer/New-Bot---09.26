@@ -87,7 +87,8 @@ describe('changing the address', () => {
     const address = field('כתובת חדשה');
     expect(address).toHaveFocus();
     expect(address).toHaveAttribute('type', 'email');
-    expect(address).toHaveAttribute('autocomplete', 'email');
+    // Not "email": the browser would offer the address the account has now.
+    expect(address).toHaveAttribute('autocomplete', 'off');
     expect(address).toHaveAttribute('dir', 'ltr');
     expect(field('סיסמה נוכחית')).toHaveAttribute('autocomplete', 'current-password');
     expect(form().queryByLabelText('קוד אימות')).not.toBeInTheDocument();
@@ -131,6 +132,7 @@ describe('changing the address', () => {
     const note = await inPage().findByText(/שלחנו קישור אישור אל/);
     expect(note).toHaveTextContent(NEW_EMAIL);
     expect(note).toHaveTextContent('עד אז ממשיכים להתחבר עם הכתובת הנוכחית');
+    expect(note).toHaveTextContent('שינוי סיסמה או ניתוק מכשירים מבטלים את הקישור');
     expect(announcement()).toHaveTextContent(`נשלח קישור אישור אל ${NEW_EMAIL}`);
     // The row still shows the address that signs in, and the form is gone with the focus back.
     expect(inPage().getByText(EMAIL)).toBeInTheDocument();

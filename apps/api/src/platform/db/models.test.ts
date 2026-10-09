@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose, { Types } from 'mongoose';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -56,6 +58,23 @@ const makeConnection = async (
   botId: Types.ObjectId,
   account: Record<string, unknown> = {},
 ) => ConnectionModel.create({ userId, botId, account: connectionAccountFixture(account) });
+
+describe('the registry', () => {
+  // Production runs with `autoIndex: false`: an index exists there only because `db:indexes` built it
+  // from the models this registry imports. A model left out has no unique index and no TTL.
+  it('has every model file of the codebase, so db:indexes builds its indexes', () => {
+    const modules = fileURLToPath(new URL('../../modules/', import.meta.url));
+    const registry = readFileSync(fileURLToPath(new URL('./models.ts', import.meta.url)), 'utf8');
+    const files = readdirSync(modules, { recursive: true, encoding: 'utf8' })
+      .map((file) => file.replaceAll('\\', '/'))
+      .filter((file) => file.endsWith('.model.ts'));
+
+    expect(files.length).toBeGreaterThan(10);
+    for (const file of files) {
+      expect(registry, file).toContain(`'../../modules/${file.replace(/\.ts$/, '.js')}'`);
+    }
+  });
+});
 
 describe('User', () => {
   it('requires either a password or a Google account', async () => {

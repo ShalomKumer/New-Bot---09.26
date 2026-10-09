@@ -130,7 +130,7 @@ export const createEmailChangeService = ({
         });
       };
 
-      const user = await UserModel.findById(userId).select('+passwordHash +emailChangeSentAt');
+      const user = await UserModel.findById(userId).select('+passwordHash');
       if (user === null || user.status !== 'active') throw new UnauthorizedError();
       // An account with two-factor on needs its code too: asked for before anything is counted.
       if (user.twoFactorEnabled && input.twoFactorCode === undefined) {
@@ -154,22 +154,10 @@ export const createEmailChangeService = ({
         fail('email_taken');
         throw new EmailTakenError();
       }
-      const cooldownEdge = Date.now() - EMAIL_CHANGE_COOLDOWN_SECONDS * 1000;
-      if (
-        user.emailChangeSentAt instanceof Date &&
-        user.emailChangeSentAt.getTime() > cooldownEdge
-      ) {
-        fail('cooldown');
-        throw new EmailChangeCooldownError();
-      }
-
-      // The second factor, last of the checks: a code is spent only on a request that can go through.
-      const { twoFactorCode } = input;
-      if (user.twoFactorEnabled && twoFactorCode !== undefined) {
-        await auditingRefusal(() => twoFactor.verifyCode(user._id, twoFactorCode), fail);
-      }
-
-      // One atomic claim is the cooldown: two requests at once cannot both pass it.
+      // The cooldown is one atomic claim, made BEFORE the code is looked at: two requests at the same
+      // moment cannot both pass it, and the one that loses it has spent no code. Anything that goes wrong
+      // from here gives the claim back, so a refused code or a mail that did not leave costs the person
+      // nothing but a retry.
       const now = new Date();
       const claimed = await UserModel.findOneAndUpdate(
         {
@@ -178,41 +166,63 @@ export const createEmailChangeService = ({
           sessionVersion: user.sessionVersion,
           $or: [
             { emailChangeSentAt: null },
-            { emailChangeSentAt: { $lte: new Date(cooldownEdge) } },
+            {
+              emailChangeSentAt: {
+                $lte: new Date(now.getTime() - EMAIL_CHANGE_COOLDOWN_SECONDS * 1000),
+              },
+            },
           ],
         },
         { $set: { emailChangeSentAt: now } },
       );
       if (claimed === null) {
-        fail('cooldown_or_changed');
+        fail('cooldown');
         throw new EmailChangeCooldownError();
+      }
+      const giveBack = async (): Promise<void> => {
+        await EmailChangeTokenModel.deleteMany({ userId: user._id });
+        await UserModel.updateOne(
+          { _id: user._id, emailChangeSentAt: now },
+          { $unset: { emailChangeSentAt: 1 } },
+        );
+      };
+
+      // The second factor, last of the checks: a code is spent only on a request that can go through.
+      const { twoFactorCode } = input;
+      if (user.twoFactorEnabled && twoFactorCode !== undefined) {
+        try {
+          await auditingRefusal(() => twoFactor.verifyCode(user._id, twoFactorCode), fail);
+        } catch (error) {
+          await giveBack();
+          throw error;
+        }
       }
 
       const token = randomUrlSafeToken(32);
-      // Only the newest link works: a stale one in an older email must die now.
-      await EmailChangeTokenModel.deleteMany({ userId: user._id });
-      await EmailChangeTokenModel.create({
-        userId: user._id,
-        tokenHash: sha256Hex(token),
-        fromEmail: user.email,
-        newEmail: input.newEmail,
-        sessionVersion: user.sessionVersion,
-        expiresAt: new Date(now.getTime() + EMAIL_CHANGE_TTL_MINUTES * 60 * 1000),
-      });
+      try {
+        // Only the newest link works: a stale one in an older email must die now.
+        await EmailChangeTokenModel.deleteMany({ userId: user._id });
+        await EmailChangeTokenModel.create({
+          userId: user._id,
+          tokenHash: sha256Hex(token),
+          fromEmail: user.email,
+          newEmail: input.newEmail,
+          sessionVersion: user.sessionVersion,
+          expiresAt: new Date(now.getTime() + EMAIL_CHANGE_TTL_MINUTES * 60 * 1000),
+        });
+      } catch (error) {
+        await giveBack();
+        throw error;
+      }
 
       try {
         await mailer.send(
-          emailChangeConfirmEmail(
-            { email: input.newEmail, displayName: user.displayName },
-            confirmUrl(token),
-            EMAIL_CHANGE_TTL_MINUTES,
-          ),
+          emailChangeConfirmEmail(input.newEmail, confirmUrl(token), EMAIL_CHANGE_TTL_MINUTES),
         );
       } catch (error) {
         // A link nobody received is worth nothing, and the person should be able to ask again at once.
         logger.error({ err: error, userId }, 'Failed to send the email-change confirmation');
-        await EmailChangeTokenModel.deleteMany({ userId: user._id });
-        await UserModel.updateOne({ _id: user._id }, { $unset: { emailChangeSentAt: 1 } });
+        await giveBack();
         fail('mail_failed');
         throw new EmailChangeNotSentError();
       }

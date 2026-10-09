@@ -1,4 +1,5 @@
 import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -95,6 +96,43 @@ describe('ConfirmEmailChangePage', () => {
       'הקישור אינו תקין או שפג תוקפו. ודאו שאתם מחוברים לחשבון שביקש את ההחלפה',
     );
     expect(screen.getByRole('link', { name: 'לחשבון שלי' })).toBeInTheDocument();
+  });
+
+  it('says what to do when the account changed under the write: ask again, not refresh', async () => {
+    renderPage(undefined, (c) =>
+      c.confirmEmailChange.mockRejectedValue(new ApiError(409, 'ACCOUNT_CHANGED', 'changed')),
+    );
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('בקשו את ההחלפה מחדש');
+    expect(alert).not.toHaveTextContent('רעננו');
+    expect(screen.queryByRole('button', { name: 'נסו שוב' })).not.toBeInTheDocument();
+  });
+
+  it('offers no retry for a link that is dead, or a taken address', async () => {
+    renderPage(undefined, (c) =>
+      c.confirmEmailChange.mockRejectedValue(
+        new ApiError(400, 'INVALID_EMAIL_CHANGE_TOKEN', 'invalid'),
+      ),
+    );
+
+    await screen.findByRole('alert');
+    expect(screen.queryByRole('button', { name: 'נסו שוב' })).not.toBeInTheDocument();
+  });
+
+  it('lets the person try the same link again after a failure that says nothing about it', async () => {
+    const client = renderPage(undefined, (c) =>
+      c.confirmEmailChange.mockRejectedValueOnce(new NetworkError()),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('אין חיבור לשרת');
+
+    await userEvent.click(screen.getByRole('button', { name: 'נסו שוב' }));
+
+    expect(await screen.findByText(NEW_EMAIL)).toBeInTheDocument();
+    // The same token, from the page's memory: the address bar no longer has it.
+    expect(client.confirmEmailChange).toHaveBeenNthCalledWith(2, TOKEN);
+    expect(client.confirmEmailChange).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('button', { name: 'נסו שוב' })).not.toBeInTheDocument();
   });
 
   it('says plainly that the address was taken meanwhile', async () => {

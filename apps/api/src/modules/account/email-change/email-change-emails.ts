@@ -7,18 +7,20 @@ export interface EmailChangeRecipient {
 }
 
 /**
- * To the NEW address: the link that finishes the change. It names no other address - whoever types
- * an address into the form may not own it, and this mail must not tell them anything about the account.
+ * To the NEW address: the link that finishes the change. It names no one and no other address -
+ * whoever types an address into the form may not own it, and this mail (which any verified account
+ * can have sent to any address) must carry nothing of the account, not even its display name, which
+ * is free text.
  */
 export const emailChangeConfirmEmail = (
-  to: EmailChangeRecipient,
+  to: string,
   url: string,
   minutes: number,
 ): OutgoingEmail => ({
-  to: to.email,
+  to,
   subject: 'אישור החלפת כתובת האימייל',
   text: [
-    `שלום ${to.displayName},`,
+    'שלום,',
     '',
     'התקבלה בקשה להחליף את כתובת האימייל של חשבון אצלנו לכתובת זו.',
     `כדי לאשר, יש לפתוח את הקישור הבא בתוך ${String(minutes)} דקות, כשמחוברים לחשבון שביקש את ההחלפה:`,
@@ -28,7 +30,7 @@ export const emailChangeConfirmEmail = (
   ].join('\n'),
   html: [
     '<div dir="rtl" style="font-family:sans-serif;line-height:1.6">',
-    `<p>שלום ${escapeHtml(to.displayName)},</p>`,
+    '<p>שלום,</p>',
     '<p>התקבלה בקשה להחליף את כתובת האימייל של חשבון אצלנו לכתובת זו.</p>',
     `<p>כדי לאשר, יש ללחוץ על הקישור הבא בתוך ${String(minutes)} דקות, כשמחוברים לחשבון שביקש את ההחלפה:</p>`,
     `<p><a href="${escapeHtml(url)}">אישור החלפת הכתובת</a></p>`,

@@ -15,6 +15,7 @@ import {
   waitForAuditEntry,
 } from '../../../test/helpers.js';
 import { createAuthService, MAX_FAILED_LOGINS } from '../../auth/auth.service.js';
+import { RefreshSessionModel } from '../../auth/refresh-session.model.js';
 import { EmailVerificationTokenModel } from '../../auth/email-verification/email-verification-token.model.js';
 import { hashPassword } from '../../auth/password.js';
 import { PasswordResetTokenModel } from '../../auth/password-reset/password-reset-token.model.js';
@@ -179,6 +180,9 @@ describe('POST /api/account/email', () => {
     expect(email.html).toContain('href="http://localhost:5173/account/confirm-email?token=');
     expect(email.text).not.toContain(EMAIL);
     expect(email.html).not.toContain(EMAIL);
+    // Nor the account's name: free text that anyone with an account could have mailed to a stranger.
+    expect(email.text).not.toContain('Shalom');
+    expect(email.html).not.toContain('Shalom');
 
     // The account is the same, this session works, and only the token's hash is stored.
     const user = await stored();
@@ -251,6 +255,22 @@ describe('POST /api/account/email', () => {
 
     expect(res.status).toBe(429);
     expect(res.body.error.code).toBe('ACCOUNT_LOCKED');
+    expect(mailer.sent).toHaveLength(0);
+  });
+
+  it('checks no more guesses than the lock allows, however many arrive at once', async () => {
+    await makeUser();
+    const cookie = await signIn();
+
+    const results = await Promise.all(
+      Array.from({ length: MAX_FAILED_LOGINS + 7 }, () =>
+        askFor(cookie, { currentPassword: 'not the password' }),
+      ),
+    );
+
+    const checked = results.filter((r) => r.status === 400);
+    expect(checked).toHaveLength(MAX_FAILED_LOGINS);
+    expect(results.filter((r) => r.status === 429)).toHaveLength(7);
     expect(mailer.sent).toHaveLength(0);
   });
 
@@ -471,6 +491,75 @@ describe('POST /api/account/email - with two-factor on', () => {
 
     // ...so the same code still works for the request that follows.
     expect((await askFor(cookie, { twoFactorCode: code })).status).toBe(200);
+  });
+});
+
+describe('POST /api/account/email - two-factor, what a refusal costs', () => {
+  const setup = async () => {
+    const user = await makeUser();
+    const secret = await enableTwoFactorFor(user._id, env);
+    await forgetUsedCodes(user._id);
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: EMAIL, password: PASSWORD });
+    const done = await request(app)
+      .post('/api/auth/2fa')
+      .set('Cookie', cookieHeader(login))
+      .send({ code: totpNow(secret) });
+    expect(done.status).toBe(200);
+    await forgetUsedCodes(user._id);
+    return { user, secret, cookie: cookieHeader(done) };
+  };
+  const lastStep = async () =>
+    (await UserModel.findOne({ email: EMAIL }).select('+twoFactorLastStep'))!.twoFactorLastStep;
+
+  it('keeps the code for a wrong password, an address that is taken, and a request inside the cooldown', async () => {
+    const { user, secret, cookie } = await setup();
+    await UserModel.create({ email: NEW_EMAIL, displayName: 'Other', passwordHash: PASSWORD_HASH });
+    const code = totpNow(secret);
+
+    const wrongPassword = await askFor(cookie, { currentPassword: 'no', twoFactorCode: code });
+    const taken = await askFor(cookie, { twoFactorCode: code });
+    await UserModel.updateOne({ _id: user._id }, { $set: { emailChangeSentAt: new Date() } });
+    const cooling = await askFor(cookie, { newEmail: 'free@example.com', twoFactorCode: code });
+
+    expect(wrongPassword.body.error.code).toBe('INCORRECT_PASSWORD');
+    expect(taken.body.error.code).toBe('EMAIL_TAKEN');
+    expect(cooling.body.error.code).toBe('EMAIL_CHANGE_COOLDOWN');
+    expect(await lastStep()).toBeUndefined();
+
+    // None of them spent it: it still opens the request that can go through.
+    await skipCooldown();
+    expect(
+      (await askFor(cookie, { newEmail: 'free@example.com', twoFactorCode: code })).status,
+    ).toBe(200);
+  });
+
+  it('gives the cooldown back when the code is refused, so the next try needs no waiting', async () => {
+    const { secret, cookie } = await setup();
+    const wrong = totpNow(secret) === '000000' ? '111111' : '000000';
+
+    const refused = await askFor(cookie, { twoFactorCode: wrong });
+    expect(refused.body.error.code).toBe('INVALID_TWO_FACTOR_CODE');
+    expect((await stored())!.emailChangeSentAt).toBeUndefined();
+
+    expect((await askFor(cookie, { twoFactorCode: totpNow(secret) })).status).toBe(200);
+  });
+
+  it('spends the code of only one of two requests at the same moment', async () => {
+    const { user, cookie } = await setup();
+    const codes = await giveBackupCodesTo(user._id, env);
+
+    const results = await Promise.all([
+      askFor(cookie, { newEmail: 'one@example.com', twoFactorCode: codes[0]! }),
+      askFor(cookie, { newEmail: 'two@example.com', twoFactorCode: codes[1]! }),
+    ]);
+
+    expect(results.map((r) => r.status).sort()).toEqual([200, 429]);
+    // The loser met the cooldown before its code was looked at: only one of the ten is gone.
+    const left = (await UserModel.findOne({ email: EMAIL }).select('+twoFactorBackupCodes'))!
+      .twoFactorBackupCodes;
+    expect(left).toHaveLength(9);
   });
 });
 
@@ -737,6 +826,48 @@ describe('POST /api/account/email/confirm', () => {
     });
   });
 
+  it('answers 409 and changes nothing when the account changed under the write', async () => {
+    await makeUser();
+    const cookie = await signIn();
+    const token = await askAndRead(cookie);
+    mailer.clear();
+    // The write finds the account is no longer the one the link was asked for (a race).
+    vi.spyOn(UserModel, 'findOneAndUpdate').mockResolvedValueOnce(null as never);
+
+    const res = await confirm(cookie, token);
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('ACCOUNT_CHANGED');
+    expect(res.headers['set-cookie']).toBeUndefined();
+    expect((await UserModel.findOne({ email: EMAIL }))!.sessionVersion).toBe(0);
+    expect(mailer.sent).toHaveLength(0);
+    await waitForAuditEntry({
+      action: 'account.email_change',
+      outcome: 'failure',
+      'metadata.reason': 'changed_meanwhile',
+    });
+  });
+
+  it('has still changed the address, told its owner and killed the old sessions when a later step fails', async () => {
+    await makeUser();
+    const cookie = await signIn();
+    const token = await askAndRead(cookie);
+    mailer.clear();
+    vi.spyOn(RefreshSessionModel, 'updateMany').mockRejectedValueOnce(new Error('db hiccup'));
+
+    const res = await confirm(cookie, token);
+
+    expect(res.status).toBe(500);
+    // The write is the point of no return: the record and the mail to the owner came right after it...
+    expect((await UserModel.findOne({ email: NEW_EMAIL }))!.emailVerified).toBe(true);
+    await waitForAuditEntry({ action: 'account.email_change', outcome: 'success' });
+    await vi.waitFor(() => expect(mailer.sent).toHaveLength(1));
+    expect(mailer.sent[0]!.to).toBe(EMAIL);
+    // ...and the version moved, so the session that asked is dead although its refresh row survived.
+    expect((await me(cookie)).status).toBe(401);
+    expect((await refresh(cookie)).status).toBe(401);
+  });
+
   it('keeps a Google link: the account is still found by its Google subject', async () => {
     await makeUser({ googleId: 'google-sub-1' });
     const cookie = await signIn();
@@ -766,18 +897,47 @@ describe('POST /api/account/email/confirm', () => {
 });
 
 describe('the service called without the route', () => {
-  it('does not write to an old address that was never verified', async () => {
-    const user = await makeUser({ emailVerified: false });
+  const serviceFor = () => {
     const logger = createLogger(env);
-    const sessions = createAuthService({ env, logger });
-    const service = createEmailChangeService({
+    return createEmailChangeService({
       env,
       logger,
       mailer,
-      sessions,
+      sessions: createAuthService({ env, logger }),
       twoFactor: createTwoFactorService({ env, logger, mailer }),
     });
-    const meta = { ip: '127.0.0.1', userAgent: 'test' };
+  };
+  const meta = { ip: '127.0.0.1', userAgent: 'test' };
+
+  it('serves nobody whose account is suspended, for either step', async () => {
+    const user = await makeUser();
+    const service = serviceFor();
+    await service.request(
+      user._id.toString(),
+      { newEmail: NEW_EMAIL, currentPassword: PASSWORD },
+      meta,
+    );
+    const token = tokenIn(mailTo(NEW_EMAIL));
+    mailer.clear();
+    await UserModel.updateOne({ _id: user._id }, { $set: { status: 'suspended' } });
+
+    await expect(
+      service.request(
+        user._id.toString(),
+        { newEmail: 'other@example.com', currentPassword: PASSWORD },
+        meta,
+      ),
+    ).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+    await expect(service.confirm(user._id.toString(), token, meta)).rejects.toMatchObject({
+      code: 'UNAUTHORIZED',
+    });
+    expect((await UserModel.findOne({ _id: user._id }))!.email).toBe(EMAIL);
+    expect(mailer.sent).toHaveLength(0);
+  });
+
+  it('does not write to an old address that was never verified', async () => {
+    const user = await makeUser({ emailVerified: false });
+    const service = serviceFor();
 
     await service.request(
       user._id.toString(),
@@ -791,8 +951,9 @@ describe('the service called without the route', () => {
 
     expect(done.user.email).toBe(NEW_EMAIL);
     expect(done.user.emailVerified).toBe(true);
-    // Nothing is written to a typo that may belong to a stranger.
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    // Nothing is written to a typo that may belong to a stranger. (The mail, when there is one, is
+    // sent right after the write without being waited for: let those steps finish before looking.)
+    await new Promise((resolve) => setImmediate(resolve));
     expect(mailer.sent).toHaveLength(0);
   });
 });

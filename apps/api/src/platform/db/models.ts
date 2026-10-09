@@ -25,6 +25,10 @@ export {
   type PasswordResetToken,
 } from '../../modules/auth/password-reset/password-reset-token.model.js';
 export {
+  EmailChangeTokenModel,
+  type EmailChangeToken,
+} from '../../modules/account/email-change/email-change-token.model.js';
+export {
   AddPasswordGrantModel,
   type AddPasswordGrant,
 } from '../../modules/auth/add-password/grant.model.js';

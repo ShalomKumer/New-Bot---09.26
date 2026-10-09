@@ -172,7 +172,8 @@ export const EmailRow = ({ hasPassword, pendingEmail }: EmailRowProps) => {
               label="כתובת חדשה"
               type="email"
               name="newEmail"
-              autoComplete="email"
+              // Not "email": the browser would offer the address the account has now.
+              autoComplete="off"
               inputMode="email"
               autoCapitalize="none"
               spellCheck={false}
@@ -249,7 +250,7 @@ export const EmailRow = ({ hasPassword, pendingEmail }: EmailRowProps) => {
               <Alert tone="info" silent>
                 שלחנו קישור אישור אל <bdi className="font-medium">{pending}</bdi>. הכתובת של החשבון
                 תתחלף רק אחרי שתפתחו אותו, מהדפדפן הזה, בתוך שעה. עד אז ממשיכים להתחבר עם הכתובת
-                הנוכחית.
+                הנוכחית. שינוי סיסמה או ניתוק מכשירים מבטלים את הקישור.
               </Alert>
             )}
           </>

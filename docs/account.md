@@ -87,10 +87,12 @@ Two steps, and the address does not move in the first.
 1. `POST /api/account/email` `{ newEmail, currentPassword, twoFactorCode? }`. The same proof as a
    password change, in the same order: the code is asked for first (`TWO_FACTOR_CODE_REQUIRED`, nothing
    counted), then the current password on the login lock (claimed BEFORE it is looked at - see "Lock"),
-   then the checks that need no code (the address is not the account's own, nobody else has it, the
-   60-second cooldown), and only then the second factor - so a code is spent only on a request that can
-   go through. The link goes to the **new** address and names no other: whoever types an address into
-   the form may not own it, and that mail must tell them nothing about the account. The answer is
+   then the checks that need no code (the address is not the account's own, nobody else has it), then
+   the 60-second cooldown as one atomic claim, and only then the second factor - so a code is spent only
+   on a request that can go through, and of two requests at the same moment the loser has spent none. A
+   refused code, or a mail that did not leave, gives the claim back. The link goes to the **new** address
+   and names no other address and no name: whoever types an address into the form may not own it, and
+   that mail (any verified account can have it sent to any address) must carry nothing of the account. The answer is
    `{ pendingEmail }`; the account is untouched and every session keeps working.
 2. `POST /api/account/email/confirm` `{ token }`, from `/account/confirm-email?token=...`. One atomic
    write sets the new address, `emailVerified: true` (the link proved the inbox) and `$inc`s
@@ -99,15 +101,15 @@ Two steps, and the address does not move in the first.
    Every link asked for under the old address - verification, password reset, a further change - is
    deleted, and the old address is told (below).
 
-| Rule                                                                 | Why                                                                                                                                         |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| The link is redeemed only by the signed-in account it was issued to. | Proving you can read an inbox is not enough: otherwise someone could ask for _your_ address on their account and have you finish it.        |
-| It is tied to the old address and to `sessionVersion`.               | A password change, a reset, turning two-factor on or off, or another change in between ends the sessions - and the link with them.          |
-| One link per account; each works once; it expires in 60 minutes.     | Asking again deletes the older link. Short on purpose, like the reset link: this one moves the account's address.                           |
-| Only the SHA-256 of the token is stored.                             | A database leak does not hand out valid links.                                                                                              |
-| One error for every bad link (`INVALID_EMAIL_CHANGE_TOKEN`).         | Unknown, expired, used, another account's, from before the sessions ended: no oracle for which tokens exist.                                |
-| 60 s cooldown per account (an atomic claim on `emailChangeSentAt`).  | No mail-bombing through the form; two requests at the same moment cannot both send. The claim is released if the mail cannot be sent.       |
-| The unique index on `email` has the last word.                       | The address may be taken between the request and the link: `EMAIL_TAKEN` (409), said plainly - the person asked for it with their password. |
+| Rule                                                                 | Why                                                                                                                                                                                                   |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The link is redeemed only by the signed-in account it was issued to. | Proving you can read an inbox is not enough: otherwise someone could ask for _your_ address on their account and have you finish it.                                                                  |
+| It is tied to the old address and to `sessionVersion`.               | A password change, a reset, turning two-factor on or off, or another change in between ends the sessions - and the link with them.                                                                    |
+| One link per account; each works once; it expires in 60 minutes.     | Asking again deletes the older link. Short on purpose, like the reset link: this one moves the account's address.                                                                                     |
+| Only the SHA-256 of the token is stored.                             | A database leak does not hand out valid links.                                                                                                                                                        |
+| One error for every bad link (`INVALID_EMAIL_CHANGE_TOKEN`).         | Unknown, expired, used, another account's, from before the sessions ended: no oracle for which tokens exist.                                                                                          |
+| 60 s cooldown per account (an atomic claim on `emailChangeSentAt`).  | No mail-bombing through the form; two requests at the same moment cannot both send. The claim is made before the code is looked at, and given back if the code is refused or the mail cannot be sent. |
+| The unique index on `email` has the last word.                       | The address may be taken between the request and the link: `EMAIL_TAKEN` (409), said plainly - the person asked for it with their password.                                                           |
 
 **The address is asked for with its owner's password, so `EMAIL_TAKEN` is not an oracle for strangers** -
 registration already answers the same code. Case and spaces are read as registration reads them.
