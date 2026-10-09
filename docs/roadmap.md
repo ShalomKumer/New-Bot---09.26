@@ -9,7 +9,10 @@ Nothing is committed. The user's direction (2026-10-07): everything that needs a
 connection - the signal worker, the connectivity monitor, the bot's own numbers - waits until most of
 the front end is done. The next feature is chosen with the user, from the front end first.
 
-Shipped most recently: `feature/change-email` - the account's address changes through a single-use link sent to
+Shipped most recently: `feature/email-change-undo` - the mail to the old address carries a "this was not me"
+link (7 days, single use, no session needed) that puts the address back, sets a new password, ends every
+session and removes a Google sign-in added after the change (`docs/account.md`, "If the change was not yours")
+-, before it `feature/change-email` - the account's address changes through a single-use link sent to
 the NEW address, after the password (and the code, with two-factor on); the account keeps its old address
 until the link is opened, then every session ends and the old address is told (`docs/account.md`, "Changing
 the email") -, before it `feature/two-factor-backup-codes` - ten one-time backup codes for every account with
@@ -179,12 +182,7 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
 - Account page extras (`docs/account.md`, "Not covered yet"): deleting the account, listing the devices one
   by one. Changing the password while signed in is BUILT in `feature/account-page`; adding one to a
   Google-only account in `feature/google-account-password`; changing the email in `feature/change-email`.
-- **Email change, what is left** (`feature/change-email`, 2026-10-09):
-  - **An undo link.** The old address is told of a change, but "forgot password" goes to the _new_
-    address, so an owner who did not do it cannot recover alone. Recommended: a link in the old
-    address's mail - single-use, SHA-256 stored, valid for some days, redeemed WITHOUT a session (like
-    the reset link) - that puts the old address back, ends every session and leaves the reset to do the
-    rest. Worth deciding before real users, since it opens one more unauthenticated route.
+- **Email change, what is left** (`feature/change-email` and `feature/email-change-undo`, 2026-10-09):
   - **A typo at registration.** An unverified account is closed out of the account area, so it cannot
     change a wrong address. The server routes need only `requireAuth` instead of the verified variant
     to allow it; the UI would live on `/verify-email` ("הכתובת שגויה?"). Decide with the user.

@@ -55,11 +55,13 @@ A password that is wrong answers exactly as it does for an account without two-f
 
 ## Where else a code is asked
 
-| Action                          | The code is asked...                                                    |
-| ------------------------------- | ----------------------------------------------------------------------- |
-| `POST /api/account/password`    | after the current password, before the new one is hashed and written.   |
-| `POST /api/auth/password-reset` | before the link is spent: a refused attempt costs the person nothing.   |
-| `POST /api/account/2fa/disable` | together with the password: both, always (`{ currentPassword, code }`). |
+| Action                             | The code is asked...                                                    |
+| ---------------------------------- | ----------------------------------------------------------------------- |
+| `POST /api/account/password`       | after the current password, before the new one is hashed and written.   |
+| `POST /api/auth/password-reset`    | before the link is spent: a refused attempt costs the person nothing.   |
+| `POST /api/account/email`          | first (nothing counted when missing), spent after the cooldown claim.   |
+| `POST /api/auth/email-change-undo` | before the link is spent, like a reset (`docs/account.md`).             |
+| `POST /api/account/2fa/disable`    | together with the password: both, always (`{ currentPassword, code }`). |
 
 For a change or a reset the field is `twoFactorCode`, optional in the schema and required by the service
 for an account that has it on (`400 TWO_FACTOR_CODE_REQUIRED`, before anything is counted). A code sent to an
