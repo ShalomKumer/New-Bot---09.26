@@ -583,6 +583,26 @@ describe('a brand-new Google account is offered a password', () => {
   });
 });
 
+describe('two registrations of the same Google account at once', () => {
+  it('make one account, and offer its password once', async () => {
+    google.respondWith(PROFILE);
+    const [a, b] = await Promise.all([start(), start()]);
+
+    const results = await Promise.all([
+      callback({ code: 'auth-code', state: a.state }, a.cookie),
+      callback({ code: 'auth-code', state: b.state }, b.cookie),
+    ]);
+
+    expect(await UserModel.countDocuments({ googleId: PROFILE.subject })).toBe(1);
+    expect(await AddPasswordGrantModel.countDocuments()).toBe(1);
+    const places = results.map((r) => r.headers['location']).sort();
+    expect(places).toEqual([
+      'http://localhost:5173/',
+      'http://localhost:5173/account/add-password?from=register',
+    ]);
+  });
+});
+
 describe('GET /api/auth/google/add-password', () => {
   /** A Google-only account, signed in, with no grant yet - the state of one that skipped the offer. */
   const signedInWithoutPassword = async () => {
@@ -766,6 +786,17 @@ describe('GET /api/auth/google/callback - proving Google again to add a password
 
     expect(res.headers['location']).toBe(`${ADD_PASSWORD_PAGE}?error=google_failed`);
     expectNoSessionTouched(res);
+  });
+
+  it('cannot tell whose trip it was without its handshake: an expired or missing one ends the session', async () => {
+    const { cookies } = await signedInWithoutPassword();
+    google.respondWith(PROFILE);
+
+    // The handshake cookie did not come back (it ran out after ten minutes, or was lost).
+    const res = await callback({ code: 'auth-code', state: 'x'.repeat(43) }, cookies);
+
+    expectFailure(res, 'invalid_state');
+    expect(await AddPasswordGrantModel.countDocuments()).toBe(0);
   });
 
   it('is not a way to sign in: the handshake of an ordinary sign-in never yields a grant', async () => {

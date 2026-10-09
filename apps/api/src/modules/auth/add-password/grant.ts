@@ -8,11 +8,15 @@ export const ADD_PASSWORD_GRANT_TTL_SECONDS = 10 * 60;
 /** 32 random bytes as base64url: exactly 43 characters of [A-Za-z0-9_-]. */
 const GRANT_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
-/** Records that Google has just been proven for this account. Returns the token for the cookie. */
+/**
+ * Records that Google has just been proven for this account. Returns the token for the cookie. The
+ * newest proof is the only one: a grant an earlier trip left behind (skipped, abandoned) is retired.
+ */
 export const createAddPasswordGrant = async (user: {
   readonly _id: Types.ObjectId;
   readonly sessionVersion: number;
 }): Promise<string> => {
+  await AddPasswordGrantModel.deleteMany({ userId: user._id });
   const token = randomUrlSafeToken(32);
   await AddPasswordGrantModel.create({
     userId: user._id,

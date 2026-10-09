@@ -268,6 +268,28 @@ describe('AddPasswordPage - when Google has to be shown again', () => {
     expect(screen.getByRole('link', { name: 'ביטול' })).toHaveAttribute('href', '/account');
   });
 
+  it('does the same when the account changed while it was being saved: that try spent the proof', async () => {
+    const client = await ready({
+      configure: (c) => {
+        c.addPassword.mockRejectedValueOnce(
+          new ApiError(409, 'ACCOUNT_CHANGED', 'The account changed while this was being done'),
+        );
+      },
+    });
+
+    await fill();
+    await userEvent.click(submit());
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'החשבון השתנה בזמן הפעולה, ולכן צריך לאמת שוב את החשבון מול Google',
+    );
+    expect(screen.getByRole('link', { name: 'אימות מחדש מול Google' })).toHaveAttribute(
+      'href',
+      client.googleAddPasswordUrl,
+    );
+    expect(screen.queryByLabelText('סיסמה')).not.toBeInTheDocument();
+  });
+
   it.each([
     ['wrong_account', 'נבחר חשבון Google אחר'],
     ['cancelled', 'האימות מול Google בוטל'],

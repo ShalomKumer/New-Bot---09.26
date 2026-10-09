@@ -18,8 +18,8 @@ const addPasswordGrantSchema = new Schema(
 
     /**
      * The user's `sessionVersion` when Google was proven. Anything that ends the account's sessions
-     * (a reset, a password change, turning two-factor on or off) moves the version and so kills every
-     * grant still waiting.
+     * (signing the other devices out, or the password this grant is for) moves the version and so
+     * kills every grant still waiting.
      */
     sessionVersion: { type: Number, required: true },
 

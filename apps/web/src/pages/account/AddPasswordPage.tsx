@@ -119,6 +119,13 @@ export const AddPasswordPage = () => {
       setStage('reauth');
       return;
     }
+    if (error instanceof ApiError && error.code === 'ACCOUNT_CHANGED') {
+      // The proof was spent by the try that lost: a retry could only be refused, so go back to Google.
+      setReauthMessage('החשבון השתנה בזמן הפעולה, ולכן צריך לאמת שוב את החשבון מול Google');
+      setReauthQuiet(true);
+      setStage('reauth');
+      return;
+    }
     if (error instanceof ApiError && error.code === 'PASSWORD_ALREADY_SET') {
       setStage('has-password');
       return;

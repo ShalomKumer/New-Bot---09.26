@@ -4,15 +4,17 @@ The signed-in user manages their own account: the name, the password, and the ot
 in to it. Every route is for the account the session belongs to - there is no id in any path - and
 every one needs a verified email, like the rest of the product.
 
-| Route                            | Does                                                                                                 |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `GET /api/account`               | The user, and how the account can sign in: `{ user, signIn: { password, google } }`. Never the hash. |
-| `PATCH /api/account`             | `{ displayName }` - the same rule as registration (2-80 characters, trimmed).                        |
-| `POST /api/account/password`     | `{ currentPassword, newPassword }` - see below.                                                      |
-| `POST /api/auth/sign-out-others` | `{}` - ends every other session of the account. Under `/api/auth`, see below.                        |
-| `POST /api/account/2fa/setup`    | `{ currentPassword }` - admins: start turning two-factor on. See `docs/two-factor.md`.               |
-| `POST /api/account/2fa/enable`   | `{ code }` - the first code from the app turns it on and ends every other session.                   |
-| `POST /api/account/2fa/disable`  | `{ currentPassword, code }` - turns it off and ends every other session.                             |
+| Route                               | Does                                                                                                   |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `GET /api/account`                  | The user, and how the account can sign in: `{ user, signIn: { password, google } }`. Never the hash.   |
+| `PATCH /api/account`                | `{ displayName }` - the same rule as registration (2-80 characters, trimmed).                          |
+| `POST /api/account/password`        | `{ currentPassword, newPassword }` - see below.                                                        |
+| `POST /api/account/password/add`    | `{ newPassword }` - a Google-only account's first password; needs a grant. See "Google-only accounts". |
+| `GET /api/auth/google/add-password` | Starts the Google round trip that issues the grant (a full-page navigation). `docs/google-oauth.md`.   |
+| `POST /api/auth/sign-out-others`    | `{}` - ends every other session of the account. Under `/api/auth`, see below.                          |
+| `POST /api/account/2fa/setup`       | `{ currentPassword }` - admins: start turning two-factor on. See `docs/two-factor.md`.                 |
+| `POST /api/account/2fa/enable`      | `{ code }` - the first code from the app turns it on and ends every other session.                     |
+| `POST /api/account/2fa/disable`     | `{ currentPassword, code }` - turns it off and ends every other session.                               |
 
 Bodies are JSON only (`415` otherwise) and strict: a field the route does not name is a `400`, so a
 `role` slipped into the rename changes nothing.
@@ -104,9 +106,10 @@ proof that this very browser has just shown Google again, for the Google account
 
 `AddPasswordGrant`: a 43-character token in the httpOnly cookie `pg` (`SameSite=Lax`, path
 `/api/account/password`, 10 minutes); only its SHA-256 is stored, with the account and its
-`sessionVersion`. It is spent atomically (one grant, one password) and dies with the version: a password
-change or reset, or turning two-factor on or off, ends every grant of the account too. It is issued in
-exactly two places, both the Google callback (`docs/google-oauth.md`):
+`sessionVersion`. It is spent atomically (one grant, one password), and it dies with the version: signing
+the other devices out, or the password this grant is for, ends every grant of the account. A new grant
+retires the ones an earlier trip left behind. It is issued in exactly two places, both the Google
+callback (`docs/google-oauth.md`):
 
 1. **A brand-new Google registration.** The person is signed in and sent to
    `/account/add-password?from=register`, with a grant in hand. The page is part of the registration but
@@ -117,15 +120,18 @@ exactly two places, both the Google callback (`docs/google-oauth.md`):
    the Google `sub` must be the one linked to the account, the email must be verified by Google, the
    account active and still without a password. No session is started or touched; only the grant is
    issued and the browser goes to `/account/add-password?from=account`. A failure goes to the same page
-   with `?error=<code>` and signs nobody out.
+   with `?error=<code>` and signs nobody out - except when the handshake cookie itself is missing,
+   expired (ten minutes) or tampered with: the callback cannot then know which trip it was, and ends the
+   session like any failed sign-in (`/login?error=invalid_state`).
 
 ### `POST /api/account/password/add` `{ newPassword }`
 
 Needs the session **and** the grant cookie. The answer is `403 REAUTH_REQUIRED` when the grant is missing,
 expired, used, another account's, or older than the account's last session change; the page then sends
-the person through Google again. The checks run in this order: the account has no password
-(`409 PASSWORD_ALREADY_SET`); the grant; the policy and the address rule (`400`, the grant is **not**
-spent: a refused password costs a retry, nothing else); then the grant is spent and one write sets the
+the person through Google again. The body is checked first, as everywhere (`400` for a password that
+breaks the length policy, before anything about the account is looked at). Then, in this order: the
+account has no password (`409 PASSWORD_ALREADY_SET`); the grant; the address rule (`400`, the grant is
+**not** spent: a refused password costs a retry, nothing else); then the grant is spent and one write sets the
 password and bumps `sessionVersion`, conditional on the account still being active, at the same
 version and still without a password (`409 ACCOUNT_CHANGED` otherwise - and the grant is gone, so the
 person starts again). It then ends every session and returns a fresh one for this browser, like a
@@ -155,10 +161,10 @@ The effect for an **admin** who signs in with Google only: add a password, then 
 | `EMAIL_NOT_VERIFIED`     | 403    | The account is not verified.                                                                                                                                            |
 | `UNAUTHORIZED`           | 401    | No session, or the session ended.                                                                                                                                       |
 | `UNSUPPORTED_MEDIA_TYPE` | 415    | The body is not JSON.                                                                                                                                                   |
-| `TOO_MANY_REQUESTS`      | 429    | The per-IP limit (30 renames, 10 password changes, 10 sign-outs per 15 minutes).                                                                                        |
+| `TOO_MANY_REQUESTS`      | 429    | The per-IP limit (30 renames, 10 password changes or additions, 10 sign-outs per 15 minutes).                                                                           |
 
 Every attempt that reaches the service - the refused ones too, with the reason - is written to the
-audit log (`account.rename`, `account.password_change`, `account.sign_out_others`). A request whose body
+audit log (`account.rename`, `account.password_change`, `account.password_add`, `account.sign_out_others`). A request whose body
 fails validation never gets that far, so it is not there. The log never holds a password, and the
 request logger redacts `currentPassword`, `newPassword` and `passwordHash`.
 

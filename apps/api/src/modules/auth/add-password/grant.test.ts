@@ -35,6 +35,21 @@ describe('createAddPasswordGrant', () => {
     const account = user();
     expect(await createAddPasswordGrant(account)).not.toBe(await createAddPasswordGrant(account));
   });
+
+  it('retires the grants an earlier trip left behind: the newest proof is the only one', async () => {
+    const account = user();
+    const other = user();
+    const first = await createAddPasswordGrant(account);
+    const othersGrant = await createAddPasswordGrant(other);
+
+    const second = await createAddPasswordGrant(account);
+
+    expect(await findAddPasswordGrant(first)).toBeNull();
+    expect(await findAddPasswordGrant(second)).not.toBeNull();
+    expect(await AddPasswordGrantModel.countDocuments({ userId: account._id })).toBe(1);
+    // Another account's grant is not touched.
+    expect(await findAddPasswordGrant(othersGrant)).not.toBeNull();
+  });
 });
 
 describe('findAddPasswordGrant', () => {

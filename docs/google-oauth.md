@@ -36,7 +36,9 @@ void, never an ordinary sign-in). It needs a session (a visitor is redirected to
 and shares the rate limit of the sign-in start. The callback then **starts no session**: it checks that
 Google's `sub` is the account's `googleId`, that Google vouches for the email, that the account is active
 and has no password, and issues the grant. Every outcome goes to `WEB_APP_URL/account/add-password`
-(`?from=account` on success, `?error=<code>` otherwise, and the person stays signed in).
+(`?from=account` on success, `?error=<code>` otherwise, and the person stays signed in). The one
+exception is a handshake cookie that is missing, expired or tampered with: the callback cannot know the
+trip was this one, so it ends the session and goes to `/login?error=invalid_state` like any failed sign-in.
 
 | `error=` on the add-password page | Meaning                                                   |
 | --------------------------------- | --------------------------------------------------------- |
