@@ -1,21 +1,23 @@
 # Account
 
-The signed-in user manages their own account: the name, the password, and the other devices signed
-in to it. Every route is for the account the session belongs to - there is no id in any path - and
+The signed-in user manages their own account: the name, the email, the password, and the other devices
+signed in to it. Every route is for the account the session belongs to - there is no id in any path - and
 every one needs a verified email, like the rest of the product.
 
-| Route                                | Does                                                                                                     |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| `GET /api/account`                   | The user, and how the account can sign in: `{ user, signIn: { password, google } }`. Never the hash.     |
-| `PATCH /api/account`                 | `{ displayName }` - the same rule as registration (2-80 characters, trimmed).                            |
-| `POST /api/account/password`         | `{ currentPassword, newPassword }` - see below.                                                          |
-| `POST /api/account/password/add`     | `{ newPassword }` - a Google-only account's first password; needs a grant. See "Google-only accounts".   |
-| `GET /api/auth/google/add-password`  | Starts the Google round trip that issues the grant (a full-page navigation). `docs/google-oauth.md`.     |
-| `POST /api/auth/sign-out-others`     | `{}` - ends every other session of the account. Under `/api/auth`, see below.                            |
-| `POST /api/account/2fa/setup`        | `{ currentPassword }` - start turning two-factor on. See `docs/two-factor.md`.                           |
-| `POST /api/account/2fa/enable`       | `{ code }` - the first code from the app turns it on, ends every other session, returns 10 backup codes. |
-| `POST /api/account/2fa/backup-codes` | `{ currentPassword, code }` - a new set of 10 backup codes; the old set stops working. No sessions end.  |
-| `POST /api/account/2fa/disable`      | `{ currentPassword, code }` - turns it off and ends every other session.                                 |
+| Route                                | Does                                                                                                                                                                                  |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/account`                   | The user, how the account can sign in, backup codes left, and the address a change waits on: `{ user, signIn: { password, google }, backupCodesLeft, pendingEmail }`. Never the hash. |
+| `PATCH /api/account`                 | `{ displayName }` - the same rule as registration (2-80 characters, trimmed).                                                                                                         |
+| `POST /api/account/email`            | `{ newEmail, currentPassword, twoFactorCode? }` - emails a link to the NEW address; nothing changes yet.                                                                              |
+| `POST /api/account/email/confirm`    | `{ token }` - redeems that link: the address changes, every session ends. See "Changing the email".                                                                                   |
+| `POST /api/account/password`         | `{ currentPassword, newPassword }` - see below.                                                                                                                                       |
+| `POST /api/account/password/add`     | `{ newPassword }` - a Google-only account's first password; needs a grant. See "Google-only accounts".                                                                                |
+| `GET /api/auth/google/add-password`  | Starts the Google round trip that issues the grant (a full-page navigation). `docs/google-oauth.md`.                                                                                  |
+| `POST /api/auth/sign-out-others`     | `{}` - ends every other session of the account. Under `/api/auth`, see below.                                                                                                         |
+| `POST /api/account/2fa/setup`        | `{ currentPassword }` - start turning two-factor on. See `docs/two-factor.md`.                                                                                                        |
+| `POST /api/account/2fa/enable`       | `{ code }` - the first code from the app turns it on, ends every other session, returns 10 backup codes.                                                                              |
+| `POST /api/account/2fa/backup-codes` | `{ currentPassword, code }` - a new set of 10 backup codes; the old set stops working. No sessions end.                                                                               |
+| `POST /api/account/2fa/disable`      | `{ currentPassword, code }` - turns it off and ends every other session.                                                                                                              |
 
 Bodies are JSON only (`415` otherwise) and strict: a field the route does not name is a `400`, so a
 `role` slipped into the rename changes nothing.
@@ -77,6 +79,65 @@ Two consequences, both known and accepted:
 The count is **not** reset when a lock runs out: the first wrong guess after it locks again, so a
 guesser gets one try per 15 minutes rather than five. (A person who mistypes once after a lock waits
 another 15 minutes; a successful sign-in clears everything.)
+
+## Changing the email
+
+Two steps, and the address does not move in the first.
+
+1. `POST /api/account/email` `{ newEmail, currentPassword, twoFactorCode? }`. The same proof as a
+   password change, in the same order: the code is asked for first (`TWO_FACTOR_CODE_REQUIRED`, nothing
+   counted), then the current password on the login lock (claimed BEFORE it is looked at - see "Lock"),
+   then the checks that need no code (the address is not the account's own, nobody else has it), then
+   the 60-second cooldown as one atomic claim, and only then the second factor - so a code is spent only
+   on a request that can go through, and of two requests at the same moment the loser has spent none. A
+   refused code, or a mail that did not leave, gives the claim back. The link goes to the **new** address
+   and names no other address and no name: whoever types an address into the form may not own it, and
+   that mail (any verified account can have it sent to any address) must carry nothing of the account. The answer is
+   `{ pendingEmail }`; the account is untouched and every session keeps working.
+2. `POST /api/account/email/confirm` `{ token }`, from `/account/confirm-email?token=...`. One atomic
+   write sets the new address, `emailVerified: true` (the link proved the inbox) and `$inc`s
+   `sessionVersion`, only if the account still has the address and the version it had when the link was
+   asked for. Then every session is revoked and this browser gets a fresh one, like a password change.
+   Every link asked for under the old address - verification, password reset, a further change - is
+   deleted, and the old address is told (below).
+
+| Rule                                                                 | Why                                                                                                                                                                                                   |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The link is redeemed only by the signed-in account it was issued to. | Proving you can read an inbox is not enough: otherwise someone could ask for _your_ address on their account and have you finish it.                                                                  |
+| It is tied to the old address and to `sessionVersion`.               | A password change, a reset, turning two-factor on or off, or another change in between ends the sessions - and the link with them.                                                                    |
+| One link per account; each works once; it expires in 60 minutes.     | Asking again deletes the older link. Short on purpose, like the reset link: this one moves the account's address.                                                                                     |
+| Only the SHA-256 of the token is stored.                             | A database leak does not hand out valid links.                                                                                                                                                        |
+| One error for every bad link (`INVALID_EMAIL_CHANGE_TOKEN`).         | Unknown, expired, used, another account's, from before the sessions ended: no oracle for which tokens exist.                                                                                          |
+| 60 s cooldown per account (an atomic claim on `emailChangeSentAt`).  | No mail-bombing through the form; two requests at the same moment cannot both send. The claim is made before the code is looked at, and given back if the code is refused or the mail cannot be sent. |
+| The unique index on `email` has the last word.                       | The address may be taken between the request and the link: `EMAIL_TAKEN` (409), said plainly - the person asked for it with their password.                                                           |
+
+**The address is asked for with its owner's password, so `EMAIL_TAKEN` is not an oracle for strangers** -
+registration already answers the same code. Case and spaces are read as registration reads them.
+
+**Who is told.** The new address gets the link. When the change goes through, the **old** address gets a
+mail naming the new one ("if this was not you...") - never a link and never a token - and only when
+that address was verified (an unverified one may be a typo that belongs to a stranger). It is
+fire-and-forget after the audit record, like the password-changed mail. A mailer that cannot send the
+link answers `503 EMAIL_NOT_SENT` and keeps nothing: the person asks again at once.
+
+**Who may.** Only an account with a password: a Google-only account is refused with `NO_PASSWORD` and
+adds one first ("Google-only accounts" below) - the page says so, and the add-password flow is the same
+one a new Google registration is offered. The Google link survives the change: identity is Google's
+`sub`, never the address (`docs/google-oauth.md`). The routes are in the verified area like the rest of
+this page (see "Not covered yet").
+
+**If something dies in the middle.** At the request: a refused code, a failed link write or a mail
+that did not leave gives the cooldown claim back (and removes the link that request made - the older
+link was already replaced by it, so a failed ask leaves none). With two-factor on, a mail that did not
+leave costs the code that was accepted: the next one from the app (a backup code is gone for good). At the
+redemption: a write that **throws** leaves the account untouched and un-spends the link, so the page's
+"נסו שוב" works; once the address has been written it is the point of no return, exactly like a password
+change - the audit record and the old address's mail come right after it, and if a later step fails the
+answer is `500`, the old sessions are dead (the version moved), and the person signs in with the new
+address (the page says so).
+
+Audit: `account.email_change_request` and `account.email_change` (the refused ones too, with the
+reason; a successful change records both addresses, never a token).
 
 ## Sign out other devices
 
@@ -150,22 +211,27 @@ The effect for an **admin** who signs in with Google only: add a password, then 
 
 ## Error codes
 
-| Code                     | Status | Meaning                                                                                                                                                                 |
-| ------------------------ | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `INCORRECT_PASSWORD`     | 400    | The current password is wrong.                                                                                                                                          |
-| `VALIDATION_ERROR`       | 400    | A name outside 2-80 characters; a new password that breaks the policy, equals the current one, or contains the email (`details` points at `newPassword`); extra fields. |
-| `ACCOUNT_LOCKED`         | 429    | Too many wrong passwords, here or at the login page.                                                                                                                    |
-| `NO_PASSWORD`            | 409    | The account signs in with Google only.                                                                                                                                  |
-| `PASSWORD_ALREADY_SET`   | 409    | Adding a password to an account that has one.                                                                                                                           |
-| `REAUTH_REQUIRED`        | 403    | Adding a password without a live grant: Google has to be shown again.                                                                                                   |
-| `ACCOUNT_CHANGED`        | 409    | The password or the account changed while the request was being handled.                                                                                                |
-| `EMAIL_NOT_VERIFIED`     | 403    | The account is not verified.                                                                                                                                            |
-| `UNAUTHORIZED`           | 401    | No session, or the session ended.                                                                                                                                       |
-| `UNSUPPORTED_MEDIA_TYPE` | 415    | The body is not JSON.                                                                                                                                                   |
-| `TOO_MANY_REQUESTS`      | 429    | The per-IP limit (30 renames, 10 password changes or additions, 10 sign-outs per 15 minutes).                                                                           |
+| Code                                                   | Status | Meaning                                                                                                                                                                 |
+| ------------------------------------------------------ | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `INCORRECT_PASSWORD`                                   | 400    | The current password is wrong.                                                                                                                                          |
+| `TWO_FACTOR_CODE_REQUIRED` / `INVALID_TWO_FACTOR_CODE` | 400    | Changing the email on an account with two-factor on: the code is missing, wrong, or spent (`docs/two-factor.md`).                                                       |
+| `EMAIL_TAKEN`                                          | 409    | Another account has the new address - at the request, or when the link is redeemed.                                                                                     |
+| `INVALID_EMAIL_CHANGE_TOKEN`                           | 400    | The link is unknown, expired, used, another account's, or from before the sessions ended or the address changed.                                                        |
+| `EMAIL_CHANGE_COOLDOWN`                                | 429    | A confirmation mail went out less than a minute ago.                                                                                                                    |
+| `EMAIL_NOT_SENT`                                       | 503    | The mailer refused the confirmation mail; nothing was kept.                                                                                                             |
+| `VALIDATION_ERROR`                                     | 400    | A name outside 2-80 characters; a new password that breaks the policy, equals the current one, or contains the email (`details` points at `newPassword`); extra fields. |
+| `ACCOUNT_LOCKED`                                       | 429    | Too many wrong passwords, here or at the login page.                                                                                                                    |
+| `NO_PASSWORD`                                          | 409    | The account signs in with Google only.                                                                                                                                  |
+| `PASSWORD_ALREADY_SET`                                 | 409    | Adding a password to an account that has one.                                                                                                                           |
+| `REAUTH_REQUIRED`                                      | 403    | Adding a password without a live grant: Google has to be shown again.                                                                                                   |
+| `ACCOUNT_CHANGED`                                      | 409    | The password or the account changed while the request was being handled.                                                                                                |
+| `EMAIL_NOT_VERIFIED`                                   | 403    | The account is not verified.                                                                                                                                            |
+| `UNAUTHORIZED`                                         | 401    | No session, or the session ended.                                                                                                                                       |
+| `UNSUPPORTED_MEDIA_TYPE`                               | 415    | The body is not JSON.                                                                                                                                                   |
+| `TOO_MANY_REQUESTS`                                    | 429    | The per-IP limit (30 renames, 10 password changes, additions or email changes, 10 sign-outs per 15 minutes).                                                            |
 
 Every attempt that reaches the service - the refused ones too, with the reason - is written to the
-audit log (`account.rename`, `account.password_change`, `account.password_add`, `account.sign_out_others`). A request whose body
+audit log (`account.rename`, `account.password_change`, `account.password_add`, `account.sign_out_others`, `account.email_change_request`, `account.email_change`). A request whose body
 fails validation never gets that far, so it is not there. The log never holds a password, and the
 request logger redacts `currentPassword`, `newPassword` and `passwordHash`.
 
@@ -179,15 +245,21 @@ password. Nothing is left half-changed in a way that keeps an old session alive.
 
 ## Web
 
-`/account` (verified users): three cards - "פרטים" (the email, which cannot be changed here, and the
-name, renamed in place), "שינוי סיסמה" (current + new twice; a Google-only account sees "הוספת סיסמה"
+`/account` (verified users): four cards - "פרטים" (the email, with "החלפת כתובת": the new address, the
+password and, with two-factor on, the code; afterwards the card says a link went to the new address while
+the account keeps the old one - and the name, renamed in place), "שינוי סיסמה" (current + new twice; a Google-only account sees "הוספת סיסמה"
 instead), "אימות דו-שלבי" and "מכשירים מחוברים". `/account/add-password` is where the first password
-is chosen (`docs/web.md`). The user's name in the bar is the way in; the phone menu has "החשבון שלי". See
+is chosen, and `/account/confirm-email` is where the emailed link lands (it redeems the token once and takes it
+out of the address bar; a visitor is sent to sign in and brought back with it) (`docs/web.md`). The user's name in the bar is the way in; the phone menu has "החשבון שלי". See
 `docs/web.md`.
 
 ## Not covered yet
 
-- **Changing the email**, which touches verification and the automatic link to Google.
+- **An undo link for an email change.** The old address is told, but a reset email goes to the _new_
+  address, so an owner who did not do it has no way back on their own. A link in the old address's mail,
+  valid for some days and redeemed without a session, would give one - see `docs/roadmap.md`.
+- **Changing the email of an account that never verified it** (a typo at registration): the account area
+  is closed to an unverified account like the rest of the product, so there is no way to fix it yet.
 - **Deleting the account**, which touches bots and exchange keys.
 - **Listing the devices** one by one: only "all the others" is offered.
   Changing the password and a reset already demand the code from an account that has it on.

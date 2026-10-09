@@ -15,6 +15,7 @@ const summaryOf = (overrides: Partial<AccountSummary['signIn']> = {}): AccountSu
   user: sampleUser({ emailVerified: true }),
   signIn: { password: false, google: true, ...overrides },
   backupCodesLeft: null,
+  pendingEmail: null,
 });
 
 const announcement = () => document.querySelector('.sr-only[aria-live]');

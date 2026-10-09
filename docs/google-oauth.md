@@ -68,6 +68,9 @@ trip was this one, so it ends the session and goes to `/login?error=invalid_stat
   this rule an attacker who pre-registered with your email and their own
   password would share your account after you sign in with Google.
 - Password login on a Google-only account fails exactly like a wrong password.
+- The account's address can change (`docs/account.md`, "Changing the email"), and the link to Google
+  stays: the account is found by `sub`. The auto-link rule above reads the address the account has _at
+  that moment_, and its verified flag - which a change sets, since the link proved the new inbox.
 
 ## Setup (Google Cloud Console)
 

@@ -25,6 +25,10 @@ const byCode: Readonly<Record<string, string>> = {
   TWO_FACTOR_SETUP_EXPIRED: 'ההגדרה פגה. התחילו אותה מחדש',
   EMAIL_ALREADY_VERIFIED: 'האימייל כבר אומת',
   VERIFICATION_COOLDOWN: 'נשלח קישור לפני פחות מדקה. המתינו רגע ונסו שוב',
+  INVALID_EMAIL_CHANGE_TOKEN:
+    'הקישור אינו תקין או שפג תוקפו. ודאו שאתם מחוברים לחשבון שביקש את ההחלפה, או בקשו החלפה מחדש',
+  EMAIL_CHANGE_COOLDOWN: 'נשלח קישור לפני פחות מדקה. המתינו רגע ונסו שוב',
+  EMAIL_NOT_SENT: 'לא הצלחנו לשלוח את האימייל. נסו שוב בעוד רגע',
 
   // bots-connections
   EMAIL_NOT_VERIFIED: 'יש לאמת את כתובת האימייל כדי להמשיך',

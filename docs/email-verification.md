@@ -19,16 +19,16 @@ need it: it works for an unverified account, and finishing a reset verifies the 
 
 ## Rules
 
-| Rule                                                          | Why                                                                    |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| A link is redeemed only by the account it was issued to.      | Stops the pre-hijack: attacker registers with _your_ email, you click. |
-| Redeeming requires being signed in.                           | Same reason - the attacker cannot sign in to your side of that trap.   |
-| Only the newest link works; each link works once.             | A link found later in an inbox or a log is worthless.                  |
-| Links expire after 24 hours (`EMAIL_VERIFICATION_TTL_HOURS`). | Limits the window in which a leaked link matters.                      |
-| Only the SHA-256 of the token is stored.                      | A database leak does not hand out valid links.                         |
-| The link is tied to the address it was sent to.               | Changing the account email later must not verify the new address.      |
-| One error for every bad token (`INVALID_VERIFICATION_TOKEN`). | No oracle for which tokens exist, expired, or belong to whom.          |
-| 60 s cooldown per account, plus per-IP rate limits.           | No mail-bombing through the resend route.                              |
+| Rule                                                          | Why                                                                                                                                                           |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A link is redeemed only by the account it was issued to.      | Stops the pre-hijack: attacker registers with _your_ email, you click.                                                                                        |
+| Redeeming requires being signed in.                           | Same reason - the attacker cannot sign in to your side of that trap.                                                                                          |
+| Only the newest link works; each link works once.             | A link found later in an inbox or a log is worthless.                                                                                                         |
+| Links expire after 24 hours (`EMAIL_VERIFICATION_TTL_HOURS`). | Limits the window in which a leaked link matters.                                                                                                             |
+| Only the SHA-256 of the token is stored.                      | A database leak does not hand out valid links.                                                                                                                |
+| The link is tied to the address it was sent to.               | Changing the account email later must not verify the new address. A change (`docs/account.md`) deletes every verification link and counts as verified itself. |
+| One error for every bad token (`INVALID_VERIFICATION_TOKEN`). | No oracle for which tokens exist, expired, or belong to whom.                                                                                                 |
+| 60 s cooldown per account, plus per-IP rate limits.           | No mail-bombing through the resend route.                                                                                                                     |
 
 ## Error codes
 

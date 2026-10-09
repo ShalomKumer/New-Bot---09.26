@@ -13,22 +13,27 @@ import { metaOf } from '../auth/request-meta.js';
 import {
   addPasswordSchema,
   changePasswordSchema,
+  confirmEmailChangeSchema,
   disableTwoFactorSchema,
   enableTwoFactorSchema,
   endOtherSessionsSchema,
   regenerateBackupCodesSchema,
+  requestEmailChangeSchema,
   startTwoFactorSetupSchema,
   updateAccountSchema,
   type AddPasswordInput,
   type ChangePasswordInput,
+  type ConfirmEmailChangeInput,
   type DisableTwoFactorInput,
   type EnableTwoFactorInput,
   type RegenerateBackupCodesInput,
+  type RequestEmailChangeInput,
   type StartTwoFactorSetupInput,
   type UpdateAccountInput,
 } from './account.schemas.js';
 import type { AccountService } from './account.service.js';
 import type { AddPasswordService } from './add-password.service.js';
+import type { EmailChangeService } from './email-change/email-change.service.js';
 import type { TwoFactorSettingsService } from './two-factor-settings.service.js';
 
 export interface AccountRouterDependencies {
@@ -40,6 +45,7 @@ export interface AccountRouterDependencies {
 export interface AccountRouterWithTwoFactorDependencies extends AccountRouterDependencies {
   readonly twoFactor: TwoFactorSettingsService;
   readonly addPassword: AddPasswordService;
+  readonly emailChange: EmailChangeService;
 }
 
 /**
@@ -51,6 +57,7 @@ export const createAccountRouter = ({
   service,
   twoFactor,
   addPassword,
+  emailChange,
   requireAuth,
 }: AccountRouterWithTwoFactorDependencies): Router => {
   const router = Router();
@@ -107,6 +114,40 @@ export const createAccountRouter = ({
       clearGrantCookie(res, env);
       setAuthCookies(res, env, tokens);
       res.json({ ok: true });
+    },
+  );
+
+  // A new address for the account. The first route only emails a link to the NEW address; the second
+  // redeems it and, like a password change, ends every session and gives this browser a fresh one.
+  router.post(
+    '/email',
+    limiter(env, 10, 15),
+    requireJsonBody,
+    validateBody(requestEmailChangeSchema),
+    async (req, res) => {
+      res.json(
+        await emailChange.request(
+          currentUser(req).id,
+          req.body as RequestEmailChangeInput,
+          metaOf(req),
+        ),
+      );
+    },
+  );
+
+  router.post(
+    '/email/confirm',
+    limiter(env, 10, 15),
+    requireJsonBody,
+    validateBody(confirmEmailChangeSchema),
+    async (req, res) => {
+      const { user, tokens } = await emailChange.confirm(
+        currentUser(req).id,
+        (req.body as ConfirmEmailChangeInput).token,
+        metaOf(req),
+      );
+      setAuthCookies(res, env, tokens);
+      res.json({ user });
     },
   );
 

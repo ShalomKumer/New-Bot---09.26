@@ -2,6 +2,7 @@ import { ConflictError, UnauthorizedError, ValidationError } from '../../platfor
 import type { Logger } from '../../platform/logger.js';
 import type { Mailer } from '../../platform/mail/mailer.js';
 import { createAuditService } from '../audit/audit.service.js';
+import { pendingEmailOf } from './email-change/pending-email.js';
 import { UserModel } from '../users/user.model.js';
 import {
   toPublicUser,
@@ -37,6 +38,8 @@ export interface AccountSummary {
   readonly signIn: { readonly password: boolean; readonly google: boolean };
   /** Unused backup codes: how many, never which. `null` while two-factor is off. */
   readonly backupCodesLeft: number | null;
+  /** The address a change is waiting on (its link is out and can still be used), or `null`. */
+  readonly pendingEmail: string | null;
 }
 
 export interface AccountService {
@@ -90,6 +93,7 @@ export const createAccountService = ({
           google: typeof user.googleId === 'string',
         },
         backupCodesLeft: user.twoFactorEnabled ? (user.twoFactorBackupCodes?.length ?? 0) : null,
+        pendingEmail: await pendingEmailOf(user),
       };
     },
 

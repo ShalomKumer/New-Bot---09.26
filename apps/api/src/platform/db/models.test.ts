@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose, { Types } from 'mongoose';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -56,6 +58,29 @@ const makeConnection = async (
   botId: Types.ObjectId,
   account: Record<string, unknown> = {},
 ) => ConnectionModel.create({ userId, botId, account: connectionAccountFixture(account) });
+
+describe('the registry', () => {
+  // Production runs with `autoIndex: false`: an index exists there only because `db:indexes` built it
+  // from the models this registry imports. A model left out has no unique index and no TTL.
+  it('has every model file of the codebase, so db:indexes builds its indexes', () => {
+    const modules = fileURLToPath(new URL('../../modules/', import.meta.url));
+    const source = readFileSync(fileURLToPath(new URL('./models.ts', import.meta.url)), 'utf8');
+    // Only code counts: a path in a comment, or a type-only export (nothing runs), registers nothing.
+    const registry = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    const files = readdirSync(modules, { recursive: true, encoding: 'utf8' })
+      .map((file) => file.replaceAll('\\', '/'))
+      .filter((file) => file.endsWith('.model.ts'));
+
+    expect(files).toContain('users/user.model.ts');
+    for (const file of files) {
+      const path = `../../modules/${file.replace(/\.ts$/, '.js')}`;
+      expect(registry, file).toContain(`from '${path}'`);
+      expect(registry, file).not.toMatch(
+        new RegExp(`export\\s+type\\s*\\{[^}]*\\}\\s*from\\s*'${path.replaceAll('.', '\\.')}'`),
+      );
+    }
+  });
+});
 
 describe('User', () => {
   it('requires either a password or a Google account', async () => {

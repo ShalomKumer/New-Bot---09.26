@@ -37,6 +37,7 @@ const renderPage = ({
     user,
     signIn: { password, google: !password },
     backupCodesLeft: user.twoFactorEnabled ? 7 : null,
+    pendingEmail: null,
   };
   client.account.mockResolvedValue(summary);
   client.startTwoFactorSetup.mockResolvedValue({ secret: SECRET, otpauthUrl: OTPAUTH });

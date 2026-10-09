@@ -69,7 +69,7 @@ minimalist UI, Hebrew RTL, light default + dark.
   10 one-time backup codes (HMAC under a key derived from `ENCRYPTION_KEY` and the owner; spent
   atomically; same code lock as the app code). A right password - or Google - on an account with
   it issues only a single-use challenge, never a session. A code is claimed on its own lock BEFORE it is
-  looked at and is good once (`twoFactorLastStep`); password change, reset and turning it off ask for one,
+  looked at and is good once (`twoFactorLastStep`); password change, an email change, reset and turning it off ask for one,
   and turning it on or off ends every session. The secret is AES-GCM-sealed and bound to its owner; the QR
   is drawn in the browser (see `docs/two-factor.md`).
 - Google sign-in: identity is Google's `sub`, never the email. Auto-link to an existing account
@@ -154,8 +154,8 @@ Check the session's skill list at the start of every session for their exact ski
 - `docs/google-oauth.md` — Google sign-in flow, error codes, console setup.
 - `docs/email-verification.md` — verification flow, rules, error codes, mail setup.
 - `docs/password-reset.md` — password reset: the link, the sessions it ends, the rules, the error codes.
-- `docs/account.md` — the account page: rename, change password (shares the login lock), sign out other devices.
-- `docs/two-factor.md` — two-factor (TOTP) for admins: turning it on, the sign-in challenge, the code lock and replay, the admin gate, lost phone.
+- `docs/account.md` — the account page: rename, change email (a link to the new address), change password (shares the login lock), sign out other devices.
+- `docs/two-factor.md` — two-factor (TOTP) and backup codes: turning it on, the sign-in challenge, the code lock and replay, the admin gate, lost phone.
 - `docs/web.md` — web app: dev proxy, routes and guards, API client, forms, test helpers.
 - `docs/design.md` — locked design tokens (colors, shape, type) for `apps/web`.
 - `docs/bots-connections.md` — strategies and users' bots (each with its own sub-account): routes, rules, the decision, error codes.

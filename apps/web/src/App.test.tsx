@@ -126,6 +126,7 @@ describe('App routing', () => {
       user: sampleUser({ emailVerified: true }),
       signIn: { password: true, google: false },
       backupCodesLeft: null,
+      pendingEmail: null,
     });
 
     renderAt('/account', client);
@@ -147,6 +148,26 @@ describe('App routing', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'אימות אימייל' })).toBeVisible();
     expect(client.account).not.toHaveBeenCalled();
+  });
+
+  it('serves the emailed address-change link to a verified user, and redeems it', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
+    client.confirmEmailChange.mockResolvedValue(
+      sampleUser({ emailVerified: true, email: 'new@example.com' }),
+    );
+
+    renderAt(`/account/confirm-email?token=${'a'.repeat(43)}`, client);
+
+    expect(await screen.findByText('new@example.com')).toBeVisible();
+    expect(client.confirmEmailChange).toHaveBeenCalledExactlyOnceWith('a'.repeat(43));
+  });
+
+  it('keeps the address-change link behind sign-in, and spends nothing on a visitor', async () => {
+    const client = renderAt(`/account/confirm-email?token=${'a'.repeat(43)}`);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'התחברות' })).toBeVisible();
+    expect(client.confirmEmailChange).not.toHaveBeenCalled();
   });
 
   it('serves the page that moves a bot to another account to a verified user', async () => {

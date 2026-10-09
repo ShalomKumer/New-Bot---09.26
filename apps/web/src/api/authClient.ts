@@ -22,6 +22,8 @@ export interface AccountSummary {
   readonly signIn: { readonly password: boolean; readonly google: boolean };
   /** Unused backup codes; `null` while two-factor is off. */
   readonly backupCodesLeft: number | null;
+  /** The address a change is waiting on (its link is out and still works), or `null`. */
+  readonly pendingEmail: string | null;
 }
 
 export interface RegisterInput {
@@ -95,6 +97,21 @@ export interface AuthClient {
     newPassword: string,
     twoFactorCode?: string,
   ): Promise<void>;
+  /**
+   * Asks for another address: emails a single-use link to the NEW one, and changes nothing until it
+   * is opened. Needs the current password (and the code when two-factor is on). Resolves with the
+   * address the link went to.
+   */
+  requestEmailChange(
+    newEmail: string,
+    currentPassword: string,
+    twoFactorCode?: string,
+  ): Promise<string>;
+  /**
+   * Redeems the link for the signed-in account it was sent for: the address changes (and is
+   * verified), every other session ends, and this browser gets a fresh one. Resolves with the user.
+   */
+  confirmEmailChange(token: string): Promise<User>;
   /**
    * The first password of an account that signs in with Google only. It works only right after a
    * Google round trip made for this account (`REAUTH_REQUIRED` otherwise). Every other session ends;
@@ -211,6 +228,22 @@ export const createAuthClient = (options: AuthClientOptions): AuthClient => {
           ...(twoFactorCode !== undefined ? { twoFactorCode } : {}),
         },
       }).then(() => undefined),
+
+    requestEmailChange: (newEmail, currentPassword, twoFactorCode) =>
+      request<{ pendingEmail: string }>('/api/account/email', {
+        method: 'POST',
+        body: {
+          newEmail,
+          currentPassword,
+          ...(twoFactorCode !== undefined ? { twoFactorCode } : {}),
+        },
+      }).then((payload) => payload.pendingEmail),
+
+    confirmEmailChange: (token) =>
+      request<{ user: User }>('/api/account/email/confirm', {
+        method: 'POST',
+        body: { token },
+      }).then(userOf),
 
     addPassword: (newPassword) =>
       request<{ ok: true }>('/api/account/password/add', {

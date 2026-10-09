@@ -17,6 +17,7 @@ import {
 } from './modules/account/account.routes.js';
 import { createAccountService } from './modules/account/account.service.js';
 import { createAddPasswordService } from './modules/account/add-password.service.js';
+import { createEmailChangeService } from './modules/account/email-change/email-change.service.js';
 import { createTwoFactorSettingsService } from './modules/account/two-factor-settings.service.js';
 import { createTwoFactorService } from './modules/auth/two-factor/two-factor.service.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
@@ -143,6 +144,13 @@ export const createApp = ({
       env,
       service: accountService,
       addPassword: createAddPasswordService({ logger, mailer: appMailer, sessions }),
+      emailChange: createEmailChangeService({
+        env,
+        logger,
+        mailer: appMailer,
+        sessions,
+        twoFactor,
+      }),
       twoFactor: createTwoFactorSettingsService({
         logger,
         mailer: appMailer,

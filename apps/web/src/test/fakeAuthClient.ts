@@ -29,6 +29,8 @@ export interface FakeAuthClient extends AuthClient {
   readonly account: ReturnType<typeof vi.fn<AuthClient['account']>>;
   readonly updateDisplayName: ReturnType<typeof vi.fn<AuthClient['updateDisplayName']>>;
   readonly changePassword: ReturnType<typeof vi.fn<AuthClient['changePassword']>>;
+  readonly requestEmailChange: ReturnType<typeof vi.fn<AuthClient['requestEmailChange']>>;
+  readonly confirmEmailChange: ReturnType<typeof vi.fn<AuthClient['confirmEmailChange']>>;
   readonly addPassword: ReturnType<typeof vi.fn<AuthClient['addPassword']>>;
   readonly startTwoFactorSetup: ReturnType<typeof vi.fn<AuthClient['startTwoFactorSetup']>>;
   readonly enableTwoFactor: ReturnType<typeof vi.fn<AuthClient['enableTwoFactor']>>;
@@ -54,9 +56,12 @@ export const createFakeAuthClient = (): FakeAuthClient => ({
     user: sampleUser(),
     signIn: { password: true, google: false },
     backupCodesLeft: null,
+    pendingEmail: null,
   }),
   updateDisplayName: vi.fn<AuthClient['updateDisplayName']>(),
   changePassword: vi.fn<AuthClient['changePassword']>().mockResolvedValue(undefined),
+  requestEmailChange: vi.fn<AuthClient['requestEmailChange']>(),
+  confirmEmailChange: vi.fn<AuthClient['confirmEmailChange']>(),
   addPassword: vi.fn<AuthClient['addPassword']>().mockResolvedValue(undefined),
   startTwoFactorSetup: vi.fn<AuthClient['startTwoFactorSetup']>(),
   enableTwoFactor: vi.fn<AuthClient['enableTwoFactor']>(),

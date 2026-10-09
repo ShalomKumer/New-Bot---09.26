@@ -21,6 +21,7 @@ const summaryOf = (overrides: Partial<AccountSummary['signIn']> = {}): AccountSu
   user: sampleUser({ emailVerified: true }),
   signIn: { password: true, google: false, ...overrides },
   backupCodesLeft: null,
+  pendingEmail: null,
 });
 
 const renderPage = (

@@ -21,6 +21,16 @@ export const validateEmail = (email: string): string | undefined => {
   return undefined;
 };
 
+/** A new address for an account that has one already: a valid address, and a different one. */
+export const validateNewEmail = (email: string, currentEmail: string): string | undefined => {
+  const problem = validateEmail(email);
+  if (problem !== undefined) return problem;
+  if (email.trim().toLowerCase() === currentEmail.toLowerCase()) {
+    return 'זו כבר כתובת האימייל של החשבון';
+  }
+  return undefined;
+};
+
 export const validateDisplayName = (name: string): string | undefined => {
   const length = name.trim().length;
   if (length === 0) return 'נא להזין שם';
