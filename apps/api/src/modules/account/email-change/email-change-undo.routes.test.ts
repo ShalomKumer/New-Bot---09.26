@@ -147,6 +147,7 @@ describe('the link in the old address mail', () => {
     );
     expect(mail.text).toContain(NEW_EMAIL);
     expect(mail.text).toContain('אימות דו-שלבי');
+    expect(mail.html).toContain('אימות דו-שלבי');
     // The confirm link of the change is not in it, and the new address is sent nothing.
     expect(mail.text).not.toContain(confirmToken);
     expect(mailsTo(NEW_EMAIL)).toHaveLength(0);
