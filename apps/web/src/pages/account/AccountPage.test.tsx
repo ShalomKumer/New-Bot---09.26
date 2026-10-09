@@ -455,6 +455,8 @@ describe('password', () => {
 
     const section = within(screen.getByRole('region', { name: 'סיסמה' }));
     expect(section.getByText(/נכנס עם Google, ולכן אין לו סיסמה/)).toBeInTheDocument();
+    // The two-factor card is where two-factor is explained (and only admins see it).
+    expect(section.queryByText(/אימות דו-שלבי/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText('סיסמה נוכחית')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'שינוי סיסמה' })).not.toBeInTheDocument();
   });

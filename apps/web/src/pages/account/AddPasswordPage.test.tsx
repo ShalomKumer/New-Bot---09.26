@@ -256,9 +256,11 @@ describe('AddPasswordPage - when Google has to be shown again', () => {
     await fill();
     await userEvent.click(submit());
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
+    // Not a failure: a quiet note, not the red alert.
+    expect(await screen.findByRole('status')).toHaveTextContent(
       'כדי להוסיף סיסמה צריך לאמת שוב את החשבון מול Google',
     );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     const again = screen.getByRole('link', { name: 'אימות מחדש מול Google' });
     expect(again).toHaveAttribute('href', client.googleAddPasswordUrl);
     expect(screen.queryByLabelText('סיסמה')).not.toBeInTheDocument();
@@ -280,7 +282,9 @@ describe('AddPasswordPage - when Google has to be shown again', () => {
     async (code, text) => {
       const client = renderPage({ route: `/account/add-password?error=${code}` });
 
-      expect(await screen.findByRole('alert')).toHaveTextContent(text);
+      // Declining at Google is a quiet note; anything that went wrong is the red alert.
+      const role = code === 'cancelled' ? 'status' : 'alert';
+      expect(await screen.findByRole(role)).toHaveTextContent(text);
       expect(screen.getByRole('link', { name: 'אימות מחדש מול Google' })).toHaveAttribute(
         'href',
         client.googleAddPasswordUrl,

@@ -73,8 +73,8 @@ export const PasswordSection = ({ hasPassword }: PasswordSectionProps) => {
           סיסמה
         </h2>
         <p className="text-ink-muted">
-          החשבון הזה נכנס עם Google, ולכן אין לו סיסמה לשנות. אפשר להוסיף סיסמה, כדי להתחבר גם בלי
-          Google ולהפעיל אימות דו-שלבי. ההוספה מבקשת לאמת שוב את החשבון מול Google.
+          החשבון הזה נכנס עם Google, ולכן אין לו סיסמה לשנות. אפשר להוסיף סיסמה כדי להתחבר גם בלי
+          Google. ההוספה מבקשת לאמת שוב מול Google.
         </p>
         {startError !== undefined && <Alert tone="error">{startError}</Alert>}
         <a

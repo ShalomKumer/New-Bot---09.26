@@ -56,7 +56,10 @@ export const AddPasswordPage = () => {
 
   const [stage, setStage] = useState<Stage>('loading');
   // Why Google has to be shown again: what the callback brought back, or what the API said.
+  // Asking again is not a failure when the person only stepped back or the proof ran out: say it
+  // quietly (an information note), and keep the red alert for what actually went wrong.
   const [reauthMessage, setReauthMessage] = useState<string | undefined>(callbackError);
+  const [reauthQuiet, setReauthQuiet] = useState(callbackCode === 'cancelled');
   const [loadError, setLoadError] = useState<string | undefined>(undefined);
   const [attempt, setAttempt] = useState(0);
   const [password, setPassword] = useState('');
@@ -112,6 +115,7 @@ export const AddPasswordPage = () => {
   const showFailure = (error: unknown) => {
     if (error instanceof ApiError && error.code === 'REAUTH_REQUIRED') {
       setReauthMessage(describeError(error));
+      setReauthQuiet(true);
       setStage('reauth');
       return;
     }
@@ -195,7 +199,7 @@ export const AddPasswordPage = () => {
 
       {stage === 'reauth' && (
         <>
-          <Alert tone="error">{reauthMessage}</Alert>
+          <Alert tone={reauthQuiet ? 'info' : 'error'}>{reauthMessage}</Alert>
           <a href={googleAddPasswordUrl} className={buttonClassName('primary', 'w-full')}>
             אימות מחדש מול Google
           </a>
@@ -221,7 +225,7 @@ export const AddPasswordPage = () => {
         <form ref={formRef} noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
           <p className="text-ink-muted">
             {fromRegistration ? 'נרשמתם עם Google. ' : ''}
-            סיסמה מאפשרת להתחבר גם עם כתובת האימייל, בלי Google, והיא נדרשת גם להפעלת אימות דו-שלבי.
+            סיסמה מאפשרת להתחבר גם עם כתובת האימייל, בלי Google.
           </p>
           {formError !== undefined && <Alert tone="error">{formError}</Alert>}
 
