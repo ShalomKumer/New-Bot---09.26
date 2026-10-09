@@ -85,6 +85,12 @@ export interface AuthClient {
    * account with two-factor on also needs its code (`TWO_FACTOR_CODE_REQUIRED` when it is missing).
    */
   resetPassword(token: string, password: string, twoFactorCode?: string): Promise<void>;
+  /**
+   * Redeems the "this was not me" link from the old address's mail, signed in or not: the old
+   * address comes back, the password is the one chosen here, and every session of the account ends.
+   * Signs nobody in. Two-factor, when on, asks for its code like a reset does.
+   */
+  undoEmailChange(token: string, password: string, twoFactorCode?: string): Promise<void>;
   account(): Promise<AccountSummary>;
   updateDisplayName(displayName: string): Promise<User>;
   /**
@@ -207,6 +213,13 @@ export const createAuthClient = (options: AuthClientOptions): AuthClient => {
 
     resetPassword: (token, password, twoFactorCode) =>
       request<{ ok: true }>('/api/auth/password-reset', {
+        method: 'POST',
+        body: { token, password, ...(twoFactorCode !== undefined ? { twoFactorCode } : {}) },
+        refreshOnUnauthorized: false,
+      }).then(() => undefined),
+
+    undoEmailChange: (token, password, twoFactorCode) =>
+      request<{ ok: true }>('/api/auth/email-change-undo', {
         method: 'POST',
         body: { token, password, ...(twoFactorCode !== undefined ? { twoFactorCode } : {}) },
         refreshOnUnauthorized: false,

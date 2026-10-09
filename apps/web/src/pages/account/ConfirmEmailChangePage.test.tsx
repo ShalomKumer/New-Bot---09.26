@@ -82,7 +82,8 @@ describe('ConfirmEmailChangePage', () => {
     renderPage();
     await screen.findByRole('link', { name: 'לחשבון שלי' });
 
-    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+    // The focus moves in an effect, which may run a moment after the outcome is on screen.
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveFocus());
   });
 
   it('says a link that does not work, without saying why, and leads back to the account', async () => {

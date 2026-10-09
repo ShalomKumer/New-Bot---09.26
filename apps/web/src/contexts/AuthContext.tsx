@@ -31,6 +31,11 @@ export interface AuthContextValue {
     password: string,
     twoFactorCode?: string,
   ) => Promise<void>;
+  readonly undoEmailChange: (
+    token: string,
+    password: string,
+    twoFactorCode?: string,
+  ) => Promise<void>;
   readonly account: () => Promise<AccountSummary>;
   /** The new name is also the one in `user` from then on. */
   readonly updateDisplayName: (displayName: string) => Promise<User>;
@@ -130,6 +135,7 @@ export const AuthProvider = ({ client, children }: AuthProviderProps) => {
       // Public calls: a 401 here says nothing about the session, so nothing is forgotten.
       requestPasswordReset: (email) => client.requestPasswordReset(email),
       resetPassword: (...args) => client.resetPassword(...args),
+      undoEmailChange: (...args) => client.undoEmailChange(...args),
       account: () => forgetUserOn401(client.account()),
       updateDisplayName: (displayName) =>
         forgetUserOn401(client.updateDisplayName(displayName)).then(adopt),
