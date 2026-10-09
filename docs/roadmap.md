@@ -183,6 +183,12 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
   by one. Changing the password while signed in is BUILT in `feature/account-page`; adding one to a
   Google-only account in `feature/google-account-password`; changing the email in `feature/change-email`.
 - **Email change, what is left** (`feature/change-email` and `feature/email-change-undo`, 2026-10-09):
+  - **Retracting the undo link, or asking for none.** The link in the old address's mail is a way back into
+    the account for whoever reads that inbox, for 7 days (`docs/account.md`, "If the change was not yours").
+    An owner who moves the address _because_ the old mailbox is not safe cannot take that back. Recommended:
+    a checkbox on the change form ("אין לי שליטה בתיבה הנוכחית - אל תשלחו לה קישור החזרה"; the notice still
+    goes) and/or a "cancel the link" action for a signed-in owner, with the full proof (password, code).
+    Decide with the user.
   - **A typo at registration.** An unverified account is closed out of the account area, so it cannot
     change a wrong address. The server routes need only `requireAuth` instead of the verified variant
     to allow it; the UI would live on `/verify-email` ("הכתובת שגויה?"). Decide with the user.

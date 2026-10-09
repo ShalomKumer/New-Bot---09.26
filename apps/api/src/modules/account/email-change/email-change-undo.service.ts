@@ -98,6 +98,20 @@ export const createEmailChangeUndoService = ({
         ]);
       }
 
+      // Another account has the address now (it registered with Google while the link was out): said
+      // plainly - whoever holds this link reads that inbox - and BEFORE a code is spent on it.
+      if ((await UserModel.exists({ email: stored.restoreEmail })) !== null) {
+        audit.record({
+          action: 'account.email_change_undo',
+          outcome: 'failure',
+          actorUserId: userId,
+          ip: meta.ip,
+          userAgent: meta.userAgent,
+          metadata: { reason: 'email_taken' },
+        });
+        throw new EmailTakenError();
+      }
+
       // The second factor, after the cheap checks and before the link is spent. The link holder is at
       // least the owner of the old mailbox, so these answers are specific - they say what to do next.
       if (user.twoFactorEnabled) {
@@ -144,7 +158,13 @@ export const createEmailChangeUndoService = ({
       let written;
       try {
         written = await UserModel.updateOne(
-          { _id: user._id, status: 'active', email: user.email },
+          {
+            _id: user._id,
+            status: 'active',
+            email: user.email,
+            // Two-factor turned on while the password was hashed would have gone unasked.
+            twoFactorEnabled: user.twoFactorEnabled ? true : { $ne: true },
+          },
           {
             $set: {
               email: stored.restoreEmail,

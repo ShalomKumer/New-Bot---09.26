@@ -146,6 +146,7 @@ describe('the link in the old address mail', () => {
       `href="http://localhost:5173/undo-email-change#token=${undoToken}"`,
     );
     expect(mail.text).toContain(NEW_EMAIL);
+    expect(mail.text).toContain('אימות דו-שלבי');
     // The confirm link of the change is not in it, and the new address is sent nothing.
     expect(mail.text).not.toContain(confirmToken);
     expect(mailsTo(NEW_EMAIL)).toHaveLength(0);
@@ -324,6 +325,18 @@ describe('POST /api/auth/email-change-undo', () => {
 
     expect((await undoWith(changed2.undoToken)).status).toBe(200);
     expect((await UserModel.findById(withGoogle._id))!.googleId).toBe('google-of-owner');
+  });
+
+  it('keeps a Google sign-in that was already there when a later link was made', async () => {
+    const user = await makeUser();
+    const cookie = await signInAs(EMAIL);
+    const first = await changeAddress(cookie, EMAIL, NEW_EMAIL);
+    await UserModel.updateOne({ _id: user._id }, { $set: { googleId: 'google-of-thief' } });
+    const second = await changeAddress(first.cookie, NEW_EMAIL, THIRD_EMAIL);
+
+    // The later link restores the address the account had when Google was already linked: it stays.
+    expect((await undoWith(second.undoToken)).status).toBe(200);
+    expect((await UserModel.findById(user._id))!.googleId).toBe('google-of-thief');
   });
 
   it('ends the links asked for under the address that was taken off, and the other changes of the account', async () => {
@@ -582,6 +595,48 @@ describe('POST /api/auth/email-change-undo - with two-factor on', () => {
     expect(left).toHaveLength(codes.length - 1);
   });
 
+  it('says the address is taken before a code is spent on it', async () => {
+    const { user, secret, changed } = await setUp();
+    const squatter = await UserModel.create({
+      email: EMAIL,
+      displayName: 'Other',
+      googleId: 'someone-elses-google',
+      emailVerified: true,
+    });
+    const code = totpNow(secret);
+
+    const taken = await undoWith(changed.undoToken, { twoFactorCode: code });
+
+    expect(taken.status).toBe(409);
+    expect(taken.body.error.code).toBe('EMAIL_TAKEN');
+    expect(
+      (await UserModel.findById(user._id).select('+twoFactorLastStep'))!.twoFactorLastStep,
+    ).toBeUndefined();
+    // The same code still works once the address is free.
+    await UserModel.deleteOne({ _id: squatter._id });
+    expect((await undoWith(changed.undoToken, { twoFactorCode: code })).status).toBe(200);
+  });
+
+  it('shares the code lock: too many wrong codes close the route, and the link stays good', async () => {
+    const { user, secret, changed } = await setUp();
+    const wrong = totpNow(secret) === '000000' ? '111111' : '000000';
+
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const refused = await undoWith(changed.undoToken, { twoFactorCode: wrong });
+      expect(refused.body.error.code).toBe('INVALID_TWO_FACTOR_CODE');
+    }
+    const locked = await undoWith(changed.undoToken, { twoFactorCode: totpNow(secret) });
+
+    expect(locked.status).toBe(429);
+    expect(locked.body.error.code).toBe('ACCOUNT_LOCKED');
+    expect((await UserModel.findOne({ email: NEW_EMAIL }))!.emailVerified).toBe(true);
+    // When the lock runs out the same link works.
+    await forgetUsedCodes(user._id);
+    expect((await undoWith(changed.undoToken, { twoFactorCode: totpNow(secret) })).status).toBe(
+      200,
+    );
+  });
+
   it('does not take a code that was just used for something else', async () => {
     const { user, secret, changed } = await setUp();
     const code = totpNow(secret);
@@ -623,10 +678,57 @@ describe('POST /api/auth/email-change-undo - when the account moved meanwhile', 
     await waitForAuditEntry({
       action: 'account.email_change_undo',
       outcome: 'failure',
-      'metadata.reason': 'email_taken_meanwhile',
+      'metadata.reason': 'email_taken',
     });
 
     // And the link was not spent: once the address is free again, it works.
+    await UserModel.deleteOne({ _id: squatter._id });
+    expect((await undoWith(changed.undoToken)).status).toBe(200);
+  });
+
+  it('asks for the code it did not ask for when two-factor was turned on while the password was hashed', async () => {
+    const user = await makeUser();
+    const cookie = await signInAs(EMAIL);
+    const changed = await changeAddress(cookie, EMAIL, NEW_EMAIL);
+    const realUpdateOne = UserModel.updateOne.bind(UserModel);
+    vi.spyOn(UserModel, 'updateOne').mockImplementationOnce(((filter: never, update: never) =>
+      UserModel.collection
+        .updateOne({ _id: user._id }, { $set: { twoFactorEnabled: true } })
+        .then(() => realUpdateOne(filter, update))) as never);
+
+    const res = await undoWith(changed.undoToken);
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('ACCOUNT_CHANGED');
+    expect((await UserModel.findById(user._id))!.email).toBe(NEW_EMAIL);
+    // The link is still good, and now it asks for the code.
+    const again = await undoWith(changed.undoToken);
+    expect(again.body.error.code).toBe('TWO_FACTOR_CODE_REQUIRED');
+  });
+
+  it('says the same, and keeps the link good, when the address is taken after the first look', async () => {
+    const user = await makeUser();
+    const cookie = await signInAs(EMAIL);
+    const changed = await changeAddress(cookie, EMAIL, NEW_EMAIL);
+    const squatter = await UserModel.create({
+      email: EMAIL,
+      displayName: 'Other',
+      googleId: 'someone-elses-google',
+      emailVerified: true,
+    });
+    // The first look finds nothing (the account that has the address registered a moment later).
+    vi.spyOn(UserModel, 'exists').mockResolvedValueOnce(null as never);
+
+    const res = await undoWith(changed.undoToken);
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('EMAIL_TAKEN');
+    expect((await UserModel.findById(user._id))!.email).toBe(NEW_EMAIL);
+    await waitForAuditEntry({
+      action: 'account.email_change_undo',
+      outcome: 'failure',
+      'metadata.reason': 'email_taken_meanwhile',
+    });
     await UserModel.deleteOne({ _id: squatter._id });
     expect((await undoWith(changed.undoToken)).status).toBe(200);
   });
@@ -726,6 +828,24 @@ describe('registering while the link is out', () => {
       outcome: 'failure',
       'metadata.reason': 'email_held_for_undo',
     });
+  });
+
+  it('is refused in the moment a link was spent and the address is not yet written back', async () => {
+    await makeUser();
+    const cookie = await signInAs(EMAIL);
+    await changeAddress(cookie, EMAIL, NEW_EMAIL);
+    await EmailChangeUndoTokenModel.updateMany({}, { $set: { usedAt: new Date() } });
+
+    const refused = await register(EMAIL);
+    expect(refused.status).toBe(409);
+    expect(await UserModel.countDocuments({ email: EMAIL })).toBe(0);
+
+    // A link spent long ago holds nothing (and the address is the account's if the undo went through).
+    await EmailChangeUndoTokenModel.updateMany(
+      {},
+      { $set: { usedAt: new Date(Date.now() - 5 * 60 * 1000) } },
+    );
+    expect((await register(EMAIL)).status).toBe(201);
   });
 
   it('is open for any other address', async () => {

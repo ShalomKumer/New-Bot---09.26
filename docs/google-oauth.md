@@ -48,15 +48,16 @@ trip was this one, so it ends the session and goes to `/login?error=invalid_stat
 
 ## Error codes the web app may see
 
-| `error=`            | Meaning                                                               |
-| ------------------- | --------------------------------------------------------------------- |
-| `cancelled`         | The person declined at Google.                                        |
-| `invalid_state`     | Missing/expired handshake cookie or state mismatch. Start again.      |
-| `google_failed`     | Google rejected the code or the ID token failed verification.         |
-| `email_unverified`  | Google does not vouch for this email address.                         |
-| `link_required`     | An account with this email exists and cannot be linked automatically. |
-| `account_suspended` | The account is suspended.                                             |
-| `server_error`      | Unexpected failure; details are in the server log only.               |
+| `error=`            | Meaning                                                                                                                     |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `cancelled`         | The person declined at Google.                                                                                              |
+| `invalid_state`     | Missing/expired handshake cookie or state mismatch. Start again.                                                            |
+| `google_failed`     | Google rejected the code or the ID token failed verification.                                                               |
+| `email_unverified`  | Google does not vouch for this email address.                                                                               |
+| `link_required`     | An account with this email exists and cannot be linked automatically.                                                       |
+| `address_held`      | A brand-new account for an address just taken off another account (its owner may still undo the change, `docs/account.md`). |
+| `account_suspended` | The account is suspended.                                                                                                   |
+| `server_error`      | Unexpected failure; details are in the server log only.                                                                     |
 
 ## Account rules
 

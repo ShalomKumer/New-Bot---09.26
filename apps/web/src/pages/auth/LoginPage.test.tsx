@@ -319,6 +319,13 @@ describe('LoginPage', () => {
       expect(screen.getByRole('alert')).toHaveTextContent('כבר קיים חשבון עם האימייל הזה');
     });
 
+    it('tells whoever tries Google with an address just taken off an account what to do', () => {
+      renderPage({ route: '/login?error=address_held' });
+
+      expect(screen.getByRole('alert')).toHaveTextContent('הוסרה לאחרונה מחשבון קיים');
+      expect(screen.getByRole('alert')).toHaveTextContent('זו לא הייתי אני');
+    });
+
     it('explains a cancelled sign-in', () => {
       renderPage({ route: '/login?error=cancelled' });
 

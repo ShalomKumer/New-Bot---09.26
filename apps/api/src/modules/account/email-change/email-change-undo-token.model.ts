@@ -39,10 +39,23 @@ export const EmailChangeUndoTokenModel: Model<EmailChangeUndoToken> = model<Emai
   emailChangeUndoTokenSchema,
 );
 
-/** True while an undo link for this address can still be used: nobody may register with it then. */
-export const isHeldForUndo = async (email: string): Promise<boolean> =>
-  (await EmailChangeUndoTokenModel.exists({
-    restoreEmail: email,
-    usedAt: null,
-    expiresAt: { $gt: new Date() },
-  })) !== null;
+/** How long a link just spent still holds its address: the write that puts it back is on its way. */
+const JUST_SPENT_SECONDS = 60;
+
+/**
+ * True while an undo link for this address can still be used - or was spent a moment ago and the
+ * address is about to be written back: nobody may register with it then. (Once the write has
+ * happened the account has the address and the usual "taken" answer takes over.)
+ */
+export const isHeldForUndo = async (email: string): Promise<boolean> => {
+  const now = new Date();
+  return (
+    (await EmailChangeUndoTokenModel.exists({
+      restoreEmail: email,
+      $or: [
+        { usedAt: null, expiresAt: { $gt: now } },
+        { usedAt: { $gt: new Date(now.getTime() - JUST_SPENT_SECONDS * 1000) } },
+      ],
+    })) !== null
+  );
+};

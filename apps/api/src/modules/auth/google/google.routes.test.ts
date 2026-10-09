@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Types } from 'mongoose';
 import request from 'supertest';
 import { createApp } from '../../../app.js';
 import {
@@ -10,6 +11,7 @@ import {
   waitForAuditCount,
   waitForAuditEntry,
 } from '../../../test/helpers.js';
+import { EmailChangeUndoTokenModel } from '../../account/email-change/email-change-undo-token.model.js';
 import { UserModel } from '../../users/user.model.js';
 import { AddPasswordGrantModel } from '../add-password/grant.model.js';
 import { findAddPasswordGrant } from '../add-password/grant.js';
@@ -394,6 +396,52 @@ describe('GET /api/auth/google/callback - refusals', () => {
     const res = await callback({ code: 'auth-code', state }, cookie);
     expectFailure(res, 'server_error');
     expect(res.headers['location']).not.toContain('mongodb');
+  });
+});
+
+describe('GET /api/auth/google/callback - an address held for an email-change undo', () => {
+  const hold = (overrides: Record<string, unknown> = {}) =>
+    EmailChangeUndoTokenModel.create({
+      userId: new Types.ObjectId(),
+      tokenHash: 'e'.repeat(64),
+      restoreEmail: PROFILE.email,
+      hadGoogle: false,
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      ...overrides,
+    });
+
+  it('does not make a brand-new account for it, and says why', async () => {
+    await hold();
+
+    const res = await signIn();
+
+    expectFailure(res, 'address_held');
+    expect(await UserModel.countDocuments()).toBe(0);
+    await waitForAuditCount(
+      { action: 'auth.google_login', outcome: 'failure', 'metadata.reason': 'address_held' },
+      1,
+    );
+  });
+
+  it('makes the account again once the link has expired', async () => {
+    await hold({ expiresAt: new Date(Date.now() - 1000) });
+
+    const res = await signIn();
+
+    expect(res.status).toBe(302);
+    expect(await UserModel.countDocuments({ email: PROFILE.email })).toBe(1);
+  });
+
+  it('does not keep an account made in the moment the address was freed', async () => {
+    await hold();
+    // The first look finds nothing (the change had not landed yet); the second, once the account
+    // exists, finds the link.
+    vi.spyOn(EmailChangeUndoTokenModel, 'exists').mockResolvedValueOnce(null as never);
+
+    const res = await signIn();
+
+    expectFailure(res, 'address_held');
+    expect(await UserModel.countDocuments()).toBe(0);
   });
 });
 

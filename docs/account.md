@@ -158,21 +158,32 @@ changed the address may have linked their own), the address taken off the accoun
 restored address gets the password-changed mail. It signs nobody in: the person signs in with the new
 password.
 
-| Rule                                                                                          | Why                                                                                                                                                                                                                |
-| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| The link is **not** tied to `sessionVersion`, nor to the address the account has now.         | The person holding the account can change the password, turn two-factor on or sign the other devices out - none of it may cut the owner's way back. It dies when used, expired, or with the account.               |
-| It lives 7 days (`EMAIL_CHANGE_UNDO_TTL_DAYS`) and is single-use; only its SHA-256 is stored. | Longer than the other links: the owner may not read that inbox for days. A leaked copy is worth the owner's mailbox only - it needs the inbox the mail went to, and the code when two-factor is on.                |
-| One link per change; one use kills them all.                                                  | A chain of changes (A→B→C) is undone from the first mail. Each link restores the address its own mail was sent to.                                                                                                 |
-| It chooses the password in the same write.                                                    | Otherwise the person who changed the address still knows the old password and could sign in between the undo and a reset.                                                                                          |
-| While a link is live, nobody can **register** with its address (`EMAIL_TAKEN`).               | Registering costs no inbox: a stranger could squat on the address and block the undo. The registration checks twice - again once the account exists - because the change writes the link BEFORE the address moves. |
-| One error for every bad link (`INVALID_EMAIL_CHANGE_UNDO_TOKEN`).                             | Unknown, used, expired, a suspended account, an account already at that address: no oracle.                                                                                                                        |
+| Rule                                                                                                                                                                                             | Why                                                                                                                                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The link is **not** tied to `sessionVersion`, nor to the address the account has now.                                                                                                            | The person holding the account can change the password, turn two-factor on or sign the other devices out - none of it may cut the owner's way back. It dies when used, expired, or with the account.               |
+| It lives 7 days (`EMAIL_CHANGE_UNDO_TTL_DAYS`) and is single-use; only its SHA-256 is stored.                                                                                                    | Longer than the other links: the owner may not read that inbox for days. A leaked copy is worth the owner's mailbox only - it needs the inbox the mail went to, and the code when two-factor is on.                |
+| One link per change; one use kills them all.                                                                                                                                                     | A chain of changes (A→B→C) is undone from the first mail. Each link restores the address its own mail was sent to.                                                                                                 |
+| It chooses the password in the same write.                                                                                                                                                       | Otherwise the person who changed the address still knows the old password and could sign in between the undo and a reset.                                                                                          |
+| While a link is live - or was spent a minute ago and the address is on its way back - nobody can **register** with its address (`EMAIL_TAKEN`), nor open a brand-new account for it with Google. | Registering costs no inbox: a stranger could squat on the address and block the undo. The registration checks twice - again once the account exists - because the change writes the link BEFORE the address moves. |
+| One error for every bad link (`INVALID_EMAIL_CHANGE_UNDO_TOKEN`).                                                                                                                                | Unknown, used, expired, a suspended account, an account already at that address: no oracle.                                                                                                                        |
 
-**Known and accepted.** A Google sign-in (or a change of another account's address) to the old address
-needs that inbox, so it is not blocked: if one grabbed the address first, the undo says `EMAIL_TAKEN` (409,
-the link is **not** spent) and the owner writes to us. If whoever holds the account turned **two-factor on**
-with their own phone after the change, the owner has no code: the account comes back through the operator
-(`pnpm admin:reset-2fa`, `docs/two-factor.md`), which the mail to the old address already tells them to ask
-for.
+**Known and accepted.**
+
+- **The old mailbox is trusted for 7 days.** Whoever can read the old address can use the link, with
+  no other proof but that inbox (and the code, when two-factor is on). If the owner moves the address
+  precisely because that mailbox is not safe (leaked, shared, a former employer's), this is a way back
+  in for whoever has it. The account form says so before the change is asked for; letting a signed-in
+  owner retract the link, or ask for none, is an open decision (`docs/roadmap.md`).
+- **The address cannot be taken in the meantime by a registration** - password or Google (`address_held`
+  at the Google callback) - but a **change of another account's address to it** needs that inbox too, and is
+  not blocked: if one grabbed it first, the undo says `EMAIL_TAKEN` (409, before any code is spent; the link
+  is **not** spent) and the owner writes to us.
+- If whoever holds the account turned **two-factor on** with their own phone after the change, the owner has
+  no code: the account comes back through the operator (`pnpm admin:reset-2fa`, `docs/two-factor.md`), and the
+  mail to the old address tells them to contact us.
+- The **code lock is shared** with the rest of the product: someone who knows the password can keep it
+  engaged, and then the undo answers `ACCOUNT_LOCKED` for as long as they do - the same weakness as the reset
+  link, whose window is an hour; this one's is the link's 7 days. The way out is the operator, as above.
 
 ## Sign out other devices
 
