@@ -10,6 +10,23 @@ const byCode: Readonly<Record<string, string>> = {
   server_error: 'משהו השתבש בהתחברות עם Google. נסו שוב',
 };
 
+/** `?error=` codes the add-password round trip may bring back to the add-password page. */
+const addPasswordByCode: Readonly<Record<string, string>> = {
+  cancelled: 'האימות מול Google בוטל. כדי להוסיף סיסמה צריך לאמת שוב',
+  invalid_state: 'האימות מול Google פג. נסו שוב',
+  google_failed: 'Google לא אישר את האימות. נסו שוב',
+  email_unverified: 'כתובת האימייל בחשבון Google הזה אינה מאומתת',
+  account_suspended: 'החשבון מושעה. פנו אלינו לפרטים',
+  wrong_account: 'נבחר חשבון Google אחר מזה שמחובר לחשבון הזה. בחרו את החשבון שבו נרשמתם',
+  password_already_set: 'לחשבון הזה כבר יש סיסמה',
+  server_error: 'משהו השתבש באימות מול Google. נסו שוב',
+};
+
+export const describeAddPasswordError = (code: string | null): string | undefined => {
+  if (code === null || code === '') return undefined;
+  return addPasswordByCode[code] ?? 'האימות מול Google נכשל. נסו שוב';
+};
+
 export const describeGoogleError = (code: string | null): string | undefined => {
   if (code === null || code === '') return undefined;
   return byCode[code] ?? 'ההתחברות עם Google נכשלה. נסו שוב';

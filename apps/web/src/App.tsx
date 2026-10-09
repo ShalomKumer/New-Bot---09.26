@@ -14,6 +14,7 @@ import { ResetPasswordPage } from './pages/auth/ResetPasswordPage.js';
 import { TwoFactorLoginPage } from './pages/auth/TwoFactorLoginPage.js';
 import { VerifyEmailPage } from './pages/auth/VerifyEmailPage.js';
 import { AccountPage } from './pages/account/AccountPage.js';
+import { AddPasswordPage } from './pages/account/AddPasswordPage.js';
 import { HomePage } from './pages/HomePage.js';
 import { MyBotsPage } from './pages/my-bots/MyBotsPage.js';
 import { SwitchAccountPage } from './pages/my-bots/SwitchAccountPage.js';
@@ -53,6 +54,7 @@ export const App = ({ client, botsClient }: AppProps) => (
               <Route path="/bots" element={<MyBotsPage />} />
               <Route path="/bots/:id/switch-account" element={<SwitchAccountPage />} />
               <Route path="/account" element={<AccountPage />} />
+              <Route path="/account/add-password" element={<AddPasswordPage />} />
             </Route>
             <Route element={<RequireAdmin />}>
               <Route path="/strategies/new" element={<StrategyCreatePage />} />

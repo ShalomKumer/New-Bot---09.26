@@ -17,6 +17,7 @@ export interface AuthContextValue {
   /** True until the first session check has answered; routes must not redirect before that. */
   readonly loading: boolean;
   readonly googleSignInUrl: string;
+  readonly googleAddPasswordUrl: string;
   readonly register: (input: RegisterInput) => Promise<User>;
   /** The user when signed in; `{ twoFactorRequired: true }` when a code is still owed. */
   readonly login: (input: LoginInput) => Promise<LoginResult>;
@@ -38,6 +39,7 @@ export interface AuthContextValue {
     newPassword: string,
     twoFactorCode?: string,
   ) => Promise<void>;
+  readonly addPassword: (newPassword: string) => Promise<void>;
   readonly startTwoFactorSetup: (currentPassword: string) => Promise<TwoFactorSetup>;
   /** The user it returns (two-factor on) is the one in `user` from then on. */
   readonly enableTwoFactor: (code: string) => Promise<User>;
@@ -97,6 +99,7 @@ export const AuthProvider = ({ client, children }: AuthProviderProps) => {
       user,
       loading,
       googleSignInUrl: client.googleSignInUrl,
+      googleAddPasswordUrl: client.googleAddPasswordUrl,
       register: (input) => client.register(input).then(adopt),
       login: (input) =>
         client
@@ -119,6 +122,7 @@ export const AuthProvider = ({ client, children }: AuthProviderProps) => {
       updateDisplayName: (displayName) =>
         forgetUserOn401(client.updateDisplayName(displayName)).then(adopt),
       changePassword: (...args) => forgetUserOn401(client.changePassword(...args)),
+      addPassword: (newPassword) => forgetUserOn401(client.addPassword(newPassword)),
       startTwoFactorSetup: (currentPassword) =>
         forgetUserOn401(client.startTwoFactorSetup(currentPassword)),
       enableTwoFactor: (code) => forgetUserOn401(client.enableTwoFactor(code)).then(adopt),

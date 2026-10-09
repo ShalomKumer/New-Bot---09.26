@@ -92,10 +92,12 @@ describe('TwoFactorSection - who sees it', () => {
     expect(inSection().getByRole('button', { name: 'כיבוי האימות הדו-שלבי' })).toBeInTheDocument();
   });
 
-  it('explains to an account without a password that it cannot be turned on yet, and offers no button', async () => {
+  it('explains to an account without a password that it needs one first, and offers no button', async () => {
     await ready({ password: false });
 
     expect(inSection().getByText(/ההפעלה דורשת סיסמה/)).toBeVisible();
+    // The way out is the password card, not a dead end.
+    expect(inSection().getByText(/הוסיפו קודם סיסמה בכרטיס/)).toBeVisible();
     expect(screen.queryByRole('button', { name: 'הפעלת אימות דו-שלבי' })).not.toBeInTheDocument();
   });
 });

@@ -12,6 +12,8 @@ const byCode: Readonly<Record<string, string>> = {
   INVALID_RESET_TOKEN: 'הקישור אינו תקין או שפג תוקפו. בקשו קישור חדש',
   INCORRECT_PASSWORD: 'הסיסמה הנוכחית שגויה',
   NO_PASSWORD: 'החשבון הזה נכנס עם Google ואין לו סיסמה',
+  PASSWORD_ALREADY_SET: 'לחשבון הזה כבר יש סיסמה',
+  REAUTH_REQUIRED: 'כדי להוסיף סיסמה צריך לאמת שוב את החשבון מול Google',
   ACCOUNT_CHANGED: 'החשבון השתנה בזמן הפעולה (למשל באיפוס סיסמה). רעננו את הדף ונסו שוב',
   INVALID_TWO_FACTOR_CODE: 'הקוד שגוי או שכבר שומש. המתינו לקוד הבא באפליקציה ונסו שוב',
   TWO_FACTOR_CODE_REQUIRED: 'בחשבון הזה מופעל אימות דו-שלבי. יש להזין את הקוד מהאפליקציה',

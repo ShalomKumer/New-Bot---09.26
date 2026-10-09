@@ -29,6 +29,7 @@ export interface FakeAuthClient extends AuthClient {
   readonly account: ReturnType<typeof vi.fn<AuthClient['account']>>;
   readonly updateDisplayName: ReturnType<typeof vi.fn<AuthClient['updateDisplayName']>>;
   readonly changePassword: ReturnType<typeof vi.fn<AuthClient['changePassword']>>;
+  readonly addPassword: ReturnType<typeof vi.fn<AuthClient['addPassword']>>;
   readonly startTwoFactorSetup: ReturnType<typeof vi.fn<AuthClient['startTwoFactorSetup']>>;
   readonly enableTwoFactor: ReturnType<typeof vi.fn<AuthClient['enableTwoFactor']>>;
   readonly disableTwoFactor: ReturnType<typeof vi.fn<AuthClient['disableTwoFactor']>>;
@@ -38,6 +39,7 @@ export interface FakeAuthClient extends AuthClient {
 /** Starts signed out; every method is a spy tests can re-program. */
 export const createFakeAuthClient = (): FakeAuthClient => ({
   googleSignInUrl: 'https://api.test/api/auth/google',
+  googleAddPasswordUrl: 'https://api.test/api/auth/google/add-password',
   register: vi.fn<AuthClient['register']>(),
   login: vi.fn<AuthClient['login']>(),
   verifyTwoFactor: vi.fn<AuthClient['verifyTwoFactor']>(),
@@ -52,6 +54,7 @@ export const createFakeAuthClient = (): FakeAuthClient => ({
     .mockResolvedValue({ user: sampleUser(), signIn: { password: true, google: false } }),
   updateDisplayName: vi.fn<AuthClient['updateDisplayName']>(),
   changePassword: vi.fn<AuthClient['changePassword']>().mockResolvedValue(undefined),
+  addPassword: vi.fn<AuthClient['addPassword']>().mockResolvedValue(undefined),
   startTwoFactorSetup: vi.fn<AuthClient['startTwoFactorSetup']>(),
   enableTwoFactor: vi.fn<AuthClient['enableTwoFactor']>(),
   disableTwoFactor: vi.fn<AuthClient['disableTwoFactor']>(),

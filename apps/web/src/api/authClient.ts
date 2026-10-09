@@ -55,6 +55,11 @@ export interface TwoFactorSetup {
 export interface AuthClient {
   /** Full-page navigation target that starts the Google sign-in handshake. */
   readonly googleSignInUrl: string;
+  /**
+   * Full-page navigation target for a signed-in account that signs in with Google only and wants a
+   * password: it proves Google again, then comes back to the add-password page.
+   */
+  readonly googleAddPasswordUrl: string;
   register(input: RegisterInput): Promise<User>;
   login(input: LoginInput): Promise<LoginResult>;
   /** The second step of a sign-in: the code from the authenticator app finishes it. */
@@ -82,6 +87,12 @@ export interface AuthClient {
     newPassword: string,
     twoFactorCode?: string,
   ): Promise<void>;
+  /**
+   * The first password of an account that signs in with Google only. It works only right after a
+   * Google round trip made for this account (`REAUTH_REQUIRED` otherwise). Every other session ends;
+   * this browser gets a fresh one, so the user stays signed in here.
+   */
+  addPassword(newPassword: string): Promise<void>;
   /** Step one of turning two-factor on (admins): the password, and a secret comes back. Nothing is on yet. */
   startTwoFactorSetup(currentPassword: string): Promise<TwoFactorSetup>;
   /** Step two: the first code from the app turns it on. Every other session ends. */
@@ -117,6 +128,7 @@ export const createAuthClient = (options: AuthClientOptions): AuthClient => {
 
   return {
     googleSignInUrl: `${apiBaseUrl}/api/auth/google`,
+    googleAddPasswordUrl: `${apiBaseUrl}/api/auth/google/add-password`,
 
     register: (input) =>
       request<{ user: User }>('/api/auth/register', {
@@ -185,6 +197,12 @@ export const createAuthClient = (options: AuthClientOptions): AuthClient => {
           newPassword,
           ...(twoFactorCode !== undefined ? { twoFactorCode } : {}),
         },
+      }).then(() => undefined),
+
+    addPassword: (newPassword) =>
+      request<{ ok: true }>('/api/account/password/add', {
+        method: 'POST',
+        body: { newPassword },
       }).then(() => undefined),
 
     startTwoFactorSetup: (currentPassword) =>

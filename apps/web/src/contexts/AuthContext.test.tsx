@@ -38,6 +38,7 @@ const Probe = () => {
         change
       </button>
       <button onClick={swallow(() => auth.signOutOthers())}>others</button>
+      <button onClick={swallow(() => auth.addPassword('a brand new passphrase 42'))}>add</button>
     </div>
   );
 };
@@ -191,6 +192,7 @@ describe('AuthProvider', () => {
     ['rename', 'updateDisplayName'],
     ['change', 'changePassword'],
     ['others', 'signOutOthers'],
+    ['add', 'addPassword'],
   ] as const)(
     'forgets the user when the API says the session is gone (%s)',
     async (button, method) => {
@@ -218,6 +220,21 @@ describe('AuthProvider', () => {
     await userEvent.click(screen.getByRole('button', { name: 'change' }));
 
     expect(client.changePassword).toHaveBeenCalledWith('old passphrase', 'new passphrase');
+    expect(state()).toHaveTextContent('dana@example.com');
+  });
+
+  it('keeps the user when Google has to be shown again: that is not a lost session', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser());
+    client.addPassword.mockRejectedValue(
+      new ApiError(403, 'REAUTH_REQUIRED', 'Sign in with Google again to add a password'),
+    );
+    renderProbe(client);
+    await waitFor(() => expect(state()).toHaveTextContent('dana@example.com'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'add' }));
+
+    expect(client.addPassword).toHaveBeenCalledWith('a brand new passphrase 42');
     expect(state()).toHaveTextContent('dana@example.com');
   });
 

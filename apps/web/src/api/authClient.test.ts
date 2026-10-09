@@ -354,6 +354,37 @@ describe('createAuthClient - two-factor', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
+  describe('adding a password to an account that signs in with Google only', () => {
+    it('points the full-page trip through Google at the API', () => {
+      const { client } = setup();
+      expect(client.googleAddPasswordUrl).toBe('https://api.test/api/auth/google/add-password');
+    });
+
+    it('sends the password in the body, never in the address', async () => {
+      const { client, fetchImpl } = setup(json(200, { ok: true }));
+
+      await expect(client.addPassword('a brand new passphrase 42')).resolves.toBeUndefined();
+
+      const { url, init } = callOf(fetchImpl, 0);
+      expect(url).toBe('https://api.test/api/account/password/add');
+      expect(init.method).toBe('POST');
+      expect(JSON.parse(String(init.body))).toEqual({ newPassword: 'a brand new passphrase 42' });
+      expect(url).not.toContain('passphrase');
+    });
+
+    it('a missing proof is an error with its code, not a lost session', async () => {
+      const { client, fetchImpl } = setup(json(403, errorBody('REAUTH_REQUIRED')));
+
+      const error = (await client
+        .addPassword('a brand new passphrase 42')
+        .catch((e: unknown) => e)) as ApiError;
+
+      expect(error).toBeInstanceOf(ApiError);
+      expect(error.code).toBe('REAUTH_REQUIRED');
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('sends the code with a password change or a reset only when there is one', async () => {
     const { client, fetchImpl } = setup(
       json(200, { ok: true }),
