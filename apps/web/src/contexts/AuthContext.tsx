@@ -39,6 +39,14 @@ export interface AuthContextValue {
     newPassword: string,
     twoFactorCode?: string,
   ) => Promise<void>;
+  /** Resolves with the address the confirmation link went to. The account's own address is unchanged until the link is opened. */
+  readonly requestEmailChange: (
+    newEmail: string,
+    currentPassword: string,
+    twoFactorCode?: string,
+  ) => Promise<string>;
+  /** The user it returns (the new address) is the one in `user` from then on. */
+  readonly confirmEmailChange: (token: string) => Promise<User>;
   readonly addPassword: (newPassword: string) => Promise<void>;
   readonly startTwoFactorSetup: (currentPassword: string) => Promise<TwoFactorSetup>;
   /** The user it returns (two-factor on) is the one in `user` from then on; the codes are for the page to show once. */
@@ -126,6 +134,8 @@ export const AuthProvider = ({ client, children }: AuthProviderProps) => {
       updateDisplayName: (displayName) =>
         forgetUserOn401(client.updateDisplayName(displayName)).then(adopt),
       changePassword: (...args) => forgetUserOn401(client.changePassword(...args)),
+      requestEmailChange: (...args) => forgetUserOn401(client.requestEmailChange(...args)),
+      confirmEmailChange: (token) => forgetUserOn401(client.confirmEmailChange(token)).then(adopt),
       addPassword: (newPassword) => forgetUserOn401(client.addPassword(newPassword)),
       startTwoFactorSetup: (currentPassword) =>
         forgetUserOn401(client.startTwoFactorSetup(currentPassword)),

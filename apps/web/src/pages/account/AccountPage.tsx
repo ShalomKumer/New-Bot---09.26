@@ -68,7 +68,10 @@ export const AccountPage = () => {
 
       {summary !== null && (
         <>
-          <ProfileSection />
+          <ProfileSection
+            hasPassword={summary.signIn.password}
+            pendingEmail={summary.pendingEmail}
+          />
           <PasswordSection hasPassword={summary.signIn.password} />
           <TwoFactorSection
             hasPassword={summary.signIn.password}

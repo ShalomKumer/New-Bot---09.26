@@ -9,10 +9,18 @@ import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import { validateDisplayName } from '../auth/validation.js';
+import { EmailRow } from './EmailRow.js';
 import { sectionClassName } from './sectionStyle.js';
 
-/** The address (it cannot be changed here) and the name, which can be renamed in place. */
-export const ProfileSection = () => {
+export interface ProfileSectionProps {
+  /** False for an account that signs in with Google only: it cannot change its address without a password. */
+  readonly hasPassword: boolean;
+  /** The address a change is waiting on, from the account summary. */
+  readonly pendingEmail: string | null;
+}
+
+/** The address (changed through a link to the new one) and the name, which can be renamed in place. */
+export const ProfileSection = ({ hasPassword, pendingEmail }: ProfileSectionProps) => {
   const { user, updateDisplayName } = useAuth();
   const announce = useAnnounce();
   const headingId = useId();
@@ -76,12 +84,7 @@ export const ProfileSection = () => {
       </h2>
 
       <dl className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1">
-          <dt className="text-sm text-ink-muted">אימייל</dt>
-          <dd>
-            <span dir="ltr">{user.email}</span>
-          </dd>
-        </div>
+        <EmailRow hasPassword={hasPassword} pendingEmail={pendingEmail} />
 
         <div className="flex flex-col gap-1">
           <dt className="text-sm text-ink-muted">שם</dt>
