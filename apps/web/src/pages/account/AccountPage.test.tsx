@@ -20,6 +20,7 @@ const inPage = () => within(screen.getByRole('main'));
 const summaryOf = (overrides: Partial<AccountSummary['signIn']> = {}): AccountSummary => ({
   user: sampleUser({ emailVerified: true }),
   signIn: { password: true, google: false, ...overrides },
+  backupCodesLeft: null,
 });
 
 const renderPage = (

@@ -6,6 +6,7 @@ import {
   createTestEnv,
   createTestLogger,
   enableTwoFactorFor,
+  giveBackupCodesTo,
   totpNow,
   useMemoryMongo,
   waitForAuditEntry,
@@ -24,7 +25,7 @@ const env = createTestEnv();
 const logger = createTestLogger(env);
 const mailer = createMemoryMailer();
 const app = createApp({ env, logger, isDatabaseConnected: () => true, mailer });
-const twoFactor = createTwoFactorService({ env });
+const twoFactor = createTwoFactorService({ env, logger, mailer });
 
 afterEach(() => {
   mailer.clear();
@@ -82,7 +83,7 @@ const startSetup = async (cookie: string): Promise<string> => {
 
 const fieldsOf = (id: string) =>
   UserModel.findById(id).select(
-    '+passwordHash +twoFactorSecret +twoFactorPendingSecret +twoFactorPendingUntil +twoFactorLastStep +twoFactorFailedCount +failedLoginCount',
+    '+passwordHash +twoFactorSecret +twoFactorPendingSecret +twoFactorPendingUntil +twoFactorLastStep +twoFactorFailedCount +failedLoginCount +twoFactorBackupCodes',
   );
 
 const wrongCode = (secret: string): string =>
@@ -167,15 +168,14 @@ describe('POST /api/account/2fa/setup', () => {
     expect((await fieldsOf(admin.id))!.twoFactorPendingSecret).toBeUndefined();
   });
 
-  it('is for admins only', async () => {
+  it('is open to a regular user too: backup codes cover a lost phone', async () => {
     const user = await makeAdmin({ role: 'user' });
     const cookie = await browserFor(user.id);
 
     const res = await setup(cookie);
 
-    expect(res.status).toBe(403);
-    expect(res.body.error.code).toBe('TWO_FACTOR_ADMINS_ONLY');
-    expect((await fieldsOf(user.id))!.twoFactorPendingSecret).toBeUndefined();
+    expect(res.status).toBe(200);
+    expect((await fieldsOf(user.id))!.twoFactorPendingSecret).toBeDefined();
   });
 
   it('refuses an account that already has it on', async () => {
@@ -236,6 +236,16 @@ describe('POST /api/account/2fa/enable', () => {
     expect(res.status).toBe(200);
     expect(res.body.user).toMatchObject({ email: EMAIL, twoFactorEnabled: true });
     expect(JSON.stringify(res.body)).not.toContain(secret);
+    // Ten codes, once, in the answer; the database holds only their hashes.
+    expect(res.headers['cache-control']).toContain('no-store');
+    const codes = res.body.backupCodes as string[];
+    expect(codes).toHaveLength(10);
+    expect(new Set(codes).size).toBe(10);
+    const stored = (await fieldsOf(admin.id))!.twoFactorBackupCodes ?? [];
+    expect(stored).toHaveLength(10);
+    for (const code of codes) {
+      expect(JSON.stringify(stored)).not.toContain(code.replace('-', ''));
+    }
 
     const row = await fieldsOf(admin.id);
     expect(row!.twoFactorEnabled).toBe(true);
@@ -322,16 +332,28 @@ describe('POST /api/account/2fa/enable', () => {
     expect((await fieldsOf(admin.id))!.twoFactorEnabled).toBe(false);
   });
 
-  it('is not finished by an account that stopped being an admin meanwhile', async () => {
-    const admin = await makeAdmin();
-    const cookie = await browserFor(admin.id);
+  it('is finished by a regular user, who then still has no admin routes', async () => {
+    const user = await makeAdmin({ role: 'user' });
+    const cookie = await browserFor(user.id);
     const secret = await startSetup(cookie);
-    await UserModel.updateOne({ _id: admin._id }, { $set: { role: 'user' } });
 
     const res = await enable(cookie, totpNow(secret));
 
-    expect(res.status).toBe(403);
-    expect(res.body.error.code).toBe('TWO_FACTOR_ADMINS_ONLY');
+    expect(res.status).toBe(200);
+    expect(res.body.backupCodes).toHaveLength(10);
+    expect((await fieldsOf(user.id))!.twoFactorEnabled).toBe(true);
+    const admin = await request(app).get('/api/admin/bots').set('Cookie', cookieHeader(res));
+    expect(admin.status).toBe(403);
+  });
+
+  it('does not take a backup code where the first code of a setup is asked', async () => {
+    const admin = await makeAdmin();
+    const cookie = await browserFor(admin.id);
+    await startSetup(cookie);
+
+    const res = await enable(cookie, 'abcde-fghjk');
+
+    expect(res.status).toBe(400);
     expect((await fieldsOf(admin.id))!.twoFactorEnabled).toBe(false);
   });
 
@@ -408,6 +430,7 @@ describe('POST /api/account/2fa/disable', () => {
     expect(row!.twoFactorSecret).toBeUndefined();
     expect(row!.twoFactorPendingSecret).toBeUndefined();
     expect(row!.twoFactorLastStep).toBeUndefined();
+    expect(row!.twoFactorBackupCodes ?? []).toHaveLength(0);
     expect((await me(cookie)).status).toBe(401);
     expect((await me(elsewhere)).status).toBe(401);
     expect((await me(cookieHeader(res))).status).toBe(200);
@@ -513,6 +536,148 @@ describe('POST /api/account/2fa/disable', () => {
 
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe('TWO_FACTOR_NOT_ON');
+  });
+});
+
+describe('POST /api/account/2fa/backup-codes', () => {
+  const regenerate = (cookie: string, body: unknown) =>
+    post('/api/account/2fa/backup-codes', cookie, body);
+  const protectedUser = async () => {
+    const user = await makeAdmin({ role: 'user' });
+    const secret = await enableTwoFactorFor(user._id, env);
+    const codes = await giveBackupCodesTo(user._id, env);
+    return { user, secret, codes, cookie: await browserFor(user.id) };
+  };
+
+  it('replaces the whole set: new codes work, old ones do not, sessions stay', async () => {
+    const { user, secret, codes, cookie } = await protectedUser();
+
+    const res = await regenerate(cookie, { currentPassword: PASSWORD, code: totpNow(secret) });
+
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toContain('no-store');
+    const fresh = res.body.backupCodes as string[];
+    expect(fresh).toHaveLength(10);
+    expect(fresh.some((code) => codes.includes(code))).toBe(false);
+    expect((await fieldsOf(user.id))!.twoFactorBackupCodes).toHaveLength(10);
+    // Nobody is signed out: nothing about who can sign in changed.
+    expect((await me(cookie)).status).toBe(200);
+    // The old set is dead; the new one lives (a code from it proves a disable).
+    const old = await disable(cookie, { currentPassword: PASSWORD, code: codes[0] });
+    expect(old.status).toBe(400);
+    const next = await disable(cookie, { currentPassword: PASSWORD, code: fresh[0] });
+    expect(next.status).toBe(200);
+    await waitForAuditEntry({ action: 'account.two_factor_backup_codes', outcome: 'success' });
+    expect(mailer.sent.some((m) => m.subject === 'נוצר סט חדש של קודי גיבוי')).toBe(true);
+  });
+
+  it('accepts a backup code as the second factor, and that code is spent too', async () => {
+    const { user, codes, cookie } = await protectedUser();
+
+    const res = await regenerate(cookie, { currentPassword: PASSWORD, code: codes[3] });
+
+    expect(res.status).toBe(200);
+    expect((await fieldsOf(user.id))!.twoFactorBackupCodes).toHaveLength(10);
+  });
+
+  it('wants the password: a wrong one changes nothing and spends no code', async () => {
+    const { user, secret, codes, cookie } = await protectedUser();
+
+    const res = await regenerate(cookie, {
+      currentPassword: 'wrong password',
+      code: totpNow(secret),
+    });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('INCORRECT_PASSWORD');
+    const row = await fieldsOf(user.id);
+    expect(row!.twoFactorBackupCodes).toHaveLength(10);
+    expect(JSON.stringify(res.body)).not.toContain(codes[0]!);
+  });
+
+  it('refuses a wrong code and keeps the old set', async () => {
+    const { user, secret, cookie } = await protectedUser();
+
+    const res = await regenerate(cookie, { currentPassword: PASSWORD, code: wrongCode(secret) });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('INVALID_TWO_FACTOR_CODE');
+    expect((await fieldsOf(user.id))!.twoFactorBackupCodes).toHaveLength(10);
+  });
+
+  it('has nothing to renew when two-factor is off', async () => {
+    const user = await makeAdmin({ role: 'user' });
+    const cookie = await browserFor(user.id);
+
+    const res = await regenerate(cookie, { currentPassword: PASSWORD, code: '123456' });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('TWO_FACTOR_NOT_ON');
+  });
+
+  it('wants a session and a body it knows', async () => {
+    const { cookie } = await protectedUser();
+    expect((await regenerate('', { currentPassword: PASSWORD, code: '123456' })).status).toBe(401);
+    const extra = await regenerate(cookie, { currentPassword: PASSWORD, code: '123456', x: 1 });
+    expect(extra.status).toBe(400);
+  });
+});
+
+describe('GET /api/account', () => {
+  it('says how many backup codes are left, and nothing while two-factor is off', async () => {
+    const user = await makeAdmin({ role: 'user' });
+    const cookie = await browserFor(user.id);
+    const off = await request(app).get('/api/account').set('Cookie', cookie);
+    expect(off.body.backupCodesLeft).toBeNull();
+
+    await enableTwoFactorFor(user._id, env);
+    await giveBackupCodesTo(user._id, env);
+    const on = await request(app).get('/api/account').set('Cookie', cookie);
+    expect(on.body.backupCodesLeft).toBe(10);
+    expect(JSON.stringify(on.body)).not.toContain('twoFactorBackupCodes');
+  });
+});
+
+describe('a backup code, where a code is asked', () => {
+  const protectedUser = async () => {
+    const user = await makeAdmin({ role: 'user' });
+    const secret = await enableTwoFactorFor(user._id, env);
+    const codes = await giveBackupCodesTo(user._id, env);
+    return { user, secret, codes, cookie: await browserFor(user.id) };
+  };
+
+  it('changes the password, once', async () => {
+    const { codes, cookie } = await protectedUser();
+    const change = (twoFactorCode: string) =>
+      post('/api/account/password', cookie, {
+        currentPassword: PASSWORD,
+        newPassword: NEW_PASSWORD,
+        twoFactorCode,
+      });
+
+    const res = await change(codes[0]!);
+    expect(res.status).toBe(200);
+  });
+
+  it('does not change the password with a code of another account', async () => {
+    const { cookie } = await protectedUser();
+    const stranger = await UserModel.create({
+      email: 'other@example.com',
+      displayName: 'Other',
+      passwordHash: PASSWORD_HASH,
+      emailVerified: true,
+    });
+    await enableTwoFactorFor(stranger._id, env);
+    const theirs = await giveBackupCodesTo(stranger._id, env);
+
+    const res = await post('/api/account/password', cookie, {
+      currentPassword: PASSWORD,
+      newPassword: NEW_PASSWORD,
+      twoFactorCode: theirs[0],
+    });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('INVALID_TWO_FACTOR_CODE');
   });
 });
 

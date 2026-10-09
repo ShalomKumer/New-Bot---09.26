@@ -15,11 +15,11 @@ const byCode: Readonly<Record<string, string>> = {
   PASSWORD_ALREADY_SET: 'לחשבון הזה כבר יש סיסמה',
   REAUTH_REQUIRED: 'כדי להוסיף סיסמה צריך לאמת שוב את החשבון מול Google',
   ACCOUNT_CHANGED: 'החשבון השתנה בזמן הפעולה (למשל באיפוס סיסמה). רעננו את הדף ונסו שוב',
-  INVALID_TWO_FACTOR_CODE: 'הקוד שגוי או שכבר שומש. המתינו לקוד הבא באפליקציה ונסו שוב',
+  INVALID_TWO_FACTOR_CODE:
+    'הקוד שגוי או שכבר שומש. נסו קוד נוכחי מהאפליקציה, או קוד גיבוי שלא שומש',
   TWO_FACTOR_CODE_REQUIRED: 'בחשבון הזה מופעל אימות דו-שלבי. יש להזין את הקוד מהאפליקציה',
   SIGN_IN_EXPIRED: 'ההתחברות פגה. יש להתחבר מחדש',
   TWO_FACTOR_REQUIRED: 'כדי להשתמש בפעולות ניהול יש להפעיל אימות דו-שלבי בחשבון',
-  TWO_FACTOR_ADMINS_ONLY: 'אימות דו-שלבי זמין כרגע למנהלים בלבד',
   TWO_FACTOR_ALREADY_ON: 'האימות הדו-שלבי כבר מופעל בחשבון',
   TWO_FACTOR_NOT_ON: 'האימות הדו-שלבי אינו מופעל בחשבון',
   TWO_FACTOR_SETUP_EXPIRED: 'ההגדרה פגה. התחילו אותה מחדש',

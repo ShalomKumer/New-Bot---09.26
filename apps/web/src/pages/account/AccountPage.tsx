@@ -70,7 +70,10 @@ export const AccountPage = () => {
         <>
           <ProfileSection />
           <PasswordSection hasPassword={summary.signIn.password} />
-          <TwoFactorSection hasPassword={summary.signIn.password} />
+          <TwoFactorSection
+            hasPassword={summary.signIn.password}
+            backupCodesLeft={summary.backupCodesLeft}
+          />
           <SessionsSection />
         </>
       )}

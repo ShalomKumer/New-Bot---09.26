@@ -7,9 +7,13 @@ import {
 } from '../../../platform/crypto/secret-box.js';
 import type { Env } from '../../../platform/env.js';
 import { AppError } from '../../../platform/http/errors.js';
+import type { Logger } from '../../../platform/logger.js';
+import type { Mailer } from '../../../platform/mail/mailer.js';
 import { UserModel } from '../../users/user.model.js';
 import { AccountLockedError } from '../auth.service.js';
 import { claimTwoFactorAttempt, type CodeAttempt } from '../lockout.js';
+import { backupCodeUsedEmail } from './backup-codes-email.js';
+import { generateBackupCodes, hashBackupCode, TOTP_CODE_SHAPE } from './backup-codes.js';
 import { matchTotp } from './totp.js';
 
 /** A code that is not good: wrong, or already used. One answer for both, so nothing is confirmed. */
@@ -77,6 +81,17 @@ const toEncrypted = (stored: StoredSecret): EncryptedSecret => ({
   tag: stored.tag,
 });
 
+/** What a proven code was: `backupCodesLeft` is the count after spending one, `null` for an app code. */
+export interface VerifiedCode {
+  readonly backupCodesLeft: number | null;
+}
+
+/** A fresh set: what the person is shown once, and what is stored in its place. */
+export interface NewBackupCodes {
+  readonly codes: string[];
+  readonly hashes: string[];
+}
+
 export interface TwoFactorService {
   /** Seals a base32 secret for storage on this account. */
   seal(userId: Types.ObjectId | string, secretBase32: string): EncryptedSecret;
@@ -90,9 +105,15 @@ export interface TwoFactorService {
    * then spent in one write that also forgives the count: a step at or below the newest one already
    * accepted is refused, so a code seen once cannot be used again inside its window.
    *
+   * A six-digit code is the app's; anything else is read as a BACKUP code. That goes through the same
+   * claim, then is spent by pulling its hash out of the account in one atomic write - so two requests
+   * with the same code give one success. The owner is emailed how many are left.
+   *
    * Throws `AccountLockedError` (the lock), `TwoFactorRefusedError` (wrong, or already used).
    */
-  verifyCode(userId: Types.ObjectId, code: string, now?: Date): Promise<void>;
+  verifyCode(userId: Types.ObjectId, code: string, now?: Date): Promise<VerifiedCode>;
+  /** Ten new backup codes and their stored form. Nothing is written: the caller's own write stores them. */
+  newBackupCodes(userId: Types.ObjectId | string): NewBackupCodes;
   /**
    * For the first code of a setup: claims the attempt and checks the code against the secret being
    * set up. It spends NOTHING - the caller's own write turns two-factor on and records the step it
@@ -106,7 +127,18 @@ export interface TwoFactorService {
   ): Promise<number>;
 }
 
-export const createTwoFactorService = ({ env }: { env: Env }): TwoFactorService => {
+export interface TwoFactorServiceDependencies {
+  readonly env: Env;
+  readonly logger: Logger;
+  /** Tells the owner when a backup code was spent. */
+  readonly mailer: Mailer;
+}
+
+export const createTwoFactorService = ({
+  env,
+  logger,
+  mailer,
+}: TwoFactorServiceDependencies): TwoFactorService => {
   const key = loadEncryptionKey(env.ENCRYPTION_KEY);
 
   const seal: TwoFactorService['seal'] = (userId, secretBase32) =>
@@ -129,11 +161,52 @@ export const createTwoFactorService = ({ env }: { env: Env }): TwoFactorService 
     return { step, attempt };
   };
 
+  /** The backup-code path of `verifyCode`: same claim first, then one atomic write that spends the code. */
+  const verifyBackupCode = async (
+    userId: Types.ObjectId,
+    code: string,
+    now: Date,
+  ): Promise<VerifiedCode> => {
+    const attempt = await claimTwoFactorAttempt(userId, now);
+    if (attempt === null) throw new AccountLockedError();
+
+    // `null` is a string that cannot be a code at all: refused without a lookup.
+    const hash = hashBackupCode(key, userId, code);
+    if (hash === null) throw new TwoFactorRefusedError('wrong_code', attempt);
+
+    // Matching on the hash IS the check, and `$pull` IS the spend: one write, so of two requests with
+    // the same code exactly one finds it. The count is forgiven in the same write.
+    const spent = await UserModel.findOneAndUpdate(
+      { _id: userId, twoFactorEnabled: true, twoFactorBackupCodes: hash },
+      {
+        $pull: { twoFactorBackupCodes: hash },
+        $set: { twoFactorFailedCount: 0 },
+        $unset: { twoFactorLockedUntil: 1 },
+      },
+      { returnDocument: 'after' },
+    ).select('+twoFactorBackupCodes');
+    // A code that was already used no longer exists, so it looks exactly like a wrong one.
+    if (spent === null) throw new TwoFactorRefusedError('wrong_code', attempt);
+
+    const backupCodesLeft = spent.twoFactorBackupCodes?.length ?? 0;
+    void Promise.resolve()
+      .then(() => mailer.send(backupCodeUsedEmail(spent, backupCodesLeft)))
+      .catch((error: unknown) => {
+        logger.error(
+          { err: error, userId: String(userId) },
+          'Failed to send the backup code email',
+        );
+      });
+    return { backupCodesLeft };
+  };
+
   return {
     seal,
     open,
 
     async verifyCode(userId, code, now = new Date()) {
+      if (!TOTP_CODE_SHAPE.test(code)) return verifyBackupCode(userId, code, now);
+
       // The secret is read after the claim, so a locked account costs no decryption.
       const attempt = await claimTwoFactorAttempt(userId, now);
       if (attempt === null) throw new AccountLockedError();
@@ -154,6 +227,15 @@ export const createTwoFactorService = ({ env }: { env: Env }): TwoFactorService 
         },
       );
       if (spent === null) throw new TwoFactorRefusedError('replayed', attempt);
+      return { backupCodesLeft: null };
+    },
+
+    newBackupCodes(userId) {
+      const codes = generateBackupCodes();
+      const hashes = codes.map((code) => hashBackupCode(key, userId, code));
+      // Generated from the alphabet, so each one hashes; a null here is a bug, never an input.
+      if (hashes.some((hash) => hash === null)) throw new Error('Generated an invalid backup code');
+      return { codes, hashes: hashes as string[] };
     },
 
     async checkSetupCode(userId, secretBase32, code, now = new Date()) {

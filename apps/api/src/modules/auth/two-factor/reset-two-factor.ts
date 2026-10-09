@@ -30,6 +30,7 @@ export const resetTwoFactor = async (email: string): Promise<TwoFactorReset | nu
         twoFactorPendingUntil: 1,
         twoFactorLastStep: 1,
         twoFactorLockedUntil: 1,
+        twoFactorBackupCodes: 1,
       },
       $inc: { sessionVersion: 1 },
     },

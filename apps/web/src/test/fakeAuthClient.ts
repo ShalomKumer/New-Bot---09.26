@@ -32,6 +32,7 @@ export interface FakeAuthClient extends AuthClient {
   readonly addPassword: ReturnType<typeof vi.fn<AuthClient['addPassword']>>;
   readonly startTwoFactorSetup: ReturnType<typeof vi.fn<AuthClient['startTwoFactorSetup']>>;
   readonly enableTwoFactor: ReturnType<typeof vi.fn<AuthClient['enableTwoFactor']>>;
+  readonly regenerateBackupCodes: ReturnType<typeof vi.fn<AuthClient['regenerateBackupCodes']>>;
   readonly disableTwoFactor: ReturnType<typeof vi.fn<AuthClient['disableTwoFactor']>>;
   readonly signOutOthers: ReturnType<typeof vi.fn<AuthClient['signOutOthers']>>;
 }
@@ -49,14 +50,17 @@ export const createFakeAuthClient = (): FakeAuthClient => ({
   resendVerification: vi.fn<AuthClient['resendVerification']>().mockResolvedValue(undefined),
   requestPasswordReset: vi.fn<AuthClient['requestPasswordReset']>().mockResolvedValue(undefined),
   resetPassword: vi.fn<AuthClient['resetPassword']>().mockResolvedValue(undefined),
-  account: vi
-    .fn<AuthClient['account']>()
-    .mockResolvedValue({ user: sampleUser(), signIn: { password: true, google: false } }),
+  account: vi.fn<AuthClient['account']>().mockResolvedValue({
+    user: sampleUser(),
+    signIn: { password: true, google: false },
+    backupCodesLeft: null,
+  }),
   updateDisplayName: vi.fn<AuthClient['updateDisplayName']>(),
   changePassword: vi.fn<AuthClient['changePassword']>().mockResolvedValue(undefined),
   addPassword: vi.fn<AuthClient['addPassword']>().mockResolvedValue(undefined),
   startTwoFactorSetup: vi.fn<AuthClient['startTwoFactorSetup']>(),
   enableTwoFactor: vi.fn<AuthClient['enableTwoFactor']>(),
+  regenerateBackupCodes: vi.fn<AuthClient['regenerateBackupCodes']>(),
   disableTwoFactor: vi.fn<AuthClient['disableTwoFactor']>(),
   signOutOthers: vi.fn<AuthClient['signOutOthers']>().mockResolvedValue(undefined),
 });

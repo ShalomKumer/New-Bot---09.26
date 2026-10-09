@@ -53,6 +53,39 @@ describe('TwoFactorLoginPage', () => {
     expect(await screen.findByText('home page')).toBeInTheDocument();
   });
 
+  it('signs in with a backup code after the switch, in a plain text field', async () => {
+    const client = renderPage();
+    client.verifyTwoFactor.mockResolvedValue(sampleUser({ emailVerified: true }));
+    await userEvent.type(codeField(), '123');
+
+    await userEvent.click(screen.getByRole('button', { name: 'אין לך את הטלפון? קוד גיבוי' }));
+
+    const field = screen.getByLabelText('קוד גיבוי');
+    expect(field).toHaveFocus();
+    expect(field).toHaveValue('');
+    expect(field).toHaveAttribute('autocomplete', 'off');
+    expect(field).toHaveAttribute('inputmode', 'text');
+    await userEvent.type(field, 'ABCDE fghjk');
+    await userEvent.click(submit());
+
+    expect(client.verifyTwoFactor).toHaveBeenCalledExactlyOnceWith('ABCDEfghjk');
+    expect(await screen.findByText('home page')).toBeInTheDocument();
+  });
+
+  it('checks a backup code before sending it, and goes back to the app code', async () => {
+    const client = renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'אין לך את הטלפון? קוד גיבוי' }));
+    await userEvent.type(screen.getByLabelText('קוד גיבוי'), '123456');
+
+    await userEvent.click(submit());
+
+    expect(client.verifyTwoFactor).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('קוד גיבוי')).toHaveAccessibleDescription(/10 תווים/);
+    await userEvent.click(screen.getByRole('button', { name: 'חזרה לקוד מהאפליקציה' }));
+    expect(codeField()).toHaveValue('');
+    expect(codeField()).toHaveAttribute('autocomplete', 'one-time-code');
+  });
+
   it('sends an unverified user on to verification', async () => {
     const client = renderPage();
     client.verifyTwoFactor.mockResolvedValue(sampleUser({ emailVerified: false }));

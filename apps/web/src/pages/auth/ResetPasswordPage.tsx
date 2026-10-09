@@ -18,7 +18,7 @@ import {
   PASSWORD_MIN_LENGTH,
   validateNewPassword,
   validatePasswordConfirmation,
-  validateTwoFactorCode,
+  validateSecondFactor,
 } from './validation.js';
 
 type Field = 'password' | 'confirmation' | 'twoFactorCode';
@@ -54,6 +54,7 @@ export const ResetPasswordPage = () => {
   // The page cannot know whether the account has two-factor on; the API says so (and the link is
   // not spent), and the field appears.
   const [twoFactorCode, setTwoFactorCode] = useState('');
+  const [backup, setBackup] = useState(false);
   const [needsCode, setNeedsCode] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | undefined>(undefined);
@@ -70,6 +71,12 @@ export const ResetPasswordPage = () => {
   useEffect(() => {
     if (stage !== firstStage.current) focusPageHeading();
   }, [stage]);
+
+  const changeBackup = (next: boolean) => {
+    setBackup(next);
+    setTwoFactorCode('');
+    setErrors((current) => ({ ...current, twoFactorCode: undefined }));
+  };
 
   const update = (field: Field) => (event: ChangeEvent<HTMLInputElement>) => {
     const { value } = event.target;
@@ -115,7 +122,7 @@ export const ResetPasswordPage = () => {
     const next: Errors = {
       password: validateNewPassword(password, ''),
       confirmation: validatePasswordConfirmation(password, confirmation),
-      ...(needsCode ? { twoFactorCode: validateTwoFactorCode(twoFactorCode) } : {}),
+      ...(needsCode ? { twoFactorCode: validateSecondFactor(twoFactorCode, backup) } : {}),
     };
     if (Object.values(next).some((message) => message !== undefined)) {
       setErrors(next);
@@ -198,6 +205,8 @@ export const ResetPasswordPage = () => {
               hint="הקוד שמוצג עכשיו באפליקציית האימות"
               readOnly={submitting}
               autoFocus
+              backup={backup}
+              onBackupChange={changeBackup}
             />
           )}
 

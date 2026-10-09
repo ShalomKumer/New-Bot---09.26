@@ -4,17 +4,18 @@ The signed-in user manages their own account: the name, the password, and the ot
 in to it. Every route is for the account the session belongs to - there is no id in any path - and
 every one needs a verified email, like the rest of the product.
 
-| Route                               | Does                                                                                                   |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `GET /api/account`                  | The user, and how the account can sign in: `{ user, signIn: { password, google } }`. Never the hash.   |
-| `PATCH /api/account`                | `{ displayName }` - the same rule as registration (2-80 characters, trimmed).                          |
-| `POST /api/account/password`        | `{ currentPassword, newPassword }` - see below.                                                        |
-| `POST /api/account/password/add`    | `{ newPassword }` - a Google-only account's first password; needs a grant. See "Google-only accounts". |
-| `GET /api/auth/google/add-password` | Starts the Google round trip that issues the grant (a full-page navigation). `docs/google-oauth.md`.   |
-| `POST /api/auth/sign-out-others`    | `{}` - ends every other session of the account. Under `/api/auth`, see below.                          |
-| `POST /api/account/2fa/setup`       | `{ currentPassword }` - admins: start turning two-factor on. See `docs/two-factor.md`.                 |
-| `POST /api/account/2fa/enable`      | `{ code }` - the first code from the app turns it on and ends every other session.                     |
-| `POST /api/account/2fa/disable`     | `{ currentPassword, code }` - turns it off and ends every other session.                               |
+| Route                                | Does                                                                                                     |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `GET /api/account`                   | The user, and how the account can sign in: `{ user, signIn: { password, google } }`. Never the hash.     |
+| `PATCH /api/account`                 | `{ displayName }` - the same rule as registration (2-80 characters, trimmed).                            |
+| `POST /api/account/password`         | `{ currentPassword, newPassword }` - see below.                                                          |
+| `POST /api/account/password/add`     | `{ newPassword }` - a Google-only account's first password; needs a grant. See "Google-only accounts".   |
+| `GET /api/auth/google/add-password`  | Starts the Google round trip that issues the grant (a full-page navigation). `docs/google-oauth.md`.     |
+| `POST /api/auth/sign-out-others`     | `{}` - ends every other session of the account. Under `/api/auth`, see below.                            |
+| `POST /api/account/2fa/setup`        | `{ currentPassword }` - start turning two-factor on. See `docs/two-factor.md`.                           |
+| `POST /api/account/2fa/enable`       | `{ code }` - the first code from the app turns it on, ends every other session, returns 10 backup codes. |
+| `POST /api/account/2fa/backup-codes` | `{ currentPassword, code }` - a new set of 10 backup codes; the old set stops working. No sessions end.  |
+| `POST /api/account/2fa/disable`      | `{ currentPassword, code }` - turns it off and ends every other session.                                 |
 
 Bodies are JSON only (`415` otherwise) and strict: a field the route does not name is a `400`, so a
 `role` slipped into the rename changes nothing.
@@ -189,5 +190,4 @@ is chosen (`docs/web.md`). The user's name in the bar is the way in; the phone m
 - **Changing the email**, which touches verification and the automatic link to Google.
 - **Deleting the account**, which touches bots and exchange keys.
 - **Listing the devices** one by one: only "all the others" is offered.
-- **Two-factor for regular users**, and backup codes: for now it is for admins (`docs/two-factor.md`).
   Changing the password and a reset already demand the code from an account that has it on.

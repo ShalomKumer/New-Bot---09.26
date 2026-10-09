@@ -1,10 +1,10 @@
 # Two-factor authentication
 
 A six-digit code from an authenticator app (TOTP, RFC 6238: SHA-1, 6 digits, 30 seconds - what every
-app assumes), asked for after the password. **For now it is for admins only, and mandatory for them**:
+app assumes), asked for after the password. **Anyone can turn it on, and it is mandatory for admins**:
 an admin without it can sign in and use the site like anyone, but every admin route answers
-`403 TWO_FACTOR_REQUIRED`. A regular user cannot turn it on yet (there are no backup codes, so a lost
-phone would lock them out for good).
+`403 TWO_FACTOR_REQUIRED`. A regular user is never pushed to it; a lost phone is covered by the ten
+**backup codes** every account gets when it turns it on (below).
 
 Why admins first: an admin acts for every user's bots - switching a strategy off stops all of them -
 and today nothing but a password stands between a stranger and that.
@@ -14,7 +14,7 @@ and RFC 6238 test vectors. No library on the server.
 
 ## Turning it on
 
-All of it is `/api/account/2fa/*`, for a signed-in admin with a verified email.
+All of it is `/api/account/2fa/*`, for a signed-in account with a verified email.
 
 1. `POST /api/account/2fa/setup` `{ currentPassword }` - the **password again**, so a stolen session
    cannot plant its own authenticator. A wrong one counts against the password lock (same counter as the
@@ -25,7 +25,9 @@ All of it is `/api/account/2fa/*`, for a signed-in admin with a verified email.
 2. `POST /api/account/2fa/enable` `{ code }` - the first code from the app, checked against the pending secret.
    One write moves the secret to `twoFactorSecret`, sets the flag, records the time step the code spent, and
    bumps `sessionVersion`. **Every session of the account ends** (refresh sessions revoked, access tokens
-   dead through `sv`); this browser gets a fresh one in the same response. The owner is emailed.
+   dead through `sv`); this browser gets a fresh one in the same response. The owner is emailed. The same
+   write stores the **ten backup codes**, and the answer carries them (`{ user, backupCodes }`,
+   `Cache-Control: no-store`) - the only time they are ever shown.
 
 An account with no password (Google only) gets `409 NO_PASSWORD` at step 1: the password is what the setup
 asks for. Such an account adds a password first, after showing Google again (`docs/account.md`, "Google-only
@@ -67,6 +69,36 @@ burns a code.
 
 Turning it off ends every session like turning it on, and emails the owner; the account is then an admin
 without two-factor.
+
+## Backup codes
+
+For a lost phone, so that two-factor can be open to everyone. `auth/two-factor/backup-codes.ts`.
+
+- **Ten codes**, `xxxxx-xxxxx`: ten symbols from an alphabet of 31 (lowercase and digits without
+  `i l o 0 1`), about 49.5 bits, drawn with `crypto.randomInt` (no modulo bias). Typed any way: capitals,
+  spaces, no dash.
+- **Stored as keyed hashes only** (`twoFactorBackupCodes`, `select: false`): HMAC-SHA256 under a key derived
+  from `ENCRYPTION_KEY` **and the owner's id**. A dump of the database holds no code and no way to test a
+  guess offline; a hash copied onto another account matches nothing. If `ENCRYPTION_KEY` is ever changed,
+  every backup code stops matching - they fail **closed**, like the sealed secret - and the owner turns
+  two-factor off and on again (or the operator runs `admin:reset-2fa`).
+- **Where one is accepted.** Anywhere a code is asked: the sign-in challenge, password change, password
+  reset (the emailed link is still required), turning two-factor off, and asking for a new set. The field
+  is the same (`code` / `twoFactorCode`); the service tells the two apart by shape (six digits = the app).
+  The first code of a setup is the app's only.
+- **Same lock, same claim.** A backup code goes through the same `claimTwoFactorAttempt` as an app code - the
+  attempt is claimed BEFORE the code is looked at - so five wrong codes of either kind lock both.
+- **Good once, atomically.** The match and the spend are one write (`$pull` of the hash where the hash is in
+  the array), so two requests with the same code give one success. A used code no longer exists, so it
+  answers exactly as a wrong one (`INVALID_TWO_FACTOR_CODE`, audit reason `wrong_code`; there is no
+  `replayed` for these).
+- **The owner is told.** Each use sends an email with how many are left; a new set sends one too.
+  Neither holds a code.
+- **A new set** - `POST /api/account/2fa/backup-codes` `{ currentPassword, code }` (a backup code works as
+  the `code`) - replaces all ten in one write; the old set stops working at once. Sessions are **not**
+  ended (nothing about who can sign in changed). Audit `account.two_factor_backup_codes`.
+- **Gone with the secret.** Turning two-factor off and `admin:reset-2fa` delete the codes.
+- `GET /api/account` says how many are left (`backupCodesLeft`, `null` while two-factor is off) - never which.
 
 ## The code lock and replay
 
@@ -134,7 +166,6 @@ password and turns it on again from `/account`.
 | `SIGN_IN_EXPIRED`          | 400    | No challenge, or one that is unknown, spent, expired, or of an account that changed. |
 | `ACCOUNT_LOCKED`           | 429    | Too many wrong codes (or passwords): the same answer, whichever lock closed.         |
 | `TWO_FACTOR_REQUIRED`      | 403    | An admin route, and the admin has not turned it on.                                  |
-| `TWO_FACTOR_ADMINS_ONLY`   | 403    | Setup or enable by an account that is not an admin.                                  |
 | `TWO_FACTOR_ALREADY_ON`    | 409    | Setup or enable when it is on.                                                       |
 | `TWO_FACTOR_NOT_ON`        | 409    | Disable when it is off.                                                              |
 | `TWO_FACTOR_SETUP_EXPIRED` | 409    | Enable with no pending secret, or one older than 15 minutes.                         |
@@ -143,19 +174,21 @@ password and turns it on again from `/account`.
 | `ACCOUNT_CHANGED`          | 409    | The account changed while the request was being handled.                             |
 
 Audit actions: `auth.two_factor_challenge` (the password step), `auth.two_factor_login`,
-`account.two_factor_setup|enable|disable`, `admin.two_factor_reset`, and the existing
+`account.two_factor_setup|enable|disable|backup_codes`, `admin.two_factor_reset`, and the existing
 `account.password_change` / `auth.password_reset` with the new reasons.
 
 ## Web
 
 `/login/2fa` (visitors only): one field - a single `<input>`, not six boxes, so the browser's one-time-code
 autofill, paste and screen readers all work - then back to where the person was going. The `/account` card
-"אימות דו-שלבי" (admins, and anyone who has it on) walks password -> QR + typed key + first code. The QR is
+"אימות דו-שלבי" (everyone) walks password -> QR + typed key + first code -> **the ten backup codes**
+(copy, download as `.txt`, and the card stays on them until "שמרתי אותם"). Once on, the card says how many
+are left and offers a new set. Every field that asks for a code has "אין לך את הטלפון? קוד גיבוי", which turns
+it into a plain text field (`TwoFactorCodeInput`). The QR is
 drawn **in the browser** (`qrcode.react`): the secret never goes to a third party, and it lives in the
 card's memory only until the setup ends or is cancelled. The password-change card gets a code field when
 the account has it on; the reset page shows the field once the API asks for it. See `docs/web.md`.
 
 ## Not covered yet
 
-- **Backup codes**, and with them two-factor for regular users.
 - **Recent re-authentication** for other sensitive actions.

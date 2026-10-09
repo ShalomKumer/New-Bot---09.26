@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, expect, vi } from 'vitest';
 import type { ExchangeId } from '@app/shared';
 import { parseEnv, type Env } from '../platform/env.js';
 import { createLogger } from '../platform/logger.js';
+import { createMemoryMailer } from '../platform/mail/mailer.js';
 // Registers every model so `syncIndexes()` builds the real unique constraints.
 import '../platform/db/models.js';
 import { AuditLogModel } from '../modules/audit/audit-log.model.js';
@@ -130,11 +131,25 @@ export const enableTwoFactorFor = async (
     {
       $set: {
         twoFactorEnabled: true,
-        twoFactorSecret: createTwoFactorService({ env }).seal(userId, secret),
+        twoFactorSecret: twoFactorServiceFor(env).seal(userId, secret),
       },
     },
   );
   return secret;
+};
+
+/** A two-factor service for tests that only seal and hash: its mail goes nowhere. */
+const twoFactorServiceFor = (env: Env) =>
+  createTwoFactorService({ env, logger: createLogger(env), mailer: createMemoryMailer() });
+
+/** Gives an account a fresh set of backup codes, stored the way the product stores them. Returns the codes. */
+export const giveBackupCodesTo = async (
+  userId: Types.ObjectId | string,
+  env: Env = createTestEnv(),
+): Promise<string[]> => {
+  const { codes, hashes } = twoFactorServiceFor(env).newBackupCodes(userId);
+  await UserModel.updateOne({ _id: userId }, { $set: { twoFactorBackupCodes: hashes } });
+  return codes;
 };
 
 /** The code the app shows now (or `stepsAway` time steps from now). */

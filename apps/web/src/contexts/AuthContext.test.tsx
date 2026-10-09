@@ -302,7 +302,10 @@ describe('AuthProvider - two-factor', () => {
   it('adopts the user that turning two-factor on or off returns', async () => {
     const client = createFakeAuthClient();
     client.me.mockResolvedValue(sampleUser({ role: 'admin', twoFactorEnabled: false }));
-    client.enableTwoFactor.mockResolvedValue(sampleUser({ role: 'admin', twoFactorEnabled: true }));
+    client.enableTwoFactor.mockResolvedValue({
+      user: sampleUser({ role: 'admin', twoFactorEnabled: true }),
+      backupCodes: ['abcde-fghjk'],
+    });
     client.disableTwoFactor.mockResolvedValue(
       sampleUser({ role: 'admin', twoFactorEnabled: false }),
     );

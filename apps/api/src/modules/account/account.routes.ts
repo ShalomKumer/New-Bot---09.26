@@ -16,12 +16,14 @@ import {
   disableTwoFactorSchema,
   enableTwoFactorSchema,
   endOtherSessionsSchema,
+  regenerateBackupCodesSchema,
   startTwoFactorSetupSchema,
   updateAccountSchema,
   type AddPasswordInput,
   type ChangePasswordInput,
   type DisableTwoFactorInput,
   type EnableTwoFactorInput,
+  type RegenerateBackupCodesInput,
   type StartTwoFactorSetupInput,
   type UpdateAccountInput,
 } from './account.schemas.js';
@@ -133,13 +135,31 @@ export const createAccountRouter = ({
     requireJsonBody,
     validateBody(enableTwoFactorSchema),
     async (req, res) => {
-      const { user, tokens } = await twoFactor.enable(
+      const { user, tokens, backupCodes } = await twoFactor.enable(
         currentUser(req).id,
         req.body as EnableTwoFactorInput,
         metaOf(req),
       );
       setAuthCookies(res, env, tokens);
-      res.json({ user });
+      // The backup codes are in this answer and nowhere else: they must not be kept by a cache.
+      res.set('Cache-Control', 'no-store');
+      res.json({ user, backupCodes });
+    },
+  );
+
+  router.post(
+    '/2fa/backup-codes',
+    limiter(env, 10, 15),
+    requireJsonBody,
+    validateBody(regenerateBackupCodesSchema),
+    async (req, res) => {
+      const result = await twoFactor.regenerateBackupCodes(
+        currentUser(req).id,
+        req.body as RegenerateBackupCodesInput,
+        metaOf(req),
+      );
+      res.set('Cache-Control', 'no-store');
+      res.json(result);
     },
   );
 

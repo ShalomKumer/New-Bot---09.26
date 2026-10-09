@@ -35,6 +35,8 @@ export interface AccountSummary {
   readonly user: PublicUser;
   /** How this account can sign in. Never the hash itself. */
   readonly signIn: { readonly password: boolean; readonly google: boolean };
+  /** Unused backup codes: how many, never which. `null` while two-factor is off. */
+  readonly backupCodesLeft: number | null;
 }
 
 export interface AccountService {
@@ -79,7 +81,7 @@ export const createAccountService = ({
 
   return {
     async get(userId) {
-      const user = await UserModel.findById(userId).select('+passwordHash');
+      const user = await UserModel.findById(userId).select('+passwordHash +twoFactorBackupCodes');
       if (user === null || user.status !== 'active') throw new UnauthorizedError();
       return {
         user: toPublicUser(user),
@@ -87,6 +89,7 @@ export const createAccountService = ({
           password: typeof user.passwordHash === 'string',
           google: typeof user.googleId === 'string',
         },
+        backupCodesLeft: user.twoFactorEnabled ? (user.twoFactorBackupCodes?.length ?? 0) : null,
       };
     },
 

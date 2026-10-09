@@ -64,8 +64,10 @@ minimalist UI, Hebrew RTL, light default + dark.
   access tokens at once. Anything that checks a password claims its attempt on the lock BEFORE
   looking at the password (`auth/lockout.ts`, `docs/account.md`), so guesses in flight cannot all
   be checked.
-- Two-factor (TOTP) is mandatory for admins: `requireRole('admin')` also needs `twoFactorEnabled`, so an
-  admin without it is closed out of every admin route. A right password - or Google - on an account with
+- Two-factor (TOTP) is mandatory for admins and open to everyone: `requireRole('admin')` also needs
+  `twoFactorEnabled`, so an admin without it is closed out of every admin route. Turning it on gives
+  10 one-time backup codes (HMAC under a key derived from `ENCRYPTION_KEY` and the owner; spent
+  atomically; same code lock as the app code). A right password - or Google - on an account with
   it issues only a single-use challenge, never a session. A code is claimed on its own lock BEFORE it is
   looked at and is good once (`twoFactorLastStep`); password change, reset and turning it off ask for one,
   and turning it on or off ends every session. The secret is AES-GCM-sealed and bound to its owner; the QR

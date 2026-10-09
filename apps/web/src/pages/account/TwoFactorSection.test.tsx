@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ApiError, NetworkError } from '../../api/authClient.js';
 import type { AccountSummary, User } from '../../api/authClient.js';
 import { expectFieldLocked, expectUnavailable } from '../../test/availability.js';
@@ -12,6 +12,7 @@ import { AccountPage } from './AccountPage.js';
 const SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
 const OTPAUTH = `otpauth://totp/Automatic%20Trading:dana%40example.com?secret=${SECRET}&issuer=Automatic+Trading`;
 const PASSWORD = 'correct horse battery staple';
+const CODES = Array.from({ length: 10 }, (_, i) => `abcd${i}-fghj${i}`);
 
 const announcement = () => document.querySelector('.sr-only[aria-live]');
 const inPage = () => within(screen.getByRole('main'));
@@ -32,10 +33,18 @@ const renderPage = ({
 } = {}) => {
   const client = createFakeAuthClient();
   client.me.mockResolvedValue(user);
-  const summary: AccountSummary = { user, signIn: { password, google: !password } };
+  const summary: AccountSummary = {
+    user,
+    signIn: { password, google: !password },
+    backupCodesLeft: user.twoFactorEnabled ? 7 : null,
+  };
   client.account.mockResolvedValue(summary);
   client.startTwoFactorSetup.mockResolvedValue({ secret: SECRET, otpauthUrl: OTPAUTH });
-  client.enableTwoFactor.mockResolvedValue({ ...user, twoFactorEnabled: true });
+  client.enableTwoFactor.mockResolvedValue({
+    user: { ...user, twoFactorEnabled: true },
+    backupCodes: CODES,
+  });
+  client.regenerateBackupCodes.mockResolvedValue(CODES);
   client.disableTwoFactor.mockResolvedValue({ ...user, twoFactorEnabled: false });
   configure(client);
   renderApp(
@@ -69,7 +78,7 @@ const toTheSecret = async (client?: ReturnType<typeof createFakeAuthClient>) => 
 };
 
 describe('TwoFactorSection - who sees it', () => {
-  it('is for admins: an admin sees it, with the way to turn it on', async () => {
+  it('an admin sees it, with the way to turn it on', async () => {
     await ready();
 
     expect(section()).toBeInTheDocument();
@@ -77,11 +86,12 @@ describe('TwoFactorSection - who sees it', () => {
     expect(inSection().getByText(/כמנהלים, אי אפשר להשתמש בפעולות ניהול בלעדיו/)).toBeVisible();
   });
 
-  it('is not shown to a regular user', async () => {
+  it('is open to a regular user too, without the admin warning', async () => {
     await ready({ user: sampleUser({ emailVerified: true }) });
 
-    expect(screen.queryByRole('region', { name: 'אימות דו-שלבי' })).not.toBeInTheDocument();
-    expect(screen.queryByText('הפעלת אימות דו-שלבי')).not.toBeInTheDocument();
+    expect(inSection().getByRole('button', { name: 'הפעלת אימות דו-שלבי' })).toBeInTheDocument();
+    expect(inSection().queryByText(/כמנהלים/)).not.toBeInTheDocument();
+    expect(inSection().getByText(/עשרה קודי גיבוי/)).toBeVisible();
   });
 
   it('still shows it to an account that has it on and is no longer an admin: it must be able to turn it off', async () => {
@@ -178,8 +188,16 @@ describe('TwoFactorSection - turning it on', () => {
       'האימות הדו-שלבי הופעל. כל ההתחברויות האחרות נותקו, והדפדפן הזה נשאר מחובר.',
     );
     expect(announcement()).toHaveTextContent('האימות הדו-שלבי הופעל');
+    // The ten codes come first, and the card does not go back to its state until they are saved.
+    expect(inSection().getByRole('heading', { name: 'קודי הגיבוי שלכם' })).toHaveFocus();
+    for (const backup of CODES) expect(inSection().getByText(backup)).toBeInTheDocument();
+    expect(inSection().queryByText('פעיל')).not.toBeInTheDocument();
+    await userEvent.click(inSection().getByRole('button', { name: 'שמרתי אותם' }));
     expect(inSection().getByText('פעיל')).toBeInTheDocument();
-    expect(inSection().getByRole('button', { name: 'כיבוי האימות הדו-שלבי' })).toHaveFocus();
+    expect(inSection().getByText('נשארו 10 קודי גיבוי.')).toBeInTheDocument();
+    expect(inSection().getByRole('button', { name: 'יצירת סט קודי גיבוי חדש' })).toHaveFocus();
+    // The codes are gone from the page once saved.
+    for (const backup of CODES) expect(document.body.textContent).not.toContain(backup);
     // The secret is gone from the page.
     expect(document.body.textContent).not.toContain('JBSW');
     expect(document.body.innerHTML).not.toContain(SECRET);
@@ -247,7 +265,6 @@ describe('TwoFactorSection - turning it on', () => {
 
   it.each([
     [new ApiError(429, 'ACCOUNT_LOCKED', 'x'), /יותר מדי ניסיונות/],
-    [new ApiError(403, 'TWO_FACTOR_ADMINS_ONLY', 'x'), /מנהלים בלבד/],
     [new NetworkError(), /אין חיבור לשרת/],
   ])('shows any other refusal as a message, not on a field', async (failure, message) => {
     await ready({ configure: (c) => c.startTwoFactorSetup.mockRejectedValue(failure) });
@@ -283,6 +300,126 @@ describe('TwoFactorSection - turning it on', () => {
 
     finish?.();
     await inSection().findByText('מפתח להזנה ידנית');
+  });
+});
+
+describe('TwoFactorSection - the backup codes', () => {
+  const toTheCodes = async () => {
+    const client = await toTheSecret();
+    await paste('קוד אימות', '123456');
+    await userEvent.click(inSection().getByRole('button', { name: 'הפעלה' }));
+    await inSection().findByRole('group', { name: 'קודי הגיבוי שלכם' });
+    return client;
+  };
+
+  it('does not offer a backup code where the first code of a setup is asked', async () => {
+    await toTheSecret();
+
+    expect(
+      inSection().queryByRole('button', { name: 'אין לך את הטלפון? קוד גיבוי' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('lets a regular user turn it on and get the codes', async () => {
+    const client = await ready({ user: sampleUser({ emailVerified: true }) });
+    await toTheSecret(client);
+    await paste('קוד אימות', '123456');
+    await userEvent.click(inSection().getByRole('button', { name: 'הפעלה' }));
+
+    expect(await inSection().findByText(CODES[0]!)).toBeInTheDocument();
+  });
+
+  it('copies all ten, one per line', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    await toTheCodes();
+
+    await userEvent.click(inSection().getByRole('button', { name: 'העתקה' }));
+
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(CODES.join('\n'));
+  });
+
+  it('downloads them as a text file with the codes and nothing about the account', async () => {
+    const blobs: Blob[] = [];
+    URL.createObjectURL = vi.fn((blob: Blob | MediaSource) => {
+      blobs.push(blob as Blob);
+      return 'blob:codes';
+    });
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    await toTheCodes();
+
+    await userEvent.click(inSection().getByRole('button', { name: 'הורדה כקובץ' }));
+
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:codes');
+    const text = await blobs[0]!.text();
+    for (const backup of CODES) expect(text).toContain(backup);
+    expect(text).not.toContain('dana@example.com');
+    click.mockRestore();
+  });
+
+  it('shows how many are left on the card', async () => {
+    await ready({ user: admin({ twoFactorEnabled: true }) });
+
+    expect(inSection().getByText('נשארו 7 קודי גיבוי.')).toBeInTheDocument();
+  });
+
+  it('asks for the password and a code for a new set, shows it once, and says the old one is void', async () => {
+    const client = await ready({ user: admin({ twoFactorEnabled: true }) });
+    await userEvent.click(inSection().getByRole('button', { name: 'יצירת סט קודי גיבוי חדש' }));
+    expect(inSection().getByRole('status')).toHaveTextContent(/מבטל את כל הקודים הישנים/);
+
+    await paste('סיסמה נוכחית', PASSWORD);
+    await paste('קוד אימות', '123 456');
+    await userEvent.click(inSection().getByRole('button', { name: 'יצירת סט חדש' }));
+
+    expect(client.regenerateBackupCodes).toHaveBeenCalledExactlyOnceWith(PASSWORD, '123456');
+    expect(await inSection().findByText(CODES[0]!)).toBeInTheDocument();
+    expect(announcement()).toHaveTextContent('נוצר סט חדש');
+    await userEvent.click(inSection().getByRole('button', { name: 'שמרתי אותם' }));
+    expect(inSection().getByText('נשארו 10 קודי גיבוי.')).toBeInTheDocument();
+  });
+
+  it('wants both for a new set', async () => {
+    const client = await ready({ user: admin({ twoFactorEnabled: true }) });
+    await userEvent.click(inSection().getByRole('button', { name: 'יצירת סט קודי גיבוי חדש' }));
+
+    await userEvent.click(inSection().getByRole('button', { name: 'יצירת סט חדש' }));
+
+    expect(client.regenerateBackupCodes).not.toHaveBeenCalled();
+    expect(inSection().getByLabelText('סיסמה נוכחית')).toBeInvalid();
+    expect(inSection().getByLabelText('קוד אימות')).toBeInvalid();
+  });
+
+  it('turns it off with a backup code instead of the app', async () => {
+    const client = await ready({ user: admin({ twoFactorEnabled: true }) });
+    await userEvent.click(inSection().getByRole('button', { name: 'כיבוי האימות הדו-שלבי' }));
+    await userEvent.click(inSection().getByRole('button', { name: 'אין לך את הטלפון? קוד גיבוי' }));
+
+    const field = inSection().getByLabelText('קוד גיבוי');
+    expect(field).toHaveFocus();
+    expect(field).toHaveAttribute('autocomplete', 'off');
+    await paste('סיסמה נוכחית', PASSWORD);
+    await paste('קוד גיבוי', 'ABCD0-fghj0');
+    await userEvent.click(inSection().getByRole('button', { name: 'כיבוי' }));
+
+    expect(client.disableTwoFactor).toHaveBeenCalledExactlyOnceWith(PASSWORD, 'ABCD0-fghj0');
+  });
+
+  it('checks the shape of a backup code before sending it, and a way back to the app code exists', async () => {
+    const client = await ready({ user: admin({ twoFactorEnabled: true }) });
+    await userEvent.click(inSection().getByRole('button', { name: 'כיבוי האימות הדו-שלבי' }));
+    await userEvent.click(inSection().getByRole('button', { name: 'אין לך את הטלפון? קוד גיבוי' }));
+    await paste('סיסמה נוכחית', PASSWORD);
+    await paste('קוד גיבוי', 'short');
+
+    await userEvent.click(inSection().getByRole('button', { name: 'כיבוי' }));
+
+    expect(client.disableTwoFactor).not.toHaveBeenCalled();
+    expect(inSection().getByLabelText('קוד גיבוי')).toHaveAccessibleDescription(/10 תווים/);
+    await userEvent.click(inSection().getByRole('button', { name: 'חזרה לקוד מהאפליקציה' }));
+    expect(inSection().getByLabelText('קוד אימות')).toHaveValue('');
   });
 });
 

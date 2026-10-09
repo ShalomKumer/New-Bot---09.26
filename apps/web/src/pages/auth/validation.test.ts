@@ -9,6 +9,7 @@ import {
   validateNewPassword,
   validatePasswordConfirmation,
   normalizeTwoFactorCode,
+  validateSecondFactor,
   validateTwoFactorCode,
 } from './validation.js';
 
@@ -145,5 +146,29 @@ describe('two-factor code', () => {
     ['١٢٣٤٥٦', 'הקוד הוא בן 6 ספרות'],
   ])('refuses %j', (value, message) => {
     expect(validateTwoFactorCode(value)).toBe(message);
+  });
+});
+
+describe('validateSecondFactor', () => {
+  it('is the app code check while the switch is off', () => {
+    expect(validateSecondFactor('123456', false)).toBeUndefined();
+    expect(validateSecondFactor('abcde-fghjk', false)).toBe('הקוד הוא בן 6 ספרות');
+  });
+
+  it.each(['abcde-fghjk', 'ABCDE-FGHJK', 'abcdefghjk', ' abcde fghjk '])(
+    'accepts a backup code typed as %j',
+    (value) => {
+      expect(validateSecondFactor(value, true)).toBeUndefined();
+    },
+  );
+
+  it.each([
+    ['', 'נא להזין קוד גיבוי'],
+    ['abcde-fghj', 'קוד גיבוי הוא בן 10 תווים, למשל abcde-fghjk'],
+    ['abcde-fghjkl', 'קוד גיבוי הוא בן 10 תווים, למשל abcde-fghjk'],
+    ['abc--de-fghjk', 'קוד גיבוי הוא בן 10 תווים, למשל abcde-fghjk'],
+    ['abcde_fghjk', 'קוד גיבוי הוא בן 10 תווים, למשל abcde-fghjk'],
+  ])('refuses %j as a backup code', (value, message) => {
+    expect(validateSecondFactor(value, true)).toBe(message);
   });
 });
