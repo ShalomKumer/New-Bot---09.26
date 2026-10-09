@@ -164,15 +164,14 @@ export const TwoFactorSection = ({ hasPassword, backupCodesLeft }: TwoFactorSect
     if (submitting) return;
     setFormError(undefined);
 
+    const asksPassword = stage === 'password' || stage === 'disable' || stage === 'renew';
     const next: Errors = {
-      ...(stage === 'password' || stage === 'disable' || stage === 'renew'
-        ? { password: validateExistingPassword(password) }
-        : {}),
+      ...(asksPassword ? { password: validateExistingPassword(password) } : {}),
+      // The first code of a setup is the app's; where a backup code is accepted, the switch decides.
       ...(stage === 'scan' ? { code: validateTwoFactorCode(code) } : {}),
       ...(stage === 'disable' || stage === 'renew'
         ? { code: validateSecondFactor(code, backup) }
         : {}),
-      ...(stage === 'renew' ? { password: validateExistingPassword(password) } : {}),
     };
     if (Object.values(next).some((message) => message !== undefined)) {
       setErrors(next);

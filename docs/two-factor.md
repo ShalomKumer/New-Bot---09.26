@@ -97,6 +97,12 @@ For a lost phone, so that two-factor can be open to everyone. `auth/two-factor/b
 - **A new set** - `POST /api/account/2fa/backup-codes` `{ currentPassword, code }` (a backup code works as
   the `code`) - replaces all ten in one write; the old set stops working at once. Sessions are **not**
   ended (nothing about who can sign in changed). Audit `account.two_factor_backup_codes`.
+- **Spent before the action finishes.** Like an app code, a backup code is spent when it is proved: if the
+  action after it then fails for a reason outside the person's control (a database error, a race for the
+  same challenge), that code is gone and the person uses another. Order keeps it rare: a wrong password or a
+  refused new password is checked before the code.
+- **Accounts from before this feature** that already have two-factor on hold no codes: the card says none are
+  left and offers a new set (which needs a working app code - do it before the phone is lost).
 - **Gone with the secret.** Turning two-factor off and `admin:reset-2fa` delete the codes.
 - `GET /api/account` says how many are left (`backupCodesLeft`, `null` while two-factor is off) - never which.
 

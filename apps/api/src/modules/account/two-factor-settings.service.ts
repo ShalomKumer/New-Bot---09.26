@@ -12,10 +12,7 @@ import {
 import type { IssuedTokens } from '../auth/cookies.js';
 import { revokeAllSessions } from '../auth/sessions.js';
 import { generateTotpSecret, otpauthUrl } from '../auth/two-factor/totp.js';
-import {
-  backupCodesRenewedEmail,
-  type BackupCodesRecipient,
-} from '../auth/two-factor/backup-codes-email.js';
+import { backupCodesRenewedEmail } from '../auth/two-factor/backup-codes-email.js';
 import {
   twoFactorChangedEmail,
   type TwoFactorChange,
@@ -149,9 +146,7 @@ export const createTwoFactorSettingsService = ({
     void Promise.resolve()
       .then(() =>
         mailer.send(
-          change === 'codes'
-            ? backupCodesRenewedEmail(user as BackupCodesRecipient)
-            : twoFactorChangedEmail(user, change),
+          change === 'codes' ? backupCodesRenewedEmail(user) : twoFactorChangedEmail(user, change),
         ),
       )
       .catch((error: unknown) => {
@@ -225,11 +220,12 @@ export const createTwoFactorSettingsService = ({
         throw new TwoFactorSetupExpiredError();
       }
 
-      const backup = twoFactor.newBackupCodes(user._id);
       const step = await auditingRefusal(
         () => twoFactor.checkSetupCode(user._id, twoFactor.open(user._id, pending), input.code),
         fail,
       );
+      // Only for a code that was accepted: a refused one makes nothing.
+      const backup = twoFactor.newBackupCodes(user._id);
 
       // One write turns it on: the secret that was confirmed (and only if it is still the pending
       // one), the step the code spent, the end of every session through the version.

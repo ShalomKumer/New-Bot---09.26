@@ -13,7 +13,7 @@ import { UserModel } from '../../users/user.model.js';
 import { AccountLockedError } from '../auth.service.js';
 import { claimTwoFactorAttempt, type CodeAttempt } from '../lockout.js';
 import { backupCodeUsedEmail } from './backup-codes-email.js';
-import { generateBackupCodes, hashBackupCode, TOTP_CODE_SHAPE } from './backup-codes.js';
+import { hashBackupCode, newBackupCodeSet, TOTP_CODE_SHAPE } from './backup-codes.js';
 import { matchTotp } from './totp.js';
 
 /** A code that is not good: wrong, or already used. One answer for both, so nothing is confirmed. */
@@ -230,13 +230,7 @@ export const createTwoFactorService = ({
       return { backupCodesLeft: null };
     },
 
-    newBackupCodes(userId) {
-      const codes = generateBackupCodes();
-      const hashes = codes.map((code) => hashBackupCode(key, userId, code));
-      // Generated from the alphabet, so each one hashes; a null here is a bug, never an input.
-      if (hashes.some((hash) => hash === null)) throw new Error('Generated an invalid backup code');
-      return { codes, hashes: hashes as string[] };
-    },
+    newBackupCodes: (userId) => newBackupCodeSet(key, userId),
 
     async checkSetupCode(userId, secretBase32, code, now = new Date()) {
       return (await claimAndMatch(userId, secretBase32, code, now)).step;

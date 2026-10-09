@@ -41,6 +41,14 @@ export const generateBackupCodes = (count: number = BACKUP_CODE_COUNT): string[]
   return [...codes];
 };
 
+const ownerKeyOf = (encryptionKey: Buffer, userId: Types.ObjectId | string): Buffer =>
+  createHmac('sha256', encryptionKey)
+    .update(`user:${String(userId)}:twoFactorBackupCodes`)
+    .digest();
+
+const hashNormalized = (ownerKey: Buffer, normalized: string): string =>
+  createHmac('sha256', ownerKey).update(normalized).digest('hex');
+
 /**
  * The stored form of a code: an HMAC-SHA256 under a key derived from `ENCRYPTION_KEY` AND the owner, so
  * a dump of the database is not a list of codes (the key is not in it), and a hash copied onto another
@@ -54,9 +62,18 @@ export const hashBackupCode = (
   typed: string,
 ): string | null => {
   const normalized = normalizeBackupCode(typed);
-  if (normalized === null) return null;
-  const ownerKey = createHmac('sha256', encryptionKey)
-    .update(`user:${String(userId)}:twoFactorBackupCodes`)
-    .digest();
-  return createHmac('sha256', ownerKey).update(normalized).digest('hex');
+  return normalized === null ? null : hashNormalized(ownerKeyOf(encryptionKey, userId), normalized);
+};
+
+/** A fresh set and its stored form, the owner's key derived once. The codes are made from the alphabet, so each one hashes. */
+export const newBackupCodeSet = (
+  encryptionKey: Buffer,
+  userId: Types.ObjectId | string,
+): { codes: string[]; hashes: string[] } => {
+  const ownerKey = ownerKeyOf(encryptionKey, userId);
+  const codes = generateBackupCodes();
+  return {
+    codes,
+    hashes: codes.map((code) => hashNormalized(ownerKey, code.replace('-', ''))),
+  };
 };
