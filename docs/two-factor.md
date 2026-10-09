@@ -28,8 +28,9 @@ All of it is `/api/account/2fa/*`, for a signed-in admin with a verified email.
    dead through `sv`); this browser gets a fresh one in the same response. The owner is emailed.
 
 An account with no password (Google only) gets `409 NO_PASSWORD` at step 1: the password is what the setup
-asks for, and nothing here adds one to such an account (`docs/account.md`, "Google-only accounts"). Such
-an admin stays an admin without two-factor, so its admin routes stay closed - `pnpm admin:grant` says so.
+asks for. Such an account adds a password first, after showing Google again (`docs/account.md`, "Google-only
+accounts"), and then turns two-factor on. Until it does, an admin of that kind stays an admin without
+two-factor, so its admin routes stay closed - `pnpm admin:grant` says so.
 
 ## Signing in
 
@@ -157,7 +158,4 @@ the account has it on; the reset page shows the field once the API asks for it. 
 ## Not covered yet
 
 - **Backup codes**, and with them two-factor for regular users.
-- **Google-only admins.** They cannot turn it on (it asks for the password), so their admin routes stay
-  closed. The fix is adding a password to a Google-only account, which needs a recent re-authentication
-  (`docs/account.md`).
 - **Recent re-authentication** for other sensitive actions.

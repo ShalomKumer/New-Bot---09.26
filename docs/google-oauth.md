@@ -23,6 +23,27 @@ password login.
 The redirect target is always derived from `WEB_APP_URL`. Nothing in the
 request can change it.
 
+A **brand-new** Google account is the one exception to "redirect to `/`": it has no password, so the
+callback also issues the add-password grant and sends it to `/account/add-password?from=register`
+(`docs/account.md`, "Google-only accounts"). If the grant cannot be stored the person is signed in all
+the same and lands on `/`.
+
+## Proving Google again, to add a password
+
+`GET /api/auth/google/add-password` is the same handshake with one more sealed field: the id of the
+signed-in account that asked (`ap` in the signed cookie; a malformed value makes the whole handshake
+void, never an ordinary sign-in). It needs a session (a visitor is redirected to `WEB_APP_URL/login`)
+and shares the rate limit of the sign-in start. The callback then **starts no session**: it checks that
+Google's `sub` is the account's `googleId`, that Google vouches for the email, that the account is active
+and has no password, and issues the grant. Every outcome goes to `WEB_APP_URL/account/add-password`
+(`?from=account` on success, `?error=<code>` otherwise, and the person stays signed in).
+
+| `error=` on the add-password page | Meaning                                                   |
+| --------------------------------- | --------------------------------------------------------- |
+| `wrong_account`                   | Google answered with another account than the linked one. |
+| `password_already_set`            | The account got a password in the meantime.               |
+| any code of the table below       | As there.                                                 |
+
 ## Error codes the web app may see
 
 | `error=`            | Meaning                                                               |

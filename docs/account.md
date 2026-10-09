@@ -95,11 +95,51 @@ changes the password, which ends every session.
 ## Google-only accounts
 
 An account with no password has nothing to change: `POST /api/account/password` answers
-`409 NO_PASSWORD`, and the page shows a line saying so instead of a form. **Nothing here adds a
-password to such an account.** If it did, a stolen session could plant one and keep the account for
-good; doing it safely needs a fresh Google sign-in right before, which is its own feature. Until it
-exists, a Google-only **admin** cannot turn two-factor on either (it asks for the password), so its
-admin routes stay closed (`docs/two-factor.md`).
+`409 NO_PASSWORD`, and the card offers "הוספת סיסמה" instead of a form. It can **add** a password, but
+not on the strength of a session alone: if a session were enough, a stolen one could plant a password
+and keep the account for good (the thief could then sign in without Google). So it takes a **grant** -
+proof that this very browser has just shown Google again, for the Google account this account belongs to.
+
+### The grant
+
+`AddPasswordGrant`: a 43-character token in the httpOnly cookie `pg` (`SameSite=Lax`, path
+`/api/account/password`, 10 minutes); only its SHA-256 is stored, with the account and its
+`sessionVersion`. It is spent atomically (one grant, one password) and dies with the version: a password
+change or reset, or turning two-factor on or off, ends every grant of the account too. It is issued in
+exactly two places, both the Google callback (`docs/google-oauth.md`):
+
+1. **A brand-new Google registration.** The person is signed in and sent to
+   `/account/add-password?from=register`, with a grant in hand. The page is part of the registration but
+   can be skipped ("אחר כך"); the card offers it again later.
+2. **A round trip made on purpose.** The account page's "הוספת סיסמה" is a full-page link to
+   `GET /api/auth/google/add-password`. It needs a signed-in account (a visitor is sent to `/login`),
+   seals that account's id into the handshake cookie, and sends the browser to Google. At the callback
+   the Google `sub` must be the one linked to the account, the email must be verified by Google, the
+   account active and still without a password. No session is started or touched; only the grant is
+   issued and the browser goes to `/account/add-password?from=account`. A failure goes to the same page
+   with `?error=<code>` and signs nobody out.
+
+### `POST /api/account/password/add` `{ newPassword }`
+
+Needs the session **and** the grant cookie. The answer is `403 REAUTH_REQUIRED` when the grant is missing,
+expired, used, another account's, or older than the account's last session change; the page then sends
+the person through Google again. The checks run in this order: the account has no password
+(`409 PASSWORD_ALREADY_SET`); the grant; the policy and the address rule (`400`, the grant is **not**
+spent: a refused password costs a retry, nothing else); then the grant is spent and one write sets the
+password and bumps `sessionVersion`, conditional on the account still being active, at the same
+version and still without a password (`409 ACCOUNT_CHANGED` otherwise - and the grant is gone, so the
+person starts again). It then ends every session and returns a fresh one for this browser, like a
+password change; the owner is emailed ("נוספה סיסמה לחשבון שלך"). Audit: `account.password_add`
+(failures with a `reason`), `auth.add_password_grant` (`via: registration | google_again`).
+
+**What the proof is worth.** Google documents `prompt=none|consent|select_account` and no way to force it
+to ask for the password again, so the round trip may complete silently if the browser is already signed
+in to Google. What it does prove is that the browser that holds our session also holds a live Google
+session of the same account - a session cookie copied to another machine has none. It is the same
+standard as signing in with Google.
+
+The effect for an **admin** who signs in with Google only: add a password, then turn two-factor on at
+`/account` (`docs/two-factor.md`).
 
 ## Error codes
 
@@ -109,6 +149,8 @@ admin routes stay closed (`docs/two-factor.md`).
 | `VALIDATION_ERROR`       | 400    | A name outside 2-80 characters; a new password that breaks the policy, equals the current one, or contains the email (`details` points at `newPassword`); extra fields. |
 | `ACCOUNT_LOCKED`         | 429    | Too many wrong passwords, here or at the login page.                                                                                                                    |
 | `NO_PASSWORD`            | 409    | The account signs in with Google only.                                                                                                                                  |
+| `PASSWORD_ALREADY_SET`   | 409    | Adding a password to an account that has one.                                                                                                                           |
+| `REAUTH_REQUIRED`        | 403    | Adding a password without a live grant: Google has to be shown again.                                                                                                   |
 | `ACCOUNT_CHANGED`        | 409    | The password or the account changed while the request was being handled.                                                                                                |
 | `EMAIL_NOT_VERIFIED`     | 403    | The account is not verified.                                                                                                                                            |
 | `UNAUTHORIZED`           | 401    | No session, or the session ended.                                                                                                                                       |
@@ -131,13 +173,13 @@ password. Nothing is left half-changed in a way that keeps an old session alive.
 ## Web
 
 `/account` (verified users): three cards - "פרטים" (the email, which cannot be changed here, and the
-name, renamed in place), "שינוי סיסמה" (current + new twice; a Google-only account sees a line instead)
-and "מכשירים מחוברים". The user's name in the bar is the way in; the phone menu has "החשבון שלי". See
+name, renamed in place), "שינוי סיסמה" (current + new twice; a Google-only account sees "הוספת סיסמה"
+instead), "אימות דו-שלבי" and "מכשירים מחוברים". `/account/add-password` is where the first password
+is chosen (`docs/web.md`). The user's name in the bar is the way in; the phone menu has "החשבון שלי". See
 `docs/web.md`.
 
 ## Not covered yet
 
-- **Adding a password to a Google-only account**, which needs a recent re-authentication.
 - **Changing the email**, which touches verification and the automatic link to Google.
 - **Deleting the account**, which touches bots and exchange keys.
 - **Listing the devices** one by one: only "all the others" is offered.
