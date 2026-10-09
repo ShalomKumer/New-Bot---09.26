@@ -97,6 +97,16 @@ export const TwoFactorSection = ({ hasPassword, backupCodesLeft }: TwoFactorSect
     previous.current = stage;
   }, [stage, isOnNow]);
 
+  // The codes are shown once and live in this component's memory: closing or reloading the tab while
+  // they are on screen would lose them for good, so the browser asks first. (Not for in-app navigation.)
+  const showingCodes = stage === 'codes';
+  useEffect(() => {
+    if (!showingCodes) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [showingCodes]);
+
   if (user === null) return null;
   const isOn = user.twoFactorEnabled;
 

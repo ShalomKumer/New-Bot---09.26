@@ -329,6 +329,19 @@ describe('TwoFactorSection - the backup codes', () => {
     expect(await inSection().findByText(CODES[0]!)).toBeInTheDocument();
   });
 
+  it('asks the browser before the tab closes while the codes are on screen, and not after', async () => {
+    await toTheCodes();
+    const warned = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(warned);
+    expect(warned.defaultPrevented).toBe(true);
+
+    await userEvent.click(inSection().getByRole('button', { name: 'שמרתי אותם' }));
+
+    const quiet = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(quiet);
+    expect(quiet.defaultPrevented).toBe(false);
+  });
+
   it('copies all ten, one per line', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
