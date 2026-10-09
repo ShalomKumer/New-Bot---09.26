@@ -172,8 +172,11 @@ password.
 - **The old mailbox is trusted for 7 days.** Whoever can read the old address can use the link, with
   no other proof but that inbox (and the code, when two-factor is on). If the owner moves the address
   precisely because that mailbox is not safe (leaked, shared, a former employer's), this is a way back
-  in for whoever has it. The account form says so before the change is asked for; letting a signed-in
-  owner retract the link, or ask for none, is an open decision (`docs/roadmap.md`).
+  in for whoever has it. The account form says so before the change is asked for. There is
+  **deliberately no way to ask for no link, or to retract one**: whoever asks for a change shows the
+  password (and the code), and so does the person this link protects against - a "send no link" box or a
+  "cancel the link" button would be the first thing they press. Two-factor is the protection: with it on,
+  the link asks for the code too, and the form says to turn it on first.
 - **The address cannot be taken in the meantime by a registration** - password or Google (`address_held`
   at the Google callback) - but a **change of another account's address to it** needs that inbox too, and is
   not blocked: if one grabbed it first, the undo says `EMAIL_TAKEN` (409, before any code is spent; the link
