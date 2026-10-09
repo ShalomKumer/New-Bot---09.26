@@ -316,6 +316,11 @@ describe('POST /api/auth/email-change-undo', () => {
 
     expect((await undoWith(changed.undoToken)).status).toBe(200);
     expect((await UserModel.findById(withoutGoogle._id))!.googleId).toBeUndefined();
+    const entry = await waitForAuditEntry({
+      action: 'account.email_change_undo',
+      outcome: 'success',
+    });
+    expect(entry.metadata).toMatchObject({ googleUnlinked: true });
 
     await UserModel.deleteMany({});
     await EmailChangeUndoTokenModel.deleteMany({});
@@ -791,6 +796,11 @@ describe('registering while the link is out', () => {
     expect(refused.status).toBe(409);
     expect(refused.body.error.code).toBe('EMAIL_TAKEN');
     expect(await UserModel.countDocuments({ email: EMAIL })).toBe(0);
+    await waitForAuditEntry({
+      action: 'auth.register',
+      outcome: 'failure',
+      'metadata.reason': 'email_held_for_undo',
+    });
 
     await EmailChangeUndoTokenModel.updateMany(
       {},
@@ -809,26 +819,6 @@ describe('registering while the link is out', () => {
 
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe('EMAIL_TAKEN');
-  });
-
-  it('does not keep an account made in the moment the address was freed', async () => {
-    await makeUser();
-    const cookie = await signInAs(EMAIL);
-    await changeAddress(cookie, EMAIL, NEW_EMAIL);
-    // The first look finds nothing (the change had not landed yet); the second, once the account
-    // exists, finds the link.
-    vi.spyOn(EmailChangeUndoTokenModel, 'exists').mockResolvedValueOnce(null as never);
-
-    const res = await register(EMAIL);
-
-    expect(res.status).toBe(409);
-    expect(res.body.error.code).toBe('EMAIL_TAKEN');
-    expect(await UserModel.countDocuments({ email: EMAIL })).toBe(0);
-    await waitForAuditEntry({
-      action: 'auth.register',
-      outcome: 'failure',
-      'metadata.reason': 'email_held_for_undo',
-    });
   });
 
   it('is refused in the moment a link was spent and the address is not yet written back', async () => {

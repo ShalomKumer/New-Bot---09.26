@@ -5,9 +5,11 @@ import { model, Schema, Types, type InferSchemaType, type Model } from 'mongoose
  * changed.
  *
  * Unlike every other email link it is NOT tied to the account's `sessionVersion`: it exists for the
- * owner who lost the account to someone holding a session, and that someone can change the password,
- * turn two-factor on or sign the other devices out - none of which may kill the owner's way back. It
- * dies when it is used (with every other undo link of the account), when it expires, or with the account.
+ * owner who lost the account to someone holding a session, and that someone can change the password
+ * or sign the other devices out - neither may kill the owner's way back. (Turning two-factor on does
+ * not either, but the link then asks for a code the owner may not have: that is accepted and goes
+ * through the operator, `docs/account.md`.) It dies when it is used (with every other undo link of the
+ * account), when it expires, or with the account.
  */
 const emailChangeUndoTokenSchema = new Schema(
   {

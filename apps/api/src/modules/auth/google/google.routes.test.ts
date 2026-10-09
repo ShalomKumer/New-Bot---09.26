@@ -431,18 +431,6 @@ describe('GET /api/auth/google/callback - an address held for an email-change un
     expect(res.status).toBe(302);
     expect(await UserModel.countDocuments({ email: PROFILE.email })).toBe(1);
   });
-
-  it('does not keep an account made in the moment the address was freed', async () => {
-    await hold();
-    // The first look finds nothing (the change had not landed yet); the second, once the account
-    // exists, finds the link.
-    vi.spyOn(EmailChangeUndoTokenModel, 'exists').mockResolvedValueOnce(null as never);
-
-    const res = await signIn();
-
-    expectFailure(res, 'address_held');
-    expect(await UserModel.countDocuments()).toBe(0);
-  });
 });
 
 describe('interaction with password login', () => {

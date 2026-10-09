@@ -183,7 +183,8 @@ export const createAuthService = ({ env, logger }: { env: Env; logger: Logger })
       }
       // An address that was just taken off an account is held for its owner while their "this was not
       // me" link works: registering costs no inbox, so a stranger could otherwise squat on it and
-      // block the undo. Said the same way as a taken address.
+      // block the undo. Said the same way as a taken address. Order matters: the link is written
+      // BEFORE the address leaves its account, so an address that is free above is already held here.
       if (await isHeldForUndo(input.email)) return refuseTaken('email_held_for_undo');
 
       const user = await UserModel.create({
@@ -191,14 +192,6 @@ export const createAuthService = ({ env, logger }: { env: Env; logger: Logger })
         displayName: input.displayName,
         passwordHash: await hashPassword(input.password),
       });
-      // Looked at again once the account exists: the address may have been freed by a change that
-      // landed between the two checks above (its link is written BEFORE the address moves, so it is
-      // visible by now). Nobody holds a session for this account yet.
-      if (await isHeldForUndo(input.email)) {
-        await UserModel.deleteOne({ _id: user._id });
-        return refuseTaken('email_held_for_undo');
-      }
-
       audit.record({
         action: 'auth.register',
         actorUserId: user._id,

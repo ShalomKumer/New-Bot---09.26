@@ -68,7 +68,7 @@ describe('App routing', () => {
     expect(screen.getByLabelText('סיסמה חדשה')).toBeVisible();
   });
 
-  it('opens the "this was not me" link for everyone: signed out, and signed in', async () => {
+  it('opens the "this was not me" link for a visitor who is signed out', async () => {
     const link = `/undo-email-change#token=${'b'.repeat(43)}`;
     const name = 'החזרת הכתובת הקודמת';
 

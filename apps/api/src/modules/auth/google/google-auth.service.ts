@@ -158,6 +158,8 @@ export const createGoogleAuthService = ({
     // 3. Brand-new user. Google vouched for the email, so it starts verified. Not for an address that
     // was just taken off an account: its owner may be about to undo that change, and is the person
     // most likely to try "continue with Google" with it.
+    // (The undo link is written BEFORE the address leaves its account, so an address that no account has
+    // is already held here.)
     if (await isHeldForUndo(profile.email)) return refuse('address_held', meta);
     try {
       const user = await UserModel.create({
@@ -167,11 +169,6 @@ export const createGoogleAuthService = ({
         emailVerified: true,
         lastLoginAt: now,
       });
-      // Looked at again once the account exists, like password registration (docs/account.md).
-      if (await isHeldForUndo(profile.email)) {
-        await UserModel.deleteOne({ _id: user._id });
-        return refuse('address_held', meta);
-      }
       audit.record({
         action: 'auth.google_register',
         actorUserId: user._id,

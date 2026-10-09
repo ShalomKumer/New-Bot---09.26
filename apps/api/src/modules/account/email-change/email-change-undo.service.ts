@@ -66,7 +66,8 @@ export const createEmailChangeUndoService = ({
 
   return {
     async undo(token, password, twoFactorCode, meta) {
-      const fail = (reason: string, actorUserId?: string): never => {
+      /** The record of a refusal, with its reason - for us, never for the client. */
+      const refused = (reason: string, actorUserId?: string): void => {
         audit.record({
           action: 'account.email_change_undo',
           outcome: 'failure',
@@ -75,6 +76,9 @@ export const createEmailChangeUndoService = ({
           userAgent: meta.userAgent,
           metadata: { reason },
         });
+      };
+      const fail = (reason: string, actorUserId?: string): never => {
+        refused(reason, actorUserId);
         throw new InvalidEmailChangeUndoTokenError();
       };
 
@@ -101,35 +105,21 @@ export const createEmailChangeUndoService = ({
       // Another account has the address now (it registered with Google while the link was out): said
       // plainly - whoever holds this link reads that inbox - and BEFORE a code is spent on it.
       if ((await UserModel.exists({ email: stored.restoreEmail })) !== null) {
-        audit.record({
-          action: 'account.email_change_undo',
-          outcome: 'failure',
-          actorUserId: userId,
-          ip: meta.ip,
-          userAgent: meta.userAgent,
-          metadata: { reason: 'email_taken' },
-        });
+        refused('email_taken', userId);
         throw new EmailTakenError();
       }
 
       // The second factor, after the cheap checks and before the link is spent. The link holder is at
       // least the owner of the old mailbox, so these answers are specific - they say what to do next.
       if (user.twoFactorEnabled) {
-        const refuse = (reason: string): void => {
-          audit.record({
-            action: 'account.email_change_undo',
-            outcome: 'failure',
-            actorUserId: userId,
-            ip: meta.ip,
-            userAgent: meta.userAgent,
-            metadata: { reason },
-          });
-        };
         if (twoFactorCode === undefined) {
-          refuse('two_factor_code_required');
+          refused('two_factor_code_required', userId);
           throw new TwoFactorCodeRequiredError();
         }
-        await auditingRefusal(() => twoFactor.verifyCode(user._id, twoFactorCode), refuse);
+        await auditingRefusal(
+          () => twoFactor.verifyCode(user._id, twoFactorCode),
+          (reason) => refused(reason, userId),
+        );
       }
       const passwordHash = await hashPassword(password);
 
@@ -184,28 +174,14 @@ export const createEmailChangeUndoService = ({
         await unspend();
         if (isDuplicateKeyOn(error, 'email')) {
           // Said plainly: whoever holds this link reads the old mailbox, so there is nothing to hide.
-          audit.record({
-            action: 'account.email_change_undo',
-            outcome: 'failure',
-            actorUserId: userId,
-            ip: meta.ip,
-            userAgent: meta.userAgent,
-            metadata: { reason: 'email_taken_meanwhile' },
-          });
+          refused('email_taken_meanwhile', userId);
           throw new EmailTakenError();
         }
         throw error;
       }
       if (written.matchedCount === 0) {
         await unspend();
-        audit.record({
-          action: 'account.email_change_undo',
-          outcome: 'failure',
-          actorUserId: userId,
-          ip: meta.ip,
-          userAgent: meta.userAgent,
-          metadata: { reason: 'changed_meanwhile' },
-        });
+        refused('changed_meanwhile', userId);
         throw new AccountChangedError();
       }
 
@@ -216,7 +192,12 @@ export const createEmailChangeUndoService = ({
         actorUserId: userId,
         ip: meta.ip,
         userAgent: meta.userAgent,
-        metadata: { from: user.email, to: stored.restoreEmail },
+        metadata: {
+          from: user.email,
+          to: stored.restoreEmail,
+          // A Google sign-in linked after the change is taken off (docs/account.md).
+          googleUnlinked: !stored.hadGoogle && typeof user.googleId === 'string',
+        },
       });
       const notify = (message: Parameters<Mailer['send']>[0], what: string): void => {
         void Promise.resolve()
