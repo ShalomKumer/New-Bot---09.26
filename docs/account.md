@@ -126,6 +126,16 @@ one a new Google registration is offered. The Google link survives the change: i
 `sub`, never the address (`docs/google-oauth.md`). The routes are in the verified area like the rest of
 this page (see "Not covered yet").
 
+**If something dies in the middle.** At the request: a refused code, a failed link write or a mail
+that did not leave gives the cooldown claim back (and removes the link that request made - the older
+link was already replaced by it, so a failed ask leaves none). With two-factor on, a mail that did not
+leave costs the code that was accepted: the next one from the app (a backup code is gone for good). At the
+redemption: a write that **throws** leaves the account untouched and un-spends the link, so the page's
+"נסו שוב" works; once the address has been written it is the point of no return, exactly like a password
+change - the audit record and the old address's mail come right after it, and if a later step fails the
+answer is `500`, the old sessions are dead (the version moved), and the person signs in with the new
+address (the page says so).
+
 Audit: `account.email_change_request` and `account.email_change` (the refused ones too, with the
 reason; a successful change records both addresses, never a token).
 

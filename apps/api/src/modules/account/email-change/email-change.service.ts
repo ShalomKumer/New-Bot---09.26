@@ -156,7 +156,9 @@ export const createEmailChangeService = ({
       }
       // The cooldown is one atomic claim, made BEFORE the code is looked at: two requests at the same
       // moment cannot both pass it, and the one that loses it has spent no code. Anything that goes wrong
-      // from here gives the claim back, so a refused code or a mail that did not leave costs the person
+      // from here gives the claim back, so a refused code or a mail that did not leave does not lock the
+      // person out for a minute. (A code that was accepted stays spent, though: with two-factor on, a
+      // mail that did not leave costs the code - the next one from the app, or one of the ten.)
       // nothing but a retry.
       const now = new Date();
       const claimed = await UserModel.findOneAndUpdate(
@@ -176,12 +178,24 @@ export const createEmailChangeService = ({
         { $set: { emailChangeSentAt: now } },
       );
       if (claimed === null) {
-        fail('cooldown_or_changed');
+        // Either the cooldown holds or the account moved under this request (a reset, a sign-out of the
+        // other devices, two-factor on or off): only the first is "wait a minute".
+        const unchanged = await UserModel.exists({
+          _id: user._id,
+          status: 'active',
+          sessionVersion: user.sessionVersion,
+        });
+        if (unchanged === null) {
+          fail('changed_meanwhile');
+          throw new AccountChangedError();
+        }
+        fail('cooldown');
         throw new EmailChangeCooldownError();
       }
       // Undoes this request: the claim first (it is what would lock the person out), then the link it
-      // made, by its own hash - never an older link of the account, which this request has not touched
-      // until it creates its own. Nothing here may hide the error that brought us here.
+      // made, by its own hash. (An older link of the account goes when this request makes its own: asking
+      // again replaces it, and a request that fails after that leaves none.) Nothing here may hide the
+      // error that brought us here.
       const giveBack = async (tokenHash?: string): Promise<void> => {
         try {
           await UserModel.updateOne(
@@ -309,6 +323,13 @@ export const createEmailChangeService = ({
           });
           throw new EmailTakenError();
         }
+        // The account was not touched (the write threw): the link is still good, and the person is
+        // told to try again - so it must not stay spent.
+        await EmailChangeTokenModel.updateOne({ _id: stored._id }, { $unset: { usedAt: 1 } }).catch(
+          (undoError: unknown) => {
+            logger.error({ err: undoError, userId }, 'Failed to un-spend an email-change link');
+          },
+        );
         throw error;
       }
       if (updated === null) {

@@ -274,6 +274,35 @@ describe('POST /api/account/email', () => {
     expect(mailer.sent).toHaveLength(0);
   });
 
+  it('says the account changed - not "wait a minute" - when it moved under the request', async () => {
+    await makeUser();
+    const cookie = await signIn();
+    // Between the password check and the claim, another tab ends the sessions (a reset, a sign-out).
+    const original = UserModel.findOneAndUpdate.bind(UserModel) as unknown as (
+      ...args: unknown[]
+    ) => unknown;
+    let calls = 0;
+    vi.spyOn(UserModel, 'findOneAndUpdate').mockImplementation(((...args: unknown[]) => {
+      calls += 1;
+      if (calls !== 2) return original(...args);
+      return UserModel.updateOne({ email: EMAIL }, { $inc: { sessionVersion: 1 } }).then(() =>
+        original(...args),
+      );
+    }) as never);
+
+    const res = await askFor(cookie);
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('ACCOUNT_CHANGED');
+    expect(mailer.sent).toHaveLength(0);
+    expect(await EmailChangeTokenModel.countDocuments()).toBe(0);
+    await waitForAuditEntry({
+      action: 'account.email_change_request',
+      outcome: 'failure',
+      'metadata.reason': 'changed_meanwhile',
+    });
+  });
+
   it('claims the attempt before the password is looked at', async () => {
     await makeUser();
     const cookie = await signIn();
@@ -878,6 +907,22 @@ describe('POST /api/account/email/confirm', () => {
       outcome: 'failure',
       'metadata.reason': 'changed_meanwhile',
     });
+  });
+
+  it('keeps the link good when the write itself throws, so the person can try again', async () => {
+    await makeUser();
+    const cookie = await signIn();
+    const token = await askAndRead(cookie);
+    vi.spyOn(UserModel, 'findOneAndUpdate').mockRejectedValueOnce(new Error('db hiccup'));
+
+    const failed = await confirm(cookie, token);
+
+    expect(failed.status).toBe(500);
+    expect((await UserModel.findOne({ email: EMAIL }))!.sessionVersion).toBe(0);
+    // The account was not touched, so the same link works at once.
+    const again = await confirm(cookie, token);
+    expect(again.status).toBe(200);
+    expect(again.body.user.email).toBe(NEW_EMAIL);
   });
 
   it('has still changed the address, told its owner and killed the old sessions when a later step fails', async () => {

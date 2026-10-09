@@ -17,6 +17,9 @@ export const pendingEmailOf = async (user: {
     expiresAt: { $gt: new Date() },
     fromEmail: user.email,
     sessionVersion: user.sessionVersion,
-  }).sort({ createdAt: -1 });
+  })
+    .sort({ createdAt: -1 })
+    .select('newEmail')
+    .lean();
   return stored === null ? null : stored.newEmail;
 };

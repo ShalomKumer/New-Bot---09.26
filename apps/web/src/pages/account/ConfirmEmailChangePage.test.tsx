@@ -135,7 +135,8 @@ describe('ConfirmEmailChangePage', () => {
       c.confirmEmailChange.mockRejectedValue(new ApiError(503, 'SERVICE_UNAVAILABLE', 'down')),
     );
 
-    await screen.findByRole('alert');
+    // A server error may have come after the write: the person is told the address may have changed.
+    expect(await screen.findByRole('alert')).toHaveTextContent('ייתכן שהכתובת כבר הוחלפה');
     expect(screen.getByRole('button', { name: 'נסו שוב' })).toBeInTheDocument();
   });
 

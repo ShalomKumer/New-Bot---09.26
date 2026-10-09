@@ -19,6 +19,9 @@ type Outcome =
 
 const MISSING_MESSAGE = 'הקישור חסר או שגוי. פתחו אותו שוב מהאימייל, או בקשו החלפה מחדש';
 const TAKEN_MESSAGE = 'הכתובת נתפסה בינתיים על ידי חשבון אחר. בקשו החלפה לכתובת אחרת';
+/** A server error may have come after the write: the address could already be the new one. */
+const TROUBLE_MESSAGE =
+  'אירעה שגיאה באישור. אפשר לנסות שוב. אם תתבקשו להתחבר מחדש, ייתכן שהכתובת כבר הוחלפה: התחברו עם הכתובת החדשה';
 const CHANGED_MESSAGE = 'החשבון השתנה בזמן האישור, והקישור כבר לא תקף. בקשו את ההחלפה מחדש';
 /**
  * A refusal of the request itself - the link is spent or dead, malformed, or the account cannot use
@@ -37,7 +40,9 @@ const failureOf = (error: unknown): Outcome => {
         ? TAKEN_MESSAGE
         : code === 'ACCOUNT_CHANGED'
           ? CHANGED_MESSAGE
-          : describeError(error),
+          : error instanceof ApiError && error.status >= 500
+            ? TROUBLE_MESSAGE
+            : describeError(error),
     retryable: !isFinal(error),
   };
 };

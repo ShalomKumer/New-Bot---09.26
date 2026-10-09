@@ -91,6 +91,14 @@ describe('changing the address', () => {
     expect(address).toHaveAttribute('autocomplete', 'off');
     expect(address).toHaveAttribute('dir', 'ltr');
     expect(field('סיסמה נוכחית')).toHaveAttribute('autocomplete', 'current-password');
+    // The account's own address, for the password manager only: so it does not take the new one for
+    // the username of the saved password.
+    const username = screen
+      .getByRole('form', { name: 'החלפת כתובת אימייל' })
+      .querySelector<HTMLInputElement>('input[autocomplete="username"]');
+    expect(username).toHaveValue(EMAIL);
+    expect(username).toHaveAttribute('aria-hidden', 'true');
+    expect(username).toHaveAttribute('tabindex', '-1');
     expect(form().queryByLabelText('קוד אימות')).not.toBeInTheDocument();
     expect(inPage().getByText(/הכתובת תתחלף רק אחרי שתפתחו אותו/)).toBeInTheDocument();
   });
@@ -348,6 +356,22 @@ describe('changing the address', () => {
         PASSWORD,
         'abcde-fghjk',
       );
+    });
+
+    it('asks for the next code when the mail did not leave: the one typed is spent', async () => {
+      await open((c) =>
+        c.requestEmailChange.mockRejectedValue(new ApiError(503, 'EMAIL_NOT_SENT', 'not sent')),
+      );
+      await fill();
+      await paste('קוד אימות', '123456');
+
+      await userEvent.click(send());
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'לא הצלחנו לשלוח את האימייל. נסו שוב בעוד רגע, עם הקוד הבא מהאפליקציה',
+      );
+      expect(field('קוד אימות')).toHaveValue('');
+      expect(field('כתובת חדשה')).toHaveValue(NEW_EMAIL);
     });
 
     it('puts a refused code on its own field', async () => {

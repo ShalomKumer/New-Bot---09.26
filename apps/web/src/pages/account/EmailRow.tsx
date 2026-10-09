@@ -70,6 +70,13 @@ export const EmailRow = ({ hasPassword, pendingEmail }: EmailRowProps) => {
     setEditing(true);
   };
 
+  /** Closing takes the password and the code out of the page's memory, whether the request went or not. */
+  const close = () => {
+    setCurrentPassword('');
+    setTwoFactorCode('');
+    setEditing(false);
+  };
+
   const changeBackup = (next: boolean) => {
     setBackup(next);
     setTwoFactorCode('');
@@ -91,8 +98,14 @@ export const EmailRow = ({ hasPassword, pendingEmail }: EmailRowProps) => {
       return;
     }
     if (error instanceof ApiError && error.code === 'EMAIL_TAKEN') {
-      setErrors({ newEmail: 'כבר קיים חשבון עם האימייל הזה' });
+      setErrors({ newEmail: describeError(error) });
       focusFirstInvalid();
+      return;
+    }
+    if (error instanceof ApiError && error.code === 'EMAIL_NOT_SENT' && user.twoFactorEnabled) {
+      // The code was accepted and is spent: the next try needs the next one.
+      setTwoFactorCode('');
+      setFormError(`${describeError(error)}, עם הקוד הבא מהאפליקציה`);
       return;
     }
     if (
@@ -139,7 +152,7 @@ export const EmailRow = ({ hasPassword, pendingEmail }: EmailRowProps) => {
           )
         : requestEmailChange(newEmail.trim(), currentPassword));
       setPending(sentTo);
-      setEditing(false);
+      close();
       announce(`נשלח קישור אישור אל ${sentTo}`);
     } catch (error) {
       showFailure(error);
@@ -151,7 +164,7 @@ export const EmailRow = ({ hasPassword, pendingEmail }: EmailRowProps) => {
   const onKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
     if (event.key !== 'Escape' || submitting) return;
     event.preventDefault();
-    setEditing(false);
+    close();
   };
 
   return (
@@ -168,6 +181,18 @@ export const EmailRow = ({ hasPassword, pendingEmail }: EmailRowProps) => {
             className="flex flex-col gap-4"
           >
             {formError !== undefined && <Alert tone="error">{formError}</Alert>}
+            {/* So a password manager knows which saved entry the password below belongs to, and does not
+                take the new address for the account's username. Invisible and out of the tab order. */}
+            <input
+              type="text"
+              name="username"
+              autoComplete="username"
+              value={user.email}
+              readOnly
+              tabIndex={-1}
+              aria-hidden="true"
+              className="sr-only"
+            />
             <Input
               label="כתובת חדשה"
               type="email"
@@ -221,7 +246,7 @@ export const EmailRow = ({ hasPassword, pendingEmail }: EmailRowProps) => {
               <Button
                 variant="secondary"
                 disabled={submitting}
-                onClick={() => setEditing(false)}
+                onClick={close}
                 className="h-9 px-4 text-sm"
               >
                 ביטול
