@@ -32,7 +32,8 @@ export const BackupCodesPanel = ({ codes, onDone }: BackupCodesPanelProps) => {
     link.href = url;
     link.download = FILE_NAME;
     link.click();
-    URL.revokeObjectURL(url);
+    // Not at once: some browsers start the download after the click returns.
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   return (
@@ -51,6 +52,7 @@ export const BackupCodesPanel = ({ codes, onDone }: BackupCodesPanelProps) => {
       </Alert>
 
       <ul
+        aria-labelledby={headingId}
         dir="ltr"
         className="grid grid-cols-2 gap-x-6 gap-y-2 rounded-xl border border-line px-4 py-3 font-mono text-sm"
       >

@@ -331,11 +331,12 @@ describe('verifyCode with a backup code', () => {
     expect((await state(user._id))?.twoFactorFailedCount).toBe(1);
   });
 
-  it('refuses a code that cannot exist without leaving the lock untouched', async () => {
+  it('counts a code that cannot exist on the lock, without looking anything up', async () => {
     const { user } = await withCodes();
     await expect(service.verifyCode(user._id, 'nope!')).rejects.toBeInstanceOf(
       TwoFactorRefusedError,
     );
+    expect((await state(user._id))?.twoFactorFailedCount).toBe(1);
   });
 
   it("refuses another account's code", async () => {
@@ -345,6 +346,22 @@ describe('verifyCode with a backup code', () => {
       TwoFactorRefusedError,
     );
     expect(await remaining(theirs.user._id)).toHaveLength(10);
+  });
+
+  it("does not honour another account's hash copied into this account's list", async () => {
+    const mine = await withCodes('mine@example.com');
+    const theirs = await withCodes('theirs@example.com');
+    const theirHash = (await UserModel.findById(theirs.user._id).select('+twoFactorBackupCodes'))!
+      .twoFactorBackupCodes![0]!;
+    await UserModel.updateOne(
+      { _id: mine.user._id },
+      { $push: { twoFactorBackupCodes: theirHash } },
+    );
+
+    // Their code hashes to a value bound to THEIR id: under mine it is a different value.
+    await expect(service.verifyCode(mine.user._id, theirs.codes[0]!)).rejects.toBeInstanceOf(
+      TwoFactorRefusedError,
+    );
   });
 
   it('is locked out like the app code: five wrong tries close even a right code', async () => {

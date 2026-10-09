@@ -352,7 +352,10 @@ describe('TwoFactorSection - the backup codes', () => {
     await userEvent.click(inSection().getByRole('button', { name: 'הורדה כקובץ' }));
 
     expect(click).toHaveBeenCalledTimes(1);
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:codes');
+    // Released a moment later, once the browser has started the download.
+    await vi.waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:codes'), {
+      timeout: 2000,
+    });
     const text = await blobs[0]!.text();
     for (const backup of CODES) expect(text).toContain(backup);
     expect(text).not.toContain('dana@example.com');
