@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../../../app.js';
 import {
@@ -8,8 +8,11 @@ import {
   totpNow,
   useMemoryMongo,
   waitForAuditCount,
+  waitForAuditEntry,
 } from '../../../test/helpers.js';
 import { UserModel } from '../../users/user.model.js';
+import { AddPasswordGrantModel } from '../add-password/grant.model.js';
+import { findAddPasswordGrant } from '../add-password/grant.js';
 import { hashPassword } from '../password.js';
 import { RefreshSessionModel } from '../refresh-session.model.js';
 import {
@@ -77,6 +80,10 @@ const app = createApp({
   logger,
   isDatabaseConnected: () => true,
   googleClient: google.client,
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 beforeEach(() => {
@@ -161,7 +168,10 @@ describe('GET /api/auth/google/callback - success', () => {
     const res = await signIn();
 
     expect(res.status).toBe(302);
-    expect(res.headers['location']).toBe('http://localhost:5173/');
+    // A brand-new account has no password: the site asks for one right after the registration.
+    expect(res.headers['location']).toBe(
+      'http://localhost:5173/account/add-password?from=register',
+    );
     expect(res.headers['cache-control']).toBe('no-store');
 
     const cookies = cookiesOf(res);
@@ -248,7 +258,9 @@ describe('GET /api/auth/google/callback - success', () => {
       { code: 'auth-code', state, redirect: 'https://evil.example', next: '//evil.example' },
       cookie,
     );
-    expect(res.headers['location']).toBe('http://localhost:5173/');
+    expect(res.headers['location']).toBe(
+      'http://localhost:5173/account/add-password?from=register',
+    );
   });
 });
 
@@ -499,5 +511,312 @@ describe('GET /api/auth/google/callback for an account with two-factor on', () =
 
     expectFailure(res, 'account_suspended');
     expect(cookiesOf(res)['tf']).toBeUndefined();
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Adding a password to an account that signs in with Google only (docs/account.md)
+// ---------------------------------------------------------------------------------------------
+
+/** The session a browser would keep from this answer (the grant cookie is a separate matter). */
+const cookieHeaderOf = (res: request.Response): string =>
+  Object.entries(cookiesOf(res))
+    .filter(([name, cookie]) => name !== 'pg' && valueOf(cookie) !== '')
+    .map(([, cookie]) => cookie.split(';')[0]!)
+    .join('; ');
+
+const ADD_PASSWORD_PAGE = 'http://localhost:5173/account/add-password';
+
+describe('a brand-new Google account is offered a password', () => {
+  it('gets a grant in a locked-down cookie, and only its hash is stored', async () => {
+    const res = await signIn();
+
+    const raw = cookiesOf(res)['pg']!;
+    expect(raw).toMatch(/HttpOnly/);
+    expect(raw).toMatch(/SameSite=Lax/);
+    expect(raw).toMatch(/Path=\/api\/account\/password/);
+    expect(raw).toMatch(/Max-Age=600/);
+
+    const user = (await UserModel.findOne({ googleId: PROFILE.subject }))!;
+    const grant = (await AddPasswordGrantModel.findOne({ userId: user._id }))!;
+    expect(grant.sessionVersion).toBe(user.sessionVersion);
+    expect(grant.usedAt).toBeUndefined();
+    expect(grant.expiresAt.getTime()).toBeGreaterThan(Date.now());
+    expect(grant.tokenHash).not.toBe(valueOf(raw));
+    expect((await findAddPasswordGrant(valueOf(raw)))?._id.toString()).toBe(grant._id.toString());
+    await waitForAuditCount({ action: 'auth.add_password_grant' }, 1);
+  });
+
+  it('is signed in all the same when the grant cannot be stored', async () => {
+    vi.spyOn(AddPasswordGrantModel, 'create').mockRejectedValueOnce(new Error('db down') as never);
+
+    const res = await signIn();
+
+    expect(res.headers['location']).toBe('http://localhost:5173/');
+    expect(cookiesOf(res)['pg']).toBeUndefined();
+    expect(valueOf(cookiesOf(res)['at']).length).toBeGreaterThan(20);
+    expect(await UserModel.countDocuments({ googleId: PROFILE.subject })).toBe(1);
+  });
+
+  it('is not offered again when it comes back', async () => {
+    await signIn();
+    const again = await signIn();
+
+    expect(again.headers['location']).toBe('http://localhost:5173/');
+    expect(cookiesOf(again)['pg']).toBeUndefined();
+    expect(await AddPasswordGrantModel.countDocuments()).toBe(1);
+  });
+
+  it('does not offer a password to an account that linked Google to its own', async () => {
+    await UserModel.create({
+      email: PROFILE.email,
+      displayName: 'Existing',
+      passwordHash: await hashPassword('correct horse battery staple'),
+      emailVerified: true,
+    });
+
+    const res = await signIn();
+
+    expect(res.headers['location']).toBe('http://localhost:5173/');
+    expect(cookiesOf(res)['pg']).toBeUndefined();
+    expect(await AddPasswordGrantModel.countDocuments()).toBe(0);
+  });
+});
+
+describe('GET /api/auth/google/add-password', () => {
+  /** A Google-only account, signed in, with no grant yet - the state of one that skipped the offer. */
+  const signedInWithoutPassword = async () => {
+    const res = await signIn();
+    await AddPasswordGrantModel.deleteMany({});
+    return {
+      cookies: cookieHeaderOf(res),
+      user: (await UserModel.findOne({ googleId: PROFILE.subject }))!,
+    };
+  };
+
+  it('sends a signed-out visitor to the sign-in page, not to Google', async () => {
+    const res = await request(app).get('/api/auth/google/add-password');
+
+    expect(res.status).toBe(302);
+    expect(res.headers['location']).toBe('http://localhost:5173/login');
+    expect(cookiesOf(res)[HANDSHAKE_COOKIE]).toBeUndefined();
+    expect(google.started).toHaveLength(0);
+  });
+
+  it('seals the signed-in account into the handshake and sends the browser to Google', async () => {
+    const { cookies, user } = await signedInWithoutPassword();
+
+    const res = await request(app).get('/api/auth/google/add-password').set('Cookie', cookies);
+
+    expect(res.status).toBe(302);
+    expect(res.headers['location']).toMatch(/^https:\/\/accounts\.google\.com\//);
+    expect(res.headers['cache-control']).toBe('no-store');
+    const handshake = await sealer.open(valueOf(cookiesOf(res)[HANDSHAKE_COOKIE]));
+    expect(handshake?.addPasswordFor).toBe(user._id.toString());
+    expect(google.started.at(-1)?.state).toBe(handshake?.state);
+  });
+
+  it('is a different handshake from the ordinary sign-in one', async () => {
+    const { cookie } = await start();
+    expect((await sealer.open(valueOf(cookie)))?.addPasswordFor).toBeUndefined();
+  });
+
+  it('only exists as a GET', async () => {
+    expect((await request(app).post('/api/auth/google/add-password')).status).toBe(404);
+  });
+});
+
+describe('GET /api/auth/google/callback - proving Google again to add a password', () => {
+  const signedInWithoutPassword = async () => {
+    const res = await signIn();
+    await AddPasswordGrantModel.deleteMany({});
+    return {
+      cookies: cookieHeaderOf(res),
+      user: (await UserModel.findOne({ googleId: PROFILE.subject }))!,
+    };
+  };
+
+  /** The round trip: start while signed in, then come back from Google with the scripted profile. */
+  const roundTrip = async (
+    cookies: string,
+    profile: GoogleProfile = PROFILE,
+    query: Record<string, string> = {},
+    whileAtGoogle: () => Promise<unknown> = async () => undefined,
+  ) => {
+    const started = await request(app).get('/api/auth/google/add-password').set('Cookie', cookies);
+    const handshakeCookie = cookiesOf(started)[HANDSHAKE_COOKIE]!.split(';')[0]!;
+    const state = new URL(started.headers['location']!).searchParams.get('state')!;
+    await whileAtGoogle();
+    google.respondWith(profile);
+    return callback({ code: 'auth-code', state, ...query }, `${handshakeCookie}; ${cookies}`);
+  };
+
+  /** Nobody is signed out, and no session of any kind is started. */
+  const expectNoSessionTouched = (res: request.Response) => {
+    expect(cookiesOf(res)['at']).toBeUndefined();
+    expect(cookiesOf(res)['rt']).toBeUndefined();
+    expect(valueOf(cookiesOf(res)[HANDSHAKE_COOKIE])).toBe('');
+    expect(cookiesOf(res)['pg']).toBeUndefined();
+  };
+
+  it('issues the grant for the account that started it, and starts no session', async () => {
+    const { cookies, user } = await signedInWithoutPassword();
+    const sessionsBefore = await RefreshSessionModel.countDocuments({ userId: user._id });
+
+    const res = await roundTrip(cookies);
+
+    expect(res.status).toBe(302);
+    expect(res.headers['location']).toBe(`${ADD_PASSWORD_PAGE}?from=account`);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(cookiesOf(res)['at']).toBeUndefined();
+    expect(cookiesOf(res)['rt']).toBeUndefined();
+    expect(valueOf(cookiesOf(res)[HANDSHAKE_COOKIE])).toBe('');
+    expect(cookiesOf(res)['pg']).toMatch(/Path=\/api\/account\/password/);
+
+    const grant = (await findAddPasswordGrant(valueOf(cookiesOf(res)['pg'])))!;
+    expect(grant.userId.toString()).toBe(user._id.toString());
+    expect(await RefreshSessionModel.countDocuments({ userId: user._id })).toBe(sessionsBefore);
+    await waitForAuditEntry({
+      action: 'auth.add_password_grant',
+      outcome: { $ne: 'failure' },
+      'metadata.via': 'google_again',
+    });
+  });
+
+  it('refuses a Google account other than the one linked, and leaves the person signed in', async () => {
+    const { cookies, user } = await signedInWithoutPassword();
+
+    const res = await roundTrip(cookies, { ...PROFILE, subject: '999999999999999999999' });
+
+    expect(res.headers['location']).toBe(`${ADD_PASSWORD_PAGE}?error=wrong_account`);
+    expectNoSessionTouched(res);
+    expect(await AddPasswordGrantModel.countDocuments()).toBe(0);
+    await waitForAuditEntry({
+      action: 'auth.add_password_grant',
+      outcome: 'failure',
+      actorUserId: user._id,
+      'metadata.reason': 'wrong_account',
+    });
+  });
+
+  it('refuses an account that has a password by now', async () => {
+    const { cookies, user } = await signedInWithoutPassword();
+    const passwordHash = await hashPassword('correct horse battery staple');
+
+    const res = await roundTrip(cookies, PROFILE, {}, () =>
+      UserModel.updateOne({ _id: user._id }, { $set: { passwordHash } }),
+    );
+
+    expect(res.headers['location']).toBe(`${ADD_PASSWORD_PAGE}?error=password_already_set`);
+    expectNoSessionTouched(res);
+    expect(await AddPasswordGrantModel.countDocuments()).toBe(0);
+  });
+
+  it('refuses a suspended account', async () => {
+    const { cookies, user } = await signedInWithoutPassword();
+
+    const res = await roundTrip(cookies, PROFILE, {}, () =>
+      UserModel.updateOne({ _id: user._id }, { $set: { status: 'suspended' } }),
+    );
+
+    expect(res.headers['location']).toBe(`${ADD_PASSWORD_PAGE}?error=account_suspended`);
+    expect(await AddPasswordGrantModel.countDocuments()).toBe(0);
+  });
+
+  it('refuses an email Google does not vouch for', async () => {
+    const { cookies } = await signedInWithoutPassword();
+
+    const res = await roundTrip(cookies, { ...PROFILE, emailVerified: false });
+
+    expect(res.headers['location']).toBe(`${ADD_PASSWORD_PAGE}?error=email_unverified`);
+    expect(await AddPasswordGrantModel.countDocuments()).toBe(0);
+  });
+
+  it('comes back to the same page when the person declines at Google', async () => {
+    const { cookies } = await signedInWithoutPassword();
+    const started = await request(app).get('/api/auth/google/add-password').set('Cookie', cookies);
+    const handshakeCookie = cookiesOf(started)[HANDSHAKE_COOKIE]!.split(';')[0]!;
+
+    const res = await callback({ error: 'access_denied' }, handshakeCookie);
+
+    expect(res.headers['location']).toBe(`${ADD_PASSWORD_PAGE}?error=cancelled`);
+    expectNoSessionTouched(res);
+  });
+
+  it('refuses a state that is not the one it started with', async () => {
+    const { cookies } = await signedInWithoutPassword();
+    const started = await request(app).get('/api/auth/google/add-password').set('Cookie', cookies);
+    const handshakeCookie = cookiesOf(started)[HANDSHAKE_COOKIE]!.split(';')[0]!;
+
+    google.respondWith(PROFILE);
+    const res = await callback({ code: 'auth-code', state: 'x'.repeat(43) }, handshakeCookie);
+
+    expect(res.headers['location']).toBe(`${ADD_PASSWORD_PAGE}?error=invalid_state`);
+    expect(await AddPasswordGrantModel.countDocuments()).toBe(0);
+  });
+
+  it('comes back to the same page when Google fails', async () => {
+    const { cookies } = await signedInWithoutPassword();
+    const started = await request(app).get('/api/auth/google/add-password').set('Cookie', cookies);
+    const handshakeCookie = cookiesOf(started)[HANDSHAKE_COOKIE]!.split(';')[0]!;
+    const state = new URL(started.headers['location']!).searchParams.get('state')!;
+    google.failWith(new GoogleAuthError('id_token_invalid'));
+
+    const res = await callback({ code: 'auth-code', state }, `${handshakeCookie}; ${cookies}`);
+
+    expect(res.headers['location']).toBe(`${ADD_PASSWORD_PAGE}?error=google_failed`);
+    expectNoSessionTouched(res);
+  });
+
+  it('is not a way to sign in: the handshake of an ordinary sign-in never yields a grant', async () => {
+    const { cookies } = await signedInWithoutPassword();
+    google.respondWith(PROFILE);
+    const { cookie, state } = await start();
+
+    const res = await callback({ code: 'auth-code', state }, `${cookie}; ${cookies}`);
+
+    expect(res.headers['location']).toBe('http://localhost:5173/');
+    expect(cookiesOf(res)['pg']).toBeUndefined();
+    expect(await AddPasswordGrantModel.countDocuments()).toBe(0);
+  });
+
+  it('treats a handshake with a malformed account id as no handshake at all', async () => {
+    const { cookies } = await signedInWithoutPassword();
+    const started = await request(app).get('/api/auth/google/add-password').set('Cookie', cookies);
+    const state = new URL(started.headers['location']!).searchParams.get('state')!;
+    const forged = await sealer.seal({
+      state,
+      nonce: 'n'.repeat(43),
+      codeVerifier: 'v'.repeat(43),
+      addPasswordFor: 'not-an-object-id',
+    });
+    google.respondWith(PROFILE);
+
+    const res = await callback({ code: 'auth-code', state }, `${HANDSHAKE_COOKIE}=${forged}`);
+
+    expectFailure(res, 'invalid_state');
+    expect(await AddPasswordGrantModel.countDocuments()).toBe(0);
+  });
+
+  it('end to end: the grant it issues is what lets the password in', async () => {
+    const { cookies, user } = await signedInWithoutPassword();
+    const res = await roundTrip(cookies);
+    const grantCookie = cookiesOf(res)['pg']!.split(';')[0]!;
+
+    const added = await request(app)
+      .post('/api/account/password/add')
+      .set('Cookie', `${cookies}; ${grantCookie}`)
+      .send({ newPassword: 'a long enough password 42' });
+
+    expect(added.status).toBe(200);
+    const after = (await UserModel.findById(user._id).select('+passwordHash'))!;
+    expect(typeof after.passwordHash).toBe('string');
+    expect(after.sessionVersion).toBe(user.sessionVersion + 1);
+
+    // And the new password signs in at the front door.
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: PROFILE.email, password: 'a long enough password 42' });
+    expect(login.status).toBe(200);
   });
 });

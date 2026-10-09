@@ -130,4 +130,53 @@ describe('handshake sealer', () => {
       .sign(key);
     expect(await sealer.open(junk)).toBeNull();
   });
+
+  describe('the add-password intent', () => {
+    const ACCOUNT = '65f1a2b3c4d5e6f708192a3b';
+
+    it('round-trips the account it was made for, and is absent otherwise', async () => {
+      const plain = createHandshake();
+      expect((await sealer.open(await sealer.seal(plain)))?.addPasswordFor).toBeUndefined();
+
+      const adding = { ...createHandshake(), addPasswordFor: ACCOUNT };
+      expect(await sealer.open(await sealer.seal(adding))).toEqual(adding);
+    });
+
+    it.each([
+      ['too short', 'abc'],
+      ['not hex', 'z'.repeat(24)],
+      ['upper-case hex', 'A'.repeat(24)],
+      ['too long', 'a'.repeat(25)],
+      ['an operator object', { $ne: null }],
+      ['a number', 12],
+    ])(
+      'fails closed when the account is %s: never read as an ordinary sign-in',
+      async (_name, ap) => {
+        const { SignJWT } = await import('jose');
+        const key = new TextEncoder().encode(SECRET);
+        const base = createHandshake();
+        const forged = await new SignJWT({
+          st: base.state,
+          no: base.nonce,
+          cv: base.codeVerifier,
+          ap,
+        })
+          .setProtectedHeader({ alg: 'HS256' })
+          .setIssuer('automatic-trading')
+          .setAudience('automatic-trading/oauth-handshake')
+          .setIssuedAt()
+          .setExpirationTime('10m')
+          .sign(key);
+        expect(await sealer.open(forged)).toBeNull();
+      },
+    );
+
+    it('cannot be added to a sealed handshake afterwards', async () => {
+      const sealed = await sealer.seal(createHandshake());
+      const [header, payload, signature] = sealed.split('.');
+      const body = JSON.parse(Buffer.from(payload!, 'base64url').toString('utf8')) as object;
+      const tampered = Buffer.from(JSON.stringify({ ...body, ap: ACCOUNT })).toString('base64url');
+      expect(await sealer.open(`${header}.${tampered}.${signature}`)).toBeNull();
+    });
+  });
 });

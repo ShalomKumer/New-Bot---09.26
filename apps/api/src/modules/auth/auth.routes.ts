@@ -58,7 +58,13 @@ export const createAuthRouter = ({
   if (googleClient !== undefined) {
     router.use(
       '/google',
-      createGoogleAuthRouter({ env, logger, client: googleClient, sessions: service }),
+      createGoogleAuthRouter({
+        env,
+        logger,
+        client: googleClient,
+        sessions: service,
+        requireAuth,
+      }),
     );
   }
 

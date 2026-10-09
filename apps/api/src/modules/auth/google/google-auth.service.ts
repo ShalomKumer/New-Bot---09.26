@@ -1,7 +1,9 @@
+import type { Types } from 'mongoose';
 import type { Logger } from '../../../platform/logger.js';
 import { isDuplicateKeyError } from '../../../platform/db/mongo-errors.js';
 import { createAuditService } from '../../audit/audit.service.js';
 import { UserModel } from '../../users/user.model.js';
+import { createAddPasswordGrant } from '../add-password/grant.js';
 import type { RequestMeta, SessionIssuer, SignInOutcome } from '../auth.service.js';
 import type { GoogleProfile } from './google-client.js';
 
@@ -10,7 +12,11 @@ export type GoogleSignInFailure =
   | 'email_unverified'
   /** An account with this email exists but cannot be linked automatically. */
   | 'link_required'
-  | 'account_suspended';
+  | 'account_suspended'
+  /** A round trip to add a password, made with a Google account that is not the one linked. */
+  | 'wrong_account'
+  /** A round trip to add a password, for an account that already has one. */
+  | 'password_already_set';
 
 export class GoogleSignInError extends Error {
   readonly reason: GoogleSignInFailure;
@@ -22,9 +28,24 @@ export class GoogleSignInError extends Error {
   }
 }
 
+export interface GoogleSignInResult {
+  readonly outcome: SignInOutcome;
+  /**
+   * Set for a brand-new account only: it signs in with Google alone, so the site offers it a
+   * password right away, and Google was proven a moment ago. The token goes in the grant cookie.
+   */
+  readonly addPasswordGrant?: string;
+}
+
 export interface GoogleAuthService {
   /** Google is the first factor only: an account with two-factor on still owes its code. */
-  signIn(profile: GoogleProfile, meta: RequestMeta): Promise<SignInOutcome>;
+  signIn(profile: GoogleProfile, meta: RequestMeta): Promise<GoogleSignInResult>;
+  /**
+   * A signed-in account without a password has just proven Google again, on purpose, to be allowed
+   * to add one. Returns the grant token - and starts NO session: the account is already signed in,
+   * and this only says that this browser holds the Google account the account belongs to.
+   */
+  proveForPassword(profile: GoogleProfile, userId: string, meta: RequestMeta): Promise<string>;
 }
 
 const DISPLAY_NAME_MIN = 2;
@@ -74,7 +95,7 @@ export const createGoogleAuthService = ({
     profile: GoogleProfile,
     meta: RequestMeta,
     retryOnRace: boolean,
-  ): Promise<SignInOutcome> => {
+  ): Promise<GoogleSignInResult> => {
     if (!profile.emailVerified) {
       return refuse('email_unverified', meta);
     }
@@ -97,7 +118,7 @@ export const createGoogleAuthService = ({
         ip: meta.ip,
         userAgent: meta.userAgent,
       });
-      return sessions.startSignIn(linked, meta);
+      return { outcome: await sessions.startSignIn(linked, meta) };
     }
 
     // 2. An existing account with the same email: link only when safe.
@@ -128,7 +149,7 @@ export const createGoogleAuthService = ({
         ip: meta.ip,
         userAgent: meta.userAgent,
       });
-      return sessions.startSignIn(existing, meta);
+      return { outcome: await sessions.startSignIn(existing, meta) };
     }
 
     // 3. Brand-new user. Google vouched for the email, so it starts verified.
@@ -146,7 +167,8 @@ export const createGoogleAuthService = ({
         ip: meta.ip,
         userAgent: meta.userAgent,
       });
-      return await sessions.startSignIn(user, meta);
+      const outcome = await sessions.startSignIn(user, meta);
+      return { outcome, ...(await grantFor(user, meta)) };
     } catch (error) {
       // Two callbacks for the same person racing: the unique index wins the
       // race for us, and a second pass finds the account the other one made.
@@ -157,5 +179,69 @@ export const createGoogleAuthService = ({
     }
   };
 
-  return { signIn: (profile, meta) => signIn(profile, meta, true) };
+  /**
+   * The offer of a password is a convenience, not part of signing in: if the grant cannot be stored
+   * the person is still signed in and lands on the home page, and the account page offers the same.
+   */
+  const grantFor = async (
+    user: { readonly _id: Types.ObjectId; readonly sessionVersion: number },
+    meta: RequestMeta,
+  ): Promise<{ addPasswordGrant?: string }> => {
+    try {
+      const addPasswordGrant = await createAddPasswordGrant(user);
+      audit.record({
+        action: 'auth.add_password_grant',
+        actorUserId: user._id,
+        ip: meta.ip,
+        userAgent: meta.userAgent,
+        metadata: { via: 'registration' },
+      });
+      return { addPasswordGrant };
+    } catch (error) {
+      logger.error({ err: error, userId: user._id.toString() }, 'Failed to store the grant');
+      return {};
+    }
+  };
+
+  const proveForPassword = async (
+    profile: GoogleProfile,
+    userId: string,
+    meta: RequestMeta,
+  ): Promise<string> => {
+    const refuseGrant = (reason: GoogleSignInFailure): never => {
+      audit.record({
+        action: 'auth.add_password_grant',
+        outcome: 'failure',
+        actorUserId: userId,
+        ip: meta.ip,
+        userAgent: meta.userAgent,
+        metadata: { reason },
+      });
+      throw new GoogleSignInError(reason);
+    };
+
+    if (!profile.emailVerified) return refuseGrant('email_unverified');
+
+    const user = await UserModel.findById(userId).select('+passwordHash');
+    if (user === null) return refuseGrant('wrong_account');
+    if (user.status !== 'active') return refuseGrant('account_suspended');
+    // The Google account in front of us must be the one this account was made with (or linked to).
+    if (user.googleId !== profile.subject) return refuseGrant('wrong_account');
+    if (typeof user.passwordHash === 'string') return refuseGrant('password_already_set');
+
+    const token = await createAddPasswordGrant(user);
+    audit.record({
+      action: 'auth.add_password_grant',
+      actorUserId: user._id,
+      ip: meta.ip,
+      userAgent: meta.userAgent,
+      metadata: { via: 'google_again' },
+    });
+    return token;
+  };
+
+  return {
+    signIn: (profile, meta) => signIn(profile, meta, true),
+    proveForPassword,
+  };
 };

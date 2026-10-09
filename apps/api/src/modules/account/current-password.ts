@@ -11,7 +11,7 @@ export class IncorrectPasswordError extends AppError {
   }
 }
 
-/** A Google-only account has no password to ask for (and none is added here - see docs/account.md). */
+/** A Google-only account has no password to ask for (adding one is its own action - see docs/account.md). */
 export class NoPasswordError extends ConflictError {
   constructor() {
     super('This account signs in with Google and has no password', 'NO_PASSWORD');

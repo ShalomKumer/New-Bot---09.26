@@ -28,6 +28,12 @@ export interface OAuthHandshake {
   readonly state: string;
   readonly nonce: string;
   readonly codeVerifier: string;
+  /**
+   * Present only on a round trip made on purpose to prove Google again for a signed-in account that
+   * wants to add a password: the id of that account. It is sealed here, by a request that was
+   * signed in, so the callback never has to take anybody's word for whose round trip this was.
+   */
+  readonly addPasswordFor?: string;
 }
 
 const randomToken = (): string => randomBytes(32).toString('base64url');
@@ -59,6 +65,9 @@ export interface HandshakeSealer {
 const isToken = (value: unknown): value is string =>
   typeof value === 'string' && /^[A-Za-z0-9_-]{43}$/.test(value);
 
+const isObjectId = (value: unknown): value is string =>
+  typeof value === 'string' && /^[0-9a-f]{24}$/.test(value);
+
 /**
  * The handshake travels in a signed, expiring JWT inside an httpOnly cookie.
  * Signing means a tampered cookie fails closed; the expiry means an abandoned
@@ -69,7 +78,12 @@ export const createHandshakeSealer = (secret: string): HandshakeSealer => {
 
   return {
     seal: (handshake) =>
-      new SignJWT({ st: handshake.state, no: handshake.nonce, cv: handshake.codeVerifier })
+      new SignJWT({
+        st: handshake.state,
+        no: handshake.nonce,
+        cv: handshake.codeVerifier,
+        ...(handshake.addPasswordFor !== undefined ? { ap: handshake.addPasswordFor } : {}),
+      })
         .setProtectedHeader({ alg: JWT_ALGORITHM })
         .setIssuer(JWT_ISSUER)
         .setAudience(JWT_AUDIENCE)
@@ -85,9 +99,12 @@ export const createHandshakeSealer = (secret: string): HandshakeSealer => {
           audience: JWT_AUDIENCE,
           algorithms: [JWT_ALGORITHM],
         });
-        const { st, no, cv } = payload;
+        const { st, no, cv, ap } = payload;
         if (!isToken(st) || !isToken(no) || !isToken(cv)) return null;
-        return { state: st, nonce: no, codeVerifier: cv };
+        // Present but malformed fails closed: it is never read as "an ordinary sign-in".
+        if (ap === undefined) return { state: st, nonce: no, codeVerifier: cv };
+        if (!isObjectId(ap)) return null;
+        return { state: st, nonce: no, codeVerifier: cv, addPasswordFor: ap };
       } catch {
         return null;
       }
