@@ -306,8 +306,9 @@ me" page, open to everyone (`docs/web.md`). The user's name in the bar is the wa
 
 ## Not covered yet
 
-- **Changing the email of an account that never verified it** (a typo at registration): the account area
-  is closed to an unverified account like the rest of the product, so there is no way to fix it yet.
+- **Accounts that never verify**: nothing removes an unverified account, so a mistyped address that was never
+  fixed stays on its account for good (and blocks the real owner of that address from registering). Fixing it
+  is built (`docs/email-verification.md`, "Wrong address"); cleaning up the ones that were not is not.
 - **Deleting the account**, which touches bots and exchange keys.
 - **Listing the devices** one by one: only "all the others" is offered.
   Changing the password and a reset already demand the code from an account that has it on.

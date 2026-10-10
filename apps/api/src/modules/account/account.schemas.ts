@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { displayNameSchema, emailSchema } from '../auth/auth.schemas.js';
+import { currentPasswordSchema, displayNameSchema, emailSchema } from '../auth/auth.schemas.js';
 import { VERIFICATION_TOKEN_PATTERN } from '../auth/email-verification/email-verification.schemas.js';
 import { passwordSchema } from '../auth/password.js';
 import { totpCodeSchema, twoFactorCodeSchema } from '../auth/two-factor/two-factor.schemas.js';
@@ -31,8 +31,6 @@ export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 /** The first password of an account that signed in with Google only: nothing to compare it with. */
 export const addPasswordSchema = z.object({ newPassword: passwordSchema }).strict();
 export type AddPasswordInput = z.infer<typeof addPasswordSchema>;
-
-const currentPasswordSchema = z.string().min(1).max(128);
 
 export const startTwoFactorSetupSchema = z
   .object({ currentPassword: currentPasswordSchema })

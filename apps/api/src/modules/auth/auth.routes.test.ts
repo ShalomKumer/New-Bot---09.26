@@ -7,6 +7,7 @@ import {
   lockAccountBeforeNextClaim,
   useMemoryMongo,
   waitForAuditCount,
+  waitForAuditEntry,
 } from '../../test/helpers.js';
 import { AuditLogModel } from '../audit/audit-log.model.js';
 import { UserModel } from '../users/user.model.js';
@@ -78,6 +79,26 @@ describe('POST /api/auth/register', () => {
     const res = await register({ ...VALID, email: 'SHALOM@example.com' });
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe('EMAIL_TAKEN');
+  });
+
+  it('answers EMAIL_TAKEN, not a 500, when the address is taken between the look and the write', async () => {
+    await register();
+    // The look says "free" although it is not: another registration (or a correction of an unverified
+    // account) took the address a moment ago. The unique index has the last word.
+    const exists = vi.spyOn(UserModel, 'exists').mockResolvedValueOnce(null as never);
+    try {
+      const res = await register({ ...VALID, displayName: 'Someone else' });
+      expect(res.status).toBe(409);
+      expect(res.body.error.code).toBe('EMAIL_TAKEN');
+    } finally {
+      exists.mockRestore();
+    }
+    expect(await UserModel.countDocuments({ email: 'shalom@example.com' })).toBe(1);
+    await waitForAuditEntry({
+      action: 'auth.register',
+      outcome: 'failure',
+      'metadata.reason': 'email_taken_meanwhile',
+    });
   });
 
   it('rejects a weak password with a useful message', async () => {

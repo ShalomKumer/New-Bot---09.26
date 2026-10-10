@@ -1,0 +1,28 @@
+import { UserModel } from '../../users/user.model.js';
+import { isHeldForUndo } from './email-change-undo-token.model.js';
+
+/** Why an address cannot be given to an account now: another account has it, or its owner's undo link holds it. */
+export type AddressUnavailable = 'email_taken' | 'email_held_for_undo';
+
+/**
+ * Why nobody may claim this address right now, or `null` when it is free.
+ *
+ * For every path that gives an address to an account WITHOUT proving the inbox first - registering,
+ * and correcting the address of an account that never verified one. (Moving a VERIFIED account to
+ * an address goes through a link sent there, which proves it, so it only needs the taken check.)
+ * A new rule about who may take an address belongs here, so no such path misses it.
+ *
+ * An address that was just taken off an account is held for its owner while their "this was not me"
+ * link works: claiming costs no inbox, so a stranger could otherwise squat on it and block the undo.
+ * Both answers are said the same way to the caller. Order matters: the link is written BEFORE the
+ * address leaves its account, so an address that is free by the first look is already held by the second.
+ *
+ * The unique index on `users.email` still has the last word - callers catch its duplicate-key error.
+ */
+export const whyAddressIsUnavailable = async (
+  email: string,
+): Promise<AddressUnavailable | null> => {
+  if ((await UserModel.exists({ email })) !== null) return 'email_taken';
+  if (await isHeldForUndo(email)) return 'email_held_for_undo';
+  return null;
+};

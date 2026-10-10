@@ -78,6 +78,12 @@ export interface AuthClient {
   me(): Promise<User>;
   verifyEmail(token: string): Promise<User>;
   resendVerification(): Promise<void>;
+  /**
+   * For an account that has not verified its address: moves it to the right one (the current password
+   * is asked) and mails a fresh link there. Resolves with the user, now at the new address and still
+   * unverified. The session stays.
+   */
+  correctEmail(email: string, currentPassword: string): Promise<User>;
   /** Always resolves for a well-formed address: the API never says whether an account exists. */
   requestPasswordReset(email: string): Promise<void>;
   /**
@@ -203,6 +209,12 @@ export const createAuthClient = (options: AuthClientOptions): AuthClient => {
       request<{ ok: true }>('/api/auth/verify-email/send', { method: 'POST', body: {} }).then(
         () => undefined,
       ),
+
+    correctEmail: (email, currentPassword) =>
+      request<{ user: User }>('/api/auth/verify-email/address', {
+        method: 'POST',
+        body: { email, currentPassword },
+      }).then(userOf),
 
     requestPasswordReset: (email) =>
       request<{ ok: true }>('/api/auth/password-reset/request', {

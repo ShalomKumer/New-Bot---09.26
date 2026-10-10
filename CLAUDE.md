@@ -77,7 +77,9 @@ minimalist UI, Hebrew RTL, light default + dark.
   account gets a password only with a single-use grant - proof that this browser has just shown Google
   again, for the account's own `sub` - never on a session alone (`docs/account.md`).
 - Email links are single-use and only their SHA-256 is stored. Verification: 24h, redeemed only by
-  the signed-in account it was issued to (see `docs/email-verification.md`). Password reset: 1h,
+  the signed-in account it was issued to, and only against the address it was sent to - an unverified
+  account that mistyped it moves the address itself, with the current password, and gets a fresh link
+  (see `docs/email-verification.md`). Password reset: 1h,
   redeemed WITHOUT a session (whoever forgot the password cannot sign in), so it is the one link that
   can take over an account - the request route answers every address identically and before it works,
   and redeeming ends every session of the account and signs nobody in (see `docs/password-reset.md`).
@@ -163,7 +165,7 @@ Check the session's skill list at the start of every session for their exact ski
 
 - `docs/database.md` — Atlas setup, indexes, backups (required before real users).
 - `docs/google-oauth.md` — Google sign-in flow, error codes, console setup.
-- `docs/email-verification.md` — verification flow, rules, error codes, mail setup.
+- `docs/email-verification.md` — verification flow, rules, error codes, mail setup, and fixing a mistyped address.
 - `docs/password-reset.md` — password reset: the link, the sessions it ends, the rules, the error codes.
 - `docs/account.md` — the account page: rename, change email (a link to the new address, and the "this was not me" link back), change password (shares the login lock), sign out other devices.
 - `docs/two-factor.md` — two-factor (TOTP) and backup codes: turning it on, the sign-in challenge, the code lock and replay, the admin gate, lost phone.
