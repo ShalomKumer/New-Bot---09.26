@@ -15,12 +15,24 @@ const Probe = () => {
         {auth.loading ? 'loading' : auth.user === null ? 'signed-out' : auth.user.email}
       </output>
       <output data-testid="verified">{String(auth.user?.emailVerified ?? '')}</output>
+      <output data-testid="pending">{auth.user?.legalPending.join(',') ?? ''}</output>
+      <button
+        onClick={swallow(() => auth.acceptLegal({ terms: '2026-10-10', privacy: '2026-10-10' }))}
+      >
+        accept
+      </button>
+      <button onClick={swallow(() => auth.refreshUser())}>refresh</button>
       <button onClick={swallow(() => auth.login({ email: 'dana@example.com', password: 'pw' }))}>
         login
       </button>
       <button
         onClick={swallow(() =>
-          auth.register({ email: 'dana@example.com', password: 'pw', displayName: 'דנה' }),
+          auth.register({
+            email: 'dana@example.com',
+            password: 'pw',
+            displayName: 'דנה',
+            legal: { terms: '2026-10-10', privacy: '2026-10-10' },
+          }),
         )}
       >
         register
@@ -236,6 +248,71 @@ describe('AuthProvider', () => {
 
     expect(client.addPassword).toHaveBeenCalledWith('a brand new passphrase 42');
     expect(state()).toHaveTextContent('dana@example.com');
+  });
+
+  it('accepting the documents adopts the user who has nothing left to accept', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ legalPending: ['terms', 'privacy'] }));
+    client.acceptLegal.mockResolvedValue(sampleUser({ legalPending: [] }));
+    renderProbe(client);
+    await waitFor(() => expect(screen.getByTestId('pending')).toHaveTextContent('terms,privacy'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'accept' }));
+
+    expect(client.acceptLegal).toHaveBeenCalledWith({ terms: '2026-10-10', privacy: '2026-10-10' });
+    expect(screen.getByTestId('pending')).toBeEmptyDOMElement();
+  });
+
+  it('keeps the user, and what is pending, when accepting fails', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ legalPending: ['terms'] }));
+    client.acceptLegal.mockRejectedValue(new ApiError(409, 'LEGAL_VERSION_OUTDATED', 'x'));
+    renderProbe(client);
+    await waitFor(() => expect(screen.getByTestId('pending')).toHaveTextContent('terms'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'accept' }));
+
+    expect(state()).toHaveTextContent('dana@example.com');
+    expect(screen.getByTestId('pending')).toHaveTextContent('terms');
+  });
+
+  it('a 401 while accepting means the session is gone', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ legalPending: ['terms'] }));
+    client.acceptLegal.mockRejectedValue(unauthorized());
+    renderProbe(client);
+    await waitFor(() => expect(state()).toHaveTextContent('dana@example.com'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'accept' }));
+
+    expect(state()).toHaveTextContent('signed-out');
+  });
+
+  it('refreshing asks the API who is signed in and adopts the answer', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValueOnce(sampleUser({ legalPending: [] }));
+    renderProbe(client);
+    await waitFor(() => expect(state()).toHaveTextContent('dana@example.com'));
+    client.me.mockResolvedValueOnce(sampleUser({ legalPending: ['privacy'] }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'refresh' }));
+
+    expect(screen.getByTestId('pending')).toHaveTextContent('privacy');
+  });
+
+  it('refreshing keeps the user when the API cannot be reached, and forgets them on a 401', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValueOnce(sampleUser());
+    renderProbe(client);
+    await waitFor(() => expect(state()).toHaveTextContent('dana@example.com'));
+
+    client.me.mockRejectedValueOnce(new NetworkError());
+    await userEvent.click(screen.getByRole('button', { name: 'refresh' }));
+    expect(state()).toHaveTextContent('dana@example.com');
+
+    client.me.mockRejectedValueOnce(unauthorized());
+    await userEvent.click(screen.getByRole('button', { name: 'refresh' }));
+    expect(state()).toHaveTextContent('signed-out');
   });
 
   it('refuses to be used outside the provider', () => {

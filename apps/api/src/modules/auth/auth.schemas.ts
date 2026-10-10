@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { legalAcceptanceSchema } from '@app/shared';
 import { passwordContainsEmail, passwordSchema } from './password.js';
 
 export const emailSchema = z.string().trim().toLowerCase().email().max(254);
@@ -11,6 +12,8 @@ export const registerSchema = z
     email: emailSchema,
     password: passwordSchema,
     displayName: displayNameSchema,
+    /** The versions of the terms and the privacy policy on the screen when the box was ticked. */
+    legal: legalAcceptanceSchema,
   })
   .strict()
   .superRefine((value, ctx) => {

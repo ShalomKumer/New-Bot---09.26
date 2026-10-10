@@ -21,25 +21,49 @@ import type { ConnectionService } from './connection.service.js';
 export interface ConnectionRouterDependencies {
   readonly service: ConnectionService;
   readonly requireAuth: RequestHandler;
+  /**
+   * The gate for what STARTS a bot or changes where it trades - the documents accepted in their
+   * current versions. Seeing a bot, renaming it, pausing it and deleting it stay open to an account
+   * that has not accepted: whoever declines new terms must still be able to stop what runs for them.
+   */
+  readonly requireLegal: RequestHandler;
 }
 
-/** Mounted at `/api/connections`. Every route is scoped to the caller's own connections. */
+/**
+ * Mounted at `/api/connections`. Every route is scoped to the caller's own connections.
+ *
+ * Open without the legal documents: list, get, rename the account, pause, delete.
+ * Closed: start, resume, check/move to another account, replace the key (`docs/legal.md`).
+ */
 export const createConnectionsRouter = ({
   service,
   requireAuth,
+  requireLegal,
 }: ConnectionRouterDependencies): Router => {
   const router = Router();
   router.use(requireAuth);
 
-  router.post('/', requireJsonBody, validateBody(createConnectionSchema), async (req, res) => {
-    const user = currentUser(req);
-    const connection = await service.create(
-      req.body as CreateConnectionInput,
-      user.id,
-      metaOf(req),
-    );
-    res.status(201).json({ connection });
-  });
+  // Only turning a bot ON needs the documents; pausing it never does.
+  const resumeNeedsLegal: RequestHandler = (req, res, next) => {
+    if ((req.body as ChangeConnectionStatusInput).status === 'active') requireLegal(req, res, next);
+    else next();
+  };
+
+  router.post(
+    '/',
+    requireLegal,
+    requireJsonBody,
+    validateBody(createConnectionSchema),
+    async (req, res) => {
+      const user = currentUser(req);
+      const connection = await service.create(
+        req.body as CreateConnectionInput,
+        user.id,
+        metaOf(req),
+      );
+      res.status(201).json({ connection });
+    },
+  );
 
   router.get('/', async (req, res) => {
     const user = currentUser(req);
@@ -71,6 +95,7 @@ export const createConnectionsRouter = ({
 
   router.put(
     '/:id/account/key',
+    requireLegal,
     requireJsonBody,
     validateBody(replaceConnectionKeySchema),
     async (req, res) => {
@@ -89,6 +114,7 @@ export const createConnectionsRouter = ({
   // user confirms moving the bot. POST, because it makes a signed request to the exchange.
   router.post(
     '/:id/account/check',
+    requireLegal,
     requireJsonBody,
     validateBody(checkConnectionAccountSchema),
     async (req, res) => {
@@ -105,6 +131,7 @@ export const createConnectionsRouter = ({
 
   router.put(
     '/:id/account',
+    requireLegal,
     requireJsonBody,
     validateBody(switchConnectionAccountSchema),
     async (req, res) => {
@@ -123,6 +150,7 @@ export const createConnectionsRouter = ({
     '/:id/status',
     requireJsonBody,
     validateBody(changeConnectionStatusSchema),
+    resumeNeedsLegal,
     async (req, res) => {
       const user = currentUser(req);
       const connection = await service.changeStatus(

@@ -69,6 +69,14 @@ const userSchema = new Schema(
      */
     twoFactorBackupCodes: { type: [String], select: false },
 
+    /**
+     * The version of each document the account accepted last (`CURRENT_LEGAL_VERSIONS` when it did).
+     * Absent until it does - a Google account starts without them, and the product stays closed until
+     * the person accepts. The proof is the `consents` collection, written before these.
+     */
+    termsVersion: { type: String, maxlength: 10 },
+    privacyVersion: { type: String, maxlength: 10 },
+
     lastLoginAt: { type: Date },
 
     /**

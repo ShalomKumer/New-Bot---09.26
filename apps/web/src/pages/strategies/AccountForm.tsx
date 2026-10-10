@@ -5,6 +5,7 @@ import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/Alert.js';
 import { Button } from '../../components/Button.js';
 import { Input } from '../../components/Input.js';
+import { RiskCheckbox } from '../../components/LegalCheckboxes.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
 import {
@@ -46,6 +47,11 @@ export interface AccountFormProps {
   /** Values to start from, e.g. when the user comes back to change what they typed. */
   readonly initial?: AccountFormValues;
   /**
+   * Adds the box for the risk disclosure above the button, and keeps the form from being sent until
+   * it is ticked. For starting a bot - a bot that moves to another account has been started already.
+   */
+  readonly requireRisk?: boolean;
+  /**
    * Does what the form is for with the typed values. Resolves when it worked; rejects with the
    * API's error otherwise, and the form then keeps what was typed for another try.
    */
@@ -58,12 +64,19 @@ export interface AccountFormProps {
  * what they do with it differs, and that is the caller's. The secret is dropped from memory once
  * the caller has it.
  */
-export const AccountForm = ({ submitLabel, initial = EMPTY, onSubmit }: AccountFormProps) => {
+export const AccountForm = ({
+  submitLabel,
+  initial = EMPTY,
+  requireRisk = false,
+  onSubmit,
+}: AccountFormProps) => {
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
   const { formRef, focusFirstInvalid } = useFocusFirstInvalid();
 
   const [values, setValues] = useState<AccountFormValues>(initial);
   const [errors, setErrors] = useState<Errors>({});
+  const [riskTicked, setRiskTicked] = useState(false);
+  const [riskError, setRiskError] = useState<string | undefined>(undefined);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -92,8 +105,10 @@ export const AccountForm = ({ submitLabel, initial = EMPTY, onSubmit }: AccountF
     setFormError(null);
 
     const nextErrors = validate(values);
-    if (hasErrors(nextErrors)) {
+    const riskMissing = requireRisk && !riskTicked;
+    if (hasErrors(nextErrors) || riskMissing) {
       setErrors(nextErrors);
+      setRiskError(riskMissing ? 'יש לאשר את גילוי הסיכונים כדי להתחיל' : undefined);
       focusFirstInvalid();
       return;
     }
@@ -163,6 +178,19 @@ export const AccountForm = ({ submitLabel, initial = EMPTY, onSubmit }: AccountF
         error={errors.apiSecret}
         readOnly={submitting}
       />
+
+      {requireRisk && (
+        <RiskCheckbox
+          name="riskAccepted"
+          checked={riskTicked}
+          onChange={(event) => {
+            setRiskTicked(event.target.checked);
+            setRiskError(undefined);
+          }}
+          error={riskError}
+          locked={submitting}
+        />
+      )}
 
       <Button type="submit" loading={submitting} className="mt-1 w-full">
         {submitLabel}

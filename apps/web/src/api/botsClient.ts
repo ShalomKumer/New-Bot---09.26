@@ -110,6 +110,8 @@ export interface CreateConnectionInput {
   readonly subAccountRef: string;
   readonly apiKey: string;
   readonly apiSecret: string;
+  /** The version of the risk disclosure that was on screen when the box for this bot was ticked. */
+  readonly riskAccepted: string;
 }
 
 /**

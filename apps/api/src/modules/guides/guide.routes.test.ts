@@ -8,6 +8,7 @@ import {
   createTestLogger,
   enableTwoFactorFor,
   useMemoryMongo,
+  ACCEPTED_LEGAL,
 } from '../../test/helpers.js';
 import { AuditLogModel } from '../audit/audit-log.model.js';
 import { UserModel } from '../users/user.model.js';
@@ -36,7 +37,7 @@ const cookieHeader = (res: request.Response): string => {
 const registerUser = async (email: string, role?: 'admin', twoFactor = true) => {
   const res = await request(app)
     .post('/api/auth/register')
-    .send({ email, password: PASSWORD, displayName: 'Shalom' });
+    .send({ email, password: PASSWORD, displayName: 'Shalom', legal: ACCEPTED_LEGAL });
   expect(res.status).toBe(201);
   const userId = res.body.user.id as string;
   await UserModel.updateOne(
@@ -82,9 +83,12 @@ describe('GET /api/guides/:exchange', () => {
   });
 
   it('refuses a signed-in user whose email is not verified', async () => {
-    const res = await request(app)
-      .post('/api/auth/register')
-      .send({ email: 'unverified@example.com', password: PASSWORD, displayName: 'Shalom' });
+    const res = await request(app).post('/api/auth/register').send({
+      email: 'unverified@example.com',
+      password: PASSWORD,
+      displayName: 'Shalom',
+      legal: ACCEPTED_LEGAL,
+    });
     const blocked = await read(cookieHeader(res));
     expect(blocked.status).toBe(403);
     expect(blocked.body.error.code).toBe('EMAIL_NOT_VERIFIED');

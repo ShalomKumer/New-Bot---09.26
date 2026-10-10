@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../../app.js';
 import {
+  ACCEPTED_LEGAL,
   createTestEnv,
   createTestLogger,
   lockAccountBeforeNextClaim,
@@ -27,6 +28,7 @@ const VALID = {
   email: 'shalom@example.com',
   password: 'correct horse battery staple',
   displayName: 'Shalom',
+  legal: ACCEPTED_LEGAL,
 };
 
 const register = (body: Record<string, unknown> = VALID) =>
@@ -309,13 +311,17 @@ describe('POST /api/auth/login', () => {
   });
 
   it('records both failed and successful attempts in the audit log', async () => {
-    await register();
+    const registered = await register();
+    const userId = registered.body.user.id as string;
     await login({ email: VALID.email, password: 'wrong password here' });
     await login({ email: VALID.email, password: VALID.password });
-    // Audit writes are fire-and-forget; give them a tick to land.
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    // Audit writes are fire-and-forget: wait for THIS account's entries - one written late by an
+    // earlier test must not be mistaken for them.
+    await waitForAuditCount({ action: 'auth.login', actorUserId: userId }, 2);
 
-    const entries = await AuditLogModel.find({ action: 'auth.login' }).sort({ createdAt: 1 });
+    const entries = await AuditLogModel.find({ action: 'auth.login', actorUserId: userId }).sort({
+      createdAt: 1,
+    });
     expect(entries.map((e) => e.outcome)).toEqual(['failure', 'success']);
     expect(JSON.stringify(entries)).not.toContain(VALID.password);
   });
@@ -393,6 +399,7 @@ describe('POST /api/auth/refresh', () => {
 
   it('revokes the whole family when a rotated token is replayed (theft detection)', async () => {
     const signedIn = await register();
+    const userId = signedIn.body.user.id as string;
     // Legitimate rotation: the victim's browser now holds `rotated`.
     const rotated = await request(app)
       .post('/api/auth/refresh')
@@ -414,8 +421,9 @@ describe('POST /api/auth/refresh', () => {
     const live = await RefreshSessionModel.countDocuments({ revokedAt: { $exists: false } });
     expect(live).toBe(0);
 
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    expect(await AuditLogModel.countDocuments({ action: 'auth.refresh_reuse_detected' })).toBe(1);
+    // This account's entry only: the test before this one replays a token too, and its entry can
+    // land after the collections were cleaned.
+    await waitForAuditCount({ action: 'auth.refresh_reuse_detected', actorUserId: userId }, 1);
   });
 
   it('refuses an expired refresh token', async () => {

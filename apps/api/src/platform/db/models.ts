@@ -40,3 +40,4 @@ export {
   TwoFactorChallengeModel,
   type TwoFactorChallenge,
 } from '../../modules/auth/two-factor/challenge.model.js';
+export { ConsentModel, type Consent } from '../../modules/legal/consent.model.js';

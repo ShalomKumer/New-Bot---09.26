@@ -162,8 +162,13 @@ describe('createBotsClient - connections', () => {
         subAccountRef: 'sub-1',
         apiKey: 'key',
         apiSecret: 'secret',
+        riskAccepted: '2026-10-10',
       }),
     ).resolves.toEqual(connection);
+    // The tick on the risk disclosure travels with the key, in the same request.
+    expect(JSON.parse(String((fetchImpl.mock.calls[0]?.[1] as RequestInit).body))).toMatchObject({
+      riskAccepted: '2026-10-10',
+    });
     expect(callOf(fetchImpl, 0)).toEqual({
       url: 'https://api.test/api/connections',
       method: 'POST',

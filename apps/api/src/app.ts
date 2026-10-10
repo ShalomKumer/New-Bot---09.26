@@ -25,6 +25,9 @@ import { createTwoFactorService } from './modules/auth/two-factor/two-factor.ser
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { createAuthService } from './modules/auth/auth.service.js';
 import { createRequireAuth, requireVerifiedEmail } from './modules/auth/auth.middleware.js';
+import { requireLegalConsent } from './modules/legal/legal.middleware.js';
+import { createLegalRouter } from './modules/legal/legal.routes.js';
+import { createLegalService } from './modules/legal/legal.service.js';
 import {
   createGoogleOAuthClient,
   type GoogleOAuthClient,
@@ -117,6 +120,24 @@ export const createApp = ({
     });
   };
 
+  // The product routes (bots, connections, guides, admin) also need the terms and the privacy policy
+  // accepted in their current versions. The account routes do not: whoever has not accepted can still
+  // manage the account, read the documents, accept them, and sign out.
+  const requireProductAuth: RequestHandler = (req, res, next) => {
+    requireVerifiedAuth(req, res, (err?: unknown) => {
+      if (err !== undefined) {
+        next(err);
+        return;
+      }
+      requireLegalConsent(req, res, next);
+    });
+  };
+
+  app.use(
+    '/api/legal',
+    createLegalRouter({ service: createLegalService({ logger }), requireAuth }),
+  );
+
   const appMailer = resolveMailer(env, logger, mailer);
 
   app.use('/health', createHealthRouter({ isDatabaseConnected }));
@@ -184,11 +205,11 @@ export const createApp = ({
   });
   app.use(
     '/api/admin/bots',
-    createAdminBotsRouter({ service: botService, requireAuth: requireVerifiedAuth }),
+    createAdminBotsRouter({ service: botService, requireAuth: requireProductAuth }),
   );
   app.use(
     '/api/bots',
-    createBotsCatalogRouter({ service: botService, requireAuth: requireVerifiedAuth }),
+    createBotsCatalogRouter({ service: botService, requireAuth: requireProductAuth }),
   );
 
   // A bot carries its own exchange sub-account: starting one verifies the key through these.
@@ -199,21 +220,27 @@ export const createApp = ({
   });
   app.use(
     '/api/connections',
-    createConnectionsRouter({ service: connectionService, requireAuth: requireVerifiedAuth }),
+    createConnectionsRouter({
+      service: connectionService,
+      // Seeing, renaming, pausing and deleting a bot stay open without the documents; the router
+      // closes what starts a bot or changes where it trades.
+      requireAuth: requireVerifiedAuth,
+      requireLegal: requireLegalConsent,
+    }),
   );
 
   const guideService = createGuideService({ logger });
   app.use(
     '/api/guides',
-    createGuidesRouter({ service: guideService, requireAuth: requireVerifiedAuth }),
+    createGuidesRouter({ service: guideService, requireAuth: requireProductAuth }),
   );
   app.use(
     '/api/admin/guides',
-    createAdminGuidesRouter({ service: guideService, requireAuth: requireVerifiedAuth }),
+    createAdminGuidesRouter({ service: guideService, requireAuth: requireProductAuth }),
   );
   app.use(
     '/api/guide-images',
-    createGuideImagesRouter({ service: guideService, requireAuth: requireVerifiedAuth }),
+    createGuideImagesRouter({ service: guideService, requireAuth: requireProductAuth }),
   );
 
   app.use(notFoundHandler);

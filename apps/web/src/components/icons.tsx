@@ -16,6 +16,12 @@ const Svg = ({ className = 'size-5', ...rest }: ComponentProps<'svg'>) => (
   />
 );
 
+export const CheckIcon = (props: IconProps) => (
+  <Svg strokeWidth={3} {...props}>
+    <path d="M5 12.5l4.5 4.5L19 7" />
+  </Svg>
+);
+
 export const SunIcon = (props: IconProps) => (
   <Svg {...props}>
     <circle cx="12" cy="12" r="4" />

@@ -13,7 +13,8 @@ minimalist UI, Hebrew RTL, light default + dark.
 ## Commands
 
 - `pnpm verify` — format:check + lint + typecheck + tests. What CI runs. Must be green before commit.
-- `pnpm --filter @app/shared build` — required before api typecheck/tests after touching `shared`.
+- `pnpm --filter @app/shared build` — required before api typecheck/tests after touching `shared`, and on a
+  fresh clone or worktree before the api OR web tests.
 - `pnpm --filter @app/api test:run` / `pnpm --filter @app/web test:run` — one app's tests (faster loop).
 - `pnpm dev` — API on :3000 and web on :5173; the web dev server proxies `/api` to the API.
 - `pnpm db:ping` / `pnpm db:indexes` — verify the DB connection / create the money-safety indexes.
@@ -76,6 +77,13 @@ minimalist UI, Hebrew RTL, light default + dark.
   only when its email is already verified on our side (see `docs/google-oauth.md`). A Google-only
   account gets a password only with a single-use grant - proof that this browser has just shown Google
   again, for the account's own `sub` - never on a session alone (`docs/account.md`).
+- Legal consent: terms, privacy policy and risk disclosure are versioned (`CURRENT_LEGAL_VERSIONS` in
+  `@app/shared`). Registration and `/api/legal/accept` carry the versions the person SAW (anything but the
+  version in force is `409 LEGAL_VERSION_OUTDATED`); starting a bot needs `riskAccepted`, checked before the key
+  leaves for the exchange. The evidence (`consents`, append-only) is written BEFORE the account's flags, and
+  `requireLegalConsent` closes every product route without them (`403 LEGAL_CONSENT_REQUIRED`) - except
+  seeing, renaming, pausing and deleting a bot, which stay open (whoever declines new terms can still stop it). The texts are
+  drafts for a lawyer, pinned to their version by a test (see `docs/legal.md`, "Before launch").
 - Email links are single-use and only their SHA-256 is stored. Verification: 24h, redeemed only by
   the signed-in account it was issued to, and only against the address it was sent to - an unverified
   account that mistyped it moves the address itself, with the current password, and gets a fresh link
@@ -169,6 +177,7 @@ Check the session's skill list at the start of every session for their exact ski
 - `docs/password-reset.md` — password reset: the link, the sessions it ends, the rules, the error codes.
 - `docs/account.md` — the account page: rename, change email (a link to the new address, and the "this was not me" link back), change password (shares the login lock), sign out other devices.
 - `docs/two-factor.md` — two-factor (TOTP) and backup codes: turning it on, the sign-in challenge, the code lock and replay, the admin gate, lost phone.
+- `docs/legal.md` — terms, privacy policy and risk disclosure: versions, the recorded consent, what is gated, and what must happen before launch.
 - `docs/web.md` — web app: dev proxy, routes and guards, API client, forms, test helpers.
 - `docs/design.md` — locked design tokens (colors, shape, type) for `apps/web`.
 - `docs/bots-connections.md` — strategies and users' bots (each with its own sub-account): routes, rules, the decision, error codes.
