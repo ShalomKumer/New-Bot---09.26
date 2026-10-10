@@ -101,6 +101,8 @@ ones (`two_factor_code_required`, `cooldown`, `changed_meanwhile`, `mail_failed`
   5,000) and the file says which sections were cut (`truncated`). The log because anyone can add rows to it by trying
   the account; the orders because they grow with every signal; the rest so no download is unbounded. The log is
   read by `{ actorUserId, createdAt }` (an index of its own - run `pnpm db:indexes` on deploy).
+- **A bot's `disabledReason`** is left out: it is free text that the signal worker may fill with exchange or server error
+  text. `status` and `pauseReason` (a fixed list) say what state the bot is in. Revisit with the worker.
 - **The target of a log entry** (`targetId`) is left out: for an admin acting on someone it names another person's
   account. `targetType` stays. Revisit when admin routes act on accounts.
 - **If the answer is lost after the server built the file** (the connection drops mid-download), the link is spent:

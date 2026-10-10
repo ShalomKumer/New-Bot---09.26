@@ -134,7 +134,9 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
       userId: THE_PERSON,
       botId: yes,
       status: yes,
-      disabledReason: yes,
+      disabledReason: no(
+        'free text (up to 300 characters) that the signal worker may fill with exchange or server error text; the state of the bot is in `status` and `pauseReason`. Revisit with the worker',
+      ),
       pauseReason: yes,
       lastTradeAt: yes,
       createdAt: yes,
