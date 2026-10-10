@@ -693,7 +693,7 @@ describe('POST /api/account/email/confirm', () => {
     await waitForAuditEntry({ action: 'account.email_change', outcome: 'success' });
   });
 
-  it('tells the OLD address, naming the new one and never the link', async () => {
+  it('tells the OLD address, naming the new one, with the way back and never the confirm link', async () => {
     await makeUser();
     const cookie = await signIn();
     const token = await askAndRead(cookie);
@@ -707,6 +707,8 @@ describe('POST /api/account/email/confirm', () => {
     expect(email.html).toContain(NEW_EMAIL);
     expect(email.text).not.toContain(token);
     expect(email.html).not.toContain(token);
+    // The way back is a link of its own (docs/account.md, "If the change was not yours").
+    expect(email.text).toMatch(/undo-email-change#token=[A-Za-z0-9_-]{43}/);
   });
 
   it('answers even if the old address cannot be written to', async () => {

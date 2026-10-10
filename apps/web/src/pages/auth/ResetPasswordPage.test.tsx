@@ -110,7 +110,7 @@ describe('ResetPasswordPage', () => {
     );
     expect(screen.getByRole('link', { name: 'להתחברות' })).toHaveAttribute('href', '/login');
     expect(screen.queryByLabelText('סיסמה חדשה')).not.toBeInTheDocument();
-    expect(heading()).toHaveFocus();
+    await waitFor(() => expect(heading()).toHaveFocus());
     await waitFor(() => expect(announcement()).toHaveTextContent('הסיסמה שונתה'));
     // Nobody was signed in here, so there is nothing to sign out.
     expect(client.logout).not.toHaveBeenCalled();
@@ -198,7 +198,7 @@ describe('ResetPasswordPage', () => {
     expect(screen.getByRole('link', { name: 'בקשת קישור חדש' })).toBeInTheDocument();
     expect(screen.queryByLabelText('סיסמה חדשה')).not.toBeInTheDocument();
     expect(document.body.textContent).not.toContain(PASSWORD);
-    expect(heading()).toHaveFocus();
+    await waitFor(() => expect(heading()).toHaveFocus());
   });
 
   it('treats a token the API calls malformed like any other dead link', async () => {

@@ -101,6 +101,10 @@ describe('changing the address', () => {
     expect(username).toHaveAttribute('tabindex', '-1');
     expect(form().queryByLabelText('קוד אימות')).not.toBeInTheDocument();
     expect(inPage().getByText(/הכתובת תתחלף רק אחרי שתפתחו אותו/)).toBeInTheDocument();
+    // The old address is sent a way back, valid for a week: the form says so, and says what that costs.
+    expect(inPage().getByText(/קישור בתוקף ל־7 ימים שמחזיר אותה לחשבון/)).toBeInTheDocument();
+    expect(inPage().getByText(/אם אין לכם שליטה בתיבה הנוכחית/)).toBeInTheDocument();
+    expect(inPage().getByText(/להפעיל קודם אימות דו-שלבי/)).toBeInTheDocument();
   });
 
   it('closes with Escape or Cancel, and the focus goes back to the button', async () => {

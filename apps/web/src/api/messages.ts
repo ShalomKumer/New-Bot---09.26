@@ -27,6 +27,7 @@ const byCode: Readonly<Record<string, string>> = {
   VERIFICATION_COOLDOWN: 'נשלח קישור לפני פחות מדקה. המתינו רגע ונסו שוב',
   INVALID_EMAIL_CHANGE_TOKEN:
     'הקישור אינו תקין או שפג תוקפו. ודאו שאתם מחוברים לחשבון שביקש את ההחלפה, או בקשו החלפה מחדש',
+  INVALID_EMAIL_CHANGE_UNDO_TOKEN: 'הקישור אינו תקין, שפג תוקפו, או שכבר נעשה בו שימוש',
   EMAIL_CHANGE_COOLDOWN: 'נשלח קישור לפני פחות מדקה. המתינו רגע ונסו שוב',
   EMAIL_NOT_SENT: 'לא הצלחנו לשלוח את האימייל. נסו שוב בעוד רגע',
 

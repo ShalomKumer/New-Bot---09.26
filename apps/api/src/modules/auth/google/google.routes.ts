@@ -33,6 +33,7 @@ export type GoogleCallbackFailure =
   | 'google_failed'
   | 'email_unverified'
   | 'link_required'
+  | 'address_held'
   | 'account_suspended'
   /** Only on the add-password round trip: Google answered with another account than the linked one. */
   | 'wrong_account'
