@@ -1,7 +1,13 @@
 import { Route, Routes } from 'react-router';
 import type { AuthClient } from './api/authClient.js';
 import type { BotsClient } from './api/botsClient.js';
-import { RequireAdmin, RequireAuth, RequireGuest, RequireVerified } from './components/guards.js';
+import {
+  RequireAccepted,
+  RequireAdmin,
+  RequireAuth,
+  RequireGuest,
+  RequireVerified,
+} from './components/guards.js';
 import { RouteFocus } from './components/RouteFocus.js';
 import { AnnouncerProvider } from './contexts/AnnouncerContext.js';
 import { AuthProvider } from './contexts/AuthContext.js';
@@ -18,6 +24,8 @@ import { AccountPage } from './pages/account/AccountPage.js';
 import { AddPasswordPage } from './pages/account/AddPasswordPage.js';
 import { ConfirmEmailChangePage } from './pages/account/ConfirmEmailChangePage.js';
 import { HomePage } from './pages/HomePage.js';
+import { AcceptLegalPage } from './pages/legal/AcceptLegalPage.js';
+import { LegalDocumentPage } from './pages/legal/LegalDocumentPage.js';
 import { MyBotsPage } from './pages/my-bots/MyBotsPage.js';
 import { SwitchAccountPage } from './pages/my-bots/SwitchAccountPage.js';
 import { NotFoundPage } from './pages/NotFoundPage.js';
@@ -47,7 +55,15 @@ export const App = ({ client, botsClient }: AppProps) => (
             {/* Open to everyone: the emailed link must work for whoever holds it, signed in or not. */}
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/undo-email-change" element={<UndoEmailChangePage />} />
+            {/* Open to everyone: the documents are read before signing up, and from the footer. */}
+            <Route path="/legal/terms" element={<LegalDocumentPage document="terms" />} />
+            <Route path="/legal/privacy" element={<LegalDocumentPage document="privacy" />} />
+            <Route path="/legal/risk" element={<LegalDocumentPage document="risk" />} />
+            {/* The one signed-in page that is open to an account with documents still to accept. */}
             <Route element={<RequireAuth />}>
+              <Route path="/legal/accept" element={<AcceptLegalPage />} />
+            </Route>
+            <Route element={<RequireAccepted />}>
               <Route path="/verify-email" element={<VerifyEmailPage />} />
             </Route>
             <Route element={<RequireVerified />}>

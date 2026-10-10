@@ -10,6 +10,7 @@ export const sampleUser = (overrides: Partial<User> = {}): User => ({
   status: 'active',
   emailVerified: false,
   twoFactorEnabled: false,
+  legalPending: [],
   createdAt: '2026-09-18T10:00:00.000Z',
   ...overrides,
 });
@@ -18,6 +19,7 @@ export const unauthorized = (): ApiError => new ApiError(401, 'UNAUTHORIZED', 'N
 
 export interface FakeAuthClient extends AuthClient {
   readonly register: ReturnType<typeof vi.fn<AuthClient['register']>>;
+  readonly acceptLegal: ReturnType<typeof vi.fn<AuthClient['acceptLegal']>>;
   readonly login: ReturnType<typeof vi.fn<AuthClient['login']>>;
   readonly verifyTwoFactor: ReturnType<typeof vi.fn<AuthClient['verifyTwoFactor']>>;
   readonly logout: ReturnType<typeof vi.fn<AuthClient['logout']>>;
@@ -46,6 +48,7 @@ export const createFakeAuthClient = (): FakeAuthClient => ({
   googleSignInUrl: 'https://api.test/api/auth/google',
   googleAddPasswordUrl: 'https://api.test/api/auth/google/add-password',
   register: vi.fn<AuthClient['register']>(),
+  acceptLegal: vi.fn<AuthClient['acceptLegal']>(),
   login: vi.fn<AuthClient['login']>(),
   verifyTwoFactor: vi.fn<AuthClient['verifyTwoFactor']>(),
   logout: vi.fn<AuthClient['logout']>().mockResolvedValue(undefined),

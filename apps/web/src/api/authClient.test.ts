@@ -31,6 +31,8 @@ const callOf = (fetchImpl: ReturnType<typeof vi.fn<typeof fetch>>, index: number
   return { url: String(url), init: init ?? {} };
 };
 
+const LEGAL = { terms: '2026-10-10', privacy: '2026-10-10' };
+
 describe('createAuthClient', () => {
   it('posts JSON with credentials and returns the user', async () => {
     const user = sampleUser();
@@ -40,6 +42,7 @@ describe('createAuthClient', () => {
       email: 'dana@example.com',
       password: 'correct horse battery',
       displayName: 'דנה',
+      legal: LEGAL,
     });
 
     expect(result).toEqual(user);
@@ -52,7 +55,21 @@ describe('createAuthClient', () => {
       email: 'dana@example.com',
       password: 'correct horse battery',
       displayName: 'דנה',
+      legal: LEGAL,
     });
+  });
+
+  it('sends the versions that were accepted, and returns the user who now has nothing pending', async () => {
+    const user = sampleUser({ legalPending: [] });
+    const { client, fetchImpl } = setup(json(200, { user }));
+
+    expect(await client.acceptLegal(LEGAL)).toEqual(user);
+
+    const { url, init } = callOf(fetchImpl, 0);
+    expect(url).toBe('https://api.test/api/legal/accept');
+    expect(init.method).toBe('POST');
+    expect(init.credentials).toBe('include');
+    expect(JSON.parse(String(init.body))).toEqual(LEGAL);
   });
 
   it('sends GET requests without a body or content type', async () => {
@@ -310,7 +327,7 @@ describe('createAuthClient', () => {
       for (const action of [
         (c: ReturnType<typeof createAuthClient>) => c.login({ email: 'x', password: 'y' }),
         (c: ReturnType<typeof createAuthClient>) =>
-          c.register({ email: 'x', password: 'y', displayName: 'z' }),
+          c.register({ email: 'x', password: 'y', displayName: 'z', legal: LEGAL }),
         (c: ReturnType<typeof createAuthClient>) => c.logout(),
       ]) {
         const { client, fetchImpl } = setup(json(401, errorBody('INVALID_CREDENTIALS')));

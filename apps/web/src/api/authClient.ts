@@ -1,4 +1,4 @@
-import type { UserRole, UserStatus } from '@app/shared';
+import type { AccountLegalDocument, LegalAcceptance, UserRole, UserStatus } from '@app/shared';
 import { createHttpClient, type HttpClient } from './http.js';
 
 export { ApiError, NetworkError } from './http.js';
@@ -13,6 +13,8 @@ export interface User {
   readonly status: UserStatus;
   readonly emailVerified: boolean;
   readonly twoFactorEnabled: boolean;
+  /** The documents still to be accepted. While any is listed the product is closed (`/legal/accept`). */
+  readonly legalPending: readonly AccountLegalDocument[];
   readonly createdAt: string;
 }
 
@@ -30,6 +32,8 @@ export interface RegisterInput {
   readonly email: string;
   readonly password: string;
   readonly displayName: string;
+  /** The versions of the terms and the privacy policy that were on screen when the box was ticked. */
+  readonly legal: LegalAcceptance;
 }
 
 export interface LoginInput {
@@ -71,6 +75,11 @@ export interface AuthClient {
    */
   readonly googleAddPasswordUrl: string;
   register(input: RegisterInput): Promise<User>;
+  /**
+   * Records that the signed-in account accepted the terms and the privacy policy, in the versions it
+   * was shown. Resolves with the user, whose `legalPending` is empty from then on.
+   */
+  acceptLegal(legal: LegalAcceptance): Promise<User>;
   login(input: LoginInput): Promise<LoginResult>;
   /** The second step of a sign-in: the code from the authenticator app finishes it. */
   verifyTwoFactor(code: string): Promise<User>;
@@ -178,6 +187,9 @@ export const createAuthClient = (options: AuthClientOptions): AuthClient => {
         body: input,
         refreshOnUnauthorized: false,
       }).then(userOf),
+
+    acceptLegal: (legal) =>
+      request<{ user: User }>('/api/legal/accept', { method: 'POST', body: legal }).then(userOf),
 
     login: (input) =>
       request<{ user: User } | TwoFactorRequired>('/api/auth/login', {

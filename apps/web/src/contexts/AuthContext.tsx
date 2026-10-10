@@ -11,6 +11,7 @@ import type {
   TwoFactorSetup,
   User,
 } from '../api/authClient.js';
+import type { LegalAcceptance } from '@app/shared';
 
 export interface AuthContextValue {
   readonly user: User | null;
@@ -19,6 +20,13 @@ export interface AuthContextValue {
   readonly googleSignInUrl: string;
   readonly googleAddPasswordUrl: string;
   readonly register: (input: RegisterInput) => Promise<User>;
+  /** The user it returns (nothing left to accept) is the one in `user` from then on. */
+  readonly acceptLegal: (legal: LegalAcceptance) => Promise<User>;
+  /**
+   * Asks the API who is signed in, again. For when it answered something that says the state here is
+   * stale (a document changed while the page was open): the guards then read the fresh `user`.
+   */
+  readonly refreshUser: () => Promise<void>;
   /** The user when signed in; `{ twoFactorRequired: true }` when a code is still owed. */
   readonly login: (input: LoginInput) => Promise<LoginResult>;
   readonly verifyTwoFactor: (code: string) => Promise<User>;
@@ -119,6 +127,15 @@ export const AuthProvider = ({ client, children }: AuthProviderProps) => {
       googleSignInUrl: client.googleSignInUrl,
       googleAddPasswordUrl: client.googleAddPasswordUrl,
       register: (input) => client.register(input).then(adopt),
+      acceptLegal: (legal) => forgetUserOn401(client.acceptLegal(legal)).then(adopt),
+      refreshUser: async () => {
+        try {
+          adopt(await client.me());
+        } catch (error) {
+          if (error instanceof ApiError && error.status === 401) setUser(null);
+          // Anything else: the old state stays; the next call will say what is wrong.
+        }
+      },
       login: (input) =>
         client
           .login(input)

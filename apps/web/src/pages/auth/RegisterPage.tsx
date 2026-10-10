@@ -9,9 +9,11 @@ import { Button } from '../../components/Button.js';
 import { EmailOption } from '../../components/EmailOption.js';
 import { GoogleSignInButton, OrDivider } from '../../components/GoogleSignInButton.js';
 import { Input } from '../../components/Input.js';
+import { AccountDocumentsCheckbox } from '../../components/LegalCheckboxes.js';
 import { Layout } from '../../components/Layout.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
+import { shownAccountVersions } from '../../legal/documents.js';
 import {
   PASSWORD_MIN_LENGTH,
   validateDisplayName,
@@ -25,6 +27,8 @@ type Values = Record<Field, string>;
 type Errors = Partial<Record<Field, string | undefined>>;
 
 const EMPTY: Values = { displayName: '', email: '', password: '', confirmation: '' };
+
+const LEGAL_ERROR = 'יש לאשר את תנאי השימוש ואת מדיניות הפרטיות כדי להירשם';
 
 /** What to say when the API rejects a field the client had accepted. */
 const SERVER_FIELD_MESSAGES: Readonly<Record<'displayName' | 'email' | 'password', string>> = {
@@ -48,6 +52,8 @@ export const RegisterPage = () => {
   const navigate = useNavigate();
   const [values, setValues] = useState<Values>(EMPTY);
   const [errors, setErrors] = useState<Errors>({});
+  const [agreed, setAgreed] = useState(false);
+  const [legalError, setLegalError] = useState<string | undefined>(undefined);
   const [formError, setFormError] = useState<ReactNode>(null);
   const [submitting, setSubmitting] = useState(false);
   const { formRef, focusFirstInvalid } = useFocusFirstInvalid();
@@ -90,8 +96,10 @@ export const RegisterPage = () => {
     setFormError(null);
 
     const nextErrors = validate(values);
-    if (hasErrors(nextErrors)) {
+    const missingLegal = !agreed;
+    if (hasErrors(nextErrors) || missingLegal) {
       setErrors(nextErrors);
+      setLegalError(missingLegal ? LEGAL_ERROR : undefined);
       focusFirstInvalid();
       return;
     }
@@ -102,6 +110,8 @@ export const RegisterPage = () => {
         displayName: values.displayName.trim(),
         email: values.email.trim(),
         password: values.password,
+        // The versions on this screen, which the box above was ticked for.
+        legal: shownAccountVersions(),
       });
       navigate('/verify-email', { replace: true });
     } catch (error) {
@@ -163,6 +173,17 @@ export const RegisterPage = () => {
             onChange={update('confirmation')}
             error={errors.confirmation}
             readOnly={submitting}
+          />
+          <AccountDocumentsCheckbox
+            documents={['terms', 'privacy']}
+            name="legal"
+            checked={agreed}
+            onChange={(event) => {
+              setAgreed(event.target.checked);
+              setLegalError(undefined);
+            }}
+            error={legalError}
+            disabled={submitting}
           />
 
           <Button type="submit" variant="secondary" loading={submitting} className="mt-1 w-full">

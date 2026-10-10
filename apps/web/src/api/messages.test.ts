@@ -55,6 +55,13 @@ describe('describeError', () => {
     expect(describeError(new ApiError(400, 'GUIDE_IMAGE_UNKNOWN', 'x'))).toMatch(/תמונות|תמונה/);
   });
 
+  it('explains the two legal refusals in words a person can act on', () => {
+    expect(describeError(new ApiError(409, 'LEGAL_VERSION_OUTDATED', 'raw'))).toContain('רעננו');
+    expect(describeError(new ApiError(403, 'LEGAL_CONSENT_REQUIRED', 'raw'))).toContain(
+      'תנאי השימוש',
+    );
+  });
+
   it('never shows the server message for an unknown code', () => {
     expect(describeError(new ApiError(500, 'WEIRD_NEW_CODE', 'stack trace here'))).toBe(
       GENERIC_ERROR_MESSAGE,

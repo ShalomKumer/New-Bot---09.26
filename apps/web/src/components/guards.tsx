@@ -19,6 +19,22 @@ export const returnPathOf = (state: unknown): string | undefined => {
   return `${from.pathname}${from.search}`;
 };
 
+/** A visitor is sent to sign in, and brought back to where they were headed afterwards. */
+const signInRedirect = (location: Location) => {
+  const state: RedirectState = { from: { pathname: location.pathname, search: location.search } };
+  return <Navigate to="/login" replace state={state} />;
+};
+
+/**
+ * An account with documents still to accept (a new one made with Google, or any one after a document
+ * changed) is sent to the screen that collects the answer, and brought back to where it was headed.
+ * The API keeps the product closed meanwhile; this only spares the person a page full of refusals.
+ */
+const acceptFirstRedirect = (location: Location) => {
+  const state: RedirectState = { from: { pathname: location.pathname, search: location.search } };
+  return <Navigate to="/legal/accept" replace state={state} />;
+};
+
 const SessionCheck = () => (
   <div role="status" aria-label="טוען" className="flex min-h-dvh items-center justify-center">
     <SpinnerIcon className="size-8 text-ink-muted" />
@@ -31,12 +47,22 @@ export const RequireAuth = () => {
   const location = useLocation();
 
   if (loading) return <SessionCheck />;
-  if (user === null) {
-    const state: RedirectState = {
-      from: { pathname: location.pathname, search: location.search },
-    };
-    return <Navigate to="/login" replace state={state} />;
-  }
+  if (user === null) return signInRedirect(location);
+  return <Outlet />;
+};
+
+/**
+ * Signed in, and nothing left to accept: for the pages that are not the product itself but need the
+ * documents accepted all the same (email verification). `/legal/accept` is the one page under
+ * `RequireAuth` alone.
+ */
+export const RequireAccepted = () => {
+  const { user, loading } = useAuth();
+  const location = useLocation();
+
+  if (loading) return <SessionCheck />;
+  if (user === null) return signInRedirect(location);
+  if (user.legalPending.length > 0) return acceptFirstRedirect(location);
   return <Outlet />;
 };
 
@@ -45,14 +71,18 @@ export const RequireGuest = () => {
   const { user, loading } = useAuth();
 
   if (loading) return <SessionCheck />;
-  if (user !== null) return <Navigate to={user.emailVerified ? '/' : '/verify-email'} replace />;
+  if (user !== null) {
+    if (user.legalPending.length > 0) return <Navigate to="/legal/accept" replace />;
+    return <Navigate to={user.emailVerified ? '/' : '/verify-email'} replace />;
+  }
   return <Outlet />;
 };
 
 /**
  * Every product route (strategies, bots, guides, ...) - the site
  * has no unverified-but-functional tier. A visitor is sent to sign in and
- * brought back afterwards, exactly like `RequireAuth`; a signed-in but
+ * brought back afterwards, exactly like `RequireAuth`; an account with documents
+ * still to accept goes to `/legal/accept` first; a signed-in but
  * unverified user is sent to finish verifying instead of seeing the page.
  */
 export const RequireVerified = () => {
@@ -60,12 +90,8 @@ export const RequireVerified = () => {
   const location = useLocation();
 
   if (loading) return <SessionCheck />;
-  if (user === null) {
-    const state: RedirectState = {
-      from: { pathname: location.pathname, search: location.search },
-    };
-    return <Navigate to="/login" replace state={state} />;
-  }
+  if (user === null) return signInRedirect(location);
+  if (user.legalPending.length > 0) return acceptFirstRedirect(location);
   if (!user.emailVerified) return <Navigate to="/verify-email" replace />;
   return <Outlet />;
 };
@@ -81,16 +107,12 @@ export const RequireAdmin = () => {
   const location = useLocation();
 
   if (loading) return <SessionCheck />;
-  if (user === null) {
-    const state: RedirectState = {
-      from: { pathname: location.pathname, search: location.search },
-    };
-    return <Navigate to="/login" replace state={state} />;
-  }
+  if (user === null) return signInRedirect(location);
   // Role is checked before verification: a non-admin must see the same "not
   // found" page whether or not they happen to be verified, never a redirect
   // that confirms an admin area exists behind the email-verification wall.
   if (user.role !== 'admin') return <NotFoundPage />;
+  if (user.legalPending.length > 0) return acceptFirstRedirect(location);
   if (!user.emailVerified) return <Navigate to="/verify-email" replace />;
   // The API closes admin routes to an admin without two-factor; say why instead of showing a page
   // whose every call would fail.

@@ -326,3 +326,71 @@ describe('App routing - the second step of signing in', () => {
     expect(client.verifyTwoFactor).toHaveBeenCalledWith('123456');
   });
 });
+
+describe('App routing - the legal documents', () => {
+  it.each([
+    ['/legal/terms', 'תנאי שימוש'],
+    ['/legal/privacy', 'מדיניות פרטיות'],
+    ['/legal/risk', 'גילוי סיכונים'],
+  ])('serves %s to a visitor who is not signed in', async (route, title) => {
+    renderAt(route);
+
+    expect(await screen.findByRole('heading', { level: 1, name: title })).toBeVisible();
+  });
+
+  it('links the three documents from the footer of every page', async () => {
+    renderAt('/login');
+    await screen.findByRole('heading', { level: 1, name: 'התחברות' });
+
+    const nav = screen.getByRole('navigation', { name: 'מסמכים משפטיים' });
+    expect(nav.querySelectorAll('a')).toHaveLength(3);
+  });
+
+  it('keeps the product closed to an account with documents to accept, then opens it where the person was going', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(
+      sampleUser({ emailVerified: true, legalPending: ['terms', 'privacy'] }),
+    );
+    client.acceptLegal.mockResolvedValue(sampleUser({ emailVerified: true, legalPending: [] }));
+    const botsClient = createFakeBotsClient();
+    botsClient.listBots.mockResolvedValue([sampleCatalogBot()]);
+
+    renderAt('/strategies', client, botsClient);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'אישור תנאי השימוש' }),
+    ).toBeVisible();
+    expect(botsClient.listBots).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole('checkbox'));
+    await userEvent.click(screen.getByRole('button', { name: 'אישור והמשך' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'אסטרטגיות' })).toBeVisible();
+  });
+
+  it('sends a visitor who asks for the accept screen to sign in', async () => {
+    renderAt('/legal/accept');
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'התחברות' })).toBeVisible();
+  });
+
+  it('sends an account with nothing to accept home from the accept screen', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
+
+    renderAt('/legal/accept', client);
+
+    expect(await screen.findByRole('heading', { level: 1, name: /^שלום, / })).toBeVisible();
+  });
+
+  it('keeps the account page of someone with documents to accept behind the accept screen too', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ emailVerified: true, legalPending: ['privacy'] }));
+
+    renderAt('/account', client);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'אישור תנאי השימוש' }),
+    ).toBeVisible();
+  });
+});

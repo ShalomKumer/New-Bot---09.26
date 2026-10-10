@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
+import { CURRENT_LEGAL_VERSIONS } from '@app/shared';
 import { ApiError } from '../../api/http.js';
 import { createFakeBotsClient, sampleConnection } from '../../test/fakeBotsClient.js';
 import { renderApp } from '../../test/render.js';
@@ -30,6 +31,7 @@ const fill = async () => {
   await userEvent.type(screen.getByLabelText('מזהה חשבון המשנה'), 'sub-1');
   await userEvent.type(screen.getByLabelText('מפתח API'), 'a-valid-looking-key');
   await userEvent.type(screen.getByLabelText('סוד API'), 'a-valid-looking-secret');
+  await userEvent.click(screen.getByRole('checkbox'));
 };
 
 const submit = () => userEvent.click(screen.getByRole('button', { name: 'חיבור והתחלת מסחר' }));
@@ -74,6 +76,74 @@ describe('StartBotForm', () => {
       subAccountRef: 'sub-1',
       apiKey: 'a-valid-looking-key',
       apiSecret: 'a-valid-looking-secret',
+      riskAccepted: CURRENT_LEGAL_VERSIONS.risk,
+    });
+  });
+
+  describe('the risk disclosure', () => {
+    const fillWithoutTick = async () => {
+      await userEvent.type(screen.getByLabelText('שם התת-חשבון'), 'חשבון בוט BTC');
+      await userEvent.type(screen.getByLabelText('מזהה חשבון המשנה'), 'sub-1');
+      await userEvent.type(screen.getByLabelText('מפתח API'), 'a-valid-looking-key');
+      await userEvent.type(screen.getByLabelText('סוד API'), 'a-valid-looking-secret');
+    };
+
+    it('asks for a tick next to a link to the full text, before the button', () => {
+      renderForm();
+
+      const box = screen.getByRole('checkbox', { name: /גילוי הסיכונים/ });
+      expect(box).not.toBeChecked();
+      expect(box).toHaveAccessibleName(/להפסיד את כל הכסף/);
+      expect(screen.getByRole('link', { name: /גילוי הסיכונים/ })).toHaveAttribute(
+        'href',
+        '/legal/risk',
+      );
+      const button = screen.getByRole('button', { name: 'חיבור והתחלת מסחר' });
+      expect(box.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('does not start the bot without the tick, says why, and puts the focus on the box', async () => {
+      const client = renderForm();
+
+      await fillWithoutTick();
+      await submit();
+
+      expect(client.createConnection).not.toHaveBeenCalled();
+      const box = screen.getByRole('checkbox');
+      expect(box).toHaveFocus();
+      expect(box).toHaveAttribute('aria-invalid', 'true');
+      expect(box).toHaveAccessibleDescription('יש לאשר את גילוי הסיכונים כדי להתחיל');
+    });
+
+    it('starts it once the box is ticked, with the version of the text that was on screen', async () => {
+      const client = renderForm();
+      client.createConnection.mockResolvedValue(sampleConnection());
+
+      await fillWithoutTick();
+      await submit();
+      await userEvent.click(screen.getByRole('checkbox'));
+      expect(screen.getByRole('checkbox')).not.toHaveAttribute('aria-invalid');
+      await submit();
+
+      expect(client.createConnection).toHaveBeenCalledTimes(1);
+      expect(client.createConnection).toHaveBeenCalledWith(
+        expect.objectContaining({ riskAccepted: CURRENT_LEGAL_VERSIONS.risk }),
+      );
+    });
+
+    it('shows the answer when the text moved since the page loaded, and keeps what was typed and ticked', async () => {
+      const client = renderForm();
+      client.createConnection.mockRejectedValue(
+        new ApiError(409, 'LEGAL_VERSION_OUTDATED', 'raw server text'),
+      );
+
+      await fill();
+      await submit();
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('רעננו את הדף');
+      expect(screen.getByRole('alert')).not.toHaveTextContent('raw server text');
+      expect(screen.getByLabelText('מפתח API')).toHaveValue('a-valid-looking-key');
+      expect(screen.getByRole('checkbox')).toBeChecked();
     });
   });
 

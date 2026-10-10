@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, waitForElementToBeRemoved } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router';
+import { CURRENT_LEGAL_VERSIONS } from '@app/shared';
 import { describe, expect, it } from 'vitest';
 import type { GuideStep } from '@app/shared';
 import { ApiError } from '../../api/http.js';
@@ -92,6 +93,7 @@ const fillKeyForm = async () => {
   await userEvent.type(screen.getByLabelText('מזהה חשבון המשנה'), 'sub-1');
   await userEvent.type(screen.getByLabelText('מפתח API'), 'a-valid-looking-key');
   await userEvent.type(screen.getByLabelText('סוד API'), 'a-valid-looking-secret');
+  await userEvent.click(screen.getByRole('checkbox'));
 };
 
 const where = () => screen.getByTestId('where').textContent;
@@ -443,6 +445,7 @@ describe('StartTradingPage', () => {
         subAccountRef: 'sub-1',
         apiKey: 'a-valid-looking-key',
         apiSecret: 'a-valid-looking-secret',
+        riskAccepted: CURRENT_LEGAL_VERSIONS.risk,
       });
       expect(await screen.findByText('my bots page')).toBeInTheDocument();
     });

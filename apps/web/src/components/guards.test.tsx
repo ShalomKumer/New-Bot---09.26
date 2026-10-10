@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { createFakeAuthClient, sampleUser } from '../test/fakeAuthClient.js';
 import { renderApp } from '../test/render.js';
 import {
+  RequireAccepted,
   RequireAdmin,
   RequireAuth,
   RequireGuest,
@@ -16,6 +17,11 @@ const LoginProbe = () => {
   return <p>login page, from={returnPathOf(location.state) ?? 'nowhere'}</p>;
 };
 
+const AcceptProbe = () => {
+  const location = useLocation();
+  return <p>accept page, from={returnPathOf(location.state) ?? 'nowhere'}</p>;
+};
+
 const renderRoutes = (route: string, client = createFakeAuthClient()) => {
   renderApp(
     <Routes>
@@ -25,6 +31,9 @@ const renderRoutes = (route: string, client = createFakeAuthClient()) => {
         <Route path="/register" element={<p>register page</p>} />
       </Route>
       <Route element={<RequireAuth />}>
+        <Route path="/legal/accept" element={<AcceptProbe />} />
+      </Route>
+      <Route element={<RequireAccepted />}>
         <Route path="/verify-email" element={<p>verify page</p>} />
       </Route>
       <Route element={<RequireVerified />}>
@@ -212,5 +221,70 @@ describe('RequireAdmin - an admin without two-factor', () => {
     renderRoutes('/admin/bots', client);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'הדף לא נמצא' })).toBeVisible();
+  });
+});
+
+describe('documents still to accept', () => {
+  const pending = (overrides = {}) =>
+    sampleUser({ emailVerified: true, legalPending: ['terms', 'privacy'], ...overrides });
+
+  const signedIn = (user: ReturnType<typeof sampleUser>) => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(user);
+    return client;
+  };
+
+  it('RequireVerified sends the account to the accept screen and remembers where it was going', async () => {
+    renderRoutes('/bots?tab=1', signedIn(pending()));
+
+    expect(await screen.findByText('accept page, from=/bots?tab=1')).toBeInTheDocument();
+    expect(screen.queryByText('bots page')).not.toBeInTheDocument();
+  });
+
+  it('RequireVerified does that before asking for the email to be verified', async () => {
+    renderRoutes('/bots', signedIn(pending({ emailVerified: false })));
+
+    expect(await screen.findByText('accept page, from=/bots')).toBeInTheDocument();
+  });
+
+  it('RequireVerified stops an account that has accepted one of the two but not the other', async () => {
+    renderRoutes('/bots', signedIn(pending({ legalPending: ['privacy'] })));
+
+    expect(await screen.findByText(/accept page/)).toBeInTheDocument();
+  });
+
+  it('RequireVerified lets an account with nothing pending through', async () => {
+    renderRoutes('/bots', signedIn(pending({ legalPending: [] })));
+
+    expect(await screen.findByText('bots page')).toBeInTheDocument();
+  });
+
+  it('RequireAccepted sends the account to the accept screen too', async () => {
+    renderRoutes('/verify-email', signedIn(pending({ emailVerified: false })));
+
+    expect(await screen.findByText('accept page, from=/verify-email')).toBeInTheDocument();
+  });
+
+  it('RequireAuth - the accept screen itself - lets the account in', async () => {
+    renderRoutes('/legal/accept', signedIn(pending()));
+
+    expect(await screen.findByText('accept page, from=nowhere')).toBeInTheDocument();
+  });
+
+  it('RequireAdmin sends an admin to the accept screen, and a non-admin still sees "not found"', async () => {
+    renderRoutes('/admin/bots', signedIn(pending({ role: 'admin', twoFactorEnabled: true })));
+    expect(await screen.findByText('accept page, from=/admin/bots')).toBeInTheDocument();
+  });
+
+  it('RequireAdmin gives a non-admin with documents to accept the same "not found" as anyone', async () => {
+    renderRoutes('/admin/bots', signedIn(pending()));
+
+    expect(await screen.findByRole('heading', { name: 'הדף לא נמצא' })).toBeInTheDocument();
+  });
+
+  it('RequireGuest sends the account to the accept screen instead of home', async () => {
+    renderRoutes('/register', signedIn(pending()));
+
+    expect(await screen.findByText(/accept page/)).toBeInTheDocument();
   });
 });
