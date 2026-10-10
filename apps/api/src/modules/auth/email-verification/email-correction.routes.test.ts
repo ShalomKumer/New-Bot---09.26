@@ -328,6 +328,7 @@ describe('POST /api/auth/verify-email/address', () => {
     ['suspended', { status: 'suspended' }],
     ['given another address', { email: 'moved@gmial.com' }],
     ['given two-factor', { twoFactorEnabled: true }],
+    ['given another password', { passwordHash: 'a-hash-of-another-password' }],
   ])(
     'says the account changed, and moves nothing, when it was %s under the request',
     async (_what, change) => {

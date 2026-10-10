@@ -6,7 +6,7 @@ import type { Env } from '../../platform/env.js';
 import type { Logger } from '../../platform/logger.js';
 import { AppError, ConflictError, UnauthorizedError } from '../../platform/http/errors.js';
 import { createAuditService } from '../audit/audit.service.js';
-import { isHeldForUndo } from '../account/email-change/email-change-undo-token.model.js';
+import { whyAddressIsUnavailable } from '../account/email-change/address-availability.js';
 import { UserModel } from '../users/user.model.js';
 import type { IssuedTokens } from './cookies.js';
 import { claimPasswordAttempt, clearFailedPasswords } from './lockout.js';
@@ -179,14 +179,8 @@ export const createAuthService = ({ env, logger }: { env: Env; logger: Logger })
         throw new ConflictError('An account with this email already exists', 'EMAIL_TAKEN');
       };
 
-      if ((await UserModel.exists({ email: input.email })) !== null) {
-        return refuseTaken('email_taken');
-      }
-      // An address that was just taken off an account is held for its owner while their "this was not
-      // me" link works: registering costs no inbox, so a stranger could otherwise squat on it and
-      // block the undo. Said the same way as a taken address. Order matters: the link is written
-      // BEFORE the address leaves its account, so an address that is free above is already held here.
-      if (await isHeldForUndo(input.email)) return refuseTaken('email_held_for_undo');
+      const unavailable = await whyAddressIsUnavailable(input.email);
+      if (unavailable !== null) return refuseTaken(unavailable);
 
       // The unique index has the last word: another registration - or a correction
       // (`EmailVerificationService.correctEmail`) - may take the address between the look above and here.

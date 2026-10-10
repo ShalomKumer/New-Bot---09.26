@@ -8,7 +8,7 @@ import { escapeHtml } from '../../../platform/mail/escape-html.js';
 import type { Mailer, OutgoingEmail } from '../../../platform/mail/mailer.js';
 import { AccountChangedError } from '../../account/account.service.js';
 import { proveCurrentPassword } from '../../account/current-password.js';
-import { isHeldForUndo } from '../../account/email-change/email-change-undo-token.model.js';
+import { whyAddressIsUnavailable } from '../../account/email-change/address-availability.js';
 import { EmailTakenError } from '../../account/email-change/email-change.service.js';
 import { createAuditService } from '../../audit/audit.service.js';
 import { UserModel } from '../../users/user.model.js';
@@ -245,7 +245,7 @@ export const createEmailVerificationService = ({
       }
 
       // The same lock as the login page: a stolen session is no faster at guessing than a stranger.
-      await proveCurrentPassword(user, input.currentPassword, fail);
+      const provedHash = await proveCurrentPassword(user, input.currentPassword, fail);
 
       if (input.email === user.email) {
         fail('same_email');
@@ -253,15 +253,12 @@ export const createEmailVerificationService = ({
           { path: 'email', message: 'must differ from your current address' },
         ]);
       }
-      // Said plainly, like registering with it: the address is as free or as taken as it was there. An
-      // address held for its owner's "this was not me" link counts as taken - moving here proves no
-      // inbox, so it must not be a way around the hold (see `register`).
-      if ((await UserModel.exists({ email: input.email })) !== null) {
-        fail('email_taken');
-        throw new EmailTakenError();
-      }
-      if (await isHeldForUndo(input.email)) {
-        fail('email_held_for_undo');
+      // Said plainly, like registering with it: the address is as free or as taken as it is there, and
+      // an address held for its owner's "this was not me" link counts as taken - moving here proves no
+      // inbox (`whyAddressIsUnavailable`).
+      const unavailable = await whyAddressIsUnavailable(input.email);
+      if (unavailable !== null) {
+        fail(unavailable);
         throw new EmailTakenError();
       }
 
@@ -273,6 +270,8 @@ export const createEmailVerificationService = ({
             status: 'active',
             emailVerified: false,
             email: user.email,
+            // The password that was just proved is still the account's.
+            passwordHash: provedHash,
             // Two-factor is only offered to a verified account, so a real unverified one never has
             // it. If one ever did, a code would be owed that this route does not ask for: refuse.
             twoFactorEnabled: { $ne: true },
