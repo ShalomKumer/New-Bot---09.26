@@ -8,7 +8,12 @@ import {
 } from '@app/shared';
 import type { Env } from '../../platform/env.js';
 import type { Logger } from '../../platform/logger.js';
-import { AppError, ConflictError, NotFoundError } from '../../platform/http/errors.js';
+import {
+  AppError,
+  ConflictError,
+  NotFoundError,
+  UnauthorizedError,
+} from '../../platform/http/errors.js';
 import { loadEncryptionKey } from '../../platform/crypto/secret-box.js';
 import { isDuplicateKeyOn } from '../../platform/db/mongo-errors.js';
 import { findOneOrThrow } from '../../platform/db/find-or-throw.js';
@@ -16,6 +21,7 @@ import type { ExchangeAdapterRegistry } from '../../exchanges/adapter.js';
 import { createAuditService } from '../audit/audit.service.js';
 import { createLegalService } from '../legal/legal.service.js';
 import { BotModel, type Bot } from '../bots/bot.model.js';
+import { UserModel } from '../users/user.model.js';
 import type { RequestMeta } from '../auth/auth.service.js';
 import { ConnectionModel, type Connection } from './connection.model.js';
 import type {
@@ -420,6 +426,15 @@ export const createConnectionService = ({
             lastVerifiedAt: verifiedAt,
           },
         });
+
+        // The exchange was asked and the proof was written while the account may have been claimed for
+        // deletion (`account-erasure.ts` erases the bots of a closing account, but only those that exist
+        // when it runs). A bot is never left running for an account that is going away: look again, now
+        // that it exists, and take it back out if the owner is no longer active.
+        if ((await UserModel.exists({ _id: userId, status: 'active' })) === null) {
+          await ConnectionModel.deleteOne({ _id });
+          throw new UnauthorizedError();
+        }
 
         audit.record({
           action: 'connection.create',
