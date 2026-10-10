@@ -3,8 +3,7 @@ import { parseEnv } from '../platform/env.js';
 import { createLogger } from '../platform/logger.js';
 import { loadEncryptionKey } from '../platform/crypto/secret-box.js';
 import { connectToDatabase, disconnectFromDatabase } from '../platform/db/connection.js';
-import { UserModel } from '../modules/users/user.model.js';
-import { closeAccount } from '../modules/account/delete-account/account-erasure.js';
+import { finishClosingAccounts } from '../modules/account/delete-account/account-erasure.js';
 
 /**
  * Finishes the deletion of every account that was claimed (`closing`) and not erased - a request that was
@@ -20,15 +19,13 @@ const main = async (): Promise<void> => {
 
   await connectToDatabase({ env, logger });
 
-  const closing = await UserModel.find({ status: 'closing' }).select('email');
-  for (const user of closing) {
-    await closeAccount({ userId: user._id, email: user.email, encryptionKey, now: new Date() });
-    console.warn(`Finished deleting account ${user._id.toString()}.`);
-  }
+  const finished = await finishClosingAccounts(encryptionKey, new Date(), (userId) => {
+    console.warn(`Finished deleting account ${userId.toString()}.`);
+  });
   console.warn(
-    closing.length === 0
+    finished === 0
       ? 'No account is waiting to be deleted.'
-      : `Finished ${String(closing.length)} deletion(s). The goodbye mail is not re-sent.`,
+      : `Finished ${String(finished)} deletion(s). The goodbye mail is not re-sent.`,
   );
 
   await disconnectFromDatabase();

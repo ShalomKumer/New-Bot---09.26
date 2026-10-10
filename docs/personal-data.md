@@ -118,11 +118,15 @@ but irreversible, so it asks one thing more: a box saying the deletion is final.
       dies on its next request, and no way in accepts an account that is not `active` (sign-in, refresh, Google,
       reset). From here the account can do nothing.
    2. **The evidence** - `ClosedAccount` gets the account id, the date and `emailFingerprint`: an HMAC of the address
-      under a key derived from `ENCRYPTION_KEY`. From an address a claim can be connected to the consents and the log
+      under a key derived from `ENCRYPTION_KEY` (prefixed `v1:`, so a changed scheme or a rotated key can be told from
+      an old row). From an address a claim can be connected to the consents and the log
       (compute the fingerprint, find the id); the address cannot be read back from the row.
    3. **The erasure**, from the map (`account-erasure.ts`): the **bots and their exchange keys first** (the
       `Connection` rows - the keys live inside them), then every collection the map says `erase`, then the account,
-      then **the same sweep once more** for a write that was in flight (a bot being started from a page that was open).
+      and **the readable addresses are removed from the person's entries of the security log** (the old and new address
+      of an address change or a correction: `ADDRESSES_IN_THE_LOG` in `account-erasure.ts` - a new audit entry that records
+      an address must be added there), then the account, then **the same sweep once more** for a write that was in flight
+      (a bot being started from a page that was open).
       `connection.service.ts` also looks at its owner after writing a new bot and takes the bot back out if the owner is
       no longer `active`.
    4. The audit entry `account.delete`, the browser's cookies are cleared, and a last email says the account is gone and
@@ -138,10 +142,14 @@ but irreversible, so it asks one thing more: a box saying the deletion is final.
 | `ClosedAccount`                                                                                                     | **Kept**: the id, the date and the fingerprint of the address                      |
 | The address and the Google id                                                                                       | Free again: the same person (or anyone) can register with them                     |
 
+The erasure itself (`eraseAccountData`, `closeAccount`) refuses an account that is not `closing`, and refuses to erase by a
+field the schema does not have (a filter Mongoose drops would match every row), so nothing but the claim can start it.
+
 **Nothing is a transaction**, so every step may be run twice and a deletion that is cut off - after the claim, before
 the end - is finished by **`pnpm admin:finish-deletions`** (it takes every `closing` account through the same steps; the
 farewell mail is not re-sent). Such an account is already closed to everyone, and its bots are the first thing erased.
-The request that was cut off answers `500` and logs `Account deletion was cut off`.
+The request that was cut off answers `500` and logs `Account deletion was cut off`; its page offers another try, which
+cannot work (the sessions are over), and sign-in says the account is suspended - the person waits for the operator.
 
 Audit: `account.delete_request` and `account.delete`, with `outcome: failure` and a `reason` for the refused ones
 (`admin`, `email_change_undo_pending`, `two_factor_code_required`, `cooldown`, `changed_meanwhile`, `mail_failed`,
@@ -158,8 +166,10 @@ refusal).
 
 **Deploy:** new collections (`deleteaccounttokens`, `closedaccounts`) - run `pnpm db:indexes`.
 
-**What the signal worker (stage 5) must do:** treat a connection whose owner is not `active` as nothing to trade for, and
-take the orders of a deleted account into account: `Order` is erased with the account today because nothing writes
+**What the signal worker (stage 5) must do:** treat a connection whose owner is not `active` as nothing to trade for;
+the erasure takes no notice of a signal being executed (`Connection.signalLockUntil`), so an order may be in flight
+while its bot is deleted - the worker must cope with a connection that vanishes under it; and take the orders of a
+deleted account into account: `Order` is erased with the account today because nothing writes
 orders yet - whether trading records have to be kept is a question for the lawyer (`docs/legal.md`, "Before launch").
 
 ## Limits, and what is not covered
@@ -196,6 +206,8 @@ orders yet - whether trading records have to be kept is a question for the lawye
   self-service route.
 - **Deleting an account keeps the consents and the security log forever** until the lawyer sets the period the privacy
   policy leaves as `[תקופה - למילוי]`; removing the rows after that period is not built (stage 7, "Release conditions").
+- **The link carries its token in the query string** (`/account/delete?token=...`), like the export's, and not in a
+  fragment: the page is behind sign-in, and redeeming it needs the owner's session and mailbox.
 - **A deletion cut off between the claim and the end** is finished by hand (`pnpm admin:finish-deletions`); nothing runs it
   on a schedule.
 - **A harmless orphan row** - a link or a session written in the milliseconds after the final sweep by a request that was

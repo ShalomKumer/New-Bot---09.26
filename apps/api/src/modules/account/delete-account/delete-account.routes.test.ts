@@ -31,7 +31,13 @@ import { DataExportTokenModel } from '../data-export/data-export-token.model.js'
 import { EmailChangeTokenModel } from '../email-change/email-change-token.model.js';
 import { EmailChangeUndoTokenModel } from '../email-change/email-change-undo-token.model.js';
 import { PERSONAL_DATA_MAP } from '../data-export/personal-data-map.js';
-import { closeAccount, eraseAccountData, emailFingerprint } from './account-erasure.js';
+import {
+  ADDRESSES_IN_THE_LOG,
+  closeAccount,
+  emailFingerprint,
+  eraseAccountData,
+  finishClosingAccounts,
+} from './account-erasure.js';
 import { ClosedAccountModel } from './closed-account.model.js';
 import { DeleteAccountTokenModel } from './delete-account-token.model.js';
 import { DELETE_ACCOUNT_COOLDOWN_SECONDS } from './delete-account.service.js';
@@ -658,6 +664,27 @@ describe('what is erased, and what is kept', () => {
     await AuditLogModel.create([
       { actorUserId: userId, action: 'account.password_change', ip: '203.0.113.7' },
       { actorUserId: userId, action: 'connection.create', targetId: connection._id.toString() },
+      // The entries whose free-form detail holds an address, as the services write them.
+      {
+        actorUserId: userId,
+        action: 'account.email_change',
+        metadata: { from: email, to: `new-${email}` },
+      },
+      {
+        actorUserId: userId,
+        action: 'account.email_change_undo',
+        metadata: { from: `new-${email}`, to: email, googleUnlinked: true },
+      },
+      {
+        actorUserId: userId,
+        action: 'auth.email_corrected',
+        metadata: { from: `typo-${email}`, to: email },
+      },
+      {
+        actorUserId: userId,
+        action: 'connection.account_switch',
+        metadata: { fromExchangeUid: `old-uid-${tag}`, toExchangeUid: `new-uid-${tag}` },
+      },
     ]);
   };
 
@@ -789,6 +816,43 @@ describe('what is erased, and what is kept', () => {
       }),
     ).toBe(1);
   });
+
+  it('keeps the entries of an address change - without the addresses', async () => {
+    const { user, cookie } = await setup();
+    const token = await askAndRead(cookie);
+    expect((await confirm(cookie, token)).status).toBe(200);
+
+    for (const { action, keys } of ADDRESSES_IN_THE_LOG) {
+      const entry = await AuditLogModel.findOne({ actorUserId: user._id, action }).lean();
+      expect(entry, action).not.toBeNull();
+      for (const key of keys) {
+        expect(entry!.metadata as Record<string, unknown>, `${action}.${key}`).not.toHaveProperty(
+          key,
+        );
+      }
+    }
+    // What else the entry said stays.
+    const undo = await AuditLogModel.findOne({
+      actorUserId: user._id,
+      action: 'account.email_change_undo',
+    }).lean();
+    expect(undo!.metadata).toEqual({ googleUnlinked: true });
+  });
+
+  it('keeps the exchange sub-account ids of a switch - on purpose: they settle which account a bot traded on', async () => {
+    const { user, cookie } = await setup();
+    const token = await askAndRead(cookie);
+    expect((await confirm(cookie, token)).status).toBe(200);
+
+    const entry = await AuditLogModel.findOne({
+      actorUserId: user._id,
+      action: 'connection.account_switch',
+    }).lean();
+    expect(entry!.metadata).toEqual({
+      fromExchangeUid: 'old-uid-mine',
+      toExchangeUid: 'new-uid-mine',
+    });
+  });
 });
 
 describe('a deletion that is cut off', () => {
@@ -878,10 +942,72 @@ describe('a deletion that is cut off', () => {
     expect(await ClosedAccountModel.countDocuments({ userId: user._id })).toBe(1);
   });
 
-  it('never deletes an account that is still active', async () => {
-    const user = await makeUser();
-    await eraseAccountData(user._id);
+  it('never touches an account that is still active - not its bots, not its row, not even the evidence', async () => {
+    const user = await accountWithABot();
+
+    await expect(eraseAccountData(user._id)).rejects.toThrow(/not closing/);
+    await expect(
+      closeAccount({
+        userId: user._id,
+        email: EMAIL,
+        encryptionKey: loadEncryptionKey(env.ENCRYPTION_KEY),
+        now: new Date(),
+      }),
+    ).rejects.toThrow(/not closing/);
+
     expect(await UserModel.findById(user._id)).not.toBeNull();
+    expect(await ConnectionModel.countDocuments({ userId: user._id })).toBe(1);
+    expect(await ClosedAccountModel.countDocuments({ userId: user._id })).toBe(0);
+  });
+
+  it('refuses to erase by a field the schema does not have - a filter Mongoose would drop matches every row', async () => {
+    const user = await makeUser();
+    await UserModel.updateOne({ _id: user._id }, { $set: { status: 'closing' } });
+    const rule = PERSONAL_DATA_MAP['Order'] as { ownedBy: string };
+    const original = rule.ownedBy;
+    rule.ownedBy = 'noSuchField';
+    try {
+      await expect(eraseAccountData(user._id)).rejects.toThrow(/no field noSuchField/);
+    } finally {
+      rule.ownedBy = original;
+    }
+  });
+
+  it('does not report a deletion as done when the account could not be deleted', async () => {
+    const user = await makeUser();
+    await UserModel.updateOne({ _id: user._id }, { $set: { status: 'closing' } });
+    vi.spyOn(UserModel, 'deleteOne').mockResolvedValueOnce({
+      acknowledged: true,
+      deletedCount: 0,
+    } as never);
+
+    await expect(eraseAccountData(user._id)).rejects.toThrow(/could not be deleted/);
+  });
+
+  it('finishes every account that was claimed and not erased, and no other', async () => {
+    const stuck = await accountWithABot();
+    const alsoStuck = await makeUser({ email: OTHER, displayName: 'Other' });
+    const active = await makeUser({ email: 'active@example.com', displayName: 'Active' });
+    await UserModel.updateMany(
+      { _id: { $in: [stuck._id, alsoStuck._id] } },
+      { $set: { status: 'closing' } },
+    );
+    const done: string[] = [];
+
+    const count = await finishClosingAccounts(
+      loadEncryptionKey(env.ENCRYPTION_KEY),
+      new Date(),
+      (id) => done.push(id.toString()),
+    );
+
+    expect(count).toBe(2);
+    expect(done.sort()).toEqual([stuck._id.toString(), alsoStuck._id.toString()].sort());
+    expect(await UserModel.countDocuments({ _id: { $in: [stuck._id, alsoStuck._id] } })).toBe(0);
+    expect(await ConnectionModel.countDocuments({ userId: stuck._id })).toBe(0);
+    expect(await ClosedAccountModel.countDocuments()).toBe(2);
+    expect(await UserModel.findById(active._id)).not.toBeNull();
+    // Nothing left to finish.
+    expect(await finishClosingAccounts(loadEncryptionKey(env.ENCRYPTION_KEY), new Date())).toBe(0);
   });
 
   it('takes a bot that was written while the erasure ran - the sweep after the account goes', async () => {
@@ -947,8 +1073,8 @@ describe('the fingerprint of an address', () => {
   it('does not contain the address, and is not a plain hash of it', async () => {
     const { createHash } = await import('node:crypto');
     const fingerprint = emailFingerprint(key, EMAIL);
-    expect(fingerprint).toMatch(/^[0-9a-f]{64}$/);
-    expect(fingerprint).not.toBe(createHash('sha256').update(EMAIL).digest('hex'));
+    expect(fingerprint).toMatch(/^v1:[0-9a-f]{64}$/);
+    expect(fingerprint).not.toBe(`v1:${createHash('sha256').update(EMAIL).digest('hex')}`);
   });
 });
 

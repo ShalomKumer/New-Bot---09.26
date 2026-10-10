@@ -154,7 +154,10 @@ describe('SwitchAccountPage', () => {
     it('starts at the choice of an exchange, and goes into the guide for the one picked', async () => {
       renderPage(setup({ steps: oneStep }));
       await waitForLoaded();
-      expect(screen.getByRole('heading', { name: 'בחירת בורסה' })).toHaveFocus();
+      // The focus moves in an effect after the page shows: under load it is not there yet at once.
+      await waitFor(() =>
+        expect(screen.getByRole('heading', { name: 'בחירת בורסה' })).toHaveFocus(),
+      );
 
       await userEvent.click(screen.getByRole('button', { name: 'Binance' }));
 

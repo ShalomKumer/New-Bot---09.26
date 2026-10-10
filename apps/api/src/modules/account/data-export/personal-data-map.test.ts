@@ -222,6 +222,16 @@ describe('the map of personal data', () => {
         pointers.filter((p) => !rule.authoredBy.includes(p)),
         `${name} points at an account: classify it as a person's collection, or name it in authoredBy`,
       ).toEqual([]);
+      // An id with no `ref` could be anyone's - an account included - under any field name (`owner`).
+      const untyped: string[] = [];
+      schema.eachPath((path, type) => {
+        const ref = (type.options as { ref?: string }).ref;
+        if (type.instance === 'ObjectId' && ref === undefined && path !== '_id') untyped.push(path);
+      });
+      expect(
+        untyped.filter((p) => !rule.authoredBy.includes(p)),
+        `${name} holds an id that says what it points at - give it a ref, or classify the collection as a person's`,
+      ).toEqual([]);
       for (const author of rule.authoredBy) {
         expect(schema.path(author), `${name}.${author}`).toBeDefined();
       }
@@ -237,9 +247,8 @@ describe('the map of personal data', () => {
     }
   });
 
-  it('every collection of a person says what becomes of its rows when the account is deleted', () => {
+  it('a collection of a person that is kept on deletion says why', () => {
     for (const [name, rule] of personal().map(([n, r]) => [n, r] as const)) {
-      expect(rule.onDelete, `${name} has no onDelete`).toBeDefined();
       if (!rule.onDelete.erase) {
         expect(rule.onDelete.keepBecause.trim(), `${name} is kept without a reason`).not.toBe('');
       }
@@ -250,6 +259,46 @@ describe('the map of personal data', () => {
     // The consents and the security log (the evidence), and the fingerprint that connects them to a claim.
     // A collection joins this list by a decision - the policy text and the lawyer's review move with it.
     expect(keptOnDelete().sort()).toEqual(['AuditLog', 'ClosedAccount', 'Consent']);
+  });
+
+  it('what is kept on deletion is pinned field by field: a new field is a decision, not an accident', () => {
+    // These rows outlive the account. A field added to either is kept too, so the test makes someone say so:
+    // update the list here, and ask whether the field can hold a readable address or a secret.
+    const kept = (name: string): string[] => {
+      const rule = PERSONAL_DATA_MAP[name];
+      return rule?.kind === 'person' ? Object.keys(rule.fields).sort() : [];
+    };
+    expect(kept('Consent')).toEqual(
+      [
+        '__v',
+        '_id',
+        'connectionId',
+        'createdAt',
+        'document',
+        'exchange',
+        'ip',
+        'strategyId',
+        'userAgent',
+        'userId',
+        'version',
+        'via',
+      ].sort(),
+    );
+    expect(kept('AuditLog')).toEqual(
+      [
+        '__v',
+        '_id',
+        'action',
+        'actorUserId',
+        'createdAt',
+        'ip',
+        'metadata',
+        'outcome',
+        'targetId',
+        'targetType',
+        'userAgent',
+      ].sort(),
+    );
   });
 
   it('erases the account itself, its bots and keys, its sessions and every link with it', () => {

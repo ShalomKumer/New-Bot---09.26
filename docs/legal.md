@@ -191,7 +191,8 @@ real user (`docs/roadmap.md`):
 - **Retention after an account closes.** Account deletion now exists (`docs/personal-data.md`, "Deleting an account"): it
   erases the account, its bots and keys, and keeps the `consents` and the security log **with no end date** - the policy
   says `[תקופה - למילוי]`. The lawyer sets the period (and removing the rows after it is stage 7 work), and decides:
-  whether the kept log may hold the address and browser of each entry; whether the **fingerprint of the address**
+  whether the kept log may hold the address and browser of each entry, and the **exchange sub-account ids** of a bot
+  switch (deleting an account removes the readable email addresses from the log but keeps those ids); whether the **fingerprint of the address**
   (`ClosedAccount`, an HMAC kept to connect a later claim to the evidence) is acceptable or the evidence should be kept
   with no such connection; and whether **trading records** (`orders`, erased with the account today because nothing
   writes them yet) have to be kept for tax or other law once the signal worker exists.
