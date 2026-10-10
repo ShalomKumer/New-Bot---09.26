@@ -513,3 +513,46 @@ describe('the data export calls', () => {
     });
   });
 });
+
+describe('the account deletion calls', () => {
+  it('asks for the link without a body of its own when there is no code', async () => {
+    const { client, fetchImpl } = setup(json(200, { sentTo: 'dana@example.com' }));
+
+    await expect(client.requestAccountDeletion()).resolves.toBe('dana@example.com');
+
+    const { url, init } = callOf(fetchImpl, 0);
+    expect(url).toBe('https://api.test/api/account/delete');
+    expect(init.method).toBe('POST');
+    expect(init.credentials).toBe('include');
+    expect(JSON.parse(String(init.body))).toEqual({});
+  });
+
+  it('sends the code when there is one', async () => {
+    const { client, fetchImpl } = setup(json(200, { sentTo: 'dana@example.com' }));
+
+    await client.requestAccountDeletion('123456');
+
+    expect(JSON.parse(String(callOf(fetchImpl, 0).init.body))).toEqual({ twoFactorCode: '123456' });
+  });
+
+  it('confirms with the token from the link, and resolves with nothing', async () => {
+    const { client, fetchImpl } = setup(json(200, { ok: true }));
+
+    await expect(client.confirmAccountDeletion('a'.repeat(43))).resolves.toBeUndefined();
+
+    const { url, init } = callOf(fetchImpl, 0);
+    expect(url).toBe('https://api.test/api/account/delete/confirm');
+    expect(init.method).toBe('POST');
+    expect(init.credentials).toBe('include');
+    expect(JSON.parse(String(init.body))).toEqual({ token: 'a'.repeat(43) });
+  });
+
+  it('throws what the server refused with, for the page to explain', async () => {
+    const { client } = setup(json(400, errorBody('INVALID_DELETE_ACCOUNT_TOKEN')));
+
+    await expect(client.confirmAccountDeletion('a'.repeat(43))).rejects.toMatchObject({
+      status: 400,
+      code: 'INVALID_DELETE_ACCOUNT_TOKEN',
+    });
+  });
+});

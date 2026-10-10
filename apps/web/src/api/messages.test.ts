@@ -69,6 +69,21 @@ describe('describeError', () => {
     expect(describeError(new ApiError(429, 'DATA_EXPORT_COOLDOWN', 'raw'))).toContain('המתינו רגע');
   });
 
+  it('explains each way deleting the account can be refused, in words a person can act on', () => {
+    expect(describeError(new ApiError(400, 'INVALID_DELETE_ACCOUNT_TOKEN', 'raw'))).toContain(
+      'קישור חדש',
+    );
+    expect(describeError(new ApiError(429, 'DELETE_ACCOUNT_COOLDOWN', 'raw'))).toContain(
+      'המתינו רגע',
+    );
+    expect(describeError(new ApiError(403, 'ADMIN_ACCOUNT_NOT_DELETABLE', 'raw'))).toContain(
+      'חשבון מנהל',
+    );
+    expect(describeError(new ApiError(409, 'EMAIL_CHANGE_UNDO_PENDING', 'raw'))).toContain(
+      'הוחלפה לאחרונה',
+    );
+  });
+
   it('never shows the server message for an unknown code', () => {
     expect(describeError(new ApiError(500, 'WEIRD_NEW_CODE', 'stack trace here'))).toBe(
       GENERIC_ERROR_MESSAGE,
