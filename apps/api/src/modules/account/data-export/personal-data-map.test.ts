@@ -28,10 +28,19 @@ const problemsOf = (schema: Schema, fields: Readonly<Record<string, FieldRule>>)
   const visit = (inner: Schema, prefix: string, hiddenAbove: boolean): void => {
     inner.eachPath((path, type) => {
       const full = prefix + path;
-      const hidden = hiddenAbove || (type.options as { select?: boolean }).select === false;
+      // `select: false` in the options, or set on the path afterwards (`schema.path(x).select(false)`).
+      const hidden =
+        hiddenAbove ||
+        (type.options as { select?: boolean }).select === false ||
+        (type as { selected?: boolean }).selected === false;
       const sub = (type as { schema?: Schema }).schema;
       const rule = fields[full];
 
+      // A Map lists its values as a path of their own (`dictionary.$*`): under a path the map classified,
+      // so the classification of the parent is the decision for them.
+      if (rule === undefined && Object.keys(fields).some((known) => full.startsWith(`${known}.`))) {
+        return;
+      }
       if (rule === undefined) {
         // Only a subdocument may be left to its children; a leaf nobody named is a field nobody decided on.
         if (sub === undefined) problems.push(`${full}: not classified`);
@@ -44,8 +53,10 @@ const problemsOf = (schema: Schema, fields: Readonly<Record<string, FieldRule>>)
       // whole by the projection, children the map never looked at included.
       if (sub !== undefined)
         problems.push(`${full}: exported as a whole subdocument or list of them`);
-      if (type.instance === 'Mixed')
-        problems.push(`${full}: free-form (Mixed), cannot be certified`);
+      const inner = (type as { embeddedSchemaType?: { instance?: string } }).embeddedSchemaType;
+      if (type.instance === 'Mixed' || type.instance === 'Map' || inner?.instance === 'Mixed') {
+        problems.push(`${full}: free-form (Mixed, a Map or a list of them), cannot be certified`);
+      }
       if (hidden) problems.push(`${full}: hidden by the schema (select: false) yet exported`);
       if (SECRET_LOOKING_PATH.test(full)) problems.push(`${full}: looks like a credential`);
     });
@@ -77,6 +88,8 @@ describe('the check itself - each kind of mistake is caught', () => {
       secret: { type: String, select: false },
       nested: new Schema({ a: String, b: { type: String, select: false } }, { _id: false }),
       free: Schema.Types.Mixed,
+      freeList: [Schema.Types.Mixed],
+      dictionary: { type: Map, of: String },
       list: [new Schema({ x: String }, { _id: false })],
       tags: [String],
     },
@@ -88,6 +101,8 @@ describe('the check itself - each kind of mistake is caught', () => {
     'nested.a': yes,
     'nested.b': no(),
     free: no(),
+    freeList: no(),
+    dictionary: no(),
     list: no(),
     tags: yes,
   };
@@ -133,8 +148,25 @@ describe('the check itself - each kind of mistake is caught', () => {
       'list: exported as a whole subdocument or list of them',
     ]);
     expect(problemsOf(synthetic, { ...sound, free: yes })).toEqual([
-      'free: free-form (Mixed), cannot be certified',
+      'free: free-form (Mixed, a Map or a list of them), cannot be certified',
     ]);
+  });
+
+  it('catches a list of free-form objects, and a Map', () => {
+    expect(problemsOf(synthetic, { ...sound, freeList: yes })).toEqual([
+      'freeList: free-form (Mixed, a Map or a list of them), cannot be certified',
+    ]);
+    expect(problemsOf(synthetic, { ...sound, dictionary: yes })).toEqual([
+      'dictionary: free-form (Mixed, a Map or a list of them), cannot be certified',
+    ]);
+  });
+
+  it('catches a field hidden after the schema was written, not only in its options', () => {
+    const late = new Schema({ visible: String, hiddenLater: String });
+    late.path('hiddenLater').select(false);
+    expect(problemsOf(late, { visible: yes, hiddenLater: yes })).toContain(
+      'hiddenLater: hidden by the schema (select: false) yet exported',
+    );
   });
 
   it('knows the names of the credentials a person might add next', () => {
