@@ -265,6 +265,15 @@ to the account's own address (the code first, with two-factor on), a page that m
 is pressed. It is built from a classified map of the whole database and never contains a secret. The rules, the
 sections and the limits are in `docs/personal-data.md`.
 
+## Deleting the account
+
+"מחיקת החשבון" on the account page: an emailed single-use link (and the code, with two-factor on), a confirm page with a
+box that says the deletion is final, then everything the map of personal data says to erase goes - the bots and their
+exchange keys first - and the consents and the security log stay, as the privacy policy says. **The site never closes
+positions or cancels keys at the exchange**: the page and the last email say so. Closed to an admin, and while the
+"this was not me" link of an address change is live. The whole flow, the rules, the codes and what is kept are in
+`docs/personal-data.md`, "Deleting an account".
+
 ## Error codes
 
 | Code                                                   | Status | Meaning                                                                                                                                                                 |
@@ -305,8 +314,9 @@ password. Nothing is left half-changed in a way that keeps an old session alive.
 `/account` (verified users): five cards - "פרטים" (the email, with "החלפת כתובת": the new address, the
 password and, with two-factor on, the code; afterwards the card says a link went to the new address while
 the account keeps the old one - and the name, renamed in place), "שינוי סיסמה" (current + new twice; a Google-only account sees "הוספת סיסמה"
-instead), "אימות דו-שלבי", "מכשירים מחוברים" and "המידע שלי" (a copy of the data, `docs/personal-data.md`).
-`/account/export` is where that copy's emailed link lands. `/account/add-password` is where the first password
+instead), "אימות דו-שלבי", "מכשירים מחוברים", "המידע שלי" (a copy of the data, `docs/personal-data.md`) and "מחיקת החשבון".
+`/account/export` is where that copy's emailed link lands, `/account/delete` where the deletion's does, and
+`/account-deleted` is where a deleted account ends (public). `/account/add-password` is where the first password
 is chosen, and `/account/confirm-email` is where the emailed link lands (it redeems the token once and takes it
 out of the address bar; a visitor is sent to sign in and brought back with it). `/undo-email-change` is the "this was not
 me" page, open to everyone (`docs/web.md`). The user's name in the bar is the way in; the phone menu has "החשבון שלי". See
@@ -317,6 +327,5 @@ me" page, open to everyone (`docs/web.md`). The user's name in the bar is the wa
 - **Accounts that never verify**: nothing removes an unverified account, so a mistyped address that was never
   fixed stays on its account for good (and blocks the real owner of that address from registering). Fixing it
   is built (`docs/email-verification.md`, "Wrong address"); cleaning up the ones that were not is not.
-- **Deleting the account**, which touches bots and exchange keys.
 - **Listing the devices** one by one: only "all the others" is offered.
   Changing the password and a reset already demand the code from an account that has it on.
