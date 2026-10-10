@@ -96,6 +96,14 @@ Three, all through `platform/mail/mailer.ts` (the console mailer in development,
 Every attempt is written to the audit log (`auth.password_reset_requested`, `auth.password_reset`) with
 the reason, for us - never for the client. The log never holds a token or a password.
 
+## The other link that needs no session
+
+The "this was not me" link of an email change (`docs/account.md`, "If the change was not yours") is
+redeemed the same way - without a session, from a fragment, choosing a new password, with the two-factor
+code asked first - and the web uses the same page flow for both (`NewPasswordFlow`). It differs on purpose
+in one thing: it is **not** tied to `sessionVersion` and lives 7 days, because it is the way back for an
+owner whose account is in someone else's hands.
+
 ## Not covered yet
 
 - **Two-factor** is built (`docs/two-factor.md`): a reset of an account that has it on needs the code

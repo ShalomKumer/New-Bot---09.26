@@ -5,8 +5,10 @@ import { requireJsonBody, validateBody } from '../../../platform/http/validate.j
 import { authRateLimit as limiter } from '../rate-limit.js';
 import { metaOf } from '../request-meta.js';
 import {
+  correctEmailSchema,
   resendVerificationSchema,
   verifyEmailSchema,
+  type CorrectEmailInput,
   type VerifyEmailInput,
 } from './email-verification.schemas.js';
 import type { EmailVerificationService } from './email-verification.service.js';
@@ -18,7 +20,7 @@ export interface EmailVerificationRouterDependencies {
 }
 
 /**
- * Mounted at `/api/auth/verify-email`. Both routes need a signed-in user:
+ * Mounted at `/api/auth/verify-email`. Every route needs a signed-in user:
  * a link is redeemed by the account it was issued to, never by whoever
  * happens to hold it (see `EmailVerificationService.verify`).
  */
@@ -51,6 +53,24 @@ export const createEmailVerificationRouter = ({
     async (req, res) => {
       await service.resend(currentUser(req), metaOf(req));
       res.status(202).json({ ok: true });
+    },
+  );
+
+  // The person who mistyped the address at registration: only an account that has not verified it. It
+  // mails an address the caller chooses, with no new account needed: the same budget as registering.
+  router.post(
+    '/address',
+    limiter(env, 5, 60),
+    requireAuth,
+    requireJsonBody,
+    validateBody(correctEmailSchema),
+    async (req, res) => {
+      const user = await service.correctEmail(
+        currentUser(req),
+        req.body as CorrectEmailInput,
+        metaOf(req),
+      );
+      res.json({ user });
     },
   );
 

@@ -29,6 +29,10 @@ export {
   type EmailChangeToken,
 } from '../../modules/account/email-change/email-change-token.model.js';
 export {
+  EmailChangeUndoTokenModel,
+  type EmailChangeUndoToken,
+} from '../../modules/account/email-change/email-change-undo-token.model.js';
+export {
   AddPasswordGrantModel,
   type AddPasswordGrant,
 } from '../../modules/auth/add-password/grant.model.js';

@@ -24,8 +24,10 @@ export interface FakeAuthClient extends AuthClient {
   readonly me: ReturnType<typeof vi.fn<AuthClient['me']>>;
   readonly verifyEmail: ReturnType<typeof vi.fn<AuthClient['verifyEmail']>>;
   readonly resendVerification: ReturnType<typeof vi.fn<AuthClient['resendVerification']>>;
+  readonly correctEmail: ReturnType<typeof vi.fn<AuthClient['correctEmail']>>;
   readonly requestPasswordReset: ReturnType<typeof vi.fn<AuthClient['requestPasswordReset']>>;
   readonly resetPassword: ReturnType<typeof vi.fn<AuthClient['resetPassword']>>;
+  readonly undoEmailChange: ReturnType<typeof vi.fn<AuthClient['undoEmailChange']>>;
   readonly account: ReturnType<typeof vi.fn<AuthClient['account']>>;
   readonly updateDisplayName: ReturnType<typeof vi.fn<AuthClient['updateDisplayName']>>;
   readonly changePassword: ReturnType<typeof vi.fn<AuthClient['changePassword']>>;
@@ -50,8 +52,10 @@ export const createFakeAuthClient = (): FakeAuthClient => ({
   me: vi.fn<AuthClient['me']>().mockRejectedValue(unauthorized()),
   verifyEmail: vi.fn<AuthClient['verifyEmail']>(),
   resendVerification: vi.fn<AuthClient['resendVerification']>().mockResolvedValue(undefined),
+  correctEmail: vi.fn<AuthClient['correctEmail']>(),
   requestPasswordReset: vi.fn<AuthClient['requestPasswordReset']>().mockResolvedValue(undefined),
   resetPassword: vi.fn<AuthClient['resetPassword']>().mockResolvedValue(undefined),
+  undoEmailChange: vi.fn<AuthClient['undoEmailChange']>().mockResolvedValue(undefined),
   account: vi.fn<AuthClient['account']>().mockResolvedValue({
     user: sampleUser(),
     signIn: { password: true, google: false },

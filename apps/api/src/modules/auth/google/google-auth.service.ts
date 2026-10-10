@@ -2,6 +2,7 @@ import type { Types } from 'mongoose';
 import type { Logger } from '../../../platform/logger.js';
 import { isDuplicateKeyError } from '../../../platform/db/mongo-errors.js';
 import { createAuditService } from '../../audit/audit.service.js';
+import { isHeldForUndo } from '../../account/email-change/email-change-undo-token.model.js';
 import { UserModel } from '../../users/user.model.js';
 import { createAddPasswordGrant } from '../add-password/grant.js';
 import type { RequestMeta, SessionIssuer, SignInOutcome } from '../auth.service.js';
@@ -16,7 +17,9 @@ export type GoogleSignInFailure =
   /** A round trip to add a password, made with a Google account that is not the one linked. */
   | 'wrong_account'
   /** A round trip to add a password, for an account that already has one. */
-  | 'password_already_set';
+  | 'password_already_set'
+  /** A brand-new account for an address that was just taken off another account (its owner may still undo that). */
+  | 'address_held';
 
 export class GoogleSignInError extends Error {
   readonly reason: GoogleSignInFailure;
@@ -161,7 +164,12 @@ export const createGoogleAuthService = ({
       return { outcome: await sessions.startSignIn(existing, meta) };
     }
 
-    // 3. Brand-new user. Google vouched for the email, so it starts verified.
+    // 3. Brand-new user. Google vouched for the email, so it starts verified. Not for an address that
+    // was just taken off an account: its owner may be about to undo that change, and is the person
+    // most likely to try "continue with Google" with it.
+    // (The undo link is written BEFORE the address leaves its account, so an address that no account has
+    // is already held here.)
+    if (await isHeldForUndo(profile.email)) return refuse('address_held', meta);
     try {
       const user = await UserModel.create({
         email: profile.email,

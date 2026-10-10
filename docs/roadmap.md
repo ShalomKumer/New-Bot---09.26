@@ -9,7 +9,14 @@ Nothing is committed. The user's direction (2026-10-07): everything that needs a
 connection - the signal worker, the connectivity monitor, the bot's own numbers - waits until most of
 the front end is done. The next feature is chosen with the user, from the front end first.
 
-Shipped most recently: `feature/change-email` - the account's address changes through a single-use link sent to
+Shipped most recently: `feature/fix-signup-email` - an account that has not verified its address can correct a
+mistyped one from `/verify-email` ("הכתובת שגויה?": the right address + the current password; the address moves,
+a fresh link goes there, the old links die, the session stays; `docs/email-verification.md`, "Wrong address"),
+and verifying a link now matches the address it was sent to in its own write -, before it
+`feature/email-change-undo` - the mail to the old address carries a "this was not me"
+link (7 days, single use, no session needed) that puts the address back, sets a new password, ends every
+session and removes a Google sign-in added after the change (`docs/account.md`, "If the change was not yours")
+-, before it `feature/change-email` - the account's address changes through a single-use link sent to
 the NEW address, after the password (and the code, with two-factor on); the account keeps its old address
 until the link is opened, then every session ends and the old address is told (`docs/account.md`, "Changing
 the email") -, before it `feature/two-factor-backup-codes` - ten one-time backup codes for every account with
@@ -179,15 +186,19 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
 - Account page extras (`docs/account.md`, "Not covered yet"): deleting the account, listing the devices one
   by one. Changing the password while signed in is BUILT in `feature/account-page`; adding one to a
   Google-only account in `feature/google-account-password`; changing the email in `feature/change-email`.
-- **Email change, what is left** (`feature/change-email`, 2026-10-09):
-  - **An undo link.** The old address is told of a change, but "forgot password" goes to the _new_
-    address, so an owner who did not do it cannot recover alone. Recommended: a link in the old
-    address's mail - single-use, SHA-256 stored, valid for some days, redeemed WITHOUT a session (like
-    the reset link) - that puts the old address back, ends every session and leaves the reset to do the
-    rest. Worth deciding before real users, since it opens one more unauthenticated route.
-  - **A typo at registration.** An unverified account is closed out of the account area, so it cannot
-    change a wrong address. The server routes need only `requireAuth` instead of the verified variant
-    to allow it; the UI would live on `/verify-email` ("הכתובת שגויה?"). Decide with the user.
+- **Email change, what is left** (`feature/change-email` and `feature/email-change-undo`, 2026-10-09):
+  - **Retracting the undo link, or asking for none - decided against (2026-10-09).** It was the answer
+    to an owner who moves the address _because_ the old mailbox is not safe, but the request cannot tell
+    that owner from a thief who holds the session and the password (and the code): both would tick the
+    box, and the thief first. Two-factor is the protection - the link asks for the code - and the change
+    form says to turn it on first (`docs/account.md`, "If the change was not yours").
+  - **A typo at registration - BUILT in `feature/fix-signup-email`** (`docs/email-verification.md`,
+    "Wrong address"). The address moves at once, still unverified, instead of waiting for a link to the new
+    one: the page would otherwise keep showing - and resending to - the wrong address. Open, from that
+    feature (2026-10-10): **unverified accounts are never cleaned up**, so a typo nobody fixed keeps the
+    address (and blocks its real owner from registering) for good - decide a retention rule (delete after N
+    days, or let a verified registration take an unverified one's address) with the user; and a **suggestion
+    while typing** ("gmial.com - did you mean gmail.com?") on the registration form.
 
 ## Deferred, not scheduled
 

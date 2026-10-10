@@ -68,6 +68,26 @@ describe('App routing', () => {
     expect(screen.getByLabelText('סיסמה חדשה')).toBeVisible();
   });
 
+  it('opens the "this was not me" link for a visitor who is signed out', async () => {
+    const link = `/undo-email-change#token=${'b'.repeat(43)}`;
+    const name = 'החזרת הכתובת הקודמת';
+
+    renderAt(link);
+    expect(await screen.findByRole('heading', { level: 1, name })).toBeVisible();
+    expect(screen.getByLabelText('סיסמה חדשה')).toBeVisible();
+  });
+
+  it('opens the "this was not me" link to a signed-in user too', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
+
+    renderAt(`/undo-email-change#token=${'b'.repeat(43)}`, client);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'החזרת הכתובת הקודמת' }),
+    ).toBeVisible();
+  });
+
   it('keeps the verification page behind sign-in', async () => {
     renderAt('/verify-email?token=abc');
 

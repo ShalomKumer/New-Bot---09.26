@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type { Types } from 'mongoose';
 import type { UserRole, UserStatus } from '@app/shared';
+import { isDuplicateKeyOn } from '../../platform/db/mongo-errors.js';
 import type { Env } from '../../platform/env.js';
 import type { Logger } from '../../platform/logger.js';
 import { AppError, ConflictError, UnauthorizedError } from '../../platform/http/errors.js';
 import { createAuditService } from '../audit/audit.service.js';
+import { whyAddressIsUnavailable } from '../account/email-change/address-availability.js';
 import { UserModel } from '../users/user.model.js';
 import type { IssuedTokens } from './cookies.js';
 import { claimPasswordAttempt, clearFailedPasswords } from './lockout.js';
@@ -166,24 +168,33 @@ export const createAuthService = ({ env, logger }: { env: Env; logger: Logger })
     startSignIn,
 
     async register(input, meta) {
-      const existing = await UserModel.exists({ email: input.email });
-      if (existing !== null) {
+      const refuseTaken = (reason: string): never => {
         audit.record({
           action: 'auth.register',
           outcome: 'failure',
           ip: meta.ip,
           userAgent: meta.userAgent,
-          metadata: { reason: 'email_taken' },
+          metadata: { reason },
         });
         throw new ConflictError('An account with this email already exists', 'EMAIL_TAKEN');
+      };
+
+      const unavailable = await whyAddressIsUnavailable(input.email);
+      if (unavailable !== null) return refuseTaken(unavailable);
+
+      // The unique index has the last word: another registration - or a correction
+      // (`EmailVerificationService.correctEmail`) - may take the address between the look above and here.
+      let user;
+      try {
+        user = await UserModel.create({
+          email: input.email,
+          displayName: input.displayName,
+          passwordHash: await hashPassword(input.password),
+        });
+      } catch (error) {
+        if (isDuplicateKeyOn(error, 'email')) return refuseTaken('email_taken_meanwhile');
+        throw error;
       }
-
-      const user = await UserModel.create({
-        email: input.email,
-        displayName: input.displayName,
-        passwordHash: await hashPassword(input.password),
-      });
-
       audit.record({
         action: 'auth.register',
         actorUserId: user._id,

@@ -115,8 +115,9 @@ Two steps, and the address does not move in the first.
 registration already answers the same code. Case and spaces are read as registration reads them.
 
 **Who is told.** The new address gets the link. When the change goes through, the **old** address gets a
-mail naming the new one ("if this was not you...") - never a link and never a token - and only when
-that address was verified (an unverified one may be a typo that belongs to a stranger). It is
+mail naming the new one with the way back - the "this was not me" link, see "If the change was not
+yours" below, and never the confirm link - and only when that address was verified (an unverified one may
+be a typo that belongs to a stranger, so it gets no mail and no undo link either). It is
 fire-and-forget after the audit record, like the password-changed mail. A mailer that cannot send the
 link answers `503 EMAIL_NOT_SENT` and keeps nothing: the person asks again at once.
 
@@ -138,6 +139,54 @@ address (the page says so).
 
 Audit: `account.email_change_request` and `account.email_change` (the refused ones too, with the
 reason; a successful change records both addresses, never a token).
+
+## If the change was not yours
+
+A change needs the password (and the code), so whoever made one held a session **and** the password. The
+reset link cannot help the owner then: it goes to the _new_ address. So the mail to the old address
+carries a way back, `POST /api/auth/email-change-undo` `{ token, password, twoFactorCode? }`, from
+`/undo-email-change#token=...` (the fragment, like the reset link). It is **public** - whoever lost the
+account cannot sign in - and rate-limited (10 per 15 minutes per IP).
+
+What it does, in this order: the link and the password policy are checked; with two-factor on the code is
+asked for and checked **before the link is spent** (a missing or wrong code costs the link nothing); the link
+is spent atomically; then **one write** puts the old address back (`emailVerified: true` - the link reached
+that inbox), sets the new password, lifts the login lock and moves `sessionVersion`. Then every session is
+revoked, the links of the account are deleted (this undo link and every **later** one, a pending change,
+verification, reset - an **earlier** undo link survives, see the rules), a Google sign-in that was **not** linked when the address changed is removed (whoever
+changed the address may have linked their own), the address taken off the account is told (no link; the audit record says if a Google sign-in was taken off), and the
+restored address gets the password-changed mail. It signs nobody in: the person signs in with the new
+password.
+
+| Rule                                                                                                                                                                                             | Why                                                                                                                                                                                                                                                                                                                                                                                           |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The link is **not** tied to `sessionVersion`, nor to the address the account has now.                                                                                                            | The person holding the account can change the password, turn two-factor on or sign the other devices out - none of it may cut the owner's way back. It dies when used, expired, or with the account.                                                                                                                                                                                          |
+| It lives 7 days (`EMAIL_CHANGE_UNDO_TTL_DAYS`) and is single-use; only its SHA-256 is stored.                                                                                                    | Longer than the other links: the owner may not read that inbox for days. A leaked copy is worth the owner's mailbox only - it needs the inbox the mail went to, and the code when two-factor is on.                                                                                                                                                                                           |
+| One link per change. Using one kills it and every later one; an earlier one survives.                                                                                                            | A chain of changes (A→B→C) is undone from the first mail, and each link restores the address its own mail was sent to. A later link went to an address whoever made the chain may read: it must not be a way to cancel the owner's (redeeming the B link would otherwise erase the A link).                                                                                                   |
+| It chooses the password in the same write.                                                                                                                                                       | Otherwise the person who changed the address still knows the old password and could sign in between the undo and a reset.                                                                                                                                                                                                                                                                     |
+| While a link is live - or was spent a minute ago and the address is on its way back - nobody can **register** with its address (`EMAIL_TAKEN`), nor open a brand-new account for it with Google. | Registering costs no inbox: a stranger could squat on the address and block the undo. The change writes the link BEFORE the address moves, so an address that no account has is already held when a registration looks. Any new way to create an account must ask `isHeldForUndo` (the check is not a unique index, so a path that forgets it would only make the undo answer `EMAIL_TAKEN`). |
+| One error for every bad link (`INVALID_EMAIL_CHANGE_UNDO_TOKEN`).                                                                                                                                | Unknown, used, expired, a suspended account, an account already at that address: no oracle.                                                                                                                                                                                                                                                                                                   |
+
+**Known and accepted.**
+
+- **The old mailbox is trusted for 7 days.** Whoever can read the old address can use the link, with
+  no other proof but that inbox (and the code, when two-factor is on). If the owner moves the address
+  precisely because that mailbox is not safe (leaked, shared, a former employer's), this is a way back
+  in for whoever has it. The account form says so before the change is asked for. There is
+  **deliberately no way to ask for no link, or to retract one**: whoever asks for a change shows the
+  password (and the code), and so does the person this link protects against - a "send no link" box or a
+  "cancel the link" button would be the first thing they press. Two-factor is the protection: with it on,
+  the link asks for the code too, and the form says to turn it on first.
+- **The address cannot be taken in the meantime by a registration** - password or Google (`address_held`
+  at the Google callback) - but a **change of another account's address to it** needs that inbox too, and is
+  not blocked: if one grabbed it first, the undo says `EMAIL_TAKEN` (409, before any code is spent; the link
+  is **not** spent) and the owner writes to us.
+- If whoever holds the account turned **two-factor on** with their own phone after the change, the owner has
+  no code: the account comes back through the operator (`pnpm admin:reset-2fa`, `docs/two-factor.md`), and the
+  mail to the old address tells them to contact us.
+- The **code lock is shared** with the rest of the product: someone who knows the password can keep it
+  engaged, and then the undo answers `ACCOUNT_LOCKED` for as long as they do - the same weakness as the reset
+  link, whose window is an hour; this one's is the link's 7 days. The way out is the operator, as above.
 
 ## Sign out other devices
 
@@ -217,6 +266,7 @@ The effect for an **admin** who signs in with Google only: add a password, then 
 | `TWO_FACTOR_CODE_REQUIRED` / `INVALID_TWO_FACTOR_CODE` | 400    | Changing the email on an account with two-factor on: the code is missing, wrong, or spent (`docs/two-factor.md`).                                                       |
 | `EMAIL_TAKEN`                                          | 409    | Another account has the new address - at the request, or when the link is redeemed.                                                                                     |
 | `INVALID_EMAIL_CHANGE_TOKEN`                           | 400    | The link is unknown, expired, used, another account's, or from before the sessions ended or the address changed.                                                        |
+| `INVALID_EMAIL_CHANGE_UNDO_TOKEN`                      | 400    | The "this was not me" link is unknown, expired, used, for a suspended account, or for the address the account already has. The link is public: this is its one answer.  |
 | `EMAIL_CHANGE_COOLDOWN`                                | 429    | A confirmation mail went out less than a minute ago.                                                                                                                    |
 | `EMAIL_NOT_SENT`                                       | 503    | The mailer refused the confirmation mail; nothing was kept.                                                                                                             |
 | `VALIDATION_ERROR`                                     | 400    | A name outside 2-80 characters; a new password that breaks the policy, equals the current one, or contains the email (`details` points at `newPassword`); extra fields. |
@@ -231,7 +281,7 @@ The effect for an **admin** who signs in with Google only: add a password, then 
 | `TOO_MANY_REQUESTS`                                    | 429    | The per-IP limit (30 renames, 10 password changes, additions or email changes, 10 sign-outs per 15 minutes).                                                            |
 
 Every attempt that reaches the service - the refused ones too, with the reason - is written to the
-audit log (`account.rename`, `account.password_change`, `account.password_add`, `account.sign_out_others`, `account.email_change_request`, `account.email_change`). A request whose body
+audit log (`account.rename`, `account.password_change`, `account.password_add`, `account.sign_out_others`, `account.email_change_request`, `account.email_change`, `account.email_change_undo`). A request whose body
 fails validation never gets that far, so it is not there. The log never holds a password, and the
 request logger redacts `currentPassword`, `newPassword` and `passwordHash`.
 
@@ -250,16 +300,15 @@ password and, with two-factor on, the code; afterwards the card says a link went
 the account keeps the old one - and the name, renamed in place), "שינוי סיסמה" (current + new twice; a Google-only account sees "הוספת סיסמה"
 instead), "אימות דו-שלבי" and "מכשירים מחוברים". `/account/add-password` is where the first password
 is chosen, and `/account/confirm-email` is where the emailed link lands (it redeems the token once and takes it
-out of the address bar; a visitor is sent to sign in and brought back with it) (`docs/web.md`). The user's name in the bar is the way in; the phone menu has "החשבון שלי". See
+out of the address bar; a visitor is sent to sign in and brought back with it). `/undo-email-change` is the "this was not
+me" page, open to everyone (`docs/web.md`). The user's name in the bar is the way in; the phone menu has "החשבון שלי". See
 `docs/web.md`.
 
 ## Not covered yet
 
-- **An undo link for an email change.** The old address is told, but a reset email goes to the _new_
-  address, so an owner who did not do it has no way back on their own. A link in the old address's mail,
-  valid for some days and redeemed without a session, would give one - see `docs/roadmap.md`.
-- **Changing the email of an account that never verified it** (a typo at registration): the account area
-  is closed to an unverified account like the rest of the product, so there is no way to fix it yet.
+- **Accounts that never verify**: nothing removes an unverified account, so a mistyped address that was never
+  fixed stays on its account for good (and blocks the real owner of that address from registering). Fixing it
+  is built (`docs/email-verification.md`, "Wrong address"); cleaning up the ones that were not is not.
 - **Deleting the account**, which touches bots and exchange keys.
 - **Listing the devices** one by one: only "all the others" is offered.
   Changing the password and a reset already demand the code from an account that has it on.

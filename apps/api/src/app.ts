@@ -17,6 +17,8 @@ import {
 } from './modules/account/account.routes.js';
 import { createAccountService } from './modules/account/account.service.js';
 import { createAddPasswordService } from './modules/account/add-password.service.js';
+import { createEmailChangeUndoRouter } from './modules/account/email-change/email-change-undo.routes.js';
+import { createEmailChangeUndoService } from './modules/account/email-change/email-change-undo.service.js';
 import { createEmailChangeService } from './modules/account/email-change/email-change.service.js';
 import { createTwoFactorSettingsService } from './modules/account/two-factor-settings.service.js';
 import { createTwoFactorService } from './modules/auth/two-factor/two-factor.service.js';
@@ -158,6 +160,15 @@ export const createApp = ({
         twoFactor,
       }),
       requireAuth: requireVerifiedAuth,
+    }),
+  );
+  // The "this was not me" link from the old address's mail. Public (whoever lost the account
+  // cannot sign in), so it lives under `/api/auth` with the other links that need no session.
+  app.use(
+    '/api/auth/email-change-undo',
+    createEmailChangeUndoRouter({
+      env,
+      service: createEmailChangeUndoService({ logger, mailer: appMailer, twoFactor }),
     }),
   );
   // Under `/api/auth` on purpose: the refresh cookie is only sent there, and this needs it.

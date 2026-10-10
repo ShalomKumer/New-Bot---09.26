@@ -77,10 +77,17 @@ minimalist UI, Hebrew RTL, light default + dark.
   account gets a password only with a single-use grant - proof that this browser has just shown Google
   again, for the account's own `sub` - never on a session alone (`docs/account.md`).
 - Email links are single-use and only their SHA-256 is stored. Verification: 24h, redeemed only by
-  the signed-in account it was issued to (see `docs/email-verification.md`). Password reset: 1h,
+  the signed-in account it was issued to, and only against the address it was sent to - an unverified
+  account that mistyped it moves the address itself, with the current password, and gets a fresh link
+  (see `docs/email-verification.md`). Password reset: 1h,
   redeemed WITHOUT a session (whoever forgot the password cannot sign in), so it is the one link that
   can take over an account - the request route answers every address identically and before it works,
   and redeeming ends every session of the account and signs nobody in (see `docs/password-reset.md`).
+  The "this was not me" link in the mail to the OLD address of an email change is the other one
+  redeemed without a session: 7 days, deliberately NOT tied to `sessionVersion` (whoever holds the
+  account must not be able to cut the owner's way back), it puts the address back and chooses a new
+  password in the same write, asks the two-factor code before the link is spent, and while it is live
+  nobody can register with that address (see `docs/account.md`, "If the change was not yours").
   Emails go through `platform/mail/mailer.ts`; the console mailer refuses to run in production.
 
 ## Feature lifecycle (use the repo skills, every time)
@@ -133,6 +140,12 @@ Check the session's skill list at the start of every session for their exact ski
   `docs/design.md`.
 - `browser-use` / the Browser pane — walk the golden path and the edge cases in a real browser
   before reporting UI work as done.
+- `Product Management` (the user installed it on purpose, 2026-10-09) — use it for planning and
+  specs (`write-spec`, `roadmap-update`, `product-brainstorming`) every time, unless you know it and
+  recommend against it - say why. Not available in a session where it is not enabled: tell the user
+  and do not carry on without it once it can be.
+- `Figma` (MCP tools `mcp__Figma__*`, installed 2026-10-09) — whenever a feature plans or uses a
+  design, unless you know it and recommend against it - say why.
 - `/code-review` + `/security-review` — before every `/ship` (lifecycle step 3).
 
 ## Working style
@@ -152,9 +165,9 @@ Check the session's skill list at the start of every session for their exact ski
 
 - `docs/database.md` — Atlas setup, indexes, backups (required before real users).
 - `docs/google-oauth.md` — Google sign-in flow, error codes, console setup.
-- `docs/email-verification.md` — verification flow, rules, error codes, mail setup.
+- `docs/email-verification.md` — verification flow, rules, error codes, mail setup, and fixing a mistyped address.
 - `docs/password-reset.md` — password reset: the link, the sessions it ends, the rules, the error codes.
-- `docs/account.md` — the account page: rename, change email (a link to the new address), change password (shares the login lock), sign out other devices.
+- `docs/account.md` — the account page: rename, change email (a link to the new address, and the "this was not me" link back), change password (shares the login lock), sign out other devices.
 - `docs/two-factor.md` — two-factor (TOTP) and backup codes: turning it on, the sign-in challenge, the code lock and replay, the admin gate, lost phone.
 - `docs/web.md` — web app: dev proxy, routes and guards, API client, forms, test helpers.
 - `docs/design.md` — locked design tokens (colors, shape, type) for `apps/web`.
