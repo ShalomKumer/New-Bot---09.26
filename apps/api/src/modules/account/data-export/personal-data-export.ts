@@ -1,7 +1,12 @@
 import mongoose, { Types } from 'mongoose';
 import { BotModel } from '../../bots/bot.model.js';
 import { UserModel } from '../../users/user.model.js';
-import { exportedPaths, PERSONAL_DATA_MAP, type PersonalCollection } from './personal-data-map.js';
+import {
+  DEFAULT_ROW_LIMIT,
+  exportedPaths,
+  PERSONAL_DATA_MAP,
+  type PersonalCollection,
+} from './personal-data-map.js';
 
 /** What the person is told at the top of the file. The file itself is read by machines: English keys. */
 export const EXPORT_ABOUT =
@@ -49,15 +54,16 @@ const rowsOf = async (
 
   const model = mongoose.model(modelName);
   const query = model.find({ [rule.ownedBy]: userId }, projection);
-  // Where the map caps the rows, the NEWEST are kept; one more is asked for to know that it was cut.
-  const found = (await (rule.limit === undefined
+  // A list is capped: the NEWEST rows are kept, and one more is asked for to know that it was cut.
+  const limit = rule.shape === 'many' ? (rule.limit ?? DEFAULT_ROW_LIMIT) : undefined;
+  const found = (await (limit === undefined
     ? query.lean()
     : query
         .sort({ createdAt: -1 })
-        .limit(rule.limit + 1)
+        .limit(limit + 1)
         .lean())) as unknown as Row[];
-  const truncated = rule.limit !== undefined && found.length > rule.limit;
-  const kept = truncated ? found.slice(0, rule.limit) : found;
+  const truncated = limit !== undefined && found.length > limit;
+  const kept = truncated ? found.slice(0, limit) : found;
   return {
     truncated,
     rows: kept.map((row) => {

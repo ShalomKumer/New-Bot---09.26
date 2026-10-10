@@ -172,8 +172,6 @@ export const createDataExportService = ({
       const token = randomUrlSafeToken(32);
       const tokenHash = sha256Hex(token);
       try {
-        // Only the newest link works: a stale one in an older email must die now.
-        await DataExportTokenModel.deleteMany({ userId: user._id });
         await DataExportTokenModel.create({
           userId: user._id,
           tokenHash,
@@ -195,6 +193,16 @@ export const createDataExportService = ({
         fail('mail_failed');
         throw new DataExportNotSentError();
       }
+
+      // Only the newest link works: the stale ones in older emails die now - after the new one has left, so
+      // a mail that fails costs the person nothing they already had. (Until this ran they were all the
+      // owner's links, good once each; failing to remove them is logged, not fatal.)
+      await DataExportTokenModel.deleteMany({
+        userId: user._id,
+        tokenHash: { $ne: tokenHash },
+      }).catch((error: unknown) => {
+        logger.error({ err: error, userId }, 'Failed to remove the older data-export links');
+      });
 
       audit.record({
         action: 'account.data_export_request',

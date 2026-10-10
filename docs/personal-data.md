@@ -39,15 +39,15 @@ One JSON file, English keys, with a Hebrew note at the top (`about`) saying what
 sections are always all there, empty when there is nothing, and `truncated` lists the sections that hold only the
 newest rows (empty for nearly everyone):
 
-| Section       | From                                                  | Notes                                                                                                                                        |
-| ------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `account`     | `users`                                               | Email, name, role, status, the Google id (an identifier, not a credential), versions of the documents accepted, dates; and `hasPassword`.    |
-| `bots`        | `connections`                                         | Each bot with its strategy's key and name, its exchange sub-account (label, reference, uid, permissions, state). **No key or secret.**       |
-| `orders`      | `orders`                                              | Every field of an order the person can use. Not the diagnostic text, nor the exchange's raw reply.                                           |
-| `consents`    | `consents`                                            | What was accepted, which version, from where (the evidence).                                                                                 |
-| `devices`     | `refreshsessions`                                     | When, from which address and browser, until when. Not the tokens.                                                                            |
-| `securityLog` | `auditlogs` where the person **is the actor**         | Action, target, outcome, time. **Not the free-form `metadata`, and not the address and browser** (see the limits). The newest 5,000 entries. |
-| `emailLinks`  | the four email-link collections, and the export's own | Which links were sent (`kind`), to which address, when, until when, and whether used. Not the stored form of the link.                       |
+| Section       | From                                                  | Notes                                                                                                                                                          |
+| ------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `account`     | `users`                                               | Email, name, role, status, the Google id (an identifier, not a credential), versions of the documents accepted, dates; and `hasPassword`.                      |
+| `bots`        | `connections`                                         | Each bot with its strategy's key and name, its exchange sub-account (label, reference, uid, permissions, state). **No key or secret.**                         |
+| `orders`      | `orders`                                              | Every field of an order the person can use. Not the diagnostic text, nor the exchange's raw reply.                                                             |
+| `consents`    | `consents`                                            | What was accepted, which version, from where (the evidence).                                                                                                   |
+| `devices`     | `refreshsessions`                                     | When, from which address and browser, until when. Not the tokens.                                                                                              |
+| `securityLog` | `auditlogs` where the person **is the actor**         | Action, target type, outcome, time. **Not the target's id, the free-form `metadata`, nor the address and browser** (see the limits). The newest 5,000 entries. |
+| `emailLinks`  | the four email-link collections, and the export's own | Which links were sent (`kind`), to which address, when, until when, and whether used. Not the stored form of the link.                                         |
 
 **Never in the file:** the password hash, the two-factor secret and backup codes, the exchange keys, the stored form of any
 link or token, the internal counters and locks of the sign-in, and other people's data.
@@ -97,8 +97,16 @@ ones (`two_factor_code_required`, `cooldown`, `changed_meanwhile`, `mail_failed`
   password-reset request is logged under the account it was aimed at, with the address of whoever sent it - so the
   log of a person can hold the data of a stranger who only tried the account. The person's own addresses are in
   `devices` (their sessions) and `consents`. The log itself, as events, is given.
-- **The log is cut at its newest 5,000 entries** (`limit` in the map; `truncated: ['securityLog']`), because anyone can
-  add rows to it by trying the account. The same goes for any future collection a stranger can write to.
+- **Every list is capped at its newest rows** (`DEFAULT_ROW_LIMIT`, 20,000, unless the map sets less; the log is set to
+  5,000) and the file says which sections were cut (`truncated`). The log because anyone can add rows to it by trying
+  the account; the orders because they grow with every signal; the rest so no download is unbounded. The log is
+  read by `{ actorUserId, createdAt }` (an index of its own - run `pnpm db:indexes` on deploy).
+- **The target of a log entry** (`targetId`) is left out: for an admin acting on someone it names another person's
+  account. `targetType` stays. Revisit when admin routes act on accounts.
+- **If the answer is lost after the server built the file** (the connection drops mid-download), the link is spent:
+  the person asks for a new one. Spending first is what makes it single-use; the page keeps the file it was given
+  only against a failure of the browser's own save. Likewise a session that ends between opening the link and
+  pressing the button sends the person to sign in, and the link is opened again from the email.
 - **The link carries its token in the query string** (`/account/export?token=...`), like the email-change link, and
   not in a fragment: the page is behind sign-in, and the way back after signing in keeps the path and the query, not
   the fragment. It reaches the web host's access log for the hour it lives; redeeming it needs the owner's session,

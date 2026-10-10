@@ -24,6 +24,7 @@ import { ConsentModel } from '../../legal/consent.model.js';
 import { OrderModel } from '../../orders/order.model.js';
 import { UserModel } from '../../users/user.model.js';
 import { DATA_EXPORT_COOLDOWN_SECONDS } from './data-export.service.js';
+import { DEFAULT_ROW_LIMIT } from './personal-data-map.js';
 import { DataExportTokenModel } from './data-export-token.model.js';
 
 useMemoryMongo();
@@ -188,6 +189,19 @@ describe('POST /api/account/data-export', () => {
     expect(await DataExportTokenModel.countDocuments({})).toBe(1);
     expect((await download(cookie, first)).status).toBe(400);
     expect((await download(cookie, second)).status).toBe(200);
+  });
+
+  it('keeps the link the person already had when the mail for a newer one does not leave', async () => {
+    await makeUser();
+    const cookie = await signIn();
+    const first = await askAndRead(cookie);
+    await skipCooldown();
+    mailer.failWith(new Error('smtp down'));
+
+    expect((await ask(cookie)).status).toBe(503);
+
+    expect(await DataExportTokenModel.countDocuments({})).toBe(1);
+    expect((await download(cookie, first)).status).toBe(200);
   });
 
   it('gives the minute back when the mail does not leave, and keeps no link', async () => {
@@ -694,6 +708,34 @@ describe('what the file holds', () => {
     expect(actions).not.toContain('test.event-0');
     expect(actions).toContain('test.event-5000');
   });
+
+  it('caps every list, not only the log - the newest rows of the consents are kept', async () => {
+    const user = await makeUser();
+    const cookie = await signIn();
+    const start = Date.now() - 10_000_000;
+    await ConsentModel.insertMany(
+      Array.from({ length: DEFAULT_ROW_LIMIT + 1 }, (_, i) => ({
+        userId: user._id,
+        document: 'risk',
+        version: '2026-10-10',
+        via: 'bot_start',
+        connectionId: new Types.ObjectId(),
+        ip: '203.0.113.7',
+        userAgent: `ua-${String(i)}`,
+        createdAt: new Date(start + i),
+      })),
+      { ordered: false },
+    );
+
+    const res = await download(cookie, await askAndRead(cookie));
+
+    expect(res.status).toBe(200);
+    expect(res.body.truncated).toEqual(['consents']);
+    const agents = (res.body.consents as { userAgent: string }[]).map((c) => c.userAgent);
+    expect(agents).toHaveLength(DEFAULT_ROW_LIMIT);
+    expect(agents).not.toContain('ua-0');
+    expect(agents).toContain(`ua-${String(DEFAULT_ROW_LIMIT)}`);
+  }, 60_000);
 
   it('says nothing was cut when nothing was', async () => {
     await makeUser();

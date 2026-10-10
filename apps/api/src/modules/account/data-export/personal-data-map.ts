@@ -30,9 +30,10 @@ export interface PersonalCollection {
   /** Put on every row of a merged section, to tell the collections apart. */
   readonly label?: string;
   /**
-   * The most rows given back (the newest), where something outside the person can add rows to
-   * their collection - a stranger's failed sign-in is logged under the account it tried. The file
-   * says so when it was cut (`truncated`).
+   * The most rows given back (the newest) from a list. Every list has one - `DEFAULT_ROW_LIMIT` unless
+   * set here - so a collection that grows with use (orders) or that a stranger can add rows to (a failed
+   * sign-in is logged under the account it tried) cannot make a download unbounded. The file says
+   * so when it was cut (`truncated`).
    */
   readonly limit?: number;
   readonly fields: Readonly<Record<string, FieldRule>>;
@@ -233,9 +234,11 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
       actorUserId: THE_PERSON,
       action: yes,
       targetType: yes,
-      targetId: yes,
       outcome: yes,
       createdAt: yes,
+      targetId: no(
+        "it names what the entry was about, which can be another person's account when the person acted on someone (an admin); revisit when admin routes do that",
+      ),
       ip: no(
         "a failed sign-in or a reset request is logged under the account it was aimed at, with the address of whoever sent it - another person's data. The person's own addresses are in `devices` and `consents`",
       ),
@@ -318,6 +321,9 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
     authoredBy: [],
   },
 };
+
+/** The most rows of one list a copy holds, unless the map says less. */
+export const DEFAULT_ROW_LIMIT = 20_000;
 
 /** The fields of a collection that go into the person's copy, as database paths. */
 export const exportedPaths = (rule: PersonalCollection): string[] =>
