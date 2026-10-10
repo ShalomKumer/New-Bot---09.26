@@ -95,6 +95,9 @@ const userSchema = new Schema(
     /** The same for the email-change link (`account/email-change`): one atomic claim is the cooldown. */
     emailChangeSentAt: { type: Date, select: false },
 
+    /** The same for the data-export link (`account/data-export`). */
+    dataExportSentAt: { type: Date, select: false },
+
     /**
      * Brute-force protection. Counted per account (not per IP) so an attacker
      * rotating addresses still hits the lock. Reset to zero on a successful login.
