@@ -15,11 +15,11 @@ const dateOf = (version: string): string =>
 
 /** The sections of a document, each under its own heading; a section's list follows its paragraphs. */
 export const LegalSections = ({ sections }: { readonly sections: readonly LegalSection[] }) =>
-  sections.map((section, index) => (
-    <section key={section.heading} aria-labelledby={`legal-section-${String(index)}`}>
-      <h2 id={`legal-section-${String(index)}`} className="mb-3 text-xl font-semibold">
-        {section.heading}
-      </h2>
+  sections.map((section) => (
+    // A heading per section, and no landmark: a document of fifteen sections would otherwise be
+    // fifteen "regions" in a screen reader's landmark list.
+    <section key={section.heading}>
+      <h2 className="mb-3 text-xl font-semibold">{section.heading}</h2>
       <div className="flex flex-col gap-3 leading-7">
         {section.paragraphs.map((text) => (
           <p key={text}>{text}</p>

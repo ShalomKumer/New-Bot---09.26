@@ -81,7 +81,8 @@ minimalist UI, Hebrew RTL, light default + dark.
   `@app/shared`). Registration and `/api/legal/accept` carry the versions the person SAW (anything but the
   version in force is `409 LEGAL_VERSION_OUTDATED`); starting a bot needs `riskAccepted`, checked before the key
   leaves for the exchange. The evidence (`consents`, append-only) is written BEFORE the account's flags, and
-  `requireLegalConsent` closes every product route without them (`403 LEGAL_CONSENT_REQUIRED`). The texts are
+  `requireLegalConsent` closes every product route without them (`403 LEGAL_CONSENT_REQUIRED`) - except
+  seeing, renaming, pausing and deleting a bot, which stay open (whoever declines new terms can still stop it). The texts are
   drafts for a lawyer, pinned to their version by a test (see `docs/legal.md`, "Before launch").
 - Email links are single-use and only their SHA-256 is stored. Verification: 24h, redeemed only by
   the signed-in account it was issued to, and only against the address it was sent to - an unverified

@@ -183,7 +183,7 @@ export const RegisterPage = () => {
               setLegalError(undefined);
             }}
             error={legalError}
-            disabled={submitting}
+            locked={submitting}
           />
 
           <Button type="submit" variant="secondary" loading={submitting} className="mt-1 w-full">

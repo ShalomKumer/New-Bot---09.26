@@ -78,6 +78,16 @@ export const RequireGuest = () => {
   return <Outlet />;
 };
 
+export interface RequireVerifiedProps {
+  /**
+   * For the pages an account must keep even before it accepts the documents in force: its own bots (to
+   * see, pause and delete them - whoever declines new terms must be able to stop what runs for them)
+   * and its account (password, two-factor, sessions). What the API leaves open the page leaves open;
+   * anything on them that starts or moves a bot is refused by the API and ends at the accept screen.
+   */
+  readonly allowUnacceptedLegal?: boolean;
+}
+
 /**
  * Every product route (strategies, bots, guides, ...) - the site
  * has no unverified-but-functional tier. A visitor is sent to sign in and
@@ -85,13 +95,13 @@ export const RequireGuest = () => {
  * still to accept goes to `/legal/accept` first; a signed-in but
  * unverified user is sent to finish verifying instead of seeing the page.
  */
-export const RequireVerified = () => {
+export const RequireVerified = ({ allowUnacceptedLegal = false }: RequireVerifiedProps) => {
   const { user, loading } = useAuth();
   const location = useLocation();
 
   if (loading) return <SessionCheck />;
   if (user === null) return signInRedirect(location);
-  if (user.legalPending.length > 0) return acceptFirstRedirect(location);
+  if (!allowUnacceptedLegal && user.legalPending.length > 0) return acceptFirstRedirect(location);
   if (!user.emailVerified) return <Navigate to="/verify-email" replace />;
   return <Outlet />;
 };

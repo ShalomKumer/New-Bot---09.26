@@ -70,11 +70,15 @@ export const App = ({ client, botsClient }: AppProps) => (
               <Route path="/strategies" element={<StrategiesPage />} />
               <Route path="/strategies/:id" element={<StrategyDetailPage />} />
               <Route path="/strategies/:id/start" element={<StartTradingPage />} />
-              <Route path="/bots" element={<MyBotsPage />} />
               <Route path="/bots/:id/switch-account" element={<SwitchAccountPage />} />
-              <Route path="/account" element={<AccountPage />} />
               <Route path="/account/add-password" element={<AddPasswordPage />} />
               <Route path="/account/confirm-email" element={<ConfirmEmailChangePage />} />
+            </Route>
+            {/* Open to an account that has not accepted the documents in force: its bots (to stop them)
+                and its account. The API closes what starts or moves a bot. */}
+            <Route element={<RequireVerified allowUnacceptedLegal />}>
+              <Route path="/bots" element={<MyBotsPage />} />
+              <Route path="/account" element={<AccountPage />} />
             </Route>
             <Route element={<RequireAdmin />}>
               <Route path="/strategies/new" element={<StrategyCreatePage />} />

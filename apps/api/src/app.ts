@@ -217,7 +217,13 @@ export const createApp = ({
   });
   app.use(
     '/api/connections',
-    createConnectionsRouter({ service: connectionService, requireAuth: requireProductAuth }),
+    createConnectionsRouter({
+      service: connectionService,
+      // Seeing, renaming, pausing and deleting a bot stay open without the documents; the router
+      // closes what starts a bot or changes where it trades.
+      requireAuth: requireVerifiedAuth,
+      requireLegal: requireLegalConsent,
+    }),
   );
 
   const guideService = createGuideService({ logger });

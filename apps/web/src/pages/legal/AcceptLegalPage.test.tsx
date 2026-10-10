@@ -133,7 +133,7 @@ describe('AcceptLegalPage', () => {
     await userEvent.type(screen.getByRole('checkbox'), '{Enter}');
 
     expect(client.acceptLegal).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('checkbox')).toBeDisabled();
+    expect(screen.getByRole('checkbox')).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('sends an account with nothing pending straight on', async () => {

@@ -364,6 +364,36 @@ export const createConnectionService = ({
         throw error;
       }
 
+      /** The sub-account is already connected: the answer is the same whether this is seen early or at the write. */
+      const refuseTakenAccount = async (): Promise<never> => {
+        // A double submit by this very user (same key, same strategy) violates both unique
+        // indexes, and MongoDB names whichever it checks first: it is not a key held elsewhere,
+        // and must not be recorded as one.
+        if ((await ConnectionModel.exists({ userId, botId: bot._id })) !== null) {
+          throw alreadyConnectedToBot();
+        }
+        // Someone else runs a bot on it (or this user, on another strategy). Both get the same
+        // answer, and both are recorded: a key for a sub-account that is already connected
+        // elsewhere is worth knowing about.
+        audit.record({
+          action: 'connection.create',
+          outcome: 'failure',
+          actorUserId: userId,
+          ip: meta.ip,
+          userAgent: meta.userAgent,
+          metadata: { reason: 'sub_account_already_connected', exchange: input.exchange },
+        });
+        throw exchangeAccountTaken();
+      };
+
+      // Early, so a start that cannot succeed leaves no proof behind; the unique index still has the
+      // last word at the write (a race between two starts).
+      const held = await ConnectionModel.exists({
+        'account.exchange': input.exchange,
+        'account.exchangeUid': exchangeUid,
+      });
+      if (held !== null) return refuseTakenAccount();
+
       const _id = new Types.ObjectId();
       const verifiedAt = new Date();
       // The proof goes first, under the id the bot is about to get: a bot never exists without it,
@@ -399,26 +429,7 @@ export const createConnectionService = ({
 
         return toView(connection, new Map([[bot._id.toString(), toBotSummary(bot)]]));
       } catch (error) {
-        if (isDuplicateKeyOn(error, 'account.exchangeUid')) {
-          // A double submit by this very user (same key, same strategy) violates both unique
-          // indexes, and MongoDB names whichever it checks first: it is not a key held elsewhere,
-          // and must not be recorded as one.
-          if ((await ConnectionModel.exists({ userId, botId: bot._id })) !== null) {
-            throw alreadyConnectedToBot();
-          }
-          // Someone else runs a bot on it (or this user, on another strategy). Both get the same
-          // answer, and both are recorded: a key for a sub-account that is already connected
-          // elsewhere is worth knowing about.
-          audit.record({
-            action: 'connection.create',
-            outcome: 'failure',
-            actorUserId: userId,
-            ip: meta.ip,
-            userAgent: meta.userAgent,
-            metadata: { reason: 'sub_account_already_connected', exchange: input.exchange },
-          });
-          throw exchangeAccountTaken();
-        }
+        if (isDuplicateKeyOn(error, 'account.exchangeUid')) return refuseTakenAccount();
         // The (user, strategy) index: a second request for the same strategy won the race. Any
         // other duplicate is not that, and must not be told to the user as if it were.
         if (isDuplicateKeyOn(error, 'botId')) throw alreadyConnectedToBot();

@@ -383,14 +383,36 @@ describe('App routing - the legal documents', () => {
     expect(await screen.findByRole('heading', { level: 1, name: /^שלום, / })).toBeVisible();
   });
 
-  it('keeps the account page of someone with documents to accept behind the accept screen too', async () => {
+  it('keeps a person with documents to accept able to see and stop their bots, and to manage the account', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ emailVerified: true, legalPending: ['privacy'] }));
+    const botsClient = createFakeBotsClient();
+    botsClient.listConnections.mockResolvedValue([sampleConnection()]);
+
+    renderAt('/bots', client, botsClient);
+    expect(await screen.findByRole('heading', { level: 1, name: 'בוטים' })).toBeVisible();
+  });
+
+  it('...and the account page', async () => {
     const client = createFakeAuthClient();
     client.me.mockResolvedValue(sampleUser({ emailVerified: true, legalPending: ['privacy'] }));
 
     renderAt('/account', client);
 
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'אישור תנאי השימוש' }),
-    ).toBeVisible();
+    expect(await screen.findByRole('heading', { level: 1, name: 'החשבון שלי' })).toBeVisible();
   });
+
+  it.each(['/account/add-password', '/bots/conn-1/switch-account', '/strategies/bot-1/start'])(
+    'still sends the person to accept before %s - a page that adds a sign-in or moves a bot',
+    async (route) => {
+      const client = createFakeAuthClient();
+      client.me.mockResolvedValue(sampleUser({ emailVerified: true, legalPending: ['privacy'] }));
+
+      renderAt(route, client);
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'אישור תנאי השימוש' }),
+      ).toBeVisible();
+    },
+  );
 });

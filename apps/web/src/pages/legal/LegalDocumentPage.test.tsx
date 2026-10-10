@@ -65,7 +65,8 @@ describe('LegalSections', () => {
       />,
     );
 
-    const first = screen.getByRole('region', { name: 'ראשון' });
+    const first = screen.getByRole('heading', { level: 2, name: 'ראשון' })
+      .parentElement as HTMLElement;
     expect(
       within(first)
         .getAllByRole('listitem')
@@ -74,6 +75,10 @@ describe('LegalSections', () => {
     expect(
       within(first).getByText('פסקה ב').compareDocumentPosition(within(first).getByRole('list')),
     ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(within(screen.getByRole('region', { name: 'שני' })).queryByRole('list')).toBeNull();
+    const second = screen.getByRole('heading', { level: 2, name: 'שני' })
+      .parentElement as HTMLElement;
+    expect(within(second).queryByRole('list')).toBeNull();
+    // Sections are headings, not landmarks.
+    expect(screen.queryAllByRole('region')).toHaveLength(0);
   });
 });

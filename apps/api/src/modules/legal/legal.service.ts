@@ -55,7 +55,10 @@ export const createLegalService = (logger: Logger): LegalService => {
   const audit = createAuditService(logger);
 
   const assertCurrent: LegalService['assertCurrent'] = (shown) => {
-    for (const [document, version] of Object.entries(shown) as [LegalDocument, string][]) {
+    const entries = Object.entries(shown) as [LegalDocument, string][];
+    // Nothing to compare would pass for anything: a caller that names no document has a bug.
+    if (entries.length === 0) throw new Error('assertCurrent needs at least one document');
+    for (const [document, version] of entries) {
       if (version !== CURRENT_LEGAL_VERSIONS[document]) throw new LegalVersionOutdatedError();
     }
   };

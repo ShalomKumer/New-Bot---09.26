@@ -55,6 +55,9 @@ While any text has a `[bracketed placeholder]` in it, the draft notice (`DRAFT_N
 | `ip`, `userAgent`     | From the request, clipped to the column size - a long header never stops an acceptance. |
 | `createdAt`           | When.                                                                                   |
 
+`ip` is as trustworthy as `req.ip`: the API trusts exactly one proxy (`trust proxy 1`), so behind anything else the
+header is forgeable and so is this field.
+
 A unique index on `(userId, document, version, botId)` makes the same acceptance twice (a double click, two tabs)
 one row. Run `pnpm db:indexes` on deploy, like the other indexes.
 
@@ -64,8 +67,8 @@ the row. An account is therefore never open without proof; if the second write f
 the person is asked again.
 
 The risk disclosure leaves no flag on the account. A row can exist for a bot that was never saved: the proof is
-written after the key is verified and before the bot is stored, so a start that fails in between (a race on the same
-sub-account) leaves the record of a click that did happen.
+written after the key is verified and after the sub-account was seen to be free, but before the bot is stored, so a
+start that fails in between (a race on the same sub-account) leaves the record of a click that did happen.
 
 ## Rules
 
@@ -89,9 +92,13 @@ sub-account) leaves the record of a click that did happen.
 | `GET /api/auth/me`, login, refresh | The user carries `legalPending`: the account documents still to accept (`[]` when open).                                   |
 
 **Closed without the documents** (`403 LEGAL_CONSENT_REQUIRED`, after the verified-email check): `/api/bots`,
-`/api/connections`, `/api/guides`, `/api/guide-images` and every `/api/admin/*` route.
-**Always open:** `/api/auth/*`, `/api/account/*`, `/api/legal/*` and `/health` - a person who has not accepted can
-still read, accept, manage the account and sign out.
+`/api/guides`, `/api/guide-images` and every `/api/admin/*` route - and, under `/api/connections`, **what starts a bot
+or changes where it trades**: start, turning a bot back on (`PATCH /:id/status` with `active`), checking or replacing a
+key, moving it to another account.
+**Always open:** `/api/auth/*`, `/api/account/*`, `/api/legal/*`, `/health` - and, under `/api/connections`, **what
+shows or stops a bot**: list, get, rename, pause (`PATCH /:id/status` with `paused`) and delete. Whoever declines new
+terms must still be able to stop what runs for them; a person locked out of that could only revoke the key at the
+exchange.
 
 A brand-new Google account has accepted nothing (`docs/google-oauth.md`): it is created, signed in and closed until it
 passes the accept screen.
@@ -105,13 +112,13 @@ An audit entry `legal.accept` is written for the account documents (with `via` a
 
 ## The site
 
-| Where                               | What                                                                                                                                              |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/legal/terms`, `/privacy`, `/risk` | Open to everyone; linked from the footer of every page.                                                                                           |
-| `/register`                         | One `Checkbox` for terms, privacy and being 18+; the links open in another tab so the form keeps its values.                                      |
-| `/legal/accept`                     | The one signed-in page open to an account with documents to accept; sends on to where the person was going.                                       |
-| Start-a-bot form                    | A box for the risk disclosure, above the button; `AccountForm` takes `requireRisk`.                                                               |
-| Guards                              | `RequireVerified`, `RequireAdmin`, `RequireAccepted` (`/verify-email`) and `RequireGuest` send an account with `legalPending` to `/legal/accept`. |
+| Where                               | What                                                                                                                                                                                                                                                         |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/legal/terms`, `/privacy`, `/risk` | Open to everyone; linked from the footer of every page.                                                                                                                                                                                                      |
+| `/register`                         | One `Checkbox` for terms, privacy and being 18+; the links open in another tab so the form keeps its values.                                                                                                                                                 |
+| `/legal/accept`                     | The one signed-in page open to an account with documents to accept; sends on to where the person was going.                                                                                                                                                  |
+| Start-a-bot form                    | A box for the risk disclosure, above the button; `AccountForm` takes `requireRisk`.                                                                                                                                                                          |
+| Guards                              | `RequireVerified`, `RequireAdmin`, `RequireAccepted` (`/verify-email`) and `RequireGuest` send an account with `legalPending` to `/legal/accept`. `/bots` and `/account` use `RequireVerified allowUnacceptedLegal`: they stay open, as the API leaves them. |
 
 A `LEGAL_CONSENT_REQUIRED` that still reaches a page (a text changed while it was open) is handled by
 `useRedirectOnEmailNotVerified`: it asks who is signed in again and goes to the accept screen.
@@ -170,5 +177,7 @@ real user (`docs/roadmap.md`):
   with a lawyer or an accountant.
 - Retention of `consents` and the audit log after an account closes, and **account deletion / data export** (GDPR
   rights) - neither exists in the product; the privacy policy points to the privacy contact meanwhile.
+- **The signal worker** (not built yet) must decide whether a bot of an account that never accepts a new text keeps
+  trading. Today nothing stops it: only starting, resuming and moving are closed.
 - **Running bots when the risk text changes.** A new risk version is asked only when the next bot starts. Whether a
   bot that already runs should be paused until its owner accepts the new text is open.

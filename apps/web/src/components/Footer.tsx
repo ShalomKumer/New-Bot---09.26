@@ -14,7 +14,7 @@ export const Footer = () => (
         <Link
           key={document}
           to={LEGAL_PATHS[document]}
-          className="underline underline-offset-4 hover:text-ink"
+          className="inline-flex min-h-6 items-center underline underline-offset-4 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           {label}
         </Link>

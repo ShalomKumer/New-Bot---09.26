@@ -39,6 +39,9 @@ const renderRoutes = (route: string, client = createFakeAuthClient()) => {
       <Route element={<RequireVerified />}>
         <Route path="/bots" element={<p>bots page</p>} />
       </Route>
+      <Route element={<RequireVerified allowUnacceptedLegal />}>
+        <Route path="/my-bots" element={<p>my bots page</p>} />
+      </Route>
       <Route element={<RequireAdmin />}>
         <Route path="/admin/bots" element={<p>admin bots page</p>} />
       </Route>
@@ -257,6 +260,21 @@ describe('documents still to accept', () => {
     renderRoutes('/bots', signedIn(pending({ legalPending: [] })));
 
     expect(await screen.findByText('bots page')).toBeInTheDocument();
+  });
+
+  it('RequireVerified with allowUnacceptedLegal lets the account in - but still asks for a verified email and a session', async () => {
+    renderRoutes('/my-bots', signedIn(pending()));
+    expect(await screen.findByText('my bots page')).toBeInTheDocument();
+  });
+
+  it('RequireVerified with allowUnacceptedLegal still sends an unverified account to verify', async () => {
+    renderRoutes('/my-bots', signedIn(pending({ emailVerified: false, legalPending: [] })));
+    expect(await screen.findByText('verify page')).toBeInTheDocument();
+  });
+
+  it('RequireVerified with allowUnacceptedLegal still sends a visitor to sign in', async () => {
+    renderRoutes('/my-bots');
+    expect(await screen.findByText('login page, from=/my-bots')).toBeInTheDocument();
   });
 
   it('RequireAccepted sends the account to the accept screen too', async () => {

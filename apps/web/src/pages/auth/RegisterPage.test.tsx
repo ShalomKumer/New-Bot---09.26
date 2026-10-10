@@ -148,7 +148,7 @@ describe('RegisterPage - the documents', () => {
     const f = await fillValidForm();
     await userEvent.click(f.submit);
 
-    expect(screen.getByRole('checkbox')).toBeDisabled();
+    expect(screen.getByRole('checkbox')).toHaveAttribute('aria-disabled', 'true');
   });
 });
 

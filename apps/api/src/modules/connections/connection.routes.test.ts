@@ -2622,6 +2622,145 @@ describe('the risk disclosure when a bot is started', () => {
   });
 });
 
+describe('an account that has not accepted the documents in force', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** A user with a running bot, then a text moves on: the account has to accept again. */
+  const setupUnaccepted = async () => {
+    const running = await setupRunningBot();
+    await UserModel.updateOne(
+      { _id: running.userId },
+      { $unset: { termsVersion: 1, privacyVersion: 1 } },
+    );
+    return running;
+  };
+
+  const status = (cookie: string, id: string, next: 'active' | 'paused') =>
+    request(app)
+      .patch(`/api/connections/${id}/status`)
+      .set('Cookie', cookie)
+      .send({ status: next });
+
+  it('can still see its bots, rename the account, pause and delete - whoever declines new terms can stop what runs', async () => {
+    const { user, connection } = await setupUnaccepted();
+
+    const list = await request(app).get('/api/connections').set('Cookie', user);
+    const one = await request(app).get(`/api/connections/${connection.id}`).set('Cookie', user);
+    const renamed = await request(app)
+      .patch(`/api/connections/${connection.id}/account`)
+      .set('Cookie', user)
+      .send({ label: 'Renamed' });
+    const paused = await status(user, connection.id, 'paused');
+    const deleted = await request(app)
+      .delete(`/api/connections/${connection.id}`)
+      .set('Cookie', user);
+
+    expect([list.status, one.status, renamed.status, paused.status, deleted.status]).toEqual([
+      200, 200, 200, 200, 204,
+    ]);
+    expect(await ConnectionModel.countDocuments()).toBe(0);
+  });
+
+  it('cannot turn a bot on again, and the exchange is not asked', async () => {
+    const { user, connection } = await setupUnaccepted();
+    expect((await status(user, connection.id, 'paused')).status).toBe(200);
+
+    const res = await status(user, connection.id, 'active');
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('LEGAL_CONSENT_REQUIRED');
+    expect((await ConnectionModel.findById(connection.id))?.status).toBe('paused');
+  });
+
+  it('cannot start a bot, check a key, replace it, or move the bot to another account - and the exchange is never asked', async () => {
+    const { admin, user, connection } = await setupUnaccepted();
+    const another = await createActiveBot(admin, { key: 'another-strategy' });
+    const before = exchangeCalls;
+
+    const responses = await Promise.all([
+      startBot(user, another.id),
+      request(app)
+        .put(`/api/connections/${connection.id}/account/key`)
+        .set('Cookie', user)
+        .send({ apiKey: 'a-valid-looking-key-2', apiSecret: 'a-valid-looking-secret' }),
+      request(app)
+        .post(`/api/connections/${connection.id}/account/check`)
+        .set('Cookie', user)
+        .send({
+          exchange: 'binance',
+          apiKey: 'a-valid-looking-key-3',
+          apiSecret: 'a-valid-looking-secret',
+        }),
+      request(app).put(`/api/connections/${connection.id}/account`).set('Cookie', user).send({
+        exchange: 'binance',
+        label: 'Moved',
+        subAccountRef: 'sub-moved',
+        apiKey: 'a-valid-looking-key-4',
+        apiSecret: 'a-valid-looking-secret',
+        expectedAccount: connection.account.token,
+      }),
+    ]);
+
+    expect(responses.map((r) => [r.status, r.body.error?.code])).toEqual(
+      Array(4).fill([403, 'LEGAL_CONSENT_REQUIRED']),
+    );
+    expect(exchangeCalls).toBe(before);
+    expect(await ConnectionModel.countDocuments()).toBe(1);
+  });
+
+  it('is told the documents are the problem even for a body that is wrong in other ways', async () => {
+    const { user } = await setupUnaccepted();
+
+    const res = await request(app)
+      .post('/api/connections')
+      .set('Cookie', user)
+      .send({ botId: 'x' });
+
+    expect(res.body.error.code).toBe('LEGAL_CONSENT_REQUIRED');
+  });
+
+  it('opens again the moment the documents are accepted', async () => {
+    const { admin, user } = await setupUnaccepted();
+    const another = await createActiveBot(admin, { key: 'another-strategy' });
+    await request(app).post('/api/legal/accept').set('Cookie', user).send(ACCEPTED_LEGAL);
+
+    const res = await startBot(user, another.id);
+
+    expect(res.status).toBe(201);
+  });
+});
+
+describe('a start that cannot succeed leaves no proof of the risk disclosure', () => {
+  it('refuses a sub-account that is already connected before anything is recorded', async () => {
+    const { cookie: admin } = await registerAdmin();
+    const { cookie: alice } = await registerUser('alice@example.com', 'Alice');
+    const { cookie: bob } = await registerUser('bob@example.com', 'Bob');
+    const bot = await createActiveBot(admin);
+    expect((await startBot(alice, bot.id, { apiKey: 'shared-key' })).status).toBe(201);
+    const rowsBefore = await ConsentModel.countDocuments({ document: 'risk' });
+
+    const res = await startBot(bob, bot.id, { apiKey: 'shared-key' });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('EXCHANGE_ACCOUNT_TAKEN');
+    expect(await ConsentModel.countDocuments({ document: 'risk' })).toBe(rowsBefore);
+  });
+
+  it('answers a double submit by the same person the same way, with no second proof', async () => {
+    const { cookie: admin } = await registerAdmin();
+    const { cookie: user } = await registerUser('shalom@example.com');
+    const bot = await createActiveBot(admin);
+    expect((await startBot(user, bot.id, { apiKey: 'shared-key' })).status).toBe(201);
+
+    const again = await startBot(user, bot.id, { apiKey: 'shared-key' });
+
+    expect(again.status).toBe(409);
+    expect(await ConsentModel.countDocuments({ document: 'risk' })).toBe(1);
+  });
+});
+
 describe('turning a bot on and off', () => {
   // A failed assertion must not leave a spy behind for the tests after it.
   afterEach(() => {

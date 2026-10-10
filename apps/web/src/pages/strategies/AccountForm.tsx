@@ -188,7 +188,7 @@ export const AccountForm = ({
             setRiskError(undefined);
           }}
           error={riskError}
-          disabled={submitting}
+          locked={submitting}
         />
       )}
 

@@ -282,8 +282,8 @@ describe('POST /api/legal/accept', () => {
 describe('the gate on the product routes', () => {
   const PRODUCT = [
     '/api/bots',
-    '/api/connections',
     '/api/guides',
+    '/api/guide-images/507f1f77bcf86cd799439011',
     '/api/admin/bots',
     '/api/admin/guides',
   ];
@@ -351,6 +351,28 @@ describe('the gate on the product routes', () => {
     expect(out.status).toBe(204);
   });
 
+  it('closes what starts a bot - and shows an account that accepted nothing the bots it already has', async () => {
+    const { cookie } = await accountWithoutConsent();
+
+    const start = await request(app).post('/api/connections').set('Cookie', cookie).send({});
+    const list = await request(app).get('/api/connections').set('Cookie', cookie);
+
+    expect(start.status).toBe(403);
+    expect(start.body.error.code).toBe('LEGAL_CONSENT_REQUIRED');
+    expect(list.status).toBe(200);
+  });
+
+  it('keeps the legal check ahead of the body: a start that is closed is refused as such, not as malformed', async () => {
+    const { cookie } = await accountWithoutConsent();
+
+    const res = await request(app)
+      .post('/api/connections')
+      .set('Cookie', cookie)
+      .send({ nonsense: 1 });
+
+    expect(res.body.error.code).toBe('LEGAL_CONSENT_REQUIRED');
+  });
+
   it('asks for the verified email first, as before', async () => {
     const { cookie } = await accountWithoutConsent({ emailVerified: false });
 
@@ -370,6 +392,15 @@ describe('the gate on the product routes', () => {
     await UserModel.updateOne({ email: 'shalom@example.com' }, { $set: { emailVerified: true } });
 
     expect((await request(app).get('/api/bots').set('Cookie', cookie)).status).toBe(200);
+  });
+});
+
+describe('assertCurrent', () => {
+  it('refuses to compare nothing', async () => {
+    const { createLegalService } = await import('./legal.service.js');
+    const legal = createLegalService(createTestLogger(env));
+
+    expect(() => legal.assertCurrent({})).toThrow('at least one document');
   });
 });
 

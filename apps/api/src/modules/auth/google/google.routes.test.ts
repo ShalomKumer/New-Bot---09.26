@@ -14,6 +14,7 @@ import {
   waitForAuditCount,
   waitForAuditEntry,
 } from '../../../test/helpers.js';
+import { ConsentModel } from '../../legal/consent.model.js';
 import { EmailChangeUndoTokenModel } from '../../account/email-change/email-change-undo-token.model.js';
 import { AuditLogModel } from '../../audit/audit-log.model.js';
 import { UserModel } from '../../users/user.model.js';
@@ -220,6 +221,44 @@ describe('GET /api/auth/google/callback - success', () => {
     expect(me.status).toBe(200);
     expect(me.body.user).toMatchObject({ email: PROFILE.email, emailVerified: true });
     expect(me.body.user.googleId).toBeUndefined();
+  });
+
+  it('leaves a brand-new account closed - it has accepted nothing - until it passes the accept route', async () => {
+    const res = await signIn();
+    const cookie = Object.values(cookiesOf(res))
+      .map((c) => c.split(';')[0]!)
+      .join('; ');
+
+    const me = await request(app).get('/api/auth/me').set('Cookie', cookie);
+    expect(me.body.user.legalPending).toEqual(['terms', 'privacy']);
+    const closed = await request(app).get('/api/bots').set('Cookie', cookie);
+    expect(closed.status).toBe(403);
+    expect(closed.body.error.code).toBe('LEGAL_CONSENT_REQUIRED');
+
+    const accepted = await request(app)
+      .post('/api/legal/accept')
+      .set('Cookie', cookie)
+      .send(ACCEPTED_LEGAL);
+    expect(accepted.status).toBe(200);
+    expect((await request(app).get('/api/bots').set('Cookie', cookie)).status).toBe(200);
+    const user = await UserModel.findOne({ email: PROFILE.email });
+    expect(await ConsentModel.countDocuments({ userId: user!._id, via: 'accept' })).toBe(2);
+  });
+
+  it('leaves a returning Google account as it was: no new question, no new row', async () => {
+    await signIn();
+    const second = await signIn();
+    const cookie = Object.values(cookiesOf(second))
+      .map((c) => c.split(';')[0]!)
+      .join('; ');
+    await request(app).post('/api/legal/accept').set('Cookie', cookie).send(ACCEPTED_LEGAL);
+    const third = await signIn();
+    const again = Object.values(cookiesOf(third))
+      .map((c) => c.split(';')[0]!)
+      .join('; ');
+
+    expect((await request(app).get('/api/bots').set('Cookie', again)).status).toBe(200);
+    expect(await ConsentModel.countDocuments()).toBe(2);
   });
 
   it('hands Google the verifier and nonce from the cookie, not from the request', async () => {

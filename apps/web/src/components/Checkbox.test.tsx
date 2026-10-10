@@ -47,6 +47,35 @@ describe('Checkbox', () => {
     expect(screen.getByRole('checkbox')).not.toHaveAttribute('aria-invalid');
   });
 
+  it('while locked: stays focusable and announced as unavailable, but a click or Space changes nothing', async () => {
+    const onChange = vi.fn();
+    render(<Checkbox label="מסכים" locked checked={false} onChange={onChange} />);
+
+    await userEvent.tab();
+    const box = screen.getByRole('checkbox');
+    expect(box).toHaveFocus();
+    expect(box).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.keyboard(' ');
+    await userEvent.click(screen.getByText('מסכים'));
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(box).not.toBeChecked();
+  });
+
+  it('is drawn from the site tokens - a bordered box that fills with the accent when ticked', () => {
+    render(<Checkbox label="מסכים" />);
+
+    const box = screen.getByRole('checkbox');
+    expect(box).toHaveClass('appearance-none', 'border-line-strong', 'checked:bg-accent');
+    expect(box.className).not.toMatch(/\b(neutral|gray|blue|red)-\d/);
+  });
+
+  it('turns its border to the error colour with an error', () => {
+    render(<Checkbox label="מסכים" error="יש לאשר" />);
+
+    expect(screen.getByRole('checkbox')).toHaveClass('border-down');
+  });
+
   it('cannot be ticked while disabled', async () => {
     const onChange = vi.fn();
     render(<Checkbox label="מסכים" disabled onChange={onChange} />);

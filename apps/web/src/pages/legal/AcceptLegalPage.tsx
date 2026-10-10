@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { Navigate, useLocation } from 'react-router';
+import { Link, Navigate, useLocation } from 'react-router';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/Alert.js';
 import { Button } from '../../components/Button.js';
@@ -68,12 +68,20 @@ export const AcceptLegalPage = () => {
             setError(undefined);
           }}
           error={error}
-          disabled={submitting}
+          locked={submitting}
         />
         <Button type="submit" loading={submitting} className="w-full">
           אישור והמשך
         </Button>
       </form>
+
+      <p className="text-sm text-ink-muted">
+        אם אתם לא מסכימים, אפשר להתנתק. בוטים שכבר פועלים אצלכם אפשר לעצור או למחוק בעמוד{' '}
+        <Link to="/bots" className="font-medium text-accent underline underline-offset-4">
+          בוטים
+        </Link>
+        .
+      </p>
     </Layout>
   );
 };
