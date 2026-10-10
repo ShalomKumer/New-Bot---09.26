@@ -114,6 +114,59 @@ export const lockAccountBeforeNextClaim = (email: string): void => {
   })) as never);
 };
 
+/**
+ * Lets a test choose when a lookup of a user returns, to force the order in which requests that run
+ * at the same time meet the database. `hook` gets the field the lookup is by (the only key of its
+ * filter, or '' for any other shape) and a function that performs it; it returns a promise to take
+ * the lookup over, or `undefined` to let it run as it is. A lookup taken over is a plain promise, not
+ * a query: hook only lookups whose caller awaits them as they are (no `.select`, `.lean`, `.exec`).
+ * Needs `vi.restoreAllMocks()` after the test.
+ */
+export const interceptUserLookups = (
+  hook: (field: string, perform: () => Promise<unknown>) => Promise<unknown> | undefined,
+): void => {
+  const original = UserModel.findOne.bind(UserModel) as unknown as (
+    ...args: unknown[]
+  ) => PromiseLike<unknown>;
+  vi.spyOn(UserModel, 'findOne').mockImplementation(((
+    filter: Record<string, unknown> | undefined,
+    ...rest: unknown[]
+  ) => {
+    const keys = Object.keys(filter ?? {});
+    const perform = async () => original(filter, ...rest);
+    return hook(keys.length === 1 ? keys[0]! : '', perform) ?? original(filter, ...rest);
+  }) as never);
+};
+
+/**
+ * Opens once `count` callers have reached it; one that comes after it opened goes straight through.
+ * If the others have not come `timeoutMs` after the first, it fails the ones waiting instead of
+ * leaving their requests hanging past the test.
+ */
+export const gate = (count: number, timeoutMs = 3_000): (() => Promise<void>) => {
+  let arrived = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let open!: () => void;
+  let fail!: (error: Error) => void;
+  const opened = new Promise<void>((resolve, reject) => {
+    open = resolve;
+    fail = reject;
+  });
+  return async () => {
+    arrived += 1;
+    if (arrived === count) {
+      clearTimeout(timer);
+      open();
+    } else if (arrived === 1) {
+      timer = setTimeout(
+        () => fail(new Error(`gate: ${String(arrived)} of ${String(count)} callers arrived`)),
+        timeoutMs,
+      );
+    }
+    await opened;
+  };
+};
+
 export const waitForAuditEntry = (filter: Record<string, unknown>) =>
   vi.waitFor(async () => {
     const entry = await AuditLogModel.findOne(filter);
