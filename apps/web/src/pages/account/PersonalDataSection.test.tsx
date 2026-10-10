@@ -204,6 +204,36 @@ describe('the personal data section of the account page', () => {
       expect(inSection().getByLabelText('קוד אימות')).toHaveValue('');
     });
 
+    it('does not keep a code that may have been spent when the server failed after accepting it', async () => {
+      await ready({
+        user: withTwoFactor(),
+        configure: (c) =>
+          c.requestDataExport.mockRejectedValue(new ApiError(500, 'BOOM', 'server')),
+      });
+
+      await userEvent.click(inSection().getByLabelText('קוד אימות'));
+      await userEvent.paste('123456');
+      await userEvent.click(sendButton());
+
+      expect(await inSection().findByRole('alert')).toHaveTextContent('משהו השתבש');
+      expect(inSection().getByLabelText('קוד אימות')).toHaveValue('');
+    });
+
+    it('keeps the code when the refusal came before it was looked at', async () => {
+      await ready({
+        user: withTwoFactor(),
+        configure: (c) =>
+          c.requestDataExport.mockRejectedValue(new ApiError(429, 'DATA_EXPORT_COOLDOWN', 'wait')),
+      });
+
+      await userEvent.click(inSection().getByLabelText('קוד אימות'));
+      await userEvent.paste('123456');
+      await userEvent.click(sendButton());
+
+      expect(await inSection().findByRole('alert')).toHaveTextContent('המתינו רגע');
+      expect(inSection().getByLabelText('קוד אימות')).toHaveValue('123456');
+    });
+
     it('holds the code field while the request is out', async () => {
       await ready({
         user: withTwoFactor(),

@@ -52,6 +52,14 @@ export const PersonalDataSection = () => {
       setFormError(`${describeError(error)}, עם הקוד הבא מהאפליקציה`);
       return;
     }
+    // Anything else may have come after the code was accepted (a server error, a lost answer): it is
+    // spent, and typing it again would only say so. A cooldown comes before the code is looked at.
+    if (
+      user.twoFactorEnabled &&
+      !(error instanceof ApiError && error.code === 'DATA_EXPORT_COOLDOWN')
+    ) {
+      setTwoFactorCode('');
+    }
     setFormError(describeError(error));
   };
 

@@ -1,10 +1,10 @@
-import mongoose, { type Schema } from 'mongoose';
+import mongoose, { Schema } from 'mongoose';
 import { describe, expect, it } from 'vitest';
 import '../../../platform/db/models.js';
 import {
-  exportedPaths,
   PERSONAL_DATA_MAP,
   SECRET_LOOKING_PATH,
+  type FieldRule,
   type PersonalCollection,
 } from './personal-data-map.js';
 
@@ -14,37 +14,49 @@ import {
  * by accident. A failure here means a model or a field was added: classify it in the map.
  */
 
-interface WalkedField {
-  readonly path: string;
-  readonly hidden: boolean;
-}
+const yes: FieldRule = { export: true };
+const no = (why = 'because'): FieldRule => ({ export: false, why });
 
-/** Every path of a schema that the map's `fields` names, and the ones it does not name at all. */
-const walk = (
-  schema: Schema,
-  fields: Readonly<Record<string, unknown>>,
-  prefix = '',
-  hiddenAbove = false,
-): { readonly matched: WalkedField[]; readonly unclassified: string[] } => {
-  const matched: WalkedField[] = [];
-  const unclassified: string[] = [];
-  schema.eachPath((path, type) => {
-    const full = prefix + path;
-    const hidden = hiddenAbove || (type.options as { select?: boolean }).select === false;
-    if (full in fields) {
-      matched.push({ path: full, hidden });
-      return;
-    }
-    const sub = (type as { schema?: Schema }).schema;
-    if (sub === undefined) {
-      unclassified.push(full);
-      return;
-    }
-    const inner = walk(sub, fields, `${full}.`, hidden);
-    matched.push(...inner.matched);
-    unclassified.push(...inner.unclassified);
-  });
-  return { matched, unclassified };
+/**
+ * Everything wrong with how `fields` classifies `schema`, as sentences. Empty when the map is sound.
+ * Kept apart from the real models so that each kind of mistake can be shown to be caught.
+ */
+const problemsOf = (schema: Schema, fields: Readonly<Record<string, FieldRule>>): string[] => {
+  const problems: string[] = [];
+  const matched = new Set<string>();
+
+  const visit = (inner: Schema, prefix: string, hiddenAbove: boolean): void => {
+    inner.eachPath((path, type) => {
+      const full = prefix + path;
+      const hidden = hiddenAbove || (type.options as { select?: boolean }).select === false;
+      const sub = (type as { schema?: Schema }).schema;
+      const rule = fields[full];
+
+      if (rule === undefined) {
+        // Only a subdocument may be left to its children; a leaf nobody named is a field nobody decided on.
+        if (sub === undefined) problems.push(`${full}: not classified`);
+        else visit(sub, `${full}.`, hidden);
+        return;
+      }
+      matched.add(full);
+      if (!rule.export) return;
+      // An exported field is ONE value. A subdocument, a list of them or a free-form object is exported
+      // whole by the projection, children the map never looked at included.
+      if (sub !== undefined)
+        problems.push(`${full}: exported as a whole subdocument or list of them`);
+      if (type.instance === 'Mixed')
+        problems.push(`${full}: free-form (Mixed), cannot be certified`);
+      if (hidden) problems.push(`${full}: hidden by the schema (select: false) yet exported`);
+      if (SECRET_LOOKING_PATH.test(full)) problems.push(`${full}: looks like a credential`);
+    });
+  };
+  visit(schema, '', false);
+
+  for (const [path, rule] of Object.entries(fields)) {
+    if (!matched.has(path)) problems.push(`${path}: a rule that matches no field`);
+    if (!rule.export && rule.why.trim() === '') problems.push(`${path}: kept out without a reason`);
+  }
+  return problems;
 };
 
 const models = (): [string, Schema][] =>
@@ -58,39 +70,97 @@ const personal = (): [string, PersonalCollection, Schema][] =>
       : [];
   });
 
+describe('the check itself - each kind of mistake is caught', () => {
+  const synthetic = new Schema(
+    {
+      name: String,
+      secret: { type: String, select: false },
+      nested: new Schema({ a: String, b: { type: String, select: false } }, { _id: false }),
+      free: Schema.Types.Mixed,
+      list: [new Schema({ x: String }, { _id: false })],
+      tags: [String],
+    },
+    { _id: false },
+  );
+  const sound: Record<string, FieldRule> = {
+    name: yes,
+    secret: no(),
+    'nested.a': yes,
+    'nested.b': no(),
+    free: no(),
+    list: no(),
+    tags: yes,
+  };
+
+  it('passes a sound classification', () => {
+    expect(problemsOf(synthetic, sound)).toEqual([]);
+  });
+
+  it('catches a field nobody classified, also inside a subdocument', () => {
+    const { name: _name, ...withoutName } = sound;
+    expect(problemsOf(synthetic, withoutName)).toEqual(['name: not classified']);
+    const { 'nested.b': _b, ...withoutChild } = sound;
+    expect(problemsOf(synthetic, withoutChild)).toEqual(['nested.b: not classified']);
+  });
+
+  it('catches a rule that matches no field', () => {
+    expect(problemsOf(synthetic, { ...sound, ghost: yes })).toEqual([
+      'ghost: a rule that matches no field',
+    ]);
+  });
+
+  it('catches a field kept out without saying why', () => {
+    expect(problemsOf(synthetic, { ...sound, secret: no('  ') })).toEqual([
+      'secret: kept out without a reason',
+    ]);
+  });
+
+  it('catches a field the schema hides, and one that looks like a credential', () => {
+    const problems = problemsOf(synthetic, { ...sound, secret: yes });
+    expect(problems).toContain('secret: hidden by the schema (select: false) yet exported');
+    expect(problems).toContain('secret: looks like a credential');
+  });
+
+  it('catches a whole subdocument exported - its hidden children would go with it', () => {
+    const { 'nested.a': _a, 'nested.b': _b, ...rest } = sound;
+    expect(problemsOf(synthetic, { ...rest, nested: yes })).toEqual([
+      'nested: exported as a whole subdocument or list of them',
+    ]);
+  });
+
+  it('catches a list of subdocuments, and a free-form object, exported whole', () => {
+    expect(problemsOf(synthetic, { ...sound, list: yes })).toEqual([
+      'list: exported as a whole subdocument or list of them',
+    ]);
+    expect(problemsOf(synthetic, { ...sound, free: yes })).toEqual([
+      'free: free-form (Mixed), cannot be certified',
+    ]);
+  });
+
+  it('knows the names of the credentials a person might add next', () => {
+    for (const path of [
+      'passwordHash',
+      'apiKey',
+      'recoveryCode',
+      'otpSeed',
+      'sessionCookie',
+      'webhookSecret',
+      'signingSalt',
+      'sealedBox',
+    ]) {
+      expect(SECRET_LOOKING_PATH.test(path), path).toBe(true);
+    }
+    expect(SECRET_LOOKING_PATH.test('displayName')).toBe(false);
+  });
+});
+
 describe('the map of personal data', () => {
   it('names every registered model, and nothing else', () => {
     expect(Object.keys(PERSONAL_DATA_MAP).sort()).toEqual(Object.keys(mongoose.models).sort());
   });
 
-  it.each(personal())(
-    '%s: every field is classified, and no rule is left over',
-    (_name, rule, schema) => {
-      const { matched, unclassified } = walk(schema, rule.fields);
-      expect(unclassified).toEqual([]);
-      expect(Object.keys(rule.fields).filter((p) => !matched.some((m) => m.path === p))).toEqual(
-        [],
-      );
-    },
-  );
-
-  it.each(personal())(
-    '%s: a field the schema hides by default is never exported',
-    (_name, rule, schema) => {
-      const { matched } = walk(schema, rule.fields);
-      const leaked = matched.filter((m) => m.hidden && rule.fields[m.path]?.export === true);
-      expect(leaked.map((m) => m.path)).toEqual([]);
-    },
-  );
-
-  it.each(personal())('%s: nothing that looks like a credential is exported', (_name, rule) => {
-    expect(exportedPaths(rule).filter((p) => SECRET_LOOKING_PATH.test(p))).toEqual([]);
-  });
-
-  it.each(personal())('%s: every field that stays out says why', (_name, rule) => {
-    for (const [path, field] of Object.entries(rule.fields)) {
-      if (!field.export) expect(field.why.trim(), path).not.toBe('');
-    }
+  it.each(personal())('%s: every field is classified soundly', (_name, rule, schema) => {
+    expect(problemsOf(schema, rule.fields)).toEqual([]);
   });
 
   it('every collection is found by a field that exists', () => {
@@ -99,6 +169,12 @@ describe('the map of personal data', () => {
       if (rule === undefined || rule.kind === 'operator') continue;
       expect(schema.path(rule.ownedBy), `${name}.${rule.ownedBy}`).toBeDefined();
     }
+  });
+
+  it('a collection a stranger can add rows to is capped', () => {
+    // A failed sign-in is logged under the account it tried: the log grows without its owner.
+    const audit = PERSONAL_DATA_MAP['AuditLog'];
+    expect(audit?.kind === 'person' && audit.limit).toBeGreaterThan(0);
   });
 
   it("the operator's collections hold no pointer to an account but the author's", () => {
@@ -113,14 +189,13 @@ describe('the map of personal data', () => {
         pointers.filter((p) => !rule.authoredBy.includes(p)),
         `${name} points at an account: classify it as a person's collection, or name it in authoredBy`,
       ).toEqual([]);
-      for (const author of rule.authoredBy)
+      for (const author of rule.authoredBy) {
         expect(schema.path(author), `${name}.${author}`).toBeDefined();
+      }
     }
   });
 
-  it('a collection with a pointer to an account is never left out as the operator’s', () => {
-    // The same fact from the other side: any model that refers to a User and is not in the person's
-    // or the security collections must be an author's pointer, never an owner's.
+  it('an operator collection never has an owner field of its own', () => {
     for (const [name, schema] of models()) {
       const rule = PERSONAL_DATA_MAP[name];
       if (rule?.kind !== 'operator') continue;

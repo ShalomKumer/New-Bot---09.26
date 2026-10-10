@@ -391,6 +391,8 @@ describe('what the file holds', () => {
     strangerLabel: 'LEAK-STRANGER-LABEL',
     strangerIp: '198.51.100.99',
     strangerUserAgent: 'LEAK-STRANGER-UA',
+    attackerIp: '192.0.2.66',
+    attackerUserAgent: 'LEAK-ATTACKER-UA',
   } as const;
   const placeholder = (ciphertext: string) => ({ v: 1, iv: 'aXY=', ciphertext, tag: 'dGFn' });
 
@@ -464,6 +466,14 @@ describe('what the file holds', () => {
       },
     ]);
     await AuditLogModel.create([
+      // Someone who only tried the account: logged under the account's id, with their own address.
+      {
+        actorUserId: user._id,
+        action: 'auth.login',
+        outcome: 'failure',
+        ip: LEAK.attackerIp,
+        userAgent: LEAK.attackerUserAgent,
+      },
       {
         actorUserId: user._id,
         action: 'account.password_change',
@@ -558,6 +568,7 @@ describe('what the file holds', () => {
     expect(Object.keys(body)).toEqual([
       'about',
       'generatedAt',
+      'truncated',
       'account',
       'bots',
       'orders',
@@ -641,13 +652,54 @@ describe('what the file holds', () => {
     }
   });
 
-  it('lists the security log without its free-form detail', async () => {
+  it('lists the security log without its free-form detail, and without any address or browser', async () => {
     const { body, text } = await fullAccount();
     const log = body.securityLog as Record<string, unknown>[];
 
     expect(log.some((entry) => entry['action'] === 'account.password_change')).toBe(true);
-    for (const entry of log) expect(Object.keys(entry)).not.toContain('metadata');
+    for (const entry of log) {
+      expect(Object.keys(entry)).not.toContain('metadata');
+      expect(Object.keys(entry)).not.toContain('ip');
+      expect(Object.keys(entry)).not.toContain('userAgent');
+    }
     expect(text).not.toContain(LEAK.auditMetadata);
+    // The attempt of a stranger is in the person's log as an event, never with who made it.
+    expect(
+      log.some((entry) => entry['action'] === 'auth.login' && entry['outcome'] === 'failure'),
+    ).toBe(true);
+    expect(text).not.toContain(LEAK.attackerIp);
+    expect(text).not.toContain(LEAK.attackerUserAgent);
+  });
+
+  it('gives the newest 5,000 entries of the log and says it was cut', async () => {
+    const user = await makeUser();
+    const cookie = await signIn();
+    const start = Date.now() - 1_000_000;
+    await AuditLogModel.insertMany(
+      Array.from({ length: 5_001 }, (_, i) => ({
+        actorUserId: user._id,
+        action: `test.event-${String(i)}`,
+        createdAt: new Date(start + i),
+      })),
+      { ordered: false },
+    );
+
+    const res = await download(cookie, await askAndRead(cookie));
+
+    expect(res.status).toBe(200);
+    expect(res.body.truncated).toEqual(['securityLog']);
+    const actions = (res.body.securityLog as { action: string }[]).map((e) => e.action);
+    expect(actions).toHaveLength(5_000);
+    // The oldest is the one that went; the rest are in the order they happened.
+    expect(actions).not.toContain('test.event-0');
+    expect(actions).toContain('test.event-5000');
+  });
+
+  it('says nothing was cut when nothing was', async () => {
+    await makeUser();
+    const cookie = await signIn();
+    const res = await download(cookie, await askAndRead(cookie));
+    expect(res.body.truncated).toEqual([]);
   });
 
   it('lists the links that were sent, without their stored form', async () => {

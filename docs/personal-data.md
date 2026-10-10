@@ -22,28 +22,32 @@ Nothing is exported unless the map says so. `personal-data-map.test.ts` walks th
 - a model that is not in the map, or a map entry for a model that no longer exists;
 - a field of a `person` collection that is not classified, or a rule that matches no field;
 - an exported field that the schema hides by default (`select: false` - by convention, where the secrets are);
-- an exported path whose name looks like a credential (`hash`, `secret`, `password`, `token`, `apikey`, `backup`,
-  `ciphertext`), whatever the table says;
+- an exported field that is not **one value** - a subdocument, a list of them, or a free-form (`Mixed`) object: the
+  projection would hand out everything under it, children the map never looked at included. Export the leaves;
+- an exported path whose name looks like a credential (`hash`, `secret`, `password`, `key`, `token`, `salt`,
+  `seed`, `otp`, `recovery`, `cookie`, ...), whatever the table says - a backstop, the classification is the control;
 - a `not exported` rule without a reason;
 - a pointer to an account in an `operator` collection other than its author.
 
 **Adding a model or a field:** classify it in the map in the same change. When in doubt, keep it out. The test tells you
-what is missing.
+what is missing. The check itself (`problemsOf` in the test) is exercised against synthetic schemas, one mistake each,
+so a hole in it shows as a failing test and not as a leak.
 
 ## What the copy holds
 
 One JSON file, English keys, with a Hebrew note at the top (`about`) saying what it is and what it leaves out. The
-sections are always all there, empty when there is nothing:
+sections are always all there, empty when there is nothing, and `truncated` lists the sections that hold only the
+newest rows (empty for nearly everyone):
 
-| Section       | From                                                  | Notes                                                                                                                                     |
-| ------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `account`     | `users`                                               | Email, name, role, status, the Google id (an identifier, not a credential), versions of the documents accepted, dates; and `hasPassword`. |
-| `bots`        | `connections`                                         | Each bot with its strategy's key and name, its exchange sub-account (label, reference, uid, permissions, state). **No key or secret.**    |
-| `orders`      | `orders`                                              | Every field of an order the person can use. Not the diagnostic text, nor the exchange's raw reply.                                        |
-| `consents`    | `consents`                                            | What was accepted, which version, from where (the evidence).                                                                              |
-| `devices`     | `refreshsessions`                                     | When, from which address and browser, until when. Not the tokens.                                                                         |
-| `securityLog` | `auditlogs` where the person **is the actor**         | Action, target, outcome, time, address, browser. **Not the free-form `metadata`.**                                                        |
-| `emailLinks`  | the four email-link collections, and the export's own | Which links were sent (`kind`), to which address, when, until when, and whether used. Not the stored form of the link.                    |
+| Section       | From                                                  | Notes                                                                                                                                        |
+| ------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `account`     | `users`                                               | Email, name, role, status, the Google id (an identifier, not a credential), versions of the documents accepted, dates; and `hasPassword`.    |
+| `bots`        | `connections`                                         | Each bot with its strategy's key and name, its exchange sub-account (label, reference, uid, permissions, state). **No key or secret.**       |
+| `orders`      | `orders`                                              | Every field of an order the person can use. Not the diagnostic text, nor the exchange's raw reply.                                           |
+| `consents`    | `consents`                                            | What was accepted, which version, from where (the evidence).                                                                                 |
+| `devices`     | `refreshsessions`                                     | When, from which address and browser, until when. Not the tokens.                                                                            |
+| `securityLog` | `auditlogs` where the person **is the actor**         | Action, target, outcome, time. **Not the free-form `metadata`, and not the address and browser** (see the limits). The newest 5,000 entries. |
+| `emailLinks`  | the four email-link collections, and the export's own | Which links were sent (`kind`), to which address, when, until when, and whether used. Not the stored form of the link.                       |
 
 **Never in the file:** the password hash, the two-factor secret and backup codes, the exchange keys, the stored form of any
 link or token, the internal counters and locks of the sign-in, and other people's data.
@@ -62,32 +66,43 @@ link or token, the internal counters and locks of the sign-in, and other people'
 
 ## Rules
 
-| Rule                                                                                                                                                                                  | Why                                                                                           |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| The link goes to the account's **own** address, never to one typed in the form.                                                                                                       | A stolen session cannot send the data anywhere; the owner's inbox is told that someone asked. |
-| The link is tied to the address and the `sessionVersion` it was issued for; a password reset, a sign-out of the other devices, two-factor on or off, or a change of address kills it. | Same as the email-change link: an event that ended the sessions ends the link.                |
-| Only the newest link works; it works once (one atomic claim); it lives an hour.                                                                                                       | A stale link in an old mail must die.                                                         |
-| Another account's link is refused like any bad link - one error for unknown, expired, spent, other account's, outdated.                                                               | Nobody can probe which tokens exist. The reason goes to the audit log.                        |
-| A refused two-factor code does not cost the person the minute; an accepted one does if the mail then fails.                                                                           | Same claim-first order as the email change (`docs/account.md`).                               |
-| The cooldown (60 s) is claimed **before** the code is looked at.                                                                                                                      | Two requests at once cannot both pass, and the loser has spent no code.                       |
-| A file that could not be built gives the link back.                                                                                                                                   | Nothing was handed out, so "try again" must work.                                             |
-| Open to an account with documents still to accept (like `/account`).                                                                                                                  | A right of the person, not a part of the product.                                             |
+| Rule                                                                                                                                                                                                             | Why                                                                                           |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| The link goes to the account's **own** address, never to one typed in the form.                                                                                                                                  | A stolen session cannot send the data anywhere; the owner's inbox is told that someone asked. |
+| The link is tied to the address and the `sessionVersion` it was issued for; a password reset, a sign-out of the other devices, two-factor on or off, or a change of address kills it.                            | Same as the email-change link: an event that ended the sessions ends the link.                |
+| Only the newest link works; it works once (one atomic claim); it lives an hour.                                                                                                                                  | A stale link in an old mail must die.                                                         |
+| Another account's link is refused like any bad link - one error for unknown, expired, spent, other account's, outdated.                                                                                          | Nobody can probe which tokens exist. The reason goes to the audit log.                        |
+| A refused two-factor code does not cost the person the minute. A code that was accepted is spent for good: if the mail then fails, the minute comes back but the code does not (the page asks for the next one). | Same claim-first order as the email change (`docs/account.md`).                               |
+| The cooldown (60 s) is claimed **before** the code is looked at.                                                                                                                                                 | Two requests at once cannot both pass, and the loser has spent no code.                       |
+| A file that could not be built gives the link back.                                                                                                                                                              | Nothing was handed out, so "try again" must work.                                             |
+| Open to an account with documents still to accept (like `/account`).                                                                                                                                             | A right of the person, not a part of the product.                                             |
 
 Audit: `account.data_export_request` and `account.data_export`, with `outcome: failure` and a `reason` for the refused
 ones (`two_factor_code_required`, `cooldown`, `changed_meanwhile`, `mail_failed`, `unknown`, `wrong_user`, `used`,
 `expired`, `email_changed`, `sessions_ended`, or the code's own refusal).
 
-| Code                                                  | Status | Where                                                                 |
-| ----------------------------------------------------- | ------ | --------------------------------------------------------------------- |
-| `INVALID_DATA_EXPORT_TOKEN`                           | 400    | Download: the link is unknown, expired, spent, or not this account's. |
-| `DATA_EXPORT_COOLDOWN`                                | 429    | Request: a link went out less than a minute ago.                      |
-| `EMAIL_NOT_SENT`                                      | 503    | Request: the mailer refused; nothing was kept.                        |
-| `TWO_FACTOR_CODE_REQUIRED`, `INVALID_TWO_FACTOR_CODE` | 400    | Request, with two-factor on.                                          |
+| Code                                                  | Status | Where                                                                                                            |
+| ----------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------- |
+| `INVALID_DATA_EXPORT_TOKEN`                           | 400    | Download: the link is unknown, expired, spent, or not this account's.                                            |
+| `DATA_EXPORT_COOLDOWN`                                | 429    | Request: a link went out less than a minute ago.                                                                 |
+| `EMAIL_NOT_SENT`                                      | 503    | Request: the mailer refused; nothing was kept.                                                                   |
+| `ACCOUNT_CHANGED`                                     | 409    | Request: the account moved under it (a reset, a sign-out of the other devices, two-factor on or off). Ask again. |
+| `TWO_FACTOR_CODE_REQUIRED`, `INVALID_TWO_FACTOR_CODE` | 400    | Request, with two-factor on.                                                                                     |
 
 ## Limits, and what is not covered
 
 - **`securityLog` leaves out the free-form `metadata`** of each entry: a test cannot certify what it holds (other
   addresses, reasons). Whether to include it is a question for the lawyer (`docs/legal.md`, "Before launch").
+- **`securityLog` leaves out the address and the browser of each entry.** A failed sign-in, an account lock or a
+  password-reset request is logged under the account it was aimed at, with the address of whoever sent it - so the
+  log of a person can hold the data of a stranger who only tried the account. The person's own addresses are in
+  `devices` (their sessions) and `consents`. The log itself, as events, is given.
+- **The log is cut at its newest 5,000 entries** (`limit` in the map; `truncated: ['securityLog']`), because anyone can
+  add rows to it by trying the account. The same goes for any future collection a stranger can write to.
+- **The link carries its token in the query string** (`/account/export?token=...`), like the email-change link, and
+  not in a fragment: the page is behind sign-in, and the way back after signing in keeps the path and the query, not
+  the fragment. It reaches the web host's access log for the hour it lives; redeeming it needs the owner's session,
+  and the site sends `Referrer-Policy: no-referrer`.
 - **Entries where the person is the _target_** (an admin acting on their account) are not in `securityLog`: it holds the
   actions the person made.
 - **Data at processors** (the hosting, the mail provider, Google, the exchange) is not in the file; the privacy policy

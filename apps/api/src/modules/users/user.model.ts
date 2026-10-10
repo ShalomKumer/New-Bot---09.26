@@ -125,6 +125,7 @@ const userSchema = new Schema(
         delete ret['sessionVersion'];
         delete ret['passwordResetSentAt'];
         delete ret['emailChangeSentAt'];
+        delete ret['dataExportSentAt'];
         delete ret['__v'];
         return ret;
       },

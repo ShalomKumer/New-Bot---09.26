@@ -175,6 +175,26 @@ describe('DataExportPage', () => {
     expect(clicked).toHaveLength(1);
   });
 
+  it('saves again from memory when only the saving failed - the link is spent and must not be asked for twice', async () => {
+    const client = renderPage();
+    createObjectURL.mockImplementationOnce(() => {
+      throw new Error('quota');
+    });
+    await userEvent.click(await downloadButton());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'הקובץ נוצר, אבל הדפדפן לא הצליח לשמור אותו',
+    );
+    expect(clicked).toHaveLength(0);
+
+    await userEvent.click(screen.getByRole('button', { name: 'נסו שוב' }));
+
+    expect(await screen.findByText(/אם לא רואים אותו/)).toBeInTheDocument();
+    expect(clicked).toHaveLength(1);
+    // One redemption, two attempts to save.
+    expect(client.downloadDataExport).toHaveBeenCalledTimes(1);
+  });
+
   it('offers another try after "too many requests", which is not about the link', async () => {
     renderPage(undefined, (c) =>
       c.downloadDataExport.mockRejectedValueOnce(new ApiError(429, 'TOO_MANY_REQUESTS', 'slow')),

@@ -29,6 +29,12 @@ export interface PersonalCollection {
   readonly ownedBy: string;
   /** Put on every row of a merged section, to tell the collections apart. */
   readonly label?: string;
+  /**
+   * The most rows given back (the newest), where something outside the person can add rows to
+   * their collection - a stranger's failed sign-in is logged under the account it tried. The file
+   * says so when it was cut (`truncated`).
+   */
+  readonly limit?: number;
   readonly fields: Readonly<Record<string, FieldRule>>;
 }
 
@@ -136,6 +142,8 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
       'account.exchange': yes,
       'account.label': yes,
       'account.subAccountRef': yes,
+      // The person's own sub-account id at the exchange. Hidden from the site's own JSON only because
+      // nothing there shows it; it is theirs, and an access request gets it.
       'account.exchangeUid': yes,
       'account.permissions.canTrade': yes,
       'account.permissions.canWithdraw': yes,
@@ -218,6 +226,7 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
     section: 'securityLog',
     shape: 'many',
     ownedBy: 'actorUserId',
+    limit: 5_000,
     fields: {
       _id: INTERNAL_ID,
       __v: BOOKKEEPING,
@@ -226,9 +235,13 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
       targetType: yes,
       targetId: yes,
       outcome: yes,
-      ip: yes,
-      userAgent: yes,
       createdAt: yes,
+      ip: no(
+        "a failed sign-in or a reset request is logged under the account it was aimed at, with the address of whoever sent it - another person's data. The person's own addresses are in `devices` and `consents`",
+      ),
+      userAgent: no(
+        'the same as the address: it may be the browser of someone who only tried the account',
+      ),
       metadata: no(
         'free-form: a test cannot certify what it holds (other addresses, reasons); decided with the lawyer',
       ),
@@ -316,4 +329,5 @@ export const exportedPaths = (rule: PersonalCollection): string[] =>
  * Names that mark a credential. An exported path that matches fails the test, whatever the table
  * above says: a mistake in a classification should not be able to hand out a hash or a key.
  */
-export const SECRET_LOOKING_PATH = /hash|secret|ciphertext|password|apikey|backup|token/i;
+export const SECRET_LOOKING_PATH =
+  /hash|secret|ciphertext|cipher|encrypt|sealed|password|apikey|key|salt|seed|otp|backup|recovery|token|credential|signature|cookie/i;

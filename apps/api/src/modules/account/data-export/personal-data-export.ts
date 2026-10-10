@@ -5,10 +5,12 @@ import { exportedPaths, PERSONAL_DATA_MAP, type PersonalCollection } from './per
 
 /** What the person is told at the top of the file. The file itself is read by machines: English keys. */
 export const EXPORT_ABOUT =
-  'זהו עותק של המידע האישי ששמור עליך באתר, נכון לתאריך ההפקה. שמות השדות באנגלית כדי שאפשר יהיה לקרוא את הקובץ במחשב. ' +
+  'זהו עותק של המידע האישי ששמור עליכם באתר, נכון לתאריך ההפקה. שמות השדות באנגלית כדי שאפשר יהיה לקרוא את הקובץ במחשב. ' +
   'הקובץ אינו כולל סודות: הסיסמה, מפתחות ה-API של הבורסה, סוד האימות הדו-שלבי וקודי הגיבוי אינם נמסרים לעולם, וגם לא הנתונים הפנימיים של האבטחה. ' +
   'הוא אינו כולל את התוכן הכללי של האתר (אסטרטגיות, מדריכים ואיתותים), שאינו מידע עליך. ' +
-  'בשדה securityLog יש את הפעולות שביצעת בחשבון, בלי הפירוט החופשי שלהן. לשאלות על המידע, פנה לכתובת הפרטיות שבמדיניות הפרטיות.';
+  'בשדה securityLog יש את הפעולות שנרשמו בחשבון, בלי הפירוט החופשי שלהן ובלי כתובות IP ודפדפנים, שעשויים להיות של אדם אחר שניסה את החשבון. ' +
+  'כתובות ה-IP והדפדפנים שלכם עצמכם נמצאים ב-devices וב-consents. ' +
+  'לשאלות על המידע, פנו לכתובת הפרטיות שבמדיניות הפרטיות.';
 
 /** The sections of the file, in order. Every one is always present, empty when there is nothing. */
 const LIST_SECTIONS = [
@@ -38,7 +40,7 @@ const rowsOf = async (
   modelName: string,
   rule: PersonalCollection,
   userId: Types.ObjectId,
-): Promise<Row[]> => {
+): Promise<{ readonly rows: Row[]; readonly truncated: boolean }> => {
   const paths = exportedPaths(rule);
   // Inclusion only: a field that is not listed cannot come back, whatever the schema says. `_id`
   // comes by default and is switched off when the map keeps it out.
@@ -46,13 +48,23 @@ const rowsOf = async (
   if (!paths.includes('_id')) projection['_id'] = 0;
 
   const model = mongoose.model(modelName);
-  const found = (await model
-    .find({ [rule.ownedBy]: userId }, projection)
-    .lean()) as unknown as Row[];
-  return found.map((row) => {
-    const { _id, ...rest } = row;
-    return plain(_id === undefined ? rest : { id: _id, ...rest }) as Row;
-  });
+  const query = model.find({ [rule.ownedBy]: userId }, projection);
+  // Where the map caps the rows, the NEWEST are kept; one more is asked for to know that it was cut.
+  const found = (await (rule.limit === undefined
+    ? query.lean()
+    : query
+        .sort({ createdAt: -1 })
+        .limit(rule.limit + 1)
+        .lean())) as unknown as Row[];
+  const truncated = rule.limit !== undefined && found.length > rule.limit;
+  const kept = truncated ? found.slice(0, rule.limit) : found;
+  return {
+    truncated,
+    rows: kept.map((row) => {
+      const { _id, ...rest } = row;
+      return plain(_id === undefined ? rest : { id: _id, ...rest }) as Row;
+    }),
+  };
 };
 
 const byCreation = (a: Row, b: Row): number =>
@@ -75,6 +87,8 @@ const withStrategyNames = async (bots: Row[]): Promise<Row[]> => {
 export interface PersonalDataExport {
   readonly about: string;
   readonly generatedAt: string;
+  /** The sections that hold only the newest rows (see `limit` in the map). Empty for nearly everyone. */
+  readonly truncated: string[];
   readonly account: Row;
   readonly [section: string]: unknown;
 }
@@ -89,10 +103,12 @@ export const buildPersonalDataExport = async (
 ): Promise<PersonalDataExport> => {
   const lists = new Map<string, Row[]>(LIST_SECTIONS.map((section) => [section, []]));
   let account: Row = {};
+  const truncated: string[] = [];
 
   for (const [modelName, rule] of Object.entries(PERSONAL_DATA_MAP)) {
     if (rule.kind !== 'person') continue;
-    const rows = await rowsOf(modelName, rule, userId);
+    const { rows, truncated: cut } = await rowsOf(modelName, rule, userId);
+    if (cut) truncated.push(rule.section);
     if (rule.shape === 'one') {
       account = rows[0] ?? {};
       continue;
@@ -112,6 +128,7 @@ export const buildPersonalDataExport = async (
   const file: Record<string, unknown> = {
     about: EXPORT_ABOUT,
     generatedAt: now.toISOString(),
+    truncated,
     account: { ...account, hasPassword },
   };
   for (const section of LIST_SECTIONS) {

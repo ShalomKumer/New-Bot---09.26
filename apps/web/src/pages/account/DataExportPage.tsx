@@ -19,6 +19,9 @@ type Outcome =
   /** The address has no token: nothing here can work. */
   | { readonly status: 'missing' };
 
+/** The server made the file and spent the link; only the browser could not keep it. Nothing to ask for again. */
+const SAVE_FAILED_MESSAGE =
+  'הקובץ נוצר, אבל הדפדפן לא הצליח לשמור אותו. אפשר ללחוץ שוב לשמירה, בלי קישור חדש';
 const MISSING_MESSAGE =
   'הקישור חסר או שגוי. פתחו אותו שוב מהאימייל, או בקשו קישור חדש מעמוד החשבון';
 
@@ -60,6 +63,9 @@ export const DataExportPage = () => {
     token === null ? { status: 'missing' } : { status: 'ready' },
   );
   const firstStatus = useRef(outcome.status);
+  // The file, from the moment the link is spent until the browser has saved it: if saving fails the
+  // link cannot be used again, so a second try saves what is already here. It never leaves the page.
+  const madeFile = useRef<string | null>(null);
 
   useEffect(() => {
     if (token !== null) setSearchParams({}, { replace: true });
@@ -73,18 +79,26 @@ export const DataExportPage = () => {
   const download = () => {
     if (token === null || outcome.status === 'working') return;
     setOutcome({ status: 'working' });
-    downloadDataExport(token)
+    const made = madeFile.current;
+    (made !== null
+      ? Promise.resolve(made)
+      : downloadDataExport(token).then((text) => {
+          madeFile.current = text;
+          return text;
+        })
+    )
       .then((text) => {
         saveAsFile(text, fileName());
+        madeFile.current = null;
         setOutcome({ status: 'done' });
         announce('הקובץ ירד למחשב');
       })
       .catch((error: unknown) =>
-        setOutcome({
-          status: 'failed',
-          message: describeError(error),
-          retryable: !isFinal(error),
-        }),
+        setOutcome(
+          madeFile.current !== null
+            ? { status: 'failed', message: SAVE_FAILED_MESSAGE, retryable: true }
+            : { status: 'failed', message: describeError(error), retryable: !isFinal(error) },
+        ),
       );
   };
 
