@@ -46,7 +46,10 @@ or set `VITE_API_URL` (the API origin) at build time and let CORS do its job.
 | anything else                                   | everyone                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Not found (the old `/exchange-accounts` page is gone: a sub-account belongs to its bot).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 Guards (`components/guards.tsx`): `RequireGuest` sends a signed-in user home
-(or to `/verify-email` when unverified); `RequireAuth` sends a visitor to
+(or to `/verify-email` when unverified) - **or back to the path that sent them to sign in**, taken from
+`location.state` right here: the login page has not navigated yet when this guard sees the new user, and
+without it a person who opened an emailed link while signed out landed on the home page and had to open
+the link again (`App.test.tsx`, "brings a visitor back to the link they opened"); `RequireAuth` sends a visitor to
 `/login` and brings them back to the same path and query afterwards, so an
 emailed verification link still works after signing in. `RequireVerified`
 (everything above marked "verified") is `RequireAuth` plus an email-verified
