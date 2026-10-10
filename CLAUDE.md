@@ -84,6 +84,12 @@ minimalist UI, Hebrew RTL, light default + dark.
   `requireLegalConsent` closes every product route without them (`403 LEGAL_CONSENT_REQUIRED`) - except
   seeing, renaming, pausing and deleting a bot, which stay open (whoever declines new terms can still stop it). The texts are
   drafts for a lawyer, pinned to their version by a test (see `docs/legal.md`, "Before launch").
+- Personal data: every collection and every field of the database is classified in one map
+  (`modules/account/data-export/personal-data-map.ts`) - given back to the person in their copy, or kept out with
+  the reason - and a test fails for a model or a field that is not in it, an exported field the schema hides, or
+  one that looks like a credential. A person's copy is built from that map alone (an emailed single-use link to
+  their own address, the file made only when the button is pressed, nothing stored), so a new secret cannot
+  reach it by accident. Add a model or a field -> classify it in the same change (see `docs/personal-data.md`).
 - Email links are single-use and only their SHA-256 is stored. Verification: 24h, redeemed only by
   the signed-in account it was issued to, and only against the address it was sent to - an unverified
   account that mistyped it moves the address itself, with the current password, and gets a fresh link
@@ -182,6 +188,7 @@ Check the session's skill list at the start of every session for their exact ski
 - `docs/account.md` — the account page: rename, change email (a link to the new address, and the "this was not me" link back), change password (shares the login lock), sign out other devices.
 - `docs/two-factor.md` — two-factor (TOTP) and backup codes: turning it on, the sign-in challenge, the code lock and replay, the admin gate, lost phone.
 - `docs/legal.md` — terms, privacy policy and risk disclosure: versions, the recorded consent, what is gated, and what must happen before launch.
+- `docs/personal-data.md` — the map of the personal data the site holds (the base of data export and account deletion), and the copy a person can download.
 - `docs/web.md` — web app: dev proxy, routes and guards, API client, forms, test helpers.
 - `docs/design.md` — locked design tokens (colors, shape, type) for `apps/web`.
 - `docs/bots-connections.md` — strategies and users' bots (each with its own sub-account): routes, rules, the decision, error codes.

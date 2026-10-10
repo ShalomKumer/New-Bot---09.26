@@ -188,8 +188,10 @@ real user (`docs/roadmap.md`):
 - **Database registration** under the Israeli privacy law (after amendment 13).
 - **The operator is an individual** today. Whether to set up a company before real users is the operator's decision,
   with a lawyer or an accountant.
-- Retention of `consents` and the audit log after an account closes, and **account deletion / data export** (GDPR
-  rights) - neither exists in the product; the privacy policy points to the privacy contact meanwhile.
+- Retention of `consents` and the audit log after an account closes, and **account deletion** (a GDPR right) - it
+  does not exist in the product yet; the privacy policy points to the privacy contact meanwhile. **Data export now
+  exists** as a self-service copy (`docs/personal-data.md`); the lawyer should have the policy text mention it, and
+  decide whether the free-form `metadata` of the audit log belongs in it.
 - **The signal worker** (not built yet) must decide whether a bot of an account that never accepts a new text keeps
   trading. Today nothing stops it: only starting, resuming and moving are closed.
 - **Running bots when the risk text changes.** A new risk version is asked only when the next bot starts. Whether a

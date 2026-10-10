@@ -15,7 +15,7 @@ counted the same way, so the figure is an estimate and says so).
 
 | #   | Stage                          | What it holds                                                                                                                                                      | Status              |
 | --- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------- |
-| 1   | Identity and account           | Registration, sign-in, verification, recovery, two-factor, the account page, consent - and what is left: export, deletion, unverified addresses, devices, re-auth. | **Open, about 70%** |
+| 1   | Identity and account           | Registration, sign-in, verification, recovery, two-factor, the account page, consent - and what is left: export, deletion, unverified addresses, devices, re-auth. | **Open, about 75%** |
 | 2   | Pages that can be built now    | A public home page, the operator's window (users, audit log, consents), help and contact.                                                                          | Not started         |
 | 3   | Professional design (Figma)    | A design system, then page by page - including the pages that have no data yet. The locked tokens in `docs/design.md` are the user's to open.                      | Not started         |
 | 4   | The design, built page by page | Each page: function, then design, then rebuilt.                                                                                                                    | Not started         |
@@ -36,20 +36,21 @@ the worker does with a signal, so it is decided before the worker's design, not 
 
 Stage 1, in this order (each removed when it ships, and the percent above is recounted):
 
-1. `feature/export-my-data` (medium) - the account downloads a copy of the personal data held about it, no secret in
-   it; the map of the data it builds is the base of the next one. **In progress.**
-2. `feature/delete-account` (large) - closing an account: bots stopped and their keys deleted, personal data erased,
+1. `feature/delete-account` (large) - closing an account: bots stopped and their keys deleted, personal data erased,
    the evidence kept as the privacy policy says.
-3. `feature/unverified-address` (medium) - a verified registration may take the address of an unverified account
+2. `feature/unverified-address` (medium) - a verified registration may take the address of an unverified account
    (today a typo, or a stranger, holds it for good); with the "did you mean gmail.com?" suggestion (small) if it fits.
-4. `feature/session-devices` (small) - the devices listed one by one, with the text buttons raised to 44px (small).
-5. `feature/recent-reauth` (medium) - recent re-authentication for other sensitive actions. Optional: decided with
+3. `feature/session-devices` (small) - the devices listed one by one, with the text buttons raised to 44px (small).
+4. `feature/recent-reauth` (medium) - recent re-authentication for other sensitive actions. Optional: decided with
    the user at the end of the stage.
 
 The user's direction (2026-10-07): everything that needs a **real** exchange connection - the signal worker, the
 connectivity monitor, the bot's own numbers - waits until most of the front end is done.
 
-Shipped most recently: `feature/legal-consent` - the terms of use, the privacy policy and the risk disclosure,
+Shipped most recently: `feature/export-my-data` - an account downloads a copy of the personal data held about it
+(an emailed single-use link, the file made only when its button is pressed, no secret in it), built from a
+classified map of every collection and field of the database that account deletion will read
+(`docs/personal-data.md`) -, before it `feature/legal-consent` - the terms of use, the privacy policy and the risk disclosure,
 versioned; the acceptance is recorded as evidence at registration, on the accept screen (a Google account, or
 a text that moved) and for every bot that starts, and the API closes the product to an account without it
 (`docs/legal.md`) -, before it `feature/fix-signup-email` - an account that has not verified its address can correct a
@@ -227,7 +228,7 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
 - **Two-factor, what is left** (`docs/two-factor.md`, "Not covered yet"): recent re-authentication for other
   sensitive actions. (Backup codes and two-factor for regular users: `feature/two-factor-backup-codes`.)
 - Account page extras (`docs/account.md`, "Not covered yet"): deleting the account, listing the devices one
-  by one. Changing the password while signed in is BUILT in `feature/account-page`; adding one to a
+  by one. (A copy of one's data is BUILT in `feature/export-my-data`, `docs/personal-data.md`.) Changing the password while signed in is BUILT in `feature/account-page`; adding one to a
   Google-only account in `feature/google-account-password`; changing the email in `feature/change-email`.
 - **Email change, what is left** (`feature/change-email` and `feature/email-change-undo`, 2026-10-09):
   - **Retracting the undo link, or asking for none - decided against (2026-10-09).** It was the answer
