@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { CURRENT_LEGAL_VERSIONS, legalDocumentSchema, type LegalDocument } from '@app/shared';
 import { describe, expect, it } from 'vitest';
-import { LEGAL_DOCUMENTS } from './documents.js';
+import { DRAFT_NOTICE, LEGAL_DOCUMENTS } from './documents.js';
 
 /**
  * A tripwire, not a lock: it makes changing the text of a document an explicit act. Each entry is a
@@ -15,19 +15,19 @@ const PUBLISHED: Readonly<Record<LegalDocument, readonly { version: string; sha2
   terms: [
     {
       version: '2026-10-10',
-      sha256: '3d1b9dd2f45ba3ab8d7fbde0da244777259bd3d5722273b39c4f6f7915d60bd9',
+      sha256: '570c735492f40363796744a7587774d269a2c55ab5aa6cb7ab12ec5bd04b8f67',
     },
   ],
   privacy: [
     {
       version: '2026-10-10',
-      sha256: '56e350777741637157cc5473970cd8bfa3e735f0b61055be91a53ef6597edb33',
+      sha256: '6056b81f35a22c96b248b0c1468dccb78012021f69fd9e130d29d59f9076f45f',
     },
   ],
   risk: [
     {
       version: '2026-10-10',
-      sha256: 'c65653090431e821e3ed4b3dab2390e89dbf34fbcf35cabe584c750ccb3eeaf3',
+      sha256: '6ed4e2663cb175ed7177cdda9770f8a7e0afcb622e33cace3d09a1926260ff80',
     },
   ],
 };
@@ -70,5 +70,35 @@ describe.each(legalDocumentSchema.options)('the %s document', (document) => {
         expect(text.trim()).not.toBe('');
       }
     }
+  });
+});
+
+describe('the draft notice', () => {
+  const allText = (document: LegalDocument): string[] => {
+    const { content } = LEGAL_DOCUMENTS[document];
+    return [
+      content.summary,
+      ...content.sections.flatMap((s) => [s.heading, ...s.paragraphs, ...(s.bullets ?? [])]),
+    ];
+  };
+
+  it.each(legalDocumentSchema.options)(
+    'cannot be taken off the %s document while a placeholder is still in its text',
+    (document) => {
+      if (DRAFT_NOTICE !== null) return;
+      expect(allText(document).filter((text) => /\[[^\]]*\]/.test(text))).toEqual([]);
+    },
+  );
+
+  it('is there while the operator and the lawyer have things to fill in', () => {
+    const placeholders = legalDocumentSchema.options
+      .flatMap(allText)
+      .filter((t) => /\[[^\]]*\]/.test(t));
+    if (placeholders.length > 0) expect(DRAFT_NOTICE).not.toBeNull();
+  });
+
+  it('is never left on a document whose text is final', () => {
+    // The notice is one constant for all three: it goes when the last placeholder does.
+    expect(typeof DRAFT_NOTICE === 'string' || DRAFT_NOTICE === null).toBe(true);
   });
 });

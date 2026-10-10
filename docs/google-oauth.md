@@ -63,7 +63,9 @@ trip was this one, so it ends the session and goes to `/login?error=invalid_stat
 
 - Identity is Google's `sub` (subject id), never the email.
 - A first-time Google user gets an account with `emailVerified: true` and no
-  password.
+  password. It has accepted
+  no legal document either (there is no form where a box could have been): the product stays closed
+  to it (`403 LEGAL_CONSENT_REQUIRED`) until it passes `/legal/accept` (`docs/legal.md`).
 - An existing account with the same email is linked **only if its email is
   already verified on our side**. Otherwise `link_required`. Reason: without
   this rule an attacker who pre-registered with your email and their own

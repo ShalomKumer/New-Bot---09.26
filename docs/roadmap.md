@@ -9,7 +9,10 @@ Nothing is committed. The user's direction (2026-10-07): everything that needs a
 connection - the signal worker, the connectivity monitor, the bot's own numbers - waits until most of
 the front end is done. The next feature is chosen with the user, from the front end first.
 
-Shipped most recently: `feature/fix-signup-email` - an account that has not verified its address can correct a
+Shipped most recently: `feature/legal-consent` - the terms of use, the privacy policy and the risk disclosure,
+versioned; the acceptance is recorded as evidence at registration, on the accept screen (a Google account, or
+a text that moved) and for every bot that starts, and the API closes the product to an account without it
+(`docs/legal.md`) -, before it `feature/fix-signup-email` - an account that has not verified its address can correct a
 mistyped one from `/verify-email` ("הכתובת שגויה?": the right address + the current password; the address moves,
 a fresh link goes there, the old links die, the session stays; `docs/email-verification.md`, "Wrong address"),
 and verifying a link now matches the address it was sent to in its own write -, before it
@@ -214,3 +217,20 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
 - Billing (hooks only for now - plans/limits/entitlements, no implementation).
 - Futures/leverage (spot, long-only for now).
 - Production DB backups + Atlas IP allowlist for the dev machine.
+
+## Before launch (not code - the operator's, with a lawyer)
+
+Nothing below blocks merging a feature; all of it blocks the first real user. The detail is in `docs/legal.md`,
+"Before launch".
+
+- A lawyer reviews the three Hebrew drafts (`apps/web/src/legal/`) and the placeholders are filled: the
+  operator's name, address and privacy contact, the hosting region, the retention periods, the limit of
+  liability, the court. Then the draft notice goes and the versions move.
+- **Licensing**: is a service that copies trading signals into other people's accounts regulated (Securities
+  Authority, Capital Market Authority, MiCA for EU users)? The texts say "no advice" and "no custody"; they do
+  not answer it.
+- Registration of the database under the Israeli privacy law (after amendment 13).
+- The operator is an individual today: whether to set up a company before real users.
+- Retention of `consents` and the audit log after an account closes; account deletion and data export (GDPR) -
+  neither exists in the product.
+- Whether a bot that already runs is paused until its owner accepts a new risk text.

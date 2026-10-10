@@ -8,7 +8,8 @@ need it: it works for an unverified account, and finishing a reset verifies the 
 
 ## Flow
 
-1. `POST /api/auth/register` creates the account, signs the user in, and emails
+1. `POST /api/auth/register` (its body carries `legal`, the terms and privacy versions the person saw -
+   `docs/legal.md`) creates the account, signs the user in, and emails
    a link: `WEB_APP_URL/verify-email?token=<43 chars>`. A mail failure is logged
    and does **not** fail the registration.
 2. The web app reads `token` from the URL and, **while signed in**, calls
