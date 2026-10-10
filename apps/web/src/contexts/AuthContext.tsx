@@ -25,8 +25,9 @@ export interface AuthContextValue {
   /**
    * Asks the API who is signed in, again. For when it answered something that says the state here is
    * stale (a document changed while the page was open): the guards then read the fresh `user`.
+   * Resolves with that user, or `null` when it could not be asked (or the session is gone).
    */
-  readonly refreshUser: () => Promise<void>;
+  readonly refreshUser: () => Promise<User | null>;
   /** The user when signed in; `{ twoFactorRequired: true }` when a code is still owed. */
   readonly login: (input: LoginInput) => Promise<LoginResult>;
   readonly verifyTwoFactor: (code: string) => Promise<User>;
@@ -130,10 +131,11 @@ export const AuthProvider = ({ client, children }: AuthProviderProps) => {
       acceptLegal: (legal) => forgetUserOn401(client.acceptLegal(legal)).then(adopt),
       refreshUser: async () => {
         try {
-          adopt(await client.me());
+          return adopt(await client.me());
         } catch (error) {
           if (error instanceof ApiError && error.status === 401) setUser(null);
-          // Anything else: the old state stays; the next call will say what is wrong.
+          // Anything else: the old state stays, and the caller is told it could not ask.
+          return null;
         }
       },
       login: (input) =>

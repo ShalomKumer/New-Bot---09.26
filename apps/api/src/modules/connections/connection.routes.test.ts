@@ -2541,7 +2541,9 @@ describe('the risk disclosure when a bot is started', () => {
       document: 'risk',
       version: CURRENT_LEGAL_VERSIONS.risk,
       via: 'bot_start',
-      botId: new Types.ObjectId(res.body.connection.id as string),
+      connectionId: new Types.ObjectId(res.body.connection.id as string),
+      strategyId: new Types.ObjectId(bot.id),
+      exchange: 'binance',
     });
     expect(rows[0]?.ip).toBeTruthy();
     expect(rows[0]?.createdAt).toBeInstanceOf(Date);
@@ -2579,7 +2581,7 @@ describe('the risk disclosure when a bot is started', () => {
     expect(res.status).toBe(204);
     const rows = await consents();
     expect(rows).toHaveLength(1);
-    expect(rows[0]?.botId?.toString()).toBe(connection.id);
+    expect(rows[0]?.connectionId?.toString()).toBe(connection.id);
   });
 
   it('asks for nothing more when the bot is paused, resumed, or moved to another account', async () => {

@@ -237,6 +237,13 @@ export interface ConnectionService {
   remove(id: string, userId: string, meta: RequestMeta): Promise<void>;
 }
 
+/** Whether a bot already runs on this sub-account - this user's or anyone's. One rule for starting and for moving a bot. */
+const isSubAccountHeld = async (exchange: ExchangeId, exchangeUid: string): Promise<boolean> =>
+  (await ConnectionModel.exists({
+    'account.exchange': exchange,
+    'account.exchangeUid': exchangeUid,
+  })) !== null;
+
 export const createConnectionService = ({
   env,
   logger,
@@ -248,7 +255,7 @@ export const createConnectionService = ({
 }): ConnectionService => {
   const encryptionKey = loadEncryptionKey(env.ENCRYPTION_KEY);
   const audit = createAuditService(logger);
-  const legal = createLegalService(logger);
+  const legal = createLegalService({ logger });
 
   /** Records why a request on a bot's account was refused, against the bot it was for. */
   const failureRecorder =
@@ -312,11 +319,7 @@ export const createConnectionService = ({
     }
 
     // Early and friendly; the unique index is what really decides, at the write.
-    const taken = await ConnectionModel.exists({
-      'account.exchange': input.exchange,
-      'account.exchangeUid': exchangeUid,
-    });
-    if (taken !== null) {
+    if (await isSubAccountHeld(input.exchange, exchangeUid)) {
       failure('sub_account_already_connected');
       throw exchangeAccountTaken();
     }
@@ -388,18 +391,19 @@ export const createConnectionService = ({
 
       // Early, so a start that cannot succeed leaves no proof behind; the unique index still has the
       // last word at the write (a race between two starts).
-      const held = await ConnectionModel.exists({
-        'account.exchange': input.exchange,
-        'account.exchangeUid': exchangeUid,
-      });
-      if (held !== null) return refuseTakenAccount();
+      if (await isSubAccountHeld(input.exchange, exchangeUid)) return refuseTakenAccount();
 
       const _id = new Types.ObjectId();
       const verifiedAt = new Date();
       // The proof goes first, under the id the bot is about to get: a bot never exists without it,
       // and if this write fails nothing is started. (A start that fails after this leaves a row for a
       // bot that was never saved - the click did happen.)
-      await legal.recordRisk(userId, _id, input.riskAccepted, meta);
+      await legal.recordRisk(
+        userId,
+        { connectionId: _id, strategyId: bot._id, exchange: input.exchange },
+        input.riskAccepted,
+        meta,
+      );
       try {
         // One write: the bot and its sub-account, keys included, exist together or not at all.
         const connection = await ConnectionModel.create({

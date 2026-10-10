@@ -21,7 +21,6 @@ export const createLegalRouter = ({ service, requireAuth }: LegalRouterDependenc
     const updated = await service.acceptAccountDocuments(
       user.id,
       req.body as AcceptLegalInput,
-      'accept',
       metaOf(req),
     );
     res.json({ user: toPublicUser(updated) });

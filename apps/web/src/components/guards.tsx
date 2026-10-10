@@ -19,21 +19,21 @@ export const returnPathOf = (state: unknown): string | undefined => {
   return `${from.pathname}${from.search}`;
 };
 
-/** A visitor is sent to sign in, and brought back to where they were headed afterwards. */
-const signInRedirect = (location: Location) => {
+/** Sends the person to `to`, and brings them back to where they were headed once that is done. */
+const redirectWithReturn = (to: string, location: Location) => {
   const state: RedirectState = { from: { pathname: location.pathname, search: location.search } };
-  return <Navigate to="/login" replace state={state} />;
+  return <Navigate to={to} replace state={state} />;
 };
+
+/** A visitor is sent to sign in, and brought back to where they were headed afterwards. */
+const signInRedirect = (location: Location) => redirectWithReturn('/login', location);
 
 /**
  * An account with documents still to accept (a new one made with Google, or any one after a document
  * changed) is sent to the screen that collects the answer, and brought back to where it was headed.
  * The API keeps the product closed meanwhile; this only spares the person a page full of refusals.
  */
-const acceptFirstRedirect = (location: Location) => {
-  const state: RedirectState = { from: { pathname: location.pathname, search: location.search } };
-  return <Navigate to="/legal/accept" replace state={state} />;
-};
+const acceptFirstRedirect = (location: Location) => redirectWithReturn('/legal/accept', location);
 
 const SessionCheck = () => (
   <div role="status" aria-label="טוען" className="flex min-h-dvh items-center justify-center">
@@ -69,10 +69,15 @@ export const RequireAccepted = () => {
 /** Sign-in and registration make no sense for someone already signed in. */
 export const RequireGuest = () => {
   const { user, loading } = useAuth();
+  const location = useLocation();
 
   if (loading) return <SessionCheck />;
   if (user !== null) {
-    if (user.legalPending.length > 0) return <Navigate to="/legal/accept" replace />;
+    // Signing in from a deep link: `location.state` still carries the way back that sent the person
+    // to sign in, and the accept screen hands it on.
+    if (user.legalPending.length > 0) {
+      return <Navigate to="/legal/accept" replace state={location.state} />;
+    }
     return <Navigate to={user.emailVerified ? '/' : '/verify-email'} replace />;
   }
   return <Outlet />;

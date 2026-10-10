@@ -15,7 +15,8 @@ import { useAuth } from '../contexts/AuthContext.js';
  *
  * Returns a function pages call from their `catch`: it returns `true` (and
  * navigates) when it handled the error, so the caller skips its own error
- * display.
+ * display. For `LEGAL_CONSENT_REQUIRED` it returns `false`: the page keeps showing its own message
+ * while the account is asked about, and the person is sent to accept once that is confirmed.
  */
 export const useRedirectOnEmailNotVerified = (): ((error: unknown) => boolean) => {
   const navigate = useNavigate();
@@ -40,11 +41,18 @@ export const useRedirectOnEmailNotVerified = (): ((error: unknown) => boolean) =
         return true;
       }
       if (error instanceof ApiError && error.code === 'LEGAL_CONSENT_REQUIRED') {
-        // The guards read `user.legalPending`: it has to be fresh before the accept screen is shown.
+        // The accept screen sends a person on when nothing is pending, so it is only worth going to
+        // if the API confirms something is: otherwise the two would send each other back and forth.
+        // Until then - and for good if the question could not be asked - the page shows its own
+        // message, which is why this one is not "handled".
         const { location: here, refreshUser: refresh } = latest.current;
         const state: RedirectState = { from: { pathname: here.pathname, search: here.search } };
-        void refresh().then(() => navigate('/legal/accept', { replace: true, state }));
-        return true;
+        void refresh().then((fresh) => {
+          if (fresh !== null && fresh.legalPending.length > 0) {
+            navigate('/legal/accept', { replace: true, state });
+          }
+        });
+        return false;
       }
       return false;
     },

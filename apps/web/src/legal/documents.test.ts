@@ -15,7 +15,7 @@ const PUBLISHED: Readonly<Record<LegalDocument, readonly { version: string; sha2
   terms: [
     {
       version: '2026-10-10',
-      sha256: '570c735492f40363796744a7587774d269a2c55ab5aa6cb7ab12ec5bd04b8f67',
+      sha256: '7e2abe1c7bf88eb28306b85ece85164ab46d59143c0bf593c4052882130a86cd',
     },
   ],
   privacy: [
@@ -95,10 +95,5 @@ describe('the draft notice', () => {
       .flatMap(allText)
       .filter((t) => /\[[^\]]*\]/.test(t));
     if (placeholders.length > 0) expect(DRAFT_NOTICE).not.toBeNull();
-  });
-
-  it('is never left on a document whose text is final', () => {
-    // The notice is one constant for all three: it goes when the last placeholder does.
-    expect(typeof DRAFT_NOTICE === 'string' || DRAFT_NOTICE === null).toBe(true);
   });
 });

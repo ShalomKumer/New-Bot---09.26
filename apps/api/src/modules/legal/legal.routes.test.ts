@@ -127,7 +127,7 @@ describe('POST /api/auth/register - the documents', () => {
     ]);
     expect(rows[0]?.userAgent).toBe('legal-test/1.0');
     expect(rows[0]?.ip).toBeTruthy();
-    expect(rows[0]?.botId).toBeUndefined();
+    expect(rows[0]?.connectionId).toBeUndefined();
     const stored = await UserModel.findById(userId);
     expect(stored?.termsVersion).toBe(CURRENT_LEGAL_VERSIONS.terms);
     expect(stored?.privacyVersion).toBe(CURRENT_LEGAL_VERSIONS.privacy);
@@ -135,22 +135,62 @@ describe('POST /api/auth/register - the documents', () => {
     expect(entry.metadata).toMatchObject({ via: 'register' });
   });
 
-  it('leaves the account closed - not open without proof - when the evidence cannot be written', async () => {
+  it('creates no account when the evidence cannot be written - and the same form works when it is sent again', async () => {
     vi.spyOn(ConsentModel, 'create').mockRejectedValueOnce(new Error('disk is full') as never);
+
+    const failed = await register();
+
+    expect(failed.status).toBe(500);
+    // Nothing half-made: no account to be stuck behind. (A row may be there for the id it would have
+    // had - harmless; the retry gets a new id.)
+    expect(await UserModel.countDocuments()).toBe(0);
+
+    const again = await register();
+
+    expect(again.status).toBe(201);
+    expect(again.body.user.legalPending).toEqual([]);
+    expect(await ConsentModel.countDocuments({ userId: again.body.user.id })).toBe(2);
+  });
+
+  it('writes the evidence before the account exists, and the account with its flags in one write', async () => {
+    const order: string[] = [];
+    const create = ConsentModel.create.bind(ConsentModel);
+    vi.spyOn(ConsentModel, 'create').mockImplementation(((...args: unknown[]) => {
+      order.push('consent');
+      return (create as (...a: unknown[]) => unknown)(...args);
+    }) as never);
+    const createUser = UserModel.create.bind(UserModel);
+    vi.spyOn(UserModel, 'create').mockImplementation(((...args: unknown[]) => {
+      order.push('user');
+      return (createUser as (...a: unknown[]) => unknown)(...args);
+    }) as never);
+
+    await register();
+
+    expect(order).toEqual(['consent', 'consent', 'user']);
+    const stored = await UserModel.findOne({ email: 'shalom@example.com' });
+    expect(stored?.termsVersion).toBe(CURRENT_LEGAL_VERSIONS.terms);
+  });
+
+  it('leaves a row for an account that was never made when the address is taken between the check and the write', async () => {
+    // The address is free when looked at, and taken by the time the account is written.
+    const createUser = UserModel.create.bind(UserModel);
+    vi.spyOn(UserModel, 'create').mockImplementationOnce((async (...args: unknown[]) => {
+      await createUser({
+        email: 'shalom@example.com',
+        displayName: 'First',
+        passwordHash: 'x'.repeat(40),
+      } as never);
+      return (createUser as (...a: unknown[]) => unknown)(...args);
+    }) as never);
 
     const res = await register();
 
-    expect(res.status).toBe(500);
-    const stored = await UserModel.findOne({ email: 'shalom@example.com' });
-    expect(stored).not.toBeNull();
-    expect(stored?.termsVersion).toBeUndefined();
-    expect(stored?.privacyVersion).toBeUndefined();
-    expect(await ConsentModel.countDocuments()).toBe(0);
-    // And it stays closed when the person signs in: the site then asks for the acceptance.
-    const login = await request(app)
-      .post('/api/auth/login')
-      .send({ email: 'shalom@example.com', password: PASSWORD });
-    expect(login.body.user.legalPending).toEqual(['terms', 'privacy']);
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('EMAIL_TAKEN');
+    expect(await UserModel.countDocuments()).toBe(1);
+    // Harmless, and documented: the evidence of a click whose account lost the race.
+    expect(await ConsentModel.countDocuments({ via: 'register' })).toBe(2);
   });
 });
 
@@ -398,21 +438,42 @@ describe('the gate on the product routes', () => {
 describe('assertCurrent', () => {
   it('refuses to compare nothing', async () => {
     const { createLegalService } = await import('./legal.service.js');
-    const legal = createLegalService(createTestLogger(env));
+    const legal = createLegalService({ logger: createTestLogger(env) });
 
     expect(() => legal.assertCurrent({})).toThrow('at least one document');
   });
 });
 
-describe('the append-only evidence', () => {
-  it('shows up in the audit log as one entry per acceptance of the account documents', async () => {
+describe('the audit trail of acceptances', () => {
+  it('has one entry per time something was recorded - a replay of what is on record is not an event', async () => {
     const { userId, cookie } = await accountWithoutConsent();
+
+    await accept(cookie);
+    await waitForAuditEntry({ action: 'legal.accept', actorUserId: userId });
+    await accept(cookie);
+    await accept(cookie);
+    // The entries are written without waiting: give a wrongly written one the time to land.
+    await new Promise((resolve) => setTimeout(resolve, 150));
+
+    expect(
+      await AuditLogModel.countDocuments({ action: 'legal.accept', actorUserId: userId }),
+    ).toBe(1);
+  });
+
+  it('has a new entry when a newer version is accepted', async () => {
+    const { userId, cookie } = await accountWithoutConsent({
+      termsVersion: OLD,
+      privacyVersion: CURRENT_LEGAL_VERSIONS.privacy,
+    });
+    await ConsentModel.create({
+      userId,
+      document: 'privacy',
+      version: CURRENT_LEGAL_VERSIONS.privacy,
+      via: 'register',
+    });
 
     await accept(cookie);
 
     await waitForAuditEntry({ action: 'legal.accept', actorUserId: userId });
-    expect(
-      await AuditLogModel.countDocuments({ action: 'legal.accept', actorUserId: userId }),
-    ).toBe(1);
   });
 });

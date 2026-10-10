@@ -35,6 +35,10 @@ The text itself is data in `apps/web/src/legal/` (`terms.ts`, `privacy.ts`, `ris
 4. Every account is asked again at its next sign-in (terms and privacy), and every new bot asks for the risk
    disclosure again. Bots that already run are not stopped or asked (see [Before launch](#before-launch)).
 
+The gate itself has a tripwire too (`modules/legal/legal-gate.test.ts`): every router mounted in `app.ts` and every
+route of the connections router is listed there as open or closed, so a new one fails until someone decides. A router
+mounted with `requireVerifiedAuth` instead of `requireProductAuth` would otherwise be open to everyone, silently.
+
 `PUBLISHED` is a tripwire, not a lock: a text changed without a new version fails `pnpm verify`, but someone who edits
 the pinned fingerprint instead of adding an entry would pass. Review that file like the text itself.
 
@@ -46,25 +50,30 @@ While any text has a `[bracketed placeholder]` in it, the draft notice (`DRAFT_N
 `consents` (`modules/legal/consent.model.ts`) - **append-only**, nothing in the application updates or deletes a row
 (not when a newer version is accepted, not when a bot is deleted):
 
-| Field                 | Meaning                                                                                 |
-| --------------------- | --------------------------------------------------------------------------------------- |
-| `userId`              | Who.                                                                                    |
-| `document`, `version` | What was accepted: `terms`, `privacy` or `risk`, and the version that was on screen.    |
-| `via`                 | `register`, `accept` (the accept screen) or `bot_start`.                                |
-| `botId`               | Only for `risk`: the bot it was accepted for. Kept when the bot is deleted.             |
-| `ip`, `userAgent`     | From the request, clipped to the column size - a long header never stops an acceptance. |
-| `createdAt`           | When.                                                                                   |
+| Field                                    | Meaning                                                                                                                                                                                                  |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `userId`                                 | Who.                                                                                                                                                                                                     |
+| `document`, `version`                    | What was accepted: `terms`, `privacy` or `risk`, and the version that was on screen.                                                                                                                     |
+| `via`                                    | `register`, `accept` (the accept screen) or `bot_start`.                                                                                                                                                 |
+| `connectionId`, `strategyId`, `exchange` | Only for `risk`: the bot it was accepted for (the connection - the user's bot, **not** `connections.botId`, which is the strategy), the strategy it runs and the exchange. Kept when the bot is deleted. |
+| `ip`, `userAgent`                        | From the request, clipped to the column size - a long header never stops an acceptance.                                                                                                                  |
+| `createdAt`                              | When.                                                                                                                                                                                                    |
 
 `ip` is as trustworthy as `req.ip`: the API trusts exactly one proxy (`trust proxy 1`), so behind anything else the
 header is forgeable and so is this field.
 
-A unique index on `(userId, document, version, botId)` makes the same acceptance twice (a double click, two tabs)
+A unique index on `(userId, document, version, connectionId)` makes the same acceptance twice (a double click, two tabs)
 one row. Run `pnpm db:indexes` on deploy, like the other indexes.
 
 The account also remembers the version of each account document it accepted last (`termsVersion`,
-`privacyVersion`). That is what the gate reads on every request - it costs no extra query - and it is **written after**
-the row. An account is therefore never open without proof; if the second write fails, the account stays closed and
-the person is asked again.
+`privacyVersion`). That is what the gate reads on every request - it costs no extra query - and it is always written
+**after** the rows. The account is never open without proof:
+
+- **Registration** writes the rows under the id the account is about to get, then creates the account WITH its flags in
+  one write. A failure to write the proof creates no account (the form is simply sent again); the one cost is a row for
+  an account that was never made, when the unique index on the address then loses a race.
+- **`/legal/accept`** writes the rows, then the flags. If the second write fails the account stays closed and the person
+  is asked again.
 
 The risk disclosure leaves no flag on the account. A row can exist for a bot that was never saved: the proof is
 written after the key is verified and after the sub-account was seen to be free, but before the bot is stored, so a
@@ -84,12 +93,12 @@ start that fails in between (a race on the same sub-account) leaves the record o
 
 ## API
 
-| Route / body                       | What changed                                                                                                               |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `POST /api/auth/register`          | The body needs `legal: { terms, privacy }` (versions). The account is created, the evidence written, then the flags set.   |
-| `POST /api/legal/accept`           | `{ terms, privacy }`, signed in (a verified email is **not** needed). Answers `{ user }` with `legalPending: []`.          |
-| `POST /api/connections`            | The body needs `riskAccepted` (the risk version). Moving a bot to another account, pausing or resuming it ask for nothing. |
-| `GET /api/auth/me`, login, refresh | The user carries `legalPending`: the account documents still to accept (`[]` when open).                                   |
+| Route / body                       | What changed                                                                                                                                           |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST /api/auth/register`          | The body needs `legal: { terms, privacy }` (versions). The evidence is written under the new account's id, then the account is created with its flags. |
+| `POST /api/legal/accept`           | `{ terms, privacy }`, signed in (a verified email is **not** needed). Answers `{ user }` with `legalPending: []`.                                      |
+| `POST /api/connections`            | The body needs `riskAccepted` (the risk version). Moving a bot to another account, pausing or resuming it ask for nothing.                             |
+| `GET /api/auth/me`, login, refresh | The user carries `legalPending`: the account documents still to accept (`[]` when open).                                                               |
 
 **Closed without the documents** (`403 LEGAL_CONSENT_REQUIRED`, after the verified-email check): `/api/bots`,
 `/api/guides`, `/api/guide-images` and every `/api/admin/*` route - and, under `/api/connections`, **what starts a bot
@@ -108,7 +117,7 @@ passes the accept screen.
 | `LEGAL_VERSION_OUTDATED` | 409    | Register, accept, start a bot: the version sent is not the one in force. |
 | `LEGAL_CONSENT_REQUIRED` | 403    | Every closed route above.                                                |
 
-An audit entry `legal.accept` is written for the account documents (with `via` and the versions).
+An audit entry `legal.accept` is written when rows were written for the account documents (with `via` and the versions) - a replay of what is already on record is not an event.
 
 ## The site
 
@@ -119,6 +128,10 @@ An audit entry `legal.accept` is written for the account documents (with `via` a
 | `/legal/accept`                     | The one signed-in page open to an account with documents to accept; sends on to where the person was going.                                                                                                                                                  |
 | Start-a-bot form                    | A box for the risk disclosure, above the button; `AccountForm` takes `requireRisk`.                                                                                                                                                                          |
 | Guards                              | `RequireVerified`, `RequireAdmin`, `RequireAccepted` (`/verify-email`) and `RequireGuest` send an account with `legalPending` to `/legal/accept`. `/bots` and `/account` use `RequireVerified allowUnacceptedLegal`: they stay open, as the API leaves them. |
+
+The web is a little stricter than the API for two pages: `/account/add-password` (where a brand-new Google account
+lands) and `/account/confirm-email` (a link from an email) ask for the documents first and bring the person back; the
+API would serve both. `/account` itself, and `/bots`, are open.
 
 A `LEGAL_CONSENT_REQUIRED` that still reaches a page (a text changed while it was open) is handled by
 `useRedirectOnEmailNotVerified`: it asks who is signed in again and goes to the accept screen.
@@ -154,7 +167,7 @@ db.users.aggregate([
 
 // Bots without the proof of their risk disclosure (should be none started after this feature):
 db.connections.aggregate([
-  { $lookup: { from: 'consents', localField: '_id', foreignField: 'botId', as: 'proof' } },
+  { $lookup: { from: 'consents', localField: '_id', foreignField: 'connectionId', as: 'proof' } },
   { $match: { proof: { $size: 0 } } },
 ]);
 

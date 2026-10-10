@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Types } from 'mongoose';
+import { Types } from 'mongoose';
 import type { AccountLegalDocument, UserRole, UserStatus } from '@app/shared';
 import { isDuplicateKeyOn } from '../../platform/db/mongo-errors.js';
 import type { Env } from '../../platform/env.js';
@@ -133,7 +133,7 @@ export const toPublicUser = (user: UserLike): PublicUser => ({
 export const createAuthService = ({ env, logger }: { env: Env; logger: Logger }): AuthService => {
   const signer = createAccessTokenSigner(env.JWT_SECRET);
   const audit = createAuditService(logger);
-  const legal = createLegalService(logger);
+  const legal = createLegalService({ logger });
 
   /** Mint an access token and persist a new refresh session in the given family. */
   const issueTokens = async (
@@ -193,14 +193,25 @@ export const createAuthService = ({ env, logger }: { env: Env; logger: Logger })
       const unavailable = await whyAddressIsUnavailable(input.email);
       if (unavailable !== null) return refuseTaken(unavailable);
 
+      // The evidence goes first, under the id the account is about to get, and the account is created
+      // WITH its flags in one write: it is never open without proof, and a failure to write the proof
+      // creates no account (the person simply sends the form again). The cost is a row for an account
+      // that was never made, when the unique index below then loses a race for the address.
+      const _id = new Types.ObjectId();
+      const passwordHash = await hashPassword(input.password);
+      await legal.recordAccountConsents(_id, input.legal, 'register', meta);
+
       // The unique index has the last word: another registration - or a correction
       // (`EmailVerificationService.correctEmail`) - may take the address between the look above and here.
       let user;
       try {
         user = await UserModel.create({
+          _id,
           email: input.email,
           displayName: input.displayName,
-          passwordHash: await hashPassword(input.password),
+          passwordHash,
+          termsVersion: input.legal.terms,
+          privacyVersion: input.legal.privacy,
         });
       } catch (error) {
         if (isDuplicateKeyOn(error, 'email')) return refuseTaken('email_taken_meanwhile');
@@ -213,11 +224,8 @@ export const createAuthService = ({ env, logger }: { env: Env; logger: Logger })
         userAgent: meta.userAgent,
       });
 
-      // The account is made closed; it opens when the evidence of the acceptance is on record.
-      const accepted = await legal.acceptAccountDocuments(user._id, input.legal, 'register', meta);
-
-      const tokens = await issueTokens(accepted, randomUUID(), meta);
-      return { user: toPublicUser(accepted), tokens };
+      const tokens = await issueTokens(user, randomUUID(), meta);
+      return { user: toPublicUser(user), tokens };
     },
 
     async login(input, meta) {

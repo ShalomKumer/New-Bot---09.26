@@ -1,5 +1,6 @@
 import { screen, waitFor } from '@testing-library/react';
 import { Route, Routes, useLocation } from 'react-router';
+import type { InitialEntry } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { createFakeAuthClient, sampleUser } from '../test/fakeAuthClient.js';
 import { renderApp } from '../test/render.js';
@@ -22,7 +23,7 @@ const AcceptProbe = () => {
   return <p>accept page, from={returnPathOf(location.state) ?? 'nowhere'}</p>;
 };
 
-const renderRoutes = (route: string, client = createFakeAuthClient()) => {
+const renderRoutes = (route: InitialEntry, client = createFakeAuthClient()) => {
   renderApp(
     <Routes>
       <Route path="/" element={<p>home page</p>} />
@@ -304,5 +305,14 @@ describe('documents still to accept', () => {
     renderRoutes('/register', signedIn(pending()));
 
     expect(await screen.findByText(/accept page/)).toBeInTheDocument();
+  });
+
+  it('RequireGuest hands on the way back it was given, so a deep link survives signing in and accepting', async () => {
+    renderRoutes(
+      { pathname: '/register', state: { from: { pathname: '/bots', search: '?tab=2' } } },
+      signedIn(pending()),
+    );
+
+    expect(await screen.findByText('accept page, from=/bots?tab=2')).toBeInTheDocument();
   });
 });

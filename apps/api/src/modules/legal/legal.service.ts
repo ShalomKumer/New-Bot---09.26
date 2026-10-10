@@ -3,6 +3,7 @@ import {
   ACCOUNT_LEGAL_DOCUMENTS,
   CURRENT_LEGAL_VERSIONS,
   type ConsentVia,
+  type ExchangeId,
   type LegalAcceptance,
   type LegalDocument,
 } from '@app/shared';
@@ -21,6 +22,13 @@ export class LegalVersionOutdatedError extends ConflictError {
   }
 }
 
+/** The bot a risk disclosure was accepted for: the connection, the strategy it runs and the exchange. */
+export interface RiskSubject {
+  readonly connectionId: Types.ObjectId;
+  readonly strategyId: Types.ObjectId;
+  readonly exchange: ExchangeId;
+}
+
 export interface LegalService {
   /**
    * Throws unless every version given is the one in force. Nothing is written, so a caller can run it
@@ -28,21 +36,29 @@ export interface LegalService {
    */
   assertCurrent(shown: Partial<Record<LegalDocument, string>>): void;
   /**
-   * Records that the account accepted the terms and the privacy policy, in the versions it was shown.
-   * The evidence is written first and the account's flags after it, so an account is never open
-   * without a row to show for it; a failure in between leaves the account closed, which is safe.
-   * Idempotent. Returns the account as it is now.
+   * Writes the evidence that this account accepted the terms and the privacy policy in the versions it
+   * was shown - and only that: the account (or its flags) is the caller's to write AFTERWARDS, so an
+   * account is never open without a row to show for it. Idempotent. Audited when a row was written.
+   */
+  recordAccountConsents(
+    userId: Types.ObjectId | string,
+    shown: LegalAcceptance,
+    via: Extract<ConsentVia, 'register' | 'accept'>,
+    meta: RequestMeta,
+  ): Promise<void>;
+  /**
+   * For an account that exists: the evidence first, then its flags. A failure in between leaves the
+   * account closed, which is safe. Idempotent. Returns the account as it is now.
    */
   acceptAccountDocuments(
     userId: Types.ObjectId | string,
     shown: LegalAcceptance,
-    via: Extract<ConsentVia, 'register' | 'accept'>,
     meta: RequestMeta,
   ): Promise<UserLike>;
   /** Records the risk disclosure accepted for one bot. Throws if it cannot be recorded. */
   recordRisk(
     userId: Types.ObjectId | string,
-    botId: Types.ObjectId,
+    subject: RiskSubject,
     version: string,
     meta: RequestMeta,
   ): Promise<void>;
@@ -51,7 +67,7 @@ export interface LegalService {
 const IP_MAX = 64;
 const USER_AGENT_MAX = 400;
 
-export const createLegalService = (logger: Logger): LegalService => {
+export const createLegalService = ({ logger }: { logger: Logger }): LegalService => {
   const audit = createAuditService(logger);
 
   const assertCurrent: LegalService['assertCurrent'] = (shown) => {
@@ -66,14 +82,15 @@ export const createLegalService = (logger: Logger): LegalService => {
   /** A header longer than the column must never be the reason an acceptance is not recorded. */
   const clip = (value: string | undefined, max: number) => value?.slice(0, max);
 
+  /** True when a row was written; false when the same acceptance was already on record. */
   const insertConsent = async (
     userId: Types.ObjectId,
     document: LegalDocument,
     version: string,
     via: ConsentVia,
     meta: RequestMeta,
-    botId?: Types.ObjectId,
-  ): Promise<void> => {
+    subject?: RiskSubject,
+  ): Promise<boolean> => {
     const ip = clip(meta.ip, IP_MAX);
     const userAgent = clip(meta.userAgent, USER_AGENT_MAX);
     try {
@@ -82,31 +99,39 @@ export const createLegalService = (logger: Logger): LegalService => {
         document,
         version,
         via,
-        ...(botId !== undefined ? { botId } : {}),
+        ...(subject !== undefined
+          ? {
+              connectionId: subject.connectionId,
+              strategyId: subject.strategyId,
+              exchange: subject.exchange,
+            }
+          : {}),
         ...(ip !== undefined ? { ip } : {}),
         ...(userAgent !== undefined ? { userAgent } : {}),
       });
+      return true;
     } catch (error) {
       // The same acceptance twice is one acceptance: the row that is there is the proof.
       if (!isDuplicateKeyError(error)) throw error;
+      return false;
     }
   };
 
-  return {
-    assertCurrent,
-
-    async acceptAccountDocuments(userId, shown, via, meta) {
-      assertCurrent(shown);
-      const id = new Types.ObjectId(userId);
-      for (const document of ACCOUNT_LEGAL_DOCUMENTS) {
-        await insertConsent(id, document, shown[document], via, meta);
-      }
-      const user = await UserModel.findOneAndUpdate(
-        { _id: id },
-        { $set: { termsVersion: shown.terms, privacyVersion: shown.privacy } },
-        { returnDocument: 'after' },
-      );
-      if (user === null) throw new Error('Account not found while recording its consent');
+  const recordAccountConsents: LegalService['recordAccountConsents'] = async (
+    userId,
+    shown,
+    via,
+    meta,
+  ) => {
+    assertCurrent(shown);
+    const id = new Types.ObjectId(userId);
+    const written = await Promise.all(
+      ACCOUNT_LEGAL_DOCUMENTS.map((document) =>
+        insertConsent(id, document, shown[document], via, meta),
+      ),
+    );
+    // A replay of what is already on record is not an event: the log says what happened, not what was asked.
+    if (written.some(Boolean)) {
       audit.record({
         action: 'legal.accept',
         actorUserId: id,
@@ -114,12 +139,27 @@ export const createLegalService = (logger: Logger): LegalService => {
         userAgent: meta.userAgent,
         metadata: { via, terms: shown.terms, privacy: shown.privacy },
       });
+    }
+  };
+
+  return {
+    assertCurrent,
+    recordAccountConsents,
+
+    async acceptAccountDocuments(userId, shown, meta) {
+      await recordAccountConsents(userId, shown, 'accept', meta);
+      const user = await UserModel.findOneAndUpdate(
+        { _id: new Types.ObjectId(userId) },
+        { $set: { termsVersion: shown.terms, privacyVersion: shown.privacy } },
+        { returnDocument: 'after' },
+      );
+      if (user === null) throw new Error('Account not found while recording its consent');
       return user;
     },
 
-    async recordRisk(userId, botId, version, meta) {
+    async recordRisk(userId, subject, version, meta) {
       assertCurrent({ risk: version });
-      await insertConsent(new Types.ObjectId(userId), 'risk', version, 'bot_start', meta, botId);
+      await insertConsent(new Types.ObjectId(userId), 'risk', version, 'bot_start', meta, subject);
     },
   };
 };

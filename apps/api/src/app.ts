@@ -133,7 +133,10 @@ export const createApp = ({
     });
   };
 
-  app.use('/api/legal', createLegalRouter({ service: createLegalService(logger), requireAuth }));
+  app.use(
+    '/api/legal',
+    createLegalRouter({ service: createLegalService({ logger }), requireAuth }),
+  );
 
   const appMailer = resolveMailer(env, logger, mailer);
 
