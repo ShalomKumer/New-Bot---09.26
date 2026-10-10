@@ -3,11 +3,51 @@
 Living list of what's next. `/new-feature` reads "Committed next" before
 starting a new branch and asks first if the branch name skips it.
 
+## Stages
+
+The map of the whole project, agreed with the user (2026-10-10). **One stage is open at a time, and a stage
+closes only when the user says so**: at its end, describe everything it holds in full detail and ask whether to
+move on. Nothing in the next stage starts before that answer.
+
+After every feature, report the open stage to the user in Hebrew: what the stage is, what was done, what is
+left, and the percent finished (a small feature counts 1, a medium one 2, a large one 3; finished work is
+counted the same way, so the figure is an estimate and says so).
+
+| #   | Stage                          | What it holds                                                                                                                                                      | Status              |
+| --- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------- |
+| 1   | Identity and account           | Registration, sign-in, verification, recovery, two-factor, the account page, consent - and what is left: export, deletion, unverified addresses, devices, re-auth. | **Open, about 70%** |
+| 2   | Pages that can be built now    | A public home page, the operator's window (users, audit log, consents), help and contact.                                                                          | Not started         |
+| 3   | Professional design (Figma)    | A design system, then page by page - including the pages that have no data yet. The locked tokens in `docs/design.md` are the user's to open.                      | Not started         |
+| 4   | The design, built page by page | Each page: function, then design, then rebuilt.                                                                                                                    | Not started         |
+| 5   | The engine (testnet)           | Webhook intake, queue, fan-out, execution, the swap lock, the connectivity monitor, durable emails. **See the reminder below.**                                    | Not started         |
+| 6   | The pages that need data       | A bot's own numbers, its trades, a strategy's track record.                                                                                                        | Not started         |
+| 7   | Ready for real money           | "Release conditions" below, plus a real mail provider, hosting and deploy, backups, monitoring.                                                                    | Not started         |
+| 8   | Staged launch                  | A closed beta, then open. Free or paid is decided with the user.                                                                                                   | Not started         |
+
+The operator's own track - a lawyer, licensing, database registration, a legal entity ("Before launch", at the end
+of this file) - runs beside all of them.
+
+**Reminder for stage 5, before the signal worker is designed (asked by the user, 2026-10-10):** talk with the user
+about turning the automatic trading into **manual** trading - the bot only proposes, the user confirms each order -
+and about the option to make it automatic again: per bot or per account, and how a person switches. It changes what
+the worker does with a signal, so it is decided before the worker's design, not after.
+
 ## Committed next
 
-Nothing is committed. The user's direction (2026-10-07): everything that needs a **real** exchange
-connection - the signal worker, the connectivity monitor, the bot's own numbers - waits until most of
-the front end is done. The next feature is chosen with the user, from the front end first.
+Stage 1, in this order (each removed when it ships, and the percent above is recounted):
+
+1. `feature/export-my-data` (medium) - the account downloads a copy of the personal data held about it, no secret in
+   it; the map of the data it builds is the base of the next one. **In progress.**
+2. `feature/delete-account` (large) - closing an account: bots stopped and their keys deleted, personal data erased,
+   the evidence kept as the privacy policy says.
+3. `feature/unverified-address` (medium) - a verified registration may take the address of an unverified account
+   (today a typo, or a stranger, holds it for good); with the "did you mean gmail.com?" suggestion (small) if it fits.
+4. `feature/session-devices` (small) - the devices listed one by one, with the text buttons raised to 44px (small).
+5. `feature/recent-reauth` (medium) - recent re-authentication for other sensitive actions. Optional: decided with
+   the user at the end of the stage.
+
+The user's direction (2026-10-07): everything that needs a **real** exchange connection - the signal worker, the
+connectivity monitor, the bot's own numbers - waits until most of the front end is done.
 
 Shipped most recently: `feature/legal-consent` - the terms of use, the privacy policy and the risk disclosure,
 versioned; the acceptance is recorded as evidence at registration, on the accept screen (a Google account, or

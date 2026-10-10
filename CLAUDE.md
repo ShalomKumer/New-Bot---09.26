@@ -161,6 +161,10 @@ Check the session's skill list at the start of every session for their exact ski
 - Plan → confirm with the user → build in small chunks → tests → review skills → PR. Ask when
   unclear.
 - Reply to the user in Hebrew; code and commits in English.
+- **Stages** (`docs/roadmap.md`, "Stages"): the project is a map of stages, one open at a time. After every
+  feature, report the stage to the user: what it is, what was done, what is left, and the percent. When a stage is
+  finished, describe in full detail everything it holds and ask whether to move on - **never start the next stage
+  without the user's explicit approval.**
 - Keep context lean: `tail`/`grep` tool output, don't re-read unchanged files. No subagents for
   ordinary exploration — but do use the Agent tool where a skill's own instructions call for it
   (e.g. `/security-review`'s sub-task methodology), since that keeps large diffs out of the main
