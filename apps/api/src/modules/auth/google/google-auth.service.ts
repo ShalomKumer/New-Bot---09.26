@@ -101,6 +101,8 @@ export const createGoogleAuthService = ({
     }
 
     const now = new Date();
+    // Another callback of the same person raced us and won: the lookups run once more, never twice.
+    const secondPass = () => signIn(profile, meta, false);
 
     // 1. Returning Google user.
     const linked = await UserModel.findOne({ googleId: profile.subject });
@@ -127,6 +129,9 @@ export const createGoogleAuthService = ({
       if (existing.status !== 'active') {
         return refuse('account_suspended', meta, existing._id.toString());
       }
+      // Step 1 found no account with this Google id, yet this one has it: another callback of the
+      // same person made or linked it between the two lookups. A second pass signs in to it.
+      if (existing.googleId === profile.subject && retryOnRace) return secondPass();
       if (!existing.emailVerified || typeof existing.googleId === 'string') {
         return refuse('link_required', meta, existing._id.toString());
       }
@@ -141,6 +146,10 @@ export const createGoogleAuthService = ({
         },
       );
       if (result.modifiedCount !== 1) {
+        // Nothing matched: someone linked it first, or it is gone. The second pass signs in if the
+        // link was made to this Google account, refuses if it was made to another one, and treats the
+        // person as new if the account no longer exists.
+        if (retryOnRace) return secondPass();
         return refuse('link_required', meta, existing._id.toString());
       }
       audit.record({
@@ -172,9 +181,7 @@ export const createGoogleAuthService = ({
     } catch (error) {
       // Two callbacks for the same person racing: the unique index wins the
       // race for us, and a second pass finds the account the other one made.
-      if (isDuplicateKeyError(error) && retryOnRace) {
-        return signIn(profile, meta, false);
-      }
+      if (isDuplicateKeyError(error) && retryOnRace) return secondPass();
       throw error;
     }
   };

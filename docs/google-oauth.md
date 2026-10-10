@@ -67,6 +67,11 @@ trip was this one, so it ends the session and goes to `/login?error=invalid_stat
   already verified on our side**. Otherwise `link_required`. Reason: without
   this rule an attacker who pre-registered with your email and their own
   password would share your account after you sign in with Google.
+- Two callbacks of the same person at once (two tabs, a double click) both succeed. The one that loses
+  the race - the unique index on `googleId` when registering, the atomic link when linking a password
+  account - runs the lookups once more and signs in to the account the other one made; it never gets
+  `link_required` for an account that is its own. A callback from a _different_ Google account for an
+  address that is already linked still gets `link_required`.
 - Password login on a Google-only account fails exactly like a wrong password.
 - The account's address can change (`docs/account.md`, "Changing the email"), and the link to Google
   stays: the account is found by `sub`. The auto-link rule above reads the address the account has _at

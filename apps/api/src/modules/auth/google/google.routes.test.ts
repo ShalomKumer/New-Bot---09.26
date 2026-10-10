@@ -5,11 +5,14 @@ import {
   createTestEnv,
   createTestLogger,
   enableTwoFactorFor,
+  gate,
+  interceptUserLookups,
   totpNow,
   useMemoryMongo,
   waitForAuditCount,
   waitForAuditEntry,
 } from '../../../test/helpers.js';
+import { AuditLogModel } from '../../audit/audit-log.model.js';
 import { UserModel } from '../../users/user.model.js';
 import { AddPasswordGrantModel } from '../add-password/grant.model.js';
 import { findAddPasswordGrant } from '../add-password/grant.js';
@@ -45,7 +48,7 @@ const PROFILE: GoogleProfile = {
 const fakeGoogle = () => {
   const started: AuthorizationParams[] = [];
   const exchanged: ExchangeParams[] = [];
-  let next: (() => GoogleProfile | Promise<GoogleProfile>) | undefined;
+  let next: ((params: ExchangeParams) => GoogleProfile | Promise<GoogleProfile>) | undefined;
 
   const client: GoogleOAuthClient = {
     authorizationUrl: (params) => {
@@ -55,7 +58,7 @@ const fakeGoogle = () => {
     exchangeCode: async (params) => {
       exchanged.push(params);
       if (next === undefined) throw new Error('test did not script a Google response');
-      return next();
+      return next(params);
     },
   };
 
@@ -65,6 +68,15 @@ const fakeGoogle = () => {
     exchanged,
     respondWith(profile: GoogleProfile) {
       next = () => profile;
+    },
+    /** For callbacks that come from different Google accounts: the code decides who answers. */
+    respondByCode(profiles: Record<string, GoogleProfile>) {
+      next = ({ code }) => {
+        const profile = profiles[code];
+        if (profile === undefined)
+          throw new Error(`test did not script a Google reply for ${code}`);
+        return profile;
+      };
     },
     failWith(error: Error) {
       next = () => {
@@ -580,6 +592,166 @@ describe('a brand-new Google account is offered a password', () => {
     expect(res.headers['location']).toBe('http://localhost:5173/');
     expect(cookiesOf(res)['pg']).toBeUndefined();
     expect(await AddPasswordGrantModel.countDocuments()).toBe(0);
+  });
+});
+
+/** A password account with a verified address: the kind a Google sign-in links on its own. */
+const makeVerifiedPasswordAccount = async () =>
+  UserModel.create({
+    email: PROFILE.email,
+    displayName: 'Existing',
+    passwordHash: await hashPassword('correct horse battery staple'),
+    emailVerified: true,
+  });
+
+/** Both callbacks read the account by its address before either of them goes on to link it. */
+const holdUntilBothHaveReadTheAccount = (): void => {
+  const bothHaveRead = gate(2);
+  interceptUserLookups((field, perform) =>
+    field === 'email'
+      ? perform().then(async (row) => {
+          await bothHaveRead();
+          return row;
+        })
+      : undefined,
+  );
+};
+
+describe('two callbacks of the same Google account at once', () => {
+  // These force the order that made the second callback refuse the person it was meant to let in:
+  // it looked the account up AFTER the other one had made (or linked) it, and found it "taken".
+  // Audit entries are counted per account: a write of the test before can land after the cleanup.
+
+  it('lets the second registration sign in to the account the first one made', async () => {
+    google.respondWith(PROFILE);
+    const [a, b] = await Promise.all([start(), start()]);
+
+    // Both find no account by Google id; the second lookup by email only runs once the other
+    // callback has made the account.
+    const bothFoundNoAccount = gate(2);
+    let emailLookups = 0;
+    interceptUserLookups((field, perform) => {
+      if (field === 'googleId') {
+        return perform().then(async (row) => {
+          await bothFoundNoAccount();
+          return row;
+        });
+      }
+      if (field === 'email') {
+        emailLookups += 1;
+        if (emailLookups === 2) {
+          return vi
+            .waitFor(
+              async () => {
+                expect(await UserModel.countDocuments({ googleId: PROFILE.subject })).toBe(1);
+              },
+              { timeout: 4_000 },
+            )
+            .then(perform);
+        }
+      }
+      return undefined;
+    });
+
+    const results = await Promise.all([
+      callback({ code: 'auth-code', state: a.state }, a.cookie),
+      callback({ code: 'auth-code', state: b.state }, b.cookie),
+    ]);
+
+    const places = results.map((r) => r.headers['location']).sort();
+    expect(places).toEqual([
+      'http://localhost:5173/',
+      'http://localhost:5173/account/add-password?from=register',
+    ]);
+    expect(await UserModel.countDocuments()).toBe(1);
+    expect(await AddPasswordGrantModel.countDocuments()).toBe(1);
+    const user = (await UserModel.findOne({ googleId: PROFILE.subject }))!;
+    await waitForAuditCount({ action: 'auth.google_register', actorUserId: user._id }, 1);
+    await waitForAuditCount({ action: 'auth.google_login', actorUserId: user._id }, 1);
+    expect(await AuditLogModel.countDocuments({ actorUserId: user._id, outcome: 'failure' })).toBe(
+      0,
+    );
+  });
+
+  it('lets the second one sign in when the first one has just linked the password account', async () => {
+    const user = await makeVerifiedPasswordAccount();
+    google.respondWith(PROFILE);
+    const [a, b] = await Promise.all([start(), start()]);
+    holdUntilBothHaveReadTheAccount();
+
+    const results = await Promise.all([
+      callback({ code: 'auth-code', state: a.state }, a.cookie),
+      callback({ code: 'auth-code', state: b.state }, b.cookie),
+    ]);
+
+    expect(results.map((r) => r.headers['location'])).toEqual([
+      'http://localhost:5173/',
+      'http://localhost:5173/',
+    ]);
+    expect(await UserModel.countDocuments()).toBe(1);
+    expect((await UserModel.findById(user._id))?.googleId).toBe(PROFILE.subject);
+    expect(await RefreshSessionModel.countDocuments({ userId: user._id })).toBe(2);
+    await waitForAuditCount({ action: 'auth.google_linked', actorUserId: user._id }, 1);
+    await waitForAuditCount({ action: 'auth.google_login', actorUserId: user._id }, 1);
+    expect(await AuditLogModel.countDocuments({ actorUserId: user._id, outcome: 'failure' })).toBe(
+      0,
+    );
+  });
+
+  it('still owes the code to both, when the account has two-factor on', async () => {
+    const user = await makeVerifiedPasswordAccount();
+    await enableTwoFactorFor(user._id, env);
+    google.respondWith(PROFILE);
+    const [a, b] = await Promise.all([start(), start()]);
+    holdUntilBothHaveReadTheAccount();
+
+    const results = await Promise.all([
+      callback({ code: 'auth-code', state: a.state }, a.cookie),
+      callback({ code: 'auth-code', state: b.state }, b.cookie),
+    ]);
+
+    // The one that lost the link goes through the same door as the one that made it.
+    for (const res of results) {
+      expect(res.headers['location']).toBe('http://localhost:5173/login/2fa');
+      expect(cookiesOf(res)['tf']).toBeDefined();
+      expect(cookiesOf(res)['at']).toBeUndefined();
+      expect(cookiesOf(res)['rt']).toBeUndefined();
+    }
+    expect(await RefreshSessionModel.countDocuments({ userId: user._id })).toBe(0);
+    const after = (await UserModel.findById(user._id))!;
+    expect(after.googleId).toBe(PROFILE.subject);
+    expect(after.lastLoginAt).toBeUndefined();
+  });
+
+  it('still links the account to one Google account only, when two different ones arrive', async () => {
+    const user = await makeVerifiedPasswordAccount();
+    const other: GoogleProfile = { ...PROFILE, subject: '999999999999999999999' };
+    google.respondByCode({ 'code-first': PROFILE, 'code-other': other });
+    const [a, b] = await Promise.all([start(), start()]);
+    holdUntilBothHaveReadTheAccount();
+
+    const results = await Promise.all([
+      callback({ code: 'code-first', state: a.state }, a.cookie),
+      callback({ code: 'code-other', state: b.state }, b.cookie),
+    ]);
+
+    // One of them wins the link; the other is turned away exactly as if it had come a moment later.
+    const winner = results.findIndex((r) => r.headers['location'] === 'http://localhost:5173/');
+    expect(winner).not.toBe(-1);
+    expectFailure(results[1 - winner]!, 'link_required');
+    expect(await UserModel.countDocuments()).toBe(1);
+    expect((await UserModel.findById(user._id))?.googleId).toBe([PROFILE, other][winner]!.subject);
+    expect(await RefreshSessionModel.countDocuments({ userId: user._id })).toBe(1);
+    await waitForAuditCount({ action: 'auth.google_linked', actorUserId: user._id }, 1);
+    await waitForAuditCount(
+      {
+        action: 'auth.google_login',
+        outcome: 'failure',
+        'metadata.reason': 'link_required',
+        actorUserId: user._id,
+      },
+      1,
+    );
   });
 });
 
