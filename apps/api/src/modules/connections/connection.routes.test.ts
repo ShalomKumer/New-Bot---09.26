@@ -1,6 +1,7 @@
 import { Types } from 'mongoose';
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CURRENT_LEGAL_VERSIONS } from '@app/shared';
 import { createApp } from '../../app.js';
 import {
   ExchangeAdapterError,
@@ -20,9 +21,12 @@ import {
   useMemoryMongo,
   waitForAuditCount,
   waitForAuditEntry,
+  ACCEPTED_LEGAL,
+  RISK_ACCEPTED,
 } from '../../test/helpers.js';
 import { AuditLogModel } from '../audit/audit-log.model.js';
 import { BotModel } from '../bots/bot.model.js';
+import { ConsentModel } from '../legal/consent.model.js';
 import { UserModel } from '../users/user.model.js';
 import { ConnectionModel } from './connection.model.js';
 
@@ -138,7 +142,7 @@ const cookieHeader = (res: request.Response): string => {
 const registerUser = async (email: string, displayName = 'Shalom') => {
   const res = await request(app)
     .post('/api/auth/register')
-    .send({ email, password: PASSWORD, displayName });
+    .send({ email, password: PASSWORD, displayName, legal: ACCEPTED_LEGAL });
   expect(res.status).toBe(201);
   const userId = res.body.user.id as string;
   await UserModel.updateOne({ _id: userId }, { $set: { emailVerified: true } });
@@ -189,6 +193,7 @@ const startBody = (botId: string, overrides: Record<string, unknown> = {}) => {
     subAccountRef: `sub-${keyCounter}`,
     apiKey: `a-valid-looking-key-${keyCounter}`,
     apiSecret: 'a-valid-looking-secret',
+    riskAccepted: RISK_ACCEPTED,
     ...overrides,
   };
 };
@@ -225,9 +230,12 @@ describe('POST /api/connections - starting a bot', () => {
   });
 
   it('refuses a signed-in user whose email is not verified', async () => {
-    const res = await request(app)
-      .post('/api/auth/register')
-      .send({ email: 'unverified@example.com', password: PASSWORD, displayName: 'Shalom' });
+    const res = await request(app).post('/api/auth/register').send({
+      email: 'unverified@example.com',
+      password: PASSWORD,
+      displayName: 'Shalom',
+      legal: ACCEPTED_LEGAL,
+    });
 
     const res2 = await startBot(cookieHeader(res), '507f1f77bcf86cd799439011');
 
@@ -966,9 +974,12 @@ describe('PUT /api/connections/:id/account/key - replacing the key behind a bot'
 
   it('refuses a signed-in user whose email is not verified, and does not ask the exchange', async () => {
     const { connection } = await setupBotWithKey();
-    const registered = await request(app)
-      .post('/api/auth/register')
-      .send({ email: 'unverified@example.com', password: PASSWORD, displayName: 'Shalom' });
+    const registered = await request(app).post('/api/auth/register').send({
+      email: 'unverified@example.com',
+      password: PASSWORD,
+      displayName: 'Shalom',
+      legal: ACCEPTED_LEGAL,
+    });
 
     const before = exchangeCalls;
     const res = await replace(cookieHeader(registered), connection.id);
@@ -1520,9 +1531,12 @@ describe('moving a bot to another sub-account - POST .../account/check and PUT .
 
     it('refuses a signed-in user whose email is not verified, and does not ask the exchange', async () => {
       const { connection } = await setupBotOnOldAccount();
-      const registered = await request(app)
-        .post('/api/auth/register')
-        .send({ email: 'unverified@example.com', password: PASSWORD, displayName: 'Shalom' });
+      const registered = await request(app).post('/api/auth/register').send({
+        email: 'unverified@example.com',
+        password: PASSWORD,
+        displayName: 'Shalom',
+        legal: ACCEPTED_LEGAL,
+      });
 
       const res = await expectNoExchangeCall(() => check(cookieHeader(registered), connection.id));
 
@@ -1697,9 +1711,12 @@ describe('moving a bot to another sub-account - POST .../account/check and PUT .
 
     it('refuses a signed-in user whose email is not verified, and does not ask the exchange', async () => {
       const { connection } = await setupBotOnOldAccount();
-      const registered = await request(app)
-        .post('/api/auth/register')
-        .send({ email: 'unverified@example.com', password: PASSWORD, displayName: 'Shalom' });
+      const registered = await request(app).post('/api/auth/register').send({
+        email: 'unverified@example.com',
+        password: PASSWORD,
+        displayName: 'Shalom',
+        legal: ACCEPTED_LEGAL,
+      });
 
       const res = await expectNoExchangeCall(() =>
         switchTo(cookieHeader(registered), connection.id),
@@ -2465,6 +2482,143 @@ describe('DELETE /api/connections/:id', () => {
 
     expect(res.status).toBe(404);
     expect(await ConnectionModel.findById(connection.id)).not.toBeNull();
+  });
+});
+
+describe('the risk disclosure when a bot is started', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const consents = () => ConsentModel.find({ document: 'risk' }).lean();
+
+  it.each([
+    ['is left out', { riskAccepted: undefined }],
+    ['is not a date', { riskAccepted: 'latest' }],
+    ['is empty', { riskAccepted: '' }],
+    ['is a boolean', { riskAccepted: true }],
+  ])('refuses a start whose acceptance %s - and never asks the exchange', async (_n, overrides) => {
+    const { cookie: admin } = await registerAdmin();
+    const { cookie: user } = await registerUser('shalom@example.com');
+    const bot = await createActiveBot(admin);
+    const before = exchangeCalls;
+
+    const res = await startBot(user, bot.id, overrides);
+
+    expect(res.status).toBe(400);
+    expect(exchangeCalls).toBe(before);
+    expect(await ConnectionModel.countDocuments()).toBe(0);
+    expect(await consents()).toHaveLength(0);
+  });
+
+  it('answers 409 when the text on the page was not the one in force - before the key leaves for the exchange', async () => {
+    const { cookie: admin } = await registerAdmin();
+    const { cookie: user } = await registerUser('shalom@example.com');
+    const bot = await createActiveBot(admin);
+    const before = exchangeCalls;
+
+    const res = await startBot(user, bot.id, { riskAccepted: '2020-01-01' });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('LEGAL_VERSION_OUTDATED');
+    expect(exchangeCalls).toBe(before);
+    expect(await ConnectionModel.countDocuments()).toBe(0);
+    expect(await consents()).toHaveLength(0);
+  });
+
+  it('records the acceptance under the id of the bot it started, with who, when and from where', async () => {
+    const { cookie: admin } = await registerAdmin();
+    const { cookie: user, userId } = await registerUser('shalom@example.com');
+    const bot = await createActiveBot(admin);
+
+    const res = await startBot(user, bot.id);
+
+    expect(res.status).toBe(201);
+    const rows = await consents();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      userId: new Types.ObjectId(userId),
+      document: 'risk',
+      version: CURRENT_LEGAL_VERSIONS.risk,
+      via: 'bot_start',
+      botId: new Types.ObjectId(res.body.connection.id as string),
+    });
+    expect(rows[0]?.ip).toBeTruthy();
+    expect(rows[0]?.createdAt).toBeInstanceOf(Date);
+  });
+
+  it('starts nothing when the proof cannot be written', async () => {
+    const { cookie: admin } = await registerAdmin();
+    const { cookie: user } = await registerUser('shalom@example.com');
+    const bot = await createActiveBot(admin);
+    vi.spyOn(ConsentModel, 'create').mockRejectedValueOnce(new Error('disk is full') as never);
+
+    const res = await startBot(user, bot.id);
+
+    expect(res.status).toBe(500);
+    expect(await ConnectionModel.countDocuments()).toBe(0);
+  });
+
+  it('records nothing for a key the exchange refuses - the person never got as far as a bot', async () => {
+    const { cookie: admin } = await registerAdmin();
+    const { cookie: user } = await registerUser('shalom@example.com');
+    const bot = await createActiveBot(admin);
+
+    const res = await startBot(user, bot.id, { apiKey: 'withdraw-key' });
+
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(await ConnectionModel.countDocuments()).toBe(0);
+    expect(await consents()).toHaveLength(0);
+  });
+
+  it('keeps the proof when the bot is deleted', async () => {
+    const { user, connection } = await setupRunningBot();
+
+    const res = await request(app).delete(`/api/connections/${connection.id}`).set('Cookie', user);
+
+    expect(res.status).toBe(204);
+    const rows = await consents();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.botId?.toString()).toBe(connection.id);
+  });
+
+  it('asks for nothing more when the bot is paused, resumed, or moved to another account', async () => {
+    const { user, connection } = await setupRunningBot();
+
+    const paused = await request(app)
+      .patch(`/api/connections/${connection.id}/status`)
+      .set('Cookie', user)
+      .send({ status: 'paused' });
+    const resumed = await request(app)
+      .patch(`/api/connections/${connection.id}/status`)
+      .set('Cookie', user)
+      .send({ status: 'active' });
+    const moved = await request(app)
+      .put(`/api/connections/${connection.id}/account`)
+      .set('Cookie', user)
+      .send({
+        exchange: 'binance',
+        label: 'Another sub-account',
+        subAccountRef: 'sub-other',
+        apiKey: 'another-valid-key',
+        apiSecret: 'a-valid-looking-secret',
+        expectedAccount: connection.account.token,
+      });
+
+    expect([paused.status, resumed.status, moved.status]).toEqual([200, 200, 200]);
+    expect(await consents()).toHaveLength(1);
+  });
+
+  it('is one proof per bot: two bots, two rows', async () => {
+    const { cookie: admin } = await registerAdmin();
+    const { cookie: user } = await registerUser('shalom@example.com');
+    const first = await createActiveBot(admin);
+    const second = await createActiveBot(admin);
+
+    await startBot(user, first.id);
+    await startBot(user, second.id);
+
+    expect(await consents()).toHaveLength(2);
   });
 });
 

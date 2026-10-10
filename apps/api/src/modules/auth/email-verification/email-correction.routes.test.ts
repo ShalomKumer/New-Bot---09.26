@@ -9,6 +9,7 @@ import {
   createTestLogger,
   useMemoryMongo,
   waitForAuditEntry,
+  ACCEPTED_LEGAL,
 } from '../../../test/helpers.js';
 import { EmailChangeUndoTokenModel } from '../../account/email-change/email-change-undo-token.model.js';
 import { AuditLogModel } from '../../audit/audit-log.model.js';
@@ -53,7 +54,7 @@ const cookieHeader = (res: request.Response): string => {
 const registerUser = async (email: string) => {
   const res = await request(app)
     .post('/api/auth/register')
-    .send({ email, password: PASSWORD, displayName: 'Shalom' });
+    .send({ email, password: PASSWORD, displayName: 'Shalom', legal: ACCEPTED_LEGAL });
   expect(res.status).toBe(201);
   const token = TOKEN_PATTERN.exec(mailer.sent.at(-1)?.text ?? '')?.[1];
   expect(token).toBeDefined();

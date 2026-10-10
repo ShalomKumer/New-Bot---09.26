@@ -1,12 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import type { Types } from 'mongoose';
-import type { UserRole, UserStatus } from '@app/shared';
+import type { AccountLegalDocument, UserRole, UserStatus } from '@app/shared';
 import { isDuplicateKeyOn } from '../../platform/db/mongo-errors.js';
 import type { Env } from '../../platform/env.js';
 import type { Logger } from '../../platform/logger.js';
 import { AppError, ConflictError, UnauthorizedError } from '../../platform/http/errors.js';
 import { createAuditService } from '../audit/audit.service.js';
 import { whyAddressIsUnavailable } from '../account/email-change/address-availability.js';
+import { createLegalService } from '../legal/legal.service.js';
+import { legalPendingOf } from '../legal/legal-state.js';
 import { UserModel } from '../users/user.model.js';
 import type { IssuedTokens } from './cookies.js';
 import { claimPasswordAttempt, clearFailedPasswords } from './lockout.js';
@@ -58,6 +60,8 @@ export interface PublicUser {
   readonly status: UserStatus;
   readonly emailVerified: boolean;
   readonly twoFactorEnabled: boolean;
+  /** The documents this account still has to accept: while any is listed, the product is closed. */
+  readonly legalPending: readonly AccountLegalDocument[];
   readonly createdAt: Date;
 }
 
@@ -109,6 +113,8 @@ export interface UserLike {
   emailVerified: boolean;
   twoFactorEnabled: boolean;
   sessionVersion: number;
+  termsVersion?: string | null | undefined;
+  privacyVersion?: string | null | undefined;
   createdAt?: Date;
 }
 
@@ -120,12 +126,14 @@ export const toPublicUser = (user: UserLike): PublicUser => ({
   status: user.status,
   emailVerified: user.emailVerified,
   twoFactorEnabled: user.twoFactorEnabled,
+  legalPending: legalPendingOf(user),
   createdAt: user.createdAt ?? new Date(0),
 });
 
 export const createAuthService = ({ env, logger }: { env: Env; logger: Logger }): AuthService => {
   const signer = createAccessTokenSigner(env.JWT_SECRET);
   const audit = createAuditService(logger);
+  const legal = createLegalService(logger);
 
   /** Mint an access token and persist a new refresh session in the given family. */
   const issueTokens = async (
@@ -179,6 +187,9 @@ export const createAuthService = ({ env, logger }: { env: Env; logger: Logger })
         throw new ConflictError('An account with this email already exists', 'EMAIL_TAKEN');
       };
 
+      // Before anything is looked up or made: a page that shows old texts creates no account.
+      legal.assertCurrent(input.legal);
+
       const unavailable = await whyAddressIsUnavailable(input.email);
       if (unavailable !== null) return refuseTaken(unavailable);
 
@@ -202,8 +213,11 @@ export const createAuthService = ({ env, logger }: { env: Env; logger: Logger })
         userAgent: meta.userAgent,
       });
 
-      const tokens = await issueTokens(user, randomUUID(), meta);
-      return { user: toPublicUser(user), tokens };
+      // The account is made closed; it opens when the evidence of the acceptance is on record.
+      const accepted = await legal.acceptAccountDocuments(user._id, input.legal, 'register', meta);
+
+      const tokens = await issueTokens(accepted, randomUUID(), meta);
+      return { user: toPublicUser(accepted), tokens };
     },
 
     async login(input, meta) {

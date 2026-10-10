@@ -14,6 +14,7 @@ import { isDuplicateKeyOn } from '../../platform/db/mongo-errors.js';
 import { findOneOrThrow } from '../../platform/db/find-or-throw.js';
 import type { ExchangeAdapterRegistry } from '../../exchanges/adapter.js';
 import { createAuditService } from '../audit/audit.service.js';
+import { createLegalService } from '../legal/legal.service.js';
 import { BotModel, type Bot } from '../bots/bot.model.js';
 import type { RequestMeta } from '../auth/auth.service.js';
 import { ConnectionModel, type Connection } from './connection.model.js';
@@ -247,6 +248,7 @@ export const createConnectionService = ({
 }): ConnectionService => {
   const encryptionKey = loadEncryptionKey(env.ENCRYPTION_KEY);
   const audit = createAuditService(logger);
+  const legal = createLegalService(logger);
 
   /** Records why a request on a bot's account was refused, against the bot it was for. */
   const failureRecorder =
@@ -325,7 +327,9 @@ export const createConnectionService = ({
   return {
     async create(input, userId, meta) {
       // Everything that does not need the exchange is settled first: a request that cannot
-      // succeed never sends the key anywhere.
+      // succeed never sends the key anywhere. That includes the risk disclosure: a page that showed
+      // an old text starts nothing.
+      legal.assertCurrent({ risk: input.riskAccepted });
       // Independent reads, fetched together; the errors still come bot-first.
       const [bot, alreadyRunning] = await Promise.all([
         BotModel.findById(input.botId),
@@ -362,6 +366,10 @@ export const createConnectionService = ({
 
       const _id = new Types.ObjectId();
       const verifiedAt = new Date();
+      // The proof goes first, under the id the bot is about to get: a bot never exists without it,
+      // and if this write fails nothing is started. (A start that fails after this leaves a row for a
+      // bot that was never saved - the click did happen.)
+      await legal.recordRisk(userId, _id, input.riskAccepted, meta);
       try {
         // One write: the bot and its sub-account, keys included, exist together or not at all.
         const connection = await ConnectionModel.create({

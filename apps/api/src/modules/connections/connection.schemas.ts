@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { exchangeIdSchema } from '@app/shared';
+import { exchangeIdSchema, legalVersionSchema } from '@app/shared';
 
 const objectIdSchema = z.string().regex(/^[0-9a-fA-F]{24}$/, 'must be a valid id');
 
@@ -20,10 +20,11 @@ const accountFields = {
 
 /**
  * Starting a bot: the strategy and the sub-account it runs on, key included. There is no account
- * without a bot, so the two are created together or not at all.
+ * without a bot, so the two are created together or not at all. `riskAccepted` is the version of the
+ * risk disclosure that was on screen when the person ticked the box for THIS bot.
  */
 export const createConnectionSchema = z
-  .object({ botId: objectIdSchema, ...accountFields })
+  .object({ botId: objectIdSchema, ...accountFields, riskAccepted: legalVersionSchema })
   .strict();
 export type CreateConnectionInput = z.infer<typeof createConnectionSchema>;
 

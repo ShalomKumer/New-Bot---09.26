@@ -10,6 +10,7 @@ import {
   totpNow,
   useMemoryMongo,
   waitForAuditEntry,
+  ACCEPTED_LEGAL,
 } from '../../../test/helpers.js';
 import { AuditLogModel } from '../../audit/audit-log.model.js';
 import { UserModel } from '../../users/user.model.js';
@@ -46,7 +47,7 @@ const complete = (cookie: string, code: unknown) =>
 const makeProtectedAccount = async () => {
   await request(app)
     .post('/api/auth/register')
-    .send({ ...CREDENTIALS, displayName: 'Admin' });
+    .send({ ...CREDENTIALS, displayName: 'Admin', legal: ACCEPTED_LEGAL });
   const user = (await UserModel.findOne({ email: CREDENTIALS.email }))!;
   const secret = await enableTwoFactorFor(user._id, env);
   // Registering signed the person in; the tests count the sessions that signing in again makes.
@@ -96,7 +97,7 @@ describe('POST /api/auth/login for an account with two-factor on', () => {
   it('does not touch an account that has two-factor off', async () => {
     await request(app)
       .post('/api/auth/register')
-      .send({ ...CREDENTIALS, displayName: 'Admin' });
+      .send({ ...CREDENTIALS, displayName: 'Admin', legal: ACCEPTED_LEGAL });
 
     const res = await login();
 

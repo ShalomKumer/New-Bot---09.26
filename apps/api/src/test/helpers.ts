@@ -1,7 +1,7 @@
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose, { type Types } from 'mongoose';
 import { afterAll, afterEach, beforeAll, expect, vi } from 'vitest';
-import type { ExchangeId } from '@app/shared';
+import { CURRENT_LEGAL_VERSIONS, type ExchangeId, type LegalAcceptance } from '@app/shared';
 import { parseEnv, type Env } from '../platform/env.js';
 import { createLogger } from '../platform/logger.js';
 import { createMemoryMailer } from '../platform/mail/mailer.js';
@@ -224,3 +224,18 @@ export const forgetUsedCodes = async (userId: Types.ObjectId | string): Promise<
     },
   );
 };
+
+/** The terms and privacy versions in force: what a registration body carries once the box is ticked. */
+export const ACCEPTED_LEGAL: LegalAcceptance = {
+  terms: CURRENT_LEGAL_VERSIONS.terms,
+  privacy: CURRENT_LEGAL_VERSIONS.privacy,
+};
+
+/** The risk disclosure version in force: what starting a bot carries once its box is ticked. */
+export const RISK_ACCEPTED: string = CURRENT_LEGAL_VERSIONS.risk;
+
+/** What an account that accepted the documents in force remembers, for a test that writes users straight to the database. */
+export const acceptedLegalFlags = () => ({
+  termsVersion: CURRENT_LEGAL_VERSIONS.terms,
+  privacyVersion: CURRENT_LEGAL_VERSIONS.privacy,
+});

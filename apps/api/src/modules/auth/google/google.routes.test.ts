@@ -3,6 +3,7 @@ import { Types } from 'mongoose';
 import request from 'supertest';
 import { createApp } from '../../../app.js';
 import {
+  ACCEPTED_LEGAL,
   createTestEnv,
   createTestLogger,
   enableTwoFactorFor,
@@ -286,6 +287,7 @@ describe('GET /api/auth/google/callback - refusals', () => {
       email: PROFILE.email,
       password: 'attackers-password-123',
       displayName: 'Attacker',
+      legal: ACCEPTED_LEGAL,
     });
     const sessionsBefore = await RefreshSessionModel.countDocuments();
 
@@ -464,6 +466,7 @@ describe('interaction with password login', () => {
       email: PROFILE.email,
       password: 'correct horse battery staple',
       displayName: 'Impostor',
+      legal: ACCEPTED_LEGAL,
     });
 
     expect(res.status).toBe(409);

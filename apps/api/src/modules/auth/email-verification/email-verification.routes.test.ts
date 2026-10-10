@@ -9,6 +9,7 @@ import {
   useMemoryMongo,
   waitForAuditCount,
   waitForAuditEntry,
+  ACCEPTED_LEGAL,
 } from '../../../test/helpers.js';
 import { UserModel } from '../../users/user.model.js';
 import { hashPassword } from '../password.js';
@@ -48,7 +49,7 @@ const cookieHeader = (res: request.Response): string => {
 const registerUser = async (email: string, displayName = 'Shalom') => {
   const res = await request(app)
     .post('/api/auth/register')
-    .send({ email, password: PASSWORD, displayName });
+    .send({ email, password: PASSWORD, displayName, legal: ACCEPTED_LEGAL });
   expect(res.status).toBe(201);
   const token = TOKEN_PATTERN.exec(mailer.sent.at(-1)?.text ?? '')?.[1];
   expect(token).toBeDefined();
@@ -128,9 +129,12 @@ describe('registration sends a verification email', () => {
       mailer: failingMailer,
     });
 
-    const res = await request(fragileApp)
-      .post('/api/auth/register')
-      .send({ email: 'shalom@example.com', password: PASSWORD, displayName: 'Shalom' });
+    const res = await request(fragileApp).post('/api/auth/register').send({
+      email: 'shalom@example.com',
+      password: PASSWORD,
+      displayName: 'Shalom',
+      legal: ACCEPTED_LEGAL,
+    });
 
     expect(res.status).toBe(201);
     expect(res.body.user.emailVerified).toBe(false);
