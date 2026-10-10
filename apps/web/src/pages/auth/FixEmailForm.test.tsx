@@ -34,6 +34,12 @@ const addressField = () => within(form()).getByLabelText('הכתובת הנכו�
 const passwordField = () => within(form()).getByLabelText('סיסמה');
 const submit = () => within(form()).getByRole('button', { name: 'עדכון הכתובת ושליחת קישור' });
 
+/** A typed password is an input's value, not text content: look at the values. */
+const noFieldHolds = (value: string) =>
+  expect(Array.from(document.querySelectorAll('input'), (input) => input.value)).not.toContain(
+    value,
+  );
+
 const open = async () => {
   await userEvent.click(await trigger());
 };
@@ -82,7 +88,7 @@ describe('"wrong address?" on the verification page', () => {
       'true',
     );
     // The password left the page, and the focus went back to the button that opened the form.
-    expect(document.body.textContent).not.toContain(PASSWORD);
+    noFieldHolds(PASSWORD);
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'הכתובת שגויה?' })).toHaveFocus(),
     );
@@ -214,7 +220,7 @@ describe('"wrong address?" on the verification page', () => {
     await userEvent.type(passwordField(), PASSWORD);
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('form', { name: 'תיקון כתובת האימייל' })).not.toBeInTheDocument();
-    expect(document.body.textContent).not.toContain(PASSWORD);
+    noFieldHolds(PASSWORD);
     expect(client.correctEmail).not.toHaveBeenCalled();
     // Back to the original choice: ask for another link to the same address.
     expect(screen.getByRole('button', { name: /שליחת קישור חדש/ })).toBeInTheDocument();

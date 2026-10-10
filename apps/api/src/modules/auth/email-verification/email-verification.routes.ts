@@ -56,10 +56,11 @@ export const createEmailVerificationRouter = ({
     },
   );
 
-  // The person who mistyped the address at registration: only an account that has not verified it.
+  // The person who mistyped the address at registration: only an account that has not verified it. It
+  // mails an address the caller chooses, with no new account needed: the same budget as registering.
   router.post(
     '/address',
-    limiter(env, 5, 15),
+    limiter(env, 5, 60),
     requireAuth,
     requireJsonBody,
     validateBody(correctEmailSchema),

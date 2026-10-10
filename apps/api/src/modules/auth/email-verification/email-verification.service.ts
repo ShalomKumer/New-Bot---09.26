@@ -291,15 +291,19 @@ export const createEmailVerificationService = ({
         throw new AccountChangedError();
       }
 
-      // Every link made for the old address is worthless now (`send` replaces the verification ones
-      // below; a reset link would fail its own address check, but there is no reason to keep it).
-      await PasswordResetTokenModel.deleteMany({ userId: user._id });
+      // The record comes first: the address has moved, and nothing below may leave it unrecorded.
       audit.record({
         action: 'auth.email_corrected',
         actorUserId: current.id,
         ip: meta.ip,
         userAgent: meta.userAgent,
         metadata: { from: user.email, to: input.email },
+      });
+      // Every link made for the old address is worthless now: `send` below replaces the verification
+      // ones, and a reset link fails its own address check, so this is tidying - it must not turn a
+      // correction that happened into an error the person would retry.
+      await PasswordResetTokenModel.deleteMany({ userId: user._id }).catch((error: unknown) => {
+        logger.error({ err: error, userId: current.id }, 'Failed to remove the old reset links');
       });
 
       const corrected: PublicUser = { ...current, email: input.email };

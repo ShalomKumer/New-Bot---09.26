@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Types } from 'mongoose';
 import type { UserRole, UserStatus } from '@app/shared';
+import { isDuplicateKeyOn } from '../../platform/db/mongo-errors.js';
 import type { Env } from '../../platform/env.js';
 import type { Logger } from '../../platform/logger.js';
 import { AppError, ConflictError, UnauthorizedError } from '../../platform/http/errors.js';
@@ -187,11 +188,19 @@ export const createAuthService = ({ env, logger }: { env: Env; logger: Logger })
       // BEFORE the address leaves its account, so an address that is free above is already held here.
       if (await isHeldForUndo(input.email)) return refuseTaken('email_held_for_undo');
 
-      const user = await UserModel.create({
-        email: input.email,
-        displayName: input.displayName,
-        passwordHash: await hashPassword(input.password),
-      });
+      // The unique index has the last word: another registration - or a correction
+      // (`EmailVerificationService.correctEmail`) - may take the address between the look above and here.
+      let user;
+      try {
+        user = await UserModel.create({
+          email: input.email,
+          displayName: input.displayName,
+          passwordHash: await hashPassword(input.password),
+        });
+      } catch (error) {
+        if (isDuplicateKeyOn(error, 'email')) return refuseTaken('email_taken_meanwhile');
+        throw error;
+      }
       audit.record({
         action: 'auth.register',
         actorUserId: user._id,

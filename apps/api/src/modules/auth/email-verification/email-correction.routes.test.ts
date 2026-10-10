@@ -1,6 +1,6 @@
 import { Types } from 'mongoose';
 import request from 'supertest';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../../app.js';
 import { sha256Hex } from '../../../platform/crypto/random-token.js';
 import { createMemoryMailer } from '../../../platform/mail/mailer.js';
@@ -33,6 +33,7 @@ const app = createApp({
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   mailer.clear();
   mailer.failWith(null);
 });
@@ -71,6 +72,24 @@ const verifyWith = (cookie: string, token: string) =>
   request(app).post('/api/auth/verify-email').set('Cookie', cookie).send({ token });
 
 const me = (cookie: string) => request(app).get('/api/auth/me').set('Cookie', cookie);
+
+/**
+ * Changes the account at the moment the correction's own write is about to run - after the route has
+ * read and checked it, which is the window a second request or a second tab can hit.
+ */
+const changeBeforeTheWrite = (userId: string, change: Record<string, unknown>) => {
+  const original = UserModel.updateOne.bind(UserModel) as unknown as (
+    ...args: unknown[]
+  ) => PromiseLike<unknown>;
+  let done = false;
+  vi.spyOn(UserModel, 'updateOne').mockImplementation(((...args: unknown[]) => {
+    // The correction's own write is the one that sets the address.
+    const update = args[1] as { $set?: Record<string, unknown> } | undefined;
+    if (done || update?.$set?.['email'] === undefined) return original(...args);
+    done = true;
+    return original({ _id: userId }, { $set: change }).then(() => original(...args));
+  }) as never);
+};
 
 const stored = (id: string) => UserModel.findById(id).select('+passwordHash +failedLoginCount');
 
@@ -274,8 +293,8 @@ describe('POST /api/auth/verify-email/address', () => {
     const { cookie, userId } = await registerUser(TYPO);
     await UserModel.updateOne({ _id: userId }, { $set: { status: 'suspended' } });
     const res = await ask(cookie);
-    expect(res.status).toBeGreaterThanOrEqual(401);
-    expect(res.status).toBeLessThan(500);
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('FORBIDDEN');
     expect((await stored(userId))!.email).toBe(TYPO);
   });
 
@@ -302,6 +321,83 @@ describe('POST /api/auth/verify-email/address', () => {
       .send({ email: RIGHT, currentPassword: PASSWORD });
     expect(form.status).toBeGreaterThanOrEqual(400);
     expect((await stored(userId))!.email).toBe(TYPO);
+  });
+
+  it.each([
+    ['verified', { emailVerified: true }],
+    ['suspended', { status: 'suspended' }],
+    ['given another address', { email: 'moved@gmial.com' }],
+    ['given two-factor', { twoFactorEnabled: true }],
+  ])(
+    'says the account changed, and moves nothing, when it was %s under the request',
+    async (_what, change) => {
+      const { cookie, userId } = await registerUser(TYPO);
+      mailer.clear();
+      const tokensBefore = await EmailVerificationTokenModel.countDocuments({ userId });
+      changeBeforeTheWrite(userId, change);
+
+      const res = await ask(cookie);
+
+      expect(res.status).toBe(409);
+      expect(res.body.error.code).toBe('ACCOUNT_CHANGED');
+      expect(await UserModel.countDocuments({ email: RIGHT })).toBe(0);
+      expect(mailer.sent).toHaveLength(0);
+      expect(await EmailVerificationTokenModel.countDocuments({ userId })).toBe(tokensBefore);
+      await waitForAuditEntry({
+        action: 'auth.email_corrected',
+        outcome: 'failure',
+        'metadata.reason': 'changed_meanwhile',
+      });
+    },
+  );
+
+  it('leaves one working link for the final address when the same account corrects twice at once', async () => {
+    const { cookie, userId } = await registerUser(TYPO);
+
+    const results = await Promise.all([
+      ask(cookie, { email: 'one@gmail.com' }),
+      ask(cookie, { email: 'two@gmail.com' }),
+    ]);
+
+    // Either both went through one after the other, or the second found the account moved.
+    for (const res of results) expect([200, 409]).toContain(res.status);
+    expect(results.some((res) => res.status === 200)).toBe(true);
+    const finalEmail = (await stored(userId))!.email;
+    expect(['one@gmail.com', 'two@gmail.com']).toContain(finalEmail);
+    expect(await EmailVerificationTokenModel.countDocuments({ userId, email: finalEmail })).toBe(1);
+  });
+
+  it('forgives earlier wrong passwords once the right one is given', async () => {
+    const { cookie, userId } = await registerUser(TYPO);
+
+    await ask(cookie, { currentPassword: 'not the password' });
+    expect((await stored(userId))!.failedLoginCount).toBe(1);
+    const res = await ask(cookie);
+
+    expect(res.status).toBe(200);
+    expect((await stored(userId))!.failedLoginCount).toBe(0);
+  });
+
+  it('shares its lock with the login page, in both directions', async () => {
+    const first = await registerUser(TYPO);
+    for (let i = 0; i < MAX_FAILED_LOGINS; i += 1) {
+      await ask(first.cookie, { currentPassword: 'not the password' });
+    }
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: TYPO, password: PASSWORD });
+    expect(login.status).toBe(429);
+    expect(login.body.error.code).toBe('ACCOUNT_LOCKED');
+
+    const second = await registerUser('other@gmial.com');
+    for (let i = 0; i < MAX_FAILED_LOGINS; i += 1) {
+      await request(app)
+        .post('/api/auth/login')
+        .send({ email: 'other@gmial.com', password: 'not the password' });
+    }
+    const res = await ask(second.cookie);
+    expect(res.status).toBe(429);
+    expect(res.body.error.code).toBe('ACCOUNT_LOCKED');
   });
 
   it('normalises the new address like registration does', async () => {
