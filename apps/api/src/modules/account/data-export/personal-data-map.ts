@@ -6,9 +6,11 @@
  * Mongoose model and fails for a collection or a field that is not written down here. So a secret
  * added to a model cannot reach a person's file by accident (nothing is exported unless it says so
  * below), and a new collection about people cannot be forgotten. Deleting an account
- * (`feature/delete-account`) reads the same map.
+ * (`delete-account/account-erasure.ts`) reads the same map: each collection says what becomes of its
+ * rows (`onDelete`), so a collection cannot be forgotten there either.
  *
- * Adding a field or a model: classify it here, in the same change. When in doubt, do not export it.
+ * Adding a field or a model: classify it here, in the same change. When in doubt, do not export it,
+ * and erase it with the account.
  */
 
 /** A field of a person's collection: in their copy, or out of it with the reason. */
@@ -17,6 +19,16 @@ export type FieldRule =
 
 const yes: FieldRule = { export: true };
 const no = (why: string): FieldRule => ({ export: false, why });
+
+/**
+ * What becomes of a person's rows when their account is deleted: erased with it, or kept - and why.
+ * Keeping is the exception, and only what the privacy policy says is kept may be (the test pins the list).
+ */
+export type DeletionRule =
+  { readonly erase: true } | { readonly erase: false; readonly keepBecause: string };
+
+const erase: DeletionRule = { erase: true };
+const keep = (keepBecause: string): DeletionRule => ({ erase: false, keepBecause });
 
 /** A collection whose rows are about one person, and whose fields are classified one by one. */
 export interface PersonalCollection {
@@ -36,12 +48,27 @@ export interface PersonalCollection {
    * so when it was cut (`truncated`).
    */
   readonly limit?: number;
+  /** What happens to the rows when the account is deleted. */
+  readonly onDelete: DeletionRule;
   readonly fields: Readonly<Record<string, FieldRule>>;
 }
 
-/** Short-lived security state of a person (a sign-in challenge, a grant): not in the copy, and nothing to give. */
+/**
+ * Short-lived security state of a person (a sign-in challenge, a grant): not in the copy, and nothing to
+ * give. Always erased with the account.
+ */
 export interface SecurityStateCollection {
   readonly kind: 'security-state';
+  readonly ownedBy: string;
+  readonly why: string;
+}
+
+/**
+ * What is left of an account after it is deleted (`ClosedAccount`): kept on purpose, found by the id of an
+ * account that no longer exists - so it is never part of anyone's copy.
+ */
+export interface EvidenceCollection {
+  readonly kind: 'evidence';
   readonly ownedBy: string;
   readonly why: string;
 }
@@ -54,7 +81,8 @@ export interface OperatorCollection {
   readonly authoredBy: readonly string[];
 }
 
-export type CollectionRule = PersonalCollection | SecurityStateCollection | OperatorCollection;
+export type CollectionRule =
+  PersonalCollection | SecurityStateCollection | EvidenceCollection | OperatorCollection;
 
 const BOOKKEEPING = no('internal bookkeeping');
 const INTERNAL_ID = no('an internal id, of no use to the person');
@@ -71,6 +99,7 @@ const emailLink = (
   shape: 'many',
   ownedBy: 'userId',
   label,
+  onDelete: erase,
   fields: {
     _id: INTERNAL_ID,
     __v: BOOKKEEPING,
@@ -91,6 +120,7 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
     section: 'account',
     shape: 'one',
     ownedBy: '_id',
+    onDelete: erase,
     fields: {
       _id: yes,
       __v: BOOKKEEPING,
@@ -118,6 +148,7 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
       passwordResetSentAt: no('internal cooldown of the reset mail'),
       emailChangeSentAt: no('internal cooldown of the email-change mail'),
       dataExportSentAt: no('internal cooldown of the data-export mail'),
+      deleteAccountSentAt: no('internal cooldown of the account-deletion mail'),
       failedLoginCount: no('internal counter of the sign-in lock'),
       lockedUntil: no('internal state of the sign-in lock'),
     },
@@ -128,6 +159,8 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
     section: 'bots',
     shape: 'many',
     ownedBy: 'userId',
+    // The bot and its exchange keys go first: nothing may trade for an account that is being deleted.
+    onDelete: erase,
     fields: {
       _id: yes,
       __v: BOOKKEEPING,
@@ -168,6 +201,9 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
     section: 'orders',
     shape: 'many',
     ownedBy: 'userId',
+    // Nothing writes orders yet (the signal worker, stage 5). Whether the law asks for trading records to be
+    // kept is a question for the lawyer (`docs/legal.md`, "Before launch"): revisit with the worker.
+    onDelete: erase,
     fields: {
       _id: INTERNAL_ID,
       __v: BOOKKEEPING,
@@ -208,6 +244,9 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
     section: 'consents',
     shape: 'many',
     ownedBy: 'userId',
+    onDelete: keep(
+      'the evidence of what was accepted and when, which the privacy policy keeps after the account is closed',
+    ),
     fields: {
       _id: INTERNAL_ID,
       __v: BOOKKEEPING,
@@ -230,6 +269,9 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
     shape: 'many',
     ownedBy: 'actorUserId',
     limit: 5_000,
+    onDelete: keep(
+      'the security log, which the privacy policy keeps after the account is closed to defend a claim',
+    ),
     fields: {
       _id: INTERNAL_ID,
       __v: BOOKKEEPING,
@@ -258,6 +300,7 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
     section: 'devices',
     shape: 'many',
     ownedBy: 'userId',
+    onDelete: erase,
     fields: {
       _id: INTERNAL_ID,
       __v: BOOKKEEPING,
@@ -290,6 +333,10 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
     email: yes,
     sessionVersion: no('internal counter that ends sessions'),
   }),
+  DeleteAccountToken: emailLink('delete_account', {
+    email: yes,
+    sessionVersion: no('internal counter that ends sessions'),
+  }),
 
   AddPasswordGrant: {
     kind: 'security-state',
@@ -300,6 +347,12 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
     kind: 'security-state',
     ownedBy: 'userId',
     why: 'a single-use sign-in step that lasts minutes; holds nothing about the person',
+  },
+
+  ClosedAccount: {
+    kind: 'evidence',
+    ownedBy: 'userId',
+    why: 'the id and a keyed fingerprint of the address of an account that was deleted, kept with the consents and the log it connects to; written only once the account is gone from the copy',
   },
 
   Bot: {
@@ -323,6 +376,17 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
     authoredBy: [],
   },
 };
+
+/**
+ * The collections whose rows are kept when an account is deleted, by model name. Pinned by the test to what
+ * the privacy policy says is kept: a collection joins this list by a decision, not by accident.
+ */
+export const keptOnDelete = (): string[] =>
+  Object.entries(PERSONAL_DATA_MAP)
+    .filter(
+      ([, rule]) => rule.kind === 'evidence' || (rule.kind === 'person' && !rule.onDelete.erase),
+    )
+    .map(([name]) => name);
 
 /** The most rows of one list a copy holds, unless the map says less. */
 export const DEFAULT_ROW_LIMIT = 20_000;

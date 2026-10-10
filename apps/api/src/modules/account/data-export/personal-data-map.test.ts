@@ -2,6 +2,7 @@ import mongoose, { Schema } from 'mongoose';
 import { describe, expect, it } from 'vitest';
 import '../../../platform/db/models.js';
 import {
+  keptOnDelete,
   PERSONAL_DATA_MAP,
   SECRET_LOOKING_PATH,
   type FieldRule,
@@ -234,5 +235,44 @@ describe('the map of personal data', () => {
       expect(schema.path('userId'), `${name} has a userId`).toBeUndefined();
       expect(schema.path('actorUserId'), `${name} has an actorUserId`).toBeUndefined();
     }
+  });
+
+  it('every collection of a person says what becomes of its rows when the account is deleted', () => {
+    for (const [name, rule] of personal().map(([n, r]) => [n, r] as const)) {
+      expect(rule.onDelete, `${name} has no onDelete`).toBeDefined();
+      if (!rule.onDelete.erase) {
+        expect(rule.onDelete.keepBecause.trim(), `${name} is kept without a reason`).not.toBe('');
+      }
+    }
+  });
+
+  it('keeps on deletion only what the privacy policy says it keeps', () => {
+    // The consents and the security log (the evidence), and the fingerprint that connects them to a claim.
+    // A collection joins this list by a decision - the policy text and the lawyer's review move with it.
+    expect(keptOnDelete().sort()).toEqual(['AuditLog', 'ClosedAccount', 'Consent']);
+  });
+
+  it('erases the account itself, its bots and keys, its sessions and every link with it', () => {
+    for (const name of [
+      'User',
+      'Connection',
+      'Order',
+      'RefreshSession',
+      'EmailVerificationToken',
+      'PasswordResetToken',
+      'EmailChangeToken',
+      'EmailChangeUndoToken',
+      'DataExportToken',
+      'DeleteAccountToken',
+    ]) {
+      const rule = PERSONAL_DATA_MAP[name];
+      expect(rule?.kind === 'person' && rule.onDelete.erase, name).toBe(true);
+    }
+  });
+
+  it('what is left of a deleted account holds an id, a fingerprint and a date - never the address', () => {
+    const paths: string[] = [];
+    mongoose.models['ClosedAccount']?.schema.eachPath((path) => paths.push(path));
+    expect(paths.sort()).toEqual(['__v', '_id', 'closedAt', 'emailFingerprint', 'userId']);
   });
 });

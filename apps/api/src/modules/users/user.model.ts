@@ -98,6 +98,9 @@ const userSchema = new Schema(
     /** The same for the data-export link (`account/data-export`). */
     dataExportSentAt: { type: Date, select: false },
 
+    /** The same for the account-deletion link (`account/delete-account`). */
+    deleteAccountSentAt: { type: Date, select: false },
+
     /**
      * Brute-force protection. Counted per account (not per IP) so an attacker
      * rotating addresses still hits the lock. Reset to zero on a successful login.
@@ -126,6 +129,7 @@ const userSchema = new Schema(
         delete ret['passwordResetSentAt'];
         delete ret['emailChangeSentAt'];
         delete ret['dataExportSentAt'];
+        delete ret['deleteAccountSentAt'];
         delete ret['__v'];
         return ret;
       },
