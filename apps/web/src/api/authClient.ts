@@ -134,6 +134,16 @@ export interface AuthClient {
    */
   confirmEmailChange(token: string): Promise<User>;
   /**
+   * Asks for a copy of the data the site holds about the account: emails a single-use link to the
+   * account's own address (the code is needed when two-factor is on). Resolves with that address.
+   */
+  requestDataExport(twoFactorCode?: string): Promise<string>;
+  /**
+   * Redeems the link for the signed-in account it was sent for. Resolves with the file's text - the
+   * copy is built at that moment, kept nowhere, and the link works once.
+   */
+  downloadDataExport(token: string): Promise<string>;
+  /**
    * The first password of an account that signs in with Google only. It works only right after a
    * Google round trip made for this account (`REAUTH_REQUIRED` otherwise). Every other session ends;
    * this browser gets a fresh one, so the user stays signed in here.
@@ -281,6 +291,18 @@ export const createAuthClient = (options: AuthClientOptions): AuthClient => {
         method: 'POST',
         body: { token },
       }).then(userOf),
+
+    requestDataExport: (twoFactorCode) =>
+      request<{ sentTo: string }>('/api/account/data-export', {
+        method: 'POST',
+        body: twoFactorCode !== undefined ? { twoFactorCode } : {},
+      }).then((payload) => payload.sentTo),
+
+    downloadDataExport: (token) =>
+      request<unknown>('/api/account/data-export/download', {
+        method: 'POST',
+        body: { token },
+      }).then((file) => JSON.stringify(file, null, 2)),
 
     addPassword: (newPassword) =>
       request<{ ok: true }>('/api/account/password/add', {

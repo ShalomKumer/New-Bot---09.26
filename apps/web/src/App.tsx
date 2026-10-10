@@ -23,6 +23,7 @@ import { VerifyEmailPage } from './pages/auth/VerifyEmailPage.js';
 import { AccountPage } from './pages/account/AccountPage.js';
 import { AddPasswordPage } from './pages/account/AddPasswordPage.js';
 import { ConfirmEmailChangePage } from './pages/account/ConfirmEmailChangePage.js';
+import { DataExportPage } from './pages/account/DataExportPage.js';
 import { HomePage } from './pages/HomePage.js';
 import { AcceptLegalPage } from './pages/legal/AcceptLegalPage.js';
 import { LegalDocumentPage } from './pages/legal/LegalDocumentPage.js';
@@ -79,6 +80,8 @@ export const App = ({ client, botsClient }: AppProps) => (
             <Route element={<RequireVerified allowUnacceptedLegal />}>
               <Route path="/bots" element={<MyBotsPage />} />
               <Route path="/account" element={<AccountPage />} />
+              {/* The link from the data-export email: a right of the person, not a part of the product. */}
+              <Route path="/account/export" element={<DataExportPage />} />
             </Route>
             <Route element={<RequireAdmin />}>
               <Route path="/strategies/new" element={<StrategyCreatePage />} />

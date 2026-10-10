@@ -49,7 +49,7 @@ const ready = async (configure?: Parameters<typeof renderPage>[0]) => {
 };
 
 describe('AccountPage', () => {
-  it('shows a spinner, then the account in three parts', async () => {
+  it('shows a spinner, then the account in its parts', async () => {
     renderPage();
 
     expect(screen.getByRole('heading', { level: 1, name: 'החשבון שלי' })).toBeInTheDocument();
@@ -58,6 +58,7 @@ describe('AccountPage', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'פרטים' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'שינוי סיסמה' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'מכשירים מחוברים' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'המידע שלי' })).toBeInTheDocument();
     expect(screen.queryByRole('status', { name: 'טוען' })).not.toBeInTheDocument();
     expect(document.title).toBe('החשבון שלי · מסחר אוטומטי');
   });

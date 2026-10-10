@@ -62,6 +62,10 @@ export interface AuthContextValue {
   ) => Promise<string>;
   /** The user it returns (the new address) is the one in `user` from then on. */
   readonly confirmEmailChange: (token: string) => Promise<User>;
+  /** Resolves with the address the download link went to. Nothing about the account changes. */
+  readonly requestDataExport: (twoFactorCode?: string) => Promise<string>;
+  /** Resolves with the text of the file: the link works once. */
+  readonly downloadDataExport: (token: string) => Promise<string>;
   readonly addPassword: (newPassword: string) => Promise<void>;
   readonly startTwoFactorSetup: (currentPassword: string) => Promise<TwoFactorSetup>;
   /** The user it returns (two-factor on) is the one in `user` from then on; the codes are for the page to show once. */
@@ -164,6 +168,8 @@ export const AuthProvider = ({ client, children }: AuthProviderProps) => {
       changePassword: (...args) => forgetUserOn401(client.changePassword(...args)),
       requestEmailChange: (...args) => forgetUserOn401(client.requestEmailChange(...args)),
       confirmEmailChange: (token) => forgetUserOn401(client.confirmEmailChange(token)).then(adopt),
+      requestDataExport: (...args) => forgetUserOn401(client.requestDataExport(...args)),
+      downloadDataExport: (token) => forgetUserOn401(client.downloadDataExport(token)),
       addPassword: (newPassword) => forgetUserOn401(client.addPassword(newPassword)),
       startTwoFactorSetup: (currentPassword) =>
         forgetUserOn401(client.startTwoFactorSetup(currentPassword)),

@@ -62,6 +62,13 @@ describe('describeError', () => {
     );
   });
 
+  it('explains the two ways the data-export link can be refused', () => {
+    expect(describeError(new ApiError(400, 'INVALID_DATA_EXPORT_TOKEN', 'raw'))).toContain(
+      'קישור חדש',
+    );
+    expect(describeError(new ApiError(429, 'DATA_EXPORT_COOLDOWN', 'raw'))).toContain('המתינו רגע');
+  });
+
   it('never shows the server message for an unknown code', () => {
     expect(describeError(new ApiError(500, 'WEIRD_NEW_CODE', 'stack trace here'))).toBe(
       GENERIC_ERROR_MESSAGE,
