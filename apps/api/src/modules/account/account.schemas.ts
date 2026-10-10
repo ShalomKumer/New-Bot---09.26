@@ -70,5 +70,19 @@ export const confirmEmailChangeSchema = z
   .strict();
 export type ConfirmEmailChangeInput = z.infer<typeof confirmEmailChangeSchema>;
 
+/** Asking for a copy of one's own data. The code is required (by the service, not here) when two-factor is on. */
+export const requestDataExportSchema = z
+  .object({ twoFactorCode: twoFactorCodeSchema.optional() })
+  .strict();
+export type RequestDataExportInput = z.infer<typeof requestDataExportSchema>;
+
+/** The link's token, from the page the link opens (it holds 32 random bytes as base64url). */
+export const downloadDataExportSchema = z
+  .object({
+    token: z.string().regex(VERIFICATION_TOKEN_PATTERN, 'must be a data-export token'),
+  })
+  .strict();
+export type DownloadDataExportInput = z.infer<typeof downloadDataExportSchema>;
+
 /** The action has no input, but the body is still checked: nothing unexpected gets through. */
 export const endOtherSessionsSchema = z.object({}).strict();

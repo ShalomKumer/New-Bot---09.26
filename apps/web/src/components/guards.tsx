@@ -78,7 +78,11 @@ export const RequireGuest = () => {
     if (user.legalPending.length > 0) {
       return <Navigate to="/legal/accept" replace state={location.state} />;
     }
-    return <Navigate to={user.emailVerified ? '/' : '/verify-email'} replace />;
+    // The same goes for an account that signs in on the way to a link from an email: the page that signs
+    // it in has not navigated yet when this guard sees the user, so the way back is taken here, or the
+    // person lands on the home page and has to open the link again.
+    if (!user.emailVerified) return <Navigate to="/verify-email" replace />;
+    return <Navigate to={returnPathOf(location.state) ?? '/'} replace />;
   }
   return <Outlet />;
 };

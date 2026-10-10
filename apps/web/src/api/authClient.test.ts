@@ -471,3 +471,45 @@ describe('createAuthClient - two-factor', () => {
     ]);
   });
 });
+
+describe('the data export calls', () => {
+  it('asks for the link without a body of its own when there is no code', async () => {
+    const { client, fetchImpl } = setup(json(200, { sentTo: 'dana@example.com' }));
+
+    await expect(client.requestDataExport()).resolves.toBe('dana@example.com');
+
+    const { url, init } = callOf(fetchImpl, 0);
+    expect(url).toBe('https://api.test/api/account/data-export');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(String(init.body))).toEqual({});
+  });
+
+  it('sends the code when there is one', async () => {
+    const { client, fetchImpl } = setup(json(200, { sentTo: 'dana@example.com' }));
+
+    await client.requestDataExport('123456');
+
+    expect(JSON.parse(String(callOf(fetchImpl, 0).init.body))).toEqual({ twoFactorCode: '123456' });
+  });
+
+  it('hands back the file as text, indented so a person can read it', async () => {
+    const { client, fetchImpl } = setup(json(200, { account: { email: 'dana@example.com' } }));
+
+    const text = await client.downloadDataExport('a'.repeat(43));
+
+    expect(text).toBe('{\n  "account": {\n    "email": "dana@example.com"\n  }\n}');
+    const { url, init } = callOf(fetchImpl, 0);
+    expect(url).toBe('https://api.test/api/account/data-export/download');
+    expect(init.credentials).toBe('include');
+    expect(JSON.parse(String(init.body))).toEqual({ token: 'a'.repeat(43) });
+  });
+
+  it('throws what the server refused with, for the page to explain', async () => {
+    const { client } = setup(json(400, errorBody('INVALID_DATA_EXPORT_TOKEN')));
+
+    await expect(client.downloadDataExport('a'.repeat(43))).rejects.toMatchObject({
+      status: 400,
+      code: 'INVALID_DATA_EXPORT_TOKEN',
+    });
+  });
+});

@@ -190,6 +190,48 @@ describe('App routing', () => {
     expect(client.confirmEmailChange).not.toHaveBeenCalled();
   });
 
+  it('serves the emailed data-export link to a verified user, and spends nothing until the button', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
+
+    renderAt(`/account/export?token=${'a'.repeat(43)}`, client);
+
+    expect(await screen.findByRole('button', { name: 'הורדת הקובץ' })).toBeVisible();
+    expect(client.downloadDataExport).not.toHaveBeenCalled();
+  });
+
+  it('brings a visitor back to the link they opened once they have signed in', async () => {
+    const client = createFakeAuthClient();
+    client.login.mockResolvedValue(sampleUser({ emailVerified: true }));
+    renderAt(`/account/export?token=${'a'.repeat(43)}`, client);
+
+    await screen.findByRole('heading', { level: 1, name: 'התחברות' });
+    await userEvent.click(screen.getByRole('button', { name: 'המשך עם אימייל' }));
+    await userEvent.type(screen.getByLabelText('אימייל'), 'dana@example.com');
+    await userEvent.type(screen.getByLabelText('סיסמה'), 'correct horse battery staple');
+    await userEvent.click(screen.getByRole('button', { name: 'התחברות' }));
+
+    // Not the home page: the person came for the file.
+    expect(await screen.findByRole('button', { name: 'הורדת הקובץ' })).toBeVisible();
+    expect(client.downloadDataExport).not.toHaveBeenCalled();
+  });
+
+  it('keeps the data-export link behind sign-in, and spends nothing on a visitor', async () => {
+    const client = renderAt(`/account/export?token=${'a'.repeat(43)}`);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'התחברות' })).toBeVisible();
+    expect(client.downloadDataExport).not.toHaveBeenCalled();
+  });
+
+  it('serves the data-export link to a person with documents still to accept: a right, not a product', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ emailVerified: true, legalPending: ['privacy'] }));
+
+    renderAt(`/account/export?token=${'a'.repeat(43)}`, client);
+
+    expect(await screen.findByRole('button', { name: 'הורדת הקובץ' })).toBeVisible();
+  });
+
   it('serves the page that moves a bot to another account to a verified user', async () => {
     const client = createFakeAuthClient();
     client.me.mockResolvedValue(sampleUser({ emailVerified: true }));

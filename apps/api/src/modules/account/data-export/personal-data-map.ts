@@ -1,0 +1,341 @@
+/**
+ * The map of the personal data the site holds: every collection, and for the ones that belong to a
+ * person, every field - is it handed back in their copy, or kept out, and why.
+ *
+ * It is a TRIPWIRE as much as a list (`personal-data-map.test.ts`): the test walks every registered
+ * Mongoose model and fails for a collection or a field that is not written down here. So a secret
+ * added to a model cannot reach a person's file by accident (nothing is exported unless it says so
+ * below), and a new collection about people cannot be forgotten. Deleting an account
+ * (`feature/delete-account`) reads the same map.
+ *
+ * Adding a field or a model: classify it here, in the same change. When in doubt, do not export it.
+ */
+
+/** A field of a person's collection: in their copy, or out of it with the reason. */
+export type FieldRule =
+  { readonly export: true } | { readonly export: false; readonly why: string };
+
+const yes: FieldRule = { export: true };
+const no = (why: string): FieldRule => ({ export: false, why });
+
+/** A collection whose rows are about one person, and whose fields are classified one by one. */
+export interface PersonalCollection {
+  readonly kind: 'person';
+  /** The section of the person's file the rows go into. Collections that share one are merged by date. */
+  readonly section: string;
+  /** `one`: the section is a single object (the account); `many`: a list. */
+  readonly shape: 'one' | 'many';
+  /** The field that holds the person's id (`_id` for the account itself). */
+  readonly ownedBy: string;
+  /** Put on every row of a merged section, to tell the collections apart. */
+  readonly label?: string;
+  /**
+   * The most rows given back (the newest) from a list. Every list has one - `DEFAULT_ROW_LIMIT` unless
+   * set here - so a collection that grows with use (orders) or that a stranger can add rows to (a failed
+   * sign-in is logged under the account it tried) cannot make a download unbounded. The file says
+   * so when it was cut (`truncated`).
+   */
+  readonly limit?: number;
+  readonly fields: Readonly<Record<string, FieldRule>>;
+}
+
+/** Short-lived security state of a person (a sign-in challenge, a grant): not in the copy, and nothing to give. */
+export interface SecurityStateCollection {
+  readonly kind: 'security-state';
+  readonly ownedBy: string;
+  readonly why: string;
+}
+
+/** The operator's own content: not any person's data. */
+export interface OperatorCollection {
+  readonly kind: 'operator';
+  readonly why: string;
+  /** The only fields allowed to point at an account: who wrote it. Any other pointer fails the test. */
+  readonly authoredBy: readonly string[];
+}
+
+export type CollectionRule = PersonalCollection | SecurityStateCollection | OperatorCollection;
+
+const BOOKKEEPING = no('internal bookkeeping');
+const INTERNAL_ID = no('an internal id, of no use to the person');
+const THE_PERSON = no('the person themselves: the whole file is theirs');
+const LINK_SECRET = no('the stored form of a link; the link itself exists only in the email');
+
+/** What every email-link collection says the same way. */
+const emailLink = (
+  label: string,
+  own: Readonly<Record<string, FieldRule>>,
+): PersonalCollection => ({
+  kind: 'person',
+  section: 'emailLinks',
+  shape: 'many',
+  ownedBy: 'userId',
+  label,
+  fields: {
+    _id: INTERNAL_ID,
+    __v: BOOKKEEPING,
+    userId: THE_PERSON,
+    tokenHash: LINK_SECRET,
+    expiresAt: yes,
+    usedAt: yes,
+    createdAt: yes,
+    updatedAt: BOOKKEEPING,
+    ...own,
+  },
+});
+
+/** By Mongoose model name. */
+export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
+  User: {
+    kind: 'person',
+    section: 'account',
+    shape: 'one',
+    ownedBy: '_id',
+    fields: {
+      _id: yes,
+      __v: BOOKKEEPING,
+      email: yes,
+      emailVerified: yes,
+      displayName: yes,
+      role: yes,
+      status: yes,
+      googleId: yes,
+      twoFactorEnabled: yes,
+      termsVersion: yes,
+      privacyVersion: yes,
+      lastLoginAt: yes,
+      createdAt: yes,
+      updatedAt: yes,
+      passwordHash: no('a credential: the file says only whether the account has a password'),
+      twoFactorSecret: no('a credential, sealed under the server key'),
+      twoFactorPendingSecret: no('a credential of a setup that was never finished'),
+      twoFactorPendingUntil: no('internal state of a two-factor setup'),
+      twoFactorLastStep: no('internal replay guard of the two-factor code'),
+      twoFactorFailedCount: no('internal counter of the two-factor lock'),
+      twoFactorLockedUntil: no('internal state of the two-factor lock'),
+      twoFactorBackupCodes: no('credentials, stored as HMACs'),
+      sessionVersion: no('internal counter that ends sessions'),
+      passwordResetSentAt: no('internal cooldown of the reset mail'),
+      emailChangeSentAt: no('internal cooldown of the email-change mail'),
+      dataExportSentAt: no('internal cooldown of the data-export mail'),
+      failedLoginCount: no('internal counter of the sign-in lock'),
+      lockedUntil: no('internal state of the sign-in lock'),
+    },
+  },
+
+  Connection: {
+    kind: 'person',
+    section: 'bots',
+    shape: 'many',
+    ownedBy: 'userId',
+    fields: {
+      _id: yes,
+      __v: BOOKKEEPING,
+      userId: THE_PERSON,
+      botId: yes,
+      status: yes,
+      disabledReason: no(
+        'free text (up to 300 characters) that the signal worker may fill with exchange or server error text; the state of the bot is in `status` and `pauseReason`. Revisit with the worker',
+      ),
+      pauseReason: yes,
+      lastTradeAt: yes,
+      createdAt: yes,
+      updatedAt: yes,
+      signalLockUntil: no('internal lock while a signal is being executed'),
+      'account.exchange': yes,
+      'account.label': yes,
+      'account.subAccountRef': yes,
+      // The person's own sub-account id at the exchange. Hidden from the site's own JSON only because
+      // nothing there shows it; it is theirs, and an access request gets it.
+      'account.exchangeUid': yes,
+      'account.permissions.canTrade': yes,
+      'account.permissions.canWithdraw': yes,
+      'account.permissions.verifiedAt': yes,
+      'account.isUsable': yes,
+      'account.lastVerifiedAt': yes,
+      'account.lastErrorAt': yes,
+      'account.apiKeyEncrypted': no(
+        'an exchange credential, sealed under the server key: never leaves',
+      ),
+      'account.apiSecretEncrypted': no(
+        'an exchange credential, sealed under the server key: never leaves',
+      ),
+    },
+  },
+
+  Order: {
+    kind: 'person',
+    section: 'orders',
+    shape: 'many',
+    ownedBy: 'userId',
+    fields: {
+      _id: INTERNAL_ID,
+      __v: BOOKKEEPING,
+      userId: THE_PERSON,
+      signalId: yes,
+      connectionId: yes,
+      exchange: yes,
+      symbol: yes,
+      side: yes,
+      type: yes,
+      clientOrderId: yes,
+      requestedQuantity: yes,
+      requestedQuoteQuantity: yes,
+      executedQuantity: yes,
+      executedQuoteQuantity: yes,
+      averagePrice: yes,
+      status: yes,
+      failureKind: yes,
+      attempts: yes,
+      exchangeOrderId: yes,
+      'commission.amount': yes,
+      'commission.asset': yes,
+      submittedAt: yes,
+      completedAt: yes,
+      createdAt: yes,
+      updatedAt: BOOKKEEPING,
+      error: no(
+        'a diagnostic text that may carry server or exchange details; revisit with the worker',
+      ),
+      exchangeResponse: no(
+        "the exchange's raw reply: more than the order, and not ours to hand out",
+      ),
+    },
+  },
+
+  Consent: {
+    kind: 'person',
+    section: 'consents',
+    shape: 'many',
+    ownedBy: 'userId',
+    fields: {
+      _id: INTERNAL_ID,
+      __v: BOOKKEEPING,
+      userId: THE_PERSON,
+      document: yes,
+      version: yes,
+      via: yes,
+      connectionId: yes,
+      strategyId: yes,
+      exchange: yes,
+      ip: yes,
+      userAgent: yes,
+      createdAt: yes,
+    },
+  },
+
+  AuditLog: {
+    kind: 'person',
+    section: 'securityLog',
+    shape: 'many',
+    ownedBy: 'actorUserId',
+    limit: 5_000,
+    fields: {
+      _id: INTERNAL_ID,
+      __v: BOOKKEEPING,
+      actorUserId: THE_PERSON,
+      action: yes,
+      targetType: yes,
+      outcome: yes,
+      createdAt: yes,
+      targetId: no(
+        "it names what the entry was about, which can be another person's account when the person acted on someone (an admin); revisit when admin routes do that",
+      ),
+      ip: no(
+        "a failed sign-in or a reset request is logged under the account it was aimed at, with the address of whoever sent it - another person's data. The person's own addresses are in `devices` and `consents`",
+      ),
+      userAgent: no(
+        'the same as the address: it may be the browser of someone who only tried the account',
+      ),
+      metadata: no(
+        'free-form: a test cannot certify what it holds (other addresses, reasons); decided with the lawyer',
+      ),
+    },
+  },
+
+  RefreshSession: {
+    kind: 'person',
+    section: 'devices',
+    shape: 'many',
+    ownedBy: 'userId',
+    fields: {
+      _id: INTERNAL_ID,
+      __v: BOOKKEEPING,
+      userId: THE_PERSON,
+      ip: yes,
+      userAgent: yes,
+      expiresAt: yes,
+      revokedAt: yes,
+      createdAt: yes,
+      updatedAt: BOOKKEEPING,
+      tokenHash: no('the stored form of a sign-in token'),
+      familyId: no('internal id that links the renewals of one sign-in'),
+      sessionVersion: no('internal counter that ends sessions'),
+      replacedByHash: no('the stored form of a sign-in token'),
+    },
+  },
+
+  EmailVerificationToken: emailLink('verify_email', { email: yes }),
+  PasswordResetToken: emailLink('reset_password', { email: yes }),
+  EmailChangeToken: emailLink('change_email', {
+    fromEmail: yes,
+    newEmail: yes,
+    sessionVersion: no('internal counter that ends sessions'),
+  }),
+  EmailChangeUndoToken: emailLink('undo_email_change', {
+    restoreEmail: yes,
+    hadGoogle: no('internal state for putting the account back'),
+  }),
+  DataExportToken: emailLink('data_export', {
+    email: yes,
+    sessionVersion: no('internal counter that ends sessions'),
+  }),
+
+  AddPasswordGrant: {
+    kind: 'security-state',
+    ownedBy: 'userId',
+    why: 'a single-use proof that lasts minutes; holds nothing about the person',
+  },
+  TwoFactorChallenge: {
+    kind: 'security-state',
+    ownedBy: 'userId',
+    why: 'a single-use sign-in step that lasts minutes; holds nothing about the person',
+  },
+
+  Bot: {
+    kind: 'operator',
+    why: "a strategy: the operator's product, public to every account",
+    authoredBy: ['createdBy'],
+  },
+  Guide: {
+    kind: 'operator',
+    why: "the operator's connection guide",
+    authoredBy: ['updatedBy'],
+  },
+  GuideImage: {
+    kind: 'operator',
+    why: "a picture in the operator's connection guide",
+    authoredBy: ['createdBy'],
+  },
+  Signal: {
+    kind: 'operator',
+    why: "a strategy's signal, the same for every subscriber; what it did for a person is in their orders",
+    authoredBy: [],
+  },
+};
+
+/** The most rows of one list a copy holds, unless the map says less. */
+export const DEFAULT_ROW_LIMIT = 20_000;
+
+/** The fields of a collection that go into the person's copy, as database paths. */
+export const exportedPaths = (rule: PersonalCollection): string[] =>
+  Object.entries(rule.fields)
+    .filter(([, field]) => field.export)
+    .map(([path]) => path);
+
+/**
+ * Names that mark a credential. An exported path that matches fails the test, whatever the table
+ * above says: a mistake in a classification should not be able to hand out a hash or a key.
+ */
+export const SECRET_LOOKING_PATH =
+  /hash|secret|ciphertext|cipher|encrypt|sealed|password|apikey|key|salt|seed|otp|backup|recovery|token|credential|signature|cookie/i;

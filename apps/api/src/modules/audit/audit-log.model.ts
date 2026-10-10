@@ -35,6 +35,8 @@ const auditLogSchema = new Schema(
 );
 
 auditLogSchema.index({ createdAt: -1 });
+// A person's own log, newest first: the data export reads it capped, and anyone can add rows to it.
+auditLogSchema.index({ actorUserId: 1, createdAt: -1 });
 auditLogSchema.index({ action: 1, createdAt: -1 });
 
 export type AuditLog = InferSchemaType<typeof auditLogSchema>;

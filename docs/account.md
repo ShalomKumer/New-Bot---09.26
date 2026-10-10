@@ -258,6 +258,13 @@ standard as signing in with Google.
 The effect for an **admin** who signs in with Google only: add a password, then turn two-factor on at
 `/account` (`docs/two-factor.md`).
 
+## A copy of the data
+
+"המידע שלי" on the account page asks for a copy of what the site holds about the account: an emailed single-use link
+to the account's own address (the code first, with two-factor on), a page that makes the file only when its button
+is pressed. It is built from a classified map of the whole database and never contains a secret. The rules, the
+sections and the limits are in `docs/personal-data.md`.
+
 ## Error codes
 
 | Code                                                   | Status | Meaning                                                                                                                                                                 |
@@ -295,10 +302,11 @@ password. Nothing is left half-changed in a way that keeps an old session alive.
 
 ## Web
 
-`/account` (verified users): four cards - "פרטים" (the email, with "החלפת כתובת": the new address, the
+`/account` (verified users): five cards - "פרטים" (the email, with "החלפת כתובת": the new address, the
 password and, with two-factor on, the code; afterwards the card says a link went to the new address while
 the account keeps the old one - and the name, renamed in place), "שינוי סיסמה" (current + new twice; a Google-only account sees "הוספת סיסמה"
-instead), "אימות דו-שלבי" and "מכשירים מחוברים". `/account/add-password` is where the first password
+instead), "אימות דו-שלבי", "מכשירים מחוברים" and "המידע שלי" (a copy of the data, `docs/personal-data.md`).
+`/account/export` is where that copy's emailed link lands. `/account/add-password` is where the first password
 is chosen, and `/account/confirm-email` is where the emailed link lands (it redeems the token once and takes it
 out of the address bar; a visitor is sent to sign in and brought back with it). `/undo-email-change` is the "this was not
 me" page, open to everyone (`docs/web.md`). The user's name in the bar is the way in; the phone menu has "החשבון שלי". See

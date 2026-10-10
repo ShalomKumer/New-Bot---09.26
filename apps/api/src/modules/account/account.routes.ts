@@ -15,9 +15,11 @@ import {
   changePasswordSchema,
   confirmEmailChangeSchema,
   disableTwoFactorSchema,
+  downloadDataExportSchema,
   enableTwoFactorSchema,
   endOtherSessionsSchema,
   regenerateBackupCodesSchema,
+  requestDataExportSchema,
   requestEmailChangeSchema,
   startTwoFactorSetupSchema,
   updateAccountSchema,
@@ -25,14 +27,17 @@ import {
   type ChangePasswordInput,
   type ConfirmEmailChangeInput,
   type DisableTwoFactorInput,
+  type DownloadDataExportInput,
   type EnableTwoFactorInput,
   type RegenerateBackupCodesInput,
+  type RequestDataExportInput,
   type RequestEmailChangeInput,
   type StartTwoFactorSetupInput,
   type UpdateAccountInput,
 } from './account.schemas.js';
 import type { AccountService } from './account.service.js';
 import type { AddPasswordService } from './add-password.service.js';
+import type { DataExportService } from './data-export/data-export.service.js';
 import type { EmailChangeService } from './email-change/email-change.service.js';
 import type { TwoFactorSettingsService } from './two-factor-settings.service.js';
 
@@ -46,6 +51,7 @@ export interface AccountRouterWithTwoFactorDependencies extends AccountRouterDep
   readonly twoFactor: TwoFactorSettingsService;
   readonly addPassword: AddPasswordService;
   readonly emailChange: EmailChangeService;
+  readonly dataExport: DataExportService;
 }
 
 /**
@@ -58,6 +64,7 @@ export const createAccountRouter = ({
   twoFactor,
   addPassword,
   emailChange,
+  dataExport,
   requireAuth,
 }: AccountRouterWithTwoFactorDependencies): Router => {
   const router = Router();
@@ -148,6 +155,44 @@ export const createAccountRouter = ({
       );
       setAuthCookies(res, env, tokens);
       res.json({ user });
+    },
+  );
+
+  // A copy of the data the site holds about the account (docs/personal-data.md). The first route only
+  // emails a single-use link to the account's own address; the second redeems it, builds the copy at
+  // that moment and hands it out as a file. Nothing is stored, and nothing about the sessions changes.
+  router.post(
+    '/data-export',
+    limiter(env, 10, 15),
+    requireJsonBody,
+    validateBody(requestDataExportSchema),
+    async (req, res) => {
+      res.set('Cache-Control', 'no-store');
+      res.json(
+        await dataExport.request(
+          currentUser(req).id,
+          req.body as RequestDataExportInput,
+          metaOf(req),
+        ),
+      );
+    },
+  );
+
+  router.post(
+    '/data-export/download',
+    limiter(env, 10, 15),
+    requireJsonBody,
+    validateBody(downloadDataExportSchema),
+    async (req, res) => {
+      const file = await dataExport.download(
+        currentUser(req).id,
+        (req.body as DownloadDataExportInput).token,
+        metaOf(req),
+      );
+      // Personal data: never kept by a cache, and offered to the browser as a file.
+      res.set('Cache-Control', 'no-store');
+      res.set('Content-Disposition', 'attachment; filename="my-data.json"');
+      res.json(file);
     },
   );
 

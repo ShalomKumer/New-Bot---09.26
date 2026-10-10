@@ -33,6 +33,10 @@ export {
   type EmailChangeUndoToken,
 } from '../../modules/account/email-change/email-change-undo-token.model.js';
 export {
+  DataExportTokenModel,
+  type DataExportToken,
+} from '../../modules/account/data-export/data-export-token.model.js';
+export {
   AddPasswordGrantModel,
   type AddPasswordGrant,
 } from '../../modules/auth/add-password/grant.model.js';
