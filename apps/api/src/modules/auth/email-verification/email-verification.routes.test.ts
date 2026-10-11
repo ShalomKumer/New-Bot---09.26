@@ -106,7 +106,7 @@ describe('registration sends a verification email', () => {
     expect(row.expiresAt.getTime()).toBeLessThanOrEqual(Date.now() + ttlMs);
 
     expect(await isVerified('shalom@example.com')).toBe(false);
-    await waitForAuditCount({ action: 'auth.email_verification_sent' }, 1);
+    await waitForAuditCount({ action: 'auth.email_verification_sent', actorUserId: userId }, 1);
   });
 
   it('escapes the display name inside the HTML body', async () => {
@@ -162,7 +162,10 @@ describe('POST /api/auth/verify-email', () => {
 
     // A verified account keeps no links around.
     expect(await EmailVerificationTokenModel.countDocuments({ userId })).toBe(0);
-    await waitForAuditCount({ action: 'auth.email_verified', outcome: 'success' }, 1);
+    await waitForAuditCount(
+      { action: 'auth.email_verified', outcome: 'success', actorUserId: userId },
+      1,
+    );
   });
 
   it('rejects the same link a second time', async () => {

@@ -77,15 +77,25 @@ export const connectionAccountFixture = (overrides: Record<string, unknown> = {}
 };
 
 /**
+ * What ties an audit lookup to the test that made it: the actor, or - for an event that has none,
+ * such as a sign-in with an unknown address - a `createdAt` later than something the test did first.
+ */
+export type AuditScope =
+  { actorUserId: Types.ObjectId | string } | { createdAt: { $gt: Date } | { $gte: Date } };
+
+/**
  * The audit log is written fire-and-forget, so a test that reads it straight after the response
  * can beat the write - which happens under load. These wait until the expected entries have landed.
  *
  * The same write can also land late in the other direction: after the test that caused it has ended
  * and the collections were cleaned. Such an entry looks like the next test's own, so a filter that
- * names only the action and outcome can match it. Add the actor (`actorUserId`), or `createdAt`
- * later than something the test did first.
+ * names only the action and outcome can match it. `waitForAuditCount` therefore does not compile
+ * without an `AuditScope`.
  */
-export const waitForAuditCount = (filter: Record<string, unknown>, count: number): Promise<void> =>
+export const waitForAuditCount = (
+  filter: Record<string, unknown> & AuditScope,
+  count: number,
+): Promise<void> =>
   vi.waitFor(async () => {
     expect(await AuditLogModel.countDocuments(filter)).toBe(count);
   });

@@ -249,8 +249,14 @@ describe('registering with an address that an unverified account holds', () => {
 
   it('is audited without the address', async () => {
     await holderRegisters();
+    // The log is written after the answer, and a late entry of an earlier test looks like this one's: only what
+    // came after this point counts.
+    const since = new Date();
     await ownerAsks();
-    const entry = await waitForAuditEntry({ action: 'auth.address_claim_request' });
+    const entry = await waitForAuditEntry({
+      action: 'auth.address_claim_request',
+      createdAt: { $gt: since },
+    });
     expect(JSON.stringify(entry.toObject())).not.toContain(EMAIL);
   });
 });
@@ -561,13 +567,18 @@ describe('POST /api/auth/claim-address', () => {
     const holderId = await holderRegisters();
     const token = await ownerAsks();
     await UserModel.deleteOne({ _id: holderId });
+    const since = new Date();
 
     const res = await claim(claimBody(token));
 
     expect(res.status).toBe(201);
     expect(await UserModel.countDocuments({ email: EMAIL })).toBe(1);
     // Nobody was erased by this one.
-    const entry = await waitForAuditEntry({ action: 'auth.address_claim', outcome: 'success' });
+    const entry = await waitForAuditEntry({
+      action: 'auth.address_claim',
+      outcome: 'success',
+      createdAt: { $gt: since },
+    });
     expect(entry.metadata).toMatchObject({ released: false });
   });
 
@@ -722,15 +733,19 @@ describe('asking to reset the password of an unverified account', () => {
 
   it('sends one mail for a request and a registration at the same moment', async () => {
     await holderRegisters();
+    const since = new Date();
 
     await Promise.all([askReset(), register()]);
     // The reset route answers first and works after: wait for ITS work to be over - the mail and its log entry - so
     // nothing of it can land in the next test.
     await waitForMails(1);
     await vi.waitFor(async () => {
-      expect(await AuditLogModel.countDocuments({ action: 'auth.password_reset_requested' })).toBe(
-        1,
-      );
+      expect(
+        await AuditLogModel.countDocuments({
+          action: 'auth.password_reset_requested',
+          createdAt: { $gt: since },
+        }),
+      ).toBe(1);
     });
 
     expect(claimMails()).toHaveLength(1);
@@ -780,6 +795,7 @@ describe('asking to reset the password of an unverified account', () => {
   it('sends nothing to an unverified account that is being erased', async () => {
     await holderRegisters();
     await UserModel.updateOne({ email: EMAIL }, { $set: { status: 'closing' } });
+    const since = new Date();
 
     await askReset();
     await vi.waitFor(async () => {
@@ -787,6 +803,7 @@ describe('asking to reset the password of an unverified account', () => {
         await AuditLogModel.countDocuments({
           action: 'auth.password_reset_requested',
           'metadata.reason': 'suspended',
+          createdAt: { $gt: since },
         }),
       ).toBe(1);
     });
@@ -796,6 +813,7 @@ describe('asking to reset the password of an unverified account', () => {
   it('sends nothing to a suspended unverified account', async () => {
     await holderRegisters();
     await UserModel.updateOne({ email: EMAIL }, { $set: { status: 'suspended' } });
+    const since = new Date();
 
     await askReset();
     // The route answers first and works after: give the work its time before looking for nothing.
@@ -804,6 +822,7 @@ describe('asking to reset the password of an unverified account', () => {
         await AuditLogModel.countDocuments({
           action: 'auth.password_reset_requested',
           'metadata.reason': 'suspended',
+          createdAt: { $gt: since },
         }),
       ).toBe(1);
     });

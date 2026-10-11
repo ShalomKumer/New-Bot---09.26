@@ -189,7 +189,7 @@ describe('POST /api/auth/login', () => {
     `checks only ${MAX_FAILED_LOGINS} of the guesses that all arrive at the same moment`,
     { timeout: 20_000 },
     async () => {
-      await register();
+      const userId = (await register()).body.user.id as string;
 
       const results = await Promise.all(
         Array.from({ length: 20 }, (_unused, i) =>
@@ -207,14 +207,14 @@ describe('POST /api/auth/login', () => {
       expect(user?.failedLoginCount).toBe(MAX_FAILED_LOGINS);
       expect(user?.lockedUntil).toBeInstanceOf(Date);
       await waitForAuditCount(
-        { action: 'auth.login', 'metadata.reason': 'wrong_password' },
+        { action: 'auth.login', 'metadata.reason': 'wrong_password', actorUserId: userId },
         MAX_FAILED_LOGINS,
       );
     },
   );
 
   it('refuses even the right password when the account was locked after the request read it', async () => {
-    await register();
+    const userId = (await register()).body.user.id as string;
     // Guesses in flight lock the account between this request's read and its claim.
     lockAccountBeforeNextClaim(VALID.email);
 
@@ -227,7 +227,10 @@ describe('POST /api/auth/login', () => {
     expect(cookiesOf(res)['rt']).toBeUndefined();
     const user = await UserModel.findOne({ email: VALID.email }).select('+failedLoginCount');
     expect(user?.failedLoginCount).toBe(0);
-    await waitForAuditCount({ action: 'auth.login', 'metadata.reason': 'locked' }, 1);
+    await waitForAuditCount(
+      { action: 'auth.login', 'metadata.reason': 'locked', actorUserId: userId },
+      1,
+    );
   });
 
   it('signs in on the last attempt before the limit, and the account is not left locked', async () => {
