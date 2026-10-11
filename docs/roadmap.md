@@ -256,7 +256,11 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
     ("gmial.com - did you mean gmail.com?", `components/EmailInput.tsx`). What is still open: a retention rule for
     accounts nobody claims (delete after N days) needs a scheduled job - stage 7, with the scheduled
     `admin:finish-deletions` -, and a **verified** account that changes its address to one an unverified account
-    holds still gets `EMAIL_TAKEN`.
+    holds still gets `EMAIL_TAKEN`. And a small one from the security review of that feature: the claim page does not
+    show which address the account will be opened on (the link holds none), so a link forwarded to someone by
+    a stranger who controls its inbox looks the same as the person's own - the reset page has the same property;
+    showing it needs a call that turns the token into its address (no endpoint yet), best done with the stage-3
+    design of these pages.
 
 ## Deferred, not scheduled
 

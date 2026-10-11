@@ -724,11 +724,17 @@ describe('asking to reset the password of an unverified account', () => {
     await holderRegisters();
 
     await Promise.all([askReset(), register()]);
+    // The reset route answers first and works after: wait for ITS work to be over - the mail and its log entry - so
+    // nothing of it can land in the next test.
+    await waitForMails(1);
     await vi.waitFor(async () => {
-      expect(await AddressClaimModel.countDocuments()).toBe(1);
+      expect(await AuditLogModel.countDocuments({ action: 'auth.password_reset_requested' })).toBe(
+        1,
+      );
     });
 
     expect(claimMails()).toHaveLength(1);
+    expect(await AddressClaimModel.countDocuments()).toBe(1);
   });
 
   it('is answered the same for an address nobody holds', async () => {
