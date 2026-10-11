@@ -324,8 +324,11 @@ me" page, open to everyone (`docs/web.md`). The user's name in the bar is the wa
 
 ## Not covered yet
 
-- **Accounts that never verify**: nothing removes an unverified account, so a mistyped address that was never
-  fixed stays on its account for good (and blocks the real owner of that address from registering). Fixing it
-  is built (`docs/email-verification.md`, "Wrong address"); cleaning up the ones that were not is not.
+- **Accounts that never verify**: nothing removes an unverified account on a timer, so a mistyped address that
+  was never fixed stays on its account until the real owner of the address claims it - registering, resetting
+  the password or signing in with Google erases the unverified holder and opens a verified account
+  (`docs/email-verification.md`, "An address held by an account that never verified it"). Fixing the address is
+  built too ("Wrong address"). A **verified** account that changes its address to one an unverified account holds
+  still gets `EMAIL_TAKEN`; a retention rule for the rest needs a scheduled job.
 - **Listing the devices** one by one: only "all the others" is offered.
   Changing the password and a reset already demand the code from an account that has it on.

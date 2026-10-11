@@ -48,16 +48,16 @@ trip was this one, so it ends the session and goes to `/login?error=invalid_stat
 
 ## Error codes the web app may see
 
-| `error=`            | Meaning                                                                                                                     |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `cancelled`         | The person declined at Google.                                                                                              |
-| `invalid_state`     | Missing/expired handshake cookie or state mismatch. Start again.                                                            |
-| `google_failed`     | Google rejected the code or the ID token failed verification.                                                               |
-| `email_unverified`  | Google does not vouch for this email address.                                                                               |
-| `link_required`     | An account with this email exists and cannot be linked automatically.                                                       |
-| `address_held`      | A brand-new account for an address just taken off another account (its owner may still undo the change, `docs/account.md`). |
-| `account_suspended` | The account is suspended.                                                                                                   |
-| `server_error`      | Unexpected failure; details are in the server log only.                                                                     |
+| `error=`            | Meaning                                                                                                                                                                        |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `cancelled`         | The person declined at Google.                                                                                                                                                 |
+| `invalid_state`     | Missing/expired handshake cookie or state mismatch. Start again.                                                                                                               |
+| `google_failed`     | Google rejected the code or the ID token failed verification.                                                                                                                  |
+| `email_unverified`  | Google does not vouch for this email address.                                                                                                                                  |
+| `link_required`     | An account with this email exists and cannot be linked automatically (a verified account that already has another Google account; an admin, a suspended or a closing account). |
+| `address_held`      | A brand-new account for an address just taken off another account (its owner may still undo the change, `docs/account.md`).                                                    |
+| `account_suspended` | The account is suspended.                                                                                                                                                      |
+| `server_error`      | Unexpected failure; details are in the server log only.                                                                                                                        |
 
 ## Account rules
 
@@ -67,9 +67,15 @@ trip was this one, so it ends the session and goes to `/login?error=invalid_stat
   no legal document either (there is no form where a box could have been): the product stays closed
   to it (`403 LEGAL_CONSENT_REQUIRED`) until it passes `/legal/accept` (`docs/legal.md`).
 - An existing account with the same email is linked **only if its email is
-  already verified on our side**. Otherwise `link_required`. Reason: without
-  this rule an attacker who pre-registered with your email and their own
-  password would share your account after you sign in with Google.
+  already verified on our side**. Reason: without this rule an attacker who
+  pre-registered with your email and their own password would share your
+  account after you sign in with Google.
+- An existing account that **never verified** its address is not linked and not refused: Google has just vouched
+  for the inbox, which the registrant never proved, so that account is **released** - erased the way a deleted account
+  is, after one atomic claim (`docs/email-verification.md`, "An address held by an account that never verified
+  it") - and a brand-new, verified Google account is made. Nothing of the holder is inherited: no password, no
+  name, no session. An admin, a suspended account and one being erased are not released: they stay `link_required`
+  (or `account_suspended`).
 - Two callbacks of the same person at once (from two browsers or devices - within one browser the second
   start replaces the first one's handshake, and the first gets `invalid_state`) both succeed. The one that
   loses the race - it finds the account the other one has just made or linked, or the unique index refuses

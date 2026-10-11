@@ -108,6 +108,12 @@ minimalist UI, Hebrew RTL, light default + dark.
   account must not be able to cut the owner's way back), it puts the address back and chooses a new
   password in the same write, asks the two-factor code before the link is spent, and while it is live
   nobody can register with that address (see `docs/account.md`, "If the change was not yours").
+  An address held by an account that NEVER verified it is not taken for good: whoever proves the inbox - an
+  emailed single-use claim link (1h, one row per address, the 60 s cooldown one atomic upsert; mailed by a
+  registration or by a reset request), or Google - erases that holder the way a deletion does (one atomic claim,
+  then the map; never a verified account, an admin, a suspended or closing one, or an address held for an undo)
+  and a VERIFIED account is made with the name and password chosen at that moment, never ones typed with the
+  request (see `docs/email-verification.md`, "An address held by an account that never verified it").
   Emails go through `platform/mail/mailer.ts`; the console mailer refuses to run in production.
 
 ## Feature lifecycle (use the repo skills, every time)
@@ -189,7 +195,7 @@ Check the session's skill list at the start of every session for their exact ski
 
 - `docs/database.md` — Atlas setup, indexes, backups (required before real users).
 - `docs/google-oauth.md` — Google sign-in flow, error codes, console setup.
-- `docs/email-verification.md` — verification flow, rules, error codes, mail setup, and fixing a mistyped address.
+- `docs/email-verification.md` — verification flow, rules, error codes, mail setup, fixing a mistyped address, and taking over an address an unverified account holds.
 - `docs/password-reset.md` — password reset: the link, the sessions it ends, the rules, the error codes.
 - `docs/account.md` — the account page: rename, change email (a link to the new address, and the "this was not me" link back), change password (shares the login lock), sign out other devices.
 - `docs/two-factor.md` — two-factor (TOTP) and backup codes: turning it on, the sign-in challenge, the code lock and replay, the admin gate, lost phone.

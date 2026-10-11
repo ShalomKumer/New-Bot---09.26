@@ -13,16 +13,16 @@ After every feature, report the open stage to the user in Hebrew: what the stage
 left, and the percent finished (a small feature counts 1, a medium one 2, a large one 3; finished work is
 counted the same way, so the figure is an estimate and says so).
 
-| #   | Stage                          | What it holds                                                                                                                                                      | Status              |
-| --- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------- |
-| 1   | Identity and account           | Registration, sign-in, verification, recovery, two-factor, the account page, consent - and what is left: export, deletion, unverified addresses, devices, re-auth. | **Open, about 82%** |
-| 2   | Pages that can be built now    | A public home page, the operator's window (users, audit log, consents), help and contact.                                                                          | Not started         |
-| 3   | Professional design (Figma)    | A design system, then page by page - including the pages that have no data yet. The locked tokens in `docs/design.md` are the user's to open.                      | Not started         |
-| 4   | The design, built page by page | Each page: function, then design, then rebuilt.                                                                                                                    | Not started         |
-| 5   | The engine (testnet)           | Webhook intake, queue, fan-out, execution, the swap lock, the connectivity monitor, durable emails. **See the reminder below.**                                    | Not started         |
-| 6   | The pages that need data       | A bot's own numbers, its trades, a strategy's track record.                                                                                                        | Not started         |
-| 7   | Ready for real money           | "Release conditions" below, plus a real mail provider, hosting and deploy, backups, monitoring.                                                                    | Not started         |
-| 8   | Staged launch                  | A closed beta, then open. Free or paid is decided with the user.                                                                                                   | Not started         |
+| #   | Stage                          | What it holds                                                                                                                                 | Status              |
+| --- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| 1   | Identity and account           | Registration, sign-in, verification, recovery, two-factor, the account page, consent - and what is left: devices, re-auth.                    | **Open, about 90%** |
+| 2   | Pages that can be built now    | A public home page, the operator's window (users, audit log, consents), help and contact.                                                     | Not started         |
+| 3   | Professional design (Figma)    | A design system, then page by page - including the pages that have no data yet. The locked tokens in `docs/design.md` are the user's to open. | Not started         |
+| 4   | The design, built page by page | Each page: function, then design, then rebuilt.                                                                                               | Not started         |
+| 5   | The engine (testnet)           | Webhook intake, queue, fan-out, execution, the swap lock, the connectivity monitor, durable emails. **See the reminder below.**               | Not started         |
+| 6   | The pages that need data       | A bot's own numbers, its trades, a strategy's track record.                                                                                   | Not started         |
+| 7   | Ready for real money           | "Release conditions" below, plus a real mail provider, hosting and deploy, backups, monitoring.                                               | Not started         |
+| 8   | Staged launch                  | A closed beta, then open. Free or paid is decided with the user.                                                                              | Not started         |
 
 The operator's own track - a lawyer, licensing, database registration, a legal entity ("Before launch", at the end
 of this file) - runs beside all of them.
@@ -36,16 +36,19 @@ the worker does with a signal, so it is decided before the worker's design, not 
 
 Stage 1, in this order (each removed when it ships, and the percent above is recounted):
 
-1. `feature/unverified-address` (medium) - a verified registration may take the address of an unverified account
-   (today a typo, or a stranger, holds it for good); with the "did you mean gmail.com?" suggestion (small) if it fits.
-2. `feature/session-devices` (small) - the devices listed one by one, with the text buttons raised to 44px (small).
-3. `feature/recent-reauth` (medium) - recent re-authentication for other sensitive actions. Optional: decided with
+1. `feature/session-devices` (small) - the devices listed one by one, with the text buttons raised to 44px (small).
+2. `feature/recent-reauth` (medium) - recent re-authentication for other sensitive actions. Optional: decided with
    the user at the end of the stage.
 
 The user's direction (2026-10-07): everything that needs a **real** exchange connection - the signal worker, the
 connectivity monitor, the bot's own numbers - waits until most of the front end is done.
 
-Shipped most recently: `feature/delete-account` - an account deletes itself (an emailed single-use link, a confirm
+Shipped most recently: `feature/unverified-address` - an address held by an account that never verified it is no
+longer taken for good: whoever proves the inbox (registering gets an emailed single-use link and no account, a reset
+request gets the same link, Google signs in at once) erases the unverified holder the way a deletion does and opens
+a verified account, choosing the name and password at that moment; "did you mean gmail.com?" under the address
+field (`docs/email-verification.md`, "An address held by an account that never verified it") -, before it
+`feature/delete-account` - an account deletes itself (an emailed single-use link, a confirm
 page with a box saying it is final): the bots and their exchange keys go first, then everything the map of personal
 data says to erase, then the account; the consents and the security log stay, with a fingerprint of the address to
 connect a later claim to them; closed to an admin and while an address change can still be undone
@@ -248,10 +251,12 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
   - **A typo at registration - BUILT in `feature/fix-signup-email`** (`docs/email-verification.md`,
     "Wrong address"). The address moves at once, still unverified, instead of waiting for a link to the new
     one: the page would otherwise keep showing - and resending to - the wrong address. Open, from that
-    feature (2026-10-10): **unverified accounts are never cleaned up**, so a typo nobody fixed keeps the
-    address (and blocks its real owner from registering) for good - decide a retention rule (delete after N
-    days, or let a verified registration take an unverified one's address) with the user; and a **suggestion
-    while typing** ("gmial.com - did you mean gmail.com?") on the registration form.
+    feature (2026-10-10): **unverified accounts are never cleaned up** - since `feature/unverified-address` the
+    typo no longer blocks the real owner (they claim the address), and the suggestion while typing is built
+    ("gmial.com - did you mean gmail.com?", `components/EmailInput.tsx`). What is still open: a retention rule for
+    accounts nobody claims (delete after N days) needs a scheduled job - stage 7, with the scheduled
+    `admin:finish-deletions` -, and a **verified** account that changes its address to one an unverified account
+    holds still gets `EMAIL_TAKEN`.
 
 ## Deferred, not scheduled
 

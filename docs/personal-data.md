@@ -11,12 +11,13 @@ can forget a collection, or hand out a secret, by accident.
 
 `modules/account/data-export/personal-data-map.ts` names **every registered Mongoose model**. Each is one of:
 
-| Kind             | Meaning                                                                                                                  | In the copy?               |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------- |
-| `person`         | Rows about one person, found by one field (`ownedBy`). **Every field is classified:** given back, or kept out - and why. | The fields that say so     |
-| `security-state` | Short-lived sign-in state (a challenge, a grant) that lasts minutes and holds nothing about the person.                  | No                         |
-| `evidence`       | What is left of a deleted account (`ClosedAccount`): its id and a keyed fingerprint of its address.                      | Never: the account is gone |
-| `operator`       | The operator's own content: strategies, guides, signals. May point at an account only as its author (`authoredBy`).      | No                         |
+| Kind             | Meaning                                                                                                                                               | In the copy?               |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| `person`         | Rows about one person, found by one field (`ownedBy`). **Every field is classified:** given back, or kept out - and why.                              | The fields that say so     |
+| `security-state` | Short-lived sign-in state (a challenge, a grant) that lasts minutes and holds nothing about the person.                                               | No                         |
+| `evidence`       | What is left of a deleted account (`ClosedAccount`): its id and a keyed fingerprint of its address.                                                   | Never: the account is gone |
+| `pre-account`    | A link mailed to an address that has no account of its own (`AddressClaim`): the address, the stored form of the link, an hour. Points at no account. | No                         |
+| `operator`       | The operator's own content: strategies, guides, signals. May point at an account only as its author (`authoredBy`).                                   | No                         |
 
 Nothing is exported unless the map says so. `personal-data-map.test.ts` walks the registered models and **fails** for:
 
@@ -174,6 +175,16 @@ the erasure takes no notice of a signal being executed (`Connection.signalLockUn
 while its bot is deleted - the worker must cope with a connection that vanishes under it; and take the orders of a
 deleted account into account: `Order` is erased with the account today because nothing writes
 orders yet - whether trading records have to be kept is a question for the lawyer (`docs/legal.md`, "Before launch").
+
+### The same erasure, for an address that is claimed
+
+An account that never verified its address can be erased by someone else: whoever proves the inbox
+(`docs/email-verification.md`, "An address held by an account that never verified it"). It goes through
+`eraseAccountData` like a deletion - one atomic claim to `closing` first, then the bots and links, the log scrub,
+the account - and what stays is the same (the consents and the log). The difference is `ClosedAccount`: **no row is
+written**, because the fingerprint connects the address to the evidence of the account that had it, and an address
+that was never the holder's must not connect its real owner to a stranger's consents (which hold the stranger's
+address and browser). The `pre-account` kind has a test of its own: no id of any account, and an expiry.
 
 ## Limits, and what is not covered
 
