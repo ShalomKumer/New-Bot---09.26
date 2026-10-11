@@ -89,7 +89,7 @@ describe('App routing', () => {
   });
 
   it('opens the address-claim link for a visitor who is signed out, and takes the token out of the address', async () => {
-    renderAt(`/claim-address?token=${'c'.repeat(43)}`);
+    renderAt(`/claim-address#token=${'c'.repeat(43)}`);
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'פתיחת חשבון בכתובת שלכם' }),

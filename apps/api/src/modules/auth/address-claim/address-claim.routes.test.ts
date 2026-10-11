@@ -8,6 +8,7 @@ import {
   ACCEPTED_LEGAL,
   createTestEnv,
   createTestLogger,
+  interceptUserLookups,
   useMemoryMongo,
   waitForAuditEntry,
 } from '../../../test/helpers.js';
@@ -15,6 +16,7 @@ import { finishClosingAccounts } from '../../account/delete-account/account-eras
 import { ClosedAccountModel } from '../../account/delete-account/closed-account.model.js';
 import { EmailChangeUndoTokenModel } from '../../account/email-change/email-change-undo-token.model.js';
 import { AuditLogModel } from '../../audit/audit-log.model.js';
+import { ConnectionModel } from '../../connections/connection.model.js';
 import { ConsentModel } from '../../legal/consent.model.js';
 import { UserModel } from '../../users/user.model.js';
 import { EmailVerificationTokenModel } from '../email-verification/email-verification-token.model.js';
@@ -45,7 +47,7 @@ const EMAIL = 'owner@example.com';
 const OLD_VERSION = '2020-01-01';
 const STRANGER_PASSWORD = 'the strangers own password 1';
 const OWNER_PASSWORD = 'correct horse battery staple';
-const TOKEN_PATTERN = /claim-address\?token=([A-Za-z0-9_-]{43})/;
+const TOKEN_PATTERN = /claim-address#token=([A-Za-z0-9_-]{43})/;
 
 const register = (body: Record<string, unknown> = {}) =>
   request(app)
@@ -129,6 +131,9 @@ describe('registering with an address that an unverified account holds', () => {
     expect(mails[0]!.text).not.toContain('Stranger');
     expect(mails[0]!.text).not.toContain('The Owner');
     expect(mails[0]!.to).toBe(EMAIL);
+    // The token rides in the fragment, which no server - ours, a CDN, a proxy - ever sees.
+    expect(mails[0]!.text).toContain('/claim-address#token=');
+    expect(mails[0]!.text).not.toContain('?token=');
   });
 
   it('keeps only the hash of the link', async () => {
@@ -441,6 +446,117 @@ describe('POST /api/auth/claim-address', () => {
     expect(await UserModel.findById(holderId)).not.toBeNull();
   });
 
+  it.each([
+    ['verified', { $set: { emailVerified: true } }],
+    ['linked to Google', { $set: { googleId: 'google-sub-race' } }],
+    ['made an admin', { $set: { role: 'admin' } }],
+    ['suspended', { $set: { status: 'suspended' } }],
+    ['signed out of everything', { $inc: { sessionVersion: 1 } }],
+    ['moved to another address', { $set: { email: 'moved@example.com' } }],
+  ] as const)(
+    'erases nothing when the holder is %s between the moment it is read and the moment it is claimed',
+    async (_name, change) => {
+      const holderId = await holderRegisters();
+      const token = await ownerAsks();
+      interceptUserLookups((field, perform) =>
+        field === 'email'
+          ? (async () => {
+              const found = await perform();
+              await UserModel.updateOne({ _id: holderId }, change as never);
+              return found;
+            })()
+          : undefined,
+      );
+
+      const res = await claim(claimBody(token));
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('INVALID_ADDRESS_CLAIM_TOKEN');
+      const holder = await UserModel.findById(holderId);
+      expect(holder).not.toBeNull();
+      expect(holder?.status === 'closing').toBe(false);
+      expect(await RefreshSessionModel.countDocuments({ userId: holderId })).toBeGreaterThan(0);
+    },
+  );
+
+  it('refuses an address that nobody holds but an undo link does', async () => {
+    const holderId = await holderRegisters();
+    const token = await ownerAsks();
+    await UserModel.deleteOne({ _id: holderId });
+    await EmailChangeUndoTokenModel.create({
+      userId: new Types.ObjectId(),
+      tokenHash: 'u'.repeat(64),
+      restoreEmail: EMAIL,
+      hadGoogle: false,
+      expiresAt: new Date(Date.now() + 3600_000),
+    });
+
+    const res = await claim(claimBody(token));
+
+    expect(res.status).toBe(400);
+    expect(await UserModel.countDocuments({ email: EMAIL })).toBe(0);
+  });
+
+  it('never erases an account that owns a bot, whatever its state says', async () => {
+    const holderId = await holderRegisters();
+    const token = await ownerAsks();
+    vi.spyOn(ConnectionModel, 'exists').mockResolvedValue({ _id: new Types.ObjectId() } as never);
+
+    const res = await claim(claimBody(token));
+
+    expect(res.status).toBe(400);
+    expect((await UserModel.findById(holderId))?.status).toBe('active');
+  });
+
+  it('does not redeem a link that a newer request replaced after it was looked up', async () => {
+    await holderRegisters();
+    const token = await ownerAsks();
+    const original = AddressClaimModel.findOne.bind(AddressClaimModel) as unknown as (
+      ...args: unknown[]
+    ) => PromiseLike<{ _id: Types.ObjectId } | null>;
+    vi.spyOn(AddressClaimModel, 'findOne').mockImplementationOnce(((...args: unknown[]) =>
+      (async () => {
+        const found = await original(...args);
+        // A newer request lands now: its link is the only one that may work.
+        await AddressClaimModel.updateOne(
+          { _id: found!._id },
+          { $set: { tokenHash: 'n'.repeat(64) } },
+        );
+        return found;
+      })()) as never);
+
+    const res = await claim(claimBody(token));
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('INVALID_ADDRESS_CLAIM_TOKEN');
+    expect((await UserModel.findOne({ email: EMAIL }))?.displayName).toBe('Stranger');
+  });
+
+  it('works for a link asked for after a refused one (a spent row is made new again)', async () => {
+    await holderRegisters();
+    const first = await ownerAsks();
+    // Somebody registers the address in the very moment between the release and the write: the link is spent.
+    const original = UserModel.create.bind(UserModel) as (...args: unknown[]) => Promise<unknown>;
+    vi.spyOn(UserModel, 'create').mockImplementationOnce((async (...args: unknown[]) => {
+      await original({
+        email: EMAIL,
+        displayName: 'Quick',
+        passwordHash: await hashPassword(STRANGER_PASSWORD),
+      });
+      return original(...args);
+    }) as never);
+    expect((await claim(claimBody(first))).status).toBe(409);
+    mailer.clear();
+
+    // The competitor never verified either, so the owner asks again - and this link must work.
+    await skipCooldown();
+    const second = await ownerAsks();
+    const res = await claim(claimBody(second));
+
+    expect(res.status).toBe(201);
+    expect((await UserModel.findOne({ email: EMAIL }))?.displayName).toBe('The Owner');
+  });
+
   it('makes the account at once when nobody holds the address any more', async () => {
     const holderId = await holderRegisters();
     const token = await ownerAsks();
@@ -602,6 +718,44 @@ describe('asking to reset the password of an unverified account', () => {
     await waitForMails(1);
     expect(mailer.sent[0]!.text).toContain('reset-password');
     expect(claimMails()).toHaveLength(0);
+  });
+
+  it.each([
+    ['an admin', { role: 'admin' }],
+    ['a Google account', { googleId: 'google-sub-reset' }],
+  ] as const)(
+    'still sends an ordinary reset link to an unverified account that is %s',
+    async (_name, extra) => {
+      await UserModel.create({
+        email: EMAIL,
+        displayName: 'Holder',
+        passwordHash: await hashPassword(STRANGER_PASSWORD),
+        emailVerified: false,
+        ...extra,
+      });
+
+      await askReset();
+
+      await waitForMails(1);
+      expect(mailer.sent[0]!.text).toContain('reset-password');
+      expect(claimMails()).toHaveLength(0);
+    },
+  );
+
+  it('sends nothing to an unverified account that is being erased', async () => {
+    await holderRegisters();
+    await UserModel.updateOne({ email: EMAIL }, { $set: { status: 'closing' } });
+
+    await askReset();
+    await vi.waitFor(async () => {
+      expect(
+        await AuditLogModel.countDocuments({
+          action: 'auth.password_reset_requested',
+          'metadata.reason': 'suspended',
+        }),
+      ).toBe(1);
+    });
+    expect(mailer.sent).toHaveLength(0);
   });
 
   it('sends nothing to a suspended unverified account', async () => {

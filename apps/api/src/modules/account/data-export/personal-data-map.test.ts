@@ -253,6 +253,22 @@ describe('the map of personal data', () => {
         const isId = type.instance === 'ObjectId' || element?.instance === 'ObjectId';
         if (isId && path !== '_id') ids.push(path);
       });
+      // The field set is pinned: a name, a password echo or a string `userId` joining it is a decision, not an accident.
+      const paths: string[] = [];
+      schema.eachPath((path) => paths.push(path));
+      expect(paths.sort(), `${name} gained a field`).toEqual(
+        [
+          '__v',
+          '_id',
+          'createdAt',
+          'email',
+          'expiresAt',
+          'sentAt',
+          'tokenHash',
+          'updatedAt',
+          'usedAt',
+        ].sort(),
+      );
       // Anything that names an account makes it that account's data: classify it as a person's instead.
       expect(ids, `${name} holds an id`).toEqual([]);
       expect(schema.path('userId'), `${name} has a userId`).toBeUndefined();

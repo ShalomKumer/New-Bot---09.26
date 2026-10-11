@@ -15,10 +15,10 @@ const PASSWORD = 'correct horse battery';
 const LocationProbe = () => {
   const location = useLocation();
   // Not <output>: its implicit "status" role would collide with the page's own alerts.
-  return <span data-testid="location">{location.pathname + location.search}</span>;
+  return <span data-testid="location">{location.pathname + location.search + location.hash}</span>;
 };
 
-const renderPage = (route = `/claim-address?token=${TOKEN}`) => {
+const renderPage = (route = `/claim-address#token=${TOKEN}`) => {
   const client = createFakeAuthClient();
   client.claimAddress.mockResolvedValue(
     sampleUser({ emailVerified: true, displayName: 'דנה לוי' }),
@@ -51,12 +51,18 @@ const fill = async (
 const tick = () => userEvent.click(screen.getByRole('checkbox'));
 
 describe('ClaimAddressPage', () => {
-  it('takes the token out of the address bar', async () => {
+  it('takes the token out of the address bar and the history entry', async () => {
     renderPage();
     await heading();
     await waitFor(() =>
       expect(screen.getByTestId('location')).toHaveTextContent(/^\/claim-address$/),
     );
+  });
+
+  it('reads the link from the fragment only - a token in the query string is no link', async () => {
+    renderPage(`/claim-address?token=${TOKEN}`);
+    expect(await screen.findByText(/הקישור חסר או שגוי/)).toBeVisible();
+    expect(screen.queryByLabelText('סיסמה')).toBeNull();
   });
 
   it('opens nothing until the form is sent - even when the page renders twice', async () => {
@@ -119,9 +125,9 @@ describe('ClaimAddressPage', () => {
     expect(screen.getByLabelText('שם')).toHaveFocus();
   });
 
-  it('puts a password the server refuses on the password field and keeps the form', async () => {
+  it('puts a password the server refuses on the password field, opens the form again, and can be sent once more', async () => {
     const client = renderPage();
-    client.claimAddress.mockRejectedValue(
+    client.claimAddress.mockRejectedValueOnce(
       new ApiError(400, 'VALIDATION_ERROR', 'Invalid request', [
         { path: 'password', message: 'must not contain your email address' },
       ]),
@@ -133,7 +139,23 @@ describe('ClaimAddressPage', () => {
 
     expect(await screen.findByText('הסיסמה אינה עומדת בדרישות')).toBeInTheDocument();
     expect(screen.getByLabelText('סיסמה')).toBeInvalid();
-    expect(submitButton()).toBeEnabled();
+    expect(screen.getByLabelText('סיסמה')).toHaveFocus();
+    // The form was held while it worked: it must not stay held (the link is gone from the address bar).
+    await waitFor(() => expect(submitButton()).not.toHaveAttribute('aria-disabled'));
+    expect(submitButton()).not.toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByLabelText('סיסמה')).not.toHaveAttribute('readonly');
+    expect(screen.getByLabelText('שם')).not.toHaveAttribute('readonly');
+
+    await userEvent.clear(screen.getByLabelText('סיסמה'));
+    await userEvent.clear(screen.getByLabelText('אימות סיסמה'));
+    await userEvent.type(screen.getByLabelText('סיסמה'), 'another good password');
+    await userEvent.type(screen.getByLabelText('אימות סיסמה'), 'another good password');
+    await userEvent.click(submitButton());
+
+    await waitFor(() => expect(client.claimAddress).toHaveBeenCalledTimes(2));
+    expect(client.claimAddress).toHaveBeenLastCalledWith(
+      expect.objectContaining({ token: TOKEN, password: 'another good password' }),
+    );
   });
 
   it('says the link is dead, and offers to ask for another, when it is spent or expired', async () => {

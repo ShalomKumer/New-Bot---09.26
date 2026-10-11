@@ -75,7 +75,7 @@ export const createAddressClaimService = ({
 
   /** Always our own web app - never a host taken from the request. */
   const claimUrl = (token: string): string =>
-    `${env.WEB_APP_URL.replace(/\/+$/, '')}/claim-address?token=${encodeURIComponent(token)}`;
+    `${env.WEB_APP_URL.replace(/\/+$/, '')}/claim-address#token=${encodeURIComponent(token)}`;
 
   return {
     async request(email, meta) {
@@ -170,8 +170,9 @@ export const createAddressClaimService = ({
       const passwordHash = await hashPassword(input.password);
 
       // Atomic: two concurrent redemptions of one link cannot both succeed.
+      // (It matches the hash that was looked up: a link replaced by a newer request since is no longer the one.)
       const consumed = await AddressClaimModel.findOneAndUpdate(
-        { _id: stored._id, usedAt: null, expiresAt: { $gt: now } },
+        { _id: stored._id, tokenHash: stored.tokenHash, usedAt: null, expiresAt: { $gt: now } },
         { $set: { usedAt: now } },
       );
       if (consumed === null) return fail('used');

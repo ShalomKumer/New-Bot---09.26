@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { ApiError } from '../../api/authClient.js';
 import { invalidFieldsOf } from '../../api/fieldErrors.js';
 import { describeError } from '../../api/messages.js';
@@ -43,6 +43,10 @@ type Outcome =
   /** The address has no token: nothing here can work. */
   | { readonly status: 'missing' };
 
+/** The link carries its token in the fragment, which no server - ours, a CDN, a proxy - ever sees. */
+const tokenOfHash = (hash: string): string | null =>
+  new URLSearchParams(hash.replace(/^#/, '')).get('token');
+
 const hasErrors = (errors: Errors): boolean =>
   Object.values(errors).some((message) => message !== undefined);
 
@@ -55,11 +59,11 @@ const hasErrors = (errors: Errors): boolean =>
 export const ClaimAddressPage = () => {
   const { claimAddress } = useAuth();
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
   const { formRef, focusFirstInvalid } = useFocusFirstInvalid();
 
-  // Captured once: the token leaves the address bar as soon as it is read.
-  const [token] = useState(() => searchParams.get('token'));
+  // Captured once, then taken out of the address bar and the history entry.
+  const [token] = useState(() => tokenOfHash(location.hash));
   const [outcome, setOutcome] = useState<Outcome>(
     token === null ? { status: 'missing' } : { status: 'ready' },
   );
@@ -70,9 +74,12 @@ export const ClaimAddressPage = () => {
   const [legalError, setLegalError] = useState<string | undefined>(undefined);
   const [formError, setFormError] = useState<string | undefined>(undefined);
 
+  const cleared = useRef(false);
   useEffect(() => {
-    if (token !== null) setSearchParams({}, { replace: true });
-  }, [token, setSearchParams]);
+    if (token === null || cleared.current) return;
+    cleared.current = true;
+    navigate(location.pathname, { replace: true });
+  }, [token, navigate, location.pathname]);
 
   // The form is replaced by the outcome: hand the focus to the page, not to nowhere. (Not on load.)
   useEffect(() => {
@@ -92,6 +99,8 @@ export const ClaimAddressPage = () => {
       if (invalid.has('displayName')) next.displayName = 'השם אינו תקין';
       if (invalid.has('password')) next.password = 'הסיסמה אינה עומדת בדרישות';
       if (hasErrors(next)) {
+        // The form was held while it worked: open it again, with the field that needs another try.
+        setOutcome({ status: 'ready' });
         setErrors(next);
         focusFirstInvalid();
         return;

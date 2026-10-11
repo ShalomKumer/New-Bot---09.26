@@ -3,6 +3,7 @@ import { ConflictError } from '../../../platform/http/errors.js';
 import { UserModel } from '../../users/user.model.js';
 import { eraseAccountData } from '../../account/delete-account/account-erasure.js';
 import { isHeldForUndo } from '../../account/email-change/email-change-undo-token.model.js';
+import { ConnectionModel } from '../../connections/connection.model.js';
 
 /**
  * What may be taken off an account to give its address to whoever proves the inbox: an account that is
@@ -61,6 +62,11 @@ export const releaseUnverifiedAddress = async (email: string): Promise<ReleaseOu
 
   const holder = await UserModel.findOne({ email });
   if (holder === null) return { kind: 'free' };
+
+  // A backstop, not a path that exists: the product is closed to an unverified address, so such an account has
+  // no bot. If one ever did, erasing it would delete a bot and its exchange key without closing a position -
+  // that is a person's to decide (an operator's), never a stranger's by claiming an address.
+  if ((await ConnectionModel.exists({ userId: holder._id })) !== null) return { kind: 'blocked' };
 
   const claimed = await UserModel.findOneAndUpdate(
     { _id: holder._id, email, sessionVersion: holder.sessionVersion, ...CLAIMABLE },
