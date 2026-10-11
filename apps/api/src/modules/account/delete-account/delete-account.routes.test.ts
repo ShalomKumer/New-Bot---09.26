@@ -707,7 +707,7 @@ describe('what is erased, and what is kept', () => {
   const rowsOf = async (userId: Types.ObjectId) => {
     const counts: Record<string, number> = {};
     for (const [name, rule] of Object.entries(PERSONAL_DATA_MAP)) {
-      if (rule.kind === 'operator') continue;
+      if (rule.kind === 'operator' || rule.kind === 'pre-account') continue;
       counts[name] = await mongoose.models[name]!.countDocuments({ [rule.ownedBy]: userId });
     }
     return counts;
@@ -748,7 +748,8 @@ describe('what is erased, and what is kept', () => {
     const theirsBefore = await rowsOf(stranger._id);
 
     for (const [name, rule] of Object.entries(PERSONAL_DATA_MAP)) {
-      if (rule.kind === 'operator' || rule.kind === 'evidence') continue;
+      if (rule.kind === 'operator' || rule.kind === 'evidence' || rule.kind === 'pre-account')
+        continue;
       // A collection with no row here would pass this test without proving anything: seed it.
       expect(mineBefore[name], `seed a row of ${name} for the account`).toBeGreaterThan(0);
       expect(theirsBefore[name], `seed a row of ${name} for the stranger`).toBeGreaterThan(0);
