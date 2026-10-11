@@ -208,7 +208,7 @@ describe('GET /api/auth/google/callback - success', () => {
     expect(user?.lastLoginAt).toBeInstanceOf(Date);
 
     expect(await RefreshSessionModel.countDocuments({ userId: user!._id })).toBe(1);
-    await waitForAuditCount({ action: 'auth.google_register' }, 1);
+    await waitForAuditCount({ action: 'auth.google_register', actorUserId: user!._id }, 1);
   });
 
   it('issues a session that the rest of the API accepts', async () => {
@@ -284,7 +284,7 @@ describe('GET /api/auth/google/callback - success', () => {
     // Identity data the person may have edited is not overwritten by Google.
     expect(after?.email).toBe(PROFILE.email);
     expect(after?.displayName).toBe('Shalom K');
-    await waitForAuditCount({ action: 'auth.google_login' }, 1);
+    await waitForAuditCount({ action: 'auth.google_login', actorUserId: before!._id }, 1);
   });
 
   it('links Google to an existing account only when that account is already verified', async () => {
@@ -302,7 +302,7 @@ describe('GET /api/auth/google/callback - success', () => {
     expect(user?.googleId).toBe(PROFILE.subject);
     expect(user?.displayName).toBe('Existing');
     expect(await UserModel.countDocuments()).toBe(1);
-    await waitForAuditCount({ action: 'auth.google_linked' }, 1);
+    await waitForAuditCount({ action: 'auth.google_linked', actorUserId: user!._id }, 1);
   });
 
   it('ignores any redirect target smuggled into the callback', async () => {
@@ -338,7 +338,12 @@ describe('GET /api/auth/google/callback - refusals', () => {
     expect(user?.emailVerified).toBe(false);
     expect(await RefreshSessionModel.countDocuments()).toBe(sessionsBefore);
     await waitForAuditCount(
-      { action: 'auth.google_login', outcome: 'failure', 'metadata.reason': 'link_required' },
+      {
+        action: 'auth.google_login',
+        outcome: 'failure',
+        'metadata.reason': 'link_required',
+        actorUserId: user!._id,
+      },
       1,
     );
   });
@@ -465,13 +470,21 @@ describe('GET /api/auth/google/callback - an address held for an email-change un
 
   it('does not make a brand-new account for it, and says why', async () => {
     await hold();
+    // This refusal has no account to name, so the entry is told apart by its time: taken once the
+    // hold exists, it comes after everything the test before this one did.
+    const since = new Date();
 
     const res = await signIn();
 
     expectFailure(res, 'address_held');
     expect(await UserModel.countDocuments()).toBe(0);
     await waitForAuditCount(
-      { action: 'auth.google_login', outcome: 'failure', 'metadata.reason': 'address_held' },
+      {
+        action: 'auth.google_login',
+        outcome: 'failure',
+        'metadata.reason': 'address_held',
+        createdAt: { $gte: since },
+      },
       1,
     );
   });
@@ -634,7 +647,7 @@ describe('a brand-new Google account is offered a password', () => {
     expect(grant.expiresAt.getTime()).toBeGreaterThan(Date.now());
     expect(grant.tokenHash).not.toBe(valueOf(raw));
     expect((await findAddPasswordGrant(valueOf(raw)))?._id.toString()).toBe(grant._id.toString());
-    await waitForAuditCount({ action: 'auth.add_password_grant' }, 1);
+    await waitForAuditCount({ action: 'auth.add_password_grant', actorUserId: user._id }, 1);
   });
 
   it('is signed in all the same when the grant cannot be stored', async () => {

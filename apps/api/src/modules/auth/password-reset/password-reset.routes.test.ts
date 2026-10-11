@@ -134,7 +134,10 @@ describe('POST /api/auth/password-reset/request', () => {
     expect(row.expiresAt.getTime()).toBeGreaterThan(Date.now() + ttlMs - 5_000);
     expect(row.expiresAt.getTime()).toBeLessThanOrEqual(Date.now() + ttlMs);
 
-    await waitForAuditCount({ action: 'auth.password_reset_requested', outcome: 'success' }, 1);
+    await waitForAuditCount(
+      { action: 'auth.password_reset_requested', outcome: 'success', actorUserId: user._id },
+      1,
+    );
   });
 
   it('escapes the display name inside the HTML body', async () => {
@@ -239,11 +242,12 @@ describe('POST /api/auth/password-reset/request', () => {
   });
 
   it('sends one email when two requests arrive at once', async () => {
-    await makeUser();
+    const user = await makeUser();
 
     const [a, b] = await Promise.all([askForReset(EMAIL), askForReset(EMAIL)]);
     expect([a.status, b.status]).toEqual([202, 202]);
-    await waitForAuditCount({ action: 'auth.password_reset_requested' }, 2);
+    // The link, and the refusal of the one that lost the cooldown: both carry the account.
+    await waitForAuditCount({ action: 'auth.password_reset_requested', actorUserId: user._id }, 2);
 
     expect(mailer.sent).toHaveLength(1);
     expect(await PasswordResetTokenModel.countDocuments({})).toBe(1);
@@ -329,7 +333,7 @@ describe('POST /api/auth/password-reset/request', () => {
 
 describe('POST /api/auth/password-reset', () => {
   it('sets the new password, ends every session, and signs nobody in', async () => {
-    await makeUser();
+    const user = await makeUser();
     const phone = await signIn();
     const laptop = await signIn();
     expect((await me(phone)).status).toBe(200);
@@ -358,7 +362,10 @@ describe('POST /api/auth/password-reset', () => {
     expect(oldLogin.body.error.code).toBe('INVALID_CREDENTIALS');
     expect((await me(await signIn(EMAIL, NEW_PASSWORD))).status).toBe(200);
 
-    await waitForAuditCount({ action: 'auth.password_reset', outcome: 'success' }, 1);
+    await waitForAuditCount(
+      { action: 'auth.password_reset', outcome: 'success', actorUserId: user._id },
+      1,
+    );
   });
 
   it('emails the owner that the password changed', async () => {
@@ -690,10 +697,13 @@ describe('POST /api/auth/password-reset', () => {
   });
 
   it('never stores or returns the new password or the link in the audit log', async () => {
-    await makeUser();
+    const user = await makeUser();
     const token = await requestToken();
     await redeem({ token, password: NEW_PASSWORD });
-    await waitForAuditCount({ action: 'auth.password_reset', outcome: 'success' }, 1);
+    await waitForAuditCount(
+      { action: 'auth.password_reset', outcome: 'success', actorUserId: user._id },
+      1,
+    );
 
     const { AuditLogModel } = await import('../../audit/audit-log.model.js');
     const dump = JSON.stringify(await AuditLogModel.find({}).lean());
