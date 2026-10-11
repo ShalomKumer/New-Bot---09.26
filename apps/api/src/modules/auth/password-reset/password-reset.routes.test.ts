@@ -625,8 +625,16 @@ describe('POST /api/auth/password-reset', () => {
   });
 
   it('verifies the address: the link reached the inbox, which is the proof verification asks for', async () => {
-    await makeUser(EMAIL, { emailVerified: false });
-    const token = await requestToken();
+    // Nothing issues a reset link to an unverified account any more (it is sent the address-claim link,
+    // address-claim.routes.test.ts), but a link issued before that still works.
+    const user = await makeUser(EMAIL, { emailVerified: false });
+    const token = 'S'.repeat(43);
+    await PasswordResetTokenModel.create({
+      userId: user._id,
+      tokenHash: sha256Hex(token),
+      email: EMAIL,
+      expiresAt: new Date(Date.now() + 3600_000),
+    });
 
     await redeem({ token, password: NEW_PASSWORD });
 

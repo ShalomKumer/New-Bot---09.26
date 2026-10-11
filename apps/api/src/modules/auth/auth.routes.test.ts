@@ -78,6 +78,8 @@ describe('POST /api/auth/register', () => {
 
   it('rejects a duplicate email, regardless of case', async () => {
     await register();
+    // A verified address is its owner's for good (an unverified one can be claimed: address-claim.routes.test.ts).
+    await UserModel.updateOne({ email: 'shalom@example.com' }, { $set: { emailVerified: true } });
     const res = await register({ ...VALID, email: 'SHALOM@example.com' });
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe('EMAIL_TAKEN');

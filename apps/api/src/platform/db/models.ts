@@ -45,6 +45,10 @@ export {
   type ClosedAccount,
 } from '../../modules/account/delete-account/closed-account.model.js';
 export {
+  AddressClaimModel,
+  type AddressClaim,
+} from '../../modules/auth/address-claim/address-claim.model.js';
+export {
   AddPasswordGrantModel,
   type AddPasswordGrant,
 } from '../../modules/auth/add-password/grant.model.js';

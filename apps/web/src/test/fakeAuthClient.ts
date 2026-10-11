@@ -19,6 +19,7 @@ export const unauthorized = (): ApiError => new ApiError(401, 'UNAUTHORIZED', 'N
 
 export interface FakeAuthClient extends AuthClient {
   readonly register: ReturnType<typeof vi.fn<AuthClient['register']>>;
+  readonly claimAddress: ReturnType<typeof vi.fn<AuthClient['claimAddress']>>;
   readonly acceptLegal: ReturnType<typeof vi.fn<AuthClient['acceptLegal']>>;
   readonly login: ReturnType<typeof vi.fn<AuthClient['login']>>;
   readonly verifyTwoFactor: ReturnType<typeof vi.fn<AuthClient['verifyTwoFactor']>>;
@@ -52,6 +53,7 @@ export const createFakeAuthClient = (): FakeAuthClient => ({
   googleSignInUrl: 'https://api.test/api/auth/google',
   googleAddPasswordUrl: 'https://api.test/api/auth/google/add-password',
   register: vi.fn<AuthClient['register']>(),
+  claimAddress: vi.fn<AuthClient['claimAddress']>(),
   acceptLegal: vi.fn<AuthClient['acceptLegal']>(),
   login: vi.fn<AuthClient['login']>(),
   verifyTwoFactor: vi.fn<AuthClient['verifyTwoFactor']>(),

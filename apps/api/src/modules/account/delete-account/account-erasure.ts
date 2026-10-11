@@ -152,6 +152,25 @@ export const closeAccount = async (params: {
     { upsert: true },
   );
   await eraseAccountData(userId);
+  await erasePreAccountRows(email);
+};
+
+/**
+ * What is kept about an ADDRESS and points at no account (the `pre-account` kind of the map): the claim link of an
+ * address that an unverified account held, for the hour it lives. An account that verified meanwhile and is
+ * now deleted must not leave its address behind in it.
+ */
+const erasePreAccountRows = async (email: string): Promise<void> => {
+  for (const [name, rule] of Object.entries(PERSONAL_DATA_MAP)) {
+    if (rule.kind !== 'pre-account') continue;
+    const model = mongoose.models[name] as Model<never> | undefined;
+    if (model === undefined)
+      throw new Error(`The map names ${name}, which is not a registered model`);
+    if (model.schema.path(rule.addressField) === undefined) {
+      throw new Error(`${name} has no field ${rule.addressField}: refusing to erase by it`);
+    }
+    await model.deleteMany({ [rule.addressField]: email.trim().toLowerCase() } as never);
+  }
 };
 
 /**
@@ -167,10 +186,14 @@ export const finishClosingAccounts = async (
 }> => {
   const finished: Types.ObjectId[] = [];
   const failed: { userId: Types.ObjectId; error: unknown }[] = [];
-  const closing = await UserModel.find({ status: 'closing' }).select('email');
+  const closing = await UserModel.find({ status: 'closing' }).select('email emailVerified');
   for (const user of closing) {
     try {
-      await closeAccount({ userId: user._id, email: user.email, encryptionKey, now });
+      // An unverified account cannot ask for its own deletion (the product is closed to it), so one that is
+      // `closing` is a holder released for the owner of its address (`auth/address-claim`): erased like any
+      // account, but with no fingerprint - the address was never the holder's.
+      if (!user.emailVerified) await eraseAccountData(user._id);
+      else await closeAccount({ userId: user._id, email: user.email, encryptionKey, now });
       finished.push(user._id);
     } catch (error) {
       failed.push({ userId: user._id, error });

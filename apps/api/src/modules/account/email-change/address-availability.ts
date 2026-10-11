@@ -17,6 +17,10 @@ export type AddressUnavailable = 'email_taken' | 'email_held_for_undo';
  * Both answers are said the same way to the caller. Order matters: the link is written BEFORE the
  * address leaves its account, so an address that is free by the first look is already held by the second.
  *
+ * One exception lives beside it, in `auth/address-claim/release-address.ts`: an address held by an account that never
+ * verified it can be taken by whoever proves the inbox (`holderIsClaimable`). `register` asks for it after this says
+ * "taken"; `correctEmail` does not - correcting an address proves no inbox - and stays on the plain answer.
+ *
  * The unique index on `users.email` still has the last word - callers catch its duplicate-key error.
  */
 export const whyAddressIsUnavailable = async (

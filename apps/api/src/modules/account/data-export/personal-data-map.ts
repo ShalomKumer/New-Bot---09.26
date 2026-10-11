@@ -73,6 +73,18 @@ export interface EvidenceCollection {
   readonly why: string;
 }
 
+/**
+ * A link emailed to an address that has no account of its own yet (`AddressClaim`): it holds the address and
+ * the stored form of the link, lives an hour, and points at no account - so it is in no one's copy and no
+ * deletion has anything to erase. The test pins it: no id of any account, and an expiry.
+ */
+export interface PreAccountCollection {
+  readonly kind: 'pre-account';
+  /** The field that holds the address: the rows go when the account that had the address is deleted. */
+  readonly addressField: string;
+  readonly why: string;
+}
+
 /** The operator's own content: not any person's data. */
 export interface OperatorCollection {
   readonly kind: 'operator';
@@ -82,7 +94,11 @@ export interface OperatorCollection {
 }
 
 export type CollectionRule =
-  PersonalCollection | SecurityStateCollection | EvidenceCollection | OperatorCollection;
+  | PersonalCollection
+  | SecurityStateCollection
+  | EvidenceCollection
+  | PreAccountCollection
+  | OperatorCollection;
 
 const BOOKKEEPING = no('internal bookkeeping');
 const INTERNAL_ID = no('an internal id, of no use to the person');
@@ -353,6 +369,12 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
     kind: 'evidence',
     ownedBy: 'userId',
     why: 'the id and a keyed fingerprint of the address of an account that was deleted, kept with the consents and the log it connects to; written only once the account is gone from the copy',
+  },
+
+  AddressClaim: {
+    kind: 'pre-account',
+    addressField: 'email',
+    why: 'a link mailed to an address that has no account of its own: the address and the stored form of the link, for an hour; it points at no account',
   },
 
   Bot: {

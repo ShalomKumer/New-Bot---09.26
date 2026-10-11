@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, NetworkError, createAuthClient } from './authClient.js';
+import { ApiError, NetworkError, createAuthClient, isClaimSent } from './authClient.js';
 import { sampleUser } from '../test/fakeAuthClient.js';
 
 const json = (status: number, body: unknown): Response =>
@@ -32,6 +32,59 @@ const callOf = (fetchImpl: ReturnType<typeof vi.fn<typeof fetch>>, index: number
 };
 
 const LEGAL = { terms: '2026-10-10', privacy: '2026-10-10' };
+
+describe('createAuthClient - the address of an unverified account', () => {
+  it('tells a registration for such an address from an ordinary one: a link was sent, no user', async () => {
+    const { client } = setup(json(202, { claimSent: true }));
+
+    const result = await client.register({
+      email: 'dana@example.com',
+      password: 'correct horse battery',
+      displayName: 'דנה',
+      legal: LEGAL,
+    });
+
+    expect(result).toEqual({ claimSent: true });
+    expect(isClaimSent(result)).toBe(true);
+  });
+
+  it('does not take a user for a claim notice', () => {
+    expect(isClaimSent(sampleUser())).toBe(false);
+  });
+
+  it('redeems the link with the name and password chosen on the page, and returns the user', async () => {
+    const user = sampleUser({ emailVerified: true });
+    const { client, fetchImpl } = setup(json(201, { user }));
+
+    const result = await client.claimAddress({
+      token: 'c'.repeat(43),
+      password: 'correct horse battery',
+      displayName: 'דנה',
+      legal: LEGAL,
+    });
+
+    expect(result).toEqual(user);
+    const { url, init } = callOf(fetchImpl, 0);
+    expect(url).toBe('https://api.test/api/auth/claim-address');
+    expect(init.method).toBe('POST');
+    expect(init.credentials).toBe('include');
+    expect(JSON.parse(String(init.body))).toEqual({
+      token: 'c'.repeat(43),
+      password: 'correct horse battery',
+      displayName: 'דנה',
+      legal: LEGAL,
+    });
+  });
+
+  it('never tries to refresh a session for the link (a 401 would only say there is none)', async () => {
+    const { client, fetchImpl } = setup(json(401, errorBody('UNAUTHORIZED')));
+
+    await expect(
+      client.claimAddress({ token: 'c'.repeat(43), password: 'p', displayName: 'd', legal: LEGAL }),
+    ).rejects.toBeInstanceOf(ApiError);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe('createAuthClient', () => {
   it('posts JSON with credentials and returns the user', async () => {

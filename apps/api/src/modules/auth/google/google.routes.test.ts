@@ -319,33 +319,67 @@ describe('GET /api/auth/google/callback - success', () => {
 });
 
 describe('GET /api/auth/google/callback - refusals', () => {
-  it('refuses to link into an unverified password account (pre-registration takeover)', async () => {
+  it('does not link into an unverified password account - it replaces it (pre-registration takeover)', async () => {
     // Attacker registers first with the victim's email and their own password
     // (which also signs the attacker in - that is the one session that may exist).
-    await request(app).post('/api/auth/register').send({
+    const registered = await request(app).post('/api/auth/register').send({
       email: PROFILE.email,
       password: 'attackers-password-123',
       displayName: 'Attacker',
       legal: ACCEPTED_LEGAL,
     });
-    const sessionsBefore = await RefreshSessionModel.countDocuments();
+    const attackerId = (registered.body as { user: { id: string } }).user.id;
+    const attackerCookie = (registered.headers['set-cookie'] as unknown as string[])
+      .map((c) => c.split(';')[0]!)
+      .join('; ');
 
+    // The victim signs in with Google: Google vouches for the inbox, which the attacker never proved.
     const res = await signIn();
 
-    expectFailure(res, 'link_required');
-    const user = await UserModel.findOne({ email: PROFILE.email });
-    expect(user?.googleId).toBeUndefined();
-    expect(user?.emailVerified).toBe(false);
-    expect(await RefreshSessionModel.countDocuments()).toBe(sessionsBefore);
-    await waitForAuditCount(
-      {
-        action: 'auth.google_login',
-        outcome: 'failure',
-        'metadata.reason': 'link_required',
-        actorUserId: user!._id,
-      },
-      1,
+    expect(res.status).toBe(302);
+    expect(res.headers['location']).toBe(
+      'http://localhost:5173/account/add-password?from=register',
     );
+    // The attacker's account is gone, and what the victim has is a NEW account: Google's, with no password
+    // and none of the attacker's name.
+    expect(await UserModel.findById(attackerId)).toBeNull();
+    const user = await UserModel.findOne({ email: PROFILE.email }).select('+passwordHash');
+    expect(user?._id.toString()).not.toBe(attackerId);
+    expect(user).toMatchObject({ googleId: PROFILE.subject, emailVerified: true });
+    expect(user?.passwordHash).toBeUndefined();
+    expect(user?.displayName).not.toBe('Attacker');
+    // Neither the attacker's password nor their session reaches it.
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: PROFILE.email, password: 'attackers-password-123' });
+    expect(login.status).toBe(401);
+    expect((await request(app).get('/api/auth/me').set('Cookie', attackerCookie)).status).toBe(401);
+    expect(await RefreshSessionModel.countDocuments({ userId: attackerId })).toBe(0);
+    await waitForAuditEntry({
+      action: 'account.address_released',
+      actorUserId: new Types.ObjectId(attackerId),
+    });
+  });
+
+  it.each([
+    ['an admin', { role: 'admin' }, 'link_required'],
+    ['a suspended account', { status: 'suspended' }, 'account_suspended'],
+    ['an account being deleted', { status: 'closing' }, 'account_suspended'],
+  ] as const)('does not replace an unverified account that is %s', async (_name, set, reason) => {
+    const user = await UserModel.create({
+      email: PROFILE.email,
+      displayName: 'Holder',
+      passwordHash: await hashPassword('some password 123456'),
+      emailVerified: false,
+      ...set,
+    });
+
+    expectFailure(await signIn(), reason);
+
+    const after = await UserModel.findById(user._id);
+    expect(after).not.toBeNull();
+    expect(after?.googleId).toBeUndefined();
+    expect(await UserModel.countDocuments()).toBe(1);
   });
 
   it('refuses when the email is verified but already linked to a different Google account', async () => {
@@ -923,15 +957,27 @@ describe('an account that changes between being read and being linked', () => {
     expect(await UserModel.countDocuments({ googleId: PROFILE.subject })).toBe(1);
   });
 
-  it.each([
-    ['is no longer verified', { emailVerified: false }, 'link_required'],
-    ['was suspended', { status: 'suspended' }, 'account_suspended'],
-  ])('refuses, and links nothing, when the account %s', async (_name, set, reason) => {
+  it('refuses, and links nothing, when the account was suspended', async () => {
     const user = await makeVerifiedPasswordAccount();
-    changeAfterTheRead(() => UserModel.updateOne({ _id: user._id }, { $set: set }));
+    changeAfterTheRead(() =>
+      UserModel.updateOne({ _id: user._id }, { $set: { status: 'suspended' } }),
+    );
 
-    expectFailure(await signIn(), reason);
+    expectFailure(await signIn(), 'account_suspended');
     expect(await linkOf(user._id)).toBeUndefined();
+  });
+
+  it('replaces, and does not link into, an account that turns out not to be verified', async () => {
+    const user = await makeVerifiedPasswordAccount();
+    changeAfterTheRead(() =>
+      UserModel.updateOne({ _id: user._id }, { $set: { emailVerified: false } }),
+    );
+
+    const res = await signIn();
+
+    expect(res.status).toBe(302);
+    expect(await UserModel.findById(user._id)).toBeNull();
+    expect(await UserModel.countDocuments({ googleId: PROFILE.subject })).toBe(1);
   });
 
   it('owes the code, not a session, when two-factor was turned on meanwhile', async () => {

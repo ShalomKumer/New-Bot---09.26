@@ -10,6 +10,12 @@ import {
   type RegisterInput,
 } from './auth.schemas.js';
 import { createAuthService } from './auth.service.js';
+import { createAddressClaimService } from './address-claim/address-claim.service.js';
+import {
+  claimAddressSchema,
+  type ClaimAddressInput,
+} from './address-claim/address-claim.schemas.js';
+import { AddressClaimableError } from './address-claim/release-address.js';
 import { createRequireAuth } from './auth.middleware.js';
 import {
   clearAuthCookies,
@@ -46,7 +52,13 @@ export const createAuthRouter = ({
 }: AuthRouterDependencies): Router => {
   const service = createAuthService({ env, logger });
   const verification = createEmailVerificationService({ env, logger, mailer });
-  const passwordReset = createPasswordResetService({ env, logger, mailer });
+  const claims = createAddressClaimService({ env, logger, mailer, sessions: service });
+  const passwordReset = createPasswordResetService({
+    env,
+    logger,
+    mailer,
+    addressClaims: claims,
+  });
   const requireAuth = createRequireAuth(env);
   const twoFactorLogin = createTwoFactorLoginService({
     logger,
@@ -84,7 +96,22 @@ export const createAuthRouter = ({
     validateBody(registerSchema),
     async (req, res) => {
       const meta = metaOf(req);
-      const { user, tokens } = await service.register(req.body as RegisterInput, meta);
+      const input = req.body as RegisterInput;
+      let registered;
+      try {
+        registered = await service.register(input, meta);
+      } catch (error) {
+        // The address is held by an account that never verified it: no account is made. The inbox's owner is
+        // mailed a link to take the address over (the name and password are chosen there), and the person
+        // at the form is told so - the same answer whoever they are.
+        if (error instanceof AddressClaimableError) {
+          await claims.request(input.email, meta);
+          res.status(202).json({ claimSent: true });
+          return;
+        }
+        throw error;
+      }
+      const { user, tokens } = registered;
 
       // The account exists and the session is valid whether or not the email
       // goes out: a mail outage must not block sign-up. The user can ask again.
@@ -94,6 +121,20 @@ export const createAuthRouter = ({
         logger.error({ err: error, userId: user.id }, 'Failed to send the verification email');
       }
 
+      setAuthCookies(res, env, tokens);
+      res.status(201).json({ user });
+    },
+  );
+
+  // The inbox's owner takes over an address that an unverified account holds (see `address-claim`): the
+  // link's page sends the name and the password chosen there, and the answer is a signed-in new account.
+  router.post(
+    '/claim-address',
+    limiter(env, 10, 15),
+    requireJsonBody,
+    validateBody(claimAddressSchema),
+    async (req, res) => {
+      const { user, tokens } = await claims.confirm(req.body as ClaimAddressInput, metaOf(req));
       setAuthCookies(res, env, tokens);
       res.status(201).json({ user });
     },

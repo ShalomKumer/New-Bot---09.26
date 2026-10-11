@@ -5,6 +5,7 @@ import { invalidFieldsOf } from '../../api/fieldErrors.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/Alert.js';
 import { Button } from '../../components/Button.js';
+import { EmailInput } from '../../components/EmailInput.js';
 import { Input } from '../../components/Input.js';
 import { TextButton } from '../../components/TextButton.js';
 import { TwoFactorCodeInput } from '../../components/TwoFactorCodeInput.js';
@@ -193,9 +194,8 @@ export const EmailRow = ({ hasPassword, pendingEmail }: EmailRowProps) => {
               aria-hidden="true"
               className="sr-only"
             />
-            <Input
+            <EmailInput
               label="כתובת חדשה"
-              type="email"
               name="newEmail"
               // Not "email": the browser would offer the address the account has now.
               autoComplete="off"
@@ -205,6 +205,10 @@ export const EmailRow = ({ hasPassword, pendingEmail }: EmailRowProps) => {
               dir="ltr"
               value={newEmail}
               onChange={update('newEmail')}
+              onAcceptSuggestion={(address) => {
+                setNewEmail(address);
+                setErrors((current) => ({ ...current, newEmail: undefined }));
+              }}
               error={errors.newEmail}
               readOnly={submitting}
               autoFocus

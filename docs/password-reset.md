@@ -24,20 +24,20 @@ issued to, so a logged copy is worth nothing.)
 
 ## Rules
 
-| Rule                                                                              | Why                                                                                                                                                     |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The request route answers every address identically, and answers first.           | The body, the status and the time it takes say nothing about whether an account exists. The work happens after the reply.                               |
-| Only the newest link works; each link works once.                                 | A link found later in an inbox or a log is worthless. The single use is one atomic update.                                                              |
-| Links expire after 60 minutes (`PASSWORD_RESET_TTL_MINUTES`).                     | Shorter than a verification link on purpose: this one can take over an account.                                                                         |
-| Only the SHA-256 of the token is stored.                                          | A database leak does not hand out valid links.                                                                                                          |
-| The link is tied to the address it was sent to.                                   | Changing the account's email later must not leave a live link behind.                                                                                   |
-| One error for every bad link (`INVALID_RESET_TOKEN`).                             | No oracle for which tokens exist, expired, were used, or belong to a suspended account.                                                                 |
-| A new password is checked before the link is spent.                               | A password the policy refuses costs the user nothing; they try another with the same link.                                                              |
-| An account with two-factor on needs its code too, asked before the link is spent. | The link alone is a mailbox, which is what two-factor is meant not to be enough. A missing or wrong code costs the link nothing (`docs/two-factor.md`). |
-| Success ends every session of the account.                                        | See "Sessions" below.                                                                                                                                   |
-| 60 s cooldown per account, plus 5 requests / 15 min per IP.                       | No mail-bombing. The cooldown is one atomic claim on the user, so two requests at once cannot both send.                                                |
-| A suspended account gets nothing, and cannot redeem a link.                       | Suspension must not be undone by an email.                                                                                                              |
-| Redeeming verifies the address (`emailVerified: true`).                           | The link reached the inbox, which is the proof verification asks for.                                                                                   |
+| Rule                                                                              | Why                                                                                                                                                                                   |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The request route answers every address identically, and answers first.           | The body, the status and the time it takes say nothing about whether an account exists. The work happens after the reply.                                                             |
+| Only the newest link works; each link works once.                                 | A link found later in an inbox or a log is worthless. The single use is one atomic update.                                                                                            |
+| Links expire after 60 minutes (`PASSWORD_RESET_TTL_MINUTES`).                     | Shorter than a verification link on purpose: this one can take over an account.                                                                                                       |
+| Only the SHA-256 of the token is stored.                                          | A database leak does not hand out valid links.                                                                                                                                        |
+| The link is tied to the address it was sent to.                                   | Changing the account's email later must not leave a live link behind.                                                                                                                 |
+| One error for every bad link (`INVALID_RESET_TOKEN`).                             | No oracle for which tokens exist, expired, were used, or belong to a suspended account.                                                                                               |
+| A new password is checked before the link is spent.                               | A password the policy refuses costs the user nothing; they try another with the same link.                                                                                            |
+| An account with two-factor on needs its code too, asked before the link is spent. | The link alone is a mailbox, which is what two-factor is meant not to be enough. A missing or wrong code costs the link nothing (`docs/two-factor.md`).                               |
+| Success ends every session of the account.                                        | See "Sessions" below.                                                                                                                                                                 |
+| 60 s cooldown per account, plus 5 requests / 15 min per IP.                       | No mail-bombing. The cooldown is one atomic claim on the user, so two requests at once cannot both send.                                                                              |
+| A suspended account gets nothing, and cannot redeem a link.                       | Suspension must not be undone by an email.                                                                                                                                            |
+| Redeeming verifies the address (`emailVerified: true`).                           | The link reached the inbox, which is the proof verification asks for. (Nothing issues a reset link to an unverified account any more, so only a link issued before then can do this.) |
 
 ## Sessions
 
@@ -60,12 +60,13 @@ minutes, and a stolen one could spend that on deleting a bot or moving a trading
 
 ## Other kinds of account
 
-| Account                       | `request` does                                                                                 |
-| ----------------------------- | ---------------------------------------------------------------------------------------------- |
-| Password (verified or not)    | Emails the link. Redeeming also verifies the address.                                          |
-| Google only (no password)     | Emails a notice - "this account signs in with Google" - with **no link**. No token is created. |
-| Both Google and a password    | Emails the link, like a password account.                                                      |
-| Suspended, or unknown address | Nothing is sent. The audit log records why.                                                    |
+| Account                       | `request` does                                                                                                                                                                                                                                                                                                                                |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Password, verified            | Emails the link.                                                                                                                                                                                                                                                                                                                              |
+| Password, never verified      | Emails the **address-claim link** instead (`docs/email-verification.md`, "An address held by an account that never verified it"): a reset would hand the inbox's owner the registrant's account - its name and the consent rows with the registrant's address. The owner opens a fresh account on the address and chooses their own password. |
+| Google only (no password)     | Emails a notice - "this account signs in with Google" - with **no link**. No token is created.                                                                                                                                                                                                                                                |
+| Both Google and a password    | Emails the link, like a password account.                                                                                                                                                                                                                                                                                                     |
+| Suspended, or unknown address | Nothing is sent. The audit log records why.                                                                                                                                                                                                                                                                                                   |
 
 A reset never adds a password to a Google-only account: there is no token to redeem.
 

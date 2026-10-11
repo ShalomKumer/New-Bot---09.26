@@ -62,6 +62,12 @@ describe('describeError', () => {
     );
   });
 
+  it('explains a dead address-claim link, and where to get another', () => {
+    const message = describeError(new ApiError(400, 'INVALID_ADDRESS_CLAIM_TOKEN', 'raw'));
+    expect(message).toContain('קישור חדש');
+    expect(message).toContain('הרשמה');
+  });
+
   it('explains the two ways the data-export link can be refused', () => {
     expect(describeError(new ApiError(400, 'INVALID_DATA_EXPORT_TOKEN', 'raw'))).toContain(
       'קישור חדש',

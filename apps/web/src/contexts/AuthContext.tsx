@@ -1,13 +1,15 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ApiError } from '../api/authClient.js';
-import { isTwoFactorRequired } from '../api/authClient.js';
+import { isClaimSent, isTwoFactorRequired } from '../api/authClient.js';
 import type {
   AccountSummary,
   AuthClient,
+  ClaimAddressInput,
   LoginInput,
   LoginResult,
   RegisterInput,
+  RegisterResult,
   TwoFactorSetup,
   User,
 } from '../api/authClient.js';
@@ -19,7 +21,10 @@ export interface AuthContextValue {
   readonly loading: boolean;
   readonly googleSignInUrl: string;
   readonly googleAddPasswordUrl: string;
-  readonly register: (input: RegisterInput) => Promise<User>;
+  /** The user it returns is the one in `user` from then on; `{ claimSent: true }` signs nobody in. */
+  readonly register: (input: RegisterInput) => Promise<RegisterResult>;
+  /** Takes over an address with the emailed link; the user it returns is the one in `user` from then on. */
+  readonly claimAddress: (input: ClaimAddressInput) => Promise<User>;
   /** The user it returns (nothing left to accept) is the one in `user` from then on. */
   readonly acceptLegal: (legal: LegalAcceptance) => Promise<User>;
   /**
@@ -139,7 +144,9 @@ export const AuthProvider = ({ client, children }: AuthProviderProps) => {
       loading,
       googleSignInUrl: client.googleSignInUrl,
       googleAddPasswordUrl: client.googleAddPasswordUrl,
-      register: (input) => client.register(input).then(adopt),
+      register: (input) =>
+        client.register(input).then((result) => (isClaimSent(result) ? result : adopt(result))),
+      claimAddress: (input) => client.claimAddress(input).then(adopt),
       acceptLegal: (legal) => forgetUserOn401(client.acceptLegal(legal)).then(adopt),
       refreshUser: async () => {
         try {

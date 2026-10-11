@@ -71,20 +71,77 @@ Known and accepted:
 
 The web side is `FixEmailForm` inside `VerifyEmailPage` (`docs/web.md`).
 
+## An address held by an account that never verified it
+
+A typo, or a stranger, can hold an address for good: nothing removes an unverified account. So **whoever proves
+they control the inbox beats an account that never did** - the product is closed to an unverified address
+(`requireVerifiedAuth`), so the holder has nothing to lose, and the person who owns the inbox is the only one who
+can show they own it. Three ways in, all ending in the same release (`modules/auth/address-claim/release-address.ts`):
+
+| The inbox's owner...                                | What happens                                                                                                                                                                                                                   |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| registers with the address                          | **No account is made.** `POST /api/auth/register` answers `202 { "claimSent": true }` and mails the address a link (`/claim-address#token=`). The name and password typed on the form are not kept anywhere.                   |
+| asks to reset the password (`/forgot-password`)     | The same link is mailed instead of a reset link (the answer is still the same `202` for every address). A reset would have handed them the registrant's account: its name, and the consent rows with the registrant's address. |
+| signs in with Google (Google vouches for the inbox) | No mail: the holder is released on the spot and a new Google account is made (`docs/google-oauth.md`).                                                                                                                         |
+
+`POST /api/auth/claim-address` takes `{ token, password, displayName, legal }` - the name and the password are
+chosen **here**, with the link in hand - and answers `201 { user }` with the cookies of the new account, which is
+**verified** (the link went to the inbox and was opened).
+
+| Rule                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Why                                                                                                                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The password and the name are chosen on the claim page, never taken from the registration that asked for the link.                                                                                                                                                                                                                                                                                                                                                        | Anyone can ask for the link by registering with another person's address. If the password typed then were kept, a stranger would set the password of the account that the owner opens.                               |
+| Only an **active, ordinary user's, unverified account without Google** is released. A verified one, an admin, a suspended one, one being erased, or an address held for an undo link is never touched; the answer is the ordinary "taken" (`EMAIL_TAKEN`, or `INVALID_ADDRESS_CLAIM_TOKEN` on the claim page).                                                                                                                                                            | Each clause is something a stranger must not be able to take: a verified address is its owner's, an admin or a suspended account is the operator's to deal with, a Google account proved its inbox to Google.        |
+| The holder is claimed in **one atomic write** (`closing`, sessions ended) that matches the account as it was read, and only then erased from the map of personal data - the bots, sessions and links first, the account last (`docs/personal-data.md`, "Deleting an account").                                                                                                                                                                                            | A verification that lands first wins; nothing is erased from an account that is still usable. A run that is cut off leaves a `closing` account that `pnpm admin:finish-deletions` finishes.                          |
+| The consents and the security log of the released account stay, as in any deletion; **no `ClosedAccount` fingerprint is written**. A log entry `account.address_released` says why the account is gone.                                                                                                                                                                                                                                                                   | The fingerprint connects a later claim of an address to the evidence of the account that had it - here the address was never the holder\'s, and the owner of the inbox must not be linked to a stranger\'s evidence. |
+| The link: 60 minutes, single use (atomic `usedAt`, matched on the hash that was looked up), only its SHA-256 stored, **carried in the URL fragment** (`#token=`, which no server - ours, a CDN, a proxy - ever sees: this link needs no session and hands out a signed-in account, like the reset link), **one row per address** (a new link replaces the old), and that row is the 60 s cooldown (one atomic upsert - the unique index on the address refuses a second). | Only the newest link works; two requests at the same moment send one mail. A mail that cannot be sent gives the claim back (`503 EMAIL_NOT_SENT`), at the cost of the older link, which a new row replaced.          |
+| The link is not tied to an account: the holder is looked up by the address when the link is redeemed.                                                                                                                                                                                                                                                                                                                                                                     | The holder may have changed meanwhile (verified, deleted, moved away): the answer follows the state at that moment.                                                                                                  |
+| A link that fails before the person has an account (a database error) is handed back; a refusal is final.                                                                                                                                                                                                                                                                                                                                                                 | They are told to try again, and the same link must work.                                                                                                                                                             |
+| A password that contains the address, or old texts (`LEGAL_VERSION_OUTDATED`), are refused **before** the link is spent.                                                                                                                                                                                                                                                                                                                                                  | A refused form costs the person nothing.                                                                                                                                                                             |
+
+Audit: `auth.address_claim_request` (the cooldown and a failed mail as `failure` with a `reason`), `auth.address_claim`
+(`success` with `{ released }`, or `failure` with `unknown`, `used`, `expired`, `address_unavailable`,
+`taken_meanwhile`), `account.address_released` under the released account\'s id, and `auth.register` `failure`
+with `address_claimable` when a registration was answered with a link. No entry holds the address.
+
+Known and accepted:
+
+- The answer to a registration tells a verified holder (`409 EMAIL_TAKEN`) from an unverified one (`202`). It
+  already said that an account exists; it now also says whether it was verified.
+- Someone who knows an address can make the site mail it a claim link (once a minute per address, 5 per hour per IP).
+  The mail says what the link does and that ignoring it changes nothing - the same reach as the verification mail.
+- A moved-to address is not covered: a **verified** account that changes its address to one an unverified account holds
+  gets `EMAIL_TAKEN` (and so does an unverified one that corrects its address - nothing there proves the inbox).
+- A release that is cut off after the claim leaves the holder `closing`, with the link handed back: the next
+  redemption of the same link **finishes the erasure itself** (an unverified `closing` account can only be a release -
+  the product is closed to it, so nobody could have asked to delete it - and a verified one is never finished this
+  way), and `pnpm admin:finish-deletions` erases it with **no fingerprint** for the same reason. The address stays
+  unavailable only until one of the two runs.
+- Unverified accounts are still never cleaned up: a typo nobody fixed stays until its owner claims the address.
+  A retention rule needs a scheduled job (stage 7).
+- A new request replaces the link in an inbox, so anyone who keeps asking (once a minute per address) can keep the
+  owner's link from lasting - the same reach as the verification mail, and the owner can ask again.
+- Two Google callbacks of one person at the very same moment, with an unverified holder: the loser can see the holder
+  `closing` and be told `account_suspended` before the winner's account exists; trying again works.
+- A backstop: `releaseUnverifiedAddress` refuses (`blocked`) a holder that owns a bot (`Connection`), though nothing makes
+  that possible - erasing it would delete an exchange key without closing a position, which is never a stranger's call.
+- "Did you mean gmail.com?" is advice in the browser (`docs/web.md`); the API does not look at it.
+
 ## Error codes
 
-| Code                         | Status | Meaning                                                                     |
-| ---------------------------- | ------ | --------------------------------------------------------------------------- |
-| `INVALID_VERIFICATION_TOKEN` | 400    | Unknown, expired, used, or another account's link.                          |
-| `VALIDATION_ERROR`           | 400    | Token is not 43 base64url characters, or extra fields.                      |
-| `UNAUTHORIZED`               | 401    | Not signed in.                                                              |
-| `EMAIL_ALREADY_VERIFIED`     | 409    | Nothing to do.                                                              |
-| `VERIFICATION_COOLDOWN`      | 429    | A link was sent less than a minute ago.                                     |
-| `INCORRECT_PASSWORD`         | 400    | The address route: the password is wrong (counted on the login lock).       |
-| `ACCOUNT_LOCKED`             | 429    | The address route: too many wrong passwords.                                |
-| `EMAIL_TAKEN`                | 409    | The address route: the address is taken, or held for its owner's undo link. |
-| `ACCOUNT_CHANGED`            | 409    | The address route: the account moved under the request.                     |
-| `NO_PASSWORD`                | 409    | The address route: the account has no password to prove (defensive).        |
+| Code                          | Status | Meaning                                                                        |
+| ----------------------------- | ------ | ------------------------------------------------------------------------------ |
+| `INVALID_VERIFICATION_TOKEN`  | 400    | Unknown, expired, used, or another account's link.                             |
+| `INVALID_ADDRESS_CLAIM_TOKEN` | 400    | The claim link is unknown, expired, used, or the address is now properly held. |
+| `VALIDATION_ERROR`            | 400    | Token is not 43 base64url characters, or extra fields.                         |
+| `UNAUTHORIZED`                | 401    | Not signed in.                                                                 |
+| `EMAIL_ALREADY_VERIFIED`      | 409    | Nothing to do.                                                                 |
+| `VERIFICATION_COOLDOWN`       | 429    | A link was sent less than a minute ago.                                        |
+| `INCORRECT_PASSWORD`          | 400    | The address route: the password is wrong (counted on the login lock).          |
+| `ACCOUNT_LOCKED`              | 429    | The address route: too many wrong passwords.                                   |
+| `EMAIL_TAKEN`                 | 409    | The address route: the address is taken, or held for its owner's undo link.    |
+| `ACCOUNT_CHANGED`             | 409    | The address route: the account moved under the request.                        |
+| `NO_PASSWORD`                 | 409    | The address route: the account has no password to prove (defensive).           |
 
 Every attempt is written to the audit log (`auth.email_verification_sent`,
 `auth.email_verified`) with the failure reason for us - never for the client.

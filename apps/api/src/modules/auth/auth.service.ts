@@ -7,6 +7,7 @@ import type { Logger } from '../../platform/logger.js';
 import { AppError, ConflictError, UnauthorizedError } from '../../platform/http/errors.js';
 import { createAuditService } from '../audit/audit.service.js';
 import { whyAddressIsUnavailable } from '../account/email-change/address-availability.js';
+import { AddressClaimableError, holderIsClaimable } from './address-claim/release-address.js';
 import { createLegalService } from '../legal/legal.service.js';
 import { legalPendingOf } from '../legal/legal-state.js';
 import { UserModel } from '../users/user.model.js';
@@ -191,8 +192,23 @@ export const createAuthService = ({ env, logger }: { env: Env; logger: Logger })
       legal.assertCurrent(input.legal);
 
       const unavailable = await whyAddressIsUnavailable(input.email);
-      if (unavailable !== null) return refuseTaken(unavailable);
+      if (unavailable !== null) {
+        // An address held by an account that never verified it is not "taken" for good: whoever controls
+        // the inbox can claim it (`address-claim`). Nothing is created here - the route mails the link.
+        if (unavailable === 'email_taken' && (await holderIsClaimable(input.email))) {
+          audit.record({
+            action: 'auth.register',
+            outcome: 'failure',
+            ip: meta.ip,
+            userAgent: meta.userAgent,
+            metadata: { reason: 'address_claimable' },
+          });
+          throw new AddressClaimableError();
+        }
+        return refuseTaken(unavailable);
+      }
 
+      // (`address-claim.service.ts` makes an account the same way, verified: keep the two in step.)
       // The evidence goes first, under the id the account is about to get, and the account is created
       // WITH its flags in one write: it is never open without proof, and a failure to write the proof
       // creates no account (the person simply sends the form again). The cost is a row for an account

@@ -199,7 +199,7 @@ describe('the map of personal data', () => {
   it('every collection is found by a field that exists', () => {
     for (const [name, schema] of models()) {
       const rule = PERSONAL_DATA_MAP[name];
-      if (rule === undefined || rule.kind === 'operator') continue;
+      if (rule === undefined || rule.kind === 'operator' || rule.kind === 'pre-account') continue;
       expect(schema.path(rule.ownedBy), `${name}.${rule.ownedBy}`).toBeDefined();
     }
   });
@@ -240,6 +240,50 @@ describe('the map of personal data', () => {
       for (const author of rule.authoredBy) {
         expect(schema.path(author), `${name}.${author}`).toBeDefined();
       }
+    }
+  });
+
+  it('a link mailed to an address with no account points at no account and expires', () => {
+    const found = models().filter(([name]) => PERSONAL_DATA_MAP[name]?.kind === 'pre-account');
+    expect(found.map(([name]) => name)).toEqual(['AddressClaim']);
+    for (const [name, schema] of found) {
+      const ids: string[] = [];
+      schema.eachPath((path, type) => {
+        const element = (type as { embeddedSchemaType?: { instance?: string } }).embeddedSchemaType;
+        const isId = type.instance === 'ObjectId' || element?.instance === 'ObjectId';
+        if (isId && path !== '_id') ids.push(path);
+      });
+      // Deleting an account takes the address out of these rows (`erasePreAccountRows`): the field must exist.
+      const rule = PERSONAL_DATA_MAP[name];
+      expect(
+        rule?.kind === 'pre-account' && schema.path(rule.addressField),
+        `${name} has no address field`,
+      ).toBeDefined();
+      // The field set is pinned: a name, a password echo or a string `userId` joining it is a decision, not an accident.
+      const paths: string[] = [];
+      schema.eachPath((path) => paths.push(path));
+      expect(paths.sort(), `${name} gained a field`).toEqual(
+        [
+          '__v',
+          '_id',
+          'createdAt',
+          'email',
+          'expiresAt',
+          'sentAt',
+          'tokenHash',
+          'updatedAt',
+          'usedAt',
+        ].sort(),
+      );
+      // Anything that names an account makes it that account's data: classify it as a person's instead.
+      expect(ids, `${name} holds an id`).toEqual([]);
+      expect(schema.path('userId'), `${name} has a userId`).toBeUndefined();
+      expect(
+        schema
+          .indexes()
+          .some(([fields, options]) => 'expiresAt' in fields && options.expireAfterSeconds === 0),
+        `${name} never expires`,
+      ).toBe(true);
     }
   });
 

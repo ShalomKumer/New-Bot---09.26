@@ -88,6 +88,15 @@ describe('App routing', () => {
     ).toBeVisible();
   });
 
+  it('opens the address-claim link for a visitor who is signed out, and takes the token out of the address', async () => {
+    renderAt(`/claim-address#token=${'c'.repeat(43)}`);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'פתיחת חשבון בכתובת שלכם' }),
+    ).toBeVisible();
+    expect(screen.getByLabelText('סיסמה')).toBeVisible();
+  });
+
   it('keeps the verification page behind sign-in', async () => {
     renderAt('/verify-email?token=abc');
 

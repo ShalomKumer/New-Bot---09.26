@@ -36,6 +36,29 @@ export interface RegisterInput {
   readonly legal: LegalAcceptance;
 }
 
+/**
+ * The address belongs to an account that never verified it, so nothing was created: a link went to the
+ * address, and whoever opens it takes the address over (`claimAddress`). The person at the form is told so.
+ */
+export interface AddressClaimSent {
+  readonly claimSent: true;
+}
+
+export type RegisterResult = User | AddressClaimSent;
+
+export const isClaimSent = (result: RegisterResult): result is AddressClaimSent =>
+  'claimSent' in result;
+
+/** What the page the emailed link opens sends: the name and the password are chosen there. */
+export interface ClaimAddressInput {
+  /** The link's token, from the address bar. */
+  readonly token: string;
+  readonly password: string;
+  readonly displayName: string;
+  /** The versions of the terms and the privacy policy on the screen when the box was ticked. */
+  readonly legal: LegalAcceptance;
+}
+
 export interface LoginInput {
   readonly email: string;
   readonly password: string;
@@ -74,7 +97,16 @@ export interface AuthClient {
    * password: it proves Google again, then comes back to the add-password page.
    */
   readonly googleAddPasswordUrl: string;
-  register(input: RegisterInput): Promise<User>;
+  /**
+   * Makes the account and signs it in. For an address that an unverified account holds it makes nothing:
+   * it resolves with `{ claimSent: true }` and a link goes to the address.
+   */
+  register(input: RegisterInput): Promise<RegisterResult>;
+  /**
+   * Redeems the link mailed to an address that an unverified account held: that account is erased and a
+   * verified one is made with the name and password given here, and signed in. Resolves with the user.
+   */
+  claimAddress(input: ClaimAddressInput): Promise<User>;
   /**
    * Records that the signed-in account accepted the terms and the privacy policy, in the versions it
    * was shown. Resolves with the user, whose `legalPending` is empty from then on.
@@ -202,7 +234,14 @@ export const createAuthClient = (options: AuthClientOptions): AuthClient => {
     googleAddPasswordUrl: `${apiBaseUrl}/api/auth/google/add-password`,
 
     register: (input) =>
-      request<{ user: User }>('/api/auth/register', {
+      request<{ user: User } | AddressClaimSent>('/api/auth/register', {
+        method: 'POST',
+        body: input,
+        refreshOnUnauthorized: false,
+      }).then((payload) => ('claimSent' in payload ? { claimSent: true } : payload.user)),
+
+    claimAddress: (input) =>
+      request<{ user: User }>('/api/auth/claim-address', {
         method: 'POST',
         body: input,
         refreshOnUnauthorized: false,
