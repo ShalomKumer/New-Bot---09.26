@@ -3,6 +3,8 @@ import type { Env } from '../../platform/env.js';
 import { currentUser } from '../../platform/http/request-helpers.js';
 import { requireJsonBody, validateBody } from '../../platform/http/validate.js';
 import {
+  clearAuthCookies,
+  clearChallengeCookie,
   clearGrantCookie,
   grantCookieOf,
   refreshCookieOf,
@@ -13,6 +15,7 @@ import { metaOf } from '../auth/request-meta.js';
 import {
   addPasswordSchema,
   changePasswordSchema,
+  confirmDeleteAccountSchema,
   confirmEmailChangeSchema,
   disableTwoFactorSchema,
   downloadDataExportSchema,
@@ -20,17 +23,20 @@ import {
   endOtherSessionsSchema,
   regenerateBackupCodesSchema,
   requestDataExportSchema,
+  requestDeleteAccountSchema,
   requestEmailChangeSchema,
   startTwoFactorSetupSchema,
   updateAccountSchema,
   type AddPasswordInput,
   type ChangePasswordInput,
+  type ConfirmDeleteAccountInput,
   type ConfirmEmailChangeInput,
   type DisableTwoFactorInput,
   type DownloadDataExportInput,
   type EnableTwoFactorInput,
   type RegenerateBackupCodesInput,
   type RequestDataExportInput,
+  type RequestDeleteAccountInput,
   type RequestEmailChangeInput,
   type StartTwoFactorSetupInput,
   type UpdateAccountInput,
@@ -38,6 +44,10 @@ import {
 import type { AccountService } from './account.service.js';
 import type { AddPasswordService } from './add-password.service.js';
 import type { DataExportService } from './data-export/data-export.service.js';
+import {
+  DeletionInProgressError,
+  type DeleteAccountService,
+} from './delete-account/delete-account.service.js';
 import type { EmailChangeService } from './email-change/email-change.service.js';
 import type { TwoFactorSettingsService } from './two-factor-settings.service.js';
 
@@ -52,6 +62,7 @@ export interface AccountRouterWithTwoFactorDependencies extends AccountRouterDep
   readonly addPassword: AddPasswordService;
   readonly emailChange: EmailChangeService;
   readonly dataExport: DataExportService;
+  readonly deleteAccount: DeleteAccountService;
 }
 
 /**
@@ -65,6 +76,7 @@ export const createAccountRouter = ({
   addPassword,
   emailChange,
   dataExport,
+  deleteAccount,
   requireAuth,
 }: AccountRouterWithTwoFactorDependencies): Router => {
   const router = Router();
@@ -193,6 +205,54 @@ export const createAccountRouter = ({
       res.set('Cache-Control', 'no-store');
       res.set('Content-Disposition', 'attachment; filename="my-data.json"');
       res.json(file);
+    },
+  );
+
+  // Deleting the account (docs/personal-data.md, "Deleting an account"). The first route only emails a
+  // single-use link to the account's own address; the second redeems it and deletes the account, for good.
+  router.post(
+    '/delete',
+    limiter(env, 10, 15),
+    requireJsonBody,
+    validateBody(requestDeleteAccountSchema),
+    async (req, res) => {
+      res.set('Cache-Control', 'no-store');
+      res.json(
+        await deleteAccount.request(
+          currentUser(req).id,
+          req.body as RequestDeleteAccountInput,
+          metaOf(req),
+        ),
+      );
+    },
+  );
+
+  router.post(
+    '/delete/confirm',
+    limiter(env, 10, 15),
+    requireJsonBody,
+    validateBody(confirmDeleteAccountSchema),
+    async (req, res) => {
+      // Every session of the account is dead once it was claimed - deleted, or closed and waiting to be finished -
+      // so this browser must not keep presenting its cookies either way.
+      const forgetCookies = (): void => {
+        clearAuthCookies(res, env);
+        clearChallengeCookie(res, env);
+        clearGrantCookie(res, env);
+      };
+      try {
+        await deleteAccount.confirm(
+          currentUser(req).id,
+          (req.body as ConfirmDeleteAccountInput).token,
+          metaOf(req),
+        );
+      } catch (error) {
+        if (error instanceof DeletionInProgressError) forgetCookies();
+        throw error;
+      }
+      forgetCookies();
+      res.set('Cache-Control', 'no-store');
+      res.json({ ok: true });
     },
   );
 

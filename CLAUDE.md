@@ -19,6 +19,7 @@ minimalist UI, Hebrew RTL, light default + dark.
 - `pnpm dev` — API on :3000 and web on :5173; the web dev server proxies `/api` to the API.
 - `pnpm db:ping` / `pnpm db:indexes` — verify the DB connection / create the money-safety indexes.
 - `pnpm admin:grant -- <email>` — the only way an account becomes an admin (nothing in the product does it).
+- `pnpm admin:finish-deletions` — finishes the erasure of an account whose deletion was cut off (`closing`); safe to run twice.
 
 ## Git flow (non-negotiable)
 
@@ -90,6 +91,11 @@ minimalist UI, Hebrew RTL, light default + dark.
   one that looks like a credential. A person's copy is built from that map alone (an emailed single-use link to
   their own address, the file made only when the button is pressed, nothing stored), so a new secret cannot
   reach it by accident. Add a model or a field -> classify it in the same change (see `docs/personal-data.md`).
+  Deleting an account reads the same map (`onDelete` on every collection: erased, or kept with the reason - only the
+  consents and the security log are kept, pinned by a test): an emailed single-use link, a confirm page, then ONE atomic
+  claim (`closing`, sessions ended) before anything is erased, the bots and exchange keys first, the account last, and a
+  second sweep for a write in flight. Closed to admins and while an address change can still be undone. The site never
+  closes positions or cancels exchange keys, and says so.
 - Email links are single-use and only their SHA-256 is stored. Verification: 24h, redeemed only by
   the signed-in account it was issued to, and only against the address it was sent to - an unverified
   account that mistyped it moves the address itself, with the current password, and gets a fresh link
@@ -188,7 +194,7 @@ Check the session's skill list at the start of every session for their exact ski
 - `docs/account.md` — the account page: rename, change email (a link to the new address, and the "this was not me" link back), change password (shares the login lock), sign out other devices.
 - `docs/two-factor.md` — two-factor (TOTP) and backup codes: turning it on, the sign-in challenge, the code lock and replay, the admin gate, lost phone.
 - `docs/legal.md` — terms, privacy policy and risk disclosure: versions, the recorded consent, what is gated, and what must happen before launch.
-- `docs/personal-data.md` — the map of the personal data the site holds (the base of data export and account deletion), and the copy a person can download.
+- `docs/personal-data.md` — the map of the personal data the site holds (the base of data export and account deletion), the copy a person can download, and how an account is deleted.
 - `docs/web.md` — web app: dev proxy, routes and guards, API client, forms, test helpers.
 - `docs/design.md` — locked design tokens (colors, shape, type) for `apps/web`.
 - `docs/bots-connections.md` — strategies and users' bots (each with its own sub-account): routes, rules, the decision, error codes.

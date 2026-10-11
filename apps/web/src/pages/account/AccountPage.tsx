@@ -7,6 +7,7 @@ import { Layout } from '../../components/Layout.js';
 import { LoadingState } from '../../components/LoadingState.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
+import { DeleteAccountSection } from './DeleteAccountSection.js';
 import { PasswordSection } from './PasswordSection.js';
 import { PersonalDataSection } from './PersonalDataSection.js';
 import { ProfileSection } from './ProfileSection.js';
@@ -80,6 +81,7 @@ export const AccountPage = () => {
           />
           <SessionsSection />
           <PersonalDataSection />
+          <DeleteAccountSection />
         </>
       )}
     </Layout>

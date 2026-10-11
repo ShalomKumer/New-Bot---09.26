@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -230,6 +230,54 @@ describe('App routing', () => {
     renderAt(`/account/export?token=${'a'.repeat(43)}`, client);
 
     expect(await screen.findByRole('button', { name: 'הורדת הקובץ' })).toBeVisible();
+  });
+
+  it('serves the emailed deletion link to a verified user, and deletes nothing until the box and the button', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
+
+    renderAt(`/account/delete?token=${'a'.repeat(43)}`, client);
+
+    expect(await screen.findByRole('button', { name: 'מחיקת החשבון לצמיתות' })).toBeVisible();
+    expect(client.confirmAccountDeletion).not.toHaveBeenCalled();
+  });
+
+  it('keeps the deletion link behind sign-in, and deletes nothing for a visitor', async () => {
+    const client = renderAt(`/account/delete?token=${'a'.repeat(43)}`);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'התחברות' })).toBeVisible();
+    expect(client.confirmAccountDeletion).not.toHaveBeenCalled();
+  });
+
+  it('serves the deletion link to a person with documents still to accept: a right, not a product', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ emailVerified: true, legalPending: ['privacy'] }));
+
+    renderAt(`/account/delete?token=${'a'.repeat(43)}`, client);
+
+    expect(await screen.findByRole('button', { name: 'מחיקת החשבון לצמיתות' })).toBeVisible();
+  });
+
+  it('shows the goodbye page to anyone, signed in or not', async () => {
+    renderAt('/account-deleted');
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'החשבון נמחק' })).toBeVisible();
+  });
+
+  it('after a deletion, lands on the goodbye page - not on the sign-in page - and ends the session in the browser', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
+    client.confirmAccountDeletion.mockResolvedValue(undefined);
+    renderAt(`/account/delete?token=${'a'.repeat(43)}`, client);
+
+    await userEvent.click(await screen.findByRole('checkbox', { name: /הבנתי שהמחיקה סופית/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'מחיקת החשבון לצמיתות' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'החשבון נמחק' })).toBeVisible();
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'התנתקות' })).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByRole('heading', { level: 1, name: 'התחברות' })).not.toBeInTheDocument();
   });
 
   it('serves the page that moves a bot to another account to a verified user', async () => {

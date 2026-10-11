@@ -188,10 +188,19 @@ real user (`docs/roadmap.md`):
 - **Database registration** under the Israeli privacy law (after amendment 13).
 - **The operator is an individual** today. Whether to set up a company before real users is the operator's decision,
   with a lawyer or an accountant.
-- Retention of `consents` and the audit log after an account closes, and **account deletion** (a GDPR right) - it
-  does not exist in the product yet; the privacy policy points to the privacy contact meanwhile. **Data export now
-  exists** as a self-service copy (`docs/personal-data.md`); the lawyer should have the policy text mention it, and
-  decide whether the free-form `metadata` of the audit log belongs in it.
+- **Retention after an account closes.** Account deletion now exists (`docs/personal-data.md`, "Deleting an account"): it
+  erases the account, its bots and keys, and keeps the `consents` and the security log **with no end date** - the policy
+  says `[תקופה - למילוי]`. The lawyer sets the period (and removing the rows after it is stage 7 work), and decides:
+  whether the kept log may hold the address and browser of each entry, and the **exchange sub-account ids** of a bot
+  switch (deleting an account removes the readable email addresses from the log but keeps those ids, and the application
+  now updates the log in that one way); whether the **fingerprint of the address**
+  (`ClosedAccount`, an HMAC kept to connect a later claim to the evidence) is acceptable or the evidence should be kept
+  with no such connection; and whether **trading records** (`orders`, erased with the account today because nothing
+  writes them yet) have to be kept for tax or other law once the signal worker exists.
+- **Self-service export and deletion.** Both exist (`docs/personal-data.md`); the policy text still points to the
+  privacy contact for them. The lawyer should have the policy mention them, and decide whether the free-form `metadata`
+  of the audit log belongs in the copy. The site does not close positions or cancel exchange keys when an account is
+  deleted - the texts say so, and a lawyer should confirm that wording.
 - **The signal worker** (not built yet) must decide whether a bot of an account that never accepts a new text keeps
   trading. Today nothing stops it: only starting, resuming and moving are closed.
 - **Running bots when the risk text changes.** A new risk version is asked only when the next bot starts. Whether a

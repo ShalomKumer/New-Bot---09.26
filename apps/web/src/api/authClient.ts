@@ -144,6 +144,16 @@ export interface AuthClient {
    */
   downloadDataExport(token: string): Promise<string>;
   /**
+   * Asks to delete the signed-in account: nothing is deleted yet, a single-use link goes to the
+   * account's own address (the code is needed when two-factor is on). Resolves with that address.
+   */
+  requestAccountDeletion(twoFactorCode?: string): Promise<string>;
+  /**
+   * Redeems the link for the signed-in account it was sent for, and deletes the account - for good.
+   * Every session ends; the browser's cookies are cleared by the answer.
+   */
+  confirmAccountDeletion(token: string): Promise<void>;
+  /**
    * The first password of an account that signs in with Google only. It works only right after a
    * Google round trip made for this account (`REAUTH_REQUIRED` otherwise). Every other session ends;
    * this browser gets a fresh one, so the user stays signed in here.
@@ -303,6 +313,18 @@ export const createAuthClient = (options: AuthClientOptions): AuthClient => {
         method: 'POST',
         body: { token },
       }).then((file) => JSON.stringify(file, null, 2)),
+
+    requestAccountDeletion: (twoFactorCode) =>
+      request<{ sentTo: string }>('/api/account/delete', {
+        method: 'POST',
+        body: twoFactorCode !== undefined ? { twoFactorCode } : {},
+      }).then((payload) => payload.sentTo),
+
+    confirmAccountDeletion: (token) =>
+      request<{ ok: true }>('/api/account/delete/confirm', {
+        method: 'POST',
+        body: { token },
+      }).then(() => undefined),
 
     addPassword: (newPassword) =>
       request<{ ok: true }>('/api/account/password/add', {

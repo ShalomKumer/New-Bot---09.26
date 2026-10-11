@@ -18,6 +18,7 @@ import {
 import { createAccountService } from './modules/account/account.service.js';
 import { createAddPasswordService } from './modules/account/add-password.service.js';
 import { createDataExportService } from './modules/account/data-export/data-export.service.js';
+import { createDeleteAccountService } from './modules/account/delete-account/delete-account.service.js';
 import { createEmailChangeUndoRouter } from './modules/account/email-change/email-change-undo.routes.js';
 import { createEmailChangeUndoService } from './modules/account/email-change/email-change-undo.service.js';
 import { createEmailChangeService } from './modules/account/email-change/email-change.service.js';
@@ -176,6 +177,7 @@ export const createApp = ({
         twoFactor,
       }),
       dataExport: createDataExportService({ env, logger, mailer: appMailer, twoFactor }),
+      deleteAccount: createDeleteAccountService({ env, logger, mailer: appMailer, twoFactor }),
       twoFactor: createTwoFactorSettingsService({
         logger,
         mailer: appMailer,

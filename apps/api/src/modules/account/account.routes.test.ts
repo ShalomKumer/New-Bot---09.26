@@ -151,7 +151,7 @@ describe('PATCH /api/account', () => {
   });
 
   it('changes the name, trimmed, and every later request sees it', async () => {
-    const user = await makeUser();
+    const { _id: userId } = await makeUser();
     const cookie = await signIn();
 
     const res = await rename(cookie, { displayName: '  Shalom Kumer  ' });
@@ -160,7 +160,7 @@ describe('PATCH /api/account', () => {
     expect(res.body.user.displayName).toBe('Shalom Kumer');
     expect((await me(cookie)).body.user.displayName).toBe('Shalom Kumer');
     await waitForAuditCount(
-      { action: 'account.rename', outcome: 'success', actorUserId: user._id },
+      { action: 'account.rename', outcome: 'success', actorUserId: userId },
       1,
     );
   });
@@ -228,7 +228,7 @@ describe('POST /api/account/password', () => {
   });
 
   it('sets the new password, ends every other session, and keeps this browser signed in', async () => {
-    const owner = await makeUser();
+    const { _id: userId } = await makeUser();
     const phone = await signIn();
     const laptop = await signIn();
 
@@ -261,7 +261,7 @@ describe('POST /api/account/password', () => {
     expect(user!.passwordHash).toMatch(/^\$argon2id\$/);
     expect(user!.emailVerified).toBe(true);
     await waitForAuditCount(
-      { action: 'account.password_change', outcome: 'success', actorUserId: owner._id },
+      { action: 'account.password_change', outcome: 'success', actorUserId: userId },
       1,
     );
   });
@@ -396,7 +396,7 @@ describe('POST /api/account/password', () => {
     `checks only ${MAX_FAILED_LOGINS} of the guesses that all arrive at the same moment`,
     { timeout: 20_000 },
     async () => {
-      const owner = await makeUser();
+      const { _id: userId } = await makeUser();
       const cookie = await signIn();
 
       const results = await Promise.all(
@@ -417,7 +417,7 @@ describe('POST /api/account/password', () => {
         {
           action: 'account.password_change',
           'metadata.reason': 'wrong_password',
-          actorUserId: owner._id,
+          actorUserId: userId,
         },
         MAX_FAILED_LOGINS,
       );
@@ -586,7 +586,7 @@ describe('POST /api/account/password', () => {
   });
 
   it('records the change and tells the owner even when ending the old sessions fails afterwards', async () => {
-    const owner = await makeUser();
+    const { _id: userId } = await makeUser();
     const cookie = await signIn();
     vi.spyOn(RefreshSessionModel, 'updateMany').mockRejectedValueOnce(new Error('db hiccup'));
 
@@ -600,7 +600,7 @@ describe('POST /api/account/password', () => {
       expect(mailer.sent).toHaveLength(1);
     });
     await waitForAuditCount(
-      { action: 'account.password_change', outcome: 'success', actorUserId: owner._id },
+      { action: 'account.password_change', outcome: 'success', actorUserId: userId },
       1,
     );
     // The sweep failed, but the version moved: the old session is dead all the same.
@@ -692,7 +692,7 @@ describe('POST /api/auth/sign-out-others', () => {
   });
 
   it('ends every other session and keeps this browser signed in, with the password untouched', async () => {
-    const owner = await makeUser();
+    const { _id: userId } = await makeUser();
     const phone = await signIn();
     const laptop = await signIn();
 
@@ -714,7 +714,7 @@ describe('POST /api/auth/sign-out-others', () => {
     expect((await me(await signIn())).status).toBe(200);
     expect(mailer.sent).toHaveLength(0);
     await waitForAuditCount(
-      { action: 'account.sign_out_others', outcome: 'success', actorUserId: owner._id },
+      { action: 'account.sign_out_others', outcome: 'success', actorUserId: userId },
       1,
     );
   });

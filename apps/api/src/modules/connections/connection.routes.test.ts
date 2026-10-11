@@ -62,6 +62,10 @@ const fakeBinanceAdapter: ExchangeAdapter = {
   verifyApiKey: async ({ apiKey }) => {
     exchangeCalls += 1;
     if (apiKey === 'throws-key') throw new Error('exchange says: nope (raw internal detail)');
+    if (apiKey === 'account-closes-key') {
+      // The account is claimed for deletion while the exchange is being asked.
+      await UserModel.updateMany({ role: 'user' }, { $set: { status: 'closing' } });
+    }
     if (apiKey === 'unreachable-key') throw new ExchangeAdapterError('unreachable');
     if (apiKey === 'missing-id-key') return { accountId: '  ', canTrade: true, canWithdraw: false };
     if (apiKey === 'long-id-key') {
@@ -2907,5 +2911,25 @@ describe('turning a bot on and off', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.connection.status).toBe('active');
+  });
+});
+
+describe('POST /api/connections - an account that is being deleted', () => {
+  it('leaves no bot behind when the account was claimed for deletion while the key was being verified', async () => {
+    const { cookie: admin } = await registerAdmin();
+    const { cookie: user, userId } = await registerUser('shalom@example.com');
+    const bot = await createActiveBot(admin);
+
+    const res = await startBot(user, bot.id, { apiKey: 'account-closes-key' });
+
+    expect(res.status).toBe(401);
+    // Nothing is left to trade for an account that is going away - and no key with it.
+    expect(await ConnectionModel.countDocuments({ userId })).toBe(0);
+    // Said in the log, so the consent that was recorded for it is not left unexplained.
+    await waitForAuditEntry({
+      action: 'connection.create',
+      outcome: 'failure',
+      'metadata.reason': 'account_not_active',
+    });
   });
 });
