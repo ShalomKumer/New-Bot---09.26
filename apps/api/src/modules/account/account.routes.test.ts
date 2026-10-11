@@ -151,7 +151,7 @@ describe('PATCH /api/account', () => {
   });
 
   it('changes the name, trimmed, and every later request sees it', async () => {
-    await makeUser();
+    const user = await makeUser();
     const cookie = await signIn();
 
     const res = await rename(cookie, { displayName: '  Shalom Kumer  ' });
@@ -159,7 +159,10 @@ describe('PATCH /api/account', () => {
     expect(res.status).toBe(200);
     expect(res.body.user.displayName).toBe('Shalom Kumer');
     expect((await me(cookie)).body.user.displayName).toBe('Shalom Kumer');
-    await waitForAuditCount({ action: 'account.rename', outcome: 'success' }, 1);
+    await waitForAuditCount(
+      { action: 'account.rename', outcome: 'success', actorUserId: user._id },
+      1,
+    );
   });
 
   it('keeps the other sessions: a name is not a credential', async () => {
@@ -225,7 +228,7 @@ describe('POST /api/account/password', () => {
   });
 
   it('sets the new password, ends every other session, and keeps this browser signed in', async () => {
-    await makeUser();
+    const owner = await makeUser();
     const phone = await signIn();
     const laptop = await signIn();
 
@@ -257,7 +260,10 @@ describe('POST /api/account/password', () => {
     expect(user!.sessionVersion).toBe(1);
     expect(user!.passwordHash).toMatch(/^\$argon2id\$/);
     expect(user!.emailVerified).toBe(true);
-    await waitForAuditCount({ action: 'account.password_change', outcome: 'success' }, 1);
+    await waitForAuditCount(
+      { action: 'account.password_change', outcome: 'success', actorUserId: owner._id },
+      1,
+    );
   });
 
   it('leaves exactly one live refresh session behind', async () => {
@@ -390,7 +396,7 @@ describe('POST /api/account/password', () => {
     `checks only ${MAX_FAILED_LOGINS} of the guesses that all arrive at the same moment`,
     { timeout: 20_000 },
     async () => {
-      await makeUser();
+      const owner = await makeUser();
       const cookie = await signIn();
 
       const results = await Promise.all(
@@ -408,7 +414,11 @@ describe('POST /api/account/password', () => {
       expect(user!.lockedUntil).toBeInstanceOf(Date);
       expect(await verifyPassword(user!.passwordHash!, PASSWORD)).toBe(true);
       await waitForAuditCount(
-        { action: 'account.password_change', 'metadata.reason': 'wrong_password' },
+        {
+          action: 'account.password_change',
+          'metadata.reason': 'wrong_password',
+          actorUserId: owner._id,
+        },
         MAX_FAILED_LOGINS,
       );
     },
@@ -576,7 +586,7 @@ describe('POST /api/account/password', () => {
   });
 
   it('records the change and tells the owner even when ending the old sessions fails afterwards', async () => {
-    await makeUser();
+    const owner = await makeUser();
     const cookie = await signIn();
     vi.spyOn(RefreshSessionModel, 'updateMany').mockRejectedValueOnce(new Error('db hiccup'));
 
@@ -589,7 +599,10 @@ describe('POST /api/account/password', () => {
     await vi.waitFor(() => {
       expect(mailer.sent).toHaveLength(1);
     });
-    await waitForAuditCount({ action: 'account.password_change', outcome: 'success' }, 1);
+    await waitForAuditCount(
+      { action: 'account.password_change', outcome: 'success', actorUserId: owner._id },
+      1,
+    );
     // The sweep failed, but the version moved: the old session is dead all the same.
     expect((await me(cookie)).status).toBe(401);
   });
@@ -679,7 +692,7 @@ describe('POST /api/auth/sign-out-others', () => {
   });
 
   it('ends every other session and keeps this browser signed in, with the password untouched', async () => {
-    await makeUser();
+    const owner = await makeUser();
     const phone = await signIn();
     const laptop = await signIn();
 
@@ -700,7 +713,10 @@ describe('POST /api/auth/sign-out-others', () => {
     expect(await verifyPassword(user!.passwordHash!, PASSWORD)).toBe(true);
     expect((await me(await signIn())).status).toBe(200);
     expect(mailer.sent).toHaveLength(0);
-    await waitForAuditCount({ action: 'account.sign_out_others', outcome: 'success' }, 1);
+    await waitForAuditCount(
+      { action: 'account.sign_out_others', outcome: 'success', actorUserId: owner._id },
+      1,
+    );
   });
 
   it('refuses a caller who holds only the access cookie, and gives it nothing', async () => {
