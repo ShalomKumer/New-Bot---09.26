@@ -32,7 +32,6 @@ import { EmailChangeTokenModel } from '../email-change/email-change-token.model.
 import { EmailChangeUndoTokenModel } from '../email-change/email-change-undo-token.model.js';
 import { PERSONAL_DATA_MAP } from '../data-export/personal-data-map.js';
 import {
-  ADDRESSES_IN_THE_LOG,
   closeAccount,
   emailFingerprint,
   eraseAccountData,
@@ -404,6 +403,22 @@ describe('POST /api/account/delete/confirm', () => {
     const token = await askAndRead(cookie);
     mailer.failWith(new Error('smtp down'));
 
+    expect((await confirm(cookie, token)).status).toBe(200);
+    expect(await UserModel.findById(user._id)).toBeNull();
+  });
+
+  it('gives the link back when the claim itself could not be written - nothing was claimed', async () => {
+    const user = await makeUser();
+    const cookie = await signIn();
+    const token = await askAndRead(cookie);
+    vi.spyOn(UserModel, 'findOneAndUpdate').mockRejectedValueOnce(
+      new Error('primary stepped down'),
+    );
+
+    expect((await confirm(cookie, token)).status).toBe(500);
+    expect((await UserModel.findById(user._id))?.status).toBe('active');
+
+    // The same link works again.
     expect((await confirm(cookie, token)).status).toBe(200);
     expect(await UserModel.findById(user._id)).toBeNull();
   });
@@ -822,14 +837,15 @@ describe('what is erased, and what is kept', () => {
     const token = await askAndRead(cookie);
     expect((await confirm(cookie, token)).status).toBe(200);
 
-    for (const { action, keys } of ADDRESSES_IN_THE_LOG) {
+    for (const action of [
+      'account.email_change',
+      'account.email_change_undo',
+      'auth.email_corrected',
+    ]) {
       const entry = await AuditLogModel.findOne({ actorUserId: user._id, action }).lean();
       expect(entry, action).not.toBeNull();
-      for (const key of keys) {
-        expect(entry!.metadata as Record<string, unknown>, `${action}.${key}`).not.toHaveProperty(
-          key,
-        );
-      }
+      expect(entry!.metadata, action).not.toHaveProperty('from');
+      expect(entry!.metadata, action).not.toHaveProperty('to');
     }
     // What else the entry said stays.
     const undo = await AuditLogModel.findOne({
@@ -837,6 +853,49 @@ describe('what is erased, and what is kept', () => {
       action: 'account.email_change_undo',
     }).lean();
     expect(undo!.metadata).toEqual({ googleUnlinked: true });
+  });
+
+  it('removes an address from the log whatever the action called it - the next entry that records one is covered too', async () => {
+    const { user, cookie } = await setup();
+    await AuditLogModel.create({
+      actorUserId: user._id,
+      action: 'something.new',
+      metadata: {
+        contact: 'someone@example.com',
+        label: 'not an address',
+        atSign: 'a@b',
+        count: 3,
+        flag: true,
+        nested: { deeper: 'x@y.com' },
+      },
+    });
+    const token = await askAndRead(cookie);
+    expect((await confirm(cookie, token)).status).toBe(200);
+
+    const entry = await AuditLogModel.findOne({
+      actorUserId: user._id,
+      action: 'something.new',
+    }).lean();
+    // Top-level addresses go; every other value stays (an address nested deeper is not looked for).
+    expect(entry!.metadata).toEqual({
+      label: 'not an address',
+      atSign: 'a@b',
+      count: 3,
+      flag: true,
+      nested: { deeper: 'x@y.com' },
+    });
+  });
+
+  it('leaves the log of another account alone', async () => {
+    const { stranger, cookie } = await setup();
+    const token = await askAndRead(cookie);
+    expect((await confirm(cookie, token)).status).toBe(200);
+
+    const entry = await AuditLogModel.findOne({
+      actorUserId: stranger._id,
+      action: 'account.email_change',
+    }).lean();
+    expect(entry!.metadata).toEqual({ from: OTHER, to: `new-${OTHER}` });
   });
 
   it('keeps the exchange sub-account ids of a switch - on purpose: they settle which account a bot traded on', async () => {
@@ -883,7 +942,12 @@ describe('a deletion that is cut off', () => {
     vi.spyOn(OrderModel, 'deleteMany').mockRejectedValueOnce(new Error('database hiccup'));
 
     const res = await confirm(cookie, token);
-    expect(res.status).toBe(500);
+    // The person is told the account is closed and that nothing more is needed - not to try again.
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('DELETION_IN_PROGRESS');
+    const cleared = (res.headers['set-cookie'] as unknown as string[]).join('\n');
+    expect(cleared).toMatch(/(^|\n)at=;/);
+    expect(cleared).toMatch(/(^|\n)rt=;/);
 
     // Closed to everyone: no token, no sign-in, no refresh...
     const closing = await UserModel.findById(user._id);
@@ -992,22 +1056,40 @@ describe('a deletion that is cut off', () => {
       { _id: { $in: [stuck._id, alsoStuck._id] } },
       { $set: { status: 'closing' } },
     );
-    const done: string[] = [];
+    const key = loadEncryptionKey(env.ENCRYPTION_KEY);
 
-    const count = await finishClosingAccounts(
-      loadEncryptionKey(env.ENCRYPTION_KEY),
-      new Date(),
-      (id) => done.push(id.toString()),
+    const result = await finishClosingAccounts(key, new Date());
+
+    expect(result.failed).toEqual([]);
+    expect(result.finished.map(String).sort()).toEqual(
+      [stuck._id, alsoStuck._id].map(String).sort(),
     );
-
-    expect(count).toBe(2);
-    expect(done.sort()).toEqual([stuck._id.toString(), alsoStuck._id.toString()].sort());
     expect(await UserModel.countDocuments({ _id: { $in: [stuck._id, alsoStuck._id] } })).toBe(0);
     expect(await ConnectionModel.countDocuments({ userId: stuck._id })).toBe(0);
     expect(await ClosedAccountModel.countDocuments()).toBe(2);
     expect(await UserModel.findById(active._id)).not.toBeNull();
     // Nothing left to finish.
-    expect(await finishClosingAccounts(loadEncryptionKey(env.ENCRYPTION_KEY), new Date())).toBe(0);
+    expect(await finishClosingAccounts(key, new Date())).toEqual({ finished: [], failed: [] });
+  });
+
+  it('goes on with the next account when one cannot be finished, and says which', async () => {
+    const first = await makeUser({ displayName: 'First' });
+    const second = await makeUser({ email: OTHER, displayName: 'Second' });
+    await UserModel.updateMany({}, { $set: { status: 'closing' } });
+    // The first one fails whatever it is asked: its rows cannot be erased.
+    vi.spyOn(ConnectionModel, 'deleteMany').mockImplementationOnce((() => {
+      throw new Error('database hiccup');
+    }) as never);
+
+    const result = await finishClosingAccounts(loadEncryptionKey(env.ENCRYPTION_KEY), new Date());
+
+    expect(result.failed).toHaveLength(1);
+    expect(result.finished).toHaveLength(1);
+    // Exactly one of the two is gone, the other still waits for the next run.
+    expect(await UserModel.countDocuments({ _id: { $in: [first._id, second._id] } })).toBe(1);
+    const again = await finishClosingAccounts(loadEncryptionKey(env.ENCRYPTION_KEY), new Date());
+    expect(again.finished).toHaveLength(1);
+    expect(await UserModel.countDocuments({ _id: { $in: [first._id, second._id] } })).toBe(0);
   });
 
   it('takes a bot that was written while the erasure ran - the sweep after the account goes', async () => {

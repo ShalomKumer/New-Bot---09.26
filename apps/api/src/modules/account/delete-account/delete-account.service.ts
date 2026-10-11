@@ -78,6 +78,19 @@ export class EmailChangeUndoPendingError extends ConflictError {
   }
 }
 
+/**
+ * The account was claimed - it is closed to everyone, its sessions are over - but the erasure did not finish. The
+ * operator finishes it (`admin:finish-deletions`); there is nothing the person can do, and trying again cannot work.
+ */
+export class DeletionInProgressError extends ConflictError {
+  constructor() {
+    super(
+      'The account is closed and its deletion will be completed shortly. Nothing more is needed from you',
+      'DELETION_IN_PROGRESS',
+    );
+  }
+}
+
 export interface DeleteAccountService {
   /**
    * Asks to delete the signed-in account. Nothing is deleted: a single-use link is emailed to the account's
@@ -321,16 +334,29 @@ export const createDeleteAccountService = ({
       // `sessionVersion` moves, so every access token dies on its next request and nobody can sign in again
       // (a refresh, a password, Google and a reset all refuse an account that is not `active`). It holds only
       // if the account is still exactly what the link was issued for.
-      const closing = await UserModel.findOneAndUpdate(
-        {
-          _id: user._id,
-          status: 'active',
-          role: 'user',
-          email: stored.email,
-          sessionVersion: stored.sessionVersion,
-        },
-        { $set: { status: 'closing' }, $inc: { sessionVersion: 1 } },
-      );
+      let closing;
+      try {
+        closing = await UserModel.findOneAndUpdate(
+          {
+            _id: user._id,
+            status: 'active',
+            role: 'user',
+            email: stored.email,
+            sessionVersion: stored.sessionVersion,
+          },
+          { $set: { status: 'closing' }, $inc: { sessionVersion: 1 } },
+        );
+      } catch (error) {
+        // Nothing was claimed, so the link must not stay spent: the person asks for nothing again. (If the write
+        // did go through and only its answer was lost, the account is `closing` and this link opens nothing.)
+        await DeleteAccountTokenModel.updateOne(
+          { _id: stored._id },
+          { $unset: { usedAt: 1 } },
+        ).catch((undoError: unknown) => {
+          logger.error({ err: undoError, userId }, 'Failed to un-spend an account-deletion link');
+        });
+        throw error;
+      }
       if (closing === null) return fail('changed_meanwhile');
 
       try {
@@ -350,7 +376,7 @@ export const createDeleteAccountService = ({
           userAgent: meta.userAgent,
           metadata: { reason: 'erase_failed' },
         });
-        throw error;
+        throw new DeletionInProgressError();
       }
 
       audit.record({

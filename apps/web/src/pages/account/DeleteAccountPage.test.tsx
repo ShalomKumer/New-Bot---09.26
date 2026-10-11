@@ -136,6 +136,22 @@ describe('DeleteAccountPage', () => {
     );
   });
 
+  it('says the account is closed and the deletion will be finished, and offers no second try', async () => {
+    renderPage(`/account/delete?token=${TOKEN}`, (c) =>
+      c.confirmAccountDeletion.mockRejectedValue(
+        new ApiError(409, 'DELETION_IN_PROGRESS', 'cut off'),
+      ),
+    );
+    await heading();
+    await userEvent.click(box());
+    await userEvent.click(await deleteButton());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('המחיקה תושלם בקרוב');
+    // The sessions are over: trying again cannot work.
+    expect(screen.queryByRole('button', { name: 'נסו שוב' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'מחיקת החשבון לצמיתות' })).not.toBeInTheDocument();
+  });
+
   it('tells an account that became an admin that it cannot be deleted from here', async () => {
     renderPage(`/account/delete?token=${TOKEN}`, (c) =>
       c.confirmAccountDeletion.mockRejectedValue(

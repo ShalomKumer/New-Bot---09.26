@@ -225,8 +225,13 @@ describe('the map of personal data', () => {
       // An id with no `ref` could be anyone's - an account included - under any field name (`owner`).
       const untyped: string[] = [];
       schema.eachPath((path, type) => {
-        const ref = (type.options as { ref?: string }).ref;
-        if (type.instance === 'ObjectId' && ref === undefined && path !== '_id') untyped.push(path);
+        // A single id, or a list of them (`[ObjectId]` reports itself as an array of ObjectId).
+        const element = (type as { embeddedSchemaType?: { instance?: string; options?: object } })
+          .embeddedSchemaType;
+        const isId = type.instance === 'ObjectId' || element?.instance === 'ObjectId';
+        const ref =
+          (type.options as { ref?: string }).ref ?? (element?.options as { ref?: string })?.ref;
+        if (isId && ref === undefined && path !== '_id') untyped.push(path);
       });
       expect(
         untyped.filter((p) => !rule.authoredBy.includes(p)),

@@ -79,6 +79,9 @@ describe('describeError', () => {
     expect(describeError(new ApiError(403, 'ADMIN_ACCOUNT_NOT_DELETABLE', 'raw'))).toContain(
       'חשבון מנהל',
     );
+    expect(describeError(new ApiError(409, 'DELETION_IN_PROGRESS', 'raw'))).toContain(
+      'המחיקה תושלם בקרוב',
+    );
     expect(describeError(new ApiError(409, 'EMAIL_CHANGE_UNDO_PENDING', 'raw'))).toContain(
       'הוחלפה לאחרונה',
     );

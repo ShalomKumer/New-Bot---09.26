@@ -17,22 +17,8 @@ export const emailFingerprint = (encryptionKey: Buffer, email: string): string =
   return `v1:${createHmac('sha256', key).update(email.trim().toLowerCase()).digest('hex')}`;
 };
 
-/**
- * The entries of the security log that keep an address of the person in their free-form `metadata`: the old
- * and the new address of a change. The log is kept when an account is deleted, but a readable address is
- * not - the fingerprint on `ClosedAccount` is what connects a claim to it - so these keys are removed from
- * the person's entries. (The exchange sub-account ids of a `connection.account_switch` are kept on purpose: they
- * are what settles which sub-account a bot traded on. That is a question for the lawyer, `docs/legal.md`.)
- * A new audit entry that records an address must be added here.
- */
-export const ADDRESSES_IN_THE_LOG: readonly {
-  readonly action: string;
-  readonly keys: readonly string[];
-}[] = [
-  { action: 'account.email_change', keys: ['from', 'to'] },
-  { action: 'account.email_change_undo', keys: ['from', 'to'] },
-  { action: 'auth.email_corrected', keys: ['from', 'to'] },
-];
+/** What a text must look like to be taken for an address: no space, one `@`, a dot after it. */
+const EMAIL_SHAPE = '^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$';
 
 interface Target {
   readonly name: string;
@@ -72,13 +58,43 @@ const sweep = async (userId: Types.ObjectId): Promise<void> => {
   }
 };
 
+/**
+ * The security log is kept when an account is deleted, but a readable address is not - the fingerprint on
+ * `ClosedAccount` is what connects a claim to it. The free-form `metadata` of an entry is where one can hide (the
+ * old and the new address of an address change, of its undo and of a correction), and a test cannot say what a
+ * future entry will put there: so every top-level text in the person's entries that is shaped like an address is
+ * removed, whatever the action. (The exchange sub-account ids of a `connection.account_switch` stay on purpose: they
+ * settle which sub-account a bot traded on. That is a question for the lawyer, `docs/legal.md`.) An address nested
+ * deeper inside `metadata` is not looked for - an entry must not put one there.
+ */
 const scrubLog = async (userId: Types.ObjectId): Promise<void> => {
-  for (const { action, keys } of ADDRESSES_IN_THE_LOG) {
-    await AuditLogModel.updateMany(
-      { actorUserId: userId, action },
-      { $unset: Object.fromEntries(keys.map((key) => [`metadata.${key}`, ''])) },
-    );
-  }
+  await AuditLogModel.updateMany(
+    { actorUserId: userId, metadata: { $type: 'object' } },
+    [
+      {
+        $set: {
+          metadata: {
+            $arrayToObject: {
+              $filter: {
+                input: { $objectToArray: '$metadata' },
+                cond: {
+                  $not: [
+                    {
+                      $and: [
+                        { $eq: [{ $type: '$$this.v' }, 'string'] },
+                        { $regexMatch: { input: '$$this.v', regex: EMAIL_SHAPE } },
+                      ],
+                    },
+                  ],
+                },
+              },
+            },
+          },
+        },
+      },
+    ],
+    { updatePipeline: true },
+  );
 };
 
 /** Only an account that was claimed (`closing`) - or is already gone - may be erased: never an active one. */
@@ -140,17 +156,25 @@ export const closeAccount = async (params: {
 
 /**
  * Finishes every deletion that was claimed and not erased (`admin:finish-deletions`): each `closing` account
- * goes through the same steps again. Returns how many it finished.
+ * goes through the same steps again. One that fails does not stop the others - it is reported, and the rest go on.
  */
 export const finishClosingAccounts = async (
   encryptionKey: Buffer,
   now: Date,
-  onFinished: (userId: Types.ObjectId) => void = () => {},
-): Promise<number> => {
+): Promise<{
+  readonly finished: Types.ObjectId[];
+  readonly failed: { readonly userId: Types.ObjectId; readonly error: unknown }[];
+}> => {
+  const finished: Types.ObjectId[] = [];
+  const failed: { userId: Types.ObjectId; error: unknown }[] = [];
   const closing = await UserModel.find({ status: 'closing' }).select('email');
   for (const user of closing) {
-    await closeAccount({ userId: user._id, email: user.email, encryptionKey, now });
-    onFinished(user._id);
+    try {
+      await closeAccount({ userId: user._id, email: user.email, encryptionKey, now });
+      finished.push(user._id);
+    } catch (error) {
+      failed.push({ userId: user._id, error });
+    }
   }
-  return closing.length;
+  return { finished, failed };
 };

@@ -123,9 +123,10 @@ but irreversible, so it asks one thing more: a box saying the deletion is final.
       (compute the fingerprint, find the id); the address cannot be read back from the row.
    3. **The erasure**, from the map (`account-erasure.ts`): the **bots and their exchange keys first** (the
       `Connection` rows - the keys live inside them), then every collection the map says `erase`, then the account,
-      and **the readable addresses are removed from the person's entries of the security log** (the old and new address
-      of an address change or a correction: `ADDRESSES_IN_THE_LOG` in `account-erasure.ts` - a new audit entry that records
-      an address must be added there), then the account, then **the same sweep once more** for a write that was in flight
+      and **the readable addresses are removed from the person's entries of the security log**: every top-level text in
+      their `metadata` that is shaped like an address (the old and new address of a change, its undo and a correction
+      write one), whatever the action - an address nested deeper is not looked for, so an entry must not put one there -
+      then the account, then **the same sweep once more** for a write that was in flight
       (a bot being started from a page that was open).
       `connection.service.ts` also looks at its owner after writing a new bot and takes the bot back out if the owner is
       no longer `active`.
@@ -148,8 +149,10 @@ field the schema does not have (a filter Mongoose drops would match every row), 
 **Nothing is a transaction**, so every step may be run twice and a deletion that is cut off - after the claim, before
 the end - is finished by **`pnpm admin:finish-deletions`** (it takes every `closing` account through the same steps; the
 farewell mail is not re-sent). Such an account is already closed to everyone, and its bots are the first thing erased.
-The request that was cut off answers `500` and logs `Account deletion was cut off`; its page offers another try, which
-cannot work (the sessions are over), and sign-in says the account is suspended - the person waits for the operator.
+The request that was cut off answers `409 DELETION_IN_PROGRESS` (and logs `Account deletion was cut off`): the page says the
+account is closed and the deletion will be completed, with no second try. Sign-in to such an account says it is suspended
+(every path refuses what is not `active` with one message) - the person waits for the operator. One account that cannot
+be finished does not stop the others: the script reports it, finishes the rest and exits with an error.
 
 Audit: `account.delete_request` and `account.delete`, with `outcome: failure` and a `reason` for the refused ones
 (`admin`, `email_change_undo_pending`, `two_factor_code_required`, `cooldown`, `changed_meanwhile`, `mail_failed`,
@@ -210,9 +213,15 @@ orders yet - whether trading records have to be kept is a question for the lawye
   fragment: the page is behind sign-in, and redeeming it needs the owner's session and mailbox.
 - **A deletion cut off between the claim and the end** is finished by hand (`pnpm admin:finish-deletions`); nothing runs it
   on a schedule.
-- **A harmless orphan row** - a link or a session written in the milliseconds after the final sweep by a request that was
-  already in flight - is possible; it names an account that does not exist, so it opens nothing. A bot cannot be left:
-  it is checked after it is written.
+- **A stray row** - a link or a session written in the milliseconds after the final sweep by a request that was already
+  in flight (it passed its `active` check just before the claim) - is possible. It names an account that does not exist,
+  so it opens nothing, but it can hold an address or an IP and nothing erases it later: a sweep of rows whose owner is gone
+  is future work. A bot cannot be left: it is checked after it is written (and the check is recorded in the log).
+- **A suspended account cannot ask for its own deletion** (every route refuses it first); the operator unsuspends it or
+  deletes it by hand. There is no admin tool for that yet.
+- **The log is no longer untouched:** the only change the application makes to an entry is this removal of addresses
+  when its owner is deleted - an insert-only database role for `auditlogs` would stop deletions at `closing`
+  (`docs/database.md`).
 - **Orders:** the model exists and nothing writes it yet (the signal worker). The map classifies it now so the worker
   cannot add a field that is exported by default - revisit `error` and `exchangeResponse` with it.
 

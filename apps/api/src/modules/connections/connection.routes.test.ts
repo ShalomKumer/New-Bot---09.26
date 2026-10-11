@@ -2925,5 +2925,11 @@ describe('POST /api/connections - an account that is being deleted', () => {
     expect(res.status).toBe(401);
     // Nothing is left to trade for an account that is going away - and no key with it.
     expect(await ConnectionModel.countDocuments({ userId })).toBe(0);
+    // Said in the log, so the consent that was recorded for it is not left unexplained.
+    await waitForAuditEntry({
+      action: 'connection.create',
+      outcome: 'failure',
+      'metadata.reason': 'account_not_active',
+    });
   });
 });

@@ -44,7 +44,10 @@ import {
 import type { AccountService } from './account.service.js';
 import type { AddPasswordService } from './add-password.service.js';
 import type { DataExportService } from './data-export/data-export.service.js';
-import type { DeleteAccountService } from './delete-account/delete-account.service.js';
+import {
+  DeletionInProgressError,
+  type DeleteAccountService,
+} from './delete-account/delete-account.service.js';
 import type { EmailChangeService } from './email-change/email-change.service.js';
 import type { TwoFactorSettingsService } from './two-factor-settings.service.js';
 
@@ -230,15 +233,24 @@ export const createAccountRouter = ({
     requireJsonBody,
     validateBody(confirmDeleteAccountSchema),
     async (req, res) => {
-      await deleteAccount.confirm(
-        currentUser(req).id,
-        (req.body as ConfirmDeleteAccountInput).token,
-        metaOf(req),
-      );
-      // Every session of the account is dead: this browser must not keep presenting its cookies.
-      clearAuthCookies(res, env);
-      clearChallengeCookie(res, env);
-      clearGrantCookie(res, env);
+      // Every session of the account is dead once it was claimed - deleted, or closed and waiting to be finished -
+      // so this browser must not keep presenting its cookies either way.
+      const forgetCookies = (): void => {
+        clearAuthCookies(res, env);
+        clearChallengeCookie(res, env);
+        clearGrantCookie(res, env);
+      };
+      try {
+        await deleteAccount.confirm(
+          currentUser(req).id,
+          (req.body as ConfirmDeleteAccountInput).token,
+          metaOf(req),
+        );
+      } catch (error) {
+        if (error instanceof DeletionInProgressError) forgetCookies();
+        throw error;
+      }
+      forgetCookies();
       res.set('Cache-Control', 'no-store');
       res.json({ ok: true });
     },

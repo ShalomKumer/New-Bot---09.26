@@ -19,16 +19,21 @@ const main = async (): Promise<void> => {
 
   await connectToDatabase({ env, logger });
 
-  const finished = await finishClosingAccounts(encryptionKey, new Date(), (userId) => {
-    console.warn(`Finished deleting account ${userId.toString()}.`);
-  });
+  const { finished, failed } = await finishClosingAccounts(encryptionKey, new Date());
+  for (const id of finished) console.warn(`Finished deleting account ${id.toString()}.`);
+  for (const { userId, error } of failed) {
+    console.error(
+      `Could not finish account ${userId.toString()}: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
   console.warn(
-    finished === 0
+    finished.length === 0 && failed.length === 0
       ? 'No account is waiting to be deleted.'
-      : `Finished ${String(finished)} deletion(s). The goodbye mail is not re-sent.`,
+      : `Finished ${String(finished.length)} deletion(s), ${String(failed.length)} could not be finished. The goodbye mail is not re-sent.`,
   );
 
   await disconnectFromDatabase();
+  if (failed.length > 0) process.exit(1);
 };
 
 main()

@@ -433,6 +433,14 @@ export const createConnectionService = ({
         // that it exists, and take it back out if the owner is no longer active.
         if ((await UserModel.exists({ _id: userId, status: 'active' })) === null) {
           await ConnectionModel.deleteOne({ _id });
+          audit.record({
+            action: 'connection.create',
+            outcome: 'failure',
+            actorUserId: userId,
+            ip: meta.ip,
+            userAgent: meta.userAgent,
+            metadata: { reason: 'account_not_active', exchange: input.exchange },
+          });
           throw new UnauthorizedError();
         }
 
