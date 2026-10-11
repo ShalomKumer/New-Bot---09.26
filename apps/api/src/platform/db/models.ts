@@ -37,6 +37,14 @@ export {
   type DataExportToken,
 } from '../../modules/account/data-export/data-export-token.model.js';
 export {
+  DeleteAccountTokenModel,
+  type DeleteAccountToken,
+} from '../../modules/account/delete-account/delete-account-token.model.js';
+export {
+  ClosedAccountModel,
+  type ClosedAccount,
+} from '../../modules/account/delete-account/closed-account.model.js';
+export {
   AddPasswordGrantModel,
   type AddPasswordGrant,
 } from '../../modules/auth/add-password/grant.model.js';

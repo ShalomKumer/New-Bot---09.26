@@ -2,6 +2,7 @@ import mongoose, { Schema } from 'mongoose';
 import { describe, expect, it } from 'vitest';
 import '../../../platform/db/models.js';
 import {
+  keptOnDelete,
   PERSONAL_DATA_MAP,
   SECRET_LOOKING_PATH,
   type FieldRule,
@@ -221,6 +222,21 @@ describe('the map of personal data', () => {
         pointers.filter((p) => !rule.authoredBy.includes(p)),
         `${name} points at an account: classify it as a person's collection, or name it in authoredBy`,
       ).toEqual([]);
+      // An id with no `ref` could be anyone's - an account included - under any field name (`owner`).
+      const untyped: string[] = [];
+      schema.eachPath((path, type) => {
+        // A single id, or a list of them (`[ObjectId]` reports itself as an array of ObjectId).
+        const element = (type as { embeddedSchemaType?: { instance?: string; options?: object } })
+          .embeddedSchemaType;
+        const isId = type.instance === 'ObjectId' || element?.instance === 'ObjectId';
+        const ref =
+          (type.options as { ref?: string }).ref ?? (element?.options as { ref?: string })?.ref;
+        if (isId && ref === undefined && path !== '_id') untyped.push(path);
+      });
+      expect(
+        untyped.filter((p) => !rule.authoredBy.includes(p)),
+        `${name} holds an id that says what it points at - give it a ref, or classify the collection as a person's`,
+      ).toEqual([]);
       for (const author of rule.authoredBy) {
         expect(schema.path(author), `${name}.${author}`).toBeDefined();
       }
@@ -234,5 +250,83 @@ describe('the map of personal data', () => {
       expect(schema.path('userId'), `${name} has a userId`).toBeUndefined();
       expect(schema.path('actorUserId'), `${name} has an actorUserId`).toBeUndefined();
     }
+  });
+
+  it('a collection of a person that is kept on deletion says why', () => {
+    for (const [name, rule] of personal().map(([n, r]) => [n, r] as const)) {
+      if (!rule.onDelete.erase) {
+        expect(rule.onDelete.keepBecause.trim(), `${name} is kept without a reason`).not.toBe('');
+      }
+    }
+  });
+
+  it('keeps on deletion only what the privacy policy says it keeps', () => {
+    // The consents and the security log (the evidence), and the fingerprint that connects them to a claim.
+    // A collection joins this list by a decision - the policy text and the lawyer's review move with it.
+    expect(keptOnDelete().sort()).toEqual(['AuditLog', 'ClosedAccount', 'Consent']);
+  });
+
+  it('what is kept on deletion is pinned field by field: a new field is a decision, not an accident', () => {
+    // These rows outlive the account. A field added to either is kept too, so the test makes someone say so:
+    // update the list here, and ask whether the field can hold a readable address or a secret.
+    const kept = (name: string): string[] => {
+      const rule = PERSONAL_DATA_MAP[name];
+      return rule?.kind === 'person' ? Object.keys(rule.fields).sort() : [];
+    };
+    expect(kept('Consent')).toEqual(
+      [
+        '__v',
+        '_id',
+        'connectionId',
+        'createdAt',
+        'document',
+        'exchange',
+        'ip',
+        'strategyId',
+        'userAgent',
+        'userId',
+        'version',
+        'via',
+      ].sort(),
+    );
+    expect(kept('AuditLog')).toEqual(
+      [
+        '__v',
+        '_id',
+        'action',
+        'actorUserId',
+        'createdAt',
+        'ip',
+        'metadata',
+        'outcome',
+        'targetId',
+        'targetType',
+        'userAgent',
+      ].sort(),
+    );
+  });
+
+  it('erases the account itself, its bots and keys, its sessions and every link with it', () => {
+    for (const name of [
+      'User',
+      'Connection',
+      'Order',
+      'RefreshSession',
+      'EmailVerificationToken',
+      'PasswordResetToken',
+      'EmailChangeToken',
+      'EmailChangeUndoToken',
+      'DataExportToken',
+      'DeleteAccountToken',
+    ]) {
+      const rule = PERSONAL_DATA_MAP[name];
+      expect(rule?.kind === 'person' && rule.onDelete.erase, name).toBe(true);
+    }
+  });
+
+  it('what is left of a deleted account holds an id, a fingerprint and a date - never the address', () => {
+    const paths: string[] = [];
+    mongoose.models['ClosedAccount']?.schema.eachPath((path) => paths.push(path));
+    expect(paths.sort()).toEqual(['__v', '_id', 'closedAt', 'emailFingerprint', 'userId']);
   });
 });

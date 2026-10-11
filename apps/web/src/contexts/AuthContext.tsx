@@ -66,6 +66,14 @@ export interface AuthContextValue {
   readonly requestDataExport: (twoFactorCode?: string) => Promise<string>;
   /** Resolves with the text of the file: the link works once. */
   readonly downloadDataExport: (token: string) => Promise<string>;
+  readonly requestAccountDeletion: (twoFactorCode?: string) => Promise<string>;
+  /**
+   * Deletes the account. The signed-in user is NOT forgotten here: the page that asked is under a guard
+   * that would send a visitor to sign in, so it moves on first and the page it lands on calls `forgetSession`.
+   */
+  readonly confirmAccountDeletion: (token: string) => Promise<void>;
+  /** The session is over (the account is gone): show the site as a visitor sees it. */
+  readonly forgetSession: () => void;
   readonly addPassword: (newPassword: string) => Promise<void>;
   readonly startTwoFactorSetup: (currentPassword: string) => Promise<TwoFactorSetup>;
   /** The user it returns (two-factor on) is the one in `user` from then on; the codes are for the page to show once. */
@@ -170,6 +178,9 @@ export const AuthProvider = ({ client, children }: AuthProviderProps) => {
       confirmEmailChange: (token) => forgetUserOn401(client.confirmEmailChange(token)).then(adopt),
       requestDataExport: (...args) => forgetUserOn401(client.requestDataExport(...args)),
       downloadDataExport: (token) => forgetUserOn401(client.downloadDataExport(token)),
+      requestAccountDeletion: (...args) => forgetUserOn401(client.requestAccountDeletion(...args)),
+      confirmAccountDeletion: (token) => forgetUserOn401(client.confirmAccountDeletion(token)),
+      forgetSession: () => setUser(null),
       addPassword: (newPassword) => forgetUserOn401(client.addPassword(newPassword)),
       startTwoFactorSetup: (currentPassword) =>
         forgetUserOn401(client.startTwoFactorSetup(currentPassword)),

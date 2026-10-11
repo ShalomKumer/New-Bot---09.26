@@ -126,3 +126,10 @@ The plan:
   every user must reconnect their exchange account.
 - If it **leaks**, rotate it and re-encrypt.
 - Use a different key in development and production, and never commit either.
+
+## Account deletion needs to update the audit log
+
+`auditlogs` is append-only in the application except for one write: deleting an account removes the address-shaped
+texts from the free-form `metadata` of that person's entries (`docs/personal-data.md`, "Deleting an account"). A database
+user that may only insert into `auditlogs` makes every deletion stop at `closing` - give the application's user update
+rights on that collection. New collections with deletion: run `pnpm db:indexes` (`deleteaccounttokens`, `closedaccounts`).

@@ -84,5 +84,19 @@ export const downloadDataExportSchema = z
   .strict();
 export type DownloadDataExportInput = z.infer<typeof downloadDataExportSchema>;
 
+/** Asking to delete one's own account. The code is required (by the service, not here) when two-factor is on. */
+export const requestDeleteAccountSchema = z
+  .object({ twoFactorCode: twoFactorCodeSchema.optional() })
+  .strict();
+export type RequestDeleteAccountInput = z.infer<typeof requestDeleteAccountSchema>;
+
+/** The link's token, from the page the link opens (it holds 32 random bytes as base64url). */
+export const confirmDeleteAccountSchema = z
+  .object({
+    token: z.string().regex(VERIFICATION_TOKEN_PATTERN, 'must be an account-deletion token'),
+  })
+  .strict();
+export type ConfirmDeleteAccountInput = z.infer<typeof confirmDeleteAccountSchema>;
+
 /** The action has no input, but the body is still checked: nothing unexpected gets through. */
 export const endOtherSessionsSchema = z.object({}).strict();

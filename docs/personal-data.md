@@ -4,18 +4,19 @@ The site holds data about people, and a person has a right to a copy of it (Isra
 describes two things that belong together: **the map** - every collection and field of the database, classified -
 and **the copy** - what a signed-in account can download, built from that map and nothing else.
 
-Deleting an account (`feature/delete-account`, next) reads the same map. It is built here so that neither feature
+Deleting an account ([below](#deleting-an-account)) reads the same map. It is built here so that neither feature
 can forget a collection, or hand out a secret, by accident.
 
 ## The map
 
 `modules/account/data-export/personal-data-map.ts` names **every registered Mongoose model**. Each is one of:
 
-| Kind             | Meaning                                                                                                                  | In the copy?           |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------- |
-| `person`         | Rows about one person, found by one field (`ownedBy`). **Every field is classified:** given back, or kept out - and why. | The fields that say so |
-| `security-state` | Short-lived sign-in state (a challenge, a grant) that lasts minutes and holds nothing about the person.                  | No                     |
-| `operator`       | The operator's own content: strategies, guides, signals. May point at an account only as its author (`authoredBy`).      | No                     |
+| Kind             | Meaning                                                                                                                  | In the copy?               |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------- |
+| `person`         | Rows about one person, found by one field (`ownedBy`). **Every field is classified:** given back, or kept out - and why. | The fields that say so     |
+| `security-state` | Short-lived sign-in state (a challenge, a grant) that lasts minutes and holds nothing about the person.                  | No                         |
+| `evidence`       | What is left of a deleted account (`ClosedAccount`): its id and a keyed fingerprint of its address.                      | Never: the account is gone |
+| `operator`       | The operator's own content: strategies, guides, signals. May point at an account only as its author (`authoredBy`).      | No                         |
 
 Nothing is exported unless the map says so. `personal-data-map.test.ts` walks the registered models and **fails** for:
 
@@ -27,9 +28,13 @@ Nothing is exported unless the map says so. `personal-data-map.test.ts` walks th
 - an exported path whose name looks like a credential (`hash`, `secret`, `password`, `key`, `token`, `salt`,
   `seed`, `otp`, `recovery`, `cookie`, ...), whatever the table says - a backstop, the classification is the control;
 - a `not exported` rule without a reason;
-- a pointer to an account in an `operator` collection other than its author.
+- a pointer to an account in an `operator` collection other than its author;
+- a collection of a person with no `onDelete`, one kept on deletion without a reason, and **any collection kept
+  that the privacy policy does not name** (the list is pinned to the consents, the security log and the fingerprint);
+- what is left of a deleted account holding anything but an id, a fingerprint and a date - never the address.
 
-**Adding a model or a field:** classify it in the map in the same change. When in doubt, keep it out. The test tells you
+**Adding a model or a field:** classify it in the map in the same change - for a collection, also say what becomes of
+its rows when the account is deleted (`erase`, or `keep` with the reason; keeping needs the policy and the lawyer). When in doubt, keep it out. The test tells you
 what is missing. The check itself (`problemsOf` in the test) is exercised against synthetic schemas, one mistake each,
 so a hole in it shows as a failing test and not as a leak.
 
@@ -89,6 +94,87 @@ ones (`two_factor_code_required`, `cooldown`, `changed_meanwhile`, `mail_failed`
 | `ACCOUNT_CHANGED`                                     | 409    | Request: the account moved under it (a reset, a sign-out of the other devices, two-factor on or off). Ask again. |
 | `TWO_FACTOR_CODE_REQUIRED`, `INVALID_TWO_FACTOR_CODE` | 400    | Request, with two-factor on.                                                                                     |
 
+## Deleting an account
+
+`DeleteAccountSection` on `/account` ("מחיקת החשבון") and the page the emailed link opens, `/account/delete`. Shaped
+like the copy above - an emailed single-use link to the account's own address, nothing happens until the last button -
+but irreversible, so it asks one thing more: a box saying the deletion is final.
+
+1. **`POST /api/account/delete`** `{ twoFactorCode? }` - a verified account only (open to one with documents to accept:
+   a right of the person). Emails a link, valid for an hour, to the account's own address and answers `{ sentTo }`.
+   Refused, before anything is counted or a code spent, for an **admin** (`ADMIN_ACCOUNT_NOT_DELETABLE`: there must
+   always be somebody to run the site; the operator removes the role first) and **while the "this was not me" link of
+   an address change is live** (`EMAIL_CHANGE_UNDO_PENDING`, up to 7 days: whoever holds a stolen session could
+   otherwise delete the account and take that way back from the owner). The cooldown (60 s) and the two-factor code
+   work as in the export.
+2. **`/account/delete?token=...`** - sign-in first, the token leaves the address bar at once. It says what goes, what
+   is kept and that the site does not touch the exchange, and deletes **only when the box is ticked and the button
+   pressed** (a scanner that opens the link deletes nothing).
+3. **`POST /api/account/delete/confirm`** `{ token }` - redeems the link for the signed-in account it was issued to
+   (same address, same `sessionVersion`, one atomic `usedAt` claim, one error for every bad link:
+   `INVALID_DELETE_ACCOUNT_TOKEN`), then:
+   1. **The claim** - one atomic write sets the account `closing` and moves its `sessionVersion`, only if it is still
+      exactly what the link was issued for (active, not an admin, the same address and sessions). Every access token
+      dies on its next request, and no way in accepts an account that is not `active` (sign-in, refresh, Google,
+      reset). From here the account can do nothing.
+   2. **The evidence** - `ClosedAccount` gets the account id, the date and `emailFingerprint`: an HMAC of the address
+      under a key derived from `ENCRYPTION_KEY` (prefixed `v1:`, so a changed scheme or a rotated key can be told from
+      an old row). From an address a claim can be connected to the consents and the log
+      (compute the fingerprint, find the id); the address cannot be read back from the row.
+   3. **The erasure**, from the map (`account-erasure.ts`): the **bots and their exchange keys first** (the
+      `Connection` rows - the keys live inside them), then every collection the map says `erase`, then the account,
+      and **the readable addresses are removed from the person's entries of the security log**: every top-level text in
+      their `metadata` that is shaped like an address (the old and new address of a change, its undo and a correction
+      write one), whatever the action - an address nested deeper is not looked for, so an entry must not put one there -
+      then the account, then **the same sweep once more** for a write that was in flight
+      (a bot being started from a page that was open).
+      `connection.service.ts` also looks at its owner after writing a new bot and takes the bot back out if the owner is
+      no longer `active`.
+   4. The audit entry `account.delete`, the browser's cookies are cleared, and a last email says the account is gone and
+      that **the site does not close positions or cancel keys at the exchange**. A mail that does not leave undoes
+      nothing.
+4. **`/account-deleted`** - public: the confirm page moves there first (its sign-in guard would otherwise send the
+   person to sign in) and this page ends the session in the browser, only when arrived at from the deletion.
+
+| What                                                                                                                | Becomes of it                                                                      |
+| ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| The account, its bots and exchange keys, orders, devices (sessions), every email link and short-lived sign-in state | **Erased**                                                                         |
+| `consents` (what was accepted, and when) and `auditlogs` (the security log)                                         | **Kept**, as the privacy policy says, found by an account id that now names nobody |
+| `ClosedAccount`                                                                                                     | **Kept**: the id, the date and the fingerprint of the address                      |
+| The address and the Google id                                                                                       | Free again: the same person (or anyone) can register with them                     |
+
+The erasure itself (`eraseAccountData`, `closeAccount`) refuses an account that is not `closing`, and refuses to erase by a
+field the schema does not have (a filter Mongoose drops would match every row), so nothing but the claim can start it.
+
+**Nothing is a transaction**, so every step may be run twice and a deletion that is cut off - after the claim, before
+the end - is finished by **`pnpm admin:finish-deletions`** (it takes every `closing` account through the same steps; the
+farewell mail is not re-sent). Such an account is already closed to everyone, and its bots are the first thing erased.
+The request that was cut off answers `409 DELETION_IN_PROGRESS` (and logs `Account deletion was cut off`): the page says the
+account is closed and the deletion will be completed, with no second try. Sign-in to such an account says it is suspended
+(every path refuses what is not `active` with one message) - the person waits for the operator. One account that cannot
+be finished does not stop the others: the script reports it, finishes the rest and exits with an error.
+
+Audit: `account.delete_request` and `account.delete`, with `outcome: failure` and a `reason` for the refused ones
+(`admin`, `email_change_undo_pending`, `two_factor_code_required`, `cooldown`, `changed_meanwhile`, `mail_failed`,
+`unknown`, `wrong_user`, `used`, `expired`, `email_changed`, `sessions_ended`, `erase_failed`, or the code's own
+refusal).
+
+| Code                                                   | Status        | Where                                                                                        |
+| ------------------------------------------------------ | ------------- | -------------------------------------------------------------------------------------------- |
+| `INVALID_DELETE_ACCOUNT_TOKEN`                         | 400           | Confirm: the link is unknown, expired, spent, not this account's, or outdated.               |
+| `DELETE_ACCOUNT_COOLDOWN`                              | 429           | Request: a link went out less than a minute ago.                                             |
+| `ADMIN_ACCOUNT_NOT_DELETABLE`                          | 403           | Request and confirm: an admin.                                                               |
+| `EMAIL_CHANGE_UNDO_PENDING`                            | 409           | Request and confirm: the way back of an address change is still open. The link is not spent. |
+| `EMAIL_NOT_SENT`, `ACCOUNT_CHANGED`, the two 2FA codes | 503, 409, 400 | As in the export.                                                                            |
+
+**Deploy:** new collections (`deleteaccounttokens`, `closedaccounts`) - run `pnpm db:indexes`.
+
+**What the signal worker (stage 5) must do:** treat a connection whose owner is not `active` as nothing to trade for;
+the erasure takes no notice of a signal being executed (`Connection.signalLockUntil`), so an order may be in flight
+while its bot is deleted - the worker must cope with a connection that vanishes under it; and take the orders of a
+deleted account into account: `Order` is erased with the account today because nothing writes
+orders yet - whether trading records have to be kept is a question for the lawyer (`docs/legal.md`, "Before launch").
+
 ## Limits, and what is not covered
 
 - **`securityLog` leaves out the free-form `metadata`** of each entry: a test cannot certify what it holds (other
@@ -121,11 +207,30 @@ ones (`two_factor_code_required`, `cooldown`, `changed_meanwhile`, `mail_failed`
 - **The privacy policy text still sends people to the privacy contact** for access requests. It is not changed here
   (a word of it moves its version and asks everyone again); the lawyer's review of the three texts should mention this
   self-service route.
+- **Deleting an account keeps the consents and the security log forever** until the lawyer sets the period the privacy
+  policy leaves as `[תקופה - למילוי]`; removing the rows after that period is not built (stage 7, "Release conditions").
+- **The link carries its token in the query string** (`/account/delete?token=...`), like the export's, and not in a
+  fragment: the page is behind sign-in, and redeeming it needs the owner's session and mailbox.
+- **A deletion cut off between the claim and the end** is finished by hand (`pnpm admin:finish-deletions`); nothing runs it
+  on a schedule.
+- **A stray row** - a link or a session written in the milliseconds after the final sweep by a request that was already
+  in flight (it passed its `active` check just before the claim) - is possible. It names an account that does not exist,
+  so it opens nothing, but it can hold an address or an IP and nothing erases it later: a sweep of rows whose owner is gone
+  is future work. A bot cannot be left: it is checked after it is written (and the check is recorded in the log).
+- **A suspended account cannot ask for its own deletion** (every route refuses it first); the operator unsuspends it or
+  deletes it by hand. There is no admin tool for that yet.
+- **The log is no longer untouched:** the only change the application makes to an entry is this removal of addresses
+  when its owner is deleted - an insert-only database role for `auditlogs` would stop deletions at `closing`
+  (`docs/database.md`).
 - **Orders:** the model exists and nothing writes it yet (the signal worker). The map classifies it now so the worker
   cannot add a field that is exported by default - revisit `error` and `exchangeResponse` with it.
 
 ## Tests
 
-`personal-data-map.test.ts` (the tripwire) and `data-export.routes.test.ts` (request, download, and a "full" account
-whose file is scanned for every secret it holds and for another account's data). On the site: `PersonalDataSection.test.tsx`
-and `DataExportPage.test.tsx`.
+`personal-data-map.test.ts` (the tripwire, deletion rules included) and `data-export.routes.test.ts` (request, download,
+and a "full" account whose file is scanned for every secret it holds and for another account's data).
+`delete-account.routes.test.ts` (request, confirm, a "full" account erased collection by collection from the map with
+another account's rows untouched, a scan of every collection for the person's secrets, address and name, the bots-first
+order, a deletion that is cut off and finished, an account that moves between the checks and the claim) and, in
+`connection.routes.test.ts`, a bot started while the account is being deleted. On the site: `PersonalDataSection.test.tsx`,
+`DataExportPage.test.tsx`, `DeleteAccountSection.test.tsx`, `DeleteAccountPage.test.tsx` and `AccountDeletedPage.test.tsx`.

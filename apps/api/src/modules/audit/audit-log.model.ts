@@ -6,7 +6,9 @@ import { model, Schema, Types, type InferSchemaType, type Model } from 'mongoose
  * admin action.
  *
  * Nothing in the application ever updates or deletes these - if an incident
- * happens, this is how we reconstruct exactly what occurred.
+ * happens, this is how we reconstruct exactly what occurred. The one exception:
+ * deleting an account removes the readable email addresses from the free-form
+ * `metadata` of that person's entries (`account-erasure.ts`), and nothing else.
  */
 const auditLogSchema = new Schema(
   {

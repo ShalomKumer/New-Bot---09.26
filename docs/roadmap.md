@@ -15,7 +15,7 @@ counted the same way, so the figure is an estimate and says so).
 
 | #   | Stage                          | What it holds                                                                                                                                                      | Status              |
 | --- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------- |
-| 1   | Identity and account           | Registration, sign-in, verification, recovery, two-factor, the account page, consent - and what is left: export, deletion, unverified addresses, devices, re-auth. | **Open, about 75%** |
+| 1   | Identity and account           | Registration, sign-in, verification, recovery, two-factor, the account page, consent - and what is left: export, deletion, unverified addresses, devices, re-auth. | **Open, about 82%** |
 | 2   | Pages that can be built now    | A public home page, the operator's window (users, audit log, consents), help and contact.                                                                          | Not started         |
 | 3   | Professional design (Figma)    | A design system, then page by page - including the pages that have no data yet. The locked tokens in `docs/design.md` are the user's to open.                      | Not started         |
 | 4   | The design, built page by page | Each page: function, then design, then rebuilt.                                                                                                                    | Not started         |
@@ -36,20 +36,22 @@ the worker does with a signal, so it is decided before the worker's design, not 
 
 Stage 1, in this order (each removed when it ships, and the percent above is recounted):
 
-1. `feature/delete-account` (large) - closing an account: bots stopped and their keys deleted, personal data erased,
-   the evidence kept as the privacy policy says.
-2. `feature/unverified-address` (medium) - a verified registration may take the address of an unverified account
+1. `feature/unverified-address` (medium) - a verified registration may take the address of an unverified account
    (today a typo, or a stranger, holds it for good); with the "did you mean gmail.com?" suggestion (small) if it fits.
-3. `feature/session-devices` (small) - the devices listed one by one, with the text buttons raised to 44px (small).
-4. `feature/recent-reauth` (medium) - recent re-authentication for other sensitive actions. Optional: decided with
+2. `feature/session-devices` (small) - the devices listed one by one, with the text buttons raised to 44px (small).
+3. `feature/recent-reauth` (medium) - recent re-authentication for other sensitive actions. Optional: decided with
    the user at the end of the stage.
 
 The user's direction (2026-10-07): everything that needs a **real** exchange connection - the signal worker, the
 connectivity monitor, the bot's own numbers - waits until most of the front end is done.
 
-Shipped most recently: `feature/export-my-data` - an account downloads a copy of the personal data held about it
+Shipped most recently: `feature/delete-account` - an account deletes itself (an emailed single-use link, a confirm
+page with a box saying it is final): the bots and their exchange keys go first, then everything the map of personal
+data says to erase, then the account; the consents and the security log stay, with a fingerprint of the address to
+connect a later claim to them; closed to an admin and while an address change can still be undone
+(`docs/personal-data.md`, "Deleting an account") -, before it `feature/export-my-data` - an account downloads a copy of the personal data held about it
 (an emailed single-use link, the file made only when its button is pressed, no secret in it), built from a
-classified map of every collection and field of the database that account deletion will read
+classified map of every collection and field of the database that account deletion reads
 (`docs/personal-data.md`) -, before it `feature/legal-consent` - the terms of use, the privacy policy and the risk disclosure,
 versioned; the acceptance is recorded as evidence at registration, on the accept screen (a Google account, or
 a text that moved) and for every bot that starts, and the API closes the product to an account without it
@@ -94,6 +96,13 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
   to a network, which is fine only while the two never share a database). See
   `docs/binance-adapter.md`.
 
+- **Retention after an account is deleted (`feature/delete-account`, 2026-10-10):** deleting an account keeps its
+  `consents` and security log, and the fingerprint of its address, with **no end date** (the privacy policy says
+  `[תקופה - למילוי]`). Once the lawyer sets the period, build the removal of those rows when it ends, and decide with
+  the lawyer whether `orders` (erased with the account today, nothing writes them yet) must be kept instead
+  (`docs/personal-data.md`, `docs/legal.md`, "Before launch").
+- **The deletion that is cut off** is finished by hand (`pnpm admin:finish-deletions`); before real users, run it on a
+  schedule or at boot, or alert on a `closing` account that is older than a few minutes.
 - **Account tag, keyed (QA, 2026-10-07):** `account.token` (`accountTokenOf`,
   `connection.service.ts`) is a plain truncated SHA-256 of the bot's id, the exchange and the
   exchange's own id, and an exchange id is short enough to be guessed back out of it. It goes only

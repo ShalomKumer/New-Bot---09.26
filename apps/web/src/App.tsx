@@ -23,7 +23,9 @@ import { VerifyEmailPage } from './pages/auth/VerifyEmailPage.js';
 import { AccountPage } from './pages/account/AccountPage.js';
 import { AddPasswordPage } from './pages/account/AddPasswordPage.js';
 import { ConfirmEmailChangePage } from './pages/account/ConfirmEmailChangePage.js';
+import { AccountDeletedPage } from './pages/account/AccountDeletedPage.js';
 import { DataExportPage } from './pages/account/DataExportPage.js';
+import { DeleteAccountPage } from './pages/account/DeleteAccountPage.js';
 import { HomePage } from './pages/HomePage.js';
 import { AcceptLegalPage } from './pages/legal/AcceptLegalPage.js';
 import { LegalDocumentPage } from './pages/legal/LegalDocumentPage.js';
@@ -56,6 +58,8 @@ export const App = ({ client, botsClient }: AppProps) => (
             {/* Open to everyone: the emailed link must work for whoever holds it, signed in or not. */}
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/undo-email-change" element={<UndoEmailChangePage />} />
+            {/* Where a deleted account lands: public, there is nothing left to sign in to. */}
+            <Route path="/account-deleted" element={<AccountDeletedPage />} />
             {/* Open to everyone: the documents are read before signing up, and from the footer. */}
             <Route path="/legal/terms" element={<LegalDocumentPage document="terms" />} />
             <Route path="/legal/privacy" element={<LegalDocumentPage document="privacy" />} />
@@ -82,6 +86,8 @@ export const App = ({ client, botsClient }: AppProps) => (
               <Route path="/account" element={<AccountPage />} />
               {/* The link from the data-export email: a right of the person, not a part of the product. */}
               <Route path="/account/export" element={<DataExportPage />} />
+              {/* The link from the deletion email: also a right of the person (even with documents to accept). */}
+              <Route path="/account/delete" element={<DeleteAccountPage />} />
             </Route>
             <Route element={<RequireAdmin />}>
               <Route path="/strategies/new" element={<StrategyCreatePage />} />
