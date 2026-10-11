@@ -2,6 +2,7 @@ import type { Types } from 'mongoose';
 import type { Logger } from '../../../platform/logger.js';
 import { isDuplicateKeyOn } from '../../../platform/db/mongo-errors.js';
 import { createAuditService } from '../../audit/audit.service.js';
+import { releaseUnverifiedAddress } from '../address-claim/release-address.js';
 import { isHeldForUndo } from '../../account/email-change/email-change-undo-token.model.js';
 import { UserModel } from '../../users/user.model.js';
 import { createAddPasswordGrant } from '../add-password/grant.js';
@@ -125,6 +126,41 @@ export const createGoogleAuthService = ({
       return { outcome: await sessions.startSignIn(user, meta) };
     };
 
+    /**
+     * 3. A brand-new user. Google vouched for the email, so it starts verified. Not for an address that
+     * was just taken off an account: its owner may be about to undo that change, and is the person
+     * most likely to try "continue with Google" with it.
+     * (The undo link is written BEFORE the address leaves its account, so an address that no account has
+     * is already held here.)
+     */
+    const createGoogleAccount = async (): Promise<GoogleSignInResult> => {
+      if (await isHeldForUndo(profile.email)) return refuse('address_held', meta);
+      let user;
+      try {
+        user = await UserModel.create({
+          email: profile.email,
+          displayName: displayNameFor(profile),
+          googleId: profile.subject,
+          emailVerified: true,
+          lastLoginAt: now,
+        });
+      } catch (error) {
+        // Two callbacks racing: the unique index wins the race for us, and a second pass finds the
+        // account the other one made (or refuses, if a different Google account made it).
+        const taken = isDuplicateKeyOn(error, 'googleId') || isDuplicateKeyOn(error, 'email');
+        if (taken && retryOnRace) return secondPass();
+        throw error;
+      }
+      audit.record({
+        action: 'auth.google_register',
+        actorUserId: user._id,
+        ip: meta.ip,
+        userAgent: meta.userAgent,
+      });
+      const outcome = await sessions.startSignIn(user, meta);
+      return { outcome, ...(await grantFor(user, meta)) };
+    };
+
     // 1. Returning Google user.
     const linked = await UserModel.findOne({ googleId: profile.subject });
     if (linked !== null) return signInLinked(linked);
@@ -138,7 +174,28 @@ export const createGoogleAuthService = ({
       // Step 1 found no account with this Google id, yet this one has it: another callback of the
       // same person made or linked it between the two lookups.
       if (existing.googleId === profile.subject) return signInLinked(existing);
-      if (!existing.emailVerified || typeof existing.googleId === 'string') {
+      if (!existing.emailVerified && typeof existing.googleId !== 'string') {
+        // Never verified, and Google has just vouched for the inbox: the person who controls it beats the one
+        // who typed it first (a typo, or a stranger). The holder is erased - it holds nothing, the product is
+        // closed to an unverified address - and the address is free for the brand-new account below. Nothing of
+        // the holder is inherited: no password, no name. (An admin, a suspended account and one being erased
+        // are not taken, `releaseUnverifiedAddress`: they stay `link_required`.)
+        const released = await releaseUnverifiedAddress(profile.email);
+        if (released.kind === 'blocked') {
+          if (retryOnRace) return secondPass();
+          return refuse('link_required', meta, existing._id.toString());
+        }
+        if (released.kind === 'released') {
+          audit.record({
+            action: 'account.address_released',
+            actorUserId: released.releasedUserId,
+            ip: meta.ip,
+            userAgent: meta.userAgent,
+          });
+        }
+        return createGoogleAccount();
+      }
+      if (typeof existing.googleId === 'string') {
         return refuse('link_required', meta, existing._id.toString());
       }
       // Atomic, and only on the account as it was read above: still at this address, verified and
@@ -177,36 +234,8 @@ export const createGoogleAuthService = ({
       return { outcome: await sessions.startSignIn(existing, meta) };
     }
 
-    // 3. Brand-new user. Google vouched for the email, so it starts verified. Not for an address that
-    // was just taken off an account: its owner may be about to undo that change, and is the person
-    // most likely to try "continue with Google" with it.
-    // (The undo link is written BEFORE the address leaves its account, so an address that no account has
-    // is already held here.)
-    if (await isHeldForUndo(profile.email)) return refuse('address_held', meta);
-    let user;
-    try {
-      user = await UserModel.create({
-        email: profile.email,
-        displayName: displayNameFor(profile),
-        googleId: profile.subject,
-        emailVerified: true,
-        lastLoginAt: now,
-      });
-    } catch (error) {
-      // Two callbacks racing: the unique index wins the race for us, and a second pass finds the
-      // account the other one made (or refuses, if a different Google account made it).
-      const taken = isDuplicateKeyOn(error, 'googleId') || isDuplicateKeyOn(error, 'email');
-      if (taken && retryOnRace) return secondPass();
-      throw error;
-    }
-    audit.record({
-      action: 'auth.google_register',
-      actorUserId: user._id,
-      ip: meta.ip,
-      userAgent: meta.userAgent,
-    });
-    const outcome = await sessions.startSignIn(user, meta);
-    return { outcome, ...(await grantFor(user, meta)) };
+    // 3. A brand-new user.
+    return createGoogleAccount();
   };
 
   /**

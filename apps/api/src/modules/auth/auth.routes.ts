@@ -52,8 +52,13 @@ export const createAuthRouter = ({
 }: AuthRouterDependencies): Router => {
   const service = createAuthService({ env, logger });
   const verification = createEmailVerificationService({ env, logger, mailer });
-  const passwordReset = createPasswordResetService({ env, logger, mailer });
   const claims = createAddressClaimService({ env, logger, mailer, sessions: service });
+  const passwordReset = createPasswordResetService({
+    env,
+    logger,
+    mailer,
+    addressClaims: claims,
+  });
   const requireAuth = createRequireAuth(env);
   const twoFactorLogin = createTwoFactorLoginService({
     logger,

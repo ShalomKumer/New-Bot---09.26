@@ -19,6 +19,7 @@ import { ConsentModel } from '../../legal/consent.model.js';
 import { UserModel } from '../../users/user.model.js';
 import { EmailVerificationTokenModel } from '../email-verification/email-verification-token.model.js';
 import { hashPassword } from '../password.js';
+import { PasswordResetTokenModel } from '../password-reset/password-reset-token.model.js';
 import { RefreshSessionModel } from '../refresh-session.model.js';
 import { ADDRESS_CLAIM_COOLDOWN_SECONDS } from './address-claim.service.js';
 import { AddressClaimModel } from './address-claim.model.js';
@@ -536,5 +537,87 @@ describe('POST /api/auth/claim-address', () => {
     // The owner simply registers: nobody holds the address now.
     const fresh = await register({ password: OWNER_PASSWORD, displayName: 'The Owner' });
     expect(fresh.status).toBe(201);
+  });
+});
+
+describe('asking to reset the password of an unverified account', () => {
+  const askReset = (email = EMAIL) =>
+    request(app).post('/api/auth/password-reset/request').send({ email });
+  const waitForMails = (count: number) =>
+    vi.waitFor(() => {
+      expect(mailer.sent).toHaveLength(count);
+    });
+
+  it('mails the inbox the address-claim link, never a reset link', async () => {
+    const holderId = await holderRegisters();
+
+    const res = await askReset();
+
+    expect(res.status).toBe(202);
+    await waitForMails(1);
+    expect(claimMails()).toHaveLength(1);
+    expect(mailer.sent[0]!.text).not.toContain('reset-password');
+    expect(await PasswordResetTokenModel.countDocuments({ userId: holderId })).toBe(0);
+    // The registrant's account is as it was: nothing of it was handed out.
+    expect((await UserModel.findById(holderId))?.emailVerified).toBe(false);
+  });
+
+  it('lets the inbox’s owner take the address that way, with a password of their own', async () => {
+    const holderId = await holderRegisters();
+    await askReset();
+    await waitForMails(1);
+    const token = tokenIn(claimMails()[0]!);
+
+    const res = await claim(claimBody(token));
+
+    expect(res.status).toBe(201);
+    expect(await UserModel.findById(holderId)).toBeNull();
+    expect((await UserModel.findOne({ email: EMAIL }))?.displayName).toBe('The Owner');
+  });
+
+  it('sends one mail for a request and a registration at the same moment', async () => {
+    await holderRegisters();
+
+    await Promise.all([askReset(), register()]);
+    await vi.waitFor(async () => {
+      expect(await AddressClaimModel.countDocuments()).toBe(1);
+    });
+
+    expect(claimMails()).toHaveLength(1);
+  });
+
+  it('is answered the same for an address nobody holds', async () => {
+    const res = await askReset('nobody@example.com');
+    expect(res.status).toBe(202);
+    expect(res.body).toEqual({ ok: true });
+    expect(mailer.sent).toHaveLength(0);
+  });
+
+  it('still sends an ordinary reset link to a verified account', async () => {
+    await holderRegisters();
+    await UserModel.updateOne({ email: EMAIL }, { $set: { emailVerified: true } });
+
+    await askReset();
+
+    await waitForMails(1);
+    expect(mailer.sent[0]!.text).toContain('reset-password');
+    expect(claimMails()).toHaveLength(0);
+  });
+
+  it('sends nothing to a suspended unverified account', async () => {
+    await holderRegisters();
+    await UserModel.updateOne({ email: EMAIL }, { $set: { status: 'suspended' } });
+
+    await askReset();
+    // The route answers first and works after: give the work its time before looking for nothing.
+    await vi.waitFor(async () => {
+      expect(
+        await AuditLogModel.countDocuments({
+          action: 'auth.password_reset_requested',
+          'metadata.reason': 'suspended',
+        }),
+      ).toBe(1);
+    });
+    expect(mailer.sent).toHaveLength(0);
   });
 });

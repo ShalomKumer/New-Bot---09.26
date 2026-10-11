@@ -8,6 +8,8 @@ import { createAuditService } from '../../audit/audit.service.js';
 import { UserModel } from '../../users/user.model.js';
 import type { RequestMeta } from '../auth.service.js';
 import { hashPassword, passwordContainsEmail } from '../password.js';
+import type { AddressClaimService } from '../address-claim/address-claim.service.js';
+import { holderIsClaimable } from '../address-claim/release-address.js';
 import {
   createTwoFactorService,
   auditingRefusal,
@@ -60,6 +62,8 @@ export interface PasswordResetDependencies {
   readonly env: Env;
   readonly logger: Logger;
   readonly mailer: Mailer;
+  /** Where an account that never verified its address is sent instead of a reset link. */
+  readonly addressClaims: AddressClaimService;
 }
 
 interface Recipient {
@@ -119,6 +123,7 @@ export const createPasswordResetService = ({
   env,
   logger,
   mailer,
+  addressClaims,
 }: PasswordResetDependencies): PasswordResetService => {
   const audit = createAuditService(logger);
   const twoFactor = createTwoFactorService({ env, logger, mailer });
@@ -143,6 +148,21 @@ export const createPasswordResetService = ({
       if (user === null) return skip('unknown_email');
       const userId = user._id.toString();
       if (user.status !== 'active') return skip('suspended', userId);
+
+      // An account that never verified its address is not one to hand to whoever reads the inbox: its name and
+      // its consents are the registrant's, who may be a stranger. The inbox's owner is mailed the link that
+      // replaces it with a fresh account instead (`address-claim`) - and there they choose their own password.
+      if (await holderIsClaimable(user.email)) {
+        await addressClaims.request(user.email, meta);
+        audit.record({
+          action: 'auth.password_reset_requested',
+          actorUserId: userId,
+          ip: meta.ip,
+          userAgent: meta.userAgent,
+          metadata: { kind: 'address_claim' },
+        });
+        return;
+      }
 
       // One atomic claim is the cooldown: two requests at once cannot both pass it.
       const now = new Date();
