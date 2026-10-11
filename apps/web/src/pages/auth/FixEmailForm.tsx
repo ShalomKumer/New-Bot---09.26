@@ -5,6 +5,7 @@ import { invalidFieldsOf } from '../../api/fieldErrors.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/Alert.js';
 import { Button } from '../../components/Button.js';
+import { EmailInput } from '../../components/EmailInput.js';
 import { Input } from '../../components/Input.js';
 import { TextButton } from '../../components/TextButton.js';
 import { useAuth } from '../../contexts/AuthContext.js';
@@ -116,9 +117,8 @@ export const FixEmailForm = ({ currentEmail, onFixed, onCancel }: FixEmailFormPr
         aria-hidden="true"
         className="sr-only"
       />
-      <Input
+      <EmailInput
         label="הכתובת הנכונה"
-        type="email"
         name="email"
         // Not "email": the browser would offer the address that is wrong.
         autoComplete="off"
@@ -128,6 +128,10 @@ export const FixEmailForm = ({ currentEmail, onFixed, onCancel }: FixEmailFormPr
         dir="ltr"
         value={email}
         onChange={update('email')}
+        onAcceptSuggestion={(address) => {
+          setEmail(address);
+          setErrors((current) => ({ ...current, email: undefined }));
+        }}
         error={errors.email}
         readOnly={submitting}
         autoFocus

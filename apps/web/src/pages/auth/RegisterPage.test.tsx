@@ -368,3 +368,58 @@ describe('RegisterPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('אין חיבור לשרת');
   });
 });
+
+describe('RegisterPage - an address that an unverified account holds', () => {
+  const submitValid = async (client: ReturnType<typeof createFakeAuthClient>) => {
+    client.register.mockResolvedValue({ claimSent: true });
+    await fillValidForm();
+    await userEvent.click(screen.getByRole('button', { name: 'הרשמה' }));
+  };
+
+  it('says a link was sent to the address, instead of going on to the verification page', async () => {
+    const client = renderPage();
+    await submitValid(client);
+
+    expect(await screen.findByText(/כבר רשומה בחשבון שלא אומת/)).toBeInTheDocument();
+    expect(screen.getByText('Dana@Example.com')).toBeInTheDocument();
+    expect(screen.queryByText('verify page')).toBeNull();
+    expect(screen.queryByLabelText('סיסמה')).toBeNull();
+  });
+
+  it('is announced politely, and the focus goes to the page', async () => {
+    const client = renderPage();
+    await submitValid(client);
+
+    await screen.findByText(/כבר רשומה בחשבון שלא אומת/);
+    expect(screen.getByRole('heading', { level: 1, name: 'הרשמה' })).toHaveFocus();
+    expect(document.querySelector('[aria-live="polite"]')?.textContent).toMatch(
+      /שלחנו אליה קישור לפתיחת חשבון/,
+    );
+  });
+
+  it('keeps the new-link button closed for the minute the API holds', async () => {
+    const client = renderPage();
+    await submitValid(client);
+
+    const again = await screen.findByRole('button', { name: /אפשר לבקש שוב בעוד \d+ שניות/ });
+    expect(again).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('goes back to the form with what was typed, for an address that was a slip', async () => {
+    const client = renderPage();
+    await submitValid(client);
+    await userEvent.click(await screen.findByRole('button', { name: /זו לא הכתובת שלי/ }));
+
+    expect(screen.getByLabelText('אימייל')).toHaveValue('Dana@Example.com');
+    expect(screen.getByLabelText('שם')).toHaveValue('  דנה לוי  ');
+  });
+
+  it('still goes on to the verification page for an ordinary registration', async () => {
+    const client = renderPage();
+    client.register.mockResolvedValue(sampleUser());
+    await fillValidForm();
+    await userEvent.click(screen.getByRole('button', { name: 'הרשמה' }));
+
+    expect(await screen.findByText('verify page')).toBeInTheDocument();
+  });
+});

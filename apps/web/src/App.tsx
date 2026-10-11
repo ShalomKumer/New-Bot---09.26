@@ -17,6 +17,7 @@ import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage.js';
 import { LoginPage } from './pages/auth/LoginPage.js';
 import { RegisterPage } from './pages/auth/RegisterPage.js';
 import { ResetPasswordPage } from './pages/auth/ResetPasswordPage.js';
+import { ClaimAddressPage } from './pages/auth/ClaimAddressPage.js';
 import { UndoEmailChangePage } from './pages/auth/UndoEmailChangePage.js';
 import { TwoFactorLoginPage } from './pages/auth/TwoFactorLoginPage.js';
 import { VerifyEmailPage } from './pages/auth/VerifyEmailPage.js';
@@ -58,6 +59,8 @@ export const App = ({ client, botsClient }: AppProps) => (
             {/* Open to everyone: the emailed link must work for whoever holds it, signed in or not. */}
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/undo-email-change" element={<UndoEmailChangePage />} />
+            {/* The link for an address that an unverified account holds: whoever has the inbox opens an account on it. */}
+            <Route path="/claim-address" element={<ClaimAddressPage />} />
             {/* Where a deleted account lands: public, there is nothing left to sign in to. */}
             <Route path="/account-deleted" element={<AccountDeletedPage />} />
             {/* Open to everyone: the documents are read before signing up, and from the footer. */}
