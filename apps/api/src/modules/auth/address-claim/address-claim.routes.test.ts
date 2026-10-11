@@ -630,7 +630,7 @@ describe('POST /api/auth/claim-address', () => {
     expect(await UserModel.countDocuments({ email: EMAIL })).toBe(1);
   });
 
-  it('leaves a cut-off erasure to be finished by hand, and the address is free afterwards', async () => {
+  it('finishes a cut-off erasure itself when the same link is used again', async () => {
     const holderId = await holderRegisters();
     const token = await ownerAsks();
     vi.spyOn(UserModel, 'deleteOne').mockRejectedValueOnce(new Error('cut off'));
@@ -639,17 +639,46 @@ describe('POST /api/auth/claim-address', () => {
     expect(cut.status).toBe(500);
     expect((await UserModel.findById(holderId))?.status).toBe('closing');
 
-    // While it is closing, the address is not free: the link is refused, not forced.
-    expect((await claim(claimBody(token))).status).toBe(400);
+    // The link was handed back, and the person holds the proof of the inbox: the half-done release is finished.
+    const retry = await claim(claimBody(token));
+
+    expect(retry.status).toBe(201);
+    expect(await UserModel.findById(holderId)).toBeNull();
+    expect(await UserModel.countDocuments({ email: EMAIL })).toBe(1);
+    expect((await UserModel.findOne({ email: EMAIL }))?.displayName).toBe('The Owner');
+    expect(await ClosedAccountModel.countDocuments()).toBe(0);
+  });
+
+  it('does not finish the erasure of a verified account that is being deleted by its owner', async () => {
+    const holderId = await holderRegisters();
+    const token = await ownerAsks();
+    await UserModel.updateOne(
+      { _id: holderId },
+      { $set: { status: 'closing', emailVerified: true } },
+    );
+
+    const res = await claim(claimBody(token));
+
+    expect(res.status).toBe(400);
+    expect(await UserModel.findById(holderId)).not.toBeNull();
+  });
+
+  it('finishes a cut-off release by hand without writing a fingerprint, which a deletion would', async () => {
+    const holderId = await holderRegisters();
+    const token = await ownerAsks();
+    vi.spyOn(UserModel, 'deleteOne').mockRejectedValueOnce(new Error('cut off'));
+    expect((await claim(claimBody(token))).status).toBe(500);
 
     const { finished, failed } = await finishClosingAccounts(
       loadEncryptionKey(env.ENCRYPTION_KEY),
       new Date(),
     );
+
     expect(failed).toEqual([]);
     expect(finished.map(String)).toEqual([holderId]);
     expect(await UserModel.findById(holderId)).toBeNull();
-
+    // The address was never the holder's: nothing connects it to the holder's consents and log.
+    expect(await ClosedAccountModel.countDocuments()).toBe(0);
     // The owner simply registers: nobody holds the address now.
     const fresh = await register({ password: OWNER_PASSWORD, displayName: 'The Owner' });
     expect(fresh.status).toBe(201);

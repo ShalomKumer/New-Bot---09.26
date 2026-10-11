@@ -128,6 +128,7 @@ export const RegisterPage = () => {
 
   /** Registers with what is in the form; a held address is answered with a link instead of an account. */
   const send = async () => {
+    setFormError(null);
     setSubmitting(true);
     try {
       const result = await register({
@@ -148,6 +149,11 @@ export const RegisterPage = () => {
       navigate('/verify-email', { replace: true });
     } catch (error) {
       setSubmitting(false);
+      // A new link asked for from the notice: the form is not on the page, so only a message can say what went wrong.
+      if (claimSentTo !== undefined) {
+        setFormError(describeError(error));
+        return;
+      }
       showFailure(error);
       focusFirstInvalid();
     }

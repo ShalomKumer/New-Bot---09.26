@@ -176,6 +176,44 @@ describe('ClaimAddressPage', () => {
     expect(await screen.findByText('register page')).toBeInTheDocument();
   });
 
+  it('treats a token the API calls malformed (a link cut short in a mail) as a dead link', async () => {
+    const client = renderPage();
+    client.claimAddress.mockRejectedValue(
+      new ApiError(400, 'VALIDATION_ERROR', 'Invalid request', [
+        { path: 'token', message: 'must be an address-claim token' },
+      ]),
+    );
+    await heading();
+    await fill();
+    await tick();
+    await userEvent.click(submitButton());
+
+    expect(await screen.findByRole('link', { name: 'להרשמה' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'פתיחת החשבון' })).toBeNull();
+  });
+
+  it('takes an empty token for no link at all', async () => {
+    renderPage('/claim-address#token=');
+    expect(await screen.findByText(/הקישור חסר או שגוי/)).toBeVisible();
+    expect(screen.queryByLabelText('סיסמה')).toBeNull();
+  });
+
+  it('does not tell the person to reload when the documents changed: the link would be lost with the page', async () => {
+    const client = renderPage();
+    client.claimAddress.mockRejectedValue(
+      new ApiError(409, 'LEGAL_VERSION_OUTDATED', 'The documents were updated'),
+    );
+    await heading();
+    await fill();
+    await tick();
+    await userEvent.click(submitButton());
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('פתחו שוב את הקישור מהאימייל');
+    expect(alert).not.toHaveTextContent('רעננו');
+    await waitFor(() => expect(submitButton()).not.toHaveAttribute('aria-disabled'));
+  });
+
   it('sends the person to sign in when the address was taken meanwhile', async () => {
     const client = renderPage();
     client.claimAddress.mockRejectedValue(

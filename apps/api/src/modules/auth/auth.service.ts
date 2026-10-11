@@ -208,6 +208,7 @@ export const createAuthService = ({ env, logger }: { env: Env; logger: Logger })
         return refuseTaken(unavailable);
       }
 
+      // (`address-claim.service.ts` makes an account the same way, verified: keep the two in step.)
       // The evidence goes first, under the id the account is about to get, and the account is created
       // WITH its flags in one write: it is never open without proof, and a failure to write the proof
       // creates no account (the person simply sends the form again). The cost is a row for an account

@@ -60,6 +60,18 @@ describe('suggestEmail', () => {
     'dana@company.co.il',
     'dana@my-firm.io',
     'dana@live.co.il',
+    'dana@ymail.com',
+    'dana@email.com',
+    'dana@cloud.com',
+    'dana@rocketmail.com',
+    'dana@protonmail.ch',
+    'dana@proton.ch',
+    'dana@yahoo.co.in',
+    'dana@yahoo.co.jp',
+    'dana@yahoo.com.au',
+    'dana@gmail.co.il',
+    'dana@line.com',
+    'dana@lime.com',
   ])('says nothing about %s', (typed) => {
     expect(suggestEmail(typed)).toBeUndefined();
   });

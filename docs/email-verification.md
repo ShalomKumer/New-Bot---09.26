@@ -112,8 +112,11 @@ Known and accepted:
   The mail says what the link does and that ignoring it changes nothing - the same reach as the verification mail.
 - A moved-to address is not covered: a **verified** account that changes its address to one an unverified account holds
   gets `EMAIL_TAKEN` (and so does an unverified one that corrects its address - nothing there proves the inbox).
-- A released account that is cut off after the claim stays `closing` until `pnpm admin:finish-deletions`; that run
-  writes the fingerprint, as it does for any closing account.
+- A release that is cut off after the claim leaves the holder `closing`, with the link handed back: the next
+  redemption of the same link **finishes the erasure itself** (an unverified `closing` account can only be a release -
+  the product is closed to it, so nobody could have asked to delete it - and a verified one is never finished this
+  way), and `pnpm admin:finish-deletions` erases it with **no fingerprint** for the same reason. The address stays
+  unavailable only until one of the two runs.
 - Unverified accounts are still never cleaned up: a typo nobody fixed stays until its owner claims the address.
   A retention rule needs a scheduled job (stage 7).
 - A new request replaces the link in an inbox, so anyone who keeps asking (once a minute per address) can keep the

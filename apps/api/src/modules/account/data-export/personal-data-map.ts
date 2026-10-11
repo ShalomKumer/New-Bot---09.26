@@ -80,6 +80,8 @@ export interface EvidenceCollection {
  */
 export interface PreAccountCollection {
   readonly kind: 'pre-account';
+  /** The field that holds the address: the rows go when the account that had the address is deleted. */
+  readonly addressField: string;
   readonly why: string;
 }
 
@@ -371,6 +373,7 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
 
   AddressClaim: {
     kind: 'pre-account',
+    addressField: 'email',
     why: 'a link mailed to an address that has no account of its own: the address and the stored form of the link, for an hour; it points at no account',
   },
 

@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CURRENT_LEGAL_VERSIONS } from '@app/shared';
 import { ApiError, NetworkError } from '../../api/authClient.js';
 import { expectFieldLocked, expectFieldOpen } from '../../test/availability.js';
@@ -403,6 +403,37 @@ describe('RegisterPage - an address that an unverified account holds', () => {
 
     const again = await screen.findByRole('button', { name: /אפשר לבקש שוב בעוד \d+ שניות/ });
     expect(again).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('says what went wrong when a new link cannot be sent, and forgets it once one is', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const client = renderPage();
+      await submitValid(client);
+      await screen.findByText(/כבר רשומה בחשבון שלא אומת/);
+      // The countdown is the API's cooldown: let a minute go by.
+      act(() => {
+        vi.advanceTimersByTime(61_000);
+      });
+      client.register.mockRejectedValueOnce(
+        new ApiError(503, 'EMAIL_NOT_SENT', 'The email could not be sent'),
+      );
+      await userEvent.click(await screen.findByRole('button', { name: 'שליחת קישור חדש' }));
+
+      expect(await screen.findByText('לא הצלחנו לשלוח את האימייל. נסו שוב בעוד רגע')).toBeVisible();
+
+      act(() => {
+        vi.advanceTimersByTime(61_000);
+      });
+      client.register.mockResolvedValueOnce({ claimSent: true });
+      await userEvent.click(await screen.findByRole('button', { name: 'שליחת קישור חדש' }));
+      await waitFor(() =>
+        expect(screen.queryByText('לא הצלחנו לשלוח את האימייל. נסו שוב בעוד רגע')).toBeNull(),
+      );
+      expect(screen.getByText(/ולכן עוד לא פתחנו חשבון חדש/)).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('goes back to the form with what was typed, for an address that was a slip', async () => {

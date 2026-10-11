@@ -253,6 +253,12 @@ describe('the map of personal data', () => {
         const isId = type.instance === 'ObjectId' || element?.instance === 'ObjectId';
         if (isId && path !== '_id') ids.push(path);
       });
+      // Deleting an account takes the address out of these rows (`erasePreAccountRows`): the field must exist.
+      const rule = PERSONAL_DATA_MAP[name];
+      expect(
+        rule?.kind === 'pre-account' && schema.path(rule.addressField),
+        `${name} has no address field`,
+      ).toBeDefined();
       // The field set is pinned: a name, a password echo or a string `userId` joining it is a decision, not an accident.
       const paths: string[] = [];
       schema.eachPath((path) => paths.push(path));

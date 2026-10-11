@@ -15,6 +15,7 @@ import {
   useMemoryMongo,
   waitForAuditEntry,
 } from '../../../test/helpers.js';
+import { AddressClaimModel } from '../../auth/address-claim/address-claim.model.js';
 import { AuditLogModel } from '../../audit/audit-log.model.js';
 import { AddPasswordGrantModel } from '../../auth/add-password/grant.model.js';
 import { EmailVerificationTokenModel } from '../../auth/email-verification/email-verification-token.model.js';
@@ -994,6 +995,29 @@ describe('a deletion that is cut off', () => {
     expect(first(bots)).toBeLessThan(first(sessions));
     expect(first(account)).toBeGreaterThan(first(orders));
     expect(first(account)).toBeGreaterThan(first(sessions));
+  });
+
+  it('takes the address out of the pre-account rows too: the claim link of the address goes with the account', async () => {
+    const user = await makeUser();
+    await AddressClaimModel.create({
+      email: EMAIL,
+      tokenHash: 'p'.repeat(64),
+      sentAt: new Date(),
+      expiresAt: new Date(Date.now() + 3600_000),
+    });
+    await AddressClaimModel.create({
+      email: OTHER,
+      tokenHash: 'q'.repeat(64),
+      sentAt: new Date(),
+      expiresAt: new Date(Date.now() + 3600_000),
+    });
+    const cookie = await signIn();
+    expect((await confirm(cookie, await askAndRead(cookie))).status).toBe(200);
+
+    expect(await UserModel.findById(user._id)).toBeNull();
+    expect(await AddressClaimModel.countDocuments({ email: EMAIL })).toBe(0);
+    // Somebody else's address is not touched.
+    expect(await AddressClaimModel.countDocuments({ email: OTHER })).toBe(1);
   });
 
   it('running the erasure twice changes nothing the second time', async () => {

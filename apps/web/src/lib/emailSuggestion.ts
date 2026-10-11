@@ -23,25 +23,53 @@ const PROVIDERS = [
   'yahoo.co.il',
 ];
 
-/** Real domains that look like a typo of a provider (`mail.com` is not `gmail.com`): never "corrected". */
+/**
+ * Real domains that look like a typo of a provider (`mail.com` is not `gmail.com`, `ymail.com` is Yahoo's): never
+ * "corrected". The more of them, the fewer people are told that their right address is wrong.
+ */
 const OTHER_REAL_DOMAINS = [
   'mail.com',
+  'email.com',
+  'ymail.com',
+  'rocketmail.com',
+  'cloud.com',
   'gmx.com',
   'gmx.net',
+  'gmx.de',
   'me.com',
+  'mac.com',
   'aol.com',
   'pm.me',
   'zoho.com',
   'yandex.com',
-  'hotmail.co.uk',
-  'yahoo.co.uk',
-  'outlook.co.il',
-  'live.co.il',
-  'hotmail.co.il',
+  'yandex.ru',
+  'mail.ru',
   'inbox.com',
   'fastmail.com',
   'tutanota.com',
   'hey.com',
+  'hotmail.co.uk',
+  'hotmail.co.il',
+  'hotmail.fr',
+  'hotmail.de',
+  'hotmail.it',
+  'hotmail.es',
+  'yahoo.co.uk',
+  'yahoo.co.in',
+  'yahoo.co.jp',
+  'yahoo.fr',
+  'yahoo.de',
+  'yahoo.it',
+  'yahoo.es',
+  'yahoo.ca',
+  'outlook.co.il',
+  'outlook.fr',
+  'outlook.de',
+  'live.co.il',
+  'live.co.uk',
+  'live.fr',
+  'live.nl',
+  'protonmail.ch',
 ];
 
 const KNOWN = new Set([...PROVIDERS, ...OTHER_REAL_DOMAINS]);
@@ -69,8 +97,18 @@ export const editDistance = (a: string, b: string): number => {
   return d[a.length]![b.length]!;
 };
 
-/** How far a typo may be from a provider: one slip for the short names (`live.com`), two for the rest. */
-const allowedDistance = (provider: string): number => (provider.length <= 8 ? 1 : 2);
+/** The name of a domain and the rest (`walla.co.il` -> `walla`, `co.il`). */
+const split = (domain: string): { readonly label: string; readonly suffix: string } => {
+  const dot = domain.indexOf('.');
+  return { label: domain.slice(0, dot), suffix: domain.slice(dot + 1) };
+};
+
+/**
+ * How far the NAME of a typo may be from a provider's: nothing for the short ones (`live` and `line` are both
+ * real), one slip for the middle sized, two for the long.
+ */
+const allowedLabelDistance = (label: string): number =>
+  label.length <= 4 ? 0 : label.length <= 6 ? 1 : 2;
 
 /**
  * The address the person probably meant, or `undefined` when there is nothing to suggest: no domain yet,
@@ -85,10 +123,16 @@ export const suggestEmail = (typed: string): string | undefined => {
   if (domain === '' || !domain.includes('.')) return undefined;
   if (KNOWN.has(domain)) return undefined;
 
+  // The name may be a slip away from a provider's, and the ending at most one slip away from its own (`.con`,
+  // `.co`, `.co.l`) - never a different country's (`yahoo.co.jp` is not a typo of `yahoo.co.il`).
+  const parts = split(domain);
   let best: { readonly provider: string; readonly distance: number } | undefined;
   for (const provider of PROVIDERS) {
-    const distance = editDistance(domain, provider);
-    if (distance > allowedDistance(provider)) continue;
+    const known = split(provider);
+    const label = editDistance(parts.label, known.label);
+    const suffix = editDistance(parts.suffix, known.suffix);
+    if (label > allowedLabelDistance(known.label) || suffix > 1) continue;
+    const distance = label + suffix;
     if (best === undefined || distance < best.distance) best = { provider, distance };
   }
   if (best !== undefined) return `${local}@${best.provider}`;

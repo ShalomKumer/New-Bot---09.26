@@ -184,7 +184,9 @@ An account that never verified its address can be erased by someone else: whoeve
 the account - and what stays is the same (the consents and the log). The difference is `ClosedAccount`: **no row is
 written**, because the fingerprint connects the address to the evidence of the account that had it, and an address
 that was never the holder's must not connect its real owner to a stranger's consents (which hold the stranger's
-address and browser). The `pre-account` kind has a test of its own: no id of any account, and an expiry.
+address and browser). The `pre-account` kind has a test of its own: no id of any account, an expiry, and a pinned field set. Its rows hold
+an address, so deleting an account takes that address out of them (`addressField` in the map - the claim link of an
+address that verified meanwhile does not outlive its account); a release does not, it is the link being used.
 
 ## Limits, and what is not covered
 

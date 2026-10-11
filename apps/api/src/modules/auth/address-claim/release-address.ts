@@ -55,7 +55,7 @@ export type ReleaseOutcome =
  *
  * The claim matches the account as it was read - same address, still unverified - so a verification
  * that lands first wins, and the answer is `blocked`. A run that is cut off after the claim leaves a
- * `closing` account, which `admin:finish-deletions` finishes.
+ * `closing` account: the next redemption of the link finishes it (below), or `admin:finish-deletions` does.
  */
 export const releaseUnverifiedAddress = async (email: string): Promise<ReleaseOutcome> => {
   if (await isHeldForUndo(email)) return { kind: 'blocked' };
@@ -67,6 +67,20 @@ export const releaseUnverifiedAddress = async (email: string): Promise<ReleaseOu
   // no bot. If one ever did, erasing it would delete a bot and its exchange key without closing a position -
   // that is a person's to decide (an operator's), never a stranger's by claiming an address.
   if ((await ConnectionModel.exists({ userId: holder._id })) !== null) return { kind: 'blocked' };
+
+  // A release that was cut off after its claim left the holder `closing`. Such an account can only be ours: the
+  // product is closed to an unverified address, so nobody could have asked to delete it themselves - and a
+  // verified account being deleted is never this (`emailVerified`). Finish what was started instead of leaving the
+  // address stuck until an operator runs `admin:finish-deletions`: the person holds the proof of the inbox.
+  if (
+    holder.status === 'closing' &&
+    !holder.emailVerified &&
+    holder.role === 'user' &&
+    typeof holder.googleId !== 'string'
+  ) {
+    await eraseAccountData(holder._id);
+    return { kind: 'released', releasedUserId: holder._id };
+  }
 
   const claimed = await UserModel.findOneAndUpdate(
     { _id: holder._id, email, sessionVersion: holder.sessionVersion, ...CLAIMABLE },

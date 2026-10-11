@@ -13,6 +13,7 @@ import { useAuth } from '../../contexts/AuthContext.js';
 import { focusPageHeading } from '../../hooks/focusPageHeading.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import { shownAccountVersions } from '../../legal/documents.js';
+import { tokenOfHash } from './tokenOfHash.js';
 import {
   PASSWORD_MIN_LENGTH,
   validateDisplayName,
@@ -28,6 +29,9 @@ const EMPTY: Values = { displayName: '', password: '', confirmation: '' };
 
 const LEGAL_ERROR = 'יש לאשר את תנאי השימוש ואת מדיניות הפרטיות כדי להמשיך';
 
+const OUTDATED_MESSAGE =
+  'המסמכים עודכנו מאז שהדף נטען. פתחו שוב את הקישור מהאימייל, קראו את הנוסח העדכני ונסו שוב';
+
 const MISSING_MESSAGE = 'הקישור חסר או שגוי. פתחו אותו שוב מהאימייל, או בקשו קישור חדש בהרשמה';
 
 type Outcome =
@@ -42,10 +46,6 @@ type Outcome =
     }
   /** The address has no token: nothing here can work. */
   | { readonly status: 'missing' };
-
-/** The link carries its token in the fragment, which no server - ours, a CDN, a proxy - ever sees. */
-const tokenOfHash = (hash: string): string | null =>
-  new URLSearchParams(hash.replace(/^#/, '')).get('token');
 
 const hasErrors = (errors: Errors): boolean =>
   Object.values(errors).some((message) => message !== undefined);
@@ -106,8 +106,12 @@ export const ClaimAddressPage = () => {
         return;
       }
     }
-    // The link is spent or dead, or somebody took the address meanwhile: asking again answers the same.
-    if (error instanceof ApiError && error.code === 'INVALID_ADDRESS_CLAIM_TOKEN') {
+    // The link is spent or dead, or somebody took the address meanwhile: asking again answers the same. (A token
+    // the API calls malformed - a mail client cut it short - is dead like any other.)
+    if (
+      invalid.has('token') ||
+      (error instanceof ApiError && error.code === 'INVALID_ADDRESS_CLAIM_TOKEN')
+    ) {
       setOutcome({
         status: 'dead',
         message: describeError(error),
@@ -124,7 +128,13 @@ export const ClaimAddressPage = () => {
       return;
     }
     setOutcome({ status: 'ready' });
-    setFormError(describeError(error));
+    // "Reload the page" is the usual advice for old documents, but here it would lose the link: it is out of the
+    // address bar already. Only the mail has it.
+    setFormError(
+      error instanceof ApiError && error.code === 'LEGAL_VERSION_OUTDATED'
+        ? OUTDATED_MESSAGE
+        : describeError(error),
+    );
   };
 
   const submit = (event: FormEvent<HTMLFormElement>) => {

@@ -177,6 +177,9 @@ export const createAddressClaimService = ({
       );
       if (consumed === null) return fail('used');
 
+      // The same steps as a registration (`auth.service.ts`, `register`) - the evidence before the account, the
+      // account with its flags in one write, the unique index having the last word - except that the address is
+      // verified. A change to one is a change to the other.
       const makeAccount = async () => {
         const released = await releaseUnverifiedAddress(email);
         if (released.kind === 'blocked') return fail('address_unavailable');
