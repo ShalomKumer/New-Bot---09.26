@@ -145,6 +145,17 @@ describe('the devices signed in to the account', () => {
     ).toBeInTheDocument();
   });
 
+  it('lets a long address and the badge behave on a narrow screen (jsdom has no layout: the guards are pinned)', async () => {
+    await ready([THIS, sampleDevice({ id: 'v6', ip: '2001:0db8:85a3:0000:0000:8a2e:0370:7334' })]);
+
+    // An IPv6 address has no place to break: it must be allowed to, or it runs under the button.
+    expect(
+      within(rowOf('2001:0db8')).getByText('2001:0db8:85a3:0000:0000:8a2e:0370:7334').closest('p'),
+    ).toHaveClass('[overflow-wrap:anywhere]');
+    // The badge is never split over two lines.
+    expect(within(rowOf('המכשיר הזה')).getByText('המכשיר הזה')).toHaveClass('whitespace-nowrap');
+  });
+
   it('says how soon each kind of ending takes hold', async () => {
     await ready();
 
