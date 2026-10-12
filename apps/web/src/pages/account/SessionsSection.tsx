@@ -11,12 +11,14 @@ import { timeAgo } from '../../lib/relativeTime.js';
 import { sectionClassName } from './sectionStyle.js';
 
 const DONE_MESSAGE = 'כל המכשירים האחרים נותקו. הדפדפן הזה נשאר מחובר';
-const ENDED_MESSAGE = 'המכשיר נותק';
+// Not "cut off": the device keeps its short access pass for up to 15 minutes (the card says so under the list).
+const ENDED_MESSAGE = 'המכשיר נותק. הגישה שלו נסגרת תוך עד 15 דקות';
 
+/** What was last heard about the devices, and in which `sessionEpoch` - an answer from before the sign-ins changed is old. */
 type Devices =
   | { readonly status: 'loading' }
-  | { readonly status: 'failed'; readonly message: string }
-  | { readonly status: 'ready'; readonly devices: readonly Device[] };
+  | { readonly status: 'failed'; readonly message: string; readonly epoch: number }
+  | { readonly status: 'ready'; readonly devices: readonly Device[]; readonly epoch: number };
 
 /** "Chrome ב-Windows": what a person recognises. Either part may be unknown. */
 const nameOf = (device: Device): string => {
@@ -91,7 +93,7 @@ const DeviceRow = ({ device, ending, locked, onEnd }: DeviceRowProps) => {
  * others at once. Ending one is cheap to undo (that device signs in again), so neither asks to confirm.
  */
 export const SessionsSection = () => {
-  const { signOutOthers, listDevices, endDevice } = useAuth();
+  const { signOutOthers, listDevices, endDevice, sessionEpoch } = useAuth();
   const announce = useAnnounce();
   const headingId = useId();
 
@@ -109,20 +111,32 @@ export const SessionsSection = () => {
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
 
+  // Asked again when the sign-ins change under it: a password changed above this card, two-factor turned on, "sign out
+  // all others" - each ends every other sign-in and gives this browser a new one (and a new id).
   useEffect(() => {
     let cancelled = false;
+    const epoch = sessionEpoch;
     calls.current
       .listDevices()
       .then((loaded) => {
-        if (!cancelled) setDevices({ status: 'ready', devices: loaded });
+        if (!cancelled) setDevices({ status: 'ready', devices: loaded, epoch });
       })
       .catch((failure: unknown) => {
-        if (!cancelled) setDevices({ status: 'failed', message: describeError(failure) });
+        if (!cancelled) setDevices({ status: 'failed', message: describeError(failure), epoch });
       });
     return () => {
       cancelled = true;
     };
-  }, [attempt]);
+  }, [attempt, sessionEpoch]);
+
+  // Until the answer to that second question arrives, nothing from before it is shown as it was: the other
+  // devices are already gone (so no button for them), and an old failure is not the answer to the new question.
+  const shown: Devices =
+    devices.status === 'ready' && devices.epoch !== sessionEpoch
+      ? { ...devices, devices: devices.devices.filter(({ current }) => current) }
+      : devices.status === 'failed' && devices.epoch !== sessionEpoch
+        ? { status: 'loading' }
+        : devices;
 
   // Ending a device removes the button that had focus: hand it to the list, not to the top of the page.
   const list = useRef<HTMLUListElement>(null);
@@ -143,7 +157,7 @@ export const SessionsSection = () => {
       focusListNext.current = true;
       setDevices((current) =>
         current.status === 'ready'
-          ? { status: 'ready', devices: current.devices.filter(({ id }) => id !== device.id) }
+          ? { ...current, devices: current.devices.filter(({ id }) => id !== device.id) }
           : current,
       );
       announce(ENDED_MESSAGE);
@@ -163,14 +177,6 @@ export const SessionsSection = () => {
       await signOutOthers();
       setDone(true);
       announce(DONE_MESSAGE);
-      // Every other sign-in is gone: take them off the screen now, not when the answer arrives. This browser
-      // got a new sign-in (a new id), so the list is asked for again.
-      setDevices((current) =>
-        current.status === 'ready'
-          ? { status: 'ready', devices: current.devices.filter(({ current: here }) => here) }
-          : current,
-      );
-      setAttempt((current) => current + 1);
     } catch (failure) {
       setError(describeError(failure));
     } finally {
@@ -178,8 +184,7 @@ export const SessionsSection = () => {
     }
   };
 
-  const others =
-    devices.status === 'ready' ? devices.devices.filter((device) => !device.current) : [];
+  const others = shown.status === 'ready' ? shown.devices.filter((device) => !device.current) : [];
 
   return (
     <section aria-labelledby={headingId} className={sectionClassName}>
@@ -190,11 +195,11 @@ export const SessionsSection = () => {
         אלה המכשירים שמחוברים לחשבון. מכשיר שאינכם מזהים? אפשר לנתק אותו, או את כולם בבת אחת.
       </p>
 
-      {devices.status === 'loading' && <LoadingState />}
+      {shown.status === 'loading' && <LoadingState />}
 
-      {devices.status === 'failed' && (
+      {shown.status === 'failed' && (
         <>
-          <Alert tone="error">{devices.message}</Alert>
+          <Alert tone="error">{shown.message}</Alert>
           <TextButton
             onClick={() => {
               setDevices({ status: 'loading' });
@@ -207,7 +212,7 @@ export const SessionsSection = () => {
         </>
       )}
 
-      {devices.status === 'ready' && (
+      {shown.status === 'ready' && (
         <>
           <ul
             ref={list}
@@ -215,7 +220,7 @@ export const SessionsSection = () => {
             aria-labelledby={headingId}
             className="flex flex-col divide-y divide-line rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
           >
-            {devices.devices.map((device) => (
+            {shown.devices.map((device) => (
               <DeviceRow
                 key={device.id}
                 device={device}

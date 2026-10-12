@@ -208,7 +208,9 @@ again does not end their session (a login revokes nothing): the owner presses it
 changes the password, which ends every session.
 
 This browser gets a NEW sign-in out of it (`issueSession` starts a new family), so its device id changes: the
-page asks for the list again afterwards.
+page asks for the list again afterwards. So it does after anything else that ends every other sign-in and gives this
+browser a new one - a password changed or added, two-factor turned on or off: `AuthContext` counts them
+(`sessionEpoch`), and until the new answer arrives the card shows no other device and no old failure.
 
 ## Devices
 
@@ -223,8 +225,9 @@ A row of the list is `{ id, current, browser, os, ip, lastActiveAt }`:
 
 - `browser` and `os` are two short fixed names read from the `User-Agent` stored when the sign-in started
   (`devices/device-label.ts`: Chrome, Edge, Opera, Samsung Internet, Firefox, Safari; Windows, macOS, iOS,
-  Android, ChromeOS, Linux), `null` where nothing is recognised. The agent itself is text the client wrote about
-  itself: it is never sent back, and nothing is decided by it.
+  Android, ChromeOS, Linux), `null` where nothing is recognised. Safari on a Mac is `macOS / iPadOS`: since iPadOS 13
+  an iPad's Safari says it is a Mac, word for word, and a person would not know their own iPad. The agent itself is
+  text the client wrote about itself: it is never sent back, and nothing is decided by it.
 - `ip` is the address stored with the sign-in, without a `::ffff:` prefix. It is already part of the person's own
   copy of their data (`docs/personal-data.md`).
 - `lastActiveAt` is when the live token was written - the last renewal. An open browser renews every 15 minutes
@@ -240,9 +243,12 @@ A row of the list is `{ id, current, browser, os, ip, lastActiveAt }`:
 | Audit `account.end_device`: success with the `familyId`, failure with a reason (`no_refresh_token`, `refresh_token_not_live`, `changed_meanwhile`).                           | The same trail as `account.sign_out_others`.                                                                                                                                                           |
 
 **A device that was ended keeps its access token until it runs out - up to 15 minutes.** Access tokens are
-checked against the account's `sessionVersion`, not against the device, and a per-device check would put a database
-read on every request. "Sign out all others" moves the version and is instant; the page says both, next to the
-buttons. Someone who suspects a stranger ends the device and then presses the instant one.
+checked against the account's `sessionVersion`, and the token carries no device. (Not for want of a read: `requireAuth`
+loads the account on every request already.) Cutting one device off at once would take a device id inside the token
+(`fid`) and a short list of the devices just ended on the account - for as long as a token lives - checked beside the
+version: a design of its own, not built (`docs/roadmap.md`). "Sign out all others" moves the version and is instant;
+the page says both, next to the buttons, and what it tells a screen reader after an ending says the same. Someone who
+suspects a stranger ends the device and then presses the instant one.
 
 Neither call asks for the password or a two-factor code: ending is cheap to undo (that device signs in again),
 like "sign out all others". What can take an account over - changing the password, a reset - already demands the

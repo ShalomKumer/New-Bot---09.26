@@ -82,6 +82,41 @@ const rowOf = (name: RegExp | string) =>
         : name.test(item.textContent ?? ''),
     )!;
 
+describe('a change made elsewhere on the page that ends every other sign-in', () => {
+  const field = (label: string) => screen.getByLabelText(label);
+  const paste = async (label: string, text: string) => {
+    await userEvent.click(field(label));
+    await userEvent.paste(text);
+  };
+
+  it('takes the other devices off the list at once and asks for it again - this browser has a new sign-in', async () => {
+    let arrive: ((devices: readonly Device[]) => void) | undefined;
+    const client = await ready(undefined, (c) => {
+      c.listDevices.mockResolvedValueOnce([THIS, PHONE, LAPTOP]).mockReturnValueOnce(
+        new Promise<readonly Device[]>((resolve) => {
+          arrive = resolve;
+        }),
+      );
+    });
+
+    await paste('סיסמה נוכחית', 'correct horse battery staple');
+    await paste('סיסמה חדשה', 'a brand new passphrase 42');
+    await paste('אימות סיסמה חדשה', 'a brand new passphrase 42');
+    await userEvent.click(screen.getByRole('button', { name: 'שינוי סיסמה' }));
+
+    await waitFor(() => expect(client.changePassword).toHaveBeenCalledOnce());
+    await waitFor(() => expect(client.listDevices).toHaveBeenCalledTimes(2));
+    // The second answer has not come: the phone and the laptop are already over, and nobody is offered a button for them.
+    expect(inSection().getAllByRole('listitem')).toHaveLength(1);
+    expect(inSection().queryByRole('button', { name: /^ניתוק (?!מכל)/ })).not.toBeInTheDocument();
+
+    arrive?.([{ ...THIS, id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd' }]);
+    await waitFor(() =>
+      expect(inSection().getByText('אין מכשירים אחרים מחוברים.')).toBeInTheDocument(),
+    );
+  });
+});
+
 describe('the devices signed in to the account', () => {
   it('lists this browser first, marked, and every other one with a way to end it', async () => {
     await ready();
@@ -175,7 +210,8 @@ describe('the devices signed in to the account', () => {
       await waitFor(() => expect(inSection().queryByText('Safari ב-iOS')).not.toBeInTheDocument());
       expect(inSection().getAllByRole('listitem')).toHaveLength(2);
       expect(inSection().getByText('Chrome ב-Windows')).toBeInTheDocument();
-      expect(announcement()).toHaveTextContent('המכשיר נותק');
+      // Said as it is: the device is signed out, but its short access pass runs out on its own.
+      expect(announcement()).toHaveTextContent('המכשיר נותק. הגישה שלו נסגרת תוך עד 15 דקות');
       expect(inSection().getByRole('list')).toHaveFocus();
       expect(client.signOutOthers).not.toHaveBeenCalled();
     });
@@ -344,6 +380,32 @@ describe('the devices signed in to the account', () => {
 
       expect(within(region).getAllByRole('listitem')).toHaveLength(1);
       expect(within(region).queryByText('Safari ב-iOS')).not.toBeInTheDocument();
+    });
+
+    it('shows a load error no longer, once the sign-ins change: the question is asked again', async () => {
+      let arrive: ((devices: readonly Device[]) => void) | undefined;
+      const client = renderPage(undefined, (c) => {
+        c.listDevices.mockRejectedValueOnce(new NetworkError()).mockReturnValueOnce(
+          new Promise<readonly Device[]>((resolve) => {
+            arrive = resolve;
+          }),
+        );
+      });
+      const region = await screen.findByRole('region', { name: 'מכשירים מחוברים' });
+      expect(await within(region).findByRole('alert')).toHaveTextContent('אין חיבור לשרת');
+
+      await userEvent.click(
+        within(region).getByRole('button', { name: 'ניתוק מכל המכשירים האחרים' }),
+      );
+
+      // While the new answer is on its way, the old failure is not shown as if it were the answer.
+      await waitFor(() => expect(client.listDevices).toHaveBeenCalledTimes(2));
+      expect(within(region).queryByRole('alert')).not.toBeInTheDocument();
+      expect(within(region).queryByRole('button', { name: 'נסו שוב' })).not.toBeInTheDocument();
+      expect(within(region).getByRole('status', { name: 'טוען' })).toBeInTheDocument();
+
+      arrive?.([THIS]);
+      await within(region).findByRole('list');
     });
 
     it('does not ask for the list again when ending them failed', async () => {

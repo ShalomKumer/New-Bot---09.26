@@ -3,7 +3,7 @@ import type { Logger } from '../../../platform/logger.js';
 import { createAuditService } from '../../audit/audit.service.js';
 import type { RequestMeta } from '../../auth/auth.service.js';
 import { RefreshSessionModel } from '../../auth/refresh-session.model.js';
-import { findLiveRefreshSession } from '../../auth/sessions.js';
+import { findLiveRefreshSession, type LiveRefreshSession } from '../../auth/sessions.js';
 import { UserModel } from '../../users/user.model.js';
 import { describeDevice } from './device-label.js';
 
@@ -47,22 +47,40 @@ export interface DevicesService {
   ): Promise<void>;
 }
 
+type SignInProof =
+  | Extract<LiveRefreshSession, { live: true }>
+  | {
+      readonly live: false;
+      readonly reason: 'no_refresh_token' | 'refresh_token_not_live' | 'changed_meanwhile';
+    };
+
+/**
+ * A whole sign-in that is still this account's CURRENT one: a live refresh token of this account (the access
+ * cookie alone is a 15-minute pass), whose row started under the account's present `sessionVersion` - one from
+ * before a password change or a sign-out is over, whatever its row says (`refresh` refuses it the same way) - on
+ * an account that is still active. `findLiveRefreshSession` alone does not look at the version.
+ */
+const proveCurrentSignIn = async (
+  userId: string,
+  refreshToken: string | undefined,
+): Promise<SignInProof> => {
+  const proof = await findLiveRefreshSession(userId, refreshToken);
+  if (!proof.live) return proof;
+  const user = await UserModel.findOne({
+    _id: userId,
+    status: 'active',
+    sessionVersion: proof.session.sessionVersion,
+  }).select('_id');
+  return user === null ? { live: false, reason: 'changed_meanwhile' } : proof;
+};
+
 export const createDevicesService = ({ logger }: { logger: Logger }): DevicesService => {
   const audit = createAuditService(logger);
 
   return {
     async list(userId, refreshToken) {
-      const proof = await findLiveRefreshSession(userId, refreshToken);
+      const proof = await proveCurrentSignIn(userId, refreshToken);
       if (!proof.live) throw new UnauthorizedError();
-
-      // A sign-in from before a password change or a sign-out is over whatever its row says (`refresh` refuses
-      // it the same way), so only the user's current version counts.
-      const user = await UserModel.findOne({
-        _id: userId,
-        status: 'active',
-        sessionVersion: proof.session.sessionVersion,
-      }).select('_id');
-      if (user === null) throw new UnauthorizedError();
 
       const rows = await RefreshSessionModel.find({
         userId,
@@ -73,7 +91,8 @@ export const createDevicesService = ({ logger }: { logger: Logger }): DevicesSer
       })
         .select('familyId ip userAgent createdAt')
         .sort({ createdAt: -1 })
-        .limit(MAX_DEVICES);
+        .limit(MAX_DEVICES)
+        .lean();
 
       // A token being renewed has two live rows for a moment (the new one is written before the old is
       // retired): one device, listed once, by its newest row. This browser comes from the proof, so it is
@@ -112,15 +131,8 @@ export const createDevicesService = ({ logger }: { logger: Logger }): DevicesSer
         throw new UnauthorizedError();
       };
 
-      const proof = await findLiveRefreshSession(userId, refreshToken);
+      const proof = await proveCurrentSignIn(userId, refreshToken);
       if (!proof.live) return refuse(proof.reason);
-
-      const user = await UserModel.findOne({
-        _id: userId,
-        status: 'active',
-        sessionVersion: proof.session.sessionVersion,
-      }).select('_id');
-      if (user === null) return refuse('changed_meanwhile');
 
       if (deviceId === proof.session.familyId) throw new CurrentDeviceError();
 

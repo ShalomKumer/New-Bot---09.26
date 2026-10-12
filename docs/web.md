@@ -135,6 +135,9 @@ once instead of racing two independent refreshes. `contexts/BotsClientContext`
 (`useBotsClient()`) hands the `botsClient` instance down; `contexts/AuthContext.tsx`
 does the same for auth state and checks the session once at boot
 (`GET /api/auth/me`), forgetting the user when a signed-in action answers 401.
+It also counts (`sessionEpoch`) the changes that end every other sign-in and give this browser a new one - a password
+changed or added, two-factor turned on or off, "sign out all others" - so what was loaded about the account's
+sign-ins (the devices card) knows it is out of date.
 
 `hooks/useRedirectOnEmailNotVerified.ts` is the second half of the
 `RequireVerified` guard: a page's own data call can still come back

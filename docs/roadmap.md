@@ -240,6 +240,10 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
 - Signal worker - durable queue, per-signal fan-out, order execution.
 - **Two-factor, what is left** (`docs/two-factor.md`, "Not covered yet"): recent re-authentication for other
   sensitive actions. (Backup codes and two-factor for regular users: `feature/two-factor-backup-codes`.)
+- **Ending one device at once** (from the code review of `feature/session-devices`): an ended device keeps its access
+  token for up to 15 minutes (`docs/account.md`, "Devices"). The fix is a device id in the access token and a short list
+  of the devices just ended on the account, checked by `requireAuth` beside `sv` - which already loads the account, so no
+  extra read. Small to medium; the user decides.
 - Account page extras (`docs/account.md`, "Not covered yet"): naming a device, or showing where its address is.
   (A copy of one's data is BUILT in `feature/export-my-data`, `docs/personal-data.md`; deleting the account in
   `feature/delete-account`; listing the devices one by one in `feature/session-devices`.) Changing the password while signed in is BUILT in `feature/account-page`; adding one to a

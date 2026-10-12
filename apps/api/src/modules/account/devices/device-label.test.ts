@@ -6,6 +6,8 @@ const CHROME_WINDOWS =
 const EDGE_WINDOWS = `${CHROME_WINDOWS} Edg/126.0.0.0`;
 const OPERA_MAC =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 OPR/111.0.0.0';
+const CHROME_MAC =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 const SAFARI_MAC =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15';
 const SAFARI_IPHONE =
@@ -25,7 +27,8 @@ describe('describeDevice', () => {
     ['Chrome on Windows', CHROME_WINDOWS, 'Chrome', 'Windows'],
     ['Edge, which also says Chrome', EDGE_WINDOWS, 'Edge', 'Windows'],
     ['Opera, which also says Chrome', OPERA_MAC, 'Opera', 'macOS'],
-    ['Safari on a Mac', SAFARI_MAC, 'Safari', 'macOS'],
+    ['Safari on a Mac - or an iPad, which says the same', SAFARI_MAC, 'Safari', 'macOS / iPadOS'],
+    ['Chrome on a Mac, which an iPad does not say', CHROME_MAC, 'Chrome', 'macOS'],
     ['Safari on an iPhone, which also says Mac OS X', SAFARI_IPHONE, 'Safari', 'iOS'],
     ['Chrome on an iPhone', CHROME_IPHONE, 'Chrome', 'iOS'],
     ['Firefox on Linux', FIREFOX_LINUX, 'Firefox', 'Linux'],

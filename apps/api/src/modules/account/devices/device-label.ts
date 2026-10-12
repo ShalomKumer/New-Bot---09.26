@@ -38,5 +38,10 @@ const firstMatch = (table: readonly (readonly [RegExp, string])[], text: string)
 
 export const describeDevice = (userAgent: string | null | undefined): DeviceLabel => {
   if (typeof userAgent !== 'string' || userAgent.length === 0) return { browser: null, os: null };
-  return { browser: firstMatch(BROWSERS, userAgent), os: firstMatch(SYSTEMS, userAgent) };
+  const browser = firstMatch(BROWSERS, userAgent);
+  const os = firstMatch(SYSTEMS, userAgent);
+  // An iPad's Safari (iPadOS 13 and later) says it is a Mac, word for word: the two cannot be told apart. Say so,
+  // or a person looking at their own iPad sees a "Mac" they do not own. Other browsers on an iPad name themselves
+  // (CriOS, FxiOS, ...) and are read as iOS above.
+  return { browser, os: os === 'macOS' && browser === 'Safari' ? 'macOS / iPadOS' : os };
 };
