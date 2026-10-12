@@ -15,7 +15,7 @@ counted the same way, so the figure is an estimate and says so).
 
 | #   | Stage                          | What it holds                                                                                                                                 | Status              |
 | --- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| 1   | Identity and account           | Registration, sign-in, verification, recovery, two-factor, the account page, consent - and what is left: devices, re-auth.                    | **Open, about 90%** |
+| 1   | Identity and account           | Registration, sign-in, verification, recovery, two-factor, the account page, consent - and what is left: re-auth (optional).                  | **Open, about 93%** |
 | 2   | Pages that can be built now    | A public home page, the operator's window (users, audit log, consents), help and contact.                                                     | Not started         |
 | 3   | Professional design (Figma)    | A design system, then page by page - including the pages that have no data yet. The locked tokens in `docs/design.md` are the user's to open. | Not started         |
 | 4   | The design, built page by page | Each page: function, then design, then rebuilt.                                                                                               | Not started         |
@@ -36,14 +36,16 @@ the worker does with a signal, so it is decided before the worker's design, not 
 
 Stage 1, in this order (each removed when it ships, and the percent above is recounted):
 
-1. `feature/session-devices` (small) - the devices listed one by one, with the text buttons raised to 44px (small).
-2. `feature/recent-reauth` (medium) - recent re-authentication for other sensitive actions. Optional: decided with
+1. `feature/recent-reauth` (medium) - recent re-authentication for other sensitive actions. Optional: decided with
    the user at the end of the stage.
 
 The user's direction (2026-10-07): everything that needs a **real** exchange connection - the signal worker, the
 connectivity monitor, the bot's own numbers - waits until most of the front end is done.
 
-Shipped most recently: `feature/unverified-address` - an address held by an account that never verified it is no
+Shipped most recently: `feature/session-devices` - the account page lists the devices signed in to the account (this
+one marked; a browser, a system, an address and "last active" each) and ends any other one; the instant "sign out
+all others" stays beside it, since an ended device keeps its access token for up to 15 minutes; the text buttons
+are 44px (`docs/account.md`, "Devices") -, before it `feature/unverified-address` - an address held by an account that never verified it is no
 longer taken for good: whoever proves the inbox (registering gets an emailed single-use link and no account, a reset
 request gets the same link, Google signs in at once) erases the unverified holder the way a deletion does and opens
 a verified account, choosing the name and password at that moment; "did you mean gmail.com?" under the address
@@ -232,15 +234,15 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
   triple-slash `node` reference - a `?raw` import of the CSS comes back empty under the suite's
   `css: false`, so the file is read from disk; moving that one test to its own tsconfig would be the
   clean way out of the global Node types.
-- **Web a11y, from `feature/replace-exchange-key`:** the text buttons in a card (`TextButton`) are 36px
-  high - above WCAG 2.2's 24px minimum, below the 44px of the pill buttons on a phone. (The other item
-  of this entry, the field border at 1.5:1, was settled with the user in `feature/web-polish`: a
-  `line-strong` token for fields, 3:1 on both surfaces, `docs/design.md`.)
+- **Web a11y, from `feature/replace-exchange-key`:** SETTLED. The text buttons in a card (`TextButton`) are 44px
+  since `feature/session-devices`, and the field border (1.5:1) got a `line-strong` token, 3:1 on both surfaces, in
+  `feature/web-polish` (`docs/design.md`).
 - Signal worker - durable queue, per-signal fan-out, order execution.
 - **Two-factor, what is left** (`docs/two-factor.md`, "Not covered yet"): recent re-authentication for other
   sensitive actions. (Backup codes and two-factor for regular users: `feature/two-factor-backup-codes`.)
-- Account page extras (`docs/account.md`, "Not covered yet"): deleting the account, listing the devices one
-  by one. (A copy of one's data is BUILT in `feature/export-my-data`, `docs/personal-data.md`.) Changing the password while signed in is BUILT in `feature/account-page`; adding one to a
+- Account page extras (`docs/account.md`, "Not covered yet"): naming a device, or showing where its address is.
+  (A copy of one's data is BUILT in `feature/export-my-data`, `docs/personal-data.md`; deleting the account in
+  `feature/delete-account`; listing the devices one by one in `feature/session-devices`.) Changing the password while signed in is BUILT in `feature/account-page`; adding one to a
   Google-only account in `feature/google-account-password`; changing the email in `feature/change-email`.
 - **Email change, what is left** (`feature/change-email` and `feature/email-change-undo`, 2026-10-09):
   - **Retracting the undo link, or asking for none - decided against (2026-10-09).** It was the answer
