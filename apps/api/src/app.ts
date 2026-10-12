@@ -19,6 +19,8 @@ import { createAccountService } from './modules/account/account.service.js';
 import { createAddPasswordService } from './modules/account/add-password.service.js';
 import { createDataExportService } from './modules/account/data-export/data-export.service.js';
 import { createDeleteAccountService } from './modules/account/delete-account/delete-account.service.js';
+import { createDevicesRouter } from './modules/account/devices/devices.routes.js';
+import { createDevicesService } from './modules/account/devices/devices.service.js';
 import { createEmailChangeUndoRouter } from './modules/account/email-change/email-change-undo.routes.js';
 import { createEmailChangeUndoService } from './modules/account/email-change/email-change-undo.service.js';
 import { createEmailChangeService } from './modules/account/email-change/email-change.service.js';
@@ -200,6 +202,15 @@ export const createApp = ({
   app.use(
     '/api/auth/sign-out-others',
     createSignOutOthersRouter({ env, service: accountService, requireAuth: requireVerifiedAuth }),
+  );
+  // The devices signed in to this account, one by one - under `/api/auth` for the same reason.
+  app.use(
+    '/api/auth/sessions',
+    createDevicesRouter({
+      env,
+      service: createDevicesService({ logger }),
+      requireAuth: requireVerifiedAuth,
+    }),
   );
 
   const botService = createBotService({

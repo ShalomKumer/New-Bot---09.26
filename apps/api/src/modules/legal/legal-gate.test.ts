@@ -22,6 +22,7 @@ const MOUNTS: Readonly<Record<string, Gate>> = {
   '/api/auth': 'open',
   '/api/auth/email-change-undo': 'open',
   '/api/auth/sign-out-others': 'open',
+  '/api/auth/sessions': 'open',
   '/api/account': 'open',
   '/api/legal': 'open',
   '/api/connections': 'per-route',
