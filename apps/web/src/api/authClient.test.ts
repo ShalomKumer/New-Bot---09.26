@@ -300,6 +300,53 @@ describe('createAuthClient', () => {
     });
   });
 
+  describe('devices', () => {
+    it('lists them from under /api/auth, where the refresh cookie goes', async () => {
+      const devices = [
+        {
+          id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+          current: true,
+          browser: 'Chrome',
+          os: 'Windows',
+          ip: '203.0.113.7',
+          lastActiveAt: '2026-10-12T08:00:00.000Z',
+        },
+      ];
+      const { client, fetchImpl } = setup(json(200, { devices }));
+
+      await expect(client.listDevices()).resolves.toEqual(devices);
+
+      const { url, init } = callOf(fetchImpl, 0);
+      expect(url).toBe('https://api.test/api/auth/sessions');
+      expect(init.method).toBe('GET');
+      expect(init.body).toBeUndefined();
+    });
+
+    it('ends one by its id, in a JSON body', async () => {
+      const { client, fetchImpl } = setup(json(200, { ok: true }));
+
+      await expect(
+        client.endDevice('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),
+      ).resolves.toBeUndefined();
+
+      const { url, init } = callOf(fetchImpl, 0);
+      expect(url).toBe('https://api.test/api/auth/sessions/end');
+      expect(init.method).toBe('POST');
+      expect(JSON.parse(String(init.body))).toEqual({ id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' });
+    });
+
+    it('lets the refusal to end the device in use through, with its code', async () => {
+      const { client } = setup(
+        json(409, { error: { code: 'CURRENT_DEVICE', message: 'Sign out instead' } }),
+      );
+
+      await expect(client.endDevice('x')).rejects.toMatchObject({
+        status: 409,
+        code: 'CURRENT_DEVICE',
+      });
+    });
+  });
+
   describe('expired access token', () => {
     it('refreshes once and retries the original request', async () => {
       const user = sampleUser();

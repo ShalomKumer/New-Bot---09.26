@@ -77,6 +77,22 @@ export type LoginResult = User | TwoFactorRequired;
 export const isTwoFactorRequired = (result: LoginResult): result is TwoFactorRequired =>
   'twoFactorRequired' in result;
 
+/**
+ * One browser or phone the account is signed in on. `browser` and `os` are short names the API read from
+ * what the browser said about itself (`null` where it was not recognised) - never the raw text.
+ */
+export interface Device {
+  /** Stable while the device's sign-in renews. Not a credential. */
+  readonly id: string;
+  /** The device this very request comes from. */
+  readonly current: boolean;
+  readonly browser: string | null;
+  readonly os: string | null;
+  readonly ip: string | null;
+  /** When the device last renewed its sign-in (ISO). */
+  readonly lastActiveAt: string;
+}
+
 /** What an authenticator app needs to add the account. Shown once; the API never sends it again. */
 export interface TwoFactorSetup {
   readonly secret: string;
@@ -204,6 +220,10 @@ export interface AuthClient {
   disableTwoFactor(currentPassword: string, code: string): Promise<User>;
   /** Ends every other session of the account. This browser stays signed in. */
   signOutOthers(): Promise<void>;
+  /** The devices signed in to this account: this one first, then the newest. */
+  listDevices(): Promise<readonly Device[]>;
+  /** Ends one other device. Ending one that is already over is not an error; this device's own is (`CURRENT_DEVICE`). */
+  endDevice(id: string): Promise<void>;
 }
 
 export type AuthClientOptions =
@@ -394,6 +414,17 @@ export const createAuthClient = (options: AuthClientOptions): AuthClient => {
 
     signOutOthers: () =>
       request<{ ok: true }>('/api/auth/sign-out-others', { method: 'POST', body: {} }).then(
+        () => undefined,
+      ),
+
+    // Under /api/auth, like sign-out-others: the refresh cookie is only sent there, and both need it.
+    listDevices: () =>
+      request<{ devices: readonly Device[] }>('/api/auth/sessions', { method: 'GET' }).then(
+        (payload) => payload.devices,
+      ),
+
+    endDevice: (id) =>
+      request<{ ok: true }>('/api/auth/sessions/end', { method: 'POST', body: { id } }).then(
         () => undefined,
       ),
   };

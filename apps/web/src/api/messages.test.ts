@@ -25,6 +25,10 @@ describe('describeError', () => {
     expect(describeError(new ApiError(409, 'ACCOUNT_CHANGED', 'x'))).toMatch(/רעננו את הדף/);
   });
 
+  it('says the device in use cannot be ended from the list, and where to go instead', () => {
+    expect(describeError(new ApiError(409, 'CURRENT_DEVICE', 'x'))).toMatch(/התנתקו מהאתר/);
+  });
+
   it('explains a bot that changed or vanished under the user, instead of a generic failure', () => {
     expect(describeError(new ApiError(409, 'STATUS_CHANGED_CONCURRENTLY', 'x'))).toMatch(
       /השתנה בינתיים/,

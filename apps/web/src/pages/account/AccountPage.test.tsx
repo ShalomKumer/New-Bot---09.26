@@ -60,7 +60,10 @@ describe('AccountPage', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'מכשירים מחוברים' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'המידע שלי' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'מחיקת החשבון' })).toBeInTheDocument();
-    expect(screen.queryByRole('status', { name: 'טוען' })).not.toBeInTheDocument();
+    // The devices load on their own, after the rest of the page: wait for them too.
+    await waitFor(() =>
+      expect(screen.queryByRole('status', { name: 'טוען' })).not.toBeInTheDocument(),
+    );
     expect(document.title).toBe('החשבון שלי · מסחר אוטומטי');
   });
 

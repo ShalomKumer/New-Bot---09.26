@@ -6,6 +6,7 @@ import type {
   AccountSummary,
   AuthClient,
   ClaimAddressInput,
+  Device,
   LoginInput,
   LoginResult,
   RegisterInput,
@@ -89,6 +90,8 @@ export interface AuthContextValue {
   ) => Promise<readonly string[]>;
   readonly disableTwoFactor: (currentPassword: string, code: string) => Promise<User>;
   readonly signOutOthers: () => Promise<void>;
+  readonly listDevices: () => Promise<readonly Device[]>;
+  readonly endDevice: (id: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -201,6 +204,8 @@ export const AuthProvider = ({ client, children }: AuthProviderProps) => {
       disableTwoFactor: (currentPassword, code) =>
         forgetUserOn401(client.disableTwoFactor(currentPassword, code)).then(adopt),
       signOutOthers: () => forgetUserOn401(client.signOutOthers()),
+      listDevices: () => forgetUserOn401(client.listDevices()),
+      endDevice: (id) => forgetUserOn401(client.endDevice(id)),
     };
   }, [client, user, loading]);
 
