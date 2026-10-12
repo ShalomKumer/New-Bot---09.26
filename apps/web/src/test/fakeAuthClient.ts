@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { AuthClient, User } from '../api/authClient.js';
+import type { AuthClient, Device, User } from '../api/authClient.js';
 import { ApiError } from '../api/authClient.js';
 
 export const sampleUser = (overrides: Partial<User> = {}): User => ({
@@ -12,6 +12,16 @@ export const sampleUser = (overrides: Partial<User> = {}): User => ({
   twoFactorEnabled: false,
   legalPending: [],
   createdAt: '2026-09-18T10:00:00.000Z',
+  ...overrides,
+});
+
+export const sampleDevice = (overrides: Partial<Device> = {}): Device => ({
+  id: '11111111-1111-4111-8111-111111111111',
+  current: false,
+  browser: 'Chrome',
+  os: 'Windows',
+  ip: '203.0.113.7',
+  lastActiveAt: '2026-10-12T08:00:00.000Z',
   ...overrides,
 });
 
@@ -46,6 +56,8 @@ export interface FakeAuthClient extends AuthClient {
   readonly regenerateBackupCodes: ReturnType<typeof vi.fn<AuthClient['regenerateBackupCodes']>>;
   readonly disableTwoFactor: ReturnType<typeof vi.fn<AuthClient['disableTwoFactor']>>;
   readonly signOutOthers: ReturnType<typeof vi.fn<AuthClient['signOutOthers']>>;
+  readonly listDevices: ReturnType<typeof vi.fn<AuthClient['listDevices']>>;
+  readonly endDevice: ReturnType<typeof vi.fn<AuthClient['endDevice']>>;
 }
 
 /** Starts signed out; every method is a spy tests can re-program. */
@@ -85,4 +97,6 @@ export const createFakeAuthClient = (): FakeAuthClient => ({
   regenerateBackupCodes: vi.fn<AuthClient['regenerateBackupCodes']>(),
   disableTwoFactor: vi.fn<AuthClient['disableTwoFactor']>(),
   signOutOthers: vi.fn<AuthClient['signOutOthers']>().mockResolvedValue(undefined),
+  listDevices: vi.fn<AuthClient['listDevices']>().mockResolvedValue([]),
+  endDevice: vi.fn<AuthClient['endDevice']>().mockResolvedValue(undefined),
 });

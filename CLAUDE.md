@@ -197,7 +197,7 @@ Check the session's skill list at the start of every session for their exact ski
 - `docs/google-oauth.md` — Google sign-in flow, error codes, console setup.
 - `docs/email-verification.md` — verification flow, rules, error codes, mail setup, fixing a mistyped address, and taking over an address an unverified account holds.
 - `docs/password-reset.md` — password reset: the link, the sessions it ends, the rules, the error codes.
-- `docs/account.md` — the account page: rename, change email (a link to the new address, and the "this was not me" link back), change password (shares the login lock), sign out other devices.
+- `docs/account.md` — the account page: rename, change email (a link to the new address, and the "this was not me" link back), change password (shares the login lock), the devices signed in (listed, ended one by one, or all the others at once).
 - `docs/two-factor.md` — two-factor (TOTP) and backup codes: turning it on, the sign-in challenge, the code lock and replay, the admin gate, lost phone.
 - `docs/legal.md` — terms, privacy policy and risk disclosure: versions, the recorded consent, what is gated, and what must happen before launch.
 - `docs/personal-data.md` — the map of the personal data the site holds (the base of data export and account deletion), the copy a person can download, and how an account is deleted.

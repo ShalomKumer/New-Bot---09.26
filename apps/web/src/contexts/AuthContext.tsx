@@ -6,6 +6,7 @@ import type {
   AccountSummary,
   AuthClient,
   ClaimAddressInput,
+  Device,
   LoginInput,
   LoginResult,
   RegisterInput,
@@ -89,6 +90,14 @@ export interface AuthContextValue {
   ) => Promise<readonly string[]>;
   readonly disableTwoFactor: (currentPassword: string, code: string) => Promise<User>;
   readonly signOutOthers: () => Promise<void>;
+  /**
+   * Counts the changes that end every other sign-in of the account and give THIS browser a new one (a password
+   * changed or added, two-factor turned on or off, "sign out all others"). What was loaded about the account's
+   * sign-ins before it is out of date - the devices card asks again when it moves.
+   */
+  readonly sessionEpoch: number;
+  readonly listDevices: () => Promise<readonly Device[]>;
+  readonly endDevice: (id: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -122,6 +131,8 @@ export const AuthProvider = ({ client, children }: AuthProviderProps) => {
     };
   }, [client]);
 
+  const [sessionEpoch, setSessionEpoch] = useState(0);
+
   const value = useMemo<AuthContextValue>(() => {
     // The API says the session is gone; keep showing a signed-in user and every
     // next click would fail the same way.
@@ -137,6 +148,12 @@ export const AuthProvider = ({ client, children }: AuthProviderProps) => {
     const adopt = (signedIn: User): User => {
       setUser(signedIn);
       return signedIn;
+    };
+
+    /** A call that ended the account's other sign-ins and gave this browser a new one succeeded. */
+    const sessionRenewed = <T,>(result: T): T => {
+      setSessionEpoch((current) => current + 1);
+      return result;
     };
 
     return {
@@ -180,7 +197,8 @@ export const AuthProvider = ({ client, children }: AuthProviderProps) => {
       account: () => forgetUserOn401(client.account()),
       updateDisplayName: (displayName) =>
         forgetUserOn401(client.updateDisplayName(displayName)).then(adopt),
-      changePassword: (...args) => forgetUserOn401(client.changePassword(...args)),
+      changePassword: (...args) =>
+        forgetUserOn401(client.changePassword(...args)).then(sessionRenewed),
       requestEmailChange: (...args) => forgetUserOn401(client.requestEmailChange(...args)),
       confirmEmailChange: (token) => forgetUserOn401(client.confirmEmailChange(token)).then(adopt),
       requestDataExport: (...args) => forgetUserOn401(client.requestDataExport(...args)),
@@ -188,21 +206,27 @@ export const AuthProvider = ({ client, children }: AuthProviderProps) => {
       requestAccountDeletion: (...args) => forgetUserOn401(client.requestAccountDeletion(...args)),
       confirmAccountDeletion: (token) => forgetUserOn401(client.confirmAccountDeletion(token)),
       forgetSession: () => setUser(null),
-      addPassword: (newPassword) => forgetUserOn401(client.addPassword(newPassword)),
+      addPassword: (newPassword) =>
+        forgetUserOn401(client.addPassword(newPassword)).then(sessionRenewed),
       startTwoFactorSetup: (currentPassword) =>
         forgetUserOn401(client.startTwoFactorSetup(currentPassword)),
       enableTwoFactor: (code) =>
         forgetUserOn401(client.enableTwoFactor(code)).then(({ user: enabled, backupCodes }) => {
           adopt(enabled);
-          return backupCodes;
+          return sessionRenewed(backupCodes);
         }),
       regenerateBackupCodes: (currentPassword, code) =>
         forgetUserOn401(client.regenerateBackupCodes(currentPassword, code)),
       disableTwoFactor: (currentPassword, code) =>
-        forgetUserOn401(client.disableTwoFactor(currentPassword, code)).then(adopt),
-      signOutOthers: () => forgetUserOn401(client.signOutOthers()),
+        forgetUserOn401(client.disableTwoFactor(currentPassword, code)).then((disabled) =>
+          sessionRenewed(adopt(disabled)),
+        ),
+      signOutOthers: () => forgetUserOn401(client.signOutOthers()).then(sessionRenewed),
+      sessionEpoch,
+      listDevices: () => forgetUserOn401(client.listDevices()),
+      endDevice: (id) => forgetUserOn401(client.endDevice(id)),
     };
-  }, [client, user, loading]);
+  }, [client, user, loading, sessionEpoch]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

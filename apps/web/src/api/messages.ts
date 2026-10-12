@@ -14,6 +14,7 @@ const byCode: Readonly<Record<string, string>> = {
   NO_PASSWORD: 'החשבון הזה נכנס עם Google ואין לו סיסמה',
   PASSWORD_ALREADY_SET: 'לחשבון הזה כבר יש סיסמה',
   REAUTH_REQUIRED: 'כדי להוסיף סיסמה צריך לאמת שוב את החשבון מול Google',
+  CURRENT_DEVICE: 'זה המכשיר שמחובר עכשיו. כדי לצאת ממנו, התנתקו מהאתר',
   ACCOUNT_CHANGED: 'החשבון השתנה בזמן הפעולה (למשל באיפוס סיסמה). רעננו את הדף ונסו שוב',
   INVALID_TWO_FACTOR_CODE:
     'הקוד שגוי או שכבר שומש. נסו קוד נוכחי מהאפליקציה, או קוד גיבוי שלא שומש',

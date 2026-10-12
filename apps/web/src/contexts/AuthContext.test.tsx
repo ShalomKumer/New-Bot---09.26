@@ -415,3 +415,90 @@ describe('AuthProvider - two-factor', () => {
     },
   );
 });
+
+describe('AuthProvider - sessionEpoch', () => {
+  const EpochProbe = () => {
+    const auth = useAuth();
+    const swallow = (action: () => Promise<unknown>) => () => action().catch(() => undefined);
+    return (
+      <div>
+        <output data-testid="epoch">{auth.sessionEpoch}</output>
+        <button onClick={swallow(() => auth.changePassword('old passphrase', 'new passphrase'))}>
+          change
+        </button>
+        <button onClick={swallow(() => auth.addPassword('a brand new passphrase 42'))}>add</button>
+        <button onClick={swallow(() => auth.enableTwoFactor('123456'))}>enable</button>
+        <button onClick={swallow(() => auth.disableTwoFactor('pw', '123456'))}>disable</button>
+        <button onClick={swallow(() => auth.signOutOthers())}>others</button>
+        <button onClick={swallow(() => auth.updateDisplayName('דנה כהן'))}>rename</button>
+        <button onClick={swallow(() => auth.startTwoFactorSetup('pw'))}>setup</button>
+      </div>
+    );
+  };
+
+  const renderEpoch = async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
+    client.enableTwoFactor.mockResolvedValue({
+      user: sampleUser({ emailVerified: true, twoFactorEnabled: true }),
+      backupCodes: ['aaaaa-bbbbb'],
+    });
+    client.disableTwoFactor.mockResolvedValue(sampleUser({ emailVerified: true }));
+    client.updateDisplayName.mockResolvedValue(sampleUser({ displayName: 'דנה כהן' }));
+    client.startTwoFactorSetup.mockResolvedValue({ secret: 'S', otpauthUrl: 'otpauth://x' });
+    render(
+      <AuthProvider client={client}>
+        <EpochProbe />
+      </AuthProvider>,
+    );
+    await waitFor(() => expect(client.me).toHaveBeenCalled());
+    return client;
+  };
+  const epoch = () => screen.getByTestId('epoch');
+
+  it('starts at zero', async () => {
+    await renderEpoch();
+    expect(epoch()).toHaveTextContent('0');
+  });
+
+  it.each([
+    ['changing the password', 'change'],
+    ['adding a password', 'add'],
+    ['turning two-factor on', 'enable'],
+    ['turning two-factor off', 'disable'],
+    ['signing out all the others', 'others'],
+  ])(
+    'moves when %s succeeds: every other sign-in ended and this browser has a new one',
+    async (_label, button) => {
+      await renderEpoch();
+
+      await userEvent.click(screen.getByRole('button', { name: button }));
+
+      await waitFor(() => expect(epoch()).toHaveTextContent('1'));
+    },
+  );
+
+  it('does not move when the call fails: nothing was ended', async () => {
+    const client = await renderEpoch();
+    client.changePassword.mockRejectedValueOnce(new NetworkError());
+    client.signOutOthers.mockRejectedValueOnce(new ApiError(500, 'INTERNAL', 'x'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'change' }));
+    await userEvent.click(screen.getByRole('button', { name: 'others' }));
+    await waitFor(() => expect(client.signOutOthers).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(epoch()).toHaveTextContent('0');
+  });
+
+  it('does not move for a change that keeps every sign-in', async () => {
+    const client = await renderEpoch();
+
+    await userEvent.click(screen.getByRole('button', { name: 'rename' }));
+    await userEvent.click(screen.getByRole('button', { name: 'setup' }));
+    await waitFor(() => expect(client.startTwoFactorSetup).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(epoch()).toHaveTextContent('0');
+  });
+});
