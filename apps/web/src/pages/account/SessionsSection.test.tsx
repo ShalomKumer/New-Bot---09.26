@@ -296,6 +296,56 @@ describe('the devices signed in to the account', () => {
       expect(inSection().getByText(/כל המכשירים האחרים נותקו/)).toBeInTheDocument();
     });
 
+    it('takes the others off the screen at once, before the new list has arrived', async () => {
+      let arrive: ((devices: readonly Device[]) => void) | undefined;
+      const client = await ready(undefined, (c) => {
+        c.listDevices.mockResolvedValueOnce([THIS, PHONE, LAPTOP]).mockReturnValueOnce(
+          new Promise<readonly Device[]>((resolve) => {
+            arrive = resolve;
+          }),
+        );
+      });
+
+      await userEvent.click(signOutAll());
+
+      await waitFor(() => expect(client.listDevices).toHaveBeenCalledTimes(2));
+      // The second answer has not come: nobody is offered a button for a device that is already gone.
+      expect(inSection().getAllByRole('listitem')).toHaveLength(1);
+      expect(inSection().queryByRole('button', { name: /^ניתוק (?!מכל)/ })).not.toBeInTheDocument();
+
+      arrive?.([{ ...THIS, id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd' }]);
+      await waitFor(() => expect(inSection().getAllByRole('listitem')).toHaveLength(1));
+    });
+
+    it('ignores a slow answer that arrives after a newer one', async () => {
+      // The first fetch is slow; "sign out all others" starts a second, which comes back first. The first
+      // one - a list with devices that no longer exist - must not overwrite it.
+      let late: ((devices: readonly Device[]) => void) | undefined;
+      const client = renderPage(undefined, (c) => {
+        c.listDevices
+          .mockReturnValueOnce(
+            new Promise<readonly Device[]>((resolve) => {
+              late = resolve;
+            }),
+          )
+          .mockResolvedValueOnce([THIS]);
+      });
+      const region = await screen.findByRole('region', { name: 'מכשירים מחוברים' });
+
+      await userEvent.click(
+        within(region).getByRole('button', { name: 'ניתוק מכל המכשירים האחרים' }),
+      );
+      await within(region).findByText('אין מכשירים אחרים מחוברים.');
+      expect(client.listDevices).toHaveBeenCalledTimes(2);
+
+      late?.([THIS, PHONE, LAPTOP]);
+      // Let the late answer be handled, then look.
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      expect(within(region).getAllByRole('listitem')).toHaveLength(1);
+      expect(within(region).queryByText('Safari ב-iOS')).not.toBeInTheDocument();
+    });
+
     it('does not ask for the list again when ending them failed', async () => {
       const client = await ready(undefined, (c) => {
         c.signOutOthers.mockRejectedValueOnce(new NetworkError());

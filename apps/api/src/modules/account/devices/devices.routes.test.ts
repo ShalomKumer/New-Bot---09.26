@@ -13,6 +13,7 @@ import {
 } from '../../../test/helpers.js';
 import { AuditLogModel } from '../../audit/audit-log.model.js';
 import { hashPassword } from '../../auth/password.js';
+import { hashRefreshToken } from '../../auth/tokens.js';
 import { RefreshSessionModel } from '../../auth/refresh-session.model.js';
 import { UserModel } from '../../users/user.model.js';
 
@@ -244,6 +245,21 @@ describe('GET /api/auth/sessions', () => {
     expect(devicesOf(await list(cookie))).toHaveLength(1);
   });
 
+  it('is refused with a live-looking refresh token that started before the current sessionVersion', async () => {
+    // The row is not revoked and not expired: only the version says it is over (a sign-in that was in
+    // flight when the version moved, or a sweep that never finished). A fresh login supplies the access cookie.
+    const user = await makeUser();
+    await UserModel.updateOne({ _id: user._id }, { $inc: { sessionVersion: 1 } });
+    const fresh = await signInFrom(CHROME_WINDOWS);
+    const oldToken = randomBytes(32).toString('base64url');
+    await seedSession(user._id, { tokenHash: hashRefreshToken(oldToken), sessionVersion: 0 });
+
+    const res = await list(`${cookieOf(fresh, 'at')}; rt=${oldToken}`);
+
+    expect(res.status).toBe(401);
+    expect(res.body.devices).toBeUndefined();
+  });
+
   it('is refused when the refresh token belongs to another account', async () => {
     await makeUser();
     await makeUser({ email: 'stranger@example.com' });
@@ -424,6 +440,78 @@ describe('POST /api/auth/sessions/end', () => {
     await UserModel.updateOne({ _id: user._id }, { $inc: { sessionVersion: 1 } });
 
     expect((await end(laptop, { id: phoneId })).status).toBe(401);
+  });
+
+  it('is refused with a live-looking refresh token that started before the current sessionVersion, and ends nothing', async () => {
+    const user = await makeUser();
+    await UserModel.updateOne({ _id: user._id }, { $inc: { sessionVersion: 1 } });
+    const fresh = await signInFrom(CHROME_WINDOWS);
+    const phone = await signInFrom(SAFARI_IPHONE);
+    const phoneId = await familyOfCookie(phone);
+    const oldToken = randomBytes(32).toString('base64url');
+    await seedSession(user._id, { tokenHash: hashRefreshToken(oldToken), sessionVersion: 0 });
+
+    const res = await end(`${cookieOf(fresh, 'at')}; rt=${oldToken}`, { id: phoneId });
+
+    expect(res.status).toBe(401);
+    expect((await refresh(phone)).status).toBe(200);
+    const entry = await waitForAuditEntry({
+      action: 'account.end_device',
+      outcome: 'failure',
+      actorUserId: user._id,
+    });
+    expect(entry.metadata).toEqual({ reason: 'changed_meanwhile' });
+  });
+
+  it('ends every live row of the device, not only one of them', async () => {
+    // Two live rows of one family: a renewal that wrote its new row and was cut off before retiring the old one.
+    const user = await makeUser();
+    const laptop = await signInFrom(CHROME_WINDOWS);
+    const family = randomUUID();
+    await seedSession(user._id, { familyId: family });
+    await seedSession(user._id, { familyId: family });
+
+    expect((await end(laptop, { id: family })).status).toBe(200);
+
+    expect(
+      await RefreshSessionModel.countDocuments({
+        userId: user._id,
+        familyId: family,
+        revokedAt: { $exists: false },
+      }),
+    ).toBe(0);
+  });
+
+  describe('while the device is renewing its sign-in', () => {
+    const liveRowsOf = (userId: Types.ObjectId, familyId: string) =>
+      RefreshSessionModel.countDocuments({ userId, familyId, revokedAt: { $exists: false } });
+
+    // `refresh` writes the new row first and only then retires the old one. Ending the device between those
+    // two writes, or just before the first, must not leave the family with a live row.
+    it.each([
+      ['before the new row is written', 'create'],
+      ['after the new row is written, before the old one is retired', 'findOneAndUpdate'],
+    ] as const)('cannot come back when it is ended %s', async (_label, method) => {
+      const user = await makeUser();
+      const phone = await signInFrom(SAFARI_IPHONE);
+      const laptop = await signInFrom(CHROME_WINDOWS);
+      const phoneId = await familyOfCookie(phone);
+
+      const original = RefreshSessionModel[method].bind(RefreshSessionModel) as unknown as (
+        ...args: unknown[]
+      ) => unknown;
+      vi.spyOn(RefreshSessionModel, method).mockImplementationOnce(((...args: unknown[]) =>
+        (async () => {
+          expect((await end(laptop, { id: phoneId })).status).toBe(200);
+          return original(...args);
+        })()) as never);
+
+      const renewing = await refresh(phone);
+
+      expect(renewing.status).toBe(401);
+      expect(await liveRowsOf(user._id, phoneId)).toBe(0);
+      expect((await refresh(phone)).status).toBe(401);
+    });
   });
 
   it('cannot be used by a sign-in that has just been signed out by "sign out all others"', async () => {

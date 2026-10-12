@@ -5,7 +5,7 @@ const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 
 /**
- * "How long ago" in words ("עכשיו", "לפני 5 דקות", "לפני יומיים"), for a time in the past. The unit is the
+ * "How long ago" in words ("עכשיו", "לפני 5 דקות", "אתמול"), for a time in the past. The unit is the
  * largest that fits, rounded down: a person looking at a list of devices wants the order of magnitude, not
  * the second. A time in the future (a clock that is a little off) reads as "now".
  */

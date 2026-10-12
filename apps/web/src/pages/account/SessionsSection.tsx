@@ -163,7 +163,13 @@ export const SessionsSection = () => {
       await signOutOthers();
       setDone(true);
       announce(DONE_MESSAGE);
-      // This browser got a new sign-in (a new id) and every other one is gone: list them again.
+      // Every other sign-in is gone: take them off the screen now, not when the answer arrives. This browser
+      // got a new sign-in (a new id), so the list is asked for again.
+      setDevices((current) =>
+        current.status === 'ready'
+          ? { status: 'ready', devices: current.devices.filter(({ current: here }) => here) }
+          : current,
+      );
       setAttempt((current) => current + 1);
     } catch (failure) {
       setError(describeError(failure));

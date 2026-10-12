@@ -216,7 +216,7 @@ page asks for the list again afterwards.
 sign-ins. A **device** is one sign-in: the family of refresh tokens that rotate together (`familyId`), so it keeps
 its id while its token renews. The list holds the sign-ins still alive - not revoked, not already rotated, not
 expired, and started under the account's current `sessionVersion` (one from before a password change or a
-sign-out is over, whatever its row says) - this browser first, then the newest, at most 100. A token that is being
+sign-out is over, whatever its row says) - this browser first, then the newest others, at most 100 of them. A token that is being
 renewed has two live rows for a moment and its device is listed once.
 
 A row of the list is `{ id, current, browser, os, ip, lastActiveAt }`:
@@ -243,6 +243,14 @@ A row of the list is `{ id, current, browser, os, ip, lastActiveAt }`:
 checked against the account's `sessionVersion`, not against the device, and a per-device check would put a database
 read on every request. "Sign out all others" moves the version and is instant; the page says both, next to the
 buttons. Someone who suspects a stranger ends the device and then presses the instant one.
+
+Neither call asks for the password or a two-factor code: ending is cheap to undo (that device signs in again),
+like "sign out all others". What can take an account over - changing the password, a reset - already demands the
+code from an account that has it on (`docs/two-factor.md`).
+
+**The list can show a browser twice.** A sign-in revokes nothing, so a browser that signs in again leaves its
+earlier sign-in alive until it expires (30 days) or is ended. Both are listed; the older one shows an older "last
+active", and ending it is harmless.
 
 ## Google-only accounts
 
@@ -371,5 +379,3 @@ me" page, open to everyone (`docs/web.md`). The user's name in the bar is the wa
   built too ("Wrong address"). A **verified** account that changes its address to one an unverified account holds
   still gets `EMAIL_TAKEN`; a retention rule for the rest needs a scheduled job.
 - **Naming or locating a device** beyond the browser, the system and the address: there is no device name to set, and the address is not looked up for a place.
-- **Ending one device at once.** It takes effect when its access token runs out (up to 15 minutes), see "Devices".
-  Changing the password and a reset already demand the code from an account that has it on.
