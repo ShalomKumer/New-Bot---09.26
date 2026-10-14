@@ -16,7 +16,7 @@ counted the same way, so the figure is an estimate and says so).
 | #   | Stage                          | What it holds                                                                                                                                   | Status                                       |
 | --- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
 | 1   | Identity and account           | Registration, sign-in, verification, recovery, two-factor, the account page, consent, export and deletion of one's data, the devices signed in. | **Closed** (2026-10-14, the user's decision) |
-| 2   | Pages that can be built now    | A public home page, the operator's window (users, audit log, consents), help and contact.                                                       | **Open, about 50%**                          |
+| 2   | Pages that can be built now    | A public home page, the operator's window (users, audit log, consents), help and contact.                                                       | **Open, about 60%**                          |
 | 3   | Professional design (Figma)    | A design system, then page by page - including the pages that have no data yet. The locked tokens in `docs/design.md` are the user's to open.   | Not started                                  |
 | 4   | The design, built page by page | Each page: function, then design, then rebuilt.                                                                                                 | Not started                                  |
 | 5   | The engine (testnet)           | Webhook intake, queue, fan-out, execution, the swap lock, the connectivity monitor, durable emails. **See the reminder below.**                 | Not started                                  |
@@ -37,11 +37,9 @@ the worker does with a signal, so it is decided before the worker's design, not 
 Stage 2, in this order (each removed when it ships, and the percent above is recounted; a small feature counts 1, a
 medium one 2, a large one 3 - stage 2 is worth 10):
 
-1. `feature/admin-consents` (small) - a report: how many accepted the version in force, and who has not (for the day
-   the texts move after the lawyer).
-2. `feature/help-contact` (medium) - a help page (questions and answers) and a way to reach the operator. Its words
+1. `feature/help-contact` (medium) - a help page (questions and answers) and a way to reach the operator. Its words
    depend on the lawyer (no advice, no promise of profit) and on free or paid.
-3. `feature/home-page` (medium) - the public home page: what the service is, how it works in three steps, the risk,
+2. `feature/home-page` (medium) - the public home page: what the service is, how it works in three steps, the risk,
    sign-up and sign-in. Rebuilt in the design of stages 3-4.
 
 Optional, the user decides: `feature/admin-suspend-user` (medium) - suspend and restore a person. It touches their
@@ -51,7 +49,10 @@ by the site) is decided with the user before it is planned.
 The user's direction (2026-10-07): everything that needs a **real** exchange connection - the signal worker, the
 connectivity monitor, the bot's own numbers - waits until most of the front end is done.
 
-Shipped most recently: `feature/admin-audit-log` - the whole security log for the operator (`/admin/audit`): newest first,
+Shipped most recently: `feature/admin-consents` - the consents report for the operator (`/admin/consents`): counts only, of
+who accepted the terms and the privacy policy in force, an older version or never, the bots by the risk disclosure on
+record, and a check that no account is open without a consent row; the people list filters by "closed until they
+accept" with the filter in the address (`docs/admin.md`, "The consents report") -, before it `feature/admin-audit-log` - the whole security log for the operator (`/admin/audit`): newest first,
 50 a page, filtered by action, outcome, the account an entry was made under or was about (who looked at a person),
 and a range of days, with the filters in the address; nothing free-form in the answer, every look recorded before it
 is answered, one typed list of actions in `@app/shared`, and the log's indexes all end in `_id` (`docs/admin.md`,

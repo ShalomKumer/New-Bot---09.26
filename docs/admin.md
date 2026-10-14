@@ -1,9 +1,10 @@
-# The operator's window: people and the security log
+# The operator's window: people, the security log and the consents
 
 Where the operator looks at the people who have an account, to answer "I got no email" or "my bot does not
-work" without opening the database - and the whole security log, to answer "who did what, and when". **Read only**:
-nothing here changes anyone or anything. The people come first; the log is [below](#the-security-log). (Suspending a person, and the
-rest of the window - the consents report - are separate features, see [roadmap](roadmap.md), stage 2.)
+work" without opening the database - the whole security log, to answer "who did what, and when" - and the consents
+report, to answer "how many accepted the new text, and who has not". **Read only**: nothing here changes anyone or
+anything. The people come first; the log is [below](#the-security-log) and the report [after it](#the-consents-report).
+(Suspending a person is a separate feature, see [roadmap](roadmap.md), stage 2.)
 
 ## Who may use it
 
@@ -15,14 +16,16 @@ routes.
 
 ## Routes
 
-| Route                      | What                                                                                                          |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `GET /api/admin/users`     | A page of 50 people, newest first. `?q=` (start of an address, or a whole id), `?status=`, `?cursor=`.        |
-| `GET /api/admin/users/:id` | One person: the account, the consents, the bots and the 50 latest security events. `404 NOT_FOUND` otherwise. |
-| `/admin/users` (web)       | The list: a search (submit, not as you type), a status filter, "load more".                                   |
-| `/admin/users/:id` (web)   | The person's page.                                                                                            |
-| `GET /api/admin/audit`     | The whole security log: 50 entries a page, newest first, filters (see [below](#the-security-log)).            |
-| `/admin/audit` (web)       | The log, with its filters.                                                                                    |
+| Route                      | What                                                                                                                                                                                                         |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /api/admin/users`     | A page of 50 people, newest first. `?q=` (start of an address, or a whole id), `?status=`, `?legal=` (`pending`: the product is closed to them until they accept; `current`: nothing to accept), `?cursor=`. |
+| `GET /api/admin/users/:id` | One person: the account, the consents, the bots and the 50 latest security events. `404 NOT_FOUND` otherwise.                                                                                                |
+| `/admin/users` (web)       | The list: a search (submit, not as you type), a status filter, a documents filter, "load more". The two filters are in the address; the search is not.                                                       |
+| `/admin/users/:id` (web)   | The person's page.                                                                                                                                                                                           |
+| `GET /api/admin/audit`     | The whole security log: 50 entries a page, newest first, filters (see [below](#the-security-log)).                                                                                                           |
+| `/admin/audit` (web)       | The log, with its filters.                                                                                                                                                                                   |
+| `GET /api/admin/consents`  | The consents report: counts of who accepted the documents in force (see [below](#the-consents-report)).                                                                                                      |
+| `/admin/consents` (web)    | The report (nav "הסכמות"), with a link to the people who have not accepted.                                                                                                                                  |
 
 The list answers `{ users, nextCursor }`; the cursor is the id of the last person, and the next page is what is
 older than it. A person has `{ id, email, displayName, role, status, emailVerified, twoFactorEnabled, signIn:
@@ -76,10 +79,11 @@ mapper, and in the lists of that test.
 
 Every look is written to the security log under the **admin's** account, **before it is answered**:
 
-| Action             | When               | Notes                                                                                                                                                                                             |
-| ------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `admin.users_list` | each list request  | `metadata: { searched, status, returned }`. **What was typed is not recorded**: it is somebody's address, and the log is kept.                                                                    |
-| `admin.user_view`  | each person's page | `targetType: 'user'`, `targetId: <the person>`. A miss is a `failure` with `reason: not_found`. A miss on text that is not an id keeps no `targetId` (it would be whatever was typed in the URL). |
+| Action                  | When               | Notes                                                                                                                                                                                             |
+| ----------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `admin.users_list`      | each list request  | `metadata: { searched, status, legal, returned }`. **What was typed is not recorded**: it is somebody's address, and the log is kept.                                                             |
+| `admin.user_view`       | each person's page | `targetType: 'user'`, `targetId: <the person>`. A miss is a `failure` with `reason: not_found`. A miss on text that is not an id keeps no `targetId` (it would be whatever was typed in the URL). |
+| `admin.consents_report` | each report        | `metadata: { accounts, closed }` (the counts at that moment), no target - the report names nobody.                                                                                                |
 
 - **It fails closed.** The entry is written with `audit.recordStrict` and awaited; if the write fails, the data is
   dropped and the request is a `500`. The record is what makes a stolen admin session visible afterwards, so a
@@ -167,6 +171,44 @@ address says wrongly is dropped, not an error. The fields hold a draft until "ס
 viewer's own (the page says so). A person's page links to "כל היומן של החשבון" and "מי צפה בחשבון הזה". Asking again
 with the same filters looks again. A search or a "load more" answered after the filters changed (a new search, Back, Forward) is never shown, and says nothing.
 
+## The consents report
+
+`GET /api/admin/consents` and the page `/admin/consents` (nav "הסכמות"): on the day a text moves (`CURRENT_LEGAL_VERSIONS`
+in `@app/shared`, [legal.md](legal.md)) every account is closed to the product until it accepts again. This is how the
+operator sees how many already did, and who has not. **Counts only** - nobody is named in the answer. The gate is the
+people window's (admin with two-factor, `requireProductAuth`, `Cache-Control: no-store`, read only); it takes no
+parameter, and any is `400`.
+
+The answer is `{ current, accounts, documents, bots, evidence }`:
+
+| Part                                   | Meaning                                                                                                                                                                                                                                    |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `current`                              | The versions in force: what "accepted" is measured against.                                                                                                                                                                                |
+| `accounts`                             | `total`, `open` (nothing to accept) and `closed` (a document to accept: the product is closed to them). **The gate's own rule**: it is `legalPendingOf` applied to what each account remembers, not a copy.                                |
+| `documents.terms`, `documents.privacy` | `accepted` (the version in force), `older` (a version, not that one), `never` (nothing), and `versions`: who accepted which version last, newest first. `accepted + older + never` is every account counted.                               |
+| `bots`                                 | `all` and `running` (status `active`): `total`, and by the risk disclosure on record for each bot - `current`, `older`, `none`. A bot with the old text and the current one is `current`.                                                  |
+| `evidence`                             | `accountsWithoutProof`: accounts that remember an accepted version and have no row of the `consents` for that document and version. **It must be 0** - the account is never open without proof ([legal.md](legal.md), "What is recorded"). |
+
+- **Who is counted.** Every account except one being deleted (`closing`: it is going away). Unverified and suspended
+  accounts are counted - the gate closes them too. A version is **named** only when it has the shape the product
+  writes (a date); any other value is counted as `older` and never shown.
+- **The people behind the numbers.** `/admin/users?legal=pending` lists the accounts that are closed, `legal=current`
+  the others. The filter is built from the same list and the same versions as the gate (`legalPendingFilter`,
+  `legalCurrentFilter` next to `legalPendingOf`), and a test seeds every way an account can stand (old, missing, from
+  the future, one of the two) and checks that the filter, the report and `legalPendingOf` say the same.
+- **Bots.** The proof of a risk disclosure is the `consents` row for the bot (`connectionId`); the report counts bots
+  that exist, so the proof of a deleted bot is not counted. The report **only counts**: a bot that already runs is not
+  stopped or asked again when the text moves, and what to do with it is a question for the lawyer (below).
+- **The evidence check** is `docs/legal.md`, "Looking at the evidence", as a count: one lookup per account and
+  document, by the unique index of the consents (user, document, version), so it reads one row and not the collection.
+- **Looking is recorded** like every look: `admin.consents_report` is written with `recordStrict` before the answer
+  and awaited (a look that cannot be recorded does not happen).
+- **The page.** A share is rounded **down**, so "100%" means everyone and never "99.6%". With no accounts it shows a
+  dash, not `NaN`. A non-zero evidence number is an alert. "רענון" looks again - and is recorded again.
+- **Cost.** One pass over the accounts (grouped by the two versions they remember: a few rows come back) and one over
+  the bots and the risk rows; no new index. Fine for the beta; when accounts reach tens of thousands, keep the counts
+  instead of counting at each look (roadmap).
+
 ## Other rules
 
 - **Query strings are parsed by `parseQuery`** (`platform/http/validate.ts`): `.strict()` schema, a parameter
@@ -216,14 +258,20 @@ with the same filters looks again. A search or a "load more" answered after the 
   would keep it out of all of those, at the price of a read that is not a `GET`; kept as a `GET` for now, and the
   proxy must not log query strings (roadmap, release conditions). Revisit if the lawyer says the address of a person
   must not travel in a URL at all.
-- **The list forgets its search when you leave the page.** Putting it in the URL would write the typed address into the
-  web host's access log and the history; keeping it in the router's history state is the way if it is wanted
-  (with the stage-3 redesign of the page).
+- **The list's search lives in the browser's history entry, not in the address.** The status and the documents filter are
+  in the address (so the consents report can link to "who has not accepted", and Back and Forward work); what was typed
+  is carried as the router's history state, which stays in this browser: Back brings it back with its filters, and
+  opening the list from the nav starts empty. The web host's access log and the history hold only the two filters.
 - **The prefix search is a regular expression** (escaped, anchored, on the lower-cased address). A range
   (`>= q`, `< q + U+FFFF`) needs no escaping but misses an address with a character beyond U+FFFF right after the prefix.
-- **A rare status filter can walk the `_id` index**: `?status=suspended` sorts by `_id` and has no `{ status, _id }`
-  index, so with many people and few suspended each page may scan far. Admin-only and fine for the beta; add the
+- **A rare status or documents filter can walk the `_id` index**: `?status=suspended` and `?legal=pending` sort by `_id`
+  and have no `{ status, _id }` or `{ termsVersion, _id }` index, so with many people and few matching each page may
+  scan far (on the day a text moves `legal=pending` matches almost everyone). Admin-only and fine for the beta; add the
   index (a `db:indexes` step on deploy) when it matters.
+- **The consents report is a snapshot, with no history.** It cannot say how many had accepted yesterday, and there is
+  no export. Counting is done at each look, over the accounts; see "Cost" above for when to keep the counts instead.
+- **The report counts the accounts and the bots in two or three queries**, so a change between them (an account that
+  accepts at that moment) can leave the numbers a count apart. They are never negative, and the next look is right.
 - **No rate limit of its own** (only the global one): an admin account that is taken over could page through
   every person, and through the whole log. Two-factor on every admin is the protection; a limit and an alert on
   `admin.users_list` / `admin.audit_list` volume belong to "Ready for real money" (stage 7).
@@ -239,3 +287,8 @@ with the same filters looks again. A search or a "load more" answered after the 
   log or the people list that happened to include them (today it cannot).
 - Whether the operator may read the whole security log (other people's addresses of sign-in attempts are in it), and
   how long it is kept - it has no end date today.
+- **Running bots when a text moves.** The consents report now says how many bots run under an older risk disclosure,
+  or with none on record; whether they must be paused until their owner accepts is the open question of
+  [legal.md](legal.md), "Before launch". The report does not act.
+- Whether the operator may write to the people who have not accepted a new text (the report only lists them; there is
+  no mail for it, and a real mail provider is stage 7).

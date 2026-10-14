@@ -138,6 +138,11 @@ A `LEGAL_CONSENT_REQUIRED` that still reaches a page (a text changed while it wa
 
 ## Looking at the evidence
 
+The operator sees both checks below as counts, without the shell: `/admin/consents` shows how many accounts accepted the
+version in force of each document, how many bots run under an older risk disclosure or none, and the number of accounts
+that remember a version with no row to show for it (must be 0) - `docs/admin.md`, "The consents report". The queries
+below are what to run to see WHICH.
+
 ```js
 // Accounts that are open but have no row for the version they say they accepted (should be none):
 db.users.aggregate([
@@ -204,4 +209,5 @@ real user (`docs/roadmap.md`):
 - **The signal worker** (not built yet) must decide whether a bot of an account that never accepts a new text keeps
   trading. Today nothing stops it: only starting, resuming and moving are closed.
 - **Running bots when the risk text changes.** A new risk version is asked only when the next bot starts. Whether a
-  bot that already runs should be paused until its owner accepts the new text is open.
+  bot that already runs should be paused until its owner accepts the new text is open. The operator's consents report
+  now counts them (`bots.running`: under the version in force, an older one, or none on record); it does not act.
