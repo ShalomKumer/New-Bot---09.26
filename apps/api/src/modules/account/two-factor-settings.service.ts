@@ -1,3 +1,4 @@
+import type { AuditAction } from '@app/shared';
 import { ConflictError, UnauthorizedError } from '../../platform/http/errors.js';
 import type { Logger } from '../../platform/logger.js';
 import type { Mailer } from '../../platform/mail/mailer.js';
@@ -125,7 +126,7 @@ export const createTwoFactorSettingsService = ({
   const audit = createAuditService(logger);
 
   const recorder =
-    (action: string, userId: string, meta: RequestMeta) =>
+    (action: AuditAction, userId: string, meta: RequestMeta) =>
     (reason: string, extra: Record<string, unknown> = {}): void => {
       audit.record({
         action,

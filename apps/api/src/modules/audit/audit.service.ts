@@ -1,10 +1,12 @@
 import type { Types } from 'mongoose';
+import type { AuditAction, AuditOutcome } from '@app/shared';
 import type { Logger } from '../../platform/logger.js';
 import { AuditLogModel } from './audit-log.model.js';
 
 export interface AuditEntry {
-  readonly action: string;
-  readonly outcome?: 'success' | 'failure';
+  /** From the one list (`AUDIT_ACTIONS`): the operator's log filters on it and labels each one. */
+  readonly action: AuditAction;
+  readonly outcome?: AuditOutcome;
   readonly actorUserId?: Types.ObjectId | string;
   readonly targetType?: string;
   readonly targetId?: string;
