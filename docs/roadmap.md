@@ -16,7 +16,7 @@ counted the same way, so the figure is an estimate and says so).
 | #   | Stage                          | What it holds                                                                                                                                   | Status                                       |
 | --- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
 | 1   | Identity and account           | Registration, sign-in, verification, recovery, two-factor, the account page, consent, export and deletion of one's data, the devices signed in. | **Closed** (2026-10-14, the user's decision) |
-| 2   | Pages that can be built now    | A public home page, the operator's window (users, audit log, consents), help and contact.                                                       | **Open, about 60%**                          |
+| 2   | Pages that can be built now    | A public home page, the operator's window (users, audit log, consents, inbox), help and contact.                                                | **Open, about 80%**                          |
 | 3   | Professional design (Figma)    | A design system, then page by page - including the pages that have no data yet. The locked tokens in `docs/design.md` are the user's to open.   | Not started                                  |
 | 4   | The design, built page by page | Each page: function, then design, then rebuilt.                                                                                                 | Not started                                  |
 | 5   | The engine (testnet)           | Webhook intake, queue, fan-out, execution, the swap lock, the connectivity monitor, durable emails. **See the reminder below.**                 | Not started                                  |
@@ -35,11 +35,9 @@ the worker does with a signal, so it is decided before the worker's design, not 
 ## Committed next
 
 Stage 2, in this order (each removed when it ships, and the percent above is recounted; a small feature counts 1, a
-medium one 2, a large one 3 - stage 2 is worth 10):
+medium one 2, a large one 3 - stage 2 is worth 11: the operator's window 3 + 2 + 1, help and contact 3, the home page 2):
 
-1. `feature/help-contact` (medium) - a help page (questions and answers) and a way to reach the operator. Its words
-   depend on the lawyer (no advice, no promise of profit) and on free or paid.
-2. `feature/home-page` (medium) - the public home page: what the service is, how it works in three steps, the risk,
+1. `feature/home-page` (medium) - the public home page: what the service is, how it works in three steps, the risk,
    sign-up and sign-in. Rebuilt in the design of stages 3-4.
 
 Optional, the user decides: `feature/admin-suspend-user` (medium) - suspend and restore a person. It touches their
@@ -49,7 +47,12 @@ by the site) is decided with the user before it is planned.
 The user's direction (2026-10-07): everything that needs a **real** exchange connection - the signal worker, the
 connectivity monitor, the bot's own numbers - waits until most of the front end is done.
 
-Shipped most recently: `feature/admin-consents` - the consents report for the operator (`/admin/consents`): counts only, of
+Shipped most recently: `feature/help-contact` - the help page (`/help`, questions and answers as data, true to the product as
+built, a draft notice, no result promised) and writing to the operator (`/contact`, open to a visitor and to any signed-in
+account, a text shaped like a key refused, five a day per sender), read in the operator's inbox (`/admin/messages`: who
+wrote, whether that address is proven, mark handled; every look and every press recorded before it happens); the messages
+are in the personal-data map (an account's in its copy and erased with it, a visitor's expire and go with an account that had
+the address) (`docs/admin.md`, "The inbox") -, before it `feature/admin-consents` - the consents report for the operator (`/admin/consents`): counts only, of
 who accepted the terms and the privacy policy in force, an older version or never, the bots by the risk disclosure on
 record, and a check that no account is open without a consent row; the people list filters by "closed until they
 accept" with the filter in the address (`docs/admin.md`, "The consents report") -, before it `feature/admin-audit-log` - the whole security log for the operator (`/admin/audit`): newest first,
@@ -124,8 +127,11 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
 - **The reverse proxy / load balancer in front of the API must not log query strings** (stage 7, deploy): the people
   search is a `GET` and its query holds an address (`docs/admin.md`, "Looking is recorded"). The API's own request log
   already writes the path only.
+- **The contact form (`docs/admin.md`, "The inbox"):** with a real mail provider, a mail to the operator for each new
+  message (today the operator only learns of one by looking), a captcha on the public form, and a confirm-by-mail step so
+  that an address a visitor typed is proven before it is answered.
 - **The operator's window (`docs/admin.md`):** a limit of its own and an alert on the volume of `admin.users_list` /
-  `admin.user_view` / `admin.audit_list`, so an admin account that is taken over cannot page through every person or
+  `admin.user_view` / `admin.audit_list` / `admin.messages_list`, so an admin account that is taken over cannot page through every person or
   the whole log unnoticed.
 
 - **Binance mainnet:** call `GET /sapi/v1/account/apiRestrictions` and refuse a key that can
@@ -334,3 +340,5 @@ Nothing below blocks merging a feature; all of it blocks the first real user. Th
 - The operator's window (`docs/admin.md`): who may see a person's data and what the privacy policy says about it; how
   long the record of an admin's views is kept; whether a person must be told who looked at their account.
 - Whether a bot that already runs is paused until its owner accepts a new risk text.
+- Messages to the operator (`docs/admin.md`, "The inbox"): how long they are kept, what the privacy policy must say about
+  them (it does not mention them yet), and whether the operator may reply to an address nobody verified.

@@ -107,7 +107,13 @@ minimalist UI, Hebrew RTL, light default + dark.
   built from named fields (the free-form `metadata` is read for its short `reason` only), the actions are one typed list
   (`AUDIT_ACTIONS` in `@app/shared`), every look is recorded before it is answered (`admin.audit_list`), and every index of the log ends in `_id`. The consents
   report (`/api/admin/consents`) is counts only, built on the gate's own rule (`legalPendingOf`; the people list's
-  `?legal=` filter is tied to it by a test), and recorded before it is answered (`admin.consents_report`).
+  `?legal=` filter is tied to it by a test), and recorded before it is answered (`admin.consents_report`). The operator's
+  inbox (`/api/admin/messages`, what people write from `/contact`) follows the same rules - an allowlisted answer, every
+  look and the one write (mark handled) recorded BEFORE they happen - and treats an address a visitor typed as unproven:
+  the page says so, and no account is changed because of such a message. A message from an account holds no address (read
+  from the account), a visitor's expires and goes with an account that had the address (a `person` collection with an
+  `addressField` in the map), a text shaped like an exchange key is refused before it is stored, and five a day is the
+  limit per sender (`docs/admin.md`, "The inbox").
 - Email links are single-use and only their SHA-256 is stored. Verification: 24h, redeemed only by
   the signed-in account it was issued to, and only against the address it was sent to - an unverified
   account that mistyped it moves the address itself, with the current password, and gets a fresh link
@@ -210,7 +216,7 @@ Check the session's skill list at the start of every session for their exact ski
 - `docs/email-verification.md` — verification flow, rules, error codes, mail setup, fixing a mistyped address, and taking over an address an unverified account holds.
 - `docs/password-reset.md` — password reset: the link, the sessions it ends, the rules, the error codes.
 - `docs/account.md` — the account page: rename, change email (a link to the new address, and the "this was not me" link back), change password (shares the login lock), the devices signed in (listed, ended one by one, or all the others at once).
-- `docs/admin.md` — the operator's window on the people who have an account, on the security log and on the consents (read only, every look recorded, what never leaves and the tests that pin it).
+- `docs/admin.md` — the operator's window on the people who have an account, on the security log, on the consents and the inbox of messages (read only but for marking a message handled, every look recorded, what never leaves and the tests that pin it).
 - `docs/two-factor.md` — two-factor (TOTP) and backup codes: turning it on, the sign-in challenge, the code lock and replay, the admin gate, lost phone.
 - `docs/legal.md` — terms, privacy policy and risk disclosure: versions, the recorded consent, what is gated, and what must happen before launch.
 - `docs/personal-data.md` — the map of the personal data the site holds (the base of data export and account deletion), the copy a person can download, and how an account is deleted.
