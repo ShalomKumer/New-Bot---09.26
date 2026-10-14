@@ -37,7 +37,7 @@ const PAUSE_REASON_LABELS: Readonly<Record<string, string>> = {
 
 /** A value the table does not know (a newer API than this page) is shown as it came, never hidden. */
 const labelOr = (labels: Readonly<Record<string, string>>, key: string): string =>
-  labels[key] ?? key;
+  (Object.hasOwn(labels, key) ? labels[key] : undefined) ?? key;
 
 export const documentLabel = (document: string): string => labelOr(DOCUMENT_LABELS, document);
 export const consentViaLabel = (via: string): string => labelOr(CONSENT_VIA_LABELS, via);

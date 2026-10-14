@@ -99,6 +99,10 @@ describe('Navbar', () => {
       'href',
       '/admin/users',
     );
+    expect(screen.getByRole('link', { name: 'יומן אבטחה' })).toHaveAttribute(
+      'href',
+      '/admin/audit',
+    );
     unmount();
 
     // An admin without two-factor is refused by the API, so the link is not offered.
@@ -107,6 +111,7 @@ describe('Navbar', () => {
     const second = renderNavbarWithCleanup(noFactor);
     await screen.findByRole('link', { name: 'אסטרטגיות' });
     expect(screen.queryByRole('link', { name: 'משתמשים' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'יומן אבטחה' })).not.toBeInTheDocument();
     second.unmount();
 
     const user = createFakeAuthClient();
@@ -114,6 +119,7 @@ describe('Navbar', () => {
     renderNavbarWithCleanup(user);
     await screen.findByRole('link', { name: 'אסטרטגיות' });
     expect(screen.queryByRole('link', { name: 'משתמשים' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'יומן אבטחה' })).not.toBeInTheDocument();
   });
   it('turns a verified user’s name into the way to their account', async () => {
     const client = createFakeAuthClient();

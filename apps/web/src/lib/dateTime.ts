@@ -12,3 +12,34 @@ export const formatDay = (iso: string): string => {
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? '' : DAY.format(date);
 };
+
+const DAY_FIELD = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/**
+ * A date field's value (`2026-10-14`) as a real calendar day in the viewer's own time zone, or `null` for
+ * anything else - including a day that does not exist (`2026-02-30`), which `Date` would quietly move.
+ */
+const localDayOf = (day: string): Date | null => {
+  const match = DAY_FIELD.exec(day);
+  if (match === null) return null;
+  const [year, month, date] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const parsed = new Date(year, month - 1, date);
+  return parsed.getFullYear() === year &&
+    parsed.getMonth() === month - 1 &&
+    parsed.getDate() === date
+    ? parsed
+    : null;
+};
+
+/** Is this the value of a date field that names a real day? */
+export const isDayField = (day: string): boolean => localDayOf(day) !== null;
+
+/**
+ * The moment a local day begins, written the way the API reads it. With `afterDays: 1` it is the start of
+ * the NEXT day: the end of a range, which the API leaves out, so a chosen last day is included whole.
+ */
+export const startOfDayIso = (day: string, afterDays = 0): string | null => {
+  const start = localDayOf(day);
+  if (start === null) return null;
+  return new Date(start.getFullYear(), start.getMonth(), start.getDate() + afterDays).toISOString();
+};

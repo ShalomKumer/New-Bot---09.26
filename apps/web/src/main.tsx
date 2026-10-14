@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
+import { createAdminAuditClient } from './api/adminAuditClient.js';
 import { createAdminUsersClient } from './api/adminUsersClient.js';
 import { createAuthClient } from './api/authClient.js';
 import { createBotsClient } from './api/botsClient.js';
@@ -17,11 +18,17 @@ const http = createHttpClient({ baseUrl: import.meta.env.VITE_API_URL ?? '' });
 const client = createAuthClient({ http });
 const botsClient = createBotsClient({ http });
 const adminUsersClient = createAdminUsersClient({ http });
+const adminAuditClient = createAdminAuditClient({ http });
 
 createRoot(container).render(
   <StrictMode>
     <BrowserRouter>
-      <App client={client} botsClient={botsClient} adminUsersClient={adminUsersClient} />
+      <App
+        client={client}
+        botsClient={botsClient}
+        adminUsersClient={adminUsersClient}
+        adminAuditClient={adminAuditClient}
+      />
     </BrowserRouter>
   </StrictMode>,
 );

@@ -7,10 +7,10 @@ import { ADMIN_USER_NOT_FOUND_MESSAGE, describeError } from '../../../api/messag
 import { Alert } from '../../../components/Alert.js';
 import { Badge } from '../../../components/Badge.js';
 import { Layout } from '../../../components/Layout.js';
+import { Moment } from '../../../components/Moment.js';
 import { LoadingState } from '../../../components/LoadingState.js';
 import { useAdminUsersClient } from '../../../contexts/AdminUsersClientContext.js';
 import { useRedirectOnEmailNotVerified } from '../../../hooks/useRedirectOnEmailNotVerified.js';
-import { formatDateTime } from '../../../lib/dateTime.js';
 import {
   botStatusLabel,
   consentViaLabel,
@@ -49,15 +49,8 @@ const Fact = ({
   </div>
 );
 
-/**
- * A moment, as its own piece of text for the bidirectional algorithm: written next to a Latin word
- * ("Binance · 14 באוק׳ ...") the day would otherwise join the word and the date would come apart.
- */
-const Moment = ({ iso }: { readonly iso: string }) => (
-  <time dateTime={iso}>
-    <bdi>{formatDateTime(iso)}</bdi>
-  </time>
-);
+const LOG_LINK =
+  'rounded-full text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent';
 
 const Empty = ({ children }: { readonly children: ReactNode }) => (
   <p className="text-ink-muted">{children}</p>
@@ -247,6 +240,14 @@ const Person = ({ detail }: { readonly detail: AdminUserDetail }) => {
       </Section>
 
       <Section title="אירועי אבטחה אחרונים">
+        <p className="flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium">
+          <Link to={`/admin/audit?actor=${user.id}`} className={LOG_LINK}>
+            כל היומן של החשבון
+          </Link>
+          <Link to={`/admin/audit?target=${user.id}`} className={LOG_LINK}>
+            מי צפה בחשבון הזה
+          </Link>
+        </p>
         {events.length === 0 ? (
           <Empty>אין אירועים רשומים.</Empty>
         ) : (
