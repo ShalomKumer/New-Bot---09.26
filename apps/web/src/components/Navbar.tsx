@@ -52,6 +52,7 @@ const useProductLinks = (): readonly ProductLink[] | null => {
     ...(user.role === 'admin' && user.twoFactorEnabled
       ? [
           { to: '/admin/users', label: 'משתמשים' },
+          { to: '/admin/consents', label: 'הסכמות' },
           { to: '/admin/audit', label: 'יומן אבטחה' },
         ]
       : []),

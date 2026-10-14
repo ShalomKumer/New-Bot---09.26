@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { userStatusSchema } from '@app/shared';
+import { legalStandingSchema, userStatusSchema } from '@app/shared';
 
 /** The id of a document the database made: 24 lowercase hex characters. */
 export const OBJECT_ID_PATTERN = /^[0-9a-f]{24}$/;
@@ -33,6 +33,11 @@ export const listUsersQuerySchema = z
       .refine((text) => !hasControlCharacter(text), 'must not contain control characters')
       .optional(),
     status: userStatusSchema.optional(),
+    /**
+     * Where the account stands on the documents: `pending` has something to accept (the product is closed
+     * to it - the gate's own rule), `current` has nothing to accept.
+     */
+    legal: legalStandingSchema.optional(),
     /** The id of the last person of the page before: the next page starts after it. */
     cursor: z.string().regex(OBJECT_ID_PATTERN).optional(),
   })

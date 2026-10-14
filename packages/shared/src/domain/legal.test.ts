@@ -4,6 +4,7 @@ import {
   CURRENT_LEGAL_VERSIONS,
   legalAcceptanceSchema,
   legalDocumentSchema,
+  legalStandingSchema,
   legalVersionSchema,
 } from './legal.js';
 
@@ -50,5 +51,13 @@ describe('legalAcceptanceSchema', () => {
         risk: '2026-10-10',
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('legalStandingSchema', () => {
+  it('is pending or current, and nothing else', () => {
+    expect(legalStandingSchema.options).toEqual(['pending', 'current']);
+    for (const wrong of ['', 'Pending', 'all', 'closed', ' current'])
+      expect(legalStandingSchema.safeParse(wrong).success).toBe(false);
   });
 });

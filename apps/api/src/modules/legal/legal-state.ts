@@ -10,8 +10,13 @@ export interface LegalFlags {
   readonly privacyVersion?: string | null | undefined;
 }
 
+/** The field of the account that remembers the version accepted last for this document. */
+export const versionFieldOf = (
+  document: AccountLegalDocument,
+): 'termsVersion' | 'privacyVersion' => (document === 'terms' ? 'termsVersion' : 'privacyVersion');
+
 const acceptedVersion = (flags: LegalFlags, document: AccountLegalDocument) =>
-  document === 'terms' ? flags.termsVersion : flags.privacyVersion;
+  flags[versionFieldOf(document)];
 
 /**
  * The documents this account still has to accept: the ones whose accepted version is not the current
@@ -22,3 +27,22 @@ export const legalPendingOf = (flags: LegalFlags): AccountLegalDocument[] =>
   ACCOUNT_LEGAL_DOCUMENTS.filter(
     (document) => acceptedVersion(flags, document) !== CURRENT_LEGAL_VERSIONS[document],
   );
+
+/**
+ * `legalPendingOf` as a question to the database: the accounts that still have a document to accept. An
+ * account with a version missing or different, for ANY account document, matches - `$ne` also matches an
+ * absent field. Built from the same list and the same versions, and tied to `legalPendingOf` by a test, so
+ * the operator's filter and the gate cannot say different things.
+ */
+export const legalPendingFilter = (): Record<string, unknown> => ({
+  $or: ACCOUNT_LEGAL_DOCUMENTS.map((document) => ({
+    [versionFieldOf(document)]: { $ne: CURRENT_LEGAL_VERSIONS[document] },
+  })),
+});
+
+/** The accounts with nothing to accept: every account document in the version in force. */
+export const legalCurrentFilter = (): Record<string, unknown> => ({
+  $and: ACCOUNT_LEGAL_DOCUMENTS.map((document) => ({
+    [versionFieldOf(document)]: CURRENT_LEGAL_VERSIONS[document],
+  })),
+});

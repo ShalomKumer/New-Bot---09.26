@@ -36,12 +36,21 @@ describe('adminUsersClient.listUsers', () => {
     await client.listUsers({
       q: 'a+b@x.com',
       status: 'closing',
+      legal: 'pending',
       cursor: '507f1f77bcf86cd799439011',
     });
 
     expect(urlOf(fetchImpl)).toBe(
-      'https://api.test/api/admin/users?q=a%2Bb%40x.com&status=closing&cursor=507f1f77bcf86cd799439011',
+      'https://api.test/api/admin/users?q=a%2Bb%40x.com&status=closing&legal=pending&cursor=507f1f77bcf86cd799439011',
     );
+  });
+
+  it('asks for the people with nothing to accept', async () => {
+    const { client, fetchImpl } = setup(json(200, { users: [], nextCursor: null }));
+
+    await client.listUsers({ legal: 'current' });
+
+    expect(urlOf(fetchImpl)).toBe('https://api.test/api/admin/users?legal=current');
   });
 
   it('leaves an empty search out', async () => {

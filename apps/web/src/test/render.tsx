@@ -4,16 +4,19 @@ import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router';
 import type { InitialEntry } from 'react-router';
 import type { AdminAuditClient } from '../api/adminAuditClient.js';
+import type { AdminConsentsClient } from '../api/adminConsentsClient.js';
 import type { AdminUsersClient } from '../api/adminUsersClient.js';
 import type { AuthClient } from '../api/authClient.js';
 import type { BotsClient } from '../api/botsClient.js';
 import { AdminAuditClientProvider } from '../contexts/AdminAuditClientContext.js';
+import { AdminConsentsClientProvider } from '../contexts/AdminConsentsClientContext.js';
 import { AdminUsersClientProvider } from '../contexts/AdminUsersClientContext.js';
 import { AnnouncerProvider } from '../contexts/AnnouncerContext.js';
 import { AuthProvider } from '../contexts/AuthContext.js';
 import { BotsClientProvider } from '../contexts/BotsClientContext.js';
 import { ThemeProvider } from '../contexts/ThemeContext.js';
 import { createFakeAdminAuditClient } from './fakeAdminAuditClient.js';
+import { createFakeAdminConsentsClient } from './fakeAdminConsentsClient.js';
 import { createFakeAdminUsersClient } from './fakeAdminUsersClient.js';
 import { createFakeAuthClient } from './fakeAuthClient.js';
 import { createFakeBotsClient } from './fakeBotsClient.js';
@@ -24,6 +27,7 @@ export interface RenderAppOptions {
   readonly botsClient?: BotsClient;
   readonly adminUsersClient?: AdminUsersClient;
   readonly adminAuditClient?: AdminAuditClient;
+  readonly adminConsentsClient?: AdminConsentsClient;
 }
 
 /** Renders with every provider a component may expect, at the given route. */
@@ -35,6 +39,7 @@ export const renderApp = (
     botsClient = createFakeBotsClient(),
     adminUsersClient = createFakeAdminUsersClient(),
     adminAuditClient = createFakeAdminAuditClient(),
+    adminConsentsClient = createFakeAdminConsentsClient(),
   }: RenderAppOptions = {},
 ): RenderResult =>
   render(
@@ -44,7 +49,9 @@ export const renderApp = (
           <BotsClientProvider client={botsClient}>
             <AdminUsersClientProvider client={adminUsersClient}>
               <AdminAuditClientProvider client={adminAuditClient}>
-                <AnnouncerProvider>{ui}</AnnouncerProvider>
+                <AdminConsentsClientProvider client={adminConsentsClient}>
+                  <AnnouncerProvider>{ui}</AnnouncerProvider>
+                </AdminConsentsClientProvider>
               </AdminAuditClientProvider>
             </AdminUsersClientProvider>
           </BotsClientProvider>

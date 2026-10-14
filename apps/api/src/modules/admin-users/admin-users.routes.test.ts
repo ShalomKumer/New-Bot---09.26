@@ -18,6 +18,7 @@ import { PERSONAL_DATA_MAP } from '../account/data-export/personal-data-map.js';
 import { AuditLogModel } from '../audit/audit-log.model.js';
 import { ConnectionModel } from '../connections/connection.model.js';
 import { ConsentModel } from '../legal/consent.model.js';
+import { legalPendingOf } from '../legal/legal-state.js';
 import { Types } from 'mongoose';
 import { UserModel } from '../users/user.model.js';
 import { USER_PROJECTION } from './admin-users.service.js';
@@ -296,6 +297,9 @@ describe('GET /api/admin/users', () => {
       ['a NUL byte, which the database refuses in a pattern', '?q=a%00b'],
       ['a control character', '?q=a%0Ab'],
       ['a status that does not exist', '?status=banned'],
+      ['a legal filter that does not exist', '?legal=maybe'],
+      ['a legal filter given twice', '?legal=pending&legal=current'],
+      ['an operator in the legal filter', '?legal[$ne]=pending'],
       ['a cursor that is not an id', '?cursor=abc'],
       ['a cursor in capitals', '?cursor=507F1F77BCF86CD799439011'],
     ])('answers 400 for %s', async (_label, query) => {
@@ -306,6 +310,124 @@ describe('GET /api/admin/users', () => {
     });
   });
 
+  describe('the filter by the documents', () => {
+    // Every way an account can stand: both in force, one old, one missing, nothing, a version from the future.
+    const STANDINGS: [string, Record<string, unknown>][] = [
+      ['both current', {}],
+      ['terms old', { termsVersion: '2020-01-01' }],
+      ['privacy old', { privacyVersion: '2020-01-01' }],
+      ['both old', { termsVersion: '2020-01-01', privacyVersion: '2020-01-01' }],
+      ['terms missing', { termsVersion: undefined }],
+      ['privacy missing', { privacyVersion: undefined }],
+      ['nothing accepted', { termsVersion: undefined, privacyVersion: undefined }],
+      ['terms from the future', { termsVersion: '2999-01-01' }],
+    ];
+    // An account that is being deleted is neither open nor closed (the consents report does not count it).
+    const BEING_DELETED = { status: 'closing', termsVersion: '2020-01-01' };
+
+    const seedStandings = async () => {
+      const seededPeople = [];
+      for (const [index, [label, extra]] of STANDINGS.entries()) {
+        const person = await seedUser(`standing${String(index)}@example.com`, extra);
+        seededPeople.push({ id: person.id as string, label, person });
+      }
+      return seededPeople;
+    };
+
+    it('shows exactly the accounts the gate closes for legal=pending - and the others for legal=current', async () => {
+      const { cookie, userId } = await registerAdmin();
+      const people = await seedStandings();
+      const deleting = await seedUser('deleting@example.com', BEING_DELETED);
+      const closed = people
+        .filter(({ person }) => legalPendingOf(person).length > 0)
+        .map(({ id }) => id)
+        .sort();
+      const open = people
+        .filter(({ person }) => legalPendingOf(person).length === 0)
+        .map(({ id }) => id)
+        .sort();
+      // Sanity: the table holds both kinds, so neither side of the assertion is empty.
+      expect(closed.length).toBeGreaterThan(0);
+      expect(open.length).toBeGreaterThan(0);
+
+      const pending = await list(cookie, '?legal=pending');
+      expect(pending.status).toBe(200);
+      expect(pending.body.users.map((u: { id: string }) => u.id).sort()).toEqual(closed);
+      expect(pending.body.users.map((u: { id: string }) => u.id)).not.toContain(deleting.id);
+      for (const user of pending.body.users as { legalCurrent: boolean }[])
+        expect(user.legalCurrent).toBe(false);
+
+      const current = await list(cookie, '?legal=current');
+      // The admin registered through the product is open, too.
+      expect(current.body.users.map((u: { id: string }) => u.id).sort()).toEqual(
+        [...open, userId].sort(),
+      );
+      for (const user of current.body.users as { legalCurrent: boolean }[])
+        expect(user.legalCurrent).toBe(true);
+    });
+
+    it('leaves out an account that is being deleted, for either answer - but not without the filter', async () => {
+      const { cookie } = await registerAdmin();
+      const deleting = await seedUser('deleting@example.com', BEING_DELETED);
+      const gone = await seedUser('gone@example.com', { status: 'closing' });
+
+      for (const legal of ['pending', 'current']) {
+        const ids = (await list(cookie, `?legal=${legal}`)).body.users.map(
+          (u: { id: string }) => u.id,
+        );
+        expect(ids).not.toContain(deleting.id);
+        expect(ids).not.toContain(gone.id);
+      }
+      const all = (await list(cookie)).body.users.map((u: { id: string }) => u.id);
+      expect(all).toContain(deleting.id);
+      expect(all).toContain(gone.id);
+    });
+
+    it('combines with the status, the search and the cursor', async () => {
+      const { cookie } = await registerAdmin();
+      await seedUser('late1@example.com', { termsVersion: '2020-01-01' });
+      await seedUser('late2@example.com', { termsVersion: '2020-01-01', status: 'suspended' });
+      await seedUser('prompt@example.com');
+
+      const suspended = await list(cookie, '?legal=pending&status=suspended');
+      expect(suspended.body.users.map((u: { email: string }) => u.email)).toEqual([
+        'late2@example.com',
+      ]);
+      const searched = await list(cookie, '?legal=pending&q=late1');
+      expect(searched.body.users.map((u: { email: string }) => u.email)).toEqual([
+        'late1@example.com',
+      ]);
+      const none = await list(cookie, '?legal=pending&q=prompt');
+      expect(none.body).toEqual({ users: [], nextCursor: null });
+
+      await UserModel.insertMany(
+        Array.from({ length: 51 }, (_, i) => ({
+          email: `old${String(i)}@example.com`,
+          displayName: 'Old',
+          googleId: `old-google-${String(i)}`,
+        })),
+      );
+      const first = await list(cookie, '?legal=pending');
+      expect(first.body.users).toHaveLength(50);
+      expect(first.body.nextCursor).not.toBeNull();
+      const second = await list(cookie, `?legal=pending&cursor=${first.body.nextCursor as string}`);
+      expect(second.body.nextCursor).toBeNull();
+      expect(first.body.users.length + second.body.users.length).toBe(53);
+    });
+
+    it('records that the filter was used, and nothing else about it', async () => {
+      const { cookie, userId } = await registerAdmin();
+      await list(cookie, '?legal=pending');
+      const entry = await waitForAuditEntry({ action: 'admin.users_list', actorUserId: userId });
+      expect(entry.metadata).toEqual({
+        searched: false,
+        status: null,
+        legal: 'pending',
+        returned: 0,
+      });
+    });
+  });
+
   it('records that the list was seen, and never what was searched for', async () => {
     const { cookie, userId } = await registerAdmin();
     await seedUser('private.person@example.com');
@@ -313,7 +435,12 @@ describe('GET /api/admin/users', () => {
     await list(cookie, '?q=private.person&status=active');
     const entry = await waitForAuditEntry({ action: 'admin.users_list', actorUserId: userId });
     expect(entry.outcome).toBe('success');
-    expect(entry.metadata).toEqual({ searched: true, status: 'active', returned: 1 });
+    expect(entry.metadata).toEqual({
+      searched: true,
+      status: 'active',
+      legal: null,
+      returned: 1,
+    });
     expect(JSON.stringify(entry.toObject())).not.toContain('private.person');
   });
 });

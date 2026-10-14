@@ -917,7 +917,12 @@ describe('every way to ask is an index walk, in the order of the log', () => {
 
 describe('the list of actions', () => {
   it('holds the action of every look the operator can make', () => {
-    for (const action of ['admin.audit_list', 'admin.users_list', 'admin.user_view'] as const) {
+    for (const action of [
+      'admin.audit_list',
+      'admin.users_list',
+      'admin.user_view',
+      'admin.consents_report',
+    ] as const) {
       expect(AUDIT_ACTIONS).toContain(action);
     }
   });

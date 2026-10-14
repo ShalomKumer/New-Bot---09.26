@@ -35,3 +35,10 @@ export type LegalAcceptance = z.infer<typeof legalAcceptanceSchema>;
 /** Where a recorded consent came from. */
 export const consentViaSchema = z.enum(['register', 'accept', 'bot_start']);
 export type ConsentVia = z.infer<typeof consentViaSchema>;
+
+/**
+ * Where an account stands on the documents, as the operator asks about it: `pending` has a document to
+ * accept (the product is closed to it), `current` has none. One list for the API's filter and the page's.
+ */
+export const legalStandingSchema = z.enum(['pending', 'current']);
+export type LegalStanding = z.infer<typeof legalStandingSchema>;

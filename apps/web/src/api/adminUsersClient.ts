@@ -1,4 +1,4 @@
-import type { UserRole, UserStatus } from '@app/shared';
+import type { LegalStanding, UserRole, UserStatus } from '@app/shared';
 import type { HttpClient } from './http.js';
 
 /** One person as the operator sees them: what support needs, never a secret (the API allowlists it). */
@@ -75,6 +75,8 @@ export interface ListAdminUsersQuery {
   /** The start of an address, or a whole id. Left out when empty. */
   readonly q?: string;
   readonly status?: UserStatus;
+  /** `pending`: has a document to accept (the product is closed to them); `current`: has none. */
+  readonly legal?: LegalStanding;
   readonly cursor?: string;
 }
 
@@ -93,6 +95,7 @@ export const createAdminUsersClient = ({ http }: AdminUsersClientOptions): Admin
     const params = new URLSearchParams();
     if (query.q !== undefined && query.q !== '') params.set('q', query.q);
     if (query.status !== undefined) params.set('status', query.status);
+    if (query.legal !== undefined) params.set('legal', query.legal);
     if (query.cursor !== undefined) params.set('cursor', query.cursor);
     const search = params.toString();
     return http.request<AdminUserList>(`/api/admin/users${search === '' ? '' : `?${search}`}`, {
