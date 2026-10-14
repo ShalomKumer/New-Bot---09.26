@@ -145,12 +145,9 @@ export const AdminUsersPage = () => {
 
   return (
     <Layout title="משתמשים" maxWidth="lg">
-      <p className="text-ink-muted">
-        כל צפייה בדף הזה ובפרטי משתמש נרשמת ביומן האבטחה. הטקסט שמוקלד בחיפוש לא נשמר.
-      </p>
-
       <form
         role="search"
+        aria-label="חיפוש משתמשים"
         onSubmit={submit}
         className="flex flex-col gap-4 sm:flex-row sm:items-end"
       >
@@ -189,6 +186,10 @@ export const AdminUsersPage = () => {
         </div>
         <Button type="submit">חיפוש</Button>
       </form>
+
+      <p className="text-sm text-ink-muted">
+        כל צפייה בדף הזה ובפרטי משתמש נרשמת ביומן האבטחה. הטקסט שמוקלד בחיפוש לא נשמר.
+      </p>
 
       {current === null && <LoadingState />}
 

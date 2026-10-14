@@ -273,6 +273,11 @@ describe('AdminUsersPage', () => {
     expect(await screen.findByText('לא נמצאו משתמשים')).toBeInTheDocument();
   });
 
+  it('names the search, so a screen reader can jump to it', async () => {
+    renderPage();
+    expect(await screen.findByRole('search', { name: 'חיפוש משתמשים' })).toBeVisible();
+  });
+
   it('says that looking is recorded, and that the search text is not', async () => {
     renderPage();
     expect(
