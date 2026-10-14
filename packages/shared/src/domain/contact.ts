@@ -1,0 +1,40 @@
+import { z } from 'zod';
+
+/** What a message to the operator is about. One list: the API accepts only these, the form offers them. */
+export const CONTACT_TOPICS = ['account', 'bots', 'exchange', 'privacy', 'other'] as const;
+export const contactTopicSchema = z.enum(CONTACT_TOPICS);
+export type ContactTopic = z.infer<typeof contactTopicSchema>;
+
+export const CONTACT_MESSAGE_MIN_LENGTH = 10;
+export const CONTACT_MESSAGE_MAX_LENGTH = 2000;
+
+/**
+ * A run of this many letters, digits, `-` and `_` is what an exchange key or a token looks like (Binance
+ * keys are 64 characters). A message that holds one is refused: a key pasted into a help request would be
+ * stored in plain text and shown to the operator, and nobody should ever have to ask for it.
+ */
+const SECRET_RUN = /[A-Za-z0-9_-]{32,}/;
+
+/** True for a text that holds something shaped like a key. Used by the form (before sending) and by the API. */
+export const looksLikeSecret = (text: string): boolean => SECRET_RUN.test(text);
+
+/** A line break and a tab are text; every other control character is not (and NUL is never stored). */
+const isPlainText = (text: string): boolean => {
+  for (const character of text) {
+    const code = character.codePointAt(0) ?? 0;
+    const control = code < 0x20 || code === 0x7f;
+    if (control && code !== 0x09 && code !== 0x0a && code !== 0x0d) return false;
+  }
+  return true;
+};
+
+/**
+ * The text of a message, trimmed. The secret check is NOT here: it has an error code of its own
+ * (`CONTACT_LOOKS_LIKE_SECRET`), so the page can say why in words.
+ */
+export const contactMessageSchema = z
+  .string()
+  .trim()
+  .min(CONTACT_MESSAGE_MIN_LENGTH)
+  .max(CONTACT_MESSAGE_MAX_LENGTH)
+  .refine(isPlainText, 'must be text');

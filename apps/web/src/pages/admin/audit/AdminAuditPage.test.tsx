@@ -360,6 +360,7 @@ describe('AdminAuditPage', () => {
         'אסטרטגיות',
         'מסמכים והסכמות',
         'מדריכי חיבור',
+        'פניות למפעיל',
         'פעולות מפעיל',
       ]);
       expect(within(select).getByRole('option', { name: 'כל הפעולות' })).toBeVisible();

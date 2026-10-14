@@ -287,6 +287,30 @@ describe('the map of personal data', () => {
     }
   });
 
+  it('a person’s collection that also holds a visitor’s rows finds them by a real address field, keeps it out of every copy, and lets them expire', () => {
+    const found = personal().filter(([, rule]) => rule.addressField !== undefined);
+    expect(found.map(([name]) => name)).toEqual(['ContactMessage']);
+    for (const [name, rule, schema] of found) {
+      const field = rule.addressField!;
+      expect(schema.path(field), `${name}.${field}`).toBeDefined();
+      // The address is typed by whoever wrote: unproven, so never in the copy of the account that has it.
+      expect(rule.fields[field]?.export, `${name}.${field} is exported`).toBe(false);
+      // Rows with no account must not be kept for ever: a TTL index over exactly those rows.
+      expect(
+        schema
+          .indexes()
+          .some(
+            ([keys, options]) =>
+              'createdAt' in keys &&
+              typeof options.expireAfterSeconds === 'number' &&
+              JSON.stringify(options.partialFilterExpression) ===
+                JSON.stringify({ [field]: { $exists: true } }),
+          ),
+        `${name} never expires`,
+      ).toBe(true);
+    }
+  });
+
   it('an operator collection never has an owner field of its own', () => {
     for (const [name, schema] of models()) {
       const rule = PERSONAL_DATA_MAP[name];

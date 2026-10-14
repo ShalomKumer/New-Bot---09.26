@@ -20,6 +20,7 @@ import { ConnectionModel } from '../../connections/connection.model.js';
 import { RefreshSessionModel } from '../../auth/refresh-session.model.js';
 import { EmailVerificationTokenModel } from '../../auth/email-verification/email-verification-token.model.js';
 import { hashPassword } from '../../auth/password.js';
+import { ContactMessageModel } from '../../contact/contact-message.model.js';
 import { ConsentModel } from '../../legal/consent.model.js';
 import { OrderModel } from '../../orders/order.model.js';
 import { UserModel } from '../../users/user.model.js';
@@ -407,6 +408,9 @@ describe('what the file holds', () => {
     strangerUserAgent: 'LEAK-STRANGER-UA',
     attackerIp: '192.0.2.66',
     attackerUserAgent: 'LEAK-ATTACKER-UA',
+    visitorMessage: 'LEAK-VISITOR-MESSAGE-WITH-THE-SAME-ADDRESS',
+    strangerMessage: 'LEAK-STRANGER-MESSAGE',
+    handler: 'LEAK-HANDLER',
   } as const;
   const placeholder = (ciphertext: string) => ({ v: 1, iv: 'aXY=', ciphertext, tag: 'dGFn' });
 
@@ -502,6 +506,20 @@ describe('what the file holds', () => {
         userAgent: LEAK.strangerUserAgent,
       },
     ]);
+    await ContactMessageModel.create([
+      // The account's own message, handled by the operator (who is not the person's business).
+      {
+        userId: user._id,
+        topic: 'bots',
+        message: 'MY-OWN-MESSAGE-TEXT',
+        state: 'handled',
+        handledAt: new Date('2026-10-12T10:00:00.000Z'),
+        handledBy: stranger._id,
+      },
+      // A visitor typed this person's address: nobody proved it is theirs, so it is not in their file.
+      { email: EMAIL, topic: 'account', message: LEAK.visitorMessage },
+      { userId: stranger._id, topic: 'other', message: LEAK.strangerMessage },
+    ]);
     await EmailVerificationTokenModel.create({
       userId: user._id,
       tokenHash: 'f'.repeat(64),
@@ -590,6 +608,7 @@ describe('what the file holds', () => {
       'devices',
       'securityLog',
       'emailLinks',
+      'messages',
     ]);
   });
 
@@ -601,8 +620,27 @@ describe('what the file holds', () => {
     expect(res.body.bots).toEqual([]);
     expect(res.body.orders).toEqual([]);
     expect(res.body.consents).toEqual([]);
+    expect(res.body.messages).toEqual([]);
     expect(res.body.devices).toHaveLength(1);
     expect(res.body.emailLinks).toHaveLength(1);
+  });
+
+  it('gives back the messages the account wrote - not a visitor’s with the same address, not another’s', async () => {
+    const { body, text } = await fullAccount();
+    const messages = body.messages as Record<string, unknown>[];
+    expect(messages).toHaveLength(1);
+    expect(Object.keys(messages[0]!).sort()).toEqual(
+      ['createdAt', 'handledAt', 'message', 'state', 'topic'].sort(),
+    );
+    expect(messages[0]).toMatchObject({
+      topic: 'bots',
+      message: 'MY-OWN-MESSAGE-TEXT',
+      state: 'handled',
+      handledAt: '2026-10-12T10:00:00.000Z',
+    });
+    // The address typed by a visitor is unproven; the operator who handled it is not the person's data.
+    expect(text).not.toContain(LEAK.visitorMessage);
+    expect(text).not.toContain(LEAK.strangerMessage);
   });
 
   it('lists the bots with the name of their strategy, and no exchange credential', async () => {

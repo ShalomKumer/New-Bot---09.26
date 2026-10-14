@@ -50,6 +50,13 @@ export interface PersonalCollection {
   readonly limit?: number;
   /** What happens to the rows when the account is deleted. */
   readonly onDelete: DeletionRule;
+  /**
+   * Some rows of the collection are not the account's but a stranger's, and carry the address the stranger
+   * TYPED instead of an account id (a visitor's message to the operator). They are not in anyone's copy - the
+   * address is unproven - but the rows that hold the address of a deleted account go with it
+   * (`erasePreAccountRows`).
+   */
+  readonly addressField?: string;
   readonly fields: Readonly<Record<string, FieldRule>>;
 }
 
@@ -353,6 +360,31 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
     email: yes,
     sessionVersion: no('internal counter that ends sessions'),
   }),
+
+  ContactMessage: {
+    kind: 'person',
+    section: 'messages',
+    shape: 'many',
+    ownedBy: 'userId',
+    // A visitor's message holds only the address typed with it, and no account: those rows are in no copy.
+    addressField: 'email',
+    onDelete: erase,
+    fields: {
+      _id: INTERNAL_ID,
+      __v: BOOKKEEPING,
+      userId: THE_PERSON,
+      topic: yes,
+      message: yes,
+      state: yes,
+      handledAt: yes,
+      createdAt: yes,
+      updatedAt: BOOKKEEPING,
+      email: no(
+        'the address a VISITOR typed, on a row with no account: nobody proved it is theirs, so it is in no copy; a signed-in sender has none (the address is read from the account)',
+      ),
+      handledBy: no("the operator's own account, not the person's"),
+    },
+  },
 
   AddPasswordGrant: {
     kind: 'security-state',
