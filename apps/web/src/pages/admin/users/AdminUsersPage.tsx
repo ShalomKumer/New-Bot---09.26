@@ -1,8 +1,13 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Link } from 'react-router';
-import { userStatusSchema, type UserStatus } from '@app/shared';
-import type { AdminUserSummary } from '../../../api/adminUsersClient.js';
+import { Link, useLocation, useSearchParams } from 'react-router';
+import {
+  legalStandingSchema,
+  userStatusSchema,
+  type LegalStanding,
+  type UserStatus,
+} from '@app/shared';
+import type { AdminUserSummary, ListAdminUsersQuery } from '../../../api/adminUsersClient.js';
 import { describeError } from '../../../api/messages.js';
 import { Alert } from '../../../components/Alert.js';
 import { Badge, type BadgeTone } from '../../../components/Badge.js';
@@ -10,16 +15,68 @@ import { Button } from '../../../components/Button.js';
 import { Input } from '../../../components/Input.js';
 import { Layout } from '../../../components/Layout.js';
 import { LoadingState } from '../../../components/LoadingState.js';
+import { Select } from '../../../components/Select.js';
 import { useAnnounce } from '../../../contexts/AnnouncerContext.js';
 import { useAdminUsersClient } from '../../../contexts/AdminUsersClientContext.js';
 import { useRedirectOnEmailNotVerified } from '../../../hooks/useRedirectOnEmailNotVerified.js';
 import { formatDay } from '../../../lib/dateTime.js';
-import { USER_STATUS_LABELS, USER_STATUS_TONES } from './display.js';
+import { LEGAL_STANDING_LABELS, USER_STATUS_LABELS, USER_STATUS_TONES } from './display.js';
 
-/** What a search was asked: a new object each time it is submitted, so searching again looks again. */
-interface Search {
+/**
+ * What the page is asked. The account's state and where it stands on the documents are kept in the address
+ * of the page, so a view can be linked to (the consents report does), reloaded and walked back to. What was
+ * TYPED in the search is not: it is somebody's address, and an address is read by every log along the way.
+ * It lives in the history entry of the page (`location.state`), which stays in this browser.
+ */
+interface Filters {
   readonly q: string;
   readonly status: UserStatus | '';
+  readonly legal: LegalStanding | '';
+}
+
+const Q_MAX = 254;
+
+/** The filters of a place in the history. What is not a filter (or not a valid one) is dropped, never an error. */
+const filtersOf = (search: string, state: unknown): Filters => {
+  const params = new URLSearchParams(search);
+  const status = userStatusSchema.safeParse(params.get('status'));
+  const legal = legalStandingSchema.safeParse(params.get('legal'));
+  const typed =
+    typeof state === 'object' && state !== null && 'q' in state && typeof state.q === 'string'
+      ? state.q
+      : '';
+  return {
+    q: typed.length <= Q_MAX ? typed : '',
+    status: status.success ? status.data : '',
+    legal: legal.success ? legal.data : '',
+  };
+};
+
+/** The address carries the state and the documents; never the search. */
+const paramsOf = (filters: Filters): URLSearchParams => {
+  const params = new URLSearchParams();
+  if (filters.status !== '') params.set('status', filters.status);
+  if (filters.legal !== '') params.set('legal', filters.legal);
+  return params;
+};
+
+const queryOf = (filters: Filters, cursor?: string): ListAdminUsersQuery => ({
+  ...(filters.q === '' ? {} : { q: filters.q }),
+  ...(filters.status === '' ? {} : { status: filters.status }),
+  ...(filters.legal === '' ? {} : { legal: filters.legal }),
+  ...(cursor === undefined ? {} : { cursor }),
+});
+
+/** One look at the address: a new object for every navigation, so asking again with the same filters looks again. */
+interface Search {
+  readonly filters: Filters;
+}
+
+/** What a "load more" is doing and for which search; on any other search it has nothing to show. */
+interface More {
+  readonly search: Search;
+  readonly busy: boolean;
+  readonly error: string | null;
 }
 
 interface Loaded {
@@ -29,15 +86,6 @@ interface Loaded {
   readonly nextCursor: string | null;
   readonly error: string | null;
 }
-
-const SELECT_CLASS =
-  'h-11 w-full rounded-xl border border-line-strong bg-surface px-4 text-base text-ink transition-colors focus:outline-2 focus:outline-offset-0 focus:outline-accent';
-
-const queryOf = (search: Search, cursor?: string) => ({
-  ...(search.q === '' ? {} : { q: search.q }),
-  ...(search.status === '' ? {} : { status: search.status }),
-  ...(cursor === undefined ? {} : { cursor }),
-});
 
 /** Only what is out of the ordinary: an active, verified account that has accepted the documents says nothing. */
 const FlagsOf = ({ user }: { readonly user: AdminUserSummary }) => {
@@ -73,26 +121,44 @@ export const AdminUsersPage = () => {
   const client = useAdminUsersClient();
   const announce = useAnnounce();
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
-  const statusId = useId();
+  const location = useLocation();
+  const [, setSearchParams] = useSearchParams();
 
-  const [draftQ, setDraftQ] = useState('');
-  const [draftStatus, setDraftStatus] = useState<UserStatus | ''>('');
-  const [search, setSearch] = useState<Search>({ q: '', status: '' });
+  const search = useMemo<Search>(
+    () => ({ filters: filtersOf(location.search, location.state) }),
+    // A new object for every navigation (the key), even to the same address: asking again looks again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [location.key, location.search],
+  );
+
+  // The fields hold a draft until "חיפוש" is pressed. They follow the address when it moves under them
+  // (back, forward, a link from the consents report) - set while rendering, not in an effect, so the form
+  // is never one frame behind.
+  const [draft, setDraft] = useState<Filters>(search.filters);
+  const [draftOf, setDraftOf] = useState<Search>(search);
+  if (draftOf !== search) {
+    setDraftOf(search);
+    setDraft(search.filters);
+  }
+
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [moreError, setMoreError] = useState<string | null>(null);
+  const [more, setMore] = useState<More | null>(null);
   // The first person of a page just added: the focus goes there, so the button that was pressed
   // (which disappears on the last page) does not leave a keyboard user at the top of the page.
   const focusAfterLoad = useRef<string | null>(null);
-  // Which "load more" is the one that counts: a new search (or a newer press) makes an older one
-  // stale, and a stale answer changes nothing - not the list, not the busy button, not what is said
-  // to a screen reader, not where the focus goes.
-  const loadMoreRun = useRef(0);
+  // The search on screen NOW (once it has been drawn), for an answer that arrives later to compare itself
+  // with: a "load more" whose search is no longer the one on screen - a new search, Back or Forward - is
+  // stale, and a stale answer changes nothing: not the list, not the busy button, not what is said to a
+  // screen reader, not where the focus goes.
+  const latestSearch = useRef(search);
+  useEffect(() => {
+    latestSearch.current = search;
+  });
 
   useEffect(() => {
     let cancelled = false;
     client
-      .listUsers(queryOf(search))
+      .listUsers(queryOf(search.filters))
       .then((page) => {
         if (cancelled) return;
         setLoaded({ search, users: page.users, nextCursor: page.nextCursor, error: null });
@@ -120,36 +186,40 @@ export const AdminUsersPage = () => {
 
   // An answer for a search that is no longer the one on screen is not shown (the spinner is).
   const current = loaded !== null && loaded.search === search ? loaded : null;
+  // The same for a "load more": it belongs to the search it was pressed on, so on any other it is neither
+  // busy nor failed.
+  const moreNow = more !== null && more.search === search ? more : null;
+  const loadingMore = moreNow?.busy === true;
+  const moreError = moreNow?.error ?? null;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    loadMoreRun.current += 1;
-    setLoadingMore(false);
-    setMoreError(null);
-    setSearch({ q: draftQ.trim(), status: draftStatus });
+    const filters = { ...draft, q: draft.q.trim() };
+    setSearchParams(paramsOf(filters), filters.q === '' ? undefined : { state: { q: filters.q } });
   };
 
   const loadMore = async () => {
     if (current === null || current.nextCursor === null || loadingMore) return;
-    loadMoreRun.current += 1;
-    const run = loadMoreRun.current;
-    setLoadingMore(true);
-    setMoreError(null);
+    const asked = current.search;
+    setMore({ search: asked, busy: true, error: null });
     try {
-      const page = await client.listUsers(queryOf(current.search, current.nextCursor));
-      if (run !== loadMoreRun.current) return;
+      const page = await client.listUsers(queryOf(asked.filters, current.nextCursor));
+      if (latestSearch.current !== asked) return;
       setLoaded((now) =>
-        now !== null && now.search === current.search
+        now !== null && now.search === asked
           ? { ...now, users: [...now.users, ...page.users], nextCursor: page.nextCursor }
           : now,
       );
+      setMore({ search: asked, busy: false, error: null });
       focusAfterLoad.current = page.users[0]?.id ?? null;
       announce(`נטענו עוד ${String(page.users.length)} משתמשים`);
     } catch (error: unknown) {
-      if (run !== loadMoreRun.current) return;
-      if (!redirectOnUnverified(error)) setMoreError(describeError(error));
-    } finally {
-      if (run === loadMoreRun.current) setLoadingMore(false);
+      if (latestSearch.current !== asked) return;
+      setMore({
+        search: asked,
+        busy: false,
+        error: redirectOnUnverified(error) ? null : describeError(error),
+      });
     }
   };
 
@@ -168,23 +238,19 @@ export const AdminUsersPage = () => {
             dir="ltr"
             autoComplete="off"
             spellCheck={false}
-            maxLength={254}
-            value={draftQ}
-            onChange={(event) => setDraftQ(event.target.value)}
+            maxLength={Q_MAX}
+            value={draft.q}
+            onChange={(event) => setDraft({ ...draft, q: event.target.value })}
           />
         </div>
-        <div className="flex flex-col gap-1.5 sm:w-40">
-          <label htmlFor={statusId} className="text-sm font-medium">
-            מצב החשבון
-          </label>
-          <select
-            id={statusId}
-            value={draftStatus}
+        <div className="sm:w-40">
+          <Select
+            label="מצב החשבון"
+            value={draft.status}
             onChange={(event) => {
               const parsed = userStatusSchema.safeParse(event.target.value);
-              setDraftStatus(parsed.success ? parsed.data : '');
+              setDraft({ ...draft, status: parsed.success ? parsed.data : '' });
             }}
-            className={SELECT_CLASS}
           >
             <option value="">הכול</option>
             {userStatusSchema.options.map((status) => (
@@ -192,13 +258,31 @@ export const AdminUsersPage = () => {
                 {USER_STATUS_LABELS[status]}
               </option>
             ))}
-          </select>
+          </Select>
+        </div>
+        <div className="sm:w-56">
+          <Select
+            label="מסמכים"
+            value={draft.legal}
+            onChange={(event) => {
+              const parsed = legalStandingSchema.safeParse(event.target.value);
+              setDraft({ ...draft, legal: parsed.success ? parsed.data : '' });
+            }}
+          >
+            <option value="">הכול</option>
+            {legalStandingSchema.options.map((standing) => (
+              <option key={standing} value={standing}>
+                {LEGAL_STANDING_LABELS[standing]}
+              </option>
+            ))}
+          </Select>
         </div>
         <Button type="submit">חיפוש</Button>
       </form>
 
       <p className="text-sm text-ink-muted">
-        כל צפייה בדף הזה ובפרטי משתמש נרשמת ביומן האבטחה. הטקסט שמוקלד בחיפוש לא נרשם שם.
+        כל צפייה בדף הזה ובפרטי משתמש נרשמת ביומן האבטחה. הטקסט שמוקלד בחיפוש לא נרשם שם, ולא מופיע
+        בכתובת הדף.
       </p>
 
       {current === null && <LoadingState />}

@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { App } from './App.js';
 import { createFakeAdminAuditClient } from './test/fakeAdminAuditClient.js';
+import { createFakeAdminConsentsClient } from './test/fakeAdminConsentsClient.js';
 import { createFakeAdminUsersClient } from './test/fakeAdminUsersClient.js';
 import { createFakeAuthClient, sampleUser } from './test/fakeAuthClient.js';
 import { createFakeBotsClient, sampleCatalogBot, sampleConnection } from './test/fakeBotsClient.js';
@@ -14,6 +15,7 @@ const renderAt = (
   botsClient = createFakeBotsClient(),
   adminUsersClient = createFakeAdminUsersClient(),
   adminAuditClient = createFakeAdminAuditClient(),
+  adminConsentsClient = createFakeAdminConsentsClient(),
 ) => {
   render(
     <MemoryRouter initialEntries={[route]}>
@@ -22,6 +24,7 @@ const renderAt = (
         botsClient={botsClient}
         adminUsersClient={adminUsersClient}
         adminAuditClient={adminAuditClient}
+        adminConsentsClient={adminConsentsClient}
       />
     </MemoryRouter>,
   );
@@ -452,6 +455,48 @@ describe('App routing', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'יומן אבטחה' })).toBeVisible();
     expect(adminAuditClient.listAudit).toHaveBeenCalledWith({});
+  });
+
+  it('keeps the consents report behind sign-in', async () => {
+    renderAt('/admin/consents');
+    expect(await screen.findByRole('heading', { level: 1, name: 'התחברות' })).toBeVisible();
+  });
+
+  it('does not show the consents report to a verified non-admin, and asks the API for nothing', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ role: 'user', emailVerified: true }));
+    const adminConsentsClient = createFakeAdminConsentsClient();
+
+    renderAt('/admin/consents', client, undefined, undefined, undefined, adminConsentsClient);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'הדף לא נמצא' })).toBeVisible();
+    expect(adminConsentsClient.getReport).not.toHaveBeenCalled();
+  });
+
+  it('sends an admin without two-factor to turn it on before the consents report, and asks the API for nothing', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ role: 'admin', emailVerified: true }));
+    const adminConsentsClient = createFakeAdminConsentsClient();
+
+    renderAt('/admin/consents', client, undefined, undefined, undefined, adminConsentsClient);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'נדרש אימות דו-שלבי' }),
+    ).toBeVisible();
+    expect(adminConsentsClient.getReport).not.toHaveBeenCalled();
+  });
+
+  it('serves the consents report to an admin with two-factor on', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(
+      sampleUser({ role: 'admin', emailVerified: true, twoFactorEnabled: true }),
+    );
+    const adminConsentsClient = createFakeAdminConsentsClient();
+
+    renderAt('/admin/consents', client, undefined, undefined, undefined, adminConsentsClient);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'הסכמות' })).toBeVisible();
+    expect(adminConsentsClient.getReport).toHaveBeenCalledTimes(1);
   });
 
   it('serves one person to an admin with two-factor on', async () => {

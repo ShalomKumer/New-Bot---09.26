@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import { createAdminAuditClient } from './api/adminAuditClient.js';
+import { createAdminConsentsClient } from './api/adminConsentsClient.js';
 import { createAdminUsersClient } from './api/adminUsersClient.js';
 import { createAuthClient } from './api/authClient.js';
 import { createBotsClient } from './api/botsClient.js';
@@ -19,6 +20,7 @@ const client = createAuthClient({ http });
 const botsClient = createBotsClient({ http });
 const adminUsersClient = createAdminUsersClient({ http });
 const adminAuditClient = createAdminAuditClient({ http });
+const adminConsentsClient = createAdminConsentsClient({ http });
 
 createRoot(container).render(
   <StrictMode>
@@ -28,6 +30,7 @@ createRoot(container).render(
         botsClient={botsClient}
         adminUsersClient={adminUsersClient}
         adminAuditClient={adminAuditClient}
+        adminConsentsClient={adminConsentsClient}
       />
     </BrowserRouter>
   </StrictMode>,

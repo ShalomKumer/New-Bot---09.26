@@ -1,4 +1,4 @@
-import { EXCHANGE_NAMES, exchangeIdSchema, type UserStatus } from '@app/shared';
+import { EXCHANGE_NAMES, exchangeIdSchema, type LegalStanding, type UserStatus } from '@app/shared';
 import type { BadgeTone } from '../../../components/Badge.js';
 import { labelOr } from '../../../lib/labels.js';
 
@@ -12,6 +12,12 @@ export const USER_STATUS_TONES: Readonly<Record<UserStatus, BadgeTone>> = {
   active: 'good',
   suspended: 'bad',
   closing: 'attention',
+};
+
+/** The filter by the documents: whether the product is closed to the account until it accepts. */
+export const LEGAL_STANDING_LABELS: Readonly<Record<LegalStanding, string>> = {
+  pending: 'לא אישרו את המסמכים בתוקף',
+  current: 'אישרו את המסמכים בתוקף',
 };
 
 const DOCUMENT_LABELS: Readonly<Record<string, string>> = {

@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes } from 'react-router';
+import { Route, Routes, useLocation, useNavigate } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import type { AdminUserList } from '../../../api/adminUsersClient.js';
 import { ApiError, NetworkError } from '../../../api/http.js';
@@ -8,13 +8,42 @@ import { createFakeAdminUsersClient, sampleAdminUser } from '../../../test/fakeA
 import { renderApp } from '../../../test/render.js';
 import { AdminUsersPage } from './AdminUsersPage.js';
 
-const renderPage = (client = createFakeAdminUsersClient()) => {
+/** Shows where the router is (and what its history entry carries), and can step back and forward. */
+const Probe = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
+  return (
+    <>
+      <output aria-label="where">{`${location.pathname}${location.search}`}</output>
+      <output aria-label="carried">{JSON.stringify(location.state)}</output>
+      <button type="button" onClick={() => void navigate(-1)}>
+        חזרה בהיסטוריה
+      </button>
+      <button type="button" onClick={() => void navigate(1)}>
+        קדימה בהיסטוריה
+      </button>
+    </>
+  );
+};
+
+const where = () => screen.getByLabelText('where').textContent;
+const carried = () => screen.getByLabelText('carried').textContent;
+
+const renderPage = (client = createFakeAdminUsersClient(), route = '/admin/users') => {
   renderApp(
     <Routes>
-      <Route path="/admin/users" element={<AdminUsersPage />} />
+      <Route
+        path="/admin/users"
+        element={
+          <>
+            <AdminUsersPage />
+            <Probe />
+          </>
+        }
+      />
       <Route path="/admin/users/:id" element={<p>one person page</p>} />
     </Routes>,
-    { route: '/admin/users', adminUsersClient: client },
+    { route, adminUsersClient: client },
   );
   return client;
 };
@@ -346,10 +375,158 @@ describe('AdminUsersPage', () => {
     expect(await screen.findByRole('search', { name: 'חיפוש משתמשים' })).toBeVisible();
   });
 
+  describe('the address', () => {
+    it('opens already filtered when the address says so, and shows the filters in the form', async () => {
+      const client = renderPage(undefined, '/admin/users?legal=pending&status=suspended');
+
+      await waitFor(() =>
+        expect(client.listUsers).toHaveBeenCalledWith({ status: 'suspended', legal: 'pending' }),
+      );
+      expect(screen.getByLabelText('מצב החשבון')).toHaveValue('suspended');
+      expect(screen.getByLabelText('מסמכים')).toHaveValue('pending');
+    });
+
+    it.each([
+      ['a filter that does not exist', '?legal=maybe&status=banned', {}],
+      ['an operator object', '?legal[$ne]=pending', {}],
+      ['a search in the address, which is not where a search lives', '?q=dana', {}],
+      [
+        'a filter given twice (the first counts)',
+        '?legal=pending&legal=current',
+        { legal: 'pending' },
+      ],
+    ])('reads %s as it should and shows no error', async (_label, search, asked) => {
+      const client = renderPage(undefined, `/admin/users${search}`);
+
+      await screen.findByText('לא נמצאו משתמשים.');
+      expect(client.listUsers).toHaveBeenCalledTimes(1);
+      expect(client.listUsers).toHaveBeenCalledWith(asked);
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('keeps the state and the documents in the address - and the typed search out of it', async () => {
+      renderPage();
+      await screen.findByText('לא נמצאו משתמשים.');
+
+      await userEvent.type(
+        screen.getByLabelText('חיפוש לפי תחילת אימייל או מזהה'),
+        'private.person@example.com',
+      );
+      await userEvent.selectOptions(screen.getByLabelText('מצב החשבון'), 'suspended');
+      await userEvent.selectOptions(screen.getByLabelText('מסמכים'), 'current');
+      await userEvent.click(screen.getByRole('button', { name: 'חיפוש' }));
+
+      await waitFor(() => expect(where()).toBe('/admin/users?status=suspended&legal=current'));
+      expect(where()).not.toContain('private');
+      // The typed text stays in this browser's history entry, so Back brings it back with its filters.
+      expect(JSON.parse(carried() ?? 'null')).toMatchObject({ q: 'private.person@example.com' });
+    });
+
+    it('asks again when the same filters are submitted again', async () => {
+      const client = renderPage(undefined, '/admin/users?legal=pending');
+      await waitFor(() => expect(client.listUsers).toHaveBeenCalledTimes(1));
+
+      await userEvent.click(screen.getByRole('button', { name: 'חיפוש' }));
+
+      await waitFor(() => expect(client.listUsers).toHaveBeenCalledTimes(2));
+      expect(client.listUsers).toHaveBeenLastCalledWith({ legal: 'pending' });
+    });
+
+    it('follows the address back and forward, with the search it was made with', async () => {
+      const client = renderPage();
+      await screen.findByText('לא נמצאו משתמשים.');
+      await userEvent.type(screen.getByLabelText('חיפוש לפי תחילת אימייל או מזהה'), 'dana');
+      await userEvent.selectOptions(screen.getByLabelText('מסמכים'), 'pending');
+      await userEvent.click(screen.getByRole('button', { name: 'חיפוש' }));
+      await waitFor(() =>
+        expect(client.listUsers).toHaveBeenLastCalledWith({ q: 'dana', legal: 'pending' }),
+      );
+
+      await userEvent.click(screen.getByRole('button', { name: 'חזרה בהיסטוריה' }));
+      await waitFor(() => expect(client.listUsers).toHaveBeenLastCalledWith({}));
+      expect(screen.getByLabelText('מסמכים')).toHaveValue('');
+      expect(screen.getByLabelText('חיפוש לפי תחילת אימייל או מזהה')).toHaveValue('');
+
+      await userEvent.click(screen.getByRole('button', { name: 'קדימה בהיסטוריה' }));
+      await waitFor(() =>
+        expect(client.listUsers).toHaveBeenLastCalledWith({ q: 'dana', legal: 'pending' }),
+      );
+      expect(screen.getByLabelText('מסמכים')).toHaveValue('pending');
+      expect(screen.getByLabelText('חיפוש לפי תחילת אימייל או מזהה')).toHaveValue('dana');
+    });
+
+    /** On the filtered search with "load more" pressed and not yet answered, then Back to the unfiltered one. */
+    const historyClient = () => {
+      const pending: {
+        resolve: (list: AdminUserList) => void;
+        reject: (error: unknown) => void;
+      }[] = [];
+      const client = createFakeAdminUsersClient({
+        listUsers: (query) => {
+          if (query.cursor !== undefined) {
+            return new Promise<AdminUserList>((resolve, reject) => {
+              pending.push({ resolve, reject });
+            });
+          }
+          return Promise.resolve({
+            users: [
+              sampleAdminUser({
+                id: (query.legal === 'pending' ? 'f' : 'a').repeat(24),
+                email: query.legal === 'pending' ? 'pending@example.com' : 'all@example.com',
+              }),
+            ],
+            nextCursor: 'a'.repeat(24),
+          });
+        },
+      });
+      return { client, pending };
+    };
+
+    const pressLoadMoreThenGoBack = async (client: ReturnType<typeof historyClient>['client']) => {
+      renderPage(client);
+      await screen.findByRole('link', { name: 'all@example.com' });
+      await userEvent.selectOptions(screen.getByLabelText('מסמכים'), 'pending');
+      await userEvent.click(screen.getByRole('button', { name: 'חיפוש' }));
+      await screen.findByRole('link', { name: 'pending@example.com' });
+      await userEvent.click(screen.getByRole('button', { name: 'טעינת עוד משתמשים' }));
+      await userEvent.click(screen.getByRole('button', { name: 'חזרה בהיסטוריה' }));
+      await screen.findByRole('link', { name: 'all@example.com' });
+    };
+
+    it('does not hold the button of the page it goes Back to, whatever becomes of a "load more" left behind', async () => {
+      const { client, pending } = historyClient();
+      await pressLoadMoreThenGoBack(client);
+
+      const more = screen.getByRole('button', { name: 'טעינת עוד משתמשים' });
+      expect(more).not.toHaveAttribute('aria-busy');
+      expect(more).not.toHaveAttribute('aria-disabled');
+
+      pending[0]?.reject(new NetworkError());
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('says nothing of, and adds nothing from, a "load more" that is answered after going Back', async () => {
+      const { client, pending } = historyClient();
+      await pressLoadMoreThenGoBack(client);
+
+      pending[0]?.resolve(page(sampleAdminUser({ id: '9'.repeat(24), email: 'late@example.com' })));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      expect(screen.queryByRole('link', { name: 'late@example.com' })).not.toBeInTheDocument();
+      expect(document.querySelector('.sr-only[aria-live]')?.textContent ?? '').not.toContain(
+        'נטענו עוד',
+      );
+      expect(screen.getByRole('link', { name: 'all@example.com' })).toBeVisible();
+    });
+  });
+
   it('says that looking is recorded, and that the search text is not', async () => {
     renderPage();
     expect(
-      await screen.findByText(/נרשמת ביומן האבטחה. הטקסט שמוקלד בחיפוש לא נרשם שם/),
+      await screen.findByText(
+        /נרשמת ביומן האבטחה. הטקסט שמוקלד בחיפוש לא נרשם שם, ולא מופיע בכתובת/,
+      ),
     ).toBeVisible();
   });
 });

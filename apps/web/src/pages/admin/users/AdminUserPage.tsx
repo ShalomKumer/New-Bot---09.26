@@ -6,8 +6,10 @@ import { ApiError } from '../../../api/http.js';
 import { ADMIN_USER_NOT_FOUND_MESSAGE, describeError } from '../../../api/messages.js';
 import { Alert } from '../../../components/Alert.js';
 import { Badge } from '../../../components/Badge.js';
+import { Fact } from '../../../components/Fact.js';
 import { Layout } from '../../../components/Layout.js';
 import { Moment } from '../../../components/Moment.js';
+import { Section } from '../../../components/Section.js';
 import { LoadingState } from '../../../components/LoadingState.js';
 import { useAdminUsersClient } from '../../../contexts/AdminUsersClientContext.js';
 import { useRedirectOnEmailNotVerified } from '../../../hooks/useRedirectOnEmailNotVerified.js';
@@ -24,30 +26,6 @@ import {
 type Load =
   | { readonly state: 'loaded'; readonly id: string; readonly detail: AdminUserDetail }
   | { readonly state: 'failed'; readonly id: string; readonly message: string };
-
-const Section = ({ title, children }: { readonly title: string; readonly children: ReactNode }) => (
-  <section className="flex flex-col gap-3 rounded-xl border border-line p-4">
-    <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
-    {children}
-  </section>
-);
-
-const Fact = ({
-  term,
-  ltr = false,
-  children,
-}: {
-  readonly term: string;
-  readonly ltr?: boolean;
-  readonly children: ReactNode;
-}) => (
-  <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-4">
-    <dt className="shrink-0 text-sm text-ink-muted sm:w-40">{term}</dt>
-    <dd className="min-w-0 break-all" dir={ltr ? 'ltr' : undefined}>
-      <span className={ltr ? 'inline-block text-start' : undefined}>{children}</span>
-    </dd>
-  </div>
-);
 
 const LOG_LINK =
   'rounded-full text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent';
