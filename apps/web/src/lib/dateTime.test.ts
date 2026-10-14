@@ -37,6 +37,12 @@ describe('startOfDayIso', () => {
     expect(startOfDayIso('2028-02-28', 1)).toBe(new Date(2028, 1, 29).toISOString());
   });
 
+  it('names no moment for the day after the last year the API can read', () => {
+    expect(startOfDayIso('9999-12-31')).toBe(new Date(9999, 11, 31).toISOString());
+    // Year 10000 is written with a sign, which is no moment the API reads: no bound at all.
+    expect(startOfDayIso('9999-12-31', 1)).toBeNull();
+  });
+
   it('gives nothing for a day that is not one', () => {
     expect(startOfDayIso('2026-02-30')).toBeNull();
     expect(startOfDayIso('')).toBeNull();

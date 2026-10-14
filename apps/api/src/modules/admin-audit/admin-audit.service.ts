@@ -87,6 +87,16 @@ export const filterOf = (query: ListAuditQuery): QueryFilter<AuditLog> => {
   return clauses.length === 0 ? {} : { $and: clauses };
 };
 
+/**
+ * The page the database is asked for: the one query `list` runs, exported so a test can ask the database HOW
+ * it would answer it (`explain`) - the query itself, not a copy of it.
+ */
+export const pageOf = (query: ListAuditQuery) =>
+  AuditLogModel.find(filterOf(query))
+    .select(AUDIT_PROJECTION)
+    .sort(AUDIT_SORT)
+    .limit(AUDIT_PAGE_SIZE + 1);
+
 const reasonOf = (metadata: unknown): string | null => {
   if (typeof metadata !== 'object' || metadata === null) return null;
   const reason = (metadata as Record<string, unknown>)['reason'];
@@ -99,11 +109,7 @@ export const createAdminAuditService = ({ logger }: AdminAuditDependencies): Adm
   return {
     async list(adminId, query, meta) {
       // One more than a page, to know whether there is a next one.
-      const found = await AuditLogModel.find(filterOf(query))
-        .select(AUDIT_PROJECTION)
-        .sort(AUDIT_SORT)
-        .limit(AUDIT_PAGE_SIZE + 1)
-        .lean();
+      const found = await pageOf(query).lean();
       const page = found.slice(0, AUDIT_PAGE_SIZE);
       const last = page.at(-1);
 
@@ -121,14 +127,16 @@ export const createAdminAuditService = ({ logger }: AdminAuditDependencies): Adm
       const emailOf = new Map(owners.map((owner) => [owner._id.toString(), owner.email]));
 
       // Written BEFORE the answer, and awaited, like every look at other people's data: a look that
-      // cannot be recorded does not happen. The person the look is about is the target of the entry.
-      const about = query.actor ?? query.target;
-      await audit.recordStrict({
-        action: 'admin.audit_list',
+      // cannot be recorded does not happen. Each person the look is about is the target of an entry of
+      // its own (one person, one entry; two different persons, two), so "who looked at this person"
+      // finds every look - the one that named them as the account AND the one that named them as what
+      // the entries were about.
+      const people = [...new Set([query.actor, query.target].filter((id) => id !== undefined))];
+      const look = {
+        action: 'admin.audit_list' as const,
         actorUserId: adminId,
         ip: meta.ip,
         userAgent: meta.userAgent,
-        ...(about !== undefined ? { targetType: 'user', targetId: about } : {}),
         metadata: {
           action: query.action ?? null,
           outcome: query.outcome ?? null,
@@ -139,7 +147,12 @@ export const createAdminAuditService = ({ logger }: AdminAuditDependencies): Adm
           paged: query.cursor !== undefined,
           returned: page.length,
         },
-      });
+      };
+      await Promise.all(
+        people.length === 0
+          ? [audit.recordStrict(look)]
+          : people.map((id) => audit.recordStrict({ ...look, targetType: 'user', targetId: id })),
+      );
 
       return {
         entries: page.map((row): AdminAuditRow => {

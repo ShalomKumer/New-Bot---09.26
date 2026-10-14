@@ -278,6 +278,27 @@ describe('AdminAuditPage', () => {
       expect(screen.getByLabelText('פעולה')).toHaveValue('');
     });
 
+    it('send no end at all for the last day there is: the day after it has no moment', async () => {
+      const client = renderPage(
+        createFakeAdminAuditClient(),
+        '/admin/audit?from=2026-10-01&to=9999-12-31',
+      );
+      await screen.findByText('לא נמצאו אירועים.');
+      expect(client.listAudit).toHaveBeenCalledWith({ from: day(2026, 10, 1) });
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('drop the end when the address has it before the start', async () => {
+      const client = renderPage(
+        createFakeAdminAuditClient(),
+        '/admin/audit?from=2026-10-14&to=2026-10-01',
+      );
+      await screen.findByText('לא נמצאו אירועים.');
+      expect(client.listAudit).toHaveBeenCalledWith({ from: day(2026, 10, 14) });
+      expect(screen.getByLabelText('עד תאריך (כולל)')).toHaveValue('');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
     it('can be sent again with the same filters, and then look again', async () => {
       const client = renderPage();
       await screen.findByText('לא נמצאו אירועים.');
@@ -538,6 +559,85 @@ describe('AdminAuditPage', () => {
         'נטענו עוד',
       );
       expect(document.getElementById(`entry-${'2'.repeat(24)}`)).toBeNull();
+    });
+
+    /**
+     * A page 1 with a next page, for the search the test is on. Pressing "load more" on the failure search
+     * is held until the test lets it go.
+     */
+    const historyClient = () => {
+      const pending: { resolve: (value: AuditPage) => void; reject: (error: unknown) => void }[] =
+        [];
+      const client = createFakeAdminAuditClient({
+        listAudit: (query) => {
+          if (query.cursor !== undefined) {
+            return new Promise<AuditPage>((resolve, reject) => {
+              pending.push({ resolve, reject });
+            });
+          }
+          return Promise.resolve({
+            entries: [
+              sampleAuditEntry({
+                id: (query.outcome === 'failure' ? 'f' : 'a').repeat(24),
+                actor: {
+                  id: PERSON,
+                  email: query.outcome === 'failure' ? 'failed@example.com' : 'all@example.com',
+                },
+              }),
+            ],
+            nextCursor: '1780000000000_' + 'a'.repeat(24),
+          });
+        },
+      });
+      return { client, pending };
+    };
+
+    /** On the failure search with "load more" pressed and not yet answered, then Back to the unfiltered one. */
+    const pressLoadMoreThenGoBack = async (client: ReturnType<typeof historyClient>['client']) => {
+      renderPage(client);
+      await screen.findByRole('link', { name: 'all@example.com' });
+      await userEvent.selectOptions(screen.getByLabelText('תוצאה'), 'failure');
+      await userEvent.click(screen.getByRole('button', { name: 'סינון' }));
+      await screen.findByRole('link', { name: 'failed@example.com' });
+      await userEvent.click(screen.getByRole('button', { name: 'טעינת עוד אירועים' }));
+      await userEvent.click(screen.getByRole('button', { name: 'חזרה בהיסטוריה' }));
+      await screen.findByRole('link', { name: 'all@example.com' });
+    };
+
+    it('does not hold the button of the page it goes Back to, whatever becomes of a "load more" left behind', async () => {
+      const { client, pending } = historyClient();
+      await pressLoadMoreThenGoBack(client);
+
+      const more = screen.getByRole('button', { name: 'טעינת עוד אירועים' });
+      expect(more).not.toHaveAttribute('aria-busy');
+      expect(more).not.toHaveAttribute('aria-disabled');
+
+      // The one left behind fails: nothing is said over the page it is no longer for.
+      pending[0]?.reject(new NetworkError());
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'טעינת עוד אירועים' })).not.toHaveAttribute(
+        'aria-busy',
+      );
+    });
+
+    it('says nothing of, and adds nothing from, a "load more" that is answered after going Back', async () => {
+      const { client, pending } = historyClient();
+      await pressLoadMoreThenGoBack(client);
+
+      pending[0]?.resolve(
+        page(
+          sampleAuditEntry({ id: '9'.repeat(24), actor: { id: OTHER, email: 'late@example.com' } }),
+        ),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      expect(screen.queryByRole('link', { name: 'late@example.com' })).not.toBeInTheDocument();
+      expect(document.getElementById(`entry-${'9'.repeat(24)}`)).toBeNull();
+      expect(document.querySelector('.sr-only[aria-live]')?.textContent ?? '').not.toContain(
+        'נטענו עוד',
+      );
+      expect(screen.getByRole('link', { name: 'all@example.com' })).toBeVisible();
     });
 
     it('says when the next page could not be loaded, and keeps what is shown', async () => {

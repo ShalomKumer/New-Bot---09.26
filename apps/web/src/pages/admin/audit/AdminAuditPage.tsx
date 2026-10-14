@@ -64,11 +64,14 @@ const filtersOf = (params: URLSearchParams): Filters => {
     const value = params.get(name) ?? '';
     return OBJECT_ID.test(value) ? value : '';
   };
+  const from = day('from');
+  const to = day('to');
   return {
     action: action.success ? action.data : '',
     outcome: outcome.success ? outcome.data : '',
-    from: day('from'),
-    to: day('to'),
+    from,
+    // A range that ends before it starts (the address was edited by hand) is dropped like any wrong value.
+    to: from !== '' && to !== '' && from > to ? '' : to,
     actor: id('actor'),
     target: id('target'),
   };
@@ -103,6 +106,13 @@ const queryOf = (filters: Filters, cursor?: string): ListAdminAuditQuery => {
 /** One look at the address: a new object for every navigation, so asking again with the same filters looks again. */
 interface Search {
   readonly filters: Filters;
+}
+
+/** What a "load more" is doing and for which search; on any other search it has nothing to show. */
+interface More {
+  readonly search: Search;
+  readonly busy: boolean;
+  readonly error: string | null;
 }
 
 interface Loaded {
@@ -221,15 +231,18 @@ export const AdminAuditPage = () => {
   }
 
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [moreError, setMoreError] = useState<string | null>(null);
+  const [more, setMore] = useState<More | null>(null);
   // The first entry of a page just added: the focus goes there, so the button that was pressed (which
   // disappears on the last page) does not leave a keyboard user at the top of the page.
   const focusAfterLoad = useRef<string | null>(null);
-  // Which "load more" is the one that counts: a new search (or a newer press) makes an older one stale,
-  // and a stale answer changes nothing - not the list, not the busy button, not what is said to a screen
-  // reader, not where the focus goes.
-  const loadMoreRun = useRef(0);
+  // The search on screen NOW (once it has been drawn), for an answer that arrives later to compare itself
+  // with: a "load more" whose search is no longer the one on screen - a new search, the filters changed,
+  // Back or Forward - is stale, and a stale answer changes nothing: not the list, not the busy button,
+  // not what is said to a screen reader, not where the focus goes.
+  const latestSearch = useRef(search);
+  useEffect(() => {
+    latestSearch.current = search;
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -262,14 +275,13 @@ export const AdminAuditPage = () => {
 
   // An answer for a search that is no longer the one on screen is not shown (the spinner is).
   const current = loaded !== null && loaded.search === search ? loaded : null;
+  // The same for a "load more": it belongs to the search it was pressed on, so on any other it is neither
+  // busy nor failed.
+  const moreNow = more !== null && more.search === search ? more : null;
+  const loadingMore = moreNow?.busy === true;
+  const moreError = moreNow?.error ?? null;
 
-  /** Moving to other filters: whatever was loading for the old ones no longer counts. */
-  const goTo = (filters: Filters) => {
-    loadMoreRun.current += 1;
-    setLoadingMore(false);
-    setMoreError(null);
-    setSearchParams(paramsOf(filters));
-  };
+  const goTo = (filters: Filters) => setSearchParams(paramsOf(filters));
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -284,25 +296,26 @@ export const AdminAuditPage = () => {
 
   const loadMore = async () => {
     if (current === null || current.nextCursor === null || loadingMore) return;
-    loadMoreRun.current += 1;
-    const run = loadMoreRun.current;
-    setLoadingMore(true);
-    setMoreError(null);
+    const asked = current.search;
+    setMore({ search: asked, busy: true, error: null });
     try {
-      const page = await client.listAudit(queryOf(current.search.filters, current.nextCursor));
-      if (run !== loadMoreRun.current) return;
+      const page = await client.listAudit(queryOf(asked.filters, current.nextCursor));
+      if (latestSearch.current !== asked) return;
       setLoaded((now) =>
-        now !== null && now.search === current.search
+        now !== null && now.search === asked
           ? { ...now, entries: [...now.entries, ...page.entries], nextCursor: page.nextCursor }
           : now,
       );
+      setMore({ search: asked, busy: false, error: null });
       focusAfterLoad.current = page.entries[0]?.id ?? null;
       announce(`נטענו עוד ${String(page.entries.length)} אירועים`);
     } catch (error: unknown) {
-      if (run !== loadMoreRun.current) return;
-      if (!redirectOnUnverified(error)) setMoreError(describeError(error));
-    } finally {
-      if (run === loadMoreRun.current) setLoadingMore(false);
+      if (latestSearch.current !== asked) return;
+      setMore({
+        search: asked,
+        busy: false,
+        error: redirectOnUnverified(error) ? null : describeError(error),
+      });
     }
   };
 

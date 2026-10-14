@@ -1,3 +1,4 @@
+import type { AuditAction } from '@app/shared';
 import { AuditLogModel } from '../../audit/audit-log.model.js';
 import { UserModel } from '../../users/user.model.js';
 import { revokeAllSessions } from '../sessions.js';
@@ -41,7 +42,8 @@ export const resetTwoFactor = async (email: string): Promise<TwoFactorReset | nu
 
   await revokeAllSessions(before._id);
   await AuditLogModel.create({
-    action: 'admin.two_factor_reset',
+    // Written to the model directly (a script, no request): checked against the list by hand.
+    action: 'admin.two_factor_reset' satisfies AuditAction,
     actorUserId: before._id,
     targetType: 'user',
     targetId: before._id.toString(),

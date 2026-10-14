@@ -37,9 +37,17 @@ export const isDayField = (day: string): boolean => localDayOf(day) !== null;
 /**
  * The moment a local day begins, written the way the API reads it. With `afterDays: 1` it is the start of
  * the NEXT day: the end of a range, which the API leaves out, so a chosen last day is included whole.
+ * `null` for a day that does not exist, or whose moment has no four-digit year.
  */
 export const startOfDayIso = (day: string, afterDays = 0): string | null => {
   const start = localDayOf(day);
   if (start === null) return null;
-  return new Date(start.getFullYear(), start.getMonth(), start.getDate() + afterDays).toISOString();
+  const iso = new Date(
+    start.getFullYear(),
+    start.getMonth(),
+    start.getDate() + afterDays,
+  ).toISOString();
+  // The day after 9999-12-31 is year 10000, which is written with a sign and is no moment the API reads:
+  // there is no later moment to name, so no bound.
+  return /^\d{4}-/.test(iso) ? iso : null;
 };

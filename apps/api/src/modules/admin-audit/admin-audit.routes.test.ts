@@ -17,7 +17,7 @@ import {
 import { AuditLogModel } from '../audit/audit-log.model.js';
 import { UserModel } from '../users/user.model.js';
 import { listAuditQuerySchema } from './admin-audit.schemas.js';
-import { AUDIT_PROJECTION, AUDIT_SORT, filterOf } from './admin-audit.service.js';
+import { AUDIT_PROJECTION, pageOf } from './admin-audit.service.js';
 
 useMemoryMongo();
 
@@ -508,6 +508,37 @@ describe('a look is recorded', () => {
     expect((recorded.metadata as { aboutPerson: boolean }).aboutPerson).toBe(true);
   });
 
+  it('records a look at two different persons as a look at each, so neither is missed when asking who looked', async () => {
+    const { cookie, userId } = await registerAdmin();
+    const account = await seedUser('account@example.com');
+    const aboutWhom = await seedUser('about@example.com');
+
+    const res = await audit(cookie, `?actor=${account.id}&target=${aboutWhom.id}`);
+    expect(res.status).toBe(200);
+
+    const looks = await AuditLogModel.find({ action: 'admin.audit_list', actorUserId: userId });
+    expect(looks.map((look) => look.targetId).sort()).toEqual([account.id, aboutWhom.id].sort());
+    for (const look of looks) {
+      expect(look.targetType).toBe('user');
+      expect(look.metadata).toMatchObject({ byPerson: true, aboutPerson: true });
+    }
+
+    // And asking "who looked at them" finds it for either of the two.
+    for (const person of [account, aboutWhom]) {
+      const found = await audit(cookie, `?target=${person.id}&action=admin.audit_list`);
+      expect(entriesOf(found).length).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it('records one entry, not two, when the same person is named twice', async () => {
+    const { cookie, userId } = await registerAdmin();
+    const person = await seedUser('same@example.com');
+    await audit(cookie, `?actor=${person.id}&target=${person.id}`);
+    expect(
+      await AuditLogModel.countDocuments({ action: 'admin.audit_list', actorUserId: userId }),
+    ).toBe(1);
+  });
+
   it('records a look made with a very long User-Agent, cut to what the log stores', async () => {
     const { cookie, userId } = await registerAdmin();
     expect((await audit(cookie).set('User-Agent', 'A'.repeat(1000))).status).toBe(200);
@@ -754,10 +785,8 @@ describe('every way to ask is an index walk, in the order of the log', () => {
 
   const explain = async (params: Record<string, string>) => {
     const query = listAuditQuerySchema.parse(params);
-    const explained: unknown = await AuditLogModel.find(filterOf(query))
-      .sort(AUDIT_SORT)
-      .limit(51)
-      .explain('queryPlanner');
+    // The service's own query (not a copy of it), asked how the database would answer it.
+    const explained: unknown = await pageOf(query).explain('queryPlanner');
     const winning = (explained as { queryPlanner: { winningPlan: unknown } }).queryPlanner
       .winningPlan;
     return planOf(winning);

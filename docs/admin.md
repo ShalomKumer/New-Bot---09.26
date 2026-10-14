@@ -45,9 +45,9 @@ One person's page adds:
 Each of these three sections reads **one row more than it shows** and the answer says, per section
 (`truncated: { consents, bots, events }`), whether it was cut - the page then says "showing the latest N" and says
 nothing when a section is whole (a person with exactly 50 events has all of them). `botCount` is the real number:
-the rows when they all fit, a count when the list is cut. The events are sorted by time alone: the index is
-`{ actorUserId, createdAt }`, and a tie-breaker on `_id` makes the database read and sort every entry of the account -
-which anyone can add to, since a failed sign-in is logged under the account it tried - to return 50.
+the rows when they all fit, a count when the list is cut. The events are sorted by time alone, which the index
+`{ actorUserId, createdAt, _id }` serves as a prefix: the database walks the account's entries newest first and stops
+at 51 - an account anyone can add entries to, since a failed sign-in is logged under the account it tried.
 
 ## What never leaves
 
@@ -139,7 +139,9 @@ of the answer and the list of projected fields (a new field is a decision, not a
 **Looking is recorded**, like every look at other people's data: `admin.audit_list` is written with `recordStrict`
 **before** the answer and awaited (the data is dropped and the request is a `500` if it cannot be written). Its
 metadata is `{ action, outcome, from, to, byPerson, aboutPerson, paged, returned }`; when the log was filtered by a
-person, the entry's target is that person (`targetType: 'user'`). Each page - "load more" included - is a look. A
+person, the entry's target is that person (`targetType: 'user'`) - with two different persons (`actor` and `target`
+together: "did this account look at that one"), one entry for each, so "who looked at this person" finds the look
+whichever way it named them. Each page - "load more" included - is a look. A
 refused request (`401`/`403`) or one that fails validation (`400`) is not a look and is not recorded. The log
 therefore holds its own readers: filter by `admin.audit_list` to see who has been reading it.
 
@@ -150,7 +152,8 @@ compile either. Add an action there in the same change that starts writing it. A
 the list (a removed one) is still shown, as it was written.
 
 **Indexes (`pnpm db:indexes` on deploy).** The log only grows and the page is a window of 50 over it, so every way to
-ask must be an index walk in the order of the log. All of them end in `_id`: `{ createdAt, _id }`,
+ask must be an index walk in the order of the log. All of them end in `_id` (the field's own single index is gone: `{ actorUserId, createdAt, _id }` serves it as a
+prefix): `{ createdAt, _id }`,
 `{ actorUserId, createdAt, _id }`, `{ action, createdAt, _id }`, `{ targetId, createdAt, _id }` (partial: only entries
 that name a target) and `{ outcome, createdAt, _id }` (partial: only failures - "failures only" is the question asked
 most, and a flood of successes cannot push them far from the front). `db:indexes` drops the three old ones. A test asks
@@ -162,7 +165,7 @@ memory.
 a person's page - never an address someone typed), so a view can be reloaded, sent on and walked back to; what the
 address says wrongly is dropped, not an error. The fields hold a draft until "סינון" is pressed. The days are the
 viewer's own (the page says so). A person's page links to "כל היומן של החשבון" and "מי צפה בחשבון הזה". Asking again
-with the same filters looks again. A search or a "load more" answered after the filters changed is never shown.
+with the same filters looks again. A search or a "load more" answered after the filters changed (a new search, Back, Forward) is never shown, and says nothing.
 
 ## Other rules
 
@@ -187,6 +190,9 @@ with the same filters looks again. A search or a "load more" answered after the 
 ## Known limits
 
 - **No search by name** (no index); address and id are enough for support.
+- **`outcome=success` has no index of its own** (it walks `{ createdAt, _id }` and skips the failures in between): during
+  a flood of failed sign-ins a deep page of "successes only" reads many failures. Fine for the beta; a partial index
+  on successes is the fix if it matters.
 - **The log has no search by address of the browser, no free text and no export.** None has an index, and a copy of
   other people's addresses leaving the site is a question for the lawyer first. A range of days is how to go far
   back. The `target` filter finds who looked at a **person**; the entries about a bot or a connection are shown

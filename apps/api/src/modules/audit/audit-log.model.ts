@@ -13,7 +13,7 @@ import { model, Schema, Types, type InferSchemaType, type Model } from 'mongoose
 const auditLogSchema = new Schema(
   {
     /** Absent for anonymous events such as a failed sign-in attempt. */
-    actorUserId: { type: Types.ObjectId, ref: 'User', index: true },
+    actorUserId: { type: Types.ObjectId, ref: 'User' },
 
     action: { type: String, required: true, maxlength: 100 },
 
@@ -41,7 +41,8 @@ const auditLogSchema = new Schema(
 // read and sort the whole range to return 50 rows - on a log that only grows. (Each one still serves a
 // sort by time alone, which is what a person's page, the data export and the other readers ask.)
 auditLogSchema.index({ createdAt: -1, _id: -1 });
-// A person's own log, newest first: the data export reads it capped, and anyone can add rows to it.
+// A person's own log, newest first: the data export reads it capped, and anyone can add rows to it. It
+// is also every read by `actorUserId` alone (a prefix), so the field needs no index of its own.
 auditLogSchema.index({ actorUserId: 1, createdAt: -1, _id: -1 });
 auditLogSchema.index({ action: 1, createdAt: -1, _id: -1 });
 // What was done TO an account (who looked at a person): only the rows that name a target hold a key.
