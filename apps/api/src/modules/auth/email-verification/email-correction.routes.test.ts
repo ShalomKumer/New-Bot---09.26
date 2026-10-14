@@ -12,7 +12,6 @@ import {
   ACCEPTED_LEGAL,
 } from '../../../test/helpers.js';
 import { EmailChangeUndoTokenModel } from '../../account/email-change/email-change-undo-token.model.js';
-import { AuditLogModel } from '../../audit/audit-log.model.js';
 import { UserModel } from '../../users/user.model.js';
 import { MAX_FAILED_LOGINS, toPublicUser } from '../auth.service.js';
 import { PasswordResetTokenModel } from '../password-reset/password-reset-token.model.js';
@@ -111,9 +110,13 @@ describe('POST /api/auth/verify-email/address', () => {
     const after = await me(cookie);
     expect(after.status).toBe(200);
     expect(after.body.user).toMatchObject({ email: RIGHT, emailVerified: false });
-    await waitForAuditEntry({ action: 'auth.email_corrected', outcome: 'success' });
-    const entry = await AuditLogModel.findOne({ action: 'auth.email_corrected' });
-    expect(entry!.metadata).toMatchObject({ from: TYPO, to: RIGHT });
+    // This account's entry only: the previous test's write can land after its cleanup.
+    const entry = await waitForAuditEntry({
+      action: 'auth.email_corrected',
+      outcome: 'success',
+      actorUserId: userId,
+    });
+    expect(entry.metadata).toMatchObject({ from: TYPO, to: RIGHT });
   });
 
   it('kills the link that went to the wrong address, and the new link verifies the new one', async () => {

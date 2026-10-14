@@ -9,8 +9,8 @@ import {
   enableTwoFactorFor,
   useMemoryMongo,
   ACCEPTED_LEGAL,
+  waitForAuditCount,
 } from '../../test/helpers.js';
-import { AuditLogModel } from '../audit/audit-log.model.js';
 import { ConnectionModel } from '../connections/connection.model.js';
 import { UserModel } from '../users/user.model.js';
 import { BotModel } from './bot.model.js';
@@ -123,11 +123,8 @@ describe('POST /api/admin/bots', () => {
     expect(stored?.webhookSecretEncrypted?.ciphertext).toBeDefined();
     expect(JSON.stringify(stored?.webhookSecretEncrypted)).not.toContain(res.body.webhookSecret);
 
-    // Audit writes are fire-and-forget; give them a tick to land.
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    expect(await AuditLogModel.countDocuments({ action: 'bot.create', actorUserId: userId })).toBe(
-      1,
-    );
+    // Audit writes are fire-and-forget: wait for this admin's entry to land.
+    await waitForAuditCount({ action: 'bot.create', actorUserId: userId }, 1);
   });
 
   it('rejects a duplicate key', async () => {
