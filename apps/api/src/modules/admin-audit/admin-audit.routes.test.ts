@@ -14,10 +14,11 @@ import {
   useMemoryMongo,
   waitForAuditEntry,
 } from '../../test/helpers.js';
+import { PERSONAL_DATA_MAP } from '../account/data-export/personal-data-map.js';
 import { AuditLogModel } from '../audit/audit-log.model.js';
 import { UserModel } from '../users/user.model.js';
 import { listAuditQuerySchema } from './admin-audit.schemas.js';
-import { AUDIT_PROJECTION, pageOf } from './admin-audit.service.js';
+import { ACTOR_PROJECTION, AUDIT_PROJECTION, pageOf } from './admin-audit.service.js';
 
 useMemoryMongo();
 
@@ -668,6 +669,61 @@ describe('what never reaches the operator', () => {
       expect(Object.keys(entry.actor ?? {}).sort()).toEqual(['email', 'id']);
     }
     expect(Object.keys(entriesOf(res)[0]!.target ?? {}).sort()).toEqual(['id', 'type']);
+  });
+
+  it('shows nothing of the account an entry was made under but its address, whatever the account holds', async () => {
+    const { cookie } = await registerAdmin();
+    const victim = await seedUser('victim.account@example.com');
+    await UserModel.updateOne(
+      { _id: victim._id },
+      {
+        $set: {
+          passwordHash: '$argon2id$v=19$m=65536,t=3,p=4$ACCOUNT-HASH-SHOULD-NOT-LEAK',
+          twoFactorPendingSecret: {
+            v: 1,
+            iv: 'UEVORElORw==',
+            ciphertext: 'ACCOUNT-PENDING-SECRET-SHOULD-NOT-LEAK',
+            tag: 'UEVORElORy1UQUc=',
+          },
+          failedLoginCount: 3,
+          lockedUntil: new Date(Date.now() + 60_000),
+        },
+      },
+    );
+    await enableTwoFactorFor(victim.id, env);
+    await AuditLogModel.create({ actorUserId: victim._id, action: 'auth.login', createdAt: at(1) });
+
+    const res = await audit(cookie, `?${WINDOW}&actor=${victim.id}`);
+    expect(res.status).toBe(200);
+    expect(entriesOf(res)).toHaveLength(1);
+    expect(entriesOf(res)[0]!.actor).toEqual({
+      id: victim.id,
+      email: 'victim.account@example.com',
+    });
+    const text = JSON.stringify(res.body);
+    for (const secret of [
+      'ACCOUNT-HASH-SHOULD-NOT-LEAK',
+      'ACCOUNT-PENDING-SECRET-SHOULD-NOT-LEAK',
+      'argon2id',
+      'failedLoginCount',
+      'lockedUntil',
+      'twoFactorSecret',
+      'passwordHash',
+      'googleId',
+      'sessionVersion',
+    ]) {
+      expect(text).not.toContain(secret);
+    }
+  });
+
+  it('draws the account field only from one the personal-data map allows to be given back', () => {
+    const rule = PERSONAL_DATA_MAP['User'];
+    expect(rule?.kind).toBe('person');
+    if (rule?.kind !== 'person') return;
+    expect(ACTOR_PROJECTION).toBe('email');
+    for (const field of ACTOR_PROJECTION.split(' ')) {
+      expect(rule.fields[field], `${field} is not in the map`).toEqual({ export: true });
+    }
   });
 
   it('reads only these fields from the database - a new one is a decision, not an accident', () => {

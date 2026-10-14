@@ -193,6 +193,11 @@ with the same filters looks again. A search or a "load more" answered after the 
 - **`outcome=success` has no index of its own** (it walks `{ createdAt, _id }` and skips the failures in between): during
   a flood of failed sign-ins a deep page of "successes only" reads many failures. Fine for the beta; a partial index
   on successes is the fix if it matters.
+- **"Who looked at this person" finds the looks that NAMED them** - their page (`admin.user_view`) and the log filtered
+  by them (as the account, or as what the entries were about). A look at an unfiltered page of the log that happened
+  to include entries of theirs is one `admin.audit_list` entry with no person, as a look at the people list is one
+  `admin.users_list` entry: the record says that the log was read, with the filters, not every person it showed.
+  Whether that is enough is for the lawyer (below).
 - **The log has no search by address of the browser, no free text and no export.** None has an index, and a copy of
   other people's addresses leaving the site is a question for the lawyer first. A range of days is how to go far
   back. The `target` filter finds who looked at a **person**; the entries about a bot or a connection are shown
@@ -230,5 +235,7 @@ with the same filters looks again. A search or a "load more" answered after the 
   account (today they are not; the map keeps it out of their copy). The operator can now answer "who looked at
   me" in a click (the log filtered by `target`) - so the answer to a person who asks exists; whether they are owed it
   is the lawyer's.
+- Whether "who looked at me" may be answered from looks that named the person, or must also cover every page of the
+  log or the people list that happened to include them (today it cannot).
 - Whether the operator may read the whole security log (other people's addresses of sign-in attempts are in it), and
   how long it is kept - it has no end date today.

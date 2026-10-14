@@ -16,14 +16,18 @@ export const formatDay = (iso: string): string => {
 const DAY_FIELD = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /**
- * A date field's value (`2026-10-14`) as a real calendar day in the viewer's own time zone, or `null` for
- * anything else - including a day that does not exist (`2026-02-30`), which `Date` would quietly move.
+ * A date field's value (`2026-10-14`) as a real calendar day in the viewer's own time zone (its midnight), or
+ * `null` for anything else - including a day that does not exist (`2026-02-30`), which `Date` would quietly
+ * move, and year 0. The year is set after the date is made: `new Date(50, ...)` reads it as 1950.
  */
 const localDayOf = (day: string): Date | null => {
   const match = DAY_FIELD.exec(day);
   if (match === null) return null;
   const [year, month, date] = [Number(match[1]), Number(match[2]), Number(match[3])];
-  const parsed = new Date(year, month - 1, date);
+  if (year < 1) return null;
+  const parsed = new Date(0);
+  parsed.setFullYear(year, month - 1, date);
+  parsed.setHours(0, 0, 0, 0);
   return parsed.getFullYear() === year &&
     parsed.getMonth() === month - 1 &&
     parsed.getDate() === date
@@ -42,11 +46,8 @@ export const isDayField = (day: string): boolean => localDayOf(day) !== null;
 export const startOfDayIso = (day: string, afterDays = 0): string | null => {
   const start = localDayOf(day);
   if (start === null) return null;
-  const iso = new Date(
-    start.getFullYear(),
-    start.getMonth(),
-    start.getDate() + afterDays,
-  ).toISOString();
+  start.setDate(start.getDate() + afterDays);
+  const iso = start.toISOString();
   // The day after 9999-12-31 is year 10000, which is written with a sign and is no moment the API reads:
   // there is no later moment to name, so no bound.
   return /^\d{4}-/.test(iso) ? iso : null;

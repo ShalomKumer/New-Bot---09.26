@@ -26,6 +26,13 @@ export const AUDIT_SORT = { createdAt: -1, _id: -1 } as const;
 export const AUDIT_PROJECTION =
   'action outcome actorUserId targetType targetId ip userAgent createdAt metadata.reason';
 
+/**
+ * The ONLY field of an account read for the page: the address of the account an entry was made under. Each
+ * field here must be one the personal-data map allows to be given back (a test ties them), like the people
+ * window's projection.
+ */
+export const ACTOR_PROJECTION = 'email';
+
 export interface AdminAuditRow {
   readonly id: string;
   readonly at: string;
@@ -122,7 +129,7 @@ export const createAdminAuditService = ({ logger }: AdminAuditDependencies): Adm
         actorIds.length === 0
           ? []
           : await UserModel.find({ _id: { $in: actorIds.map((id) => new Types.ObjectId(id)) } })
-              .select('email')
+              .select(ACTOR_PROJECTION)
               .lean();
       const emailOf = new Map(owners.map((owner) => [owner._id.toString(), owner.email]));
 

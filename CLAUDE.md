@@ -105,7 +105,7 @@ minimalist UI, Hebrew RTL, light default + dark.
   (`platform/http/request-log.ts`), and `metaOf` cuts the browser string to what the log stores so a long header
   cannot make an entry fail. The operator's view of the security log (`/api/admin/audit`) follows the same rules: its answer is
   built from named fields (the free-form `metadata` is read for its short `reason` only), the actions are one typed list
-  (`AUDIT_ACTIONS` in `@app/shared`), every look is recorded first (`admin.audit_list`), and every index of the log ends in `_id`.
+  (`AUDIT_ACTIONS` in `@app/shared`), every look is recorded before it is answered (`admin.audit_list`), and every index of the log ends in `_id`.
 - Email links are single-use and only their SHA-256 is stored. Verification: 24h, redeemed only by
   the signed-in account it was issued to, and only against the address it was sent to - an unverified
   account that mistyped it moves the address itself, with the current password, and gets a fresh link

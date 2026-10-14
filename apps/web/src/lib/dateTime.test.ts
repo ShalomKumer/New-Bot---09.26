@@ -7,6 +7,12 @@ describe('isDayField', () => {
     expect(isDayField('2028-02-29')).toBe(true);
   });
 
+  it('accepts a year below 100 - a real year, not 19xx - and refuses year 0', () => {
+    expect(isDayField('0050-01-01')).toBe(true);
+    expect(isDayField('0001-01-01')).toBe(true);
+    expect(isDayField('0000-01-01')).toBe(false);
+  });
+
   it('refuses a day that does not exist, and anything that is not a date field value', () => {
     for (const wrong of [
       '',
@@ -35,6 +41,12 @@ describe('startOfDayIso', () => {
     expect(startOfDayIso('2026-10-14', 1)).toBe(new Date(2026, 9, 15).toISOString());
     expect(startOfDayIso('2026-12-31', 1)).toBe(new Date(2027, 0, 1).toISOString());
     expect(startOfDayIso('2028-02-28', 1)).toBe(new Date(2028, 1, 29).toISOString());
+  });
+
+  it('keeps a year below 100 as that year', () => {
+    // Not 1950: the year is that year (the day's own midnight may fall on the day before in UTC).
+    expect(startOfDayIso('0050-06-15')).toMatch(/^0050-06-1[45]T/);
+    expect(startOfDayIso('0050-06-15', 1)).toMatch(/^0050-06-1[56]T/);
   });
 
   it('names no moment for the day after the last year the API can read', () => {

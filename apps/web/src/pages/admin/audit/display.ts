@@ -1,5 +1,6 @@
 import type { AuditAction } from '@app/shared';
 import { AUDIT_ACTIONS } from '@app/shared';
+import { labelOr } from '../../../lib/labels.js';
 
 /**
  * Every action the log can hold, in words. A `Record` over the one list in `@app/shared`: an action added
@@ -103,10 +104,6 @@ export const ACTION_GROUPS: readonly ActionGroup[] = AREA_ORDER.map((area) => ({
   label: AREA_LABELS[area],
   actions: AUDIT_ACTIONS.filter((action) => areaOf(action) === area),
 }));
-
-/** The words for `key` in a table - only if the table itself has it (not `constructor`, not `toString`). */
-const labelOr = (labels: Readonly<Record<string, string>>, key: string): string =>
-  (Object.hasOwn(labels, key) ? labels[key] : undefined) ?? key;
 
 /** An action this page has no words for (a newer API than this page) is shown as it came, never hidden. */
 export const actionLabel = (action: string): string => labelOr(AUDIT_ACTION_LABELS, action);

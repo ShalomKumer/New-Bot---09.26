@@ -1,5 +1,6 @@
 import { EXCHANGE_NAMES, exchangeIdSchema, type UserStatus } from '@app/shared';
 import type { BadgeTone } from '../../../components/Badge.js';
+import { labelOr } from '../../../lib/labels.js';
 
 export const USER_STATUS_LABELS: Readonly<Record<UserStatus, string>> = {
   active: 'פעיל',
@@ -34,10 +35,6 @@ const BOT_STATUS_LABELS: Readonly<Record<string, string>> = {
 const PAUSE_REASON_LABELS: Readonly<Record<string, string>> = {
   strategy_deactivated: 'האסטרטגיה כובתה',
 };
-
-/** A value the table does not know (a newer API than this page) is shown as it came, never hidden. */
-const labelOr = (labels: Readonly<Record<string, string>>, key: string): string =>
-  (Object.hasOwn(labels, key) ? labels[key] : undefined) ?? key;
 
 export const documentLabel = (document: string): string => labelOr(DOCUMENT_LABELS, document);
 export const consentViaLabel = (via: string): string => labelOr(CONSENT_VIA_LABELS, via);
