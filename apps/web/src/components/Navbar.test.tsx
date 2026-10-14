@@ -7,6 +7,14 @@ import { createFakeAuthClient, sampleUser } from '../test/fakeAuthClient.js';
 import { renderApp } from '../test/render.js';
 import { Navbar } from './Navbar.js';
 
+const renderNavbarWithCleanup = (client = createFakeAuthClient()) =>
+  renderApp(
+    <Routes>
+      <Route path="/settings" element={<Navbar />} />
+    </Routes>,
+    { route: '/settings', client },
+  );
+
 const renderNavbar = (client = createFakeAuthClient()) => {
   renderApp(
     <Routes>
@@ -79,6 +87,33 @@ describe('Navbar', () => {
 
     expect(await screen.findByRole('link', { name: 'אסטרטגיות' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'ניהול' })).not.toBeInTheDocument();
+  });
+
+  it('gives the people list to an admin who can act as one, and to nobody else', async () => {
+    const admin = createFakeAuthClient();
+    admin.me.mockResolvedValue(
+      sampleUser({ role: 'admin', emailVerified: true, twoFactorEnabled: true }),
+    );
+    const { unmount } = renderNavbarWithCleanup(admin);
+    expect(await screen.findByRole('link', { name: 'משתמשים' })).toHaveAttribute(
+      'href',
+      '/admin/users',
+    );
+    unmount();
+
+    // An admin without two-factor is refused by the API, so the link is not offered.
+    const noFactor = createFakeAuthClient();
+    noFactor.me.mockResolvedValue(sampleUser({ role: 'admin', emailVerified: true }));
+    const second = renderNavbarWithCleanup(noFactor);
+    await screen.findByRole('link', { name: 'אסטרטגיות' });
+    expect(screen.queryByRole('link', { name: 'משתמשים' })).not.toBeInTheDocument();
+    second.unmount();
+
+    const user = createFakeAuthClient();
+    user.me.mockResolvedValue(sampleUser({ emailVerified: true, twoFactorEnabled: true }));
+    renderNavbarWithCleanup(user);
+    await screen.findByRole('link', { name: 'אסטרטגיות' });
+    expect(screen.queryByRole('link', { name: 'משתמשים' })).not.toBeInTheDocument();
   });
   it('turns a verified user’s name into the way to their account', async () => {
     const client = createFakeAuthClient();
