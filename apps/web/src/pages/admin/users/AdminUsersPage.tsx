@@ -5,6 +5,7 @@ import { userStatusSchema, type UserStatus } from '@app/shared';
 import type { AdminUserSummary } from '../../../api/adminUsersClient.js';
 import { describeError } from '../../../api/messages.js';
 import { Alert } from '../../../components/Alert.js';
+import { Badge, type BadgeTone } from '../../../components/Badge.js';
 import { Button } from '../../../components/Button.js';
 import { Input } from '../../../components/Input.js';
 import { Layout } from '../../../components/Layout.js';
@@ -13,8 +14,7 @@ import { useAnnounce } from '../../../contexts/AnnouncerContext.js';
 import { useAdminUsersClient } from '../../../contexts/AdminUsersClientContext.js';
 import { useRedirectOnEmailNotVerified } from '../../../hooks/useRedirectOnEmailNotVerified.js';
 import { formatDay } from '../../../lib/dateTime.js';
-import { Badge } from './Badge.js';
-import { USER_STATUS_LABELS, USER_STATUS_TONES, type Tone } from './display.js';
+import { USER_STATUS_LABELS, USER_STATUS_TONES } from './display.js';
 
 /** What a search was asked: a new object each time it is submitted, so searching again looks again. */
 interface Search {
@@ -41,7 +41,7 @@ const queryOf = (search: Search, cursor?: string) => ({
 
 /** Only what is out of the ordinary: an active, verified account that has accepted the documents says nothing. */
 const FlagsOf = ({ user }: { readonly user: AdminUserSummary }) => {
-  const flags: { readonly key: string; readonly tone: Tone; readonly text: string }[] = [];
+  const flags: { readonly key: string; readonly tone: BadgeTone; readonly text: string }[] = [];
   if (user.status !== 'active') {
     flags.push({
       key: 'status',
@@ -84,6 +84,10 @@ export const AdminUsersPage = () => {
   // The first person of a page just added: the focus goes there, so the button that was pressed
   // (which disappears on the last page) does not leave a keyboard user at the top of the page.
   const focusAfterLoad = useRef<string | null>(null);
+  // Which "load more" is the one that counts: a new search (or a newer press) makes an older one
+  // stale, and a stale answer changes nothing - not the list, not the busy button, not what is said
+  // to a screen reader, not where the focus goes.
+  const loadMoreRun = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -119,16 +123,21 @@ export const AdminUsersPage = () => {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    loadMoreRun.current += 1;
+    setLoadingMore(false);
     setMoreError(null);
     setSearch({ q: draftQ.trim(), status: draftStatus });
   };
 
   const loadMore = async () => {
     if (current === null || current.nextCursor === null || loadingMore) return;
+    loadMoreRun.current += 1;
+    const run = loadMoreRun.current;
     setLoadingMore(true);
     setMoreError(null);
     try {
       const page = await client.listUsers(queryOf(current.search, current.nextCursor));
+      if (run !== loadMoreRun.current) return;
       setLoaded((now) =>
         now !== null && now.search === current.search
           ? { ...now, users: [...now.users, ...page.users], nextCursor: page.nextCursor }
@@ -137,9 +146,10 @@ export const AdminUsersPage = () => {
       focusAfterLoad.current = page.users[0]?.id ?? null;
       announce(`נטענו עוד ${String(page.users.length)} משתמשים`);
     } catch (error: unknown) {
+      if (run !== loadMoreRun.current) return;
       if (!redirectOnUnverified(error)) setMoreError(describeError(error));
     } finally {
-      setLoadingMore(false);
+      if (run === loadMoreRun.current) setLoadingMore(false);
     }
   };
 

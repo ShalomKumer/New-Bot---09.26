@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { CURRENT_LEGAL_VERSIONS, type UserRole, type UserStatus } from '@app/shared';
+import type { UserRole, UserStatus } from '@app/shared';
 import { NotFoundError } from '../../platform/http/errors.js';
 import type { Logger } from '../../platform/logger.js';
 import { describeDevice } from '../account/devices/device-label.js';
@@ -9,6 +9,7 @@ import type { RequestMeta } from '../auth/auth.service.js';
 import { BotModel } from '../bots/bot.model.js';
 import { ConnectionModel } from '../connections/connection.model.js';
 import { ConsentModel } from '../legal/consent.model.js';
+import { legalPendingOf } from '../legal/legal-state.js';
 import { UserModel } from '../users/user.model.js';
 import { OBJECT_ID_PATTERN, USERS_PAGE_SIZE, type ListUsersQuery } from './admin-users.schemas.js';
 
@@ -119,6 +120,12 @@ export interface AdminUserDetail {
   readonly consents: readonly AdminConsentRow[];
   readonly bots: readonly AdminBotRow[];
   readonly events: readonly AdminEventRow[];
+  /** Which sections hold only the newest of more rows than are shown (one row more is read to know). */
+  readonly truncated: {
+    readonly consents: boolean;
+    readonly bots: boolean;
+    readonly events: boolean;
+  };
 }
 
 export interface AdminUsersService {
@@ -152,9 +159,8 @@ const summaryOf = (raw: RawUser, botCount: number): AdminUserSummary => ({
   signIn: { password: raw.hasPassword, google: raw.hasGoogle },
   termsVersion: raw.termsVersion ?? null,
   privacyVersion: raw.privacyVersion ?? null,
-  legalCurrent:
-    raw.termsVersion === CURRENT_LEGAL_VERSIONS.terms &&
-    raw.privacyVersion === CURRENT_LEGAL_VERSIONS.privacy,
+  // The gate's own rule (`requireLegalConsent`): nothing pending. Not a copy of it that could drift.
+  legalCurrent: legalPendingOf(raw).length === 0,
   botCount,
   createdAt: raw.createdAt.toISOString(),
   lastLoginAt: iso(raw.lastLoginAt),
@@ -246,12 +252,13 @@ export const createAdminUsersService = ({ logger }: AdminUsersDependencies): Adm
       ]);
       if (raw === undefined) return missing();
 
-      const [botCount, consents, connections, events] = await Promise.all([
-        ConnectionModel.countDocuments({ userId: _id }),
+      // One row more than is shown, to know whether there are more: a section never claims to be
+      // complete when it is cut, and never claims to be cut when it is not.
+      const [consentRows, connectionRows, eventRows] = await Promise.all([
         ConsentModel.find({ userId: _id })
           .select('document version via exchange createdAt')
           .sort({ createdAt: -1, _id: -1 })
-          .limit(SECTION_LIMIT)
+          .limit(SECTION_LIMIT + 1)
           .lean(),
         // Named fields only: the keys and the sub-account's own identifiers are never selected.
         ConnectionModel.find({ userId: _id })
@@ -259,17 +266,30 @@ export const createAdminUsersService = ({ logger }: AdminUsersDependencies): Adm
             'botId account.exchange account.label account.isUsable status pauseReason lastTradeAt createdAt',
           )
           .sort({ createdAt: -1, _id: -1 })
-          .limit(SECTION_LIMIT)
+          .limit(SECTION_LIMIT + 1)
           .lean(),
+        // Sorted by time alone: `{ actorUserId, createdAt }` is the index, and a tie-breaker on `_id`
+        // would make the database read and sort every entry of the account (which anyone can add
+        // to - a failed sign-in is logged under the account it tried) to return the newest 50.
         AuditLogModel.find({ actorUserId: _id })
           .select('action outcome ip userAgent createdAt metadata.reason')
-          .sort({ createdAt: -1, _id: -1 })
-          .limit(EVENTS_LIMIT)
+          .sort({ createdAt: -1 })
+          .limit(EVENTS_LIMIT + 1)
           .lean(),
       ]);
-      const strategies = await BotModel.find({ _id: { $in: connections.map((c) => c.botId) } })
-        .select('name')
-        .lean();
+      const consents = consentRows.slice(0, SECTION_LIMIT);
+      const connections = connectionRows.slice(0, SECTION_LIMIT);
+      const events = eventRows.slice(0, EVENTS_LIMIT);
+      const botsTruncated = connectionRows.length > SECTION_LIMIT;
+      const [botCount, strategies] = await Promise.all([
+        // Counted only when the list is cut; otherwise it is the rows just read.
+        botsTruncated
+          ? ConnectionModel.countDocuments({ userId: _id })
+          : Promise.resolve(connections.length),
+        BotModel.find({ _id: { $in: connections.map((c) => c.botId) } })
+          .select('name')
+          .lean(),
+      ]);
       const strategyNames = new Map(strategies.map((s) => [s._id.toString(), s.name]));
 
       await audit.recordStrict({
@@ -281,6 +301,11 @@ export const createAdminUsersService = ({ logger }: AdminUsersDependencies): Adm
         userAgent: meta.userAgent,
       });
       return {
+        truncated: {
+          consents: consentRows.length > SECTION_LIMIT,
+          bots: botsTruncated,
+          events: eventRows.length > EVENTS_LIMIT,
+        },
         user: summaryOf(raw, botCount),
         consents: consents.map((c) => ({
           document: c.document,

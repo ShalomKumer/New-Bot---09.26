@@ -198,6 +198,55 @@ describe('AdminUsersPage', () => {
       );
     });
 
+    it('ignores a "load more" that is answered after a new search: no busy button, no announcement, no focus', async () => {
+      const answers: ((list: AdminUserList) => void)[] = [];
+      const client = createFakeAdminUsersClient({
+        listUsers: (query) => {
+          if (query.cursor !== undefined) {
+            return new Promise((resolve) => {
+              answers.push(resolve);
+            });
+          }
+          return Promise.resolve(
+            query.q === undefined
+              ? {
+                  users: [sampleAdminUser({ id: 'a'.repeat(24), email: 'one@example.com' })],
+                  nextCursor: 'a'.repeat(24),
+                }
+              : {
+                  users: [sampleAdminUser({ id: 'c'.repeat(24), email: 'fresh@example.com' })],
+                  nextCursor: 'c'.repeat(24),
+                },
+          );
+        },
+      });
+      renderPage(client);
+      await screen.findByRole('link', { name: 'one@example.com' });
+
+      await userEvent.click(screen.getByRole('button', { name: 'טעינת עוד משתמשים' }));
+      await waitFor(() => expect(answers).toHaveLength(1));
+      await userEvent.type(screen.getByLabelText('חיפוש לפי תחילת אימייל או מזהה'), 'fresh');
+      await userEvent.click(screen.getByRole('button', { name: 'חיפוש' }));
+      expect(await screen.findByRole('link', { name: 'fresh@example.com' })).toBeVisible();
+
+      // The new list's own button is not held by the old request...
+      const more = screen.getByRole('button', { name: 'טעינת עוד משתמשים' });
+      expect(more).not.toHaveAttribute('aria-busy');
+      expect(more).not.toHaveAttribute('aria-disabled');
+
+      // ...and when the old request is answered at last, nothing of it shows.
+      answers[0]?.({
+        users: [sampleAdminUser({ id: 'b'.repeat(24), email: 'stale@example.com' })],
+        nextCursor: null,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(screen.queryByRole('link', { name: 'stale@example.com' })).not.toBeInTheDocument();
+      expect(document.querySelector('.sr-only[aria-live]')?.textContent ?? '').not.toContain(
+        'נטענו עוד',
+      );
+      expect(screen.getByRole('link', { name: 'fresh@example.com' })).not.toHaveFocus();
+    });
+
     it('says when the next page could not be loaded, and keeps what is shown', async () => {
       const client = createFakeAdminUsersClient({
         listUsers: (query) =>

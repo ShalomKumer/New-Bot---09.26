@@ -3,14 +3,14 @@ import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import type { AdminUserDetail } from '../../../api/adminUsersClient.js';
 import { ApiError } from '../../../api/http.js';
-import { describeError } from '../../../api/messages.js';
+import { ADMIN_USER_NOT_FOUND_MESSAGE, describeError } from '../../../api/messages.js';
 import { Alert } from '../../../components/Alert.js';
+import { Badge } from '../../../components/Badge.js';
 import { Layout } from '../../../components/Layout.js';
 import { LoadingState } from '../../../components/LoadingState.js';
 import { useAdminUsersClient } from '../../../contexts/AdminUsersClientContext.js';
 import { useRedirectOnEmailNotVerified } from '../../../hooks/useRedirectOnEmailNotVerified.js';
 import { formatDateTime } from '../../../lib/dateTime.js';
-import { Badge } from './Badge.js';
 import {
   botStatusLabel,
   consentViaLabel,
@@ -20,9 +20,6 @@ import {
   USER_STATUS_LABELS,
   USER_STATUS_TONES,
 } from './display.js';
-
-/** The events the API sends; when the list is this long, older ones exist. */
-const EVENTS_SHOWN = 50;
 
 type Load =
   | { readonly state: 'loaded'; readonly id: string; readonly detail: AdminUserDetail }
@@ -86,7 +83,7 @@ export const AdminUserPage = () => {
           id,
           message:
             error instanceof ApiError && error.status === 404
-              ? 'המשתמש לא נמצא. ייתכן שהחשבון נמחק'
+              ? ADMIN_USER_NOT_FOUND_MESSAGE
               : describeError(error),
         });
       });
@@ -117,7 +114,7 @@ export const AdminUserPage = () => {
 };
 
 const Person = ({ detail }: { readonly detail: AdminUserDetail }) => {
-  const { user, consents, bots, events } = detail;
+  const { user, consents, bots, events, truncated } = detail;
   return (
     <>
       <p className="text-ink-muted">הצפייה בדף הזה נרשמה ביומן האבטחה.</p>
@@ -168,28 +165,33 @@ const Person = ({ detail }: { readonly detail: AdminUserDetail }) => {
         {consents.length === 0 ? (
           <Empty>אין הסכמות רשומות.</Empty>
         ) : (
-          <ul className="flex flex-col gap-2">
-            {consents.map((consent, index) => (
-              <li key={`${consent.document}-${consent.version}-${consent.at}-${String(index)}`}>
-                <p className="font-medium">
-                  {documentLabel(consent.document)} · גרסה{' '}
-                  <span dir="ltr" className="inline-block">
-                    {consent.version}
-                  </span>
-                </p>
-                <p className="text-sm text-ink-muted">
-                  {consentViaLabel(consent.via)}
-                  {consent.exchange !== null && (
-                    <>
-                      {' · '}
-                      <bdi>{exchangeLabel(consent.exchange)}</bdi>
-                    </>
-                  )}{' '}
-                  · <Moment iso={consent.at} />
-                </p>
-              </li>
-            ))}
-          </ul>
+          <>
+            {truncated.consents && (
+              <p className="text-sm text-ink-muted">מוצגות {consents.length} ההסכמות האחרונות.</p>
+            )}
+            <ul className="flex flex-col gap-2">
+              {consents.map((consent, index) => (
+                <li key={`${consent.document}-${consent.version}-${consent.at}-${String(index)}`}>
+                  <p className="font-medium">
+                    {documentLabel(consent.document)} · גרסה{' '}
+                    <span dir="ltr" className="inline-block">
+                      {consent.version}
+                    </span>
+                  </p>
+                  <p className="text-sm text-ink-muted">
+                    {consentViaLabel(consent.via)}
+                    {consent.exchange !== null && (
+                      <>
+                        {' · '}
+                        <bdi>{exchangeLabel(consent.exchange)}</bdi>
+                      </>
+                    )}{' '}
+                    · <Moment iso={consent.at} />
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </Section>
 
@@ -197,43 +199,50 @@ const Person = ({ detail }: { readonly detail: AdminUserDetail }) => {
         {bots.length === 0 ? (
           <Empty>אין בוטים.</Empty>
         ) : (
-          <ul className="flex flex-col gap-3">
-            {bots.map((bot) => (
-              <li key={bot.id} className="flex flex-col gap-1">
-                <p className="font-medium">{bot.strategyName ?? 'אסטרטגיה לא ידועה'}</p>
-                <p className="text-sm text-ink-muted">
-                  <bdi>{exchangeLabel(bot.exchange)}</bdi> · <bdi>{bot.accountLabel}</bdi>
-                </p>
-                <ul className="flex flex-wrap gap-2">
-                  <li>
-                    <Badge tone={bot.status === 'active' ? 'good' : 'neutral'}>
-                      {botStatusLabel(bot.status)}
-                    </Badge>
-                  </li>
-                  {bot.pauseReason !== null && (
+          <>
+            {truncated.bots && (
+              <p className="text-sm text-ink-muted">
+                מוצגים {bots.length} הבוטים האחרונים, מתוך {user.botCount}.
+              </p>
+            )}
+            <ul className="flex flex-col gap-3">
+              {bots.map((bot) => (
+                <li key={bot.id} className="flex flex-col gap-1">
+                  <p className="font-medium">{bot.strategyName ?? 'אסטרטגיה לא ידועה'}</p>
+                  <p className="text-sm text-ink-muted">
+                    <bdi>{exchangeLabel(bot.exchange)}</bdi> · <bdi>{bot.accountLabel}</bdi>
+                  </p>
+                  <ul className="flex flex-wrap gap-2">
                     <li>
-                      <Badge tone="attention">{pauseReasonLabel(bot.pauseReason)}</Badge>
+                      <Badge tone={bot.status === 'active' ? 'good' : 'neutral'}>
+                        {botStatusLabel(bot.status)}
+                      </Badge>
                     </li>
-                  )}
-                  {!bot.accountUsable && (
-                    <li>
-                      <Badge tone="bad">אין קישוריות</Badge>
-                    </li>
-                  )}
-                </ul>
-                <p className="text-sm text-ink-muted">
-                  נוצר <Moment iso={bot.createdAt} /> ·{' '}
-                  {bot.lastTradeAt === null ? (
-                    'עוד לא סחר'
-                  ) : (
-                    <>
-                      עסקה אחרונה <Moment iso={bot.lastTradeAt} />
-                    </>
-                  )}
-                </p>
-              </li>
-            ))}
-          </ul>
+                    {bot.pauseReason !== null && (
+                      <li>
+                        <Badge tone="attention">{pauseReasonLabel(bot.pauseReason)}</Badge>
+                      </li>
+                    )}
+                    {!bot.accountUsable && (
+                      <li>
+                        <Badge tone="bad">אין קישוריות</Badge>
+                      </li>
+                    )}
+                  </ul>
+                  <p className="text-sm text-ink-muted">
+                    נוצר <Moment iso={bot.createdAt} /> ·{' '}
+                    {bot.lastTradeAt === null ? (
+                      'עוד לא סחר'
+                    ) : (
+                      <>
+                        עסקה אחרונה <Moment iso={bot.lastTradeAt} />
+                      </>
+                    )}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </Section>
 
@@ -242,8 +251,8 @@ const Person = ({ detail }: { readonly detail: AdminUserDetail }) => {
           <Empty>אין אירועים רשומים.</Empty>
         ) : (
           <>
-            {events.length >= EVENTS_SHOWN && (
-              <p className="text-sm text-ink-muted">מוצגים {EVENTS_SHOWN} האחרונים.</p>
+            {truncated.events && (
+              <p className="text-sm text-ink-muted">מוצגים {events.length} האחרונים.</p>
             )}
             <ul className="flex flex-col gap-3">
               {events.map((event, index) => (

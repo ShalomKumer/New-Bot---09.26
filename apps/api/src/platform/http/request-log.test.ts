@@ -27,6 +27,13 @@ describe('loggableUrl', () => {
     expect(loggableUrl('/Api/ADMIN/users/x/extra')).toBe('/api/admin/users/:id/extra');
   });
 
+  it('masks it when the request target is written in absolute form, or with doubled slashes', () => {
+    expect(loggableUrl('http://example.com/api/admin/users/typed%40example.com?q=secretq')).toBe(
+      '/api/admin/users/:id',
+    );
+    expect(loggableUrl('//api/admin/users//x')).toBe('/api/admin/users/:id');
+  });
+
   it('has nothing for nothing', () => {
     expect(loggableUrl(undefined)).toBeUndefined();
   });

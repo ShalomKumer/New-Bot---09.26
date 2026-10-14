@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import type { Tone } from './display.js';
 
-const TONES: Readonly<Record<Tone, string>> = {
+export type BadgeTone = 'neutral' | 'good' | 'attention' | 'bad';
+
+const TONES: Readonly<Record<BadgeTone, string>> = {
   neutral: 'bg-surface-secondary text-ink-muted',
   good: 'bg-up/10 text-ink',
   attention: 'bg-accent/10 text-ink',
@@ -13,7 +14,7 @@ export const Badge = ({
   tone = 'neutral',
   children,
 }: {
-  readonly tone?: Tone;
+  readonly tone?: BadgeTone;
   readonly children: ReactNode;
 }) => (
   <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${TONES[tone]}`}>

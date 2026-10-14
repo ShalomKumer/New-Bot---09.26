@@ -200,22 +200,49 @@ describe('AdminUserPage', () => {
     expect(within(events).queryByText(/מוצגים 50 האחרונים/)).not.toBeInTheDocument();
   });
 
-  it('says when there may be older events than the ones shown', async () => {
+  it('says a section is cut when the API says it is, and only then', async () => {
     renderPage(
       createFakeAdminUsersClient({
         getUser: () =>
           Promise.resolve(
             sampleAdminUserDetail({
+              user: sampleAdminUser({ botCount: 130 }),
+              consents: [sampleAdminConsent()],
+              bots: [sampleAdminBot()],
               events: Array.from({ length: 50 }, (_, i) =>
                 sampleAdminEvent({ action: `event.n${String(i)}` }),
               ),
+              truncated: { consents: true, bots: true, events: true },
             }),
           ),
       }),
     );
 
-    const events = await waitFor(() => section('אירועי אבטחה אחרונים'));
-    expect(within(events).getByText('מוצגים 50 האחרונים.')).toBeVisible();
+    await waitFor(() => section('חשבון'));
+    expect(within(section('אירועי אבטחה אחרונים')).getByText('מוצגים 50 האחרונים.')).toBeVisible();
+    expect(within(section('בוטים')).getByText('מוצגים 1 הבוטים האחרונים, מתוך 130.')).toBeVisible();
+    expect(within(section('הסכמות')).getByText('מוצגות 1 ההסכמות האחרונות.')).toBeVisible();
+  });
+
+  it('says nothing of a cut when a section is whole - exactly 50 events are all of them', async () => {
+    renderPage(
+      createFakeAdminUsersClient({
+        getUser: () =>
+          Promise.resolve(
+            sampleAdminUserDetail({
+              consents: [sampleAdminConsent()],
+              bots: [sampleAdminBot()],
+              events: Array.from({ length: 50 }, (_, i) =>
+                sampleAdminEvent({ action: `event.n${String(i)}` }),
+              ),
+              truncated: { consents: false, bots: false, events: false },
+            }),
+          ),
+      }),
+    );
+
+    await waitFor(() => section('חשבון'));
+    expect(screen.queryByText(/מוצגים \d+ האחרונים|הבוטים האחרונים|ההסכמות האחרונות/)).toBeNull();
   });
 
   it('keeps each piece of mixed-direction text apart, so a Hebrew date never joins a Latin word', async () => {

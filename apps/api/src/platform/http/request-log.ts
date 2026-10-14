@@ -16,7 +16,11 @@ const MASKED_PATHS: readonly (readonly [RegExp, string])[] = [
  */
 export const loggableUrl = (url: string | undefined): string | undefined => {
   if (url === undefined) return undefined;
-  const path = url.split('?', 1)[0] ?? '';
+  const path = (url.split('?', 1)[0] ?? '')
+    // A request target may be written in absolute form (`GET http://host/path`), which the router accepts
+    // as the path; and a doubled slash is the same path to a reader. Both before the paths are matched.
+    .replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]*/i, '')
+    .replace(/\/{2,}/g, '/');
   for (const [pattern, mask] of MASKED_PATHS) {
     if (pattern.test(path)) return path.replace(pattern, mask);
   }

@@ -63,6 +63,12 @@ export interface AdminUserDetail {
   readonly consents: readonly AdminConsentRow[];
   readonly bots: readonly AdminBotRow[];
   readonly events: readonly AdminEventRow[];
+  /** Which sections hold only the newest of more rows than are shown. */
+  readonly truncated: {
+    readonly consents: boolean;
+    readonly bots: boolean;
+    readonly events: boolean;
+  };
 }
 
 export interface ListAdminUsersQuery {

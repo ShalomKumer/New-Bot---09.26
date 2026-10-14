@@ -1,6 +1,5 @@
 import { EXCHANGE_NAMES, exchangeIdSchema, type UserStatus } from '@app/shared';
-
-export type Tone = 'neutral' | 'good' | 'attention' | 'bad';
+import type { BadgeTone } from '../../../components/Badge.js';
 
 export const USER_STATUS_LABELS: Readonly<Record<UserStatus, string>> = {
   active: 'פעיל',
@@ -8,7 +7,7 @@ export const USER_STATUS_LABELS: Readonly<Record<UserStatus, string>> = {
   closing: 'בסגירה',
 };
 
-export const USER_STATUS_TONES: Readonly<Record<UserStatus, Tone>> = {
+export const USER_STATUS_TONES: Readonly<Record<UserStatus, BadgeTone>> = {
   active: 'good',
   suspended: 'bad',
   closing: 'attention',

@@ -399,6 +399,7 @@ describe('GET /api/admin/users/:id', () => {
     expect(res.body.bots).toEqual([]);
     expect(res.body.events).toEqual([]);
     expect(res.body.user.botCount).toBe(0);
+    expect(res.body.truncated).toEqual({ consents: false, bots: false, events: false });
   });
 
   it('shows the 50 newest events and no more', async () => {
@@ -414,10 +415,63 @@ describe('GET /api/admin/users/:id', () => {
       })),
     );
 
-    const events = (await detail(cookie, person.id)).body.events as { action: string }[];
+    const res = await detail(cookie, person.id);
+    const events = res.body.events as { action: string }[];
     expect(events).toHaveLength(50);
     expect(events[0]?.action).toBe('event.n59');
     expect(events.at(-1)?.action).toBe('event.n10');
+    expect(res.body.truncated.events).toBe(true);
+  });
+
+  it('says a section is cut only when it is: exactly 50 events are all of them', async () => {
+    const { cookie } = await registerAdmin();
+    const person = await seedUser('exactly@example.com');
+    const start = Date.now() - 60 * 60 * 1000;
+    await AuditLogModel.insertMany(
+      Array.from({ length: 50 }, (_, i) => ({
+        actorUserId: person._id,
+        action: `event.n${String(i)}`,
+        createdAt: new Date(start + i * 1000),
+      })),
+    );
+
+    const res = await detail(cookie, person.id);
+    expect(res.body.events).toHaveLength(50);
+    expect(res.body.truncated).toEqual({ consents: false, bots: false, events: false });
+  });
+
+  it('counts every bot, and says the list is cut, when a person has more than are shown', async () => {
+    const { cookie } = await registerAdmin();
+    const person = await seedUser('manybots@example.com');
+    await ConnectionModel.insertMany(
+      Array.from({ length: 101 }, () => ({
+        userId: person._id,
+        botId: new Types.ObjectId(),
+        account: connectionAccountFixture(),
+      })),
+    );
+
+    const res = await detail(cookie, person.id);
+    expect(res.body.bots).toHaveLength(100);
+    expect(res.body.user.botCount).toBe(101);
+    expect(res.body.truncated.bots).toBe(true);
+  });
+
+  it('says the consents are cut when there are more than are shown', async () => {
+    const { cookie } = await registerAdmin();
+    const person = await seedUser('manyconsents@example.com');
+    await ConsentModel.insertMany(
+      Array.from({ length: 101 }, (_, i) => ({
+        userId: person._id,
+        document: 'terms',
+        version: new Date(Date.UTC(2000, 0, 1 + i)).toISOString().slice(0, 10),
+        via: 'accept',
+      })),
+    );
+
+    const res = await detail(cookie, person.id);
+    expect(res.body.consents).toHaveLength(100);
+    expect(res.body.truncated.consents).toBe(true);
   });
 
   it('shows a reason only when it is a short one of the kind the product writes', async () => {
@@ -666,7 +720,7 @@ describe('what never reaches the operator', () => {
     });
 
     const body = (await detail(cookie, person.id)).body;
-    expect(Object.keys(body).sort()).toEqual(['bots', 'consents', 'events', 'user']);
+    expect(Object.keys(body).sort()).toEqual(['bots', 'consents', 'events', 'truncated', 'user']);
     expect(Object.keys(body.user).sort()).toEqual(SUMMARY_KEYS);
     expect(Object.keys(body.consents[0]).sort()).toEqual([
       'at',

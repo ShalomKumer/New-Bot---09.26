@@ -83,6 +83,8 @@ const byCode: Readonly<Record<string, string>> = {
 };
 
 export const GENERIC_ERROR_MESSAGE = 'משהו השתבש. נסו שוב';
+/** The operator asked for a person who is not there (a mistyped id, or an account that was deleted since). */
+export const ADMIN_USER_NOT_FOUND_MESSAGE = 'המשתמש לא נמצא. ייתכן שהחשבון נמחק';
 export const NETWORK_ERROR_MESSAGE = 'אין חיבור לשרת. בדקו את החיבור ונסו שוב';
 
 /** A Hebrew sentence for whatever the API client threw. Never echoes server text. */

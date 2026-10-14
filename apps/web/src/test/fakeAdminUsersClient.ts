@@ -66,6 +66,7 @@ export const sampleAdminUserDetail = (
   consents: [],
   bots: [],
   events: [],
+  truncated: { consents: false, bots: false, events: false },
   ...overrides,
 });
 

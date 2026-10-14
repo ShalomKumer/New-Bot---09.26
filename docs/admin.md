@@ -25,7 +25,7 @@ routes.
 The list answers `{ users, nextCursor }`; the cursor is the id of the last person, and the next page is what is
 older than it. A person has `{ id, email, displayName, role, status, emailVerified, twoFactorEnabled, signIn:
 { password, google }, termsVersion, privacyVersion, legalCurrent, botCount, createdAt, lastLoginAt }`;
-`legalCurrent` is "both documents accepted in the version in force" - when it is false the product is closed to
+`legalCurrent` is "nothing pending for the gate" (`legalPendingOf`, the rule `requireLegalConsent` itself uses - not a copy of it) - when it is false the product is closed to
 that person, which is the first thing support asks.
 
 One person's page adds:
@@ -39,6 +39,13 @@ One person's page adds:
 - **events** - the 50 latest entries of the security log under the account: the action, the outcome, the address,
   a browser and a system (two short fixed names read from the User-Agent, as in the devices list), and a short
   `reason` (`wrong_password`).
+
+Each of these three sections reads **one row more than it shows** and the answer says, per section
+(`truncated: { consents, bots, events }`), whether it was cut - the page then says "showing the latest N" and says
+nothing when a section is whole (a person with exactly 50 events has all of them). `botCount` is the real number:
+the rows when they all fit, a count when the list is cut. The events are sorted by time alone: the index is
+`{ actorUserId, createdAt }`, and a tie-breaker on `_id` makes the database read and sort every entry of the account -
+which anyone can add to, since a failed sign-in is logged under the account it tried - to return 50.
 
 ## What never leaves
 
@@ -122,6 +129,16 @@ question for the lawyer (below).
 - **The events include entries made about the account by someone else**: a failed sign-in or a reset request is
   logged under the account it was aimed at, with the address of whoever sent it. That is what a security log is
   for - but it is another person's address on this page.
+- **The search is a `GET`, so the address typed is in the URL** - in the browser's history and in whatever logs the
+  URL in front of the API (a proxy, a load balancer); the API's own logs do not have it. Carrying it in a `POST` body
+  would keep it out of all of those, at the price of a read that is not a `GET`; kept as a `GET` for now, and the
+  proxy must not log query strings (roadmap, release conditions). Revisit if the lawyer says the address of a person
+  must not travel in a URL at all.
+- **The list forgets its search when you leave the page.** Putting it in the URL would write the typed address into the
+  web host's access log and the history; keeping it in the router's history state is the way if it is wanted
+  (with the stage-3 redesign of the page).
+- **The prefix search is a regular expression** (escaped, anchored, on the lower-cased address). A range
+  (`>= q`, `< q + U+FFFF`) needs no escaping but misses an address with a character beyond U+FFFF right after the prefix.
 - **A rare status filter can walk the `_id` index**: `?status=suspended` sorts by `_id` and has no `{ status, _id }`
   index, so with many people and few suspended each page may scan far. Admin-only and fine for the beta; add the
   index (a `db:indexes` step on deploy) when it matters.
