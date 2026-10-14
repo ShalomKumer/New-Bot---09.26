@@ -294,12 +294,11 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
 
 ## Deferred, not scheduled
 
-- **Two weak spots in the tests (seen 2026-10-14 on a clean `dev`, both passed on a re-run):** `useMemoryMongo`'s
-  `afterAll` calls `server.stop()` even when the memory server never started, so the real error ("could not
-  start") is hidden behind a `TypeError` and every test of the file is skipped; and the focus assertion of
-  `SwitchAccountPage.test.tsx` ("shows the old and the new account...") failed once under CPU load, while the API
-  tests ran beside it - it expects the focus at once instead of waiting for it. Small; fix with a `chore/`.
-
+- **A weak spot in the tests (seen 2026-10-14 on a clean `dev`, passed on a re-run):** `useMemoryMongo`'s `afterAll`
+  calls `server.stop()` even when the memory server never started, so the real error ("could not start") is hidden
+  behind a `TypeError` and every test of the file is skipped. Small; fix with a `chore/`. (The other half - the focus
+  assertions of `SwitchAccountPage.test.tsx`, which expected the focus at once and failed under CPU load - was fixed
+  in `feature/admin-users`, where it blocked `pnpm verify`: they wait for it now.)
 - **Several bots on one strategy.** Today a user runs a strategy once (unique `{ userId, botId }`);
   more exposure means more money in the one sub-account. Allowing N would mean changing that index,
   giving each bot a name to tell them apart, and a limit - which belongs with purchases, below. The
