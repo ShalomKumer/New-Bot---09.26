@@ -130,7 +130,8 @@ const Entry = ({ entry }: { readonly entry: AdminAuditEntry }) => (
       {entry.outcome === 'failure' && <Badge tone="bad">נכשל</Badge>}
     </p>
     <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-ink-muted">
-      <bdi dir="ltr">{entry.action}</bdi>
+      {/* The code as written, unless the words ARE the code (an action this page has no words for). */}
+      {actionLabel(entry.action) !== entry.action && <bdi dir="ltr">{entry.action}</bdi>}
       {entry.reason !== null && <bdi dir="ltr">{entry.reason}</bdi>}
     </p>
     <p className="text-sm">
@@ -181,7 +182,7 @@ const PersonFilter = ({
   readonly id: string;
   readonly onRemove: () => void;
 }) => (
-  <li className="flex flex-wrap items-center gap-x-2 rounded-xl bg-surface-secondary px-4 py-1">
+  <li className="flex flex-wrap items-center gap-x-2 rounded-xl border border-line px-4 py-1">
     <span className="text-sm">
       {prefix}{' '}
       <Link to={`/admin/users/${id}`} dir="ltr" className={`${LINK} break-all`}>

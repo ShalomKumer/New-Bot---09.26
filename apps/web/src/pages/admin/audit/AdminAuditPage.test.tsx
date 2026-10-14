@@ -140,9 +140,9 @@ describe('AdminAuditPage', () => {
     // There is no page to go to for a person who is gone.
     expect(within(gone).queryByRole('link')).not.toBeInTheDocument();
 
-    // Shown as it came, in both lines: never hidden.
+    // Shown as it came - never hidden - and once: the words ARE the code.
     const unknown = document.getElementById(`entry-${'c'.repeat(24)}`)!;
-    expect(within(unknown).getAllByText('newer.action')).toHaveLength(2);
+    expect(within(unknown).getAllByText('newer.action')).toHaveLength(1);
   });
 
   it('shows an address that holds markup as the text it is', async () => {
