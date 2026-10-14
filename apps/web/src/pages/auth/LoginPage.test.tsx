@@ -73,6 +73,11 @@ describe('LoginPage', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('points whoever cannot get in at the help page, which has the way to write to us', () => {
+    renderPage({ open: false });
+    expect(screen.getByRole('link', { name: 'מה אפשר לעשות' })).toHaveAttribute('href', '/help');
+  });
+
   describe('the two ways in', () => {
     it('starts with two options and no form: Google, then "המשך עם אימייל"', () => {
       renderPage({ open: false });

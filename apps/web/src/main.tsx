@@ -6,6 +6,7 @@ import { createAdminConsentsClient } from './api/adminConsentsClient.js';
 import { createAdminUsersClient } from './api/adminUsersClient.js';
 import { createAuthClient } from './api/authClient.js';
 import { createBotsClient } from './api/botsClient.js';
+import { createContactClient } from './api/contactClient.js';
 import { createHttpClient } from './api/http.js';
 import { App } from './App.js';
 import './styles/globals.css';
@@ -21,6 +22,7 @@ const botsClient = createBotsClient({ http });
 const adminUsersClient = createAdminUsersClient({ http });
 const adminAuditClient = createAdminAuditClient({ http });
 const adminConsentsClient = createAdminConsentsClient({ http });
+const contactClient = createContactClient({ http });
 
 createRoot(container).render(
   <StrictMode>
@@ -31,6 +33,7 @@ createRoot(container).render(
         adminUsersClient={adminUsersClient}
         adminAuditClient={adminAuditClient}
         adminConsentsClient={adminConsentsClient}
+        contactClient={contactClient}
       />
     </BrowserRouter>
   </StrictMode>,

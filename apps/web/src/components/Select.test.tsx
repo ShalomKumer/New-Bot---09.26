@@ -46,4 +46,26 @@ describe('Select', () => {
       screen.getByRole('combobox', { name: 'שניים' }),
     );
   });
+
+  it('shows what is wrong under the field, and marks the field as invalid', () => {
+    render(
+      <Select label="נושא" defaultValue="" error="נא לבחור נושא">
+        <option value="">בחרו</option>
+      </Select>,
+    );
+    const select = screen.getByRole('combobox', { name: 'נושא' });
+    expect(select).toBeInvalid();
+    expect(select).toHaveAccessibleDescription('נא לבחור נושא');
+  });
+
+  it('is valid, and says nothing, without an error', () => {
+    render(
+      <Select label="נושא" defaultValue="" error="">
+        <option value="">בחרו</option>
+      </Select>,
+    );
+    const select = screen.getByRole('combobox', { name: 'נושא' });
+    expect(select).not.toHaveAttribute('aria-invalid');
+    expect(select).not.toHaveAttribute('aria-describedby');
+  });
 });

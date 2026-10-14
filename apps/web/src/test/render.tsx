@@ -8,18 +8,21 @@ import type { AdminConsentsClient } from '../api/adminConsentsClient.js';
 import type { AdminUsersClient } from '../api/adminUsersClient.js';
 import type { AuthClient } from '../api/authClient.js';
 import type { BotsClient } from '../api/botsClient.js';
+import type { ContactClient } from '../api/contactClient.js';
 import { AdminAuditClientProvider } from '../contexts/AdminAuditClientContext.js';
 import { AdminConsentsClientProvider } from '../contexts/AdminConsentsClientContext.js';
 import { AdminUsersClientProvider } from '../contexts/AdminUsersClientContext.js';
 import { AnnouncerProvider } from '../contexts/AnnouncerContext.js';
 import { AuthProvider } from '../contexts/AuthContext.js';
 import { BotsClientProvider } from '../contexts/BotsClientContext.js';
+import { ContactClientProvider } from '../contexts/ContactClientContext.js';
 import { ThemeProvider } from '../contexts/ThemeContext.js';
 import { createFakeAdminAuditClient } from './fakeAdminAuditClient.js';
 import { createFakeAdminConsentsClient } from './fakeAdminConsentsClient.js';
 import { createFakeAdminUsersClient } from './fakeAdminUsersClient.js';
 import { createFakeAuthClient } from './fakeAuthClient.js';
 import { createFakeBotsClient } from './fakeBotsClient.js';
+import { createFakeContactClient } from './fakeContactClient.js';
 
 export interface RenderAppOptions {
   readonly route?: InitialEntry;
@@ -28,6 +31,7 @@ export interface RenderAppOptions {
   readonly adminUsersClient?: AdminUsersClient;
   readonly adminAuditClient?: AdminAuditClient;
   readonly adminConsentsClient?: AdminConsentsClient;
+  readonly contactClient?: ContactClient;
 }
 
 /** Renders with every provider a component may expect, at the given route. */
@@ -40,6 +44,7 @@ export const renderApp = (
     adminUsersClient = createFakeAdminUsersClient(),
     adminAuditClient = createFakeAdminAuditClient(),
     adminConsentsClient = createFakeAdminConsentsClient(),
+    contactClient = createFakeContactClient(),
   }: RenderAppOptions = {},
 ): RenderResult =>
   render(
@@ -50,7 +55,9 @@ export const renderApp = (
             <AdminUsersClientProvider client={adminUsersClient}>
               <AdminAuditClientProvider client={adminAuditClient}>
                 <AdminConsentsClientProvider client={adminConsentsClient}>
-                  <AnnouncerProvider>{ui}</AnnouncerProvider>
+                  <ContactClientProvider client={contactClient}>
+                    <AnnouncerProvider>{ui}</AnnouncerProvider>
+                  </ContactClientProvider>
                 </AdminConsentsClientProvider>
               </AdminAuditClientProvider>
             </AdminUsersClientProvider>

@@ -8,6 +8,7 @@ import { createFakeAdminConsentsClient } from './test/fakeAdminConsentsClient.js
 import { createFakeAdminUsersClient } from './test/fakeAdminUsersClient.js';
 import { createFakeAuthClient, sampleUser } from './test/fakeAuthClient.js';
 import { createFakeBotsClient, sampleCatalogBot, sampleConnection } from './test/fakeBotsClient.js';
+import { createFakeContactClient } from './test/fakeContactClient.js';
 
 const renderAt = (
   route: string,
@@ -16,6 +17,7 @@ const renderAt = (
   adminUsersClient = createFakeAdminUsersClient(),
   adminAuditClient = createFakeAdminAuditClient(),
   adminConsentsClient = createFakeAdminConsentsClient(),
+  contactClient = createFakeContactClient(),
 ) => {
   render(
     <MemoryRouter initialEntries={[route]}>
@@ -25,6 +27,7 @@ const renderAt = (
         adminUsersClient={adminUsersClient}
         adminAuditClient={adminAuditClient}
         adminConsentsClient={adminConsentsClient}
+        contactClient={contactClient}
       />
     </MemoryRouter>,
   );
@@ -41,6 +44,26 @@ describe('App routing', () => {
   it('serves the public auth pages to a visitor', async () => {
     renderAt('/register');
     expect(await screen.findByRole('heading', { level: 1, name: 'הרשמה' })).toBeVisible();
+  });
+
+  it('serves the help page and the contact page to a visitor - they are for people who cannot sign in', async () => {
+    renderAt('/help');
+    expect(await screen.findByRole('heading', { level: 1, name: 'עזרה' })).toBeVisible();
+  });
+
+  it('serves the contact page to a visitor, asking for an address', async () => {
+    renderAt('/contact');
+    expect(await screen.findByRole('heading', { level: 1, name: 'יצירת קשר' })).toBeVisible();
+    expect(screen.getByLabelText('האימייל שלכם')).toBeVisible();
+  });
+
+  it('serves the contact page to a signed-in account that never verified its address, with no address to type', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ emailVerified: false }));
+    renderAt('/contact', client);
+    expect(await screen.findByRole('heading', { level: 1, name: 'יצירת קשר' })).toBeVisible();
+    await screen.findByText('dana@example.com');
+    expect(screen.queryByLabelText('האימייל שלכם')).not.toBeInTheDocument();
   });
 
   it('puts focus on the heading of the page a link leads to', async () => {
