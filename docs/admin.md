@@ -245,9 +245,10 @@ field is set (a test pins it):
   (`VISITOR_MESSAGE_TTL_SECONDS`, a partial TTL index) and goes at once with a deleted account that had the address.
 
 **What is stored.** `topic` (one typed list in `@app/shared`: account, bots, exchange, privacy, other), the text (10 to
-2,000 characters, plain text: line breaks and tabs, no other control character; the page shows it as text with its
+2,000 characters, plain text: line breaks and tabs, no other control character, and none of the characters that change the
+direction of the text around them - overrides, embeddings, isolates - or split a line (U+2028/2029); the page shows it as text with its
 line breaks, never as markup and never as a link), `state` (`open` or `handled`), when it was handled and by whom
-(`handledBy`, never shown). A text that holds a run of 32 or more letters, digits, `-` and `_` - the shape of an exchange
+(`handledBy`, never shown). A text that holds a run of 32 or more letters, digits, `-` and `_` - with at least one letter and one digit, the shape of an exchange
 key - is refused with `400 CONTACT_LOOKS_LIKE_SECRET` and **not stored and not logged**; the page checks the same rule
 before sending (`looksLikeSecret` in `@app/shared`) and says why. A password or a code cannot be recognised, and the
 page asks people not to write one.
@@ -261,8 +262,8 @@ the person who cannot sign in, most of all - and `+tag` walks around it anyway. 
 stage 7). The answer is the same for any address - it is never looked up, so the form tells nobody whether an account exists.
 The page says "too many in a short time" for a `429` and does not say for how long: two limits answer the same way.
 
-**What the text refuses, and what it does not.** A run of 32 or more of `A-Z a-z 0-9 - _` is refused, which catches an
-exchange key. It does not catch a key split by spaces or lookalike characters, standard base64 (`+`, `/`, `=` end a run), or a
+**What the text refuses, and what it does not.** A run of 32 or more of `A-Z a-z 0-9 - _` that holds a letter and a digit is
+refused, which catches an exchange key (a line of dashes, or a long word, is not one). It does not catch a key split by spaces or lookalike characters, standard base64 (`+`, `/`, `=` end a run), or a
 key in the address field (a visitor's address is only checked for being an address). It also refuses what is not a key but
 looks like one: a UUID, a transaction id, a long link. The page says why and the person removes it. The rule is a net, not a
 guarantee: the page asks people not to write a password, a code or a key, and the operator should not assume none arrived.
@@ -356,6 +357,10 @@ gives each "mark handled" button a name of its own (the topic and who wrote), so
   keeps a message harmless; a captcha and a confirm-by-mail step are stage 7.
 - **An account that never verified its address writes with an address that may be the typo it is writing about.** The
   contact page says so and points at the page that fixes it, or at writing as a visitor.
+- **A visitor's message can outlive a deletion by its time-to-live, and an unread one expires.** A visitor message written
+  with an address in the milliseconds after the final sweep of that address's account stays until its 180 days run out, and
+  a visitor message that nobody read expires after 180 days without a trace: with no mail per message (stage 7) the operator
+  is expected to look at the inbox well within that.
 - **A message of only invisible characters** (zero-width spaces) passes the minimum length. It costs the operator a glance.
 - **No rate limit of its own** (only the global one): an admin account that is taken over could page through
   every person, and through the whole log. Two-factor on every admin is the protection; a limit and an alert on

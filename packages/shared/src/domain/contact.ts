@@ -11,19 +11,28 @@ export const CONTACT_MESSAGE_MAX_LENGTH = 2000;
 /**
  * A run of this many letters, digits, `-` and `_` is what an exchange key or a token looks like (Binance
  * keys are 64 characters). A message that holds one is refused: a key pasted into a help request would be
- * stored in plain text and shown to the operator, and nobody should ever have to ask for it.
+ * stored in plain text and shown to the operator, and nobody should ever have to ask for it. The run must hold a
+ * letter AND a digit - a line of dashes or a long word is not a key, and a random key has both.
  */
-const SECRET_RUN = /[A-Za-z0-9_-]{32,}/;
+const KEY_SHAPED_RUN = /[A-Za-z0-9_-]{32,}/g;
 
 /** True for a text that holds something shaped like a key. Used by the form (before sending) and by the API. */
-export const looksLikeSecret = (text: string): boolean => SECRET_RUN.test(text);
+export const looksLikeSecret = (text: string): boolean =>
+  (text.match(KEY_SHAPED_RUN) ?? []).some((run) => /[A-Za-z]/.test(run) && /\d/.test(run));
 
-/** A line break and a tab are text; every other control character is not (and NUL is never stored). */
+/**
+ * What is not plain text: a control character other than a line break and a tab (NUL included), a C1 control, the
+ * line and paragraph separators, and the characters that change the direction of the text around them (the
+ * embeddings, overrides and isolates). The last are how a line is made to display as something it is not; a
+ * left-to-right or right-to-left MARK is ordinary in Hebrew text and stays.
+ */
 const isPlainText = (text: string): boolean => {
   for (const character of text) {
     const code = character.codePointAt(0) ?? 0;
-    const control = code < 0x20 || code === 0x7f;
+    const control = code < 0x20 || (code >= 0x7f && code <= 0x9f);
     if (control && code !== 0x09 && code !== 0x0a && code !== 0x0d) return false;
+    if (code === 0x2028 || code === 0x2029) return false;
+    if ((code >= 0x202a && code <= 0x202e) || (code >= 0x2066 && code <= 0x2069)) return false;
   }
   return true;
 };

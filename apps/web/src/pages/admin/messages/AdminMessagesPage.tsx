@@ -138,7 +138,7 @@ const Message = ({
       <div className="flex flex-wrap items-center gap-x-4">
         {address !== null && (
           <a
-            href={`mailto:${encodeURIComponent(address)}?subject=${encodeURIComponent(REPLY_SUBJECT)}`}
+            href={`mailto:${encodeURIComponent(address).replace('%40', '@')}?subject=${encodeURIComponent(REPLY_SUBJECT)}`}
             className={`${LINK} inline-flex h-11 items-center px-3 text-sm font-medium`}
           >
             השב במייל

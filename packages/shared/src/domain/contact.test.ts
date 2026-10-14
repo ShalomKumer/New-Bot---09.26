@@ -48,6 +48,33 @@ describe('contactMessageSchema', () => {
     }
   });
 
+  it('refuses what changes the direction of the text around it, a line separator and a C1 control - but not a mark', () => {
+    for (const bad of [
+      '\u202a',
+      '\u202b',
+      '\u202c',
+      '\u202d',
+      '\u202e',
+      '\u2066',
+      '\u2067',
+      '\u2068',
+      '\u2069',
+      '\u2028',
+      '\u2029',
+      '\u0085',
+      '\u009f',
+    ]) {
+      expect(
+        contactMessageSchema.safeParse(`שלום לכם, יש לי שאלה ${bad} על הבוט`).success,
+        bad.codePointAt(0)?.toString(16),
+      ).toBe(false);
+    }
+    // A left-to-right or right-to-left mark is ordinary in Hebrew text.
+    expect(
+      contactMessageSchema.safeParse('שלום לכם, יש לי שאלה \u200f על הבוט \u200e').success,
+    ).toBe(true);
+  });
+
   it('is a string: anything else fails, not coerced', () => {
     for (const wrong of [undefined, null, 1234567890, ['a'.repeat(20)], { $ne: 'x' }]) {
       expect(contactMessageSchema.safeParse(wrong).success).toBe(false);
@@ -61,19 +88,33 @@ describe('looksLikeSecret', () => {
     expect(looksLikeSecret(key)).toBe(true);
     expect(looksLikeSecret(`המפתח שלי הוא ${key} ואין לי בוט`)).toBe(true);
     expect(looksLikeSecret('abc_DEF-ghi_JKL-mno_PQR-stu_VWX-yz0123')).toBe(true);
-    expect(looksLikeSecret('0123456789012345678901234567890123')).toBe(true);
+    expect(looksLikeSecret('0123456789012345678901234567890123a')).toBe(true);
   });
 
   it('does not take a sentence, a short code or an address for one', () => {
     expect(looksLikeSecret('לא קיבלתי את המייל לאימות הכתובת, גם אחרי כמה דקות')).toBe(false);
     expect(looksLikeSecret('הקוד שלי הוא 123456')).toBe(false);
     expect(looksLikeSecret('שלחו לי ל-someone@example.com בבקשה')).toBe(false);
-    expect(looksLikeSecret('a'.repeat(31))).toBe(false);
-    expect(looksLikeSecret('a'.repeat(31) + ' ' + 'b'.repeat(31))).toBe(false);
+    expect(looksLikeSecret('a1'.repeat(15))).toBe(false);
+    expect(looksLikeSecret('a1'.repeat(15) + ' ' + 'b2'.repeat(15))).toBe(false);
   });
 
   it('counts a run of 32 as a key and a run of 31 as not', () => {
-    expect(looksLikeSecret('x'.repeat(32))).toBe(true);
-    expect(looksLikeSecret('x'.repeat(31))).toBe(false);
+    expect(looksLikeSecret('x1'.repeat(16))).toBe(true);
+    expect(looksLikeSecret('x1'.repeat(15) + 'x')).toBe(false);
+  });
+
+  it('does not take a line of dashes, a row of underscores or a long word for a key: a key has a letter and a digit', () => {
+    expect(looksLikeSecret('-'.repeat(60))).toBe(false);
+    expect(looksLikeSecret('_'.repeat(40))).toBe(false);
+    expect(looksLikeSecret('a'.repeat(40))).toBe(false);
+    expect(looksLikeSecret('1'.repeat(40))).toBe(false);
+    expect(looksLikeSecret('-'.repeat(20) + '_'.repeat(20))).toBe(false);
+    // ...but a run that has both is one, however it is padded.
+    expect(looksLikeSecret('-'.repeat(20) + 'a1' + '-'.repeat(20))).toBe(true);
+  });
+
+  it('looks at every run, not only the first', () => {
+    expect(looksLikeSecret('-'.repeat(40) + ' ' + 'k9'.repeat(20))).toBe(true);
   });
 });

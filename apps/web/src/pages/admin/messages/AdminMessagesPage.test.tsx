@@ -193,12 +193,12 @@ describe('AdminMessagesPage', () => {
     expect(spans[1]).toHaveClass('min-h-7');
   });
 
-  it('offers a reply by mail to the address, with the address escaped', async () => {
+  it('offers a reply by mail to the address - the @ as it is, the rest escaped', async () => {
     renderPage();
     const reply = await screen.findByRole('link', { name: 'השב במייל' });
     expect(reply).toHaveAttribute(
       'href',
-      `mailto:${encodeURIComponent('dana@example.com')}?subject=${encodeURIComponent('בנוגע לפנייה שלך')}`,
+      `mailto:dana@example.com?subject=${encodeURIComponent('בנוגע לפנייה שלך')}`,
     );
   });
 

@@ -167,12 +167,7 @@ export const closeAccount = async (params: {
  */
 const erasePreAccountRows = async (email: string): Promise<void> => {
   for (const [name, rule] of Object.entries(PERSONAL_DATA_MAP)) {
-    const addressField =
-      rule.kind === 'pre-account'
-        ? rule.addressField
-        : rule.kind === 'person'
-          ? rule.addressField
-          : undefined;
+    const addressField = 'addressField' in rule ? rule.addressField : undefined;
     if (addressField === undefined) continue;
     const model = mongoose.models[name] as Model<never> | undefined;
     if (model === undefined)
