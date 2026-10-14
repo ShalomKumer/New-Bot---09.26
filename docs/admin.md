@@ -65,17 +65,32 @@ mapper, and in the lists of that test.
 
 ## Looking is recorded
 
-Every request writes to the security log, under the **admin's** account:
+Every look is written to the security log under the **admin's** account, **before it is answered**:
 
 | Action             | When               | Notes                                                                                                                                                                                             |
 | ------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `admin.users_list` | each list request  | `metadata: { searched, status, returned }`. **What was typed is not recorded**: it is somebody's address, and the log is kept.                                                                    |
 | `admin.user_view`  | each person's page | `targetType: 'user'`, `targetId: <the person>`. A miss is a `failure` with `reason: not_found`. A miss on text that is not an id keeps no `targetId` (it would be whatever was typed in the URL). |
 
-The pages say so. The record is written fire-and-forget like the rest of the log (a failed write is logged as an
-error, never thrown). Because `targetId` now names another person, the personal-data map keeps it out of an
-admin's own copy and says why (`AuditLog.targetId`); whether the person should be told who looked at their
-account is a question for the lawyer (below).
+- **It fails closed.** The entry is written with `audit.recordStrict` and awaited; if the write fails, the data is
+  dropped and the request is a `500`. The record is what makes a stolen admin session visible afterwards, so a
+  look that cannot be recorded does not happen. (The rest of the product records fire-and-forget: there the log
+  must never be the reason a request fails.) A request that is refused (`401`/`403`) or fails validation (`400`)
+  is not a look and is not recorded here.
+- **The browser string is cut to 400 characters (and the address to 64) in `metaOf`**, the one place the audit log
+  and the sessions get them. A header is whatever the client sends; a value longer than the schema's `maxlength`
+  made the write fail, and an entry that fails is an entry that does not exist - for a long `User-Agent` this was
+  a way to read without a trace (found by the QA review of this feature; the same cut protects every sign-in).
+- **What was typed is in no log of ours.** Not in the security log (above), and not in the request log either:
+  `platform/http/request-log.ts` writes the path only (never the query string, never the params), and masks the
+  last segment of `/api/admin/users/:id`, which is whatever was typed in the URL. The error handler logs the same
+  masked path. The same serializer keeps a one-time code on a redirect (`?code=` back from Google) out of the log.
+  What it cannot reach: the browser's history and any reverse proxy or load balancer in front of the API log a
+  `GET` URL - the proxy must not log query strings (a deploy item, see the roadmap).
+
+The pages say so. Because `targetId` now names another person, the personal-data map keeps it out of an admin's
+own copy and says why (`AuditLog.targetId`); whether the person should be told who looked at their account is a
+question for the lawyer (below).
 
 ## Other rules
 
@@ -85,6 +100,8 @@ account is a question for the lawyer (below).
 - **The search is a literal.** `q` is trimmed, lower-cased, regex-escaped and anchored to the start of the
   address, so it uses the index and a pattern matches nothing it should not. A `q` that is a whole id also finds
   that account.
+- **A control character in `q` (a NUL byte, a newline) is `400`**: the database refuses a NUL inside a pattern, which
+  was a `500`.
 - **A malformed id and an unknown one are both `404`**, as in the strategies routes.
 - **`Cache-Control: no-store`** on every answer: it carries personal data.
 - **The web pages** stay behind `RequireAdmin`; the nav link "משתמשים" is shown only to an admin who can act as
@@ -102,6 +119,9 @@ account is a question for the lawyer (below).
 - **The events include entries made about the account by someone else**: a failed sign-in or a reset request is
   logged under the account it was aimed at, with the address of whoever sent it. That is what a security log is
   for - but it is another person's address on this page.
+- **A rare status filter can walk the `_id` index**: `?status=suspended` sorts by `_id` and has no `{ status, _id }`
+  index, so with many people and few suspended each page may scan far. Admin-only and fine for the beta; add the
+  index (a `db:indexes` step on deploy) when it matters.
 - **No rate limit of its own** (only the global one): an admin account that is taken over could page through
   every person. Two-factor on every admin is the protection; a limit and an alert on `admin.users_list` volume
   belong to "Ready for real money" (stage 7).

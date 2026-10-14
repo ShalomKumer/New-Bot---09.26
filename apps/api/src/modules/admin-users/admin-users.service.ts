@@ -200,7 +200,10 @@ export const createAdminUsersService = ({ logger }: AdminUsersDependencies): Adm
       const counts = await botCountsOf(page.map((row) => row._id));
 
       // What was typed in the search is NOT recorded: it is somebody's address, and the log is kept.
-      audit.record({
+      // Written BEFORE the answer, and awaited: a look that cannot be recorded does not happen (the
+      // data is dropped and the request fails), because the record is what makes a stolen admin
+      // session visible afterwards.
+      await audit.recordStrict({
         action: 'admin.users_list',
         actorUserId: adminId,
         ip: meta.ip,
@@ -220,8 +223,9 @@ export const createAdminUsersService = ({ logger }: AdminUsersDependencies): Adm
 
     async get(adminId, id, meta) {
       const wanted = id.toLowerCase();
-      const missing = (): never => {
-        audit.record({
+      // A miss is a look too, recorded the same way before it is answered.
+      const missing = async (): Promise<never> => {
+        await audit.recordStrict({
           action: 'admin.user_view',
           outcome: 'failure',
           actorUserId: adminId,
@@ -268,7 +272,7 @@ export const createAdminUsersService = ({ logger }: AdminUsersDependencies): Adm
         .lean();
       const strategyNames = new Map(strategies.map((s) => [s._id.toString(), s.name]));
 
-      audit.record({
+      await audit.recordStrict({
         action: 'admin.user_view',
         actorUserId: adminId,
         targetType: 'user',

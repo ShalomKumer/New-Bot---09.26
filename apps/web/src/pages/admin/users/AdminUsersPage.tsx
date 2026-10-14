@@ -188,7 +188,7 @@ export const AdminUsersPage = () => {
       </form>
 
       <p className="text-sm text-ink-muted">
-        כל צפייה בדף הזה ובפרטי משתמש נרשמת ביומן האבטחה. הטקסט שמוקלד בחיפוש לא נשמר.
+        כל צפייה בדף הזה ובפרטי משתמש נרשמת ביומן האבטחה. הטקסט שמוקלד בחיפוש לא נרשם שם.
       </p>
 
       {current === null && <LoadingState />}

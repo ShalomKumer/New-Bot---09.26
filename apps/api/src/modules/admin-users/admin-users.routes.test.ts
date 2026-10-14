@@ -1,6 +1,7 @@
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app.js';
+import { createLogger } from '../../platform/logger.js';
 import { createMemoryMailer } from '../../platform/mail/mailer.js';
 import {
   acceptedLegalFlags,
@@ -17,6 +18,7 @@ import { PERSONAL_DATA_MAP } from '../account/data-export/personal-data-map.js';
 import { AuditLogModel } from '../audit/audit-log.model.js';
 import { ConnectionModel } from '../connections/connection.model.js';
 import { ConsentModel } from '../legal/consent.model.js';
+import { Types } from 'mongoose';
 import { UserModel } from '../users/user.model.js';
 import { USER_PROJECTION } from './admin-users.service.js';
 
@@ -291,6 +293,8 @@ describe('GET /api/admin/users', () => {
       ['an empty search', '?q='],
       ['a search of only spaces', '?q=%20%20'],
       ['a search that is too long', `?q=${'a'.repeat(255)}`],
+      ['a NUL byte, which the database refuses in a pattern', '?q=a%00b'],
+      ['a control character', '?q=a%0Ab'],
       ['a status that does not exist', '?status=banned'],
       ['a cursor that is not an id', '?cursor=abc'],
       ['a cursor in capitals', '?cursor=507F1F77BCF86CD799439011'],
@@ -573,13 +577,22 @@ describe('what never reaches the operator', () => {
       metadata: { reason: 'wrong_password', note: 'METADATA-SHOULD-NOT-LEAK' },
     });
 
-    const stored = await UserModel.findById(victim.id).select(
-      '+passwordHash +twoFactorSecret +twoFactorPendingSecret +twoFactorBackupCodes',
-    );
+    // Plain objects: a Mongoose subdocument's own values are its internals, not the sealed text.
+    const stored = (
+      await UserModel.findById(victim.id).select(
+        '+passwordHash +twoFactorSecret +twoFactorPendingSecret +twoFactorBackupCodes',
+      )
+    )?.toObject();
+    const sealed = (value: unknown): string[] =>
+      Object.values((value ?? {}) as Record<string, unknown>).filter(
+        (part): part is string => typeof part === 'string',
+      );
+    expect(sealed(stored?.twoFactorSecret).length).toBeGreaterThanOrEqual(3);
+    expect(sealed(stored?.twoFactorPendingSecret).length).toBeGreaterThanOrEqual(3);
     const secrets = [
       stored?.passwordHash,
-      ...Object.values(stored?.twoFactorSecret ?? {}),
-      ...Object.values(stored?.twoFactorPendingSecret ?? {}),
+      ...sealed(stored?.twoFactorSecret),
+      ...sealed(stored?.twoFactorPendingSecret),
       ...(stored?.twoFactorBackupCodes ?? []),
       'SUBREF-SHOULD-NOT-LEAK',
       'UID-SHOULD-NOT-LEAK',
@@ -598,6 +611,12 @@ describe('what never reaches the operator', () => {
       for (const forbidden of [
         'passwordHash',
         'twoFactorSecret',
+        'twoFactorPendingSecret',
+        'twoFactorPendingUntil',
+        'twoFactorLastStep',
+        'twoFactorFailedCount',
+        'twoFactorLockedUntil',
+        'googleId',
         'twoFactorBackupCodes',
         'apiKeyEncrypted',
         'apiSecretEncrypted',
@@ -690,5 +709,151 @@ describe('what never reaches the operator', () => {
     // The two computed answers read a credential, but hand out only whether it is there.
     expect(JSON.stringify(USER_PROJECTION.hasPassword)).toContain('$type');
     expect(JSON.stringify(USER_PROJECTION.hasGoogle)).toContain('$type');
+  });
+});
+
+describe('a look is recorded, or it does not happen', () => {
+  const HUGE_AGENT = 'A'.repeat(1000);
+
+  it('records a look made with a very long User-Agent, cut to what the log stores', async () => {
+    const { cookie, userId } = await registerAdmin();
+    const person = await seedUser('long.agent@example.com');
+
+    expect((await detail(cookie, person.id).set('User-Agent', HUGE_AGENT)).status).toBe(200);
+    const viewed = await waitForAuditEntry({ action: 'admin.user_view', actorUserId: userId });
+    expect(viewed.userAgent).toHaveLength(400);
+
+    expect((await list(cookie).set('User-Agent', HUGE_AGENT)).status).toBe(200);
+    const listed = await waitForAuditEntry({ action: 'admin.users_list', actorUserId: userId });
+    expect(listed.userAgent).toHaveLength(400);
+  });
+
+  it('answers nothing - not the list, not a person - when the look cannot be written down', async () => {
+    const { cookie } = await registerAdmin();
+    const person = await seedUser('unrecorded@example.com');
+    const original = AuditLogModel.create.bind(AuditLogModel);
+    const refuseAdminLooks = vi
+      .spyOn(AuditLogModel, 'create')
+      .mockImplementation(((doc: { action?: string }) =>
+        doc.action?.startsWith('admin.') === true
+          ? Promise.reject(new Error('the log is down'))
+          : original(doc as never)) as never);
+
+    try {
+      for (const path of ['/api/admin/users', `/api/admin/users/${person.id}`]) {
+        const res = await request(app).get(path).set('Cookie', cookie);
+        expect(res.status).toBe(500);
+        expect(res.body).toEqual({
+          error: { code: 'INTERNAL_ERROR', message: expect.any(String) },
+        });
+        expect(JSON.stringify(res.body)).not.toContain('unrecorded@example.com');
+      }
+      // A miss is a look too: it is not answered "not found" when it could not be recorded.
+      expect((await detail(cookie, '507f1f77bcf86cd799439011')).status).toBe(500);
+    } finally {
+      refuseAdminLooks.mockRestore();
+    }
+  });
+});
+
+describe('what was typed is not written to the request log either', () => {
+  it('keeps the search, the cursor and a typed id out of every line', async () => {
+    const lines: string[] = [];
+    const logEnv = createTestEnv({ LOG_LEVEL: 'info' });
+    const loggingApp = createApp({
+      env: logEnv,
+      logger: createLogger(logEnv, { write: (line: string) => void lines.push(line) }),
+      isDatabaseConnected: () => true,
+      mailer: createMemoryMailer(),
+    });
+    const { cookie } = await registerAdmin();
+    const person = await seedUser('quiet.person@example.com');
+    const get = (path: string) => request(loggingApp).get(path).set('Cookie', cookie);
+
+    expect((await get('/api/admin/users?q=quiet.person%40example.com&status=active')).status).toBe(
+      200,
+    );
+    expect((await get(`/api/admin/users?cursor=${'a'.repeat(24)}`)).status).toBe(200);
+    expect((await get('/api/admin/users/typed-by-hand%40example.com')).status).toBe(404);
+    expect((await get(`/api/admin/users/${person.id}`)).status).toBe(200);
+    expect((await get('/api/admin/users?q=a%00b')).status).toBe(400);
+
+    const log = lines.join('');
+    expect(log).toContain('/api/admin/users'); // the access log still says what was asked for
+    expect(log).toContain('"method":"GET"');
+    expect(log).not.toContain('quiet.person');
+    expect(log).not.toContain('typed-by-hand');
+    expect(log).not.toContain('"query"');
+    expect(log).not.toContain('"params"');
+    expect(log).not.toContain(person.id);
+  });
+});
+
+describe('more shapes of the same list', () => {
+  it('walks a status and a search together through the pages, with nobody twice', async () => {
+    const { cookie } = await registerAdmin();
+    await UserModel.insertMany(
+      Array.from({ length: 120 }, (_, i) => ({
+        email: `${i % 2 === 0 ? 'closing' : 'other'}${String(i).padStart(3, '0')}@example.com`,
+        displayName: 'Mixed',
+        googleId: `mixed-google-${String(i)}`,
+        status: i % 2 === 0 ? 'closing' : 'active',
+      })),
+    );
+
+    const first = await list(cookie, '?q=closing&status=closing');
+    expect(first.body.users).toHaveLength(50);
+    expect(first.body.nextCursor).not.toBeNull();
+    const second = await list(
+      cookie,
+      `?q=closing&status=closing&cursor=${first.body.nextCursor as string}`,
+    );
+    expect(second.body.users).toHaveLength(10);
+    expect(second.body.nextCursor).toBeNull();
+
+    const ids = [...first.body.users, ...second.body.users].map((u: { id: string }) => u.id);
+    expect(new Set(ids).size).toBe(60);
+    for (const user of [...first.body.users, ...second.body.users]) {
+      expect(user.email.startsWith('closing')).toBe(true);
+      expect(user.status).toBe('closing');
+    }
+  });
+
+  it('shows a bot whose strategy is gone, with no name', async () => {
+    const { cookie } = await registerAdmin();
+    const person = await seedUser('orphan@example.com');
+    await ConnectionModel.create({
+      userId: person._id,
+      botId: new Types.ObjectId(),
+      account: connectionAccountFixture(),
+    });
+
+    const res = await detail(cookie, person.id);
+    expect(res.status).toBe(200);
+    expect(res.body.bots).toHaveLength(1);
+    expect(res.body.bots[0].strategyName).toBeNull();
+  });
+
+  it('hands on a name or a label that holds markup as the text it is', async () => {
+    const { cookie } = await registerAdmin();
+    const strategy = (
+      await request(app)
+        .post('/api/admin/bots')
+        .set('Cookie', cookie)
+        .send({ key: 'markup-test-1', name: 'Markup test', symbol: 'BTCUSDT', timeframe: '1D' })
+    ).body.bot as { id: string };
+    const person = await seedUser('markup@example.com', {
+      displayName: '<img src=x onerror=alert(1)>',
+    });
+    await ConnectionModel.create({
+      userId: person._id,
+      botId: strategy.id,
+      account: connectionAccountFixture({ label: '<script>alert(2)</script>' }),
+    });
+
+    const res = await detail(cookie, person.id);
+    expect(res.headers['content-type']).toContain('application/json');
+    expect(res.body.user.displayName).toBe('<img src=x onerror=alert(1)>');
+    expect(res.body.bots[0].accountLabel).toBe('<script>alert(2)</script>');
   });
 });

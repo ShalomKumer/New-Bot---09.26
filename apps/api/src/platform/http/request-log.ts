@@ -1,0 +1,37 @@
+import type { SerializedRequest } from 'pino';
+
+/**
+ * Paths whose last segment is something a person TYPED (the id of a page they asked for). Written
+ * down, a typed address would live in the log for as long as the log does.
+ */
+const MASKED_PATHS: readonly (readonly [RegExp, string])[] = [
+  [/^\/api\/admin\/users\/[^/]+/, '/api/admin/users/:id'],
+];
+
+/**
+ * A URL as it may be written to a log: the path only. A query string is whatever the client chose to
+ * send - an address that was searched for, a one-time code on a redirect back from Google - and none
+ * of it is needed to read an access log.
+ */
+export const loggableUrl = (url: string | undefined): string | undefined => {
+  if (url === undefined) return undefined;
+  const path = url.split('?', 1)[0] ?? '';
+  for (const [pattern, mask] of MASKED_PATHS) {
+    if (pattern.test(path)) return path.replace(pattern, mask);
+  }
+  return path;
+};
+
+/**
+ * The request as the access log records it (`pino-http`'s `req` serializer): what was asked for
+ * (method, path), by whom (address, port) and with which headers (`authorization` and cookies are
+ * redacted by the logger) - and not the query string or the params, which hold what was typed.
+ */
+export const requestForLog = (req: SerializedRequest) => ({
+  id: req.id,
+  method: req.method,
+  url: loggableUrl(req.url),
+  headers: req.headers,
+  remoteAddress: req.remoteAddress,
+  remotePort: req.remotePort,
+});

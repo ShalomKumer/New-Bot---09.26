@@ -118,6 +118,9 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
   "Devices"; "sign out all others" is instant). The fix is a device id in the access token and a short list of the
   devices just ended on the account, checked by `requireAuth` beside `sv` - which already loads the account, so no
   extra read. Small to medium.
+- **The reverse proxy / load balancer in front of the API must not log query strings** (stage 7, deploy): the people
+  search is a `GET` and its query holds an address (`docs/admin.md`, "Looking is recorded"). The API's own request log
+  already writes the path only.
 - **The operator's window (`docs/admin.md`):** a limit of its own and an alert on the volume of `admin.users_list` /
   `admin.user_view`, so an admin account that is taken over cannot page through every person unnoticed.
 

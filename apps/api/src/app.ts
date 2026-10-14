@@ -5,6 +5,7 @@ import { googleOAuthConfig, type Env } from './platform/env.js';
 import type { Logger } from './platform/logger.js';
 import { createConsoleMailer, type Mailer } from './platform/mail/mailer.js';
 import { createErrorHandler, notFoundHandler } from './platform/http/error-handler.js';
+import { requestForLog } from './platform/http/request-log.js';
 import {
   createCorsMiddleware,
   createGlobalRateLimit,
@@ -102,7 +103,7 @@ export const createApp = ({
   // One proxy hop (load balancer) so client IPs are correct for rate limiting.
   app.set('trust proxy', 1);
 
-  app.use(pinoHttp({ logger }));
+  app.use(pinoHttp({ logger, serializers: { req: requestForLog } }));
   app.use(createSecurityHeaders(env));
   app.use(createCorsMiddleware(env));
   app.use(createGlobalRateLimit(env));

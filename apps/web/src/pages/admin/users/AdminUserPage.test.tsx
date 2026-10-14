@@ -246,6 +246,30 @@ describe('AdminUserPage', () => {
     expect(within(events).getByText('Chrome · Windows').tagName).toBe('BDI');
   });
 
+  it('shows names and labels that hold markup as the text they are', async () => {
+    renderPage(
+      createFakeAdminUsersClient({
+        getUser: () =>
+          Promise.resolve(
+            sampleAdminUserDetail({
+              user: sampleAdminUser({ displayName: '<img src=x onerror=alert(1)>' }),
+              bots: [
+                sampleAdminBot({
+                  strategyName: '<b>bold</b>',
+                  accountLabel: '<script>alert(2)</script>',
+                }),
+              ],
+            }),
+          ),
+      }),
+    );
+
+    expect(await screen.findByText('<img src=x onerror=alert(1)>')).toBeVisible();
+    expect(screen.getByText('<script>alert(2)</script>')).toBeVisible();
+    expect(screen.getByText('<b>bold</b>')).toBeVisible();
+    expect(document.querySelector('img, script, b')).toBeNull();
+  });
+
   it('says the person is not found on a 404, with the way back, and no server text', async () => {
     renderPage(
       createFakeAdminUsersClient({

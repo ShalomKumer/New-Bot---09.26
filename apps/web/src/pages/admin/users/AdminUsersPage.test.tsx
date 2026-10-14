@@ -273,6 +273,25 @@ describe('AdminUsersPage', () => {
     expect(await screen.findByText('לא נמצאו משתמשים')).toBeInTheDocument();
   });
 
+  it('shows a name that holds markup as the text it is', async () => {
+    renderPage(
+      createFakeAdminUsersClient({
+        listUsers: () =>
+          Promise.resolve(
+            page(
+              sampleAdminUser({
+                email: 'markup@example.com',
+                displayName: '<img src=x onerror=alert(1)>',
+              }),
+            ),
+          ),
+      }),
+    );
+
+    expect(await screen.findByText('<img src=x onerror=alert(1)>')).toBeVisible();
+    expect(document.querySelector('img')).toBeNull();
+  });
+
   it('names the search, so a screen reader can jump to it', async () => {
     renderPage();
     expect(await screen.findByRole('search', { name: 'חיפוש משתמשים' })).toBeVisible();
@@ -281,7 +300,7 @@ describe('AdminUsersPage', () => {
   it('says that looking is recorded, and that the search text is not', async () => {
     renderPage();
     expect(
-      await screen.findByText(/נרשמת ביומן האבטחה. הטקסט שמוקלד בחיפוש לא נשמר/),
+      await screen.findByText(/נרשמת ביומן האבטחה. הטקסט שמוקלד בחיפוש לא נרשם שם/),
     ).toBeVisible();
   });
 });

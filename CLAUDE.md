@@ -100,7 +100,10 @@ minimalist UI, Hebrew RTL, light default + dark.
   allowlist in two layers (an inclusion `$project`, then a mapper): whether there is a password is computed in the
   database, never the hash; a test seeds every kind of secret and pins every key, and ties the projected account
   fields to the personal-data map. Every look is recorded under the admin (`admin.users_list`, `admin.user_view`
-  with the person); what was typed in the search is not.
+  with the person) BEFORE it is answered and awaited (`recordStrict`): a look that cannot be recorded does not
+  happen. What was typed in the search is in no log: the request log writes the path only, never the query string
+  (`platform/http/request-log.ts`), and `metaOf` cuts the browser string to what the log stores so a long header
+  cannot make an entry fail.
 - Email links are single-use and only their SHA-256 is stored. Verification: 24h, redeemed only by
   the signed-in account it was issued to, and only against the address it was sent to - an unverified
   account that mistyped it moves the address itself, with the current password, and gets a fresh link
