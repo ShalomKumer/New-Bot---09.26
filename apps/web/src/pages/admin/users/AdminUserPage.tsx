@@ -52,8 +52,14 @@ const Fact = ({
   </div>
 );
 
+/**
+ * A moment, as its own piece of text for the bidirectional algorithm: written next to a Latin word
+ * ("Binance · 14 באוק׳ ...") the day would otherwise join the word and the date would come apart.
+ */
 const Moment = ({ iso }: { readonly iso: string }) => (
-  <time dateTime={iso}>{formatDateTime(iso)}</time>
+  <time dateTime={iso}>
+    <bdi>{formatDateTime(iso)}</bdi>
+  </time>
 );
 
 const Empty = ({ children }: { readonly children: ReactNode }) => (
@@ -173,8 +179,13 @@ const Person = ({ detail }: { readonly detail: AdminUserDetail }) => {
                 </p>
                 <p className="text-sm text-ink-muted">
                   {consentViaLabel(consent.via)}
-                  {consent.exchange !== null && ` · ${exchangeLabel(consent.exchange)}`} ·{' '}
-                  <Moment iso={consent.at} />
+                  {consent.exchange !== null && (
+                    <>
+                      {' · '}
+                      <bdi>{exchangeLabel(consent.exchange)}</bdi>
+                    </>
+                  )}{' '}
+                  · <Moment iso={consent.at} />
                 </p>
               </li>
             ))}
@@ -191,7 +202,7 @@ const Person = ({ detail }: { readonly detail: AdminUserDetail }) => {
               <li key={bot.id} className="flex flex-col gap-1">
                 <p className="font-medium">{bot.strategyName ?? 'אסטרטגיה לא ידועה'}</p>
                 <p className="text-sm text-ink-muted">
-                  {exchangeLabel(bot.exchange)} · {bot.accountLabel}
+                  <bdi>{exchangeLabel(bot.exchange)}</bdi> · <bdi>{bot.accountLabel}</bdi>
                 </p>
                 <ul className="flex flex-wrap gap-2">
                   <li>
@@ -251,18 +262,16 @@ const Person = ({ detail }: { readonly detail: AdminUserDetail }) => {
                       </span>
                     )}
                   </p>
-                  <p className="text-sm text-ink-muted">
+                  {/* Separate items, not one line of text: a Hebrew date, an address and a browser each keep
+                      their own direction and wrap between them, never inside one. */}
+                  <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-ink-muted">
                     <Moment iso={event.at} />
-                    {event.ip !== null && (
-                      <>
-                        {' · '}
-                        <span dir="ltr" className="inline-block">
-                          {event.ip}
-                        </span>
-                      </>
+                    {event.ip !== null && <bdi dir="ltr">{event.ip}</bdi>}
+                    {(event.browser !== null || event.os !== null) && (
+                      <bdi dir="ltr">
+                        {[event.browser, event.os].filter((part) => part !== null).join(' · ')}
+                      </bdi>
                     )}
-                    {(event.browser !== null || event.os !== null) &&
-                      ` · ${[event.browser, event.os].filter((part) => part !== null).join(' · ')}`}
                   </p>
                 </li>
               ))}

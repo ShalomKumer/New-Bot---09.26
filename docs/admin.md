@@ -89,7 +89,11 @@ account is a question for the lawyer (below).
 - **`Cache-Control: no-store`** on every answer: it carries personal data.
 - **The web pages** stay behind `RequireAdmin`; the nav link "משתמשים" is shown only to an admin who can act as
   one (presentation - the API is the boundary). A search that is answered after a newer one was sent is dropped,
-  and "load more" moves the focus to the first new person.
+  and "load more" moves the focus to the first new person. A card in the list flags only what is out of the
+  ordinary (a status other than active, an admin, an unverified address, two-factor, documents not accepted) -
+  fifty "active" badges would hide the one that is not. Every piece of text of another direction (a date, an
+  address, a browser, an exchange's name) is its own `<bdi>`: in one line of Hebrew a Latin word would otherwise
+  take the day of the date with it.
 
 ## Known limits
 

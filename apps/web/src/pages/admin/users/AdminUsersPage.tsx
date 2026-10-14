@@ -14,7 +14,7 @@ import { useAdminUsersClient } from '../../../contexts/AdminUsersClientContext.j
 import { useRedirectOnEmailNotVerified } from '../../../hooks/useRedirectOnEmailNotVerified.js';
 import { formatDay } from '../../../lib/dateTime.js';
 import { Badge } from './Badge.js';
-import { USER_STATUS_LABELS, USER_STATUS_TONES } from './display.js';
+import { USER_STATUS_LABELS, USER_STATUS_TONES, type Tone } from './display.js';
 
 /** What a search was asked: a new object each time it is submitted, so searching again looks again. */
 interface Search {
@@ -39,33 +39,35 @@ const queryOf = (search: Search, cursor?: string) => ({
   ...(cursor === undefined ? {} : { cursor }),
 });
 
-const FlagsOf = ({ user }: { readonly user: AdminUserSummary }) => (
-  <ul className="flex flex-wrap gap-2">
-    <li>
-      <Badge tone={USER_STATUS_TONES[user.status]}>{USER_STATUS_LABELS[user.status]}</Badge>
-    </li>
-    {user.role === 'admin' && (
-      <li>
-        <Badge>מנהל</Badge>
-      </li>
-    )}
-    {!user.emailVerified && (
-      <li>
-        <Badge tone="attention">אימייל לא מאומת</Badge>
-      </li>
-    )}
-    {user.twoFactorEnabled && (
-      <li>
-        <Badge>אימות דו-שלבי</Badge>
-      </li>
-    )}
-    {!user.legalCurrent && (
-      <li>
-        <Badge tone="attention">לא אישר את המסמכים בתוקף</Badge>
-      </li>
-    )}
-  </ul>
-);
+/** Only what is out of the ordinary: an active, verified account that has accepted the documents says nothing. */
+const FlagsOf = ({ user }: { readonly user: AdminUserSummary }) => {
+  const flags: { readonly key: string; readonly tone: Tone; readonly text: string }[] = [];
+  if (user.status !== 'active') {
+    flags.push({
+      key: 'status',
+      tone: USER_STATUS_TONES[user.status],
+      text: USER_STATUS_LABELS[user.status],
+    });
+  }
+  if (user.role === 'admin') flags.push({ key: 'admin', tone: 'neutral', text: 'מנהל' });
+  if (!user.emailVerified) flags.push({ key: 'email', tone: 'attention', text: 'אימייל לא מאומת' });
+  if (user.twoFactorEnabled) {
+    flags.push({ key: 'two-factor', tone: 'neutral', text: 'אימות דו-שלבי' });
+  }
+  if (!user.legalCurrent) {
+    flags.push({ key: 'legal', tone: 'attention', text: 'לא אישר את המסמכים בתוקף' });
+  }
+  if (flags.length === 0) return null;
+  return (
+    <ul className="flex flex-wrap gap-2">
+      {flags.map((flag) => (
+        <li key={flag.key}>
+          <Badge tone={flag.tone}>{flag.text}</Badge>
+        </li>
+      ))}
+    </ul>
+  );
+};
 
 export const AdminUsersPage = () => {
   const client = useAdminUsersClient();
@@ -166,7 +168,7 @@ export const AdminUsersPage = () => {
         </div>
         <div className="flex flex-col gap-1.5 sm:w-40">
           <label htmlFor={statusId} className="text-sm font-medium">
-            מצב
+            מצב החשבון
           </label>
           <select
             id={statusId}

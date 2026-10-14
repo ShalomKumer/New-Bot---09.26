@@ -218,6 +218,34 @@ describe('AdminUserPage', () => {
     expect(within(events).getByText('מוצגים 50 האחרונים.')).toBeVisible();
   });
 
+  it('keeps each piece of mixed-direction text apart, so a Hebrew date never joins a Latin word', async () => {
+    renderPage(
+      createFakeAdminUsersClient({
+        getUser: () =>
+          Promise.resolve(
+            sampleAdminUserDetail({
+              consents: [
+                sampleAdminConsent({ document: 'risk', via: 'bot_start', exchange: 'binance' }),
+              ],
+              bots: [sampleAdminBot({ accountLabel: 'My sub 1' })],
+              events: [sampleAdminEvent({ ip: '2001:db8::1', browser: 'Chrome', os: 'Windows' })],
+            }),
+          ),
+      }),
+    );
+
+    const consents = await waitFor(() => section('הסכמות'));
+    expect(within(consents).getByText('Binance').tagName).toBe('BDI');
+    for (const moment of document.querySelectorAll('time')) {
+      expect(moment.firstElementChild?.tagName).toBe('BDI');
+    }
+    expect(within(section('בוטים')).getByText('My sub 1').tagName).toBe('BDI');
+    const events = section('אירועי אבטחה אחרונים');
+    expect(within(events).getByText('2001:db8::1')).toHaveAttribute('dir', 'ltr');
+    expect(within(events).getByText('Chrome · Windows')).toHaveAttribute('dir', 'ltr');
+    expect(within(events).getByText('Chrome · Windows').tagName).toBe('BDI');
+  });
+
   it('says the person is not found on a 404, with the way back, and no server text', async () => {
     renderPage(
       createFakeAdminUsersClient({

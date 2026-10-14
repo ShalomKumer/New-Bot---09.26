@@ -61,7 +61,8 @@ describe('AdminUsersPage', () => {
 
     const first = screen.getByRole('link', { name: 'dana@example.com' }).closest('li')!;
     expect(within(first).getByText('דנה כהן')).toBeVisible();
-    expect(within(first).getByText('פעיל')).toBeVisible();
+    // An ordinary account carries no flag but the two-factor one: "active" is the default, not news.
+    expect(within(first).queryByText('פעיל')).not.toBeInTheDocument();
     expect(within(first).getByText('אימות דו-שלבי')).toBeVisible();
     expect(within(first).getByText(/2 בוטים/)).toBeVisible();
 
@@ -71,6 +72,18 @@ describe('AdminUsersPage', () => {
     expect(within(second).getByText('אימייל לא מאומת')).toBeVisible();
     expect(within(second).getByText('לא אישר את המסמכים בתוקף')).toBeVisible();
     expect(within(second).getByText(/לא נכנס עדיין/)).toBeVisible();
+  });
+
+  it('shows no flags, and no empty list, for an ordinary account', async () => {
+    renderPage(
+      createFakeAdminUsersClient({
+        listUsers: () => Promise.resolve(page(sampleAdminUser({ email: 'ordinary@example.com' }))),
+      }),
+    );
+
+    const card = (await screen.findByRole('link', { name: 'ordinary@example.com' })).closest('li')!;
+    expect(within(card).queryByRole('list')).not.toBeInTheDocument();
+    expect(within(card).queryByText('פעיל')).not.toBeInTheDocument();
   });
 
   it('says so when nobody is found', async () => {
@@ -85,7 +98,7 @@ describe('AdminUsersPage', () => {
     await screen.findByText('לא נמצאו משתמשים.');
 
     await userEvent.type(screen.getByLabelText('חיפוש לפי תחילת אימייל או מזהה'), '  dana  ');
-    await userEvent.selectOptions(screen.getByLabelText('מצב'), 'suspended');
+    await userEvent.selectOptions(screen.getByLabelText('מצב החשבון'), 'suspended');
     expect(client.listUsers).toHaveBeenCalledTimes(1);
 
     await userEvent.click(screen.getByRole('button', { name: 'חיפוש' }));
