@@ -153,7 +153,7 @@ describe('PUT /api/admin/guides/:exchange', () => {
     expect(res.status).toBe(200);
     expect(res.body.guide).toMatchObject({ exchange: 'binance', version: 1, steps: [step()] });
 
-    const entry = await auditEntry('guide.saved');
+    const entry = await auditEntry('guide.saved', admin.userId);
     expect(String(entry.actorUserId)).toBe(admin.userId);
     expect(entry.targetId).toBe('binance');
     expect(entry.metadata).toMatchObject({ version: 1, steps: 1, images: 0 });
@@ -448,7 +448,7 @@ describe('POST /api/admin/guides/:exchange/images', () => {
     expect(String(stored?.createdBy)).toBe(admin.userId);
     expect(Buffer.from(stored!.data).equals(PNG)).toBe(true);
 
-    const entry = await auditEntry('guide.image_uploaded');
+    const entry = await auditEntry('guide.image_uploaded', admin.userId);
     expect(entry.metadata).toMatchObject({ contentType: 'image/png', size: PNG.length });
   });
 
@@ -650,10 +650,13 @@ describe('GET /api/guide-images/:id', () => {
 const ageImage = (filter: { _id: string }, update: { $set: { createdAt: Date } }) =>
   GuideImageModel.collection.updateOne({ _id: new Types.ObjectId(filter._id) }, update);
 
-/** The audit write is fire-and-forget, so wait for it to land. */
-const auditEntry = (action: string) =>
+/**
+ * The audit write is fire-and-forget, so wait for it to land. Named by its actor: a write of the
+ * previous test can land after its cleanup, and its action looks just like this one's.
+ */
+const auditEntry = (action: string, actorUserId: string) =>
   vi.waitFor(async () => {
-    const entry = await AuditLogModel.findOne({ action });
+    const entry = await AuditLogModel.findOne({ action, actorUserId });
     expect(entry).not.toBeNull();
     return entry!;
   });

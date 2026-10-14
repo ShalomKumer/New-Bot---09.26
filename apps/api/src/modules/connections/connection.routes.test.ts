@@ -604,7 +604,12 @@ describe('POST /api/connections - starting a bot', () => {
       expect([a.status, b.status].sort()).toEqual([201, 409]);
       expect(loser.body.error.code).toBe('ALREADY_CONNECTED_TO_BOT');
       expect(await ConnectionModel.countDocuments()).toBe(1);
-      await new Promise((resolve) => setTimeout(resolve, 150));
+      // Absence cannot be waited for, so wait for the winner's own entry - written in the same
+      // breath as the loser's would be - and only then look for the one that must not exist.
+      await waitForAuditCount(
+        { action: 'connection.create', outcome: 'success', actorUserId: userId },
+        1,
+      );
       expect(
         await AuditLogModel.countDocuments({
           action: 'connection.create',
