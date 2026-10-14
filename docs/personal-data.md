@@ -204,7 +204,8 @@ address that verified meanwhile does not outlive its account); a release does no
   text. `status` and `pauseReason` (a fixed list) say what state the bot is in. Revisit with the worker.
 - **The target of a log entry** (`targetId`) is left out: for an admin acting on someone it names another person's
   account - since `feature/admin-users`, every look at a person's page is a `admin.user_view` entry with that person's
-  id (`docs/admin.md`). `targetType` stays. Revisit when an admin route changes an account.
+  id, and a look at the security log filtered by a person is an `admin.audit_list` entry with theirs
+  (`docs/admin.md`). `targetType` stays. Revisit when an admin route changes an account.
 - **If the answer is lost after the server built the file** (the connection drops mid-download), the link is spent:
   the person asks for a new one. Spending first is what makes it single-use; the page keeps the file it was given
   only against a failure of the browser's own save. Likewise a session that ends between opening the link and

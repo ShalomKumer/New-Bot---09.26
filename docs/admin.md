@@ -1,9 +1,9 @@
-# The operator's window: people
+# The operator's window: people and the security log
 
 Where the operator looks at the people who have an account, to answer "I got no email" or "my bot does not
-work" without opening the database. **Read only**: nothing here changes anyone. (Suspending a person, and the
-rest of the window - the security log, the consents report - are separate features, see
-[roadmap](roadmap.md), stage 2.)
+work" without opening the database - and the whole security log, to answer "who did what, and when". **Read only**:
+nothing here changes anyone or anything. The people come first; the log is [below](#the-security-log). (Suspending a person, and the
+rest of the window - the consents report - are separate features, see [roadmap](roadmap.md), stage 2.)
 
 ## Who may use it
 
@@ -21,6 +21,8 @@ routes.
 | `GET /api/admin/users/:id` | One person: the account, the consents, the bots and the 50 latest security events. `404 NOT_FOUND` otherwise. |
 | `/admin/users` (web)       | The list: a search (submit, not as you type), a status filter, "load more".                                   |
 | `/admin/users/:id` (web)   | The person's page.                                                                                            |
+| `GET /api/admin/audit`     | The whole security log: 50 entries a page, newest first, filters (see [below](#the-security-log)).            |
+| `/admin/audit` (web)       | The log, with its filters.                                                                                    |
 
 The list answers `{ users, nextCursor }`; the cursor is the id of the last person, and the next page is what is
 older than it. A person has `{ id, email, displayName, role, status, emailVerified, twoFactorEnabled, signIn:
@@ -102,6 +104,66 @@ The pages say so. Because `targetId` now names another person, the personal-data
 own copy and says why (`AuditLog.targetId`); whether the person should be told who looked at their account is a
 question for the lawyer (below).
 
+## The security log
+
+`GET /api/admin/audit` and the page `/admin/audit` (the nav link "יומן אבטחה"): the whole log of the site, newest
+first, 50 entries a page, **read only** - nothing here changes an entry, and nothing can: the log is append-only.
+The gate is the people window's: an admin with two-factor, behind `requireProductAuth`, `Cache-Control: no-store`.
+
+| Filter    | Meaning                                                                                                                                                                       |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `action`  | One of `AUDIT_ACTIONS` (`@app/shared`); anything else is `400`.                                                                                                               |
+| `outcome` | `success` or `failure`.                                                                                                                                                       |
+| `actor`   | An account id: the entries made **under** that account (the person's own log, which their page shows 50 of).                                                                  |
+| `target`  | An account id: the entries **about** it - who looked at it (`admin.user_view`, and `admin.audit_list` when the log was filtered by that person). Only `targetType: user`.     |
+| `from/to` | Moments in UTC (`...Z`), `from` included, `to` left out, `from` before `to`. The page sends the viewer's days: the last day is included whole (`to` is the next day's start). |
+| `cursor`  | `<milliseconds>_<id>` of the last entry of the page before.                                                                                                                   |
+
+The filters may be given together. The answer is `{ entries, nextCursor }` and an entry is
+`{ id, at, action, outcome, actor: { id, email | null } | null, target: { type, id } | null, ip, browser, os, reason }`:
+`actor` is `null` for an event nobody made (a reset request for an unknown address), and its `email` is `null` when
+the account is gone. **The order is the log's own: time, and the id inside one millisecond.** A page ends where its
+last entry was and the next begins after exactly that (time, id), so entries that share a millisecond are neither
+skipped nor shown twice (a test walks 130 entries in three milliseconds).
+
+**What never leaves** - the same layers as the people window. The database is asked for named fields only
+(`AUDIT_PROJECTION`): the free-form `metadata` is read as `metadata.reason` and nothing else (it can hold another
+person's address, an exchange's own ids, a session's family, nested values), and is shown only if it is a short
+`[a-z0-9_]` word; the raw User-Agent is read only to become two short fixed names; `targetType` and `targetId` are
+shown only as a kind (`[a-z_]`) and a name or id the product writes (`[a-z0-9_-]`), so a stray address in the column
+would not appear; the address of the account comes from one query for the page that selects the address and
+nothing else. The tests seed an entry with addresses, exchange ids, a session family and a nested value in its
+`metadata`, plus a raw browser string, and fail if one is in the answer or a key named for it is; they pin every key
+of the answer and the list of projected fields (a new field is a decision, not an accident).
+
+**Looking is recorded**, like every look at other people's data: `admin.audit_list` is written with `recordStrict`
+**before** the answer and awaited (the data is dropped and the request is a `500` if it cannot be written). Its
+metadata is `{ action, outcome, from, to, byPerson, aboutPerson, paged, returned }`; when the log was filtered by a
+person, the entry's target is that person (`targetType: 'user'`). Each page - "load more" included - is a look. A
+refused request (`401`/`403`) or one that fails validation (`400`) is not a look and is not recorded. The log
+therefore holds its own readers: filter by `admin.audit_list` to see who has been reading it.
+
+**One list of actions.** `AUDIT_ACTIONS` in `@app/shared` is the only place an action is named. `AuditEntry.action` is
+typed by it, so an action that is not on the list does not compile; the filter accepts nothing else; and the Hebrew
+words on the page are a `Record` over it (`pages/admin/audit/display.ts`), so a new action without words does not
+compile either. Add an action there in the same change that starts writing it. An entry whose action is no longer on
+the list (a removed one) is still shown, as it was written.
+
+**Indexes (`pnpm db:indexes` on deploy).** The log only grows and the page is a window of 50 over it, so every way to
+ask must be an index walk in the order of the log. All of them end in `_id`: `{ createdAt, _id }`,
+`{ actorUserId, createdAt, _id }`, `{ action, createdAt, _id }`, `{ targetId, createdAt, _id }` (partial: only entries
+that name a target) and `{ outcome, createdAt, _id }` (partial: only failures - "failures only" is the question asked
+most, and a flood of successes cannot push them far from the front). `db:indexes` drops the three old ones. A test asks
+the database how it would answer every combination the page offers, with and without a cursor, and fails on a sort in
+memory or a scan of the collection. On a database where `db:indexes` has not run, the log still answers - sorting in
+memory.
+
+**The page.** The filters are in the address (an action, an outcome, two days, and the id of a person when coming from
+a person's page - never an address someone typed), so a view can be reloaded, sent on and walked back to; what the
+address says wrongly is dropped, not an error. The fields hold a draft until "סינון" is pressed. The days are the
+viewer's own (the page says so). A person's page links to "כל היומן של החשבון" and "מי צפה בחשבון הזה". Asking again
+with the same filters looks again. A search or a "load more" answered after the filters changed is never shown.
+
 ## Other rules
 
 - **Query strings are parsed by `parseQuery`** (`platform/http/validate.ts`): `.strict()` schema, a parameter
@@ -125,6 +187,15 @@ question for the lawyer (below).
 ## Known limits
 
 - **No search by name** (no index); address and id are enough for support.
+- **The log has no search by address of the browser, no free text and no export.** None has an index, and a copy of
+  other people's addresses leaving the site is a question for the lawyer first. A range of days is how to go far
+  back. The `target` filter finds who looked at a **person**; the entries about a bot or a connection are shown
+  in the list but not filtered by what they were about.
+- **The log's filters are in the address**, so the web host's access log and the browser's history hold the id of a
+  person, two days and an action (never an address someone typed).
+- **A write to the log is fire-and-forget outside the operator's own looks** (a failure is logged as an error, the
+  request goes on), so the log can miss an entry whose write failed. That is the choice for the rest of the product:
+  the log must never be the reason a request fails.
 - **The cursor is the id**, so "newest" is the order accounts were created in, not the last sign-in.
 - **The events include entries made about the account by someone else**: a failed sign-in or a reset request is
   logged under the account it was aimed at, with the address of whoever sent it. That is what a security log is
@@ -143,11 +214,15 @@ question for the lawyer (below).
   index, so with many people and few suspended each page may scan far. Admin-only and fine for the beta; add the
   index (a `db:indexes` step on deploy) when it matters.
 - **No rate limit of its own** (only the global one): an admin account that is taken over could page through
-  every person. Two-factor on every admin is the protection; a limit and an alert on `admin.users_list` volume
-  belong to "Ready for real money" (stage 7).
+  every person, and through the whole log. Two-factor on every admin is the protection; a limit and an alert on
+  `admin.users_list` / `admin.audit_list` volume belong to "Ready for real money" (stage 7).
 
 ## For the lawyer (also in [roadmap](roadmap.md), "Before launch")
 
 - Who may see a person's data, and what the privacy policy must say about it.
 - How long the record of an admin's views is kept, and whether the person must be told who looked at their
-  account (today they are not; the map keeps it out of their copy).
+  account (today they are not; the map keeps it out of their copy). The operator can now answer "who looked at
+  me" in a click (the log filtered by `target`) - so the answer to a person who asks exists; whether they are owed it
+  is the lawyer's.
+- Whether the operator may read the whole security log (other people's addresses of sign-in attempts are in it), and
+  how long it is kept - it has no end date today.

@@ -103,7 +103,9 @@ minimalist UI, Hebrew RTL, light default + dark.
   with the person) BEFORE it is answered and awaited (`recordStrict`): a look that cannot be recorded does not
   happen. What was typed in the search is in no log: the request log writes the path only, never the query string
   (`platform/http/request-log.ts`), and `metaOf` cuts the browser string to what the log stores so a long header
-  cannot make an entry fail.
+  cannot make an entry fail. The operator's view of the security log (`/api/admin/audit`) follows the same rules: its answer is
+  built from named fields (the free-form `metadata` is read for its short `reason` only), the actions are one typed list
+  (`AUDIT_ACTIONS` in `@app/shared`), every look is recorded first (`admin.audit_list`), and every index of the log ends in `_id`.
 - Email links are single-use and only their SHA-256 is stored. Verification: 24h, redeemed only by
   the signed-in account it was issued to, and only against the address it was sent to - an unverified
   account that mistyped it moves the address itself, with the current password, and gets a fresh link
@@ -206,7 +208,7 @@ Check the session's skill list at the start of every session for their exact ski
 - `docs/email-verification.md` — verification flow, rules, error codes, mail setup, fixing a mistyped address, and taking over an address an unverified account holds.
 - `docs/password-reset.md` — password reset: the link, the sessions it ends, the rules, the error codes.
 - `docs/account.md` — the account page: rename, change email (a link to the new address, and the "this was not me" link back), change password (shares the login lock), the devices signed in (listed, ended one by one, or all the others at once).
-- `docs/admin.md` — the operator's window on the people who have an account (list and one person, read only, every look recorded, what never leaves and the tests that pin it).
+- `docs/admin.md` — the operator's window on the people who have an account and on the security log (read only, every look recorded, what never leaves and the tests that pin it).
 - `docs/two-factor.md` — two-factor (TOTP) and backup codes: turning it on, the sign-in challenge, the code lock and replay, the admin gate, lost phone.
 - `docs/legal.md` — terms, privacy policy and risk disclosure: versions, the recorded consent, what is gated, and what must happen before launch.
 - `docs/personal-data.md` — the map of the personal data the site holds (the base of data export and account deletion), the copy a person can download, and how an account is deleted.
