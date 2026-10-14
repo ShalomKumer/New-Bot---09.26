@@ -116,9 +116,15 @@ const Message = ({
         {message.state === 'handled' && <Badge tone="good">טופלה</Badge>}
       </p>
       <Sender from={message.from} />
-      {/* The text as typed: plain text with its line breaks, never markup and never turned into links. */}
-      <p dir="auto" className="whitespace-pre-wrap break-words leading-7">
-        {message.message}
+      {/* The text as typed: plain text, never markup and never turned into links. Each line has a direction of its
+          own - a message that mixes Hebrew and English lines would otherwise read the second language backwards. */}
+      <p className="flex flex-col whitespace-pre-wrap break-words leading-7">
+        {message.message.split('\n').map((line, index) => (
+          // The lines of one text, in a fixed order: the position is their identity.
+          <span key={index} dir="auto" className="block min-h-7">
+            {line.replace(/\r$/, '')}
+          </span>
+        ))}
       </p>
       <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-ink-muted">
         <Moment iso={message.at} />

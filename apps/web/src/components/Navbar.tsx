@@ -26,8 +26,20 @@ const ThemeToggle = () => {
   );
 };
 
-const navLink =
-  'hidden shrink-0 rounded-full px-3 py-1.5 text-sm font-medium tracking-tight text-ink-muted transition-colors hover:bg-surface-secondary hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:inline';
+const navLinkBase =
+  'shrink-0 rounded-full px-3 py-1.5 text-sm font-medium tracking-tight text-ink-muted transition-colors hover:bg-surface-secondary hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+
+/**
+ * Where the links leave the menu and sit in the bar itself. A regular user's two links fit from `sm`; an admin's
+ * six (and the name, and the way out) need about 770px, so below `lg` they stay in the menu - between 640 and 768
+ * the bar would otherwise be wider than the screen.
+ */
+const INLINE_FROM = {
+  sm: { link: 'hidden sm:inline', menuButton: 'sm:hidden', menu: 'sm:hidden' },
+  lg: { link: 'hidden lg:inline', menuButton: 'lg:hidden', menu: 'lg:hidden' },
+} as const;
+/** More links than this and the bar is too narrow for them below `lg`. */
+const MAX_LINKS_INLINE_FROM_SM = 3;
 
 const menuLink =
   'flex h-11 items-center rounded-xl px-3 text-base font-medium tracking-tight text-ink transition-colors hover:bg-surface-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
@@ -60,11 +72,21 @@ const useProductLinks = (): readonly ProductLink[] | null => {
   ];
 };
 
-/** From `sm` up the links sit in the bar itself; below that the menu below carries them. */
-const ProductLinks = ({ links }: { readonly links: readonly ProductLink[] }) => (
+/** The links sit in the bar itself from the width `INLINE_FROM` says; below that the menu carries them. */
+const ProductLinks = ({
+  links,
+  inlineFrom,
+}: {
+  readonly links: readonly ProductLink[];
+  readonly inlineFrom: keyof typeof INLINE_FROM;
+}) => (
   <>
     {links.map((link) => (
-      <NavLink key={link.to} to={link.to} className={navLink}>
+      <NavLink
+        key={link.to}
+        to={link.to}
+        className={`${navLinkBase} ${INLINE_FROM[inlineFrom].link}`}
+      >
         {link.label}
       </NavLink>
     ))}
@@ -116,6 +138,7 @@ const SessionMenu = () => {
 
 export const Navbar = () => {
   const links = useProductLinks();
+  const inlineFrom = links !== null && links.length > MAX_LINKS_INLINE_FROM_SM ? 'lg' : 'sm';
   const location = useLocation();
   // The menu is open for one location only: any navigation - a link in the menu, back/forward, a
   // redirect - closes it. Forgetting the location (not just comparing it) matters: a history
@@ -162,7 +185,7 @@ export const Navbar = () => {
             מסחר אוטומטי
           </Link>
           <div className="flex min-w-0 items-center gap-2">
-            {links !== null && <ProductLinks links={links} />}
+            {links !== null && <ProductLinks links={links} inlineFrom={inlineFrom} />}
             <SessionMenu />
             <ThemeToggle />
             {links !== null && (
@@ -173,7 +196,7 @@ export const Navbar = () => {
                 aria-expanded={menuOpen}
                 aria-controls="mobile-menu"
                 aria-label="תפריט"
-                className={`${iconButton} sm:hidden`}
+                className={`${iconButton} ${INLINE_FROM[inlineFrom].menuButton}`}
               >
                 {menuOpen ? <CloseIcon /> : <MenuIcon />}
               </button>
@@ -181,7 +204,10 @@ export const Navbar = () => {
           </div>
         </div>
         {links !== null && menuOpen && (
-          <ul id="mobile-menu" className="flex flex-col gap-1 pb-3 sm:hidden">
+          <ul
+            id="mobile-menu"
+            className={`flex flex-col gap-1 pb-3 ${INLINE_FROM[inlineFrom].menu}`}
+          >
             {links.map((link) => (
               <li key={link.to}>
                 <NavLink to={link.to} className={menuLink}>

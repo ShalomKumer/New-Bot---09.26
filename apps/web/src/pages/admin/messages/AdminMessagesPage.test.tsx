@@ -152,20 +152,45 @@ describe('AdminMessagesPage', () => {
     expect(within(card(ID_A)).queryByRole('link', { name: 'השב במייל' })).toBeNull();
   });
 
-  it('shows the text as text: never markup, never a link, with its line breaks kept', async () => {
-    const text = '<img src=x onerror=alert(1)>\nשורה שנייה https://example.com/x <b>תגית</b>';
+  it('shows the text as text: never markup, never a link, each line with a direction of its own', async () => {
+    const lines = [
+      '<img src=x onerror=alert(1)>',
+      'שורה שנייה https://example.com/x <b>תגית</b>',
+      '',
+      'abc after an empty line',
+    ];
     renderPage(
       createFakeAdminMessagesClient({
         listMessages: () =>
-          Promise.resolve(sampleMessagesPage([sampleMessage({ id: ID_A, message: text })])),
+          Promise.resolve(
+            sampleMessagesPage([sampleMessage({ id: ID_A, message: lines.join('\n') })]),
+          ),
       }),
     );
     await screen.findByText(/שורה שנייה/);
-    const paragraph = within(card(ID_A)).getByText(/שורה שנייה/);
-    expect(paragraph.textContent).toBe(text);
+    const paragraph = within(card(ID_A)).getByText(/שורה שנייה/).parentElement!;
+    const spans = Array.from(paragraph.children);
+    expect(spans.map((span) => span.textContent)).toEqual(lines);
+    for (const span of spans) expect(span).toHaveAttribute('dir', 'auto');
     expect(paragraph.querySelector('img, b, a')).toBeNull();
     expect(paragraph).toHaveClass('whitespace-pre-wrap');
-    expect(paragraph).toHaveAttribute('dir', 'auto');
+  });
+
+  it('keeps a blank line as a gap and drops the carriage return of a Windows line break', async () => {
+    renderPage(
+      createFakeAdminMessagesClient({
+        listMessages: () =>
+          Promise.resolve(
+            sampleMessagesPage([
+              sampleMessage({ id: ID_A, message: 'ראשונה בתיבה\r\n\r\nשלישית בתיבה' }),
+            ]),
+          ),
+      }),
+    );
+    await screen.findByText('ראשונה בתיבה');
+    const spans = Array.from(within(card(ID_A)).getByText('ראשונה בתיבה').parentElement!.children);
+    expect(spans.map((span) => span.textContent)).toEqual(['ראשונה בתיבה', '', 'שלישית בתיבה']);
+    expect(spans[1]).toHaveClass('min-h-7');
   });
 
   it('offers a reply by mail to the address, with the address escaped', async () => {

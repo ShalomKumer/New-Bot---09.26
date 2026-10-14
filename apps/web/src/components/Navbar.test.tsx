@@ -127,6 +127,26 @@ describe('Navbar', () => {
     expect(screen.queryByRole('link', { name: 'פניות' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'יומן אבטחה' })).not.toBeInTheDocument();
   });
+  it('keeps the links of an admin in the menu below the large width - six links do not fit a tablet - and a regular user’s two in the bar from the small one', async () => {
+    const admin = createFakeAuthClient();
+    admin.me.mockResolvedValue(
+      sampleUser({ role: 'admin', emailVerified: true, twoFactorEnabled: true }),
+    );
+    const { unmount } = renderNavbarWithCleanup(admin);
+    const adminLink = await screen.findByRole('link', { name: 'פניות' });
+    expect(adminLink).toHaveClass('lg:inline');
+    expect(adminLink).not.toHaveClass('sm:inline');
+    expect(screen.getByRole('button', { name: 'תפריט' })).toHaveClass('lg:hidden');
+    unmount();
+
+    const user = createFakeAuthClient();
+    user.me.mockResolvedValue(sampleUser({ emailVerified: true }));
+    renderNavbarWithCleanup(user);
+    const userLink = await screen.findByRole('link', { name: 'אסטרטגיות' });
+    expect(userLink).toHaveClass('sm:inline');
+    expect(screen.getByRole('button', { name: 'תפריט' })).toHaveClass('sm:hidden');
+  });
+
   it('turns a verified user’s name into the way to their account', async () => {
     const client = createFakeAuthClient();
     client.me.mockResolvedValue(sampleUser({ displayName: 'דנה', emailVerified: true }));

@@ -149,6 +149,14 @@ describe('ContactPage - a visitor', () => {
     expect(client.sendAsAccount).not.toHaveBeenCalled();
   });
 
+  it('names the address the way the API keeps it - in lower case', async () => {
+    renderPage();
+    await screen.findByRole('heading', { level: 1, name: 'יצירת קשר' });
+    await fill({ email: 'Dana@Example.COM' });
+    await userEvent.click(submit());
+    expect(await screen.findByText('dana@example.com')).toBeInTheDocument();
+  });
+
   it('shows that it was sent, to which address, hands the focus to the page and announces it', async () => {
     renderPage();
     await screen.findByRole('heading', { level: 1, name: 'יצירת קשר' });

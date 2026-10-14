@@ -121,7 +121,7 @@ export const ContactPage = () => {
             <>
               אם נחזור אליכם, נעשה זאת לכתובת{' '}
               <strong dir="ltr" className="font-medium">
-                {email.trim()}
+                {email.trim().toLowerCase()}
               </strong>
               .
             </>
