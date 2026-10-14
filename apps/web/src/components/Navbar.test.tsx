@@ -100,6 +100,7 @@ describe('Navbar', () => {
       '/admin/users',
     );
     expect(screen.getByRole('link', { name: 'הסכמות' })).toHaveAttribute('href', '/admin/consents');
+    expect(screen.getByRole('link', { name: 'פניות' })).toHaveAttribute('href', '/admin/messages');
     expect(screen.getByRole('link', { name: 'יומן אבטחה' })).toHaveAttribute(
       'href',
       '/admin/audit',
@@ -113,6 +114,7 @@ describe('Navbar', () => {
     await screen.findByRole('link', { name: 'אסטרטגיות' });
     expect(screen.queryByRole('link', { name: 'משתמשים' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'הסכמות' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'פניות' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'יומן אבטחה' })).not.toBeInTheDocument();
     second.unmount();
 
@@ -122,6 +124,7 @@ describe('Navbar', () => {
     await screen.findByRole('link', { name: 'אסטרטגיות' });
     expect(screen.queryByRole('link', { name: 'משתמשים' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'הסכמות' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'פניות' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'יומן אבטחה' })).not.toBeInTheDocument();
   });
   it('turns a verified user’s name into the way to their account', async () => {

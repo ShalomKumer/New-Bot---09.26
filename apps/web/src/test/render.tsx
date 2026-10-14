@@ -5,12 +5,14 @@ import { MemoryRouter } from 'react-router';
 import type { InitialEntry } from 'react-router';
 import type { AdminAuditClient } from '../api/adminAuditClient.js';
 import type { AdminConsentsClient } from '../api/adminConsentsClient.js';
+import type { AdminMessagesClient } from '../api/adminMessagesClient.js';
 import type { AdminUsersClient } from '../api/adminUsersClient.js';
 import type { AuthClient } from '../api/authClient.js';
 import type { BotsClient } from '../api/botsClient.js';
 import type { ContactClient } from '../api/contactClient.js';
 import { AdminAuditClientProvider } from '../contexts/AdminAuditClientContext.js';
 import { AdminConsentsClientProvider } from '../contexts/AdminConsentsClientContext.js';
+import { AdminMessagesClientProvider } from '../contexts/AdminMessagesClientContext.js';
 import { AdminUsersClientProvider } from '../contexts/AdminUsersClientContext.js';
 import { AnnouncerProvider } from '../contexts/AnnouncerContext.js';
 import { AuthProvider } from '../contexts/AuthContext.js';
@@ -19,6 +21,7 @@ import { ContactClientProvider } from '../contexts/ContactClientContext.js';
 import { ThemeProvider } from '../contexts/ThemeContext.js';
 import { createFakeAdminAuditClient } from './fakeAdminAuditClient.js';
 import { createFakeAdminConsentsClient } from './fakeAdminConsentsClient.js';
+import { createFakeAdminMessagesClient } from './fakeAdminMessagesClient.js';
 import { createFakeAdminUsersClient } from './fakeAdminUsersClient.js';
 import { createFakeAuthClient } from './fakeAuthClient.js';
 import { createFakeBotsClient } from './fakeBotsClient.js';
@@ -31,6 +34,7 @@ export interface RenderAppOptions {
   readonly adminUsersClient?: AdminUsersClient;
   readonly adminAuditClient?: AdminAuditClient;
   readonly adminConsentsClient?: AdminConsentsClient;
+  readonly adminMessagesClient?: AdminMessagesClient;
   readonly contactClient?: ContactClient;
 }
 
@@ -44,6 +48,7 @@ export const renderApp = (
     adminUsersClient = createFakeAdminUsersClient(),
     adminAuditClient = createFakeAdminAuditClient(),
     adminConsentsClient = createFakeAdminConsentsClient(),
+    adminMessagesClient = createFakeAdminMessagesClient(),
     contactClient = createFakeContactClient(),
   }: RenderAppOptions = {},
 ): RenderResult =>
@@ -55,9 +60,11 @@ export const renderApp = (
             <AdminUsersClientProvider client={adminUsersClient}>
               <AdminAuditClientProvider client={adminAuditClient}>
                 <AdminConsentsClientProvider client={adminConsentsClient}>
-                  <ContactClientProvider client={contactClient}>
-                    <AnnouncerProvider>{ui}</AnnouncerProvider>
-                  </ContactClientProvider>
+                  <AdminMessagesClientProvider client={adminMessagesClient}>
+                    <ContactClientProvider client={contactClient}>
+                      <AnnouncerProvider>{ui}</AnnouncerProvider>
+                    </ContactClientProvider>
+                  </AdminMessagesClientProvider>
                 </AdminConsentsClientProvider>
               </AdminAuditClientProvider>
             </AdminUsersClientProvider>

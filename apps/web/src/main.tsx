@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import { createAdminAuditClient } from './api/adminAuditClient.js';
 import { createAdminConsentsClient } from './api/adminConsentsClient.js';
+import { createAdminMessagesClient } from './api/adminMessagesClient.js';
 import { createAdminUsersClient } from './api/adminUsersClient.js';
 import { createAuthClient } from './api/authClient.js';
 import { createBotsClient } from './api/botsClient.js';
@@ -22,6 +23,7 @@ const botsClient = createBotsClient({ http });
 const adminUsersClient = createAdminUsersClient({ http });
 const adminAuditClient = createAdminAuditClient({ http });
 const adminConsentsClient = createAdminConsentsClient({ http });
+const adminMessagesClient = createAdminMessagesClient({ http });
 const contactClient = createContactClient({ http });
 
 createRoot(container).render(
@@ -33,6 +35,7 @@ createRoot(container).render(
         adminUsersClient={adminUsersClient}
         adminAuditClient={adminAuditClient}
         adminConsentsClient={adminConsentsClient}
+        adminMessagesClient={adminMessagesClient}
         contactClient={contactClient}
       />
     </BrowserRouter>

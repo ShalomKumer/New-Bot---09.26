@@ -53,6 +53,7 @@ const useProductLinks = (): readonly ProductLink[] | null => {
       ? [
           { to: '/admin/users', label: 'משתמשים' },
           { to: '/admin/consents', label: 'הסכמות' },
+          { to: '/admin/messages', label: 'פניות' },
           { to: '/admin/audit', label: 'יומן אבטחה' },
         ]
       : []),
