@@ -181,33 +181,40 @@ parameter, and any is `400`.
 
 The answer is `{ current, accounts, documents, bots, evidence }`:
 
-| Part                                   | Meaning                                                                                                                                                                                                                                    |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `current`                              | The versions in force: what "accepted" is measured against.                                                                                                                                                                                |
-| `accounts`                             | `total`, `open` (nothing to accept) and `closed` (a document to accept: the product is closed to them). **The gate's own rule**: it is `legalPendingOf` applied to what each account remembers, not a copy.                                |
-| `documents.terms`, `documents.privacy` | `accepted` (the version in force), `older` (a version, not that one), `never` (nothing), and `versions`: who accepted which version last, newest first. `accepted + older + never` is every account counted.                               |
-| `bots`                                 | `all` and `running` (status `active`): `total`, and by the risk disclosure on record for each bot - `current`, `older`, `none`. A bot with the old text and the current one is `current`.                                                  |
-| `evidence`                             | `accountsWithoutProof`: accounts that remember an accepted version and have no row of the `consents` for that document and version. **It must be 0** - the account is never open without proof ([legal.md](legal.md), "What is recorded"). |
+| Part                                   | Meaning                                                                                                                                                                                                                                                                                          |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `current`                              | The versions in force: what "accepted" is measured against.                                                                                                                                                                                                                                      |
+| `accounts`                             | `total`, `open` (nothing to accept) and `closed` (a document to accept: the product is closed to them). **The gate's own rule**: it is `legalPendingOf` applied to what each account remembers, not a copy.                                                                                      |
+| `documents.terms`, `documents.privacy` | `accepted` (the version in force), `older` (any other version - the page says "another": after a text is moved BACK, the newer version is "another" too), `never` (nothing), and `versions`: who accepted which version last, newest first. `accepted + older + never` is every account counted. |
+| `bots`                                 | `all` and `running` (status `active`): `total`, and by the risk disclosure on record for each bot - `current`, `older`, `none`. A bot with the old text and the current one is `current`.                                                                                                        |
+| `evidence`                             | `accountsWithoutProof`: accounts that remember an accepted version and have no row of the `consents` for that document and version. **It must be 0** - the account is never open without proof ([legal.md](legal.md), "What is recorded").                                                       |
 
 - **Who is counted.** Every account except one being deleted (`closing`: it is going away). Unverified and suspended
   accounts are counted - the gate closes them too. A version is **named** only when it has the shape the product
   writes (a date); any other value is counted as `older` and never shown.
 - **The people behind the numbers.** `/admin/users?legal=pending` lists the accounts that are closed, `legal=current`
-  the others. The filter is built from the same list and the same versions as the gate (`legalPendingFilter`,
-  `legalCurrentFilter` next to `legalPendingOf`), and a test seeds every way an account can stand (old, missing, from
-  the future, one of the two) and checks that the filter, the report and `legalPendingOf` say the same.
+  the others - and, like the report, **never an account that is being deleted** (`status: closing`; without the
+  filter the list still shows it). The filter is built from the same list and the same versions as the gate
+  (`legalPendingFilter`, `legalCurrentFilter` next to `legalPendingOf`), and a test seeds every way an account can
+  stand (old, missing, from the future, one of the two, being deleted) and checks that the filter, the report and
+  `legalPendingOf` say the same.
 - **Bots.** The proof of a risk disclosure is the `consents` row for the bot (`connectionId`); the report counts bots
-  that exist, so the proof of a deleted bot is not counted. The report **only counts**: a bot that already runs is not
+  that exist, so the proof of a deleted bot is not counted. "Running" is the product's own `connectionIsLive`. The bots
+  of an account being deleted are counted until the erasure removes them (it removes the bots first, so briefly). The
+  report **only counts**: a bot that already runs is not
   stopped or asked again when the text moves, and what to do with it is a question for the lawyer (below).
 - **The evidence check** is `docs/legal.md`, "Looking at the evidence", as a count: one lookup per account and
   document, by the unique index of the consents (user, document, version), so it reads one row and not the collection.
 - **Looking is recorded** like every look: `admin.consents_report` is written with `recordStrict` before the answer
   and awaited (a look that cannot be recorded does not happen).
-- **The page.** A share is rounded **down**, so "100%" means everyone and never "99.6%". With no accounts it shows a
+- **The page.** A share is rounded **down**, so "100%" means everyone and never "99.6%" (and "<1%" for somebody, never "0%"). With no accounts it shows a
   dash, not `NaN`. A non-zero evidence number is an alert. "רענון" looks again - and is recorded again.
-- **Cost.** One pass over the accounts (grouped by the two versions they remember: a few rows come back) and one over
-  the bots and the risk rows; no new index. Fine for the beta; when accounts reach tens of thousands, keep the counts
-  instead of counting at each look (roadmap).
+- **Cost.** Each look makes two passes over the accounts (the counts, grouped by the two versions they remember so a
+  few rows come back; and the evidence check, two lookups by the unique index of the consents for each account that
+  remembers a version), a pass over the bots and a pass over the risk rows of the consents (no index serves
+  `document: risk`, since the unique index starts with the user); no new index. Every aggregation has a time limit
+  (15 s), so a look that hangs is an error and not a request that never ends. Fine for the beta; when accounts reach
+  tens of thousands, keep the counts instead of counting at each look (roadmap).
 
 ## Other rules
 

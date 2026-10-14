@@ -63,7 +63,7 @@ const DocumentSection = ({
       <Fact term="אישרו את הגרסה בתוקף">
         <Count part={counts.accepted} total={total} />
       </Fact>
-      <Fact term="אישרו גרסה קודמת">
+      <Fact term="אישרו גרסה אחרת">
         <Count part={counts.older} total={total} />
       </Fact>
       <Fact term="לא אישרו אף פעם">
@@ -95,7 +95,7 @@ const BotCounts = ({ counts }: { readonly counts: AdminBotRiskCounts }) => (
     <Fact term="באישור הגרסה בתוקף">
       <Count part={counts.current} total={counts.total} />
     </Fact>
-    <Fact term="באישור גרסה קודמת">
+    <Fact term="באישור גרסה אחרת">
       <Count part={counts.older} total={counts.total} />
     </Fact>
     <Fact term="בלי אישור רשום">
@@ -226,9 +226,15 @@ export const AdminConsentsPage = () => {
         </>
       )}
 
-      {current !== null && (
+      {/* Mounted from the first answer on, and busy while a look is out: pressing it must not take the
+          button from under a keyboard user's focus. */}
+      {load !== null && (
         <div className="flex justify-center">
-          <Button variant="secondary" onClick={() => setRun((now) => now + 1)}>
+          <Button
+            variant="secondary"
+            loading={current === null}
+            onClick={() => setRun((now) => now + 1)}
+          >
             רענון
           </Button>
         </div>

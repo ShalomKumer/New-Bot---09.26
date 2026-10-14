@@ -144,9 +144,11 @@ that remember a version with no row to show for it (must be 0) - `docs/admin.md`
 below are what to run to see WHICH.
 
 ```js
-// Accounts that are open but have no row for the version they say they accepted (should be none):
+// Accounts that say they accepted a version but have no row for it (should be none) - the same check as the
+// consents report's "evidence" count (accounts being deleted are left out). Change 'terms' to 'privacy' (and
+// termsVersion to privacyVersion) for the other document: an account is listed once per document it lacks proof for.
 db.users.aggregate([
-  { $match: { termsVersion: { $exists: true } } },
+  { $match: { status: { $ne: 'closing' }, termsVersion: { $type: 'string' } } },
   {
     $lookup: {
       from: 'consents',

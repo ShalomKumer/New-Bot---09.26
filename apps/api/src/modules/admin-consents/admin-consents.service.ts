@@ -1,5 +1,7 @@
 import {
   ACCOUNT_LEGAL_DOCUMENTS,
+  connectionIsLive,
+  connectionStatusSchema,
   CURRENT_LEGAL_VERSIONS,
   legalVersionSchema,
   type AccountLegalDocument,
@@ -64,6 +66,15 @@ interface AccountGroup {
   readonly count: number;
 }
 
+/** A bot that runs: the product's own definition (`connectionIsLive`), for a status read from the database. */
+const isLive = (status: string): boolean => {
+  const known = connectionStatusSchema.safeParse(status);
+  return known.success && connectionIsLive(known.data);
+};
+
+/** A look that hangs is an error, not a request that never ends: nobody waits on a count for long. */
+const MAX_TIME_MS = 15_000;
+
 const emptyBots = (): { total: number; current: number; older: number; none: number } => ({
   total: 0,
   current: 0,
@@ -94,7 +105,8 @@ const documentsOf = (groups: readonly AccountGroup[]): ConsentsReport['documents
       never,
       versions: [...named]
         .map(([version, count]) => ({ version, count }))
-        .sort((a, b) => b.version.localeCompare(a.version)),
+        // Dates of one fixed shape: plain comparison, the same on every host (no locale's collation).
+        .sort((a, b) => (a.version < b.version ? 1 : a.version > b.version ? -1 : 0)),
     };
   };
   return { terms: stat('terms'), privacy: stat('privacy') };
@@ -118,7 +130,7 @@ export const createAdminConsentsService = ({
           count: { $sum: 1 },
         },
       },
-    ]);
+    ]).option({ maxTimeMS: MAX_TIME_MS });
 
   /**
    * The accounts that remember a version with no row of the consents for that document and version -
@@ -166,7 +178,7 @@ export const createAdminConsentsService = ({
         },
       },
       { $count: 'count' },
-    ]);
+    ]).option({ maxTimeMS: MAX_TIME_MS });
     return row?.count ?? 0;
   };
 
@@ -175,7 +187,7 @@ export const createAdminConsentsService = ({
     const [byStatus, byRisk] = await Promise.all([
       ConnectionModel.aggregate<{ _id: string; count: number }>([
         { $group: { _id: '$status', count: { $sum: 1 } } },
-      ]),
+      ]).option({ maxTimeMS: MAX_TIME_MS }),
       // One row per bot that has any risk row, whether it has the version in force; the rows of a bot
       // that was deleted find no bot and are dropped (the evidence stays, the bot is gone).
       ConsentModel.aggregate<{ _id: { status: string; current: number }; count: number }>([
@@ -199,19 +211,19 @@ export const createAdminConsentsService = ({
         },
         { $unwind: '$bot' },
         { $group: { _id: { status: '$bot.status', current: '$current' }, count: { $sum: 1 } } },
-      ]),
+      ]).option({ maxTimeMS: MAX_TIME_MS }),
     ]);
 
     const all = emptyBots();
     const running = emptyBots();
     for (const { _id: status, count } of byStatus) {
       all.total += count;
-      if (status === 'active') running.total += count;
+      if (isLive(status)) running.total += count;
     }
     for (const { _id, count } of byRisk) {
       const kind = _id.current === 1 ? 'current' : 'older';
       all[kind] += count;
-      if (_id.status === 'active') running[kind] += count;
+      if (isLive(_id.status)) running[kind] += count;
     }
     // Counted in two queries, so a bot deleted between them must not make a count below zero.
     for (const counts of [all, running]) {

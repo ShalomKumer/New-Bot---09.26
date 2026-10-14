@@ -214,17 +214,19 @@ describe('GET /api/admin/consents - the accounts', () => {
     }
   });
 
-  it('says the same as the filter of the people list', async () => {
+  it('says the same as the filter of the people list, the way the list applies it', async () => {
     const { cookie } = await registerAdmin();
     for (const extra of STANDINGS) await seedUser(extra);
+    await seedUser({ status: 'closing', termsVersion: OLD });
     const res = await report(cookie);
+    const counted = { status: { $ne: 'closing' as const } };
     const [pending, current] = await Promise.all([
-      UserModel.countDocuments(legalPendingFilter()),
-      UserModel.countDocuments(legalCurrentFilter()),
+      UserModel.countDocuments({ $and: [legalPendingFilter(), counted] }),
+      UserModel.countDocuments({ $and: [legalCurrentFilter(), counted] }),
     ]);
     expect(res.body.accounts.closed).toBe(pending);
     expect(res.body.accounts.open).toBe(current);
-    expect(pending + current).toBe(await UserModel.countDocuments());
+    expect(pending + current).toBe(await UserModel.countDocuments(counted));
   });
 
   it('does not count an account that is being deleted', async () => {
@@ -389,7 +391,7 @@ describe('GET /api/admin/consents - the evidence', () => {
     expect((await report(cookie)).body.evidence).toEqual({ accountsWithoutProof: 1 });
   });
 
-  it('counts an account that never accepted nothing - it claims nothing to prove', async () => {
+  it('does not count an account that never accepted anything - it claims nothing to prove', async () => {
     const { cookie } = await registerAdmin();
     await seedUser({ termsVersion: undefined, privacyVersion: undefined });
     expect((await report(cookie)).body.evidence).toEqual({ accountsWithoutProof: 0 });
@@ -403,7 +405,7 @@ describe('GET /api/admin/consents - the evidence', () => {
 });
 
 describe('looking at the report is recorded', () => {
-  it('writes the look before it answers, with the counts at that moment and nothing else', async () => {
+  it('records the look, with the counts at that moment and nothing else', async () => {
     const { cookie, userId } = await registerAdmin();
     await seedUser({ termsVersion: OLD });
     expect((await report(cookie)).status).toBe(200);

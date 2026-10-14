@@ -8,10 +8,16 @@ describe('share', () => {
     expect(share(7, 7)).toBe('100%');
   });
 
-  it('rounds down, so 100% means everyone and 0% means nobody', () => {
+  it('rounds down, so 100% means everyone', () => {
     expect(share(995, 1000)).toBe('99%');
     expect(share(999, 1000)).toBe('99%');
-    expect(share(1, 1000)).toBe('0%');
+  });
+
+  it('says "<1%" for somebody, and 0% only for nobody', () => {
+    expect(share(1, 1000)).toBe('<1%');
+    expect(share(9, 1000)).toBe('<1%');
+    expect(share(10, 1000)).toBe('1%');
+    expect(share(0, 1000)).toBe('0%');
   });
 
   it('is a dash when there is nobody to take a share of', () => {

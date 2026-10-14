@@ -191,8 +191,12 @@ export const createAdminUsersService = ({ logger }: AdminUsersDependencies): Adm
         );
       }
       if (query.status !== undefined) clauses.push({ status: query.status });
-      if (query.legal !== undefined)
+      if (query.legal !== undefined) {
         clauses.push(query.legal === 'pending' ? legalPendingFilter() : legalCurrentFilter());
+        // The consents report does not count an account that is being deleted, so neither does this list
+        // when asked about the documents: the number on the report and the people behind it are the same.
+        clauses.push({ status: { $ne: 'closing' } });
+      }
       if (query.cursor !== undefined)
         clauses.push({ _id: { $lt: new Types.ObjectId(query.cursor) } });
 

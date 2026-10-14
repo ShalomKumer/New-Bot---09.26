@@ -74,7 +74,7 @@ describe('AdminConsentsPage', () => {
     const terms = section('תנאי שימוש');
     expect(within(terms).getByText(/הגרסה בתוקף:/)).toHaveTextContent('הגרסה בתוקף: 2026-10-10');
     expect(valueOf(terms, 'אישרו את הגרסה בתוקף')).toBe('8 (80%)');
-    expect(valueOf(terms, 'אישרו גרסה קודמת')).toBe('1 (10%)');
+    expect(valueOf(terms, 'אישרו גרסה אחרת')).toBe('1 (10%)');
     expect(valueOf(terms, 'לא אישרו אף פעם')).toBe('1 (10%)');
     const rows = within(terms).getAllByRole('listitem');
     expect(rows).toHaveLength(2);
@@ -84,7 +84,7 @@ describe('AdminConsentsPage', () => {
 
     const privacy = section('מדיניות פרטיות');
     expect(valueOf(privacy, 'אישרו את הגרסה בתוקף')).toBe('9 (90%)');
-    expect(valueOf(privacy, 'אישרו גרסה קודמת')).toBe('0 (0%)');
+    expect(valueOf(privacy, 'אישרו גרסה אחרת')).toBe('0 (0%)');
   });
 
   it('never rounds a share up to 100% when someone is missing', async () => {
@@ -144,7 +144,7 @@ describe('AdminConsentsPage', () => {
       .filter((t) => t.textContent === 'בוטים');
     expect(all?.nextElementSibling).toHaveTextContent('5');
     expect(running?.nextElementSibling).toHaveTextContent('4');
-    expect(within(risk).getAllByText('באישור גרסה קודמת', { selector: 'dt' })).toHaveLength(2);
+    expect(within(risk).getAllByText('באישור גרסה אחרת', { selector: 'dt' })).toHaveLength(2);
     expect(within(risk).getByText(/הדוח רק סופר/)).toBeVisible();
   });
 
@@ -206,6 +206,10 @@ describe('AdminConsentsPage', () => {
 
     expect(await screen.findByRole('status', { name: 'טוען' })).toBeVisible();
     expect(screen.queryByRole('heading', { level: 2, name: 'חשבונות' })).not.toBeInTheDocument();
+    // The button that was pressed is still there, busy, and the keyboard did not lose it.
+    const pressed = screen.getByRole('button', { name: 'רענון' });
+    expect(pressed).toHaveAttribute('aria-busy', 'true');
+    expect(pressed).toHaveFocus();
     answer(sampleConsentsReport({ accounts: { total: 11, open: 9, closed: 2 } }));
     await waitFor(() => expect(valueOf(section('חשבונות'), 'סך הכול')).toBe('11'));
     expect(client.getReport).toHaveBeenCalledTimes(2);

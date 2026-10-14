@@ -322,6 +322,8 @@ describe('GET /api/admin/users', () => {
       ['nothing accepted', { termsVersion: undefined, privacyVersion: undefined }],
       ['terms from the future', { termsVersion: '2999-01-01' }],
     ];
+    // An account that is being deleted is neither open nor closed (the consents report does not count it).
+    const BEING_DELETED = { status: 'closing', termsVersion: '2020-01-01' };
 
     const seedStandings = async () => {
       const seededPeople = [];
@@ -335,6 +337,7 @@ describe('GET /api/admin/users', () => {
     it('shows exactly the accounts the gate closes for legal=pending - and the others for legal=current', async () => {
       const { cookie, userId } = await registerAdmin();
       const people = await seedStandings();
+      const deleting = await seedUser('deleting@example.com', BEING_DELETED);
       const closed = people
         .filter(({ person }) => legalPendingOf(person).length > 0)
         .map(({ id }) => id)
@@ -350,6 +353,7 @@ describe('GET /api/admin/users', () => {
       const pending = await list(cookie, '?legal=pending');
       expect(pending.status).toBe(200);
       expect(pending.body.users.map((u: { id: string }) => u.id).sort()).toEqual(closed);
+      expect(pending.body.users.map((u: { id: string }) => u.id)).not.toContain(deleting.id);
       for (const user of pending.body.users as { legalCurrent: boolean }[])
         expect(user.legalCurrent).toBe(false);
 
@@ -360,6 +364,23 @@ describe('GET /api/admin/users', () => {
       );
       for (const user of current.body.users as { legalCurrent: boolean }[])
         expect(user.legalCurrent).toBe(true);
+    });
+
+    it('leaves out an account that is being deleted, for either answer - but not without the filter', async () => {
+      const { cookie } = await registerAdmin();
+      const deleting = await seedUser('deleting@example.com', BEING_DELETED);
+      const gone = await seedUser('gone@example.com', { status: 'closing' });
+
+      for (const legal of ['pending', 'current']) {
+        const ids = (await list(cookie, `?legal=${legal}`)).body.users.map(
+          (u: { id: string }) => u.id,
+        );
+        expect(ids).not.toContain(deleting.id);
+        expect(ids).not.toContain(gone.id);
+      }
+      const all = (await list(cookie)).body.users.map((u: { id: string }) => u.id);
+      expect(all).toContain(deleting.id);
+      expect(all).toContain(gone.id);
     });
 
     it('combines with the status, the search and the cursor', async () => {
