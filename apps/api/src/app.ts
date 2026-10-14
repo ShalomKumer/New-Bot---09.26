@@ -39,6 +39,8 @@ import {
 } from './modules/auth/google/google-client.js';
 import { createAdminAuditRouter } from './modules/admin-audit/admin-audit.routes.js';
 import { createAdminAuditService } from './modules/admin-audit/admin-audit.service.js';
+import { createAdminConsentsRouter } from './modules/admin-consents/admin-consents.routes.js';
+import { createAdminConsentsService } from './modules/admin-consents/admin-consents.service.js';
 import { createAdminUsersRouter } from './modules/admin-users/admin-users.routes.js';
 import { createAdminUsersService } from './modules/admin-users/admin-users.service.js';
 import { createAdminBotsRouter, createBotsCatalogRouter } from './modules/bots/bot.routes.js';
@@ -231,6 +233,14 @@ export const createApp = ({
     '/api/admin/audit',
     createAdminAuditRouter({
       service: createAdminAuditService({ logger }),
+      requireAuth: requireProductAuth,
+    }),
+  );
+  // How many accepted the documents in force, and who has not. The same gate, read only, counts only.
+  app.use(
+    '/api/admin/consents',
+    createAdminConsentsRouter({
+      service: createAdminConsentsService({ logger }),
       requireAuth: requireProductAuth,
     }),
   );

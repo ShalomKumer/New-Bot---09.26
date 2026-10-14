@@ -25,6 +25,7 @@ export const AUDIT_ACTIONS = [
   'account.two_factor_enable',
   'account.two_factor_setup',
   'admin.audit_list',
+  'admin.consents_report',
   'admin.two_factor_reset',
   'admin.user_view',
   'admin.users_list',

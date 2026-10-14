@@ -29,6 +29,7 @@ const MOUNTS: Readonly<Record<string, Gate>> = {
   '/api/admin/bots': 'closed',
   '/api/admin/users': 'closed',
   '/api/admin/audit': 'closed',
+  '/api/admin/consents': 'closed',
   '/api/bots': 'closed',
   '/api/guides': 'closed',
   '/api/admin/guides': 'closed',

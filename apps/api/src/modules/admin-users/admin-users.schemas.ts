@@ -33,6 +33,11 @@ export const listUsersQuerySchema = z
       .refine((text) => !hasControlCharacter(text), 'must not contain control characters')
       .optional(),
     status: userStatusSchema.optional(),
+    /**
+     * Where the account stands on the documents: `pending` has something to accept (the product is closed
+     * to it - the gate's own rule), `current` has nothing to accept.
+     */
+    legal: z.enum(['pending', 'current']).optional(),
     /** The id of the last person of the page before: the next page starts after it. */
     cursor: z.string().regex(OBJECT_ID_PATTERN).optional(),
   })

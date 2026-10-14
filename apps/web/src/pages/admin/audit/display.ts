@@ -25,6 +25,7 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<AuditAction, string>> = {
   'account.two_factor_enable': 'הפעלת אימות דו-שלבי',
   'account.two_factor_setup': 'התחלת הגדרת אימות דו-שלבי',
   'admin.audit_list': 'צפייה ביומן האבטחה',
+  'admin.consents_report': 'צפייה בדוח ההסכמות',
   'admin.two_factor_reset': 'איפוס אימות דו-שלבי על ידי המפעיל',
   'admin.user_view': 'צפייה בדף של משתמש',
   'admin.users_list': 'צפייה ברשימת המשתמשים',

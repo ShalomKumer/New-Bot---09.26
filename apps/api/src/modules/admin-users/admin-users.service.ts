@@ -9,7 +9,7 @@ import type { RequestMeta } from '../auth/auth.service.js';
 import { BotModel } from '../bots/bot.model.js';
 import { ConnectionModel } from '../connections/connection.model.js';
 import { ConsentModel } from '../legal/consent.model.js';
-import { legalPendingOf } from '../legal/legal-state.js';
+import { legalCurrentFilter, legalPendingFilter, legalPendingOf } from '../legal/legal-state.js';
 import { UserModel } from '../users/user.model.js';
 import { OBJECT_ID_PATTERN, USERS_PAGE_SIZE, type ListUsersQuery } from './admin-users.schemas.js';
 
@@ -191,6 +191,8 @@ export const createAdminUsersService = ({ logger }: AdminUsersDependencies): Adm
         );
       }
       if (query.status !== undefined) clauses.push({ status: query.status });
+      if (query.legal !== undefined)
+        clauses.push(query.legal === 'pending' ? legalPendingFilter() : legalCurrentFilter());
       if (query.cursor !== undefined)
         clauses.push({ _id: { $lt: new Types.ObjectId(query.cursor) } });
 
@@ -217,6 +219,7 @@ export const createAdminUsersService = ({ logger }: AdminUsersDependencies): Adm
         metadata: {
           searched: query.q !== undefined,
           status: query.status ?? null,
+          legal: query.legal ?? null,
           returned: page.length,
         },
       });
