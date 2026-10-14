@@ -223,6 +223,22 @@ describe('AdminUsersPage', () => {
     expect(screen.queryByText('לא נמצאו משתמשים.')).not.toBeInTheDocument();
   });
 
+  it('sends a person whose email is not verified to verify it, instead of showing an error', async () => {
+    const client = createFakeAdminUsersClient({
+      listUsers: () => Promise.reject(new ApiError(403, 'EMAIL_NOT_VERIFIED', 'x')),
+    });
+    renderApp(
+      <Routes>
+        <Route path="/admin/users" element={<AdminUsersPage />} />
+        <Route path="/verify-email" element={<p>verify first</p>} />
+      </Routes>,
+      { route: '/admin/users', adminUsersClient: client },
+    );
+
+    expect(await screen.findByText('verify first')).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('tells a screen reader how many were found, and when none', async () => {
     const client = createFakeAdminUsersClient({
       listUsers: (query) =>

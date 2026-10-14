@@ -13,16 +13,16 @@ After every feature, report the open stage to the user in Hebrew: what the stage
 left, and the percent finished (a small feature counts 1, a medium one 2, a large one 3; finished work is
 counted the same way, so the figure is an estimate and says so).
 
-| #   | Stage                          | What it holds                                                                                                                                 | Status              |
-| --- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| 1   | Identity and account           | Registration, sign-in, verification, recovery, two-factor, the account page, consent - and what is left: re-auth (optional).                  | **Open, about 93%** |
-| 2   | Pages that can be built now    | A public home page, the operator's window (users, audit log, consents), help and contact.                                                     | Not started         |
-| 3   | Professional design (Figma)    | A design system, then page by page - including the pages that have no data yet. The locked tokens in `docs/design.md` are the user's to open. | Not started         |
-| 4   | The design, built page by page | Each page: function, then design, then rebuilt.                                                                                               | Not started         |
-| 5   | The engine (testnet)           | Webhook intake, queue, fan-out, execution, the swap lock, the connectivity monitor, durable emails. **See the reminder below.**               | Not started         |
-| 6   | The pages that need data       | A bot's own numbers, its trades, a strategy's track record.                                                                                   | Not started         |
-| 7   | Ready for real money           | "Release conditions" below, plus a real mail provider, hosting and deploy, backups, monitoring.                                               | Not started         |
-| 8   | Staged launch                  | A closed beta, then open. Free or paid is decided with the user.                                                                              | Not started         |
+| #   | Stage                          | What it holds                                                                                                                                   | Status                                       |
+| --- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| 1   | Identity and account           | Registration, sign-in, verification, recovery, two-factor, the account page, consent, export and deletion of one's data, the devices signed in. | **Closed** (2026-10-14, the user's decision) |
+| 2   | Pages that can be built now    | A public home page, the operator's window (users, audit log, consents), help and contact.                                                       | **Open, about 30%**                          |
+| 3   | Professional design (Figma)    | A design system, then page by page - including the pages that have no data yet. The locked tokens in `docs/design.md` are the user's to open.   | Not started                                  |
+| 4   | The design, built page by page | Each page: function, then design, then rebuilt.                                                                                                 | Not started                                  |
+| 5   | The engine (testnet)           | Webhook intake, queue, fan-out, execution, the swap lock, the connectivity monitor, durable emails. **See the reminder below.**                 | Not started                                  |
+| 6   | The pages that need data       | A bot's own numbers, its trades, a strategy's track record.                                                                                     | Not started                                  |
+| 7   | Ready for real money           | "Release conditions" below, plus a real mail provider, hosting and deploy, backups, monitoring.                                                 | Not started                                  |
+| 8   | Staged launch                  | A closed beta, then open. Free or paid is decided with the user.                                                                                | Not started                                  |
 
 The operator's own track - a lawyer, licensing, database registration, a legal entity ("Before launch", at the end
 of this file) - runs beside all of them.
@@ -34,15 +34,29 @@ the worker does with a signal, so it is decided before the worker's design, not 
 
 ## Committed next
 
-Stage 1, in this order (each removed when it ships, and the percent above is recounted):
+Stage 2, in this order (each removed when it ships, and the percent above is recounted; a small feature counts 1, a
+medium one 2, a large one 3 - stage 2 is worth 10):
 
-1. `feature/recent-reauth` (medium) - recent re-authentication for other sensitive actions. Optional: decided with
-   the user at the end of the stage.
+1. `feature/admin-audit-log` (medium) - the whole security log for the operator: filter by action, outcome, person
+   and date, in pages. Reads the same log the people window reads (`docs/admin.md`).
+2. `feature/admin-consents` (small) - a report: how many accepted the version in force, and who has not (for the day
+   the texts move after the lawyer).
+3. `feature/help-contact` (medium) - a help page (questions and answers) and a way to reach the operator. Its words
+   depend on the lawyer (no advice, no promise of profit) and on free or paid.
+4. `feature/home-page` (medium) - the public home page: what the service is, how it works in three steps, the risk,
+   sign-up and sign-in. Rebuilt in the design of stages 3-4.
+
+Optional, the user decides: `feature/admin-suspend-user` (medium) - suspend and restore a person. It touches their
+bots, so the rule for them (paused with their own reason, like a strategy that was switched off, and never restarted
+by the site) is decided with the user before it is planned.
 
 The user's direction (2026-10-07): everything that needs a **real** exchange connection - the signal worker, the
 connectivity monitor, the bot's own numbers - waits until most of the front end is done.
 
-Shipped most recently: `feature/session-devices` - the account page lists the devices signed in to the account (this
+Shipped most recently: `feature/admin-users` - the operator's window on the people who have an account: a searchable
+list and one person's page (the account, the consents, the bots without a key, the latest security events), read
+only, admin with two-factor only, every look recorded and nothing secret in either answer
+(`docs/admin.md`) -, before it `feature/session-devices` - the account page lists the devices signed in to the account (this
 one marked; a browser, a system, an address and "last active" each) and ends any other one; the instant "sign out
 all others" stays beside it, since an ended device keeps its access token for up to 15 minutes; the text buttons
 are 44px (`docs/account.md`, "Devices") -, before it `feature/unverified-address` - an address held by an account that never verified it is no
@@ -93,6 +107,19 @@ lives inside the bot, there is no accounts page (`docs/bots-connections.md`, "De
 exchanges follow one by one, so nothing in the flow may assume a single exchange.
 
 ## Release conditions for real money (not for the testnet)
+
+- **Recent re-authentication for the sensitive actions (moved here from stage 1, 2026-10-14, the user's decision;
+  `docs/two-factor.md`, "Not covered yet").** The sensitive actions that exist today already ask for the password
+  or a code. The ones that matter most do not exist yet - replacing an exchange key, switching the trading account,
+  changing a bot from manual to automatic - so it is designed against them, in stages 5-6, and built before real
+  money. Medium.
+- **Ending one device at once (moved here from stage 1, 2026-10-14, the user's decision; from the code review of
+  `feature/session-devices`).** An ended device keeps its access token for up to 15 minutes (`docs/account.md`,
+  "Devices"; "sign out all others" is instant). The fix is a device id in the access token and a short list of the
+  devices just ended on the account, checked by `requireAuth` beside `sv` - which already loads the account, so no
+  extra read. Small to medium.
+- **The operator's window (`docs/admin.md`):** a limit of its own and an alert on the volume of `admin.users_list` /
+  `admin.user_view`, so an admin account that is taken over cannot page through every person unnoticed.
 
 - **Binance mainnet:** call `GET /sapi/v1/account/apiRestrictions` and refuse a key that can
   withdraw or transfer, and require `enableSpotAndMarginTrading` for "can trade" (the account flags
@@ -238,12 +265,6 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
   since `feature/session-devices`, and the field border (1.5:1) got a `line-strong` token, 3:1 on both surfaces, in
   `feature/web-polish` (`docs/design.md`).
 - Signal worker - durable queue, per-signal fan-out, order execution.
-- **Two-factor, what is left** (`docs/two-factor.md`, "Not covered yet"): recent re-authentication for other
-  sensitive actions. (Backup codes and two-factor for regular users: `feature/two-factor-backup-codes`.)
-- **Ending one device at once** (from the code review of `feature/session-devices`): an ended device keeps its access
-  token for up to 15 minutes (`docs/account.md`, "Devices"). The fix is a device id in the access token and a short list
-  of the devices just ended on the account, checked by `requireAuth` beside `sv` - which already loads the account, so no
-  extra read. Small to medium; the user decides.
 - Account page extras (`docs/account.md`, "Not covered yet"): naming a device, or showing where its address is.
   (A copy of one's data is BUILT in `feature/export-my-data`, `docs/personal-data.md`; deleting the account in
   `feature/delete-account`; listing the devices one by one in `feature/session-devices`.) Changing the password while signed in is BUILT in `feature/account-page`; adding one to a
@@ -269,6 +290,12 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
     design of these pages.
 
 ## Deferred, not scheduled
+
+- **Two weak spots in the tests (seen 2026-10-14 on a clean `dev`, both passed on a re-run):** `useMemoryMongo`'s
+  `afterAll` calls `server.stop()` even when the memory server never started, so the real error ("could not
+  start") is hidden behind a `TypeError` and every test of the file is skipped; and the focus assertion of
+  `SwitchAccountPage.test.tsx` ("shows the old and the new account...") failed once under CPU load, while the API
+  tests ran beside it - it expects the focus at once instead of waiting for it. Small; fix with a `chore/`.
 
 - **Several bots on one strategy.** Today a user runs a strategy once (unique `{ userId, botId }`);
   more exposure means more money in the one sub-account. Allowing N would mean changing that index,
@@ -296,6 +323,8 @@ Nothing below blocks merging a feature; all of it blocks the first real user. Th
   not answer it.
 - Registration of the database under the Israeli privacy law (after amendment 13).
 - The operator is an individual today: whether to set up a company before real users.
-- Retention of `consents` and the audit log after an account closes; account deletion and data export (GDPR) -
-  neither exists in the product.
+- Retention of `consents` and the audit log after an account closes (account deletion and data export exist since
+  stage 1).
+- The operator's window (`docs/admin.md`): who may see a person's data and what the privacy policy says about it; how
+  long the record of an admin's views is kept; whether a person must be told who looked at their account.
 - Whether a bot that already runs is paused until its owner accepts a new risk text.

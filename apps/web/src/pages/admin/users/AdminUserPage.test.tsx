@@ -233,6 +233,24 @@ describe('AdminUserPage', () => {
     expect(screen.queryByRole('heading', { level: 2, name: 'חשבון' })).not.toBeInTheDocument();
   });
 
+  it('sends a person whose email is not verified to verify it', async () => {
+    renderApp(
+      <Routes>
+        <Route path="/admin/users/:id" element={<AdminUserPage />} />
+        <Route path="/verify-email" element={<p>verify first</p>} />
+      </Routes>,
+      {
+        route: `/admin/users/${ID}`,
+        adminUsersClient: createFakeAdminUsersClient({
+          getUser: () => Promise.reject(new ApiError(403, 'EMAIL_NOT_VERIFIED', 'x')),
+        }),
+      },
+    );
+
+    expect(await screen.findByText('verify first')).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('says what went wrong for any other failure', async () => {
     renderPage(
       createFakeAdminUsersClient({

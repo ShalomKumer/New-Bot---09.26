@@ -8,6 +8,7 @@ import { Alert } from '../../../components/Alert.js';
 import { Layout } from '../../../components/Layout.js';
 import { LoadingState } from '../../../components/LoadingState.js';
 import { useAdminUsersClient } from '../../../contexts/AdminUsersClientContext.js';
+import { useRedirectOnEmailNotVerified } from '../../../hooks/useRedirectOnEmailNotVerified.js';
 import { formatDateTime } from '../../../lib/dateTime.js';
 import { Badge } from './Badge.js';
 import {
@@ -62,6 +63,7 @@ const Empty = ({ children }: { readonly children: ReactNode }) => (
 export const AdminUserPage = () => {
   const client = useAdminUsersClient();
   const { id = '' } = useParams();
+  const redirectOnUnverified = useRedirectOnEmailNotVerified();
   const [load, setLoad] = useState<Load | null>(null);
 
   useEffect(() => {
@@ -72,7 +74,7 @@ export const AdminUserPage = () => {
         if (!cancelled) setLoad({ state: 'loaded', id, detail });
       })
       .catch((error: unknown) => {
-        if (cancelled) return;
+        if (cancelled || redirectOnUnverified(error)) return;
         setLoad({
           state: 'failed',
           id,
@@ -85,7 +87,7 @@ export const AdminUserPage = () => {
     return () => {
       cancelled = true;
     };
-  }, [client, id]);
+  }, [client, id, redirectOnUnverified]);
 
   // An answer for another person (the address changed under us) is not shown for this one.
   const current = load !== null && load.id === id ? load : null;

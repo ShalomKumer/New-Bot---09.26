@@ -96,6 +96,11 @@ minimalist UI, Hebrew RTL, light default + dark.
   claim (`closing`, sessions ended) before anything is erased, the bots and exchange keys first, the account last, and a
   second sweep for a write in flight. Closed to admins and while an address change can still be undone. The site never
   closes positions or cancels exchange keys, and says so.
+- The operator's window on people (`docs/admin.md`) is read only, for an admin with two-factor, and its answers are an
+  allowlist in two layers (an inclusion `$project`, then a mapper): whether there is a password is computed in the
+  database, never the hash; a test seeds every kind of secret and pins every key, and ties the projected account
+  fields to the personal-data map. Every look is recorded under the admin (`admin.users_list`, `admin.user_view`
+  with the person); what was typed in the search is not.
 - Email links are single-use and only their SHA-256 is stored. Verification: 24h, redeemed only by
   the signed-in account it was issued to, and only against the address it was sent to - an unverified
   account that mistyped it moves the address itself, with the current password, and gets a fresh link
@@ -198,6 +203,7 @@ Check the session's skill list at the start of every session for their exact ski
 - `docs/email-verification.md` — verification flow, rules, error codes, mail setup, fixing a mistyped address, and taking over an address an unverified account holds.
 - `docs/password-reset.md` — password reset: the link, the sessions it ends, the rules, the error codes.
 - `docs/account.md` — the account page: rename, change email (a link to the new address, and the "this was not me" link back), change password (shares the login lock), the devices signed in (listed, ended one by one, or all the others at once).
+- `docs/admin.md` — the operator's window on the people who have an account (list and one person, read only, every look recorded, what never leaves and the tests that pin it).
 - `docs/two-factor.md` — two-factor (TOTP) and backup codes: turning it on, the sign-in challenge, the code lock and replay, the admin gate, lost phone.
 - `docs/legal.md` — terms, privacy policy and risk disclosure: versions, the recorded consent, what is gated, and what must happen before launch.
 - `docs/personal-data.md` — the map of the personal data the site holds (the base of data export and account deletion), the copy a person can download, and how an account is deleted.

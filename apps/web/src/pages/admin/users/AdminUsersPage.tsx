@@ -11,6 +11,7 @@ import { Layout } from '../../../components/Layout.js';
 import { LoadingState } from '../../../components/LoadingState.js';
 import { useAnnounce } from '../../../contexts/AnnouncerContext.js';
 import { useAdminUsersClient } from '../../../contexts/AdminUsersClientContext.js';
+import { useRedirectOnEmailNotVerified } from '../../../hooks/useRedirectOnEmailNotVerified.js';
 import { formatDay } from '../../../lib/dateTime.js';
 import { Badge } from './Badge.js';
 import { USER_STATUS_LABELS, USER_STATUS_TONES } from './display.js';
@@ -69,6 +70,7 @@ const FlagsOf = ({ user }: { readonly user: AdminUserSummary }) => (
 export const AdminUsersPage = () => {
   const client = useAdminUsersClient();
   const announce = useAnnounce();
+  const redirectOnUnverified = useRedirectOnEmailNotVerified();
   const statusId = useId();
 
   const [draftQ, setDraftQ] = useState('');
@@ -95,13 +97,13 @@ export const AdminUsersPage = () => {
         );
       })
       .catch((error: unknown) => {
-        if (cancelled) return;
+        if (cancelled || redirectOnUnverified(error)) return;
         setLoaded({ search, users: [], nextCursor: null, error: describeError(error) });
       });
     return () => {
       cancelled = true;
     };
-  }, [client, search, announce]);
+  }, [client, search, announce, redirectOnUnverified]);
 
   useEffect(() => {
     const id = focusAfterLoad.current;
@@ -133,7 +135,7 @@ export const AdminUsersPage = () => {
       focusAfterLoad.current = page.users[0]?.id ?? null;
       announce(`נטענו עוד ${String(page.users.length)} משתמשים`);
     } catch (error: unknown) {
-      setMoreError(describeError(error));
+      if (!redirectOnUnverified(error)) setMoreError(describeError(error));
     } finally {
       setLoadingMore(false);
     }
