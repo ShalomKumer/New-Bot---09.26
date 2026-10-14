@@ -11,13 +11,14 @@ can forget a collection, or hand out a secret, by accident.
 
 `modules/account/data-export/personal-data-map.ts` names **every registered Mongoose model**. Each is one of:
 
-| Kind             | Meaning                                                                                                                                               | In the copy?               |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
-| `person`         | Rows about one person, found by one field (`ownedBy`). **Every field is classified:** given back, or kept out - and why.                              | The fields that say so     |
-| `security-state` | Short-lived sign-in state (a challenge, a grant) that lasts minutes and holds nothing about the person.                                               | No                         |
-| `evidence`       | What is left of a deleted account (`ClosedAccount`): its id and a keyed fingerprint of its address.                                                   | Never: the account is gone |
-| `pre-account`    | A link mailed to an address that has no account of its own (`AddressClaim`): the address, the stored form of the link, an hour. Points at no account. | No                         |
-| `operator`       | The operator's own content: strategies, guides, signals. May point at an account only as its author (`authoredBy`).                                   | No                         |
+| Kind                      | Meaning                                                                                                                                                                                                                                                                    | In the copy?               |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| `person`                  | Rows about one person, found by one field (`ownedBy`). **Every field is classified:** given back, or kept out - and why.                                                                                                                                                   | The fields that say so     |
+| `security-state`          | Short-lived sign-in state (a challenge, a grant) that lasts minutes and holds nothing about the person.                                                                                                                                                                    | No                         |
+| `evidence`                | What is left of a deleted account (`ClosedAccount`): its id and a keyed fingerprint of its address.                                                                                                                                                                        | Never: the account is gone |
+| `pre-account`             | A link mailed to an address that has no account of its own (`AddressClaim`): the address, the stored form of the link, an hour. Points at no account.                                                                                                                      | No                         |
+| `person` + `addressField` | A `person` collection that also holds a **visitor's** rows, found by the address the visitor typed instead of an account id (`ContactMessage`). Those rows are in no copy; they go when an account with that address is deleted, and they expire (a test pins the expiry). | The account's own rows     |
+| `operator`                | The operator's own content: strategies, guides, signals. May point at an account only as its author (`authoredBy`).                                                                                                                                                        | No                         |
 
 Nothing is exported unless the map says so. `personal-data-map.test.ts` walks the registered models and **fails** for:
 
@@ -45,15 +46,16 @@ One JSON file, English keys, with a Hebrew note at the top (`about`) saying what
 sections are always all there, empty when there is nothing, and `truncated` lists the sections that hold only the
 newest rows (empty for nearly everyone):
 
-| Section       | From                                                  | Notes                                                                                                                                                          |
-| ------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `account`     | `users`                                               | Email, name, role, status, the Google id (an identifier, not a credential), versions of the documents accepted, dates; and `hasPassword`.                      |
-| `bots`        | `connections`                                         | Each bot with its strategy's key and name, its exchange sub-account (label, reference, uid, permissions, state). **No key or secret.**                         |
-| `orders`      | `orders`                                              | Every field of an order the person can use. Not the diagnostic text, nor the exchange's raw reply.                                                             |
-| `consents`    | `consents`                                            | What was accepted, which version, from where (the evidence).                                                                                                   |
-| `devices`     | `refreshsessions`                                     | When, from which address and browser, until when. Not the tokens.                                                                                              |
-| `securityLog` | `auditlogs` where the person **is the actor**         | Action, target type, outcome, time. **Not the target's id, the free-form `metadata`, nor the address and browser** (see the limits). The newest 5,000 entries. |
-| `emailLinks`  | the four email-link collections, and the export's own | Which links were sent (`kind`), to which address, when, until when, and whether used. Not the stored form of the link.                                         |
+| Section       | From                                                  | Notes                                                                                                                                                                                                                           |
+| ------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `account`     | `users`                                               | Email, name, role, status, the Google id (an identifier, not a credential), versions of the documents accepted, dates; and `hasPassword`.                                                                                       |
+| `bots`        | `connections`                                         | Each bot with its strategy's key and name, its exchange sub-account (label, reference, uid, permissions, state). **No key or secret.**                                                                                          |
+| `orders`      | `orders`                                              | Every field of an order the person can use. Not the diagnostic text, nor the exchange's raw reply.                                                                                                                              |
+| `consents`    | `consents`                                            | What was accepted, which version, from where (the evidence).                                                                                                                                                                    |
+| `devices`     | `refreshsessions`                                     | When, from which address and browser, until when. Not the tokens.                                                                                                                                                               |
+| `messages`    | `contactmessages` written **by the account**          | What the person wrote to the operator: the topic, the text, whether it was handled and when. Not who handled it. **Not a visitor's message that happens to carry the person's address** - nobody proved the address was theirs. |
+| `securityLog` | `auditlogs` where the person **is the actor**         | Action, target type, outcome, time. **Not the target's id, the free-form `metadata`, nor the address and browser** (see the limits). The newest 5,000 entries.                                                                  |
+| `emailLinks`  | the four email-link collections, and the export's own | Which links were sent (`kind`), to which address, when, until when, and whether used. Not the stored form of the link.                                                                                                          |
 
 **Never in the file:** the password hash, the two-factor secret and backup codes, the exchange keys, the stored form of any
 link or token, the internal counters and locks of the sign-in, and other people's data.
@@ -233,6 +235,14 @@ address that verified meanwhile does not outlive its account); a release does no
   in flight (it passed its `active` check just before the claim) - is possible. It names an account that does not exist,
   so it opens nothing, but it can hold an address or an IP and nothing erases it later: a sweep of rows whose owner is gone
   is future work. A bot cannot be left: it is checked after it is written (and the check is recorded in the log).
+- **What a visitor's message leaves behind (`ContactMessage`, `addressField`).** Deleting an account removes the messages the
+  account wrote and the visitor messages that carry **the address it has when it is deleted** (swept before the account goes
+  and again after, so a step cut off in between is finished by `admin:finish-deletions`; both are idempotent). Not removed,
+  until their 180 days run out: a visitor's message written with an **earlier address** of the account (after an address
+  change), and the messages with the address of an **unverified holder** that was released for the owner of the inbox
+  (`eraseAccountData` runs with no address sweep, because the address was never the holder's) - the second sweep of a
+  deletion covers `userId` only. A message of an account written in the milliseconds around its deletion is checked after it
+  is written, and taken back out when the account is no longer active.
 - **A suspended account cannot ask for its own deletion** (every route refuses it first); the operator unsuspends it or
   deletes it by hand. There is no admin tool for that yet.
 - **The log is no longer untouched:** the only change the application makes to an entry is this removal of addresses

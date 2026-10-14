@@ -922,6 +922,8 @@ describe('the list of actions', () => {
       'admin.users_list',
       'admin.user_view',
       'admin.consents_report',
+      'admin.messages_list',
+      'admin.message_handled',
     ] as const) {
       expect(AUDIT_ACTIONS).toContain(action);
     }

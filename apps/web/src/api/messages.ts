@@ -1,5 +1,9 @@
 import { ApiError, NetworkError } from './http.js';
 
+/** A message to the operator that holds something shaped like a key: the page says so before it sends, and so does the API's answer. */
+export const SECRET_IN_MESSAGE =
+  'בהודעה יש רצף שנראה כמו מפתח או קוד סודי. מחקו אותו ושלחו שוב. אנחנו לא צריכים מפתחות וסיסמאות לעולם';
+
 const byCode: Readonly<Record<string, string>> = {
   INVALID_CREDENTIALS: 'האימייל או הסיסמה שגויים',
   ACCOUNT_LOCKED: 'יותר מדי ניסיונות כושלים. נסו שוב בעוד כמה דקות',
@@ -48,6 +52,7 @@ const byCode: Readonly<Record<string, string>> = {
   LEGAL_VERSION_OUTDATED:
     'המסמכים עודכנו מאז שהדף נטען. רעננו את הדף, קראו את הנוסח העדכני ונסו שוב',
   LEGAL_CONSENT_REQUIRED: 'כדי להמשיך יש לאשר את תנאי השימוש ואת מדיניות הפרטיות',
+  CONTACT_LOOKS_LIKE_SECRET: SECRET_IN_MESSAGE,
 
   // bots-connections
   EMAIL_NOT_VERIFIED: 'יש לאמת את כתובת האימייל כדי להמשיך',

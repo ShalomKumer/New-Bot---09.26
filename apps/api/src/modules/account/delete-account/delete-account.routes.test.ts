@@ -25,6 +25,7 @@ import { RefreshSessionModel } from '../../auth/refresh-session.model.js';
 import { TwoFactorChallengeModel } from '../../auth/two-factor/challenge.model.js';
 import { BotModel } from '../../bots/bot.model.js';
 import { ConnectionModel } from '../../connections/connection.model.js';
+import { ContactMessageModel } from '../../contact/contact-message.model.js';
 import { ConsentModel } from '../../legal/consent.model.js';
 import { OrderModel } from '../../orders/order.model.js';
 import { UserModel } from '../../users/user.model.js';
@@ -665,6 +666,11 @@ describe('what is erased, and what is kept', () => {
       sessionVersion: 0,
       expiresAt: soon(),
     });
+    await ContactMessageModel.create([
+      // Written while signed in, and by a visitor who typed the address (before the account existed, say).
+      { userId, topic: 'bots', message: `message from the account ${tag}` },
+      { email, topic: 'account', message: `message from a visitor with the address ${tag}` },
+    ]);
     await ConsentModel.create([
       { userId, document: 'terms', version: '2026-10-10', via: 'register', ip: '203.0.113.7' },
       {
@@ -1018,6 +1024,56 @@ describe('a deletion that is cut off', () => {
     expect(await AddressClaimModel.countDocuments({ email: EMAIL })).toBe(0);
     // Somebody else's address is not touched.
     expect(await AddressClaimModel.countDocuments({ email: OTHER })).toBe(1);
+  });
+
+  it('takes out the messages a visitor wrote with the address too, and nobody else’s', async () => {
+    const user = await makeUser();
+    await ContactMessageModel.create([
+      { email: EMAIL, topic: 'account', message: 'a visitor wrote this with the address' },
+      { email: OTHER, topic: 'account', message: 'a visitor wrote this with another address' },
+    ]);
+    const cookie = await signIn();
+    expect((await confirm(cookie, await askAndRead(cookie))).status).toBe(200);
+
+    expect(await UserModel.findById(user._id)).toBeNull();
+    expect(await ContactMessageModel.countDocuments({ email: EMAIL })).toBe(0);
+    expect(await ContactMessageModel.countDocuments({ email: OTHER })).toBe(1);
+  });
+
+  it('sweeps the address BEFORE the account is gone - a step that fails after it can still be finished', async () => {
+    const user = await makeUser();
+    await ContactMessageModel.create({
+      email: EMAIL,
+      topic: 'account',
+      message: 'with the address',
+    });
+    await UserModel.updateOne({ _id: user._id }, { $set: { status: 'closing' } });
+    const seenWhileAccountExists: boolean[] = [];
+    const original = ContactMessageModel.deleteMany.bind(ContactMessageModel);
+    const watch = vi.spyOn(ContactMessageModel, 'deleteMany').mockImplementation(((
+      filter: unknown,
+    ) => {
+      if (typeof filter === 'object' && filter !== null && 'email' in filter) {
+        return UserModel.exists({ _id: user._id }).then((exists) => {
+          seenWhileAccountExists.push(exists !== null);
+          return original(filter as never);
+        });
+      }
+      return original(filter as never);
+    }) as never);
+    try {
+      await closeAccount({
+        userId: user._id,
+        email: EMAIL,
+        encryptionKey: loadEncryptionKey(env.ENCRYPTION_KEY),
+        now: new Date(),
+      });
+    } finally {
+      watch.mockRestore();
+    }
+    // The first sweep saw the account (the one before the erasure), the second did not.
+    expect(seenWhileAccountExists).toEqual([true, false]);
+    expect(await ContactMessageModel.countDocuments({ email: EMAIL })).toBe(0);
   });
 
   it('running the erasure twice changes nothing the second time', async () => {

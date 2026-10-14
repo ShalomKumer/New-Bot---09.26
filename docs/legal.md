@@ -213,3 +213,7 @@ real user (`docs/roadmap.md`):
 - **Running bots when the risk text changes.** A new risk version is asked only when the next bot starts. Whether a
   bot that already runs should be paused until its owner accepts the new text is open. The operator's consents report
   now counts them (`bots.running`: under the version in force, an older one, or none on record); it does not act.
+- **Messages to the operator** (the contact form, `docs/admin.md`, "The inbox"). A visitor's message expires after 180
+  days and an account's goes with the account; the privacy policy does not mention them yet (changing it moves its version
+  and closes every account until it is accepted again, so it waits for the review). The lawyer sets the retention, has
+  the policy name them, and decides whether the operator may reply to an address nobody verified.

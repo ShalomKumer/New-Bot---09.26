@@ -26,6 +26,8 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<AuditAction, string>> = {
   'account.two_factor_setup': 'התחלת הגדרת אימות דו-שלבי',
   'admin.audit_list': 'צפייה ביומן האבטחה',
   'admin.consents_report': 'צפייה בדוח ההסכמות',
+  'admin.message_handled': 'סימון פנייה כמטופלת',
+  'admin.messages_list': 'צפייה בתיבת הפניות',
   'admin.two_factor_reset': 'איפוס אימות דו-שלבי על ידי המפעיל',
   'admin.user_view': 'צפייה בדף של משתמש',
   'admin.users_list': 'צפייה ברשימת המשתמשים',
@@ -59,6 +61,7 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<AuditAction, string>> = {
   'connection.delete': 'מחיקת בוט',
   'connection.key_replace': 'החלפת מפתח בורסה',
   'connection.status_change': 'שינוי מצב בוט',
+  'contact.message_sent': 'שליחת פנייה למפעיל',
   'guide.image_uploaded': 'העלאת תמונה למדריך',
   'guide.saved': 'שמירת מדריך',
   'legal.accept': 'אישור מסמכים',
@@ -79,6 +82,7 @@ const AREA_LABELS: Readonly<Record<AuditArea, string>> = {
   bot: 'אסטרטגיות',
   legal: 'מסמכים והסכמות',
   guide: 'מדריכי חיבור',
+  contact: 'פניות למפעיל',
   admin: 'פעולות מפעיל',
 };
 const AREA_ORDER: readonly AuditArea[] = [
@@ -88,6 +92,7 @@ const AREA_ORDER: readonly AuditArea[] = [
   'bot',
   'legal',
   'guide',
+  'contact',
   'admin',
 ];
 
@@ -117,5 +122,6 @@ const TARGET_LABELS: Readonly<Record<string, string>> = {
   bot: 'אסטרטגיה',
   connection: 'בוט',
   guide: 'מדריך',
+  contact_message: 'פנייה',
 };
 export const targetLabel = (type: string): string => labelOr(TARGET_LABELS, type);

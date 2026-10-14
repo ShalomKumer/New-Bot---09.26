@@ -25,6 +25,7 @@ const LIST_SECTIONS = [
   'devices',
   'securityLog',
   'emailLinks',
+  'messages',
 ] as const;
 
 type Row = Record<string, unknown>;

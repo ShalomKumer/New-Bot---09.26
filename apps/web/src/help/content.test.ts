@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest';
+import { HELP_GROUPS, HELP_NOTICE } from './content.js';
+
+const allText = (): string[] =>
+  HELP_GROUPS.flatMap((group) => [
+    group.heading,
+    ...group.items.flatMap((item) => [
+      item.question,
+      ...item.answer,
+      ...(item.links ?? []).map((link) => link.label),
+    ]),
+  ]);
+
+/** The pages of this site that exist and are open to read from the help page. */
+const PAGES = [
+  '/strategies',
+  '/bots',
+  '/account',
+  '/forgot-password',
+  '/contact',
+  '/legal/terms',
+  '/legal/privacy',
+  '/legal/risk',
+];
+
+describe('the help text', () => {
+  it('has groups and questions, each with an answer', () => {
+    expect(HELP_GROUPS.length).toBeGreaterThan(0);
+    for (const group of HELP_GROUPS) {
+      expect(group.items.length, group.id).toBeGreaterThan(0);
+      for (const item of group.items) {
+        expect(item.question.trim(), item.id).not.toBe('');
+        expect(item.answer.length, item.id).toBeGreaterThan(0);
+        for (const paragraph of item.answer) expect(paragraph.trim(), item.id).not.toBe('');
+      }
+    }
+  });
+
+  it('gives every group and every question an id of its own', () => {
+    const groups = HELP_GROUPS.map((group) => group.id);
+    const items = HELP_GROUPS.flatMap((group) => group.items.map((item) => item.id));
+    expect(new Set(groups).size).toBe(groups.length);
+    expect(new Set(items).size).toBe(items.length);
+  });
+
+  it('links only to pages of the site', () => {
+    for (const group of HELP_GROUPS) {
+      for (const item of group.items) {
+        for (const link of item.links ?? []) {
+          expect(PAGES, `${item.id}: ${link.to}`).toContain(link.to);
+          expect(link.label.trim(), `${item.id}: ${link.to}`).not.toBe('');
+        }
+      }
+    }
+  });
+
+  it('promises no profit, no safety and no figure that could be taken for a result', () => {
+    // A word that sounds like a guarantee or a lack of risk, and any percent figure.
+    const PROMISES =
+      /מובטח|מבטיח|ערבות|התחייבות לרווח|ללא סיכון|בלי סיכון|רווח בטוח|הכנסה קבועה|%|אחוז/;
+    for (const text of allText()) expect(text).not.toMatch(PROMISES);
+  });
+
+  it('says there is no commitment to a result, and points to the risk disclosure, where it talks about gains', () => {
+    const result = HELP_GROUPS.flatMap((group) => group.items).find((item) => item.id === 'result');
+    expect(result?.answer.join(' ')).toContain('אין לנו כל התחייבות לתוצאה');
+    expect(result?.links?.map((link) => link.to)).toContain('/legal/risk');
+  });
+
+  it('says it is not advice, and that the site does not hold the money', () => {
+    const items = HELP_GROUPS.flatMap((group) => group.items);
+    expect(items.find((item) => item.id === 'advice')?.answer.join(' ')).toContain(
+      'אינו נותן ייעוץ השקעות',
+    );
+    expect(items.find((item) => item.id === 'money')?.answer.join(' ')).toContain('לא.');
+  });
+
+  it('tells how to stop a bot even when the site is down, and does not claim the site closes positions', () => {
+    const items = HELP_GROUPS.flatMap((group) => group.items);
+    expect(items.find((item) => item.id === 'stop-now')?.answer.join(' ')).toContain('מפתח ה-API');
+    for (const id of ['stop', 'delete']) {
+      expect(items.find((item) => item.id === id)?.answer.join(' ')).toMatch(/אינ[וה] (סוגר|מבטל)/);
+    }
+  });
+
+  it('asks nobody for a password, a code or a key', () => {
+    for (const text of allText()) {
+      expect(text).not.toMatch(/(שלחו|כתבו|שלחו לנו|הזינו כאן) (לנו )?(את )?(הסיסמה|המפתח|הקוד)/);
+    }
+  });
+
+  it('carries a notice while the service is being built', () => {
+    expect(HELP_NOTICE).not.toBeNull();
+    expect(HELP_NOTICE).toContain('בבנייה');
+  });
+});

@@ -1,10 +1,12 @@
-# The operator's window: people, the security log and the consents
+# The operator's window: people, the security log, the consents and the inbox
 
 Where the operator looks at the people who have an account, to answer "I got no email" or "my bot does not
 work" without opening the database - the whole security log, to answer "who did what, and when" - and the consents
-report, to answer "how many accepted the new text, and who has not". **Read only**: nothing here changes anyone or
-anything. The people come first; the log is [below](#the-security-log) and the report [after it](#the-consents-report).
-(Suspending a person is a separate feature, see [roadmap](roadmap.md), stage 2.)
+report, to answer "how many accepted the new text, and who has not" - and the inbox, where the messages people
+wrote from the contact page are read. **Read only, with one exception**: nothing here changes anyone, and the one
+write marks a message handled ([the inbox](#the-inbox)). The people come first; the log is [below](#the-security-log),
+the report [after it](#the-consents-report) and the inbox [after that](#the-inbox). (Suspending a person is a
+separate feature, see [roadmap](roadmap.md), stage 2.)
 
 ## Who may use it
 
@@ -16,16 +18,19 @@ routes.
 
 ## Routes
 
-| Route                      | What                                                                                                                                                                                                         |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /api/admin/users`     | A page of 50 people, newest first. `?q=` (start of an address, or a whole id), `?status=`, `?legal=` (`pending`: the product is closed to them until they accept; `current`: nothing to accept), `?cursor=`. |
-| `GET /api/admin/users/:id` | One person: the account, the consents, the bots and the 50 latest security events. `404 NOT_FOUND` otherwise.                                                                                                |
-| `/admin/users` (web)       | The list: a search (submit, not as you type), a status filter, a documents filter, "load more". The two filters are in the address; the search is not.                                                       |
-| `/admin/users/:id` (web)   | The person's page.                                                                                                                                                                                           |
-| `GET /api/admin/audit`     | The whole security log: 50 entries a page, newest first, filters (see [below](#the-security-log)).                                                                                                           |
-| `/admin/audit` (web)       | The log, with its filters.                                                                                                                                                                                   |
-| `GET /api/admin/consents`  | The consents report: counts of who accepted the documents in force (see [below](#the-consents-report)).                                                                                                      |
-| `/admin/consents` (web)    | The report (nav "הסכמות"), with a link to the people who have not accepted.                                                                                                                                  |
+| Route                                  | What                                                                                                                                                                                                         |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /api/admin/users`                 | A page of 50 people, newest first. `?q=` (start of an address, or a whole id), `?status=`, `?legal=` (`pending`: the product is closed to them until they accept; `current`: nothing to accept), `?cursor=`. |
+| `GET /api/admin/users/:id`             | One person: the account, the consents, the bots and the 50 latest security events. `404 NOT_FOUND` otherwise.                                                                                                |
+| `/admin/users` (web)                   | The list: a search (submit, not as you type), a status filter, a documents filter, "load more". The two filters are in the address; the search is not.                                                       |
+| `/admin/users/:id` (web)               | The person's page.                                                                                                                                                                                           |
+| `GET /api/admin/audit`                 | The whole security log: 50 entries a page, newest first, filters (see [below](#the-security-log)).                                                                                                           |
+| `/admin/audit` (web)                   | The log, with its filters.                                                                                                                                                                                   |
+| `GET /api/admin/consents`              | The consents report: counts of who accepted the documents in force (see [below](#the-consents-report)).                                                                                                      |
+| `/admin/consents` (web)                | The report (nav "הסכמות"), with a link to the people who have not accepted.                                                                                                                                  |
+| `GET /api/admin/messages`              | The inbox: the open messages (or `?state=handled`), 50 a page, newest first (see [below](#the-inbox)).                                                                                                       |
+| `POST /api/admin/messages/:id/handled` | Marks one message handled. The only write in the operator's window, and it changes the message alone.                                                                                                        |
+| `/admin/messages` (web)                | The inbox (nav "פניות"): open and handled, who wrote each and whether that address is proven, "mark handled", "reply by mail".                                                                               |
 
 The list answers `{ users, nextCursor }`; the cursor is the id of the last person, and the next page is what is
 older than it. A person has `{ id, email, displayName, role, status, emailVerified, twoFactorEnabled, signIn:
@@ -79,11 +84,13 @@ mapper, and in the lists of that test.
 
 Every look is written to the security log under the **admin's** account, **before it is answered**:
 
-| Action                  | When               | Notes                                                                                                                                                                                             |
-| ----------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `admin.users_list`      | each list request  | `metadata: { searched, status, legal, returned }`. **What was typed is not recorded**: it is somebody's address, and the log is kept.                                                             |
-| `admin.user_view`       | each person's page | `targetType: 'user'`, `targetId: <the person>`. A miss is a `failure` with `reason: not_found`. A miss on text that is not an id keeps no `targetId` (it would be whatever was typed in the URL). |
-| `admin.consents_report` | each report        | `metadata: { accounts, closed }` (the counts at that moment), no target - the report names nobody.                                                                                                |
+| Action                  | When                         | Notes                                                                                                                                                                                             |
+| ----------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `admin.users_list`      | each list request            | `metadata: { searched, status, legal, returned }`. **What was typed is not recorded**: it is somebody's address, and the log is kept.                                                             |
+| `admin.user_view`       | each person's page           | `targetType: 'user'`, `targetId: <the person>`. A miss is a `failure` with `reason: not_found`. A miss on text that is not an id keeps no `targetId` (it would be whatever was typed in the URL). |
+| `admin.consents_report` | each report                  | `metadata: { accounts, closed }` (the counts at that moment), no target - the report names nobody.                                                                                                |
+| `admin.messages_list`   | each look at the inbox       | `metadata: { state, paged, returned }` - never a text or an address, which are what the inbox holds.                                                                                              |
+| `admin.message_handled` | each press of "mark handled" | `targetType: 'contact_message'`, `targetId: <the message>`. Written **before** the change (see [the inbox](#the-inbox)); a press on a message that is not there is a `404` and writes nothing.    |
 
 - **It fails closed.** The entry is written with `audit.recordStrict` and awaited; if the write fails, the data is
   dropped and the request is a `500`. The record is what makes a stolen admin session visible afterwards, so a
@@ -216,6 +223,68 @@ The answer is `{ current, accounts, documents, bots, evidence }`:
   (15 s), so a look that hangs is an error and not a request that never ends. Fine for the beta; when accounts reach
   tens of thousands, keep the counts instead of counting at each look (roadmap).
 
+## The inbox
+
+What people wrote from the contact page (`/contact`, open to everyone - the people who most need to write are the
+ones who cannot sign in). The operator reads it here; there is **no mail to the operator** per message and no reply from
+the site (both need a real mail provider, stage 7): the reply is the operator's own mail program (`mailto:`), to the
+address shown.
+
+**Who wrote it, and what that proves.** A message is from exactly one of two senders, told apart in the database by which
+field is set (a test pins it):
+
+- **An account** (`userId`, written through `POST /api/contact/me`, which needs a session and nothing else - an
+  unverified account and one that has not accepted the documents can write; a suspended one cannot). The address is
+  **never copied** into the message: it is read from the account when the operator looks, with whether anybody verified
+  it, so a changed address is followed. A message of a deleted account is deleted with it.
+- **A visitor** (`email`, written through `POST /api/contact`, no session). The address is **only what was typed**:
+  nobody proved the inbox is theirs, and the inbox says so ("כתובת לא מאומתת"). The operator's rule, also written on
+  the page: **never change anything in an account because of a message from a visitor** - reply to the address
+  registered on the account and check that the writer is its owner first (for a lost two-factor phone,
+  `pnpm admin:reset-2fa <email>` is run only after that). A visitor's message expires after 180 days
+  (`VISITOR_MESSAGE_TTL_SECONDS`, a partial TTL index) and goes at once with a deleted account that had the address.
+
+**What is stored.** `topic` (one typed list in `@app/shared`: account, bots, exchange, privacy, other), the text (10 to
+2,000 characters, plain text: line breaks and tabs, no other control character, and none of the characters that change the
+direction of the text around them - overrides, embeddings, isolates - or split a line (U+2028/2029); the page shows it as text with its
+line breaks, never as markup and never as a link), `state` (`open` or `handled`), when it was handled and by whom
+(`handledBy`, never shown). A text that holds a run of 32 or more letters, digits, `-` and `_` - with at least one letter and one digit, the shape of an exchange
+key - is refused with `400 CONTACT_LOOKS_LIKE_SECRET` and **not stored and not logged**; the page checks the same rule
+before sending (`looksLikeSecret` in `@app/shared`) and says why. A password or a code cannot be recognised, and the
+page asks people not to write one.
+
+**Limits against a flood.** What holds a visitor is **the limit per IP on the route** (5 an hour; 10 for an account), and it
+counts every request, a refused one too - so five badly typed forms from one address use up the hour, and everyone behind one
+shared address shares the five. On top of it an **account** is held to **five messages a day**, counted in the database. The
+count is not atomic: a burst of requests at the same moment can leave a few above five. A visitor has **no cap on the address
+they type**, on purpose: the address proves nothing, so a cap on it would let a stranger use up somebody else's way to write -
+the person who cannot sign in, most of all - and `+tag` walks around it anyway. There is no captcha (it needs a provider key:
+stage 7). The answer is the same for any address - it is never looked up, so the form tells nobody whether an account exists.
+The page says "too many in a short time" for a `429` and does not say for how long: two limits answer the same way.
+
+**What the text refuses, and what it does not.** A run of 32 or more of `A-Z a-z 0-9 - _` that holds a letter and a digit is
+refused, which catches an exchange key (a line of dashes, or a long word, is not one). It does not catch a key split by spaces or lookalike characters, standard base64 (`+`, `/`, `=` end a run), or a
+key in the address field (a visitor's address is only checked for being an address). It also refuses what is not a key but
+looks like one: a UUID, a transaction id, a long link. The page says why and the person removes it. The rule is a net, not a
+guarantee: the page asks people not to write a password, a code or a key, and the operator should not assume none arrived.
+
+**The inbox answer** is an allowlist, like the other operator pages: the fields read from the database are named
+(`MESSAGE_PROJECTION`; not `handledBy`), the fields read from the sender's account are `email emailVerified` (tied to the
+personal-data map by a test), and a test pins every key of the answer. The page of 50 is an index walk in the order of the
+inbox - `{ state, createdAt, _id }`, the cursor being (time, id) so messages that share a millisecond are neither skipped
+nor repeated - pinned by an `explain` test.
+
+**Marking handled** is the first write in the operator's window and changes only the message. It is **recorded before it
+happens and awaited** (`recordStrict`): if the log cannot be written the request fails and the message stays open; the
+reverse (a change that was not recorded) cannot happen. The entry says that the operator **pressed** it, as `success`: if the
+change itself then fails (a database error) the log holds an attempt and the message stays open, and every further press on a
+message that is handled already writes another entry. The change is one atomic write that only an open message passes,
+so pressing twice, or two operators pressing together, changes it once and the second sees the same answer. There is no
+"reopen": a message marked by mistake is still readable under "handled".
+
+The web page keeps the state (`?state=handled`) in the address, says on the page that a typed address proves nothing, and
+gives each "mark handled" button a name of its own (the topic and who wrote), so a screen reader can tell them apart.
+
 ## Other rules
 
 - **Query strings are parsed by `parseQuery`** (`platform/http/validate.ts`): `.strict()` schema, a parameter
@@ -279,6 +348,20 @@ The answer is `{ current, accounts, documents, bots, evidence }`:
   no export. Counting is done at each look, over the accounts; see "Cost" above for when to keep the counts instead.
 - **The report counts the accounts and the bots in two or three queries**, so a change between them (an account that
   accepts at that moment) can leave the numbers a count apart. They are never negative, and the next look is right.
+- **The inbox has no search, no reopen and no export**, and no count of open messages in the nav. A mistaken "handled" is
+  fixed in the database. The operator learns of a message only by looking: there is no mail per message until a mail
+  provider exists (stage 7).
+- **A visitor's address is unproven, and anyone can type anyone's address.** Someone can write to the operator "as" another
+  person (the operator replies to that person, who did not write), and a visitor is bounded only by the limit per IP - a
+  flood from many addresses is not prevented. The operator's rule (never act on an account from such a message) is what
+  keeps a message harmless; a captcha and a confirm-by-mail step are stage 7.
+- **An account that never verified its address writes with an address that may be the typo it is writing about.** The
+  contact page says so and points at the page that fixes it, or at writing as a visitor.
+- **A visitor's message can outlive a deletion by its time-to-live, and an unread one expires.** A visitor message written
+  with an address in the milliseconds after the final sweep of that address's account stays until its 180 days run out, and
+  a visitor message that nobody read expires after 180 days without a trace: with no mail per message (stage 7) the operator
+  is expected to look at the inbox well within that.
+- **A message of only invisible characters** (zero-width spaces) passes the minimum length. It costs the operator a glance.
 - **No rate limit of its own** (only the global one): an admin account that is taken over could page through
   every person, and through the whole log. Two-factor on every admin is the protection; a limit and an alert on
   `admin.users_list` / `admin.audit_list` volume belong to "Ready for real money" (stage 7).
@@ -299,3 +382,8 @@ The answer is `{ current, accounts, documents, bots, evidence }`:
   [legal.md](legal.md), "Before launch". The report does not act.
 - Whether the operator may write to the people who have not accepted a new text (the report only lists them; there is
   no mail for it, and a real mail provider is stage 7).
+- **Messages to the operator.** How long they are kept: a visitor's expire after 180 days (a decision made here, not by a
+  lawyer), an account's are kept as long as the account and erased with it - and the privacy policy does not mention them
+  yet (changing it moves its version and closes every account until it is accepted again, so it waits for the lawyer's
+  review). Whether the operator may reply to an address nobody verified, and what the policy must say about a message that
+  holds another person's address or details.

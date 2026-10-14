@@ -41,6 +41,10 @@ import { createAdminAuditRouter } from './modules/admin-audit/admin-audit.routes
 import { createAdminAuditService } from './modules/admin-audit/admin-audit.service.js';
 import { createAdminConsentsRouter } from './modules/admin-consents/admin-consents.routes.js';
 import { createAdminConsentsService } from './modules/admin-consents/admin-consents.service.js';
+import { createAdminMessagesRouter } from './modules/admin-messages/admin-messages.routes.js';
+import { createAdminMessagesService } from './modules/admin-messages/admin-messages.service.js';
+import { createContactRouter } from './modules/contact/contact.routes.js';
+import { createContactService } from './modules/contact/contact.service.js';
 import { createAdminUsersRouter } from './modules/admin-users/admin-users.routes.js';
 import { createAdminUsersService } from './modules/admin-users/admin-users.service.js';
 import { createAdminBotsRouter, createBotsCatalogRouter } from './modules/bots/bot.routes.js';
@@ -220,6 +224,13 @@ export const createApp = ({
     }),
   );
 
+  // Writing to the operator. Open to a visitor too (the people who need it most cannot sign in); the signed-in
+  // route needs only a session - not a verified address, not the documents.
+  app.use(
+    '/api/contact',
+    createContactRouter({ env, service: createContactService({ logger }), requireAuth }),
+  );
+
   // The operator's window on the people who have an account. Admin with two-factor only, read only.
   app.use(
     '/api/admin/users',
@@ -241,6 +252,15 @@ export const createApp = ({
     '/api/admin/consents',
     createAdminConsentsRouter({
       service: createAdminConsentsService({ logger }),
+      requireAuth: requireProductAuth,
+    }),
+  );
+
+  // The inbox of what people wrote to the operator. The same gate; the one write marks a message handled.
+  app.use(
+    '/api/admin/messages',
+    createAdminMessagesRouter({
+      service: createAdminMessagesService({ logger }),
       requireAuth: requireProductAuth,
     }),
   );

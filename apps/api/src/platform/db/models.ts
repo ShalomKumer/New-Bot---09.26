@@ -57,3 +57,7 @@ export {
   type TwoFactorChallenge,
 } from '../../modules/auth/two-factor/challenge.model.js';
 export { ConsentModel, type Consent } from '../../modules/legal/consent.model.js';
+export {
+  ContactMessageModel,
+  type ContactMessage,
+} from '../../modules/contact/contact-message.model.js';

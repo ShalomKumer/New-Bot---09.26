@@ -151,25 +151,31 @@ export const closeAccount = async (params: {
     },
     { upsert: true },
   );
+  // The address sweep runs BEFORE the account goes and again after: once the account is gone
+  // `finishClosingAccounts` no longer finds it (it looks for `closing` accounts), so a step that failed after it
+  // could not be retried. Both are idempotent.
+  await erasePreAccountRows(email);
   await eraseAccountData(userId);
   await erasePreAccountRows(email);
 };
 
 /**
- * What is kept about an ADDRESS and points at no account (the `pre-account` kind of the map): the claim link of an
- * address that an unverified account held, for the hour it lives. An account that verified meanwhile and is
- * now deleted must not leave its address behind in it.
+ * What is kept about an ADDRESS and points at no account: the claim link of an address that an unverified account
+ * held, for the hour it lives (the `pre-account` kind of the map), and the messages a visitor wrote with that
+ * address (a `person` collection with an `addressField`). An account that verified meanwhile and is now deleted must
+ * not leave its address behind in them.
  */
 const erasePreAccountRows = async (email: string): Promise<void> => {
   for (const [name, rule] of Object.entries(PERSONAL_DATA_MAP)) {
-    if (rule.kind !== 'pre-account') continue;
+    const addressField = 'addressField' in rule ? rule.addressField : undefined;
+    if (addressField === undefined) continue;
     const model = mongoose.models[name] as Model<never> | undefined;
     if (model === undefined)
       throw new Error(`The map names ${name}, which is not a registered model`);
-    if (model.schema.path(rule.addressField) === undefined) {
-      throw new Error(`${name} has no field ${rule.addressField}: refusing to erase by it`);
+    if (model.schema.path(addressField) === undefined) {
+      throw new Error(`${name} has no field ${addressField}: refusing to erase by it`);
     }
-    await model.deleteMany({ [rule.addressField]: email.trim().toLowerCase() } as never);
+    await model.deleteMany({ [addressField]: email.trim().toLowerCase() } as never);
   }
 };
 

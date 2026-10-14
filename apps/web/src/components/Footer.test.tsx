@@ -26,4 +26,19 @@ describe('Footer', () => {
     );
     expect(screen.getByText(/מסחר אוטומטי/)).toBeInTheDocument();
   });
+
+  it('links to the help page and to writing to the operator, for everyone', () => {
+    render(
+      <MemoryRouter>
+        <Footer />
+      </MemoryRouter>,
+    );
+
+    const nav = screen.getByRole('navigation', { name: 'עזרה' });
+    expect(within(nav).getByRole('link', { name: 'עזרה' })).toHaveAttribute('href', '/help');
+    expect(within(nav).getByRole('link', { name: 'יצירת קשר' })).toHaveAttribute(
+      'href',
+      '/contact',
+    );
+  });
 });
