@@ -151,6 +151,10 @@ export const closeAccount = async (params: {
     },
     { upsert: true },
   );
+  // The address sweep runs BEFORE the account goes and again after: once the account is gone
+  // `finishClosingAccounts` no longer finds it (it looks for `closing` accounts), so a step that failed after it
+  // could not be retried. Both are idempotent.
+  await erasePreAccountRows(email);
   await eraseAccountData(userId);
   await erasePreAccountRows(email);
 };

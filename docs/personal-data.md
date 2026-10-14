@@ -235,6 +235,14 @@ address that verified meanwhile does not outlive its account); a release does no
   in flight (it passed its `active` check just before the claim) - is possible. It names an account that does not exist,
   so it opens nothing, but it can hold an address or an IP and nothing erases it later: a sweep of rows whose owner is gone
   is future work. A bot cannot be left: it is checked after it is written (and the check is recorded in the log).
+- **What a visitor's message leaves behind (`ContactMessage`, `addressField`).** Deleting an account removes the messages the
+  account wrote and the visitor messages that carry **the address it has when it is deleted** (swept before the account goes
+  and again after, so a step cut off in between is finished by `admin:finish-deletions`; both are idempotent). Not removed,
+  until their 180 days run out: a visitor's message written with an **earlier address** of the account (after an address
+  change), and the messages with the address of an **unverified holder** that was released for the owner of the inbox
+  (`eraseAccountData` runs with no address sweep, because the address was never the holder's) - the second sweep of a
+  deletion covers `userId` only. A message of an account written in the milliseconds around its deletion is checked after it
+  is written, and taken back out when the account is no longer active.
 - **A suspended account cannot ask for its own deletion** (every route refuses it first); the operator unsuspends it or
   deletes it by hand. There is no admin tool for that yet.
 - **The log is no longer untouched:** the only change the application makes to an entry is this removal of addresses

@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CONTACT_TOPICS } from '@app/shared';
 import { createApp } from '../../app.js';
 import { createMemoryMailer } from '../../platform/mail/mailer.js';
@@ -179,37 +181,22 @@ describe('POST /api/contact - a visitor', () => {
     expect(whole).not.toContain(MESSAGE);
   });
 
-  describe('the limit per day', () => {
+  describe('no cap on the address a visitor types', () => {
     const send = (email: string) => asVisitor({ email, topic: 'other', message: MESSAGE });
 
-    it('lets an address write a few times in a day, and then asks it to wait', async () => {
-      for (let i = 0; i < MAX_MESSAGES_PER_DAY; i += 1) {
-        expect((await send('busy@example.com')).status, String(i)).toBe(201);
+    it('does not count the address: it proves nothing, so a stranger cannot use up somebody else’s way to write', async () => {
+      // Five from "someone else" with the victim's address, then the victim's own: all in.
+      for (let i = 0; i < MAX_MESSAGES_PER_DAY + 3; i += 1) {
+        expect((await send('victim@example.com')).status, String(i)).toBe(201);
       }
-      const res = await send('busy@example.com');
-      expect(res.status).toBe(429);
-      expect(res.body.error.code).toBe('TOO_MANY_REQUESTS');
-      expect(await ContactMessageModel.countDocuments()).toBe(MAX_MESSAGES_PER_DAY);
+      expect(await ContactMessageModel.countDocuments()).toBe(MAX_MESSAGES_PER_DAY + 3);
     });
 
-    it('counts the address after it is cleaned up, so a different spelling is the same sender', async () => {
-      for (let i = 0; i < MAX_MESSAGES_PER_DAY; i += 1) await send('busy@example.com');
-      expect((await send('  BUSY@Example.com')).status).toBe(429);
-    });
-
-    it('does not count another address', async () => {
-      for (let i = 0; i < MAX_MESSAGES_PER_DAY; i += 1) await send('busy@example.com');
-      expect((await send('other@example.com')).status).toBe(201);
-    });
-
-    it('lets the address write again once a day has passed', async () => {
-      for (let i = 0; i < MAX_MESSAGES_PER_DAY; i += 1) await send('busy@example.com');
-      // `createdAt` is immutable to Mongoose: the driver's own write moves it back.
-      await ContactMessageModel.collection.updateMany(
-        {},
-        { $set: { createdAt: new Date(Date.now() - 25 * 60 * 60 * 1000) } },
-      );
-      expect((await send('busy@example.com')).status).toBe(201);
+    it('is held by the limit per IP on the route, which the test environment switches off', async () => {
+      // The limiter is the control for a visitor (`contact.routes.ts`); it is keyed by IP and off under test.
+      const source = readFileSync(join(__dirname, 'contact.routes.ts'), 'utf-8');
+      expect(source).toMatch(/'\/',\s*limiter\(env, \d+, \d+\)/);
+      expect(source).toMatch(/'\/me',\s*requireAuth,\s*limiter\(env, \d+, \d+\)/);
     });
   });
 });
@@ -286,7 +273,7 @@ describe('POST /api/contact/me - a signed-in account', () => {
     expect(JSON.stringify(entry.toObject())).not.toContain(MESSAGE);
   });
 
-  it('holds the limit per day per account, not per address of the visitor kind', async () => {
+  it('holds the limit per day per account, and lets it write again once a day has passed', async () => {
     const { cookie } = await registerUser();
     for (let i = 0; i < MAX_MESSAGES_PER_DAY; i += 1) {
       expect((await asAccount(cookie, { topic: 'other', message: MESSAGE })).status).toBe(201);
@@ -295,6 +282,34 @@ describe('POST /api/contact/me - a signed-in account', () => {
     // A different account is not held back by it.
     const other = await registerUser('other@example.com');
     expect((await asAccount(other.cookie, { topic: 'other', message: MESSAGE })).status).toBe(201);
+    // `createdAt` is immutable to Mongoose: the driver's own write moves the rows back.
+    await ContactMessageModel.collection.updateMany(
+      {},
+      { $set: { createdAt: new Date(Date.now() - 25 * 60 * 60 * 1000) } },
+    );
+    expect((await asAccount(cookie, { topic: 'other', message: MESSAGE })).status).toBe(201);
+  });
+
+  it('takes the row back out when the account was closed while the message was being written', async () => {
+    const { cookie, userId } = await registerUser();
+    const original = ContactMessageModel.create.bind(ContactMessageModel);
+    // The account is deleted between the write and the owner check: the deletion's sweep has already run.
+    const raceWithDeletion = vi.spyOn(ContactMessageModel, 'create').mockImplementation((async (
+      ...args: unknown[]
+    ) => {
+      const created = await (original as (...a: unknown[]) => Promise<unknown>)(...args);
+      await UserModel.deleteOne({ _id: userId });
+      return created;
+    }) as never);
+    try {
+      const res = await asAccount(cookie, { topic: 'account', message: MESSAGE });
+      expect(res.status).toBe(401);
+    } finally {
+      raceWithDeletion.mockRestore();
+    }
+    expect(await ContactMessageModel.countDocuments()).toBe(0);
+    // And nothing was recorded as sent.
+    expect(await AuditLogModel.countDocuments({ action: 'contact.message_sent' })).toBe(0);
   });
 });
 

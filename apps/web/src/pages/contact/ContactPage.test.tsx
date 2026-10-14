@@ -229,11 +229,12 @@ describe('ContactPage - a visitor', () => {
       expect(emailField()).toHaveFocus();
     });
 
-    it('says how many messages are allowed in a day when it has had enough', async () => {
+    it('says that too many were sent, without claiming for how long - two limits answer the same way', async () => {
       await refuse(new ApiError(429, 'TOO_MANY_REQUESTS', 'Too many messages today'));
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        'שלחתם כבר כמה פניות היום. אפשר לנסות שוב מחר',
+        'נשלחו יותר מדי פניות בזמן קצר. אפשר לנסות שוב מאוחר יותר',
       );
+      expect(screen.queryByText(/מחר/)).not.toBeInTheDocument();
       // The text is still there to send later.
       expect(messageField()).toHaveValue(MESSAGE);
     });
@@ -278,6 +279,22 @@ describe('ContactPage - a signed-in account', () => {
     expect(client.sendAsVisitor).not.toHaveBeenCalled();
     expect(await inPage().findByText(/הפנייה נשלחה/)).toBeInTheDocument();
     expect(screen.getByText('dana@example.com')).toBeInTheDocument();
+  });
+
+  it('tells an account that never verified its address that the answer goes to an address that may be wrong, and how to fix it', async () => {
+    renderPage(createFakeContactClient(), signedIn({ emailVerified: false }));
+    await screen.findByText('dana@example.com');
+    expect(screen.getByText(/עוד לא אומתה/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'עמוד אימות הכתובת' })).toHaveAttribute(
+      'href',
+      '/verify-email',
+    );
+  });
+
+  it('says nothing of the kind to an account whose address was verified', async () => {
+    renderPage(createFakeContactClient(), signedIn({ emailVerified: true }));
+    await screen.findByText('dana@example.com');
+    expect(screen.queryByText(/עוד לא אומתה/)).not.toBeInTheDocument();
   });
 
   it('is open to an account that never verified its address', async () => {

@@ -1,13 +1,20 @@
 import { Types } from 'mongoose';
 import { looksLikeSecret } from '@app/shared';
-import { AppError, TooManyRequestsError } from '../../platform/http/errors.js';
+import { AppError, TooManyRequestsError, UnauthorizedError } from '../../platform/http/errors.js';
 import type { Logger } from '../../platform/logger.js';
 import { createAuditService } from '../audit/audit.service.js';
 import type { RequestMeta } from '../auth/auth.service.js';
+import { UserModel } from '../users/user.model.js';
 import { ContactMessageModel } from './contact-message.model.js';
 import type { AccountMessageInput, VisitorMessageInput } from './contact.schemas.js';
 
-/** The most messages one sender (an account, or an address) can leave in a day. */
+/**
+ * The most messages one ACCOUNT can leave in a day. Not for a visitor: the address a visitor types is not proof of
+ * anything, so a cap on it would let a stranger use up somebody else's way to write (someone who cannot sign in,
+ * most of all) and would be walked around with `+tag` anyway. A visitor is held by the limit per IP on the route
+ * (`contact.routes.ts`), and a captcha belongs to stage 7. The count is not atomic: a burst of requests at the same
+ * moment may leave a few above the cap, which is fine for what it protects.
+ */
 export const MAX_MESSAGES_PER_DAY = 5;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -37,7 +44,7 @@ export const createContactService = ({
 }: ContactDependencies): ContactService => {
   const audit = createAuditService(logger);
 
-  /** The same for both senders: refuse a key, hold the daily limit, store, record that it was sent. */
+  /** The same for both senders: refuse a key, hold an account to the daily limit, store, record that it was sent. */
   const store = async (
     sender: { readonly userId: Types.ObjectId } | { readonly email: string },
     input: { readonly topic: AccountMessageInput['topic']; readonly message: string },
@@ -45,16 +52,34 @@ export const createContactService = ({
   ): Promise<void> => {
     if (looksLikeSecret(input.message)) throw new MessageLooksLikeSecretError();
 
-    const since = new Date(now().getTime() - DAY_MS);
-    const recent = await ContactMessageModel.countDocuments({
-      ...sender,
-      createdAt: { $gte: since },
-    });
-    if (recent >= MAX_MESSAGES_PER_DAY) {
-      throw new TooManyRequestsError('Too many messages today - try again tomorrow');
+    if ('userId' in sender) {
+      const since = new Date(now().getTime() - DAY_MS);
+      const recent = await ContactMessageModel.countDocuments({
+        userId: sender.userId,
+        createdAt: { $gte: since },
+      });
+      if (recent >= MAX_MESSAGES_PER_DAY) {
+        throw new TooManyRequestsError('Too many messages today - try again tomorrow');
+      }
     }
 
-    await ContactMessageModel.create({ ...sender, topic: input.topic, message: input.message });
+    const created = await ContactMessageModel.create({
+      ...sender,
+      topic: input.topic,
+      message: input.message,
+    });
+
+    // The write may have raced the deletion of the account (`account-erasure.ts` sweeps what exists when it runs):
+    // look again now that the row exists, and take it back out when the owner is no longer active - free text is
+    // not left behind for an account that is gone.
+    if (
+      'userId' in sender &&
+      (await UserModel.exists({ _id: sender.userId, status: 'active' })) === null
+    ) {
+      await ContactMessageModel.deleteOne({ _id: created._id });
+      throw new UnauthorizedError();
+    }
+
     // The topic and who it came from, never the text or the address: the log is kept for years.
     audit.record({
       action: 'contact.message_sent',

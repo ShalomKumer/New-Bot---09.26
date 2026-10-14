@@ -1040,6 +1040,42 @@ describe('a deletion that is cut off', () => {
     expect(await ContactMessageModel.countDocuments({ email: OTHER })).toBe(1);
   });
 
+  it('sweeps the address BEFORE the account is gone - a step that fails after it can still be finished', async () => {
+    const user = await makeUser();
+    await ContactMessageModel.create({
+      email: EMAIL,
+      topic: 'account',
+      message: 'with the address',
+    });
+    await UserModel.updateOne({ _id: user._id }, { $set: { status: 'closing' } });
+    const seenWhileAccountExists: boolean[] = [];
+    const original = ContactMessageModel.deleteMany.bind(ContactMessageModel);
+    const watch = vi.spyOn(ContactMessageModel, 'deleteMany').mockImplementation(((
+      filter: unknown,
+    ) => {
+      if (typeof filter === 'object' && filter !== null && 'email' in filter) {
+        return UserModel.exists({ _id: user._id }).then((exists) => {
+          seenWhileAccountExists.push(exists !== null);
+          return original(filter as never);
+        });
+      }
+      return original(filter as never);
+    }) as never);
+    try {
+      await closeAccount({
+        userId: user._id,
+        email: EMAIL,
+        encryptionKey: loadEncryptionKey(env.ENCRYPTION_KEY),
+        now: new Date(),
+      });
+    } finally {
+      watch.mockRestore();
+    }
+    // The first sweep saw the account (the one before the erasure), the second did not.
+    expect(seenWhileAccountExists).toEqual([true, false]);
+    expect(await ContactMessageModel.countDocuments({ email: EMAIL })).toBe(0);
+  });
+
   it('running the erasure twice changes nothing the second time', async () => {
     const user = await accountWithABot();
     const cookie = await signIn();

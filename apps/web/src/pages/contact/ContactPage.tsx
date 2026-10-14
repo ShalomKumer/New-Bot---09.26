@@ -21,7 +21,8 @@ import { CONTACT_TOPIC_LABELS } from '../../lib/contactTopics.js';
 import { validateEmail } from '../auth/validation.js';
 import { isTopic, validateMessage, validateTopic } from './validation.js';
 
-const TOO_MANY_TODAY = 'שלחתם כבר כמה פניות היום. אפשר לנסות שוב מחר';
+/** The limit per IP and the limit per account both answer 429, so the words do not say which, nor for how long. */
+const TOO_MANY = 'נשלחו יותר מדי פניות בזמן קצר. אפשר לנסות שוב מאוחר יותר';
 
 interface Errors {
   readonly email?: string | undefined;
@@ -90,7 +91,7 @@ export const ContactPage = () => {
         setErrors({ message: SECRET_IN_MESSAGE });
         focusFirstInvalid();
       } else if (error instanceof ApiError && error.status === 429) {
-        setFormError(TOO_MANY_TODAY);
+        setFormError(TOO_MANY);
       } else {
         setFormError(describeError(error));
       }
@@ -194,6 +195,19 @@ export const ContactPage = () => {
               {user.email}
             </strong>
             , כתובת החשבון.
+            {!user.emailVerified && (
+              <>
+                {' '}
+                הכתובת הזאת עוד לא אומתה. אם היא שגויה, אפשר לתקן אותה ב
+                <Link
+                  to="/verify-email"
+                  className="font-medium text-accent underline-offset-4 hover:underline"
+                >
+                  עמוד אימות הכתובת
+                </Link>
+                , או להתנתק ולכתוב כאורח עם כתובת אחרת.
+              </>
+            )}
           </p>
         )}
 

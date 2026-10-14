@@ -49,7 +49,7 @@ connectivity monitor, the bot's own numbers - waits until most of the front end 
 
 Shipped most recently: `feature/help-contact` - the help page (`/help`, questions and answers as data, true to the product as
 built, a draft notice, no result promised) and writing to the operator (`/contact`, open to a visitor and to any signed-in
-account, a text shaped like a key refused, five a day per sender), read in the operator's inbox (`/admin/messages`: who
+account, a text shaped like a key refused, five a day per account, a visitor held by the limit per IP), read in the operator's inbox (`/admin/messages`: who
 wrote, whether that address is proven, mark handled; every look and every press recorded before it happens); the messages
 are in the personal-data map (an account's in its copy and erased with it, a visitor's expire and go with an account that had
 the address) (`docs/admin.md`, "The inbox") -, before it `feature/admin-consents` - the consents report for the operator (`/admin/consents`): counts only, of

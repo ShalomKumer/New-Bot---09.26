@@ -252,10 +252,20 @@ key - is refused with `400 CONTACT_LOOKS_LIKE_SECRET` and **not stored and not l
 before sending (`looksLikeSecret` in `@app/shared`) and says why. A password or a code cannot be recognised, and the
 page asks people not to write one.
 
-**Limits against a flood.** A limit per IP on the route (5 an hour for a visitor, 10 for an account) and **five messages
-per sender per day** counted in the database (per address cleaned to lower case, or per account), so a rotating IP does
-not buy more than five per address. There is no captcha (it needs a provider key: stage 7). The answer is the same for
-any address - it is never looked up, so the form tells nobody whether an account exists.
+**Limits against a flood.** What holds a visitor is **the limit per IP on the route** (5 an hour; 10 for an account), and it
+counts every request, a refused one too - so five badly typed forms from one address use up the hour, and everyone behind one
+shared address shares the five. On top of it an **account** is held to **five messages a day**, counted in the database. The
+count is not atomic: a burst of requests at the same moment can leave a few above five. A visitor has **no cap on the address
+they type**, on purpose: the address proves nothing, so a cap on it would let a stranger use up somebody else's way to write -
+the person who cannot sign in, most of all - and `+tag` walks around it anyway. There is no captcha (it needs a provider key:
+stage 7). The answer is the same for any address - it is never looked up, so the form tells nobody whether an account exists.
+The page says "too many in a short time" for a `429` and does not say for how long: two limits answer the same way.
+
+**What the text refuses, and what it does not.** A run of 32 or more of `A-Z a-z 0-9 - _` is refused, which catches an
+exchange key. It does not catch a key split by spaces or lookalike characters, standard base64 (`+`, `/`, `=` end a run), or a
+key in the address field (a visitor's address is only checked for being an address). It also refuses what is not a key but
+looks like one: a UUID, a transaction id, a long link. The page says why and the person removes it. The rule is a net, not a
+guarantee: the page asks people not to write a password, a code or a key, and the operator should not assume none arrived.
 
 **The inbox answer** is an allowlist, like the other operator pages: the fields read from the database are named
 (`MESSAGE_PROJECTION`; not `handledBy`), the fields read from the sender's account are `email emailVerified` (tied to the
@@ -265,7 +275,9 @@ nor repeated - pinned by an `explain` test.
 
 **Marking handled** is the first write in the operator's window and changes only the message. It is **recorded before it
 happens and awaited** (`recordStrict`): if the log cannot be written the request fails and the message stays open; the
-reverse (a change that was not recorded) cannot happen. The change is one atomic write that only an open message passes,
+reverse (a change that was not recorded) cannot happen. The entry says that the operator **pressed** it, as `success`: if the
+change itself then fails (a database error) the log holds an attempt and the message stays open, and every further press on a
+message that is handled already writes another entry. The change is one atomic write that only an open message passes,
 so pressing twice, or two operators pressing together, changes it once and the second sees the same answer. There is no
 "reopen": a message marked by mistake is still readable under "handled".
 
@@ -339,9 +351,12 @@ gives each "mark handled" button a name of its own (the topic and who wrote), so
   fixed in the database. The operator learns of a message only by looking: there is no mail per message until a mail
   provider exists (stage 7).
 - **A visitor's address is unproven, and anyone can type anyone's address.** Someone can write to the operator "as" another
-  person (the operator replies to that person, who did not write). The five-a-day limit per address means it cannot be a
-  flood, and the operator's rule (never act on an account from such a message) is what keeps it harmless; a captcha and a
-  confirm-by-mail step are stage 7.
+  person (the operator replies to that person, who did not write), and a visitor is bounded only by the limit per IP - a
+  flood from many addresses is not prevented. The operator's rule (never act on an account from such a message) is what
+  keeps a message harmless; a captcha and a confirm-by-mail step are stage 7.
+- **An account that never verified its address writes with an address that may be the typo it is writing about.** The
+  contact page says so and points at the page that fixes it, or at writing as a visitor.
+- **A message of only invisible characters** (zero-width spaces) passes the minimum length. It costs the operator a glance.
 - **No rate limit of its own** (only the global one): an admin account that is taken over could page through
   every person, and through the whole log. Two-factor on every admin is the protection; a limit and an alert on
   `admin.users_list` / `admin.audit_list` volume belong to "Ready for real money" (stage 7).
