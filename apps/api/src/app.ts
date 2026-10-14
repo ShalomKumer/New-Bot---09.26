@@ -36,6 +36,8 @@ import {
   createGoogleOAuthClient,
   type GoogleOAuthClient,
 } from './modules/auth/google/google-client.js';
+import { createAdminUsersRouter } from './modules/admin-users/admin-users.routes.js';
+import { createAdminUsersService } from './modules/admin-users/admin-users.service.js';
 import { createAdminBotsRouter, createBotsCatalogRouter } from './modules/bots/bot.routes.js';
 import { createBotNotifier } from './modules/bots/bot-notifier.js';
 import { createBotService } from './modules/bots/bot.service.js';
@@ -210,6 +212,15 @@ export const createApp = ({
       env,
       service: createDevicesService({ logger }),
       requireAuth: requireVerifiedAuth,
+    }),
+  );
+
+  // The operator's window on the people who have an account. Admin with two-factor only, read only.
+  app.use(
+    '/api/admin/users',
+    createAdminUsersRouter({
+      service: createAdminUsersService({ logger }),
+      requireAuth: requireProductAuth,
     }),
   );
 
