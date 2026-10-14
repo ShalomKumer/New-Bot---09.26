@@ -50,7 +50,10 @@ const useProductLinks = (): readonly ProductLink[] | null => {
     { to: '/bots', label: 'בוטים' },
     // Presentation only: the API closes the admin routes to anyone but an admin with two-factor.
     ...(user.role === 'admin' && user.twoFactorEnabled
-      ? [{ to: '/admin/users', label: 'משתמשים' }]
+      ? [
+          { to: '/admin/users', label: 'משתמשים' },
+          { to: '/admin/audit', label: 'יומן אבטחה' },
+        ]
       : []),
   ];
 };

@@ -37,6 +37,8 @@ import {
   createGoogleOAuthClient,
   type GoogleOAuthClient,
 } from './modules/auth/google/google-client.js';
+import { createAdminAuditRouter } from './modules/admin-audit/admin-audit.routes.js';
+import { createAdminAuditService } from './modules/admin-audit/admin-audit.service.js';
 import { createAdminUsersRouter } from './modules/admin-users/admin-users.routes.js';
 import { createAdminUsersService } from './modules/admin-users/admin-users.service.js';
 import { createAdminBotsRouter, createBotsCatalogRouter } from './modules/bots/bot.routes.js';
@@ -221,6 +223,14 @@ export const createApp = ({
     '/api/admin/users',
     createAdminUsersRouter({
       service: createAdminUsersService({ logger }),
+      requireAuth: requireProductAuth,
+    }),
+  );
+  // The security log, read by the operator. The same gate, read only.
+  app.use(
+    '/api/admin/audit',
+    createAdminAuditRouter({
+      service: createAdminAuditService({ logger }),
       requireAuth: requireProductAuth,
     }),
   );

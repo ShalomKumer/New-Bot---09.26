@@ -297,7 +297,7 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
       outcome: yes,
       createdAt: yes,
       targetId: no(
-        "it names what the entry was about, which is another person's account when the person acted on someone: an admin who looked at an account (`admin.user_view`) is logged with the id of the account they looked at. Never given back; whether the person should be told who looked at them is a question for the lawyer",
+        "it names what the entry was about, which is another person's account when the person acted on someone: an admin who looked at an account (`admin.user_view`, or the log filtered by it, `admin.audit_list`) is logged with the id of the account they looked at. Never given back; whether the person should be told who looked at them is a question for the lawyer",
       ),
       ip: no(
         "a failed sign-in or a reset request is logged under the account it was aimed at, with the address of whoever sent it - another person's data. The person's own addresses are in `devices` and `consents`",

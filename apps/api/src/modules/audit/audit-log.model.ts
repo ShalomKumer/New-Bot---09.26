@@ -13,7 +13,7 @@ import { model, Schema, Types, type InferSchemaType, type Model } from 'mongoose
 const auditLogSchema = new Schema(
   {
     /** Absent for anonymous events such as a failed sign-in attempt. */
-    actorUserId: { type: Types.ObjectId, ref: 'User', index: true },
+    actorUserId: { type: Types.ObjectId, ref: 'User' },
 
     action: { type: String, required: true, maxlength: 100 },
 
@@ -36,10 +36,26 @@ const auditLogSchema = new Schema(
   { timestamps: false },
 );
 
-auditLogSchema.index({ createdAt: -1 });
-// A person's own log, newest first: the data export reads it capped, and anyone can add rows to it.
-auditLogSchema.index({ actorUserId: 1, createdAt: -1 });
-auditLogSchema.index({ action: 1, createdAt: -1 });
+// Every index ends in `_id`: the operator's log (`admin-audit`) pages through entries that share a
+// millisecond by (time, id), and an index without the id cannot serve that order, so the database would
+// read and sort the whole range to return 50 rows - on a log that only grows. (Each one still serves a
+// sort by time alone, which is what a person's page, the data export and the other readers ask.)
+auditLogSchema.index({ createdAt: -1, _id: -1 });
+// A person's own log, newest first: the data export reads it capped, and anyone can add rows to it. It
+// is also every read by `actorUserId` alone (a prefix), so the field needs no index of its own.
+auditLogSchema.index({ actorUserId: 1, createdAt: -1, _id: -1 });
+auditLogSchema.index({ action: 1, createdAt: -1, _id: -1 });
+// What was done TO an account (who looked at a person): only the rows that name a target hold a key.
+auditLogSchema.index(
+  { targetId: 1, createdAt: -1, _id: -1 },
+  { partialFilterExpression: { targetId: { $exists: true } } },
+);
+// "Failures only", the question asked most: a small index of the failures alone, so a flood of successes
+// cannot push them far from the front of the plain index.
+auditLogSchema.index(
+  { outcome: 1, createdAt: -1, _id: -1 },
+  { partialFilterExpression: { outcome: 'failure' } },
+);
 
 export type AuditLog = InferSchemaType<typeof auditLogSchema>;
 export const AuditLogModel: Model<AuditLog> = model<AuditLog>('AuditLog', auditLogSchema);

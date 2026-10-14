@@ -199,12 +199,13 @@ address that verified meanwhile does not outlive its account); a release does no
 - **Every list is capped at its newest rows** (`DEFAULT_ROW_LIMIT`, 20,000, unless the map sets less; the log is set to
   5,000) and the file says which sections were cut (`truncated`). The log because anyone can add rows to it by trying
   the account; the orders because they grow with every signal; the rest so no download is unbounded. The log is
-  read by `{ actorUserId, createdAt }` (an index of its own - run `pnpm db:indexes` on deploy).
+  read by `{ actorUserId, createdAt, _id }` (an index of its own - run `pnpm db:indexes` on deploy).
 - **A bot's `disabledReason`** is left out: it is free text that the signal worker may fill with exchange or server error
   text. `status` and `pauseReason` (a fixed list) say what state the bot is in. Revisit with the worker.
 - **The target of a log entry** (`targetId`) is left out: for an admin acting on someone it names another person's
   account - since `feature/admin-users`, every look at a person's page is a `admin.user_view` entry with that person's
-  id (`docs/admin.md`). `targetType` stays. Revisit when an admin route changes an account.
+  id, and a look at the security log filtered by a person is an `admin.audit_list` entry with theirs
+  (`docs/admin.md`). `targetType` stays. Revisit when an admin route changes an account.
 - **If the answer is lost after the server built the file** (the connection drops mid-download), the link is spent:
   the person asks for a new one. Spending first is what makes it single-use; the page keeps the file it was given
   only against a failure of the browser's own save. Likewise a session that ends between opening the link and

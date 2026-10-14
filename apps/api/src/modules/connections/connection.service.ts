@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { Types, type HydratedDocument } from 'mongoose';
 import {
   canTransitionConnectionStatus,
+  type AuditAction,
   type BotStatus,
   type ConnectionStatus,
   type ExchangeId,
@@ -266,7 +267,7 @@ export const createConnectionService = ({
   /** Records why a request on a bot's account was refused, against the bot it was for. */
   const failureRecorder =
     (
-      action: string,
+      action: AuditAction,
       current: HydratedDocument<Connection>,
       userId: string,
       meta: RequestMeta,

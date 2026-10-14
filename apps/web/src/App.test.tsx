@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { App } from './App.js';
+import { createFakeAdminAuditClient } from './test/fakeAdminAuditClient.js';
 import { createFakeAdminUsersClient } from './test/fakeAdminUsersClient.js';
 import { createFakeAuthClient, sampleUser } from './test/fakeAuthClient.js';
 import { createFakeBotsClient, sampleCatalogBot, sampleConnection } from './test/fakeBotsClient.js';
@@ -12,10 +13,16 @@ const renderAt = (
   client = createFakeAuthClient(),
   botsClient = createFakeBotsClient(),
   adminUsersClient = createFakeAdminUsersClient(),
+  adminAuditClient = createFakeAdminAuditClient(),
 ) => {
   render(
     <MemoryRouter initialEntries={[route]}>
-      <App client={client} botsClient={botsClient} adminUsersClient={adminUsersClient} />
+      <App
+        client={client}
+        botsClient={botsClient}
+        adminUsersClient={adminUsersClient}
+        adminAuditClient={adminAuditClient}
+      />
     </MemoryRouter>,
   );
   return client;
@@ -403,6 +410,48 @@ describe('App routing', () => {
     renderAt('/admin/users', client, undefined, adminUsersClient);
     expect(await screen.findByRole('heading', { level: 1, name: 'משתמשים' })).toBeVisible();
     expect(adminUsersClient.listUsers).toHaveBeenCalled();
+  });
+
+  it('keeps the security log behind sign-in', async () => {
+    renderAt('/admin/audit');
+    expect(await screen.findByRole('heading', { level: 1, name: 'התחברות' })).toBeVisible();
+  });
+
+  it('does not show the security log to a verified non-admin, and asks the API for nothing', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ role: 'user', emailVerified: true }));
+    const adminAuditClient = createFakeAdminAuditClient();
+
+    renderAt('/admin/audit', client, undefined, undefined, adminAuditClient);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'הדף לא נמצא' })).toBeVisible();
+    expect(adminAuditClient.listAudit).not.toHaveBeenCalled();
+  });
+
+  it('sends an admin without two-factor to turn it on before the security log, and asks the API for nothing', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ role: 'admin', emailVerified: true }));
+    const adminAuditClient = createFakeAdminAuditClient();
+
+    renderAt('/admin/audit', client, undefined, undefined, adminAuditClient);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'נדרש אימות דו-שלבי' }),
+    ).toBeVisible();
+    expect(adminAuditClient.listAudit).not.toHaveBeenCalled();
+  });
+
+  it('serves the security log to an admin with two-factor on', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(
+      sampleUser({ role: 'admin', emailVerified: true, twoFactorEnabled: true }),
+    );
+    const adminAuditClient = createFakeAdminAuditClient();
+
+    renderAt('/admin/audit', client, undefined, undefined, adminAuditClient);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'יומן אבטחה' })).toBeVisible();
+    expect(adminAuditClient.listAudit).toHaveBeenCalledWith({});
   });
 
   it('serves one person to an admin with two-factor on', async () => {

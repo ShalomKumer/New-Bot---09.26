@@ -15,35 +15,33 @@ describe('createAuditService', () => {
     const audit = createAuditService(logger);
 
     // Refused by the schema (a browser string longer than the log stores): the call itself is silent...
-    expect(() =>
-      audit.record({ action: 'test.background.refused', userAgent: 'U'.repeat(500) }),
-    ).not.toThrow();
+    expect(() => audit.record({ action: 'guide.saved', userAgent: 'U'.repeat(500) })).not.toThrow();
     // ...and the failure is logged, never lost without a word.
     await vi.waitFor(() => {
       expect(lines.join('')).toContain('Failed to write audit log entry');
     });
-    expect(lines.join('')).toContain('test.background.refused');
-    expect(await AuditLogModel.countDocuments({ action: 'test.background.refused' })).toBe(0);
+    expect(lines.join('')).toContain('guide.saved');
+    expect(await AuditLogModel.countDocuments({ action: 'guide.saved' })).toBe(0);
   });
 
   it('record writes an entry that is accepted', async () => {
     const audit = createAuditService(createLogger(createTestEnv()));
-    audit.record({ action: 'test.background.ok' });
+    audit.record({ action: 'guide.saved' });
     await vi.waitFor(async () => {
-      expect(await AuditLogModel.countDocuments({ action: 'test.background.ok' })).toBe(1);
+      expect(await AuditLogModel.countDocuments({ action: 'guide.saved' })).toBe(1);
     });
   });
 
   it('recordStrict is awaited and writes the entry', async () => {
     const audit = createAuditService(createLogger(createTestEnv()));
     await audit.recordStrict({
-      action: 'test.strict',
+      action: 'guide.image_uploaded',
       outcome: 'failure',
       targetType: 'user',
       targetId: 'abc',
       metadata: { reason: 'because' },
     });
-    const row = await AuditLogModel.findOne({ action: 'test.strict' });
+    const row = await AuditLogModel.findOne({ action: 'guide.image_uploaded' });
     expect(row?.outcome).toBe('failure');
     expect(row?.targetId).toBe('abc');
     expect(row?.metadata).toEqual({ reason: 'because' });
@@ -52,8 +50,8 @@ describe('createAuditService', () => {
   it('recordStrict rejects when the entry cannot be written - the caller must not go on', async () => {
     const audit = createAuditService(createLogger(createTestEnv()));
     await expect(
-      audit.recordStrict({ action: 'test.strict.refused', userAgent: 'U'.repeat(500) }),
+      audit.recordStrict({ action: 'guide.saved', userAgent: 'U'.repeat(500) }),
     ).rejects.toThrow();
-    expect(await AuditLogModel.countDocuments({ action: 'test.strict.refused' })).toBe(0);
+    expect(await AuditLogModel.countDocuments({ action: 'guide.saved' })).toBe(0);
   });
 });

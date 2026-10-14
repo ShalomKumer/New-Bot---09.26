@@ -167,6 +167,21 @@ describe('AdminUserPage', () => {
     expect(gone).not.toHaveTextContent('אין קישוריות');
   });
 
+  it('leads from the events to the whole log of the account, and to who looked at it', async () => {
+    renderPage();
+    await waitFor(() => section('אירועי אבטחה אחרונים'));
+    const events = section('אירועי אבטחה אחרונים');
+
+    expect(within(events).getByRole('link', { name: 'כל היומן של החשבון' })).toHaveAttribute(
+      'href',
+      `/admin/audit?actor=${ID}`,
+    );
+    expect(within(events).getByRole('link', { name: 'מי צפה בחשבון הזה' })).toHaveAttribute(
+      'href',
+      `/admin/audit?target=${ID}`,
+    );
+  });
+
   it('lists the security events with the action, the address, the browser and the reason', async () => {
     renderPage(
       createFakeAdminUsersClient({

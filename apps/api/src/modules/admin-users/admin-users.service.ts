@@ -268,9 +268,9 @@ export const createAdminUsersService = ({ logger }: AdminUsersDependencies): Adm
           .sort({ createdAt: -1, _id: -1 })
           .limit(SECTION_LIMIT + 1)
           .lean(),
-        // Sorted by time alone: `{ actorUserId, createdAt }` is the index, and a tie-breaker on `_id`
-        // would make the database read and sort every entry of the account (which anyone can add
-        // to - a failed sign-in is logged under the account it tried) to return the newest 50.
+        // Sorted by time alone, which the index `{ actorUserId, createdAt, _id }` serves as a prefix: the
+        // database walks the account's entries newest first and stops at 51 (which anyone can add to - a
+        // failed sign-in is logged under the account it tried).
         AuditLogModel.find({ actorUserId: _id })
           .select('action outcome ip userAgent createdAt metadata.reason')
           .sort({ createdAt: -1 })
