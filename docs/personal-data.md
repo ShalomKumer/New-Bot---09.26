@@ -203,7 +203,8 @@ address that verified meanwhile does not outlive its account); a release does no
 - **A bot's `disabledReason`** is left out: it is free text that the signal worker may fill with exchange or server error
   text. `status` and `pauseReason` (a fixed list) say what state the bot is in. Revisit with the worker.
 - **The target of a log entry** (`targetId`) is left out: for an admin acting on someone it names another person's
-  account. `targetType` stays. Revisit when admin routes act on accounts.
+  account - since `feature/admin-users`, every look at a person's page is a `admin.user_view` entry with that person's
+  id (`docs/admin.md`). `targetType` stays. Revisit when an admin route changes an account.
 - **If the answer is lost after the server built the file** (the connection drops mid-download), the link is spent:
   the person asks for a new one. Spending first is what makes it single-use; the page keeps the file it was given
   only against a failure of the browser's own save. Likewise a session that ends between opening the link and
@@ -212,8 +213,9 @@ address that verified meanwhile does not outlive its account); a release does no
   not in a fragment: the page is behind sign-in, and the way back after signing in keeps the path and the query, not
   the fragment. It reaches the web host's access log for the hour it lives; redeeming it needs the owner's session,
   and the site sends `Referrer-Policy: no-referrer`.
-- **Entries where the person is the _target_** (an admin acting on their account) are not in `securityLog`: it holds the
-  actions the person made.
+- **Entries where the person is the _target_** (an admin who looked at their account, `admin.user_view`) are not in
+  `securityLog`: it holds the actions the person made. Whether they must be told who looked is a question for the
+  lawyer (`docs/admin.md`).
 - **Data at processors** (the hosting, the mail provider, Google, the exchange) is not in the file; the privacy policy
   says who they are.
 - **A snapshot.** The file is built when the button is pressed. Nothing keeps it.

@@ -3,12 +3,15 @@ import type { RenderResult } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router';
 import type { InitialEntry } from 'react-router';
+import type { AdminUsersClient } from '../api/adminUsersClient.js';
 import type { AuthClient } from '../api/authClient.js';
 import type { BotsClient } from '../api/botsClient.js';
+import { AdminUsersClientProvider } from '../contexts/AdminUsersClientContext.js';
 import { AnnouncerProvider } from '../contexts/AnnouncerContext.js';
 import { AuthProvider } from '../contexts/AuthContext.js';
 import { BotsClientProvider } from '../contexts/BotsClientContext.js';
 import { ThemeProvider } from '../contexts/ThemeContext.js';
+import { createFakeAdminUsersClient } from './fakeAdminUsersClient.js';
 import { createFakeAuthClient } from './fakeAuthClient.js';
 import { createFakeBotsClient } from './fakeBotsClient.js';
 
@@ -16,6 +19,7 @@ export interface RenderAppOptions {
   readonly route?: InitialEntry;
   readonly client?: AuthClient;
   readonly botsClient?: BotsClient;
+  readonly adminUsersClient?: AdminUsersClient;
 }
 
 /** Renders with every provider a component may expect, at the given route. */
@@ -25,6 +29,7 @@ export const renderApp = (
     route = '/',
     client = createFakeAuthClient(),
     botsClient = createFakeBotsClient(),
+    adminUsersClient = createFakeAdminUsersClient(),
   }: RenderAppOptions = {},
 ): RenderResult =>
   render(
@@ -32,7 +37,9 @@ export const renderApp = (
       <ThemeProvider>
         <AuthProvider client={client}>
           <BotsClientProvider client={botsClient}>
-            <AnnouncerProvider>{ui}</AnnouncerProvider>
+            <AdminUsersClientProvider client={adminUsersClient}>
+              <AnnouncerProvider>{ui}</AnnouncerProvider>
+            </AdminUsersClientProvider>
           </BotsClientProvider>
         </AuthProvider>
       </ThemeProvider>

@@ -5,6 +5,7 @@ import { googleOAuthConfig, type Env } from './platform/env.js';
 import type { Logger } from './platform/logger.js';
 import { createConsoleMailer, type Mailer } from './platform/mail/mailer.js';
 import { createErrorHandler, notFoundHandler } from './platform/http/error-handler.js';
+import { requestForLog } from './platform/http/request-log.js';
 import {
   createCorsMiddleware,
   createGlobalRateLimit,
@@ -36,6 +37,8 @@ import {
   createGoogleOAuthClient,
   type GoogleOAuthClient,
 } from './modules/auth/google/google-client.js';
+import { createAdminUsersRouter } from './modules/admin-users/admin-users.routes.js';
+import { createAdminUsersService } from './modules/admin-users/admin-users.service.js';
 import { createAdminBotsRouter, createBotsCatalogRouter } from './modules/bots/bot.routes.js';
 import { createBotNotifier } from './modules/bots/bot-notifier.js';
 import { createBotService } from './modules/bots/bot.service.js';
@@ -100,7 +103,7 @@ export const createApp = ({
   // One proxy hop (load balancer) so client IPs are correct for rate limiting.
   app.set('trust proxy', 1);
 
-  app.use(pinoHttp({ logger }));
+  app.use(pinoHttp({ logger, serializers: { req: requestForLog } }));
   app.use(createSecurityHeaders(env));
   app.use(createCorsMiddleware(env));
   app.use(createGlobalRateLimit(env));
@@ -210,6 +213,15 @@ export const createApp = ({
       env,
       service: createDevicesService({ logger }),
       requireAuth: requireVerifiedAuth,
+    }),
+  );
+
+  // The operator's window on the people who have an account. Admin with two-factor only, read only.
+  app.use(
+    '/api/admin/users',
+    createAdminUsersRouter({
+      service: createAdminUsersService({ logger }),
+      requireAuth: requireProductAuth,
     }),
   );
 

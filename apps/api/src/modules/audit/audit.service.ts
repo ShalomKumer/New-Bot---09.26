@@ -17,25 +17,37 @@ export interface AuditEntry {
 export interface AuditService {
   /** Fire-and-forget. A failure to write the audit log is logged, never thrown. */
   record(entry: AuditEntry): void;
+  /**
+   * Awaited: resolves once the entry is written and REJECTS if it could not be. For an action that must
+   * not happen unrecorded - a look at other people's data - where the caller writes the entry before it
+   * answers, so a record that failed is a request that fails.
+   */
+  recordStrict(entry: AuditEntry): Promise<void>;
 }
+
+const documentOf = (entry: AuditEntry) => ({
+  action: entry.action,
+  outcome: entry.outcome ?? 'success',
+  ...(entry.actorUserId !== undefined ? { actorUserId: entry.actorUserId } : {}),
+  ...(entry.targetType !== undefined ? { targetType: entry.targetType } : {}),
+  ...(entry.targetId !== undefined ? { targetId: entry.targetId } : {}),
+  ...(entry.ip !== undefined ? { ip: entry.ip } : {}),
+  ...(entry.userAgent !== undefined ? { userAgent: entry.userAgent } : {}),
+  ...(entry.metadata !== undefined ? { metadata: entry.metadata } : {}),
+});
 
 /**
  * The audit trail must never be the reason a request fails - but it must also
- * never fail silently, so every write error is logged at error level.
+ * never fail silently, so every write error is logged at error level. (`recordStrict` is the
+ * deliberate exception: its caller chose to fail with it.)
  */
 export const createAuditService = (logger: Logger): AuditService => ({
   record: (entry) => {
-    void AuditLogModel.create({
-      action: entry.action,
-      outcome: entry.outcome ?? 'success',
-      ...(entry.actorUserId !== undefined ? { actorUserId: entry.actorUserId } : {}),
-      ...(entry.targetType !== undefined ? { targetType: entry.targetType } : {}),
-      ...(entry.targetId !== undefined ? { targetId: entry.targetId } : {}),
-      ...(entry.ip !== undefined ? { ip: entry.ip } : {}),
-      ...(entry.userAgent !== undefined ? { userAgent: entry.userAgent } : {}),
-      ...(entry.metadata !== undefined ? { metadata: entry.metadata } : {}),
-    }).catch((error: unknown) => {
+    void AuditLogModel.create(documentOf(entry)).catch((error: unknown) => {
       logger.error({ err: error, action: entry.action }, 'Failed to write audit log entry');
     });
+  },
+  recordStrict: async (entry) => {
+    await AuditLogModel.create(documentOf(entry));
   },
 });

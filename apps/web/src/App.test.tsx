@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { App } from './App.js';
+import { createFakeAdminUsersClient } from './test/fakeAdminUsersClient.js';
 import { createFakeAuthClient, sampleUser } from './test/fakeAuthClient.js';
 import { createFakeBotsClient, sampleCatalogBot, sampleConnection } from './test/fakeBotsClient.js';
 
@@ -10,10 +11,11 @@ const renderAt = (
   route: string,
   client = createFakeAuthClient(),
   botsClient = createFakeBotsClient(),
+  adminUsersClient = createFakeAdminUsersClient(),
 ) => {
   render(
     <MemoryRouter initialEntries={[route]}>
-      <App client={client} botsClient={botsClient} />
+      <App client={client} botsClient={botsClient} adminUsersClient={adminUsersClient} />
     </MemoryRouter>,
   );
   return client;
@@ -359,6 +361,60 @@ describe('App routing', () => {
     renderAt('/strategies/new', client);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'הדף לא נמצא' })).toBeVisible();
+  });
+
+  it('keeps the people list behind sign-in', async () => {
+    renderAt('/admin/users');
+    expect(await screen.findByRole('heading', { level: 1, name: 'התחברות' })).toBeVisible();
+  });
+
+  it('does not show the people list or one person to a verified non-admin', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ role: 'user', emailVerified: true }));
+    const adminUsersClient = createFakeAdminUsersClient();
+
+    renderAt('/admin/users/507f1f77bcf86cd799439011', client, undefined, adminUsersClient);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'הדף לא נמצא' })).toBeVisible();
+    expect(adminUsersClient.getUser).not.toHaveBeenCalled();
+    expect(adminUsersClient.listUsers).not.toHaveBeenCalled();
+  });
+
+  it('sends an admin without two-factor to turn it on, and asks the API for nothing', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ role: 'admin', emailVerified: true }));
+    const adminUsersClient = createFakeAdminUsersClient();
+
+    renderAt('/admin/users', client, undefined, adminUsersClient);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'נדרש אימות דו-שלבי' }),
+    ).toBeVisible();
+    expect(adminUsersClient.listUsers).not.toHaveBeenCalled();
+  });
+
+  it('serves the people list and one person to an admin with two-factor on', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(
+      sampleUser({ role: 'admin', emailVerified: true, twoFactorEnabled: true }),
+    );
+    const adminUsersClient = createFakeAdminUsersClient();
+
+    renderAt('/admin/users', client, undefined, adminUsersClient);
+    expect(await screen.findByRole('heading', { level: 1, name: 'משתמשים' })).toBeVisible();
+    expect(adminUsersClient.listUsers).toHaveBeenCalled();
+  });
+
+  it('serves one person to an admin with two-factor on', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(
+      sampleUser({ role: 'admin', emailVerified: true, twoFactorEnabled: true }),
+    );
+    const adminUsersClient = createFakeAdminUsersClient();
+
+    renderAt('/admin/users/507f1f77bcf86cd799439011', client, undefined, adminUsersClient);
+    expect(await screen.findByRole('heading', { level: 1, name: 'פרטי משתמש' })).toBeVisible();
+    expect(adminUsersClient.getUser).toHaveBeenCalledWith('507f1f77bcf86cd799439011');
   });
 
   it('serves the new-strategy page to a verified admin', async () => {
