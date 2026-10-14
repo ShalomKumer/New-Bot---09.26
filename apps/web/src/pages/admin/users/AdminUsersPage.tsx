@@ -229,55 +229,55 @@ export const AdminUsersPage = () => {
         role="search"
         aria-label="חיפוש משתמשים"
         onSubmit={submit}
-        className="flex flex-col gap-4 sm:flex-row sm:items-end"
+        className="flex flex-col gap-4"
       >
-        <div className="min-w-0 flex-1">
-          <Input
-            label="חיפוש לפי תחילת אימייל או מזהה"
-            type="text"
-            dir="ltr"
-            autoComplete="off"
-            spellCheck={false}
-            maxLength={Q_MAX}
-            value={draft.q}
-            onChange={(event) => setDraft({ ...draft, q: event.target.value })}
-          />
+        <Input
+          label="חיפוש לפי תחילת אימייל או מזהה"
+          type="text"
+          dir="ltr"
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={Q_MAX}
+          value={draft.q}
+          onChange={(event) => setDraft({ ...draft, q: event.target.value })}
+        />
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
+          <div className="sm:w-44">
+            <Select
+              label="מצב החשבון"
+              value={draft.status}
+              onChange={(event) => {
+                const parsed = userStatusSchema.safeParse(event.target.value);
+                setDraft({ ...draft, status: parsed.success ? parsed.data : '' });
+              }}
+            >
+              <option value="">הכול</option>
+              {userStatusSchema.options.map((status) => (
+                <option key={status} value={status}>
+                  {USER_STATUS_LABELS[status]}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div className="sm:w-72">
+            <Select
+              label="מצב המסמכים"
+              value={draft.legal}
+              onChange={(event) => {
+                const parsed = legalStandingSchema.safeParse(event.target.value);
+                setDraft({ ...draft, legal: parsed.success ? parsed.data : '' });
+              }}
+            >
+              <option value="">הכול</option>
+              {legalStandingSchema.options.map((standing) => (
+                <option key={standing} value={standing}>
+                  {LEGAL_STANDING_LABELS[standing]}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <Button type="submit">חיפוש</Button>
         </div>
-        <div className="sm:w-40">
-          <Select
-            label="מצב החשבון"
-            value={draft.status}
-            onChange={(event) => {
-              const parsed = userStatusSchema.safeParse(event.target.value);
-              setDraft({ ...draft, status: parsed.success ? parsed.data : '' });
-            }}
-          >
-            <option value="">הכול</option>
-            {userStatusSchema.options.map((status) => (
-              <option key={status} value={status}>
-                {USER_STATUS_LABELS[status]}
-              </option>
-            ))}
-          </Select>
-        </div>
-        <div className="sm:w-56">
-          <Select
-            label="מסמכים"
-            value={draft.legal}
-            onChange={(event) => {
-              const parsed = legalStandingSchema.safeParse(event.target.value);
-              setDraft({ ...draft, legal: parsed.success ? parsed.data : '' });
-            }}
-          >
-            <option value="">הכול</option>
-            {legalStandingSchema.options.map((standing) => (
-              <option key={standing} value={standing}>
-                {LEGAL_STANDING_LABELS[standing]}
-              </option>
-            ))}
-          </Select>
-        </div>
-        <Button type="submit">חיפוש</Button>
       </form>
 
       <p className="text-sm text-ink-muted">

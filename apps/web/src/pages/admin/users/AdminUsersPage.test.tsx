@@ -383,7 +383,7 @@ describe('AdminUsersPage', () => {
         expect(client.listUsers).toHaveBeenCalledWith({ status: 'suspended', legal: 'pending' }),
       );
       expect(screen.getByLabelText('מצב החשבון')).toHaveValue('suspended');
-      expect(screen.getByLabelText('מסמכים')).toHaveValue('pending');
+      expect(screen.getByLabelText('מצב המסמכים')).toHaveValue('pending');
     });
 
     it.each([
@@ -413,7 +413,7 @@ describe('AdminUsersPage', () => {
         'private.person@example.com',
       );
       await userEvent.selectOptions(screen.getByLabelText('מצב החשבון'), 'suspended');
-      await userEvent.selectOptions(screen.getByLabelText('מסמכים'), 'current');
+      await userEvent.selectOptions(screen.getByLabelText('מצב המסמכים'), 'current');
       await userEvent.click(screen.getByRole('button', { name: 'חיפוש' }));
 
       await waitFor(() => expect(where()).toBe('/admin/users?status=suspended&legal=current'));
@@ -436,7 +436,7 @@ describe('AdminUsersPage', () => {
       const client = renderPage();
       await screen.findByText('לא נמצאו משתמשים.');
       await userEvent.type(screen.getByLabelText('חיפוש לפי תחילת אימייל או מזהה'), 'dana');
-      await userEvent.selectOptions(screen.getByLabelText('מסמכים'), 'pending');
+      await userEvent.selectOptions(screen.getByLabelText('מצב המסמכים'), 'pending');
       await userEvent.click(screen.getByRole('button', { name: 'חיפוש' }));
       await waitFor(() =>
         expect(client.listUsers).toHaveBeenLastCalledWith({ q: 'dana', legal: 'pending' }),
@@ -444,14 +444,14 @@ describe('AdminUsersPage', () => {
 
       await userEvent.click(screen.getByRole('button', { name: 'חזרה בהיסטוריה' }));
       await waitFor(() => expect(client.listUsers).toHaveBeenLastCalledWith({}));
-      expect(screen.getByLabelText('מסמכים')).toHaveValue('');
+      expect(screen.getByLabelText('מצב המסמכים')).toHaveValue('');
       expect(screen.getByLabelText('חיפוש לפי תחילת אימייל או מזהה')).toHaveValue('');
 
       await userEvent.click(screen.getByRole('button', { name: 'קדימה בהיסטוריה' }));
       await waitFor(() =>
         expect(client.listUsers).toHaveBeenLastCalledWith({ q: 'dana', legal: 'pending' }),
       );
-      expect(screen.getByLabelText('מסמכים')).toHaveValue('pending');
+      expect(screen.getByLabelText('מצב המסמכים')).toHaveValue('pending');
       expect(screen.getByLabelText('חיפוש לפי תחילת אימייל או מזהה')).toHaveValue('dana');
     });
 
@@ -485,7 +485,7 @@ describe('AdminUsersPage', () => {
     const pressLoadMoreThenGoBack = async (client: ReturnType<typeof historyClient>['client']) => {
       renderPage(client);
       await screen.findByRole('link', { name: 'all@example.com' });
-      await userEvent.selectOptions(screen.getByLabelText('מסמכים'), 'pending');
+      await userEvent.selectOptions(screen.getByLabelText('מצב המסמכים'), 'pending');
       await userEvent.click(screen.getByRole('button', { name: 'חיפוש' }));
       await screen.findByRole('link', { name: 'pending@example.com' });
       await userEvent.click(screen.getByRole('button', { name: 'טעינת עוד משתמשים' }));

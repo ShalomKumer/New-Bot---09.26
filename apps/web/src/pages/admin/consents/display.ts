@@ -4,3 +4,7 @@
  */
 export const share = (part: number, total: number): string =>
   total <= 0 ? '—' : `${String(Math.floor((part * 100) / total))}%`;
+
+/** "חשבון אחד" for one - "1 חשבונות" is not Hebrew. */
+export const accountsCount = (count: number): string =>
+  count === 1 ? 'חשבון אחד' : `${String(count)} חשבונות`;

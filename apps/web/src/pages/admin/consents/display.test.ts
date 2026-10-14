@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { share } from './display.js';
+import { accountsCount, share } from './display.js';
 
 describe('share', () => {
   it('is a whole percent', () => {
@@ -17,5 +17,14 @@ describe('share', () => {
   it('is a dash when there is nobody to take a share of', () => {
     expect(share(0, 0)).toBe('—');
     expect(share(3, 0)).toBe('—');
+  });
+});
+
+describe('accountsCount', () => {
+  it('says one account, and counts the rest', () => {
+    expect(accountsCount(1)).toBe('חשבון אחד');
+    expect(accountsCount(0)).toBe('0 חשבונות');
+    expect(accountsCount(2)).toBe('2 חשבונות');
+    expect(accountsCount(1234)).toBe('1234 חשבונות');
   });
 });

@@ -79,7 +79,7 @@ describe('AdminConsentsPage', () => {
     const rows = within(terms).getAllByRole('listitem');
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent('גרסה 2026-10-108 חשבונותבתוקף');
-    expect(rows[1]).toHaveTextContent('גרסה 2026-01-011 חשבונות');
+    expect(rows[1]).toHaveTextContent('גרסה 2026-01-01חשבון אחד');
     expect(within(rows[1]!).queryByText('בתוקף')).not.toBeInTheDocument();
 
     const privacy = section('מדיניות פרטיות');
@@ -169,6 +169,20 @@ describe('AdminConsentsPage', () => {
       const alert = await screen.findByRole('alert');
       expect(alert).toHaveTextContent('3 חשבונות מסומנים כמי שאישרו ואין להם שורת הסכמה תואמת');
       expect(screen.queryByText('תקין')).not.toBeInTheDocument();
+    });
+
+    it('says "one account" for one, not "1 accounts"', async () => {
+      renderPage(
+        createFakeAdminConsentsClient({
+          getReport: () =>
+            Promise.resolve(sampleConsentsReport({ evidence: { accountsWithoutProof: 1 } })),
+        }),
+      );
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'חשבון אחד מסומן כמי שאישר ואין לו שורת הסכמה תואמת',
+      );
+      expect(screen.getByRole('alert')).not.toHaveTextContent('1 חשבונות');
     });
   });
 

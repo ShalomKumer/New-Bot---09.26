@@ -20,7 +20,7 @@ import { useAdminConsentsClient } from '../../../contexts/AdminConsentsClientCon
 import { useAnnounce } from '../../../contexts/AnnouncerContext.js';
 import { useRedirectOnEmailNotVerified } from '../../../hooks/useRedirectOnEmailNotVerified.js';
 import { documentLabel } from '../users/display.js';
-import { share } from './display.js';
+import { accountsCount, share } from './display.js';
 
 type Load =
   | {
@@ -31,8 +31,9 @@ type Load =
     }
   | { readonly state: 'failed'; readonly run: number; readonly message: string };
 
+// The one action of the card: a 44px target, like the text buttons.
 const LINK =
-  'rounded-full text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent';
+  'inline-flex min-h-11 items-center rounded-full text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent';
 
 /** A version is the date a text took effect; it is written the way the log and the person's page write it. */
 const Version = ({ version }: { readonly version: string }) => <bdi dir="ltr">{version}</bdi>;
@@ -78,7 +79,7 @@ const DocumentSection = ({
               <span>
                 גרסה <Version version={row.version} />
               </span>
-              <span className="text-ink-muted">{row.count} חשבונות</span>
+              <span className="text-ink-muted">{accountsCount(row.count)}</span>
               {row.version === version && <Badge tone="good">בתוקף</Badge>}
             </li>
           ))}
@@ -164,8 +165,10 @@ const Report = ({ report }: { readonly report: AdminConsentsReport }) => {
           </p>
         ) : (
           <Alert tone="error">
-            {evidence.accountsWithoutProof} חשבונות מסומנים כמי שאישרו ואין להם שורת הסכמה תואמת. זה
-            לא אמור לקרות, ויש לבדוק (docs/legal.md, &quot;Looking at the evidence&quot;).
+            {evidence.accountsWithoutProof === 1
+              ? 'חשבון אחד מסומן כמי שאישר ואין לו שורת הסכמה תואמת.'
+              : `${String(evidence.accountsWithoutProof)} חשבונות מסומנים כמי שאישרו ואין להם שורת הסכמה תואמת.`}{' '}
+            זה לא אמור לקרות, ויש לבדוק. הבדיקה מתוארת ב-<bdi dir="ltr">docs/legal.md</bdi>.
           </Alert>
         )}
       </Section>
