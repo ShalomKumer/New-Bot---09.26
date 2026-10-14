@@ -5,7 +5,8 @@ import type { SerializedRequest } from 'pino';
  * down, a typed address would live in the log for as long as the log does.
  */
 const MASKED_PATHS: readonly (readonly [RegExp, string])[] = [
-  [/^\/api\/admin\/users\/[^/]+/, '/api/admin/users/:id'],
+  // `i`: the router matches paths without regard to case, so `/API/Admin/Users/<typed>` is the same page.
+  [/^\/api\/admin\/users\/[^/]+/i, '/api/admin/users/:id'],
 ];
 
 /**

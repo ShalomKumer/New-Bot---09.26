@@ -22,6 +22,11 @@ describe('loggableUrl', () => {
     );
   });
 
+  it('masks it whatever the case of the path, since the router does not tell them apart', () => {
+    expect(loggableUrl('/API/Admin/Users/TYPEDCASE%40example.com')).toBe('/api/admin/users/:id');
+    expect(loggableUrl('/Api/ADMIN/users/x/extra')).toBe('/api/admin/users/:id/extra');
+  });
+
   it('has nothing for nothing', () => {
     expect(loggableUrl(undefined)).toBeUndefined();
   });

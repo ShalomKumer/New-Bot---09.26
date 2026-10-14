@@ -83,8 +83,11 @@ Every look is written to the security log under the **admin's** account, **befor
   a way to read without a trace (found by the QA review of this feature; the same cut protects every sign-in).
 - **What was typed is in no log of ours.** Not in the security log (above), and not in the request log either:
   `platform/http/request-log.ts` writes the path only (never the query string, never the params), and masks the
-  last segment of `/api/admin/users/:id`, which is whatever was typed in the URL. The error handler logs the same
-  masked path. The same serializer keeps a one-time code on a redirect (`?code=` back from Google) out of the log.
+  last segment of `/api/admin/users/:id` (whatever the case: the router does not tell them apart), which is
+  whatever was typed in the URL. The error handler logs the same
+  masked path. The same serializer keeps a one-time code on a redirect (`?code=` back from Google) out of the log, and the logger
+  redacts the `Location` header of a response (the start of a Google sign-in redirects to a URL that carries the
+  state, the nonce and the PKCE challenge).
   What it cannot reach: the browser's history and any reverse proxy or load balancer in front of the API log a
   `GET` URL - the proxy must not log query strings (a deploy item, see the roadmap).
 
