@@ -106,7 +106,8 @@ export interface SessionIssuer {
    * Ends the sign-in behind the refresh cookie it presented (all of it), so that it does not stay live in the
    * database as a device nobody holds: in the account's list of devices, and good for a copy of its cookies, for
    * up to 30 days. Called by every route that sets the cookies of a NEW sign-in, after the sign-in succeeded and
-   * before its cookies are sent; a failed one ends nothing. Recorded as `auth.session_replaced`.
+   * before its cookies are sent; a failed one ends nothing. Recorded as `auth.session_replaced`. Best effort: a
+   * failure to end it is logged and the sign-in goes on (the old one then ends on its own limits).
    */
   endPresentedSignIn(refreshToken: string | undefined, meta: RequestMeta): Promise<void>;
 }
@@ -205,7 +206,16 @@ export const createAuthService = ({ env, logger }: { env: Env; logger: Logger })
     startSignIn,
 
     async endPresentedSignIn(refreshToken, meta) {
-      const ended = await endSignInOf(refreshToken);
+      let ended;
+      try {
+        ended = await endSignInOf(refreshToken);
+      } catch (error) {
+        // Housekeeping after a sign-in that already succeeded: the new cookies overwrite the old ones, so nothing on
+        // the device reaches the old sign-in either way, and failing here would throw away a single-use code or a
+        // challenge for nothing. The old sign-in then ends on its own limits (7 days unused, 30 at most).
+        logger.error({ err: error }, 'Could not end the sign-in the browser held before this one');
+        return;
+      }
       if (ended === null) return;
       audit.record({
         action: 'auth.session_replaced',

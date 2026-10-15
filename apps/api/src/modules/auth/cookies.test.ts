@@ -16,12 +16,37 @@ import {
   grantCookieOptions,
   REFRESH_COOKIE,
   REFRESH_COOKIE_PATH,
+  refreshCookieOptions,
 } from './cookies.js';
 import { HANDSHAKE_COOKIE, HANDSHAKE_COOKIE_PATH } from './google/oauth-handshake.js';
 import { CHALLENGE_TTL_SECONDS } from './two-factor/challenge.js';
 
 const requestWith = (cookies: Record<string, unknown> | undefined): Request =>
   ({ cookies }) as unknown as Request;
+
+describe('the refresh cookie', () => {
+  const now = new Date('2026-10-01T12:00:00.000Z');
+
+  it('lives exactly as long as its session, so the browser stops presenting what the server refuses', () => {
+    const options = refreshCookieOptions(
+      createTestEnv(),
+      new Date(now.getTime() + 7 * 86_400_000),
+      now,
+    );
+
+    expect(options).toMatchObject({
+      httpOnly: true,
+      sameSite: 'lax',
+      path: REFRESH_COOKIE_PATH,
+      maxAge: 7 * 86_400_000,
+    });
+  });
+
+  it('is never given a negative age: a session that is over leaves a cookie that expires at once', () => {
+    expect(refreshCookieOptions(createTestEnv(), new Date(now.getTime() - 1), now).maxAge).toBe(0);
+    expect(refreshCookieOptions(createTestEnv(), now, now).maxAge).toBe(0);
+  });
+});
 
 describe('the two-factor challenge cookie', () => {
   it('is httpOnly, Lax, short-lived and sent only where the sign-in is finished', () => {

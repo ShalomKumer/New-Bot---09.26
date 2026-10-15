@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../../app.js';
 import {
@@ -6,6 +6,7 @@ import {
   createTestEnv,
   createTestLogger,
   useMemoryMongo,
+  waitForAuditCount,
   waitForAuditEntry,
 } from '../../test/helpers.js';
 import { AuditLogModel } from '../audit/audit-log.model.js';
@@ -18,11 +19,17 @@ import {
   refreshExpiryOf,
   signInIsWithinLimit,
 } from './session-lifetime.js';
+import { endSignInOf } from './sessions.js';
 
 useMemoryMongo();
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 const env = createTestEnv();
-const app = createApp({ env, logger: createTestLogger(env), isDatabaseConnected: () => true });
+const logger = createTestLogger(env);
+const app = createApp({ env, logger, isDatabaseConnected: () => true });
 
 const DAY = 24 * 60 * 60 * 1000;
 const PASSWORD = 'correct horse battery staple';
@@ -212,18 +219,57 @@ describe('a sign-in ends after 30 days at most, however often it is used (iron r
     expect((await me(cookieHeader(res))).status).toBe(401);
   });
 
-  it('no longer lists a device past the limit, and does not accept its cookie as proof', async () => {
-    const res = await register(ALICE);
+  it('lists only the sign-ins within the limit, and takes no cookie past it as proof', async () => {
+    const first = await register(ALICE);
     await verified(ALICE);
-    const cookie = cookieHeader(res);
-    const list = () => request(app).get('/api/auth/sessions').set('Cookie', cookie);
+    // Two more sign-ins of the same account from browsers that never presented a cookie: nothing ends them.
+    const second = await login(ALICE);
+    const third = await login(ALICE);
+    const [one, two, three] = await RefreshSessionModel.find().sort({ _id: 1 });
+    expect(new Set([one!.familyId, two!.familyId, three!.familyId]).size).toBe(3);
+    const cookie = cookieHeader(first);
+    const list = (header: string) => request(app).get('/api/auth/sessions').set('Cookie', header);
+    expect((await list(cookie)).body.devices).toHaveLength(3);
 
-    expect((await list()).status).toBe(200);
+    // The second is past 30 days although its row says it has days left; the third predates the field.
     await RefreshSessionModel.updateMany(
-      {},
+      { familyId: two!.familyId },
       { $set: { signedInAt: new Date(Date.now() - 31 * DAY) } },
     );
-    expect((await list()).status).toBe(401);
+    await RefreshSessionModel.collection.updateMany(
+      { familyId: three!.familyId },
+      { $unset: { signedInAt: 1 } },
+    );
+
+    const listed = await list(cookie);
+    expect(listed.status).toBe(200);
+    expect(listed.body.devices).toHaveLength(1);
+
+    // The proof is the refresh cookie of THIS account that is live and within the limit: a live access cookie
+    // with the refresh cookie of the over-limit sign-in is refused (the access cookie alone would have passed).
+    const part = (header: string, name: string) =>
+      header.split('; ').find((c) => c.startsWith(`${name}=`))!;
+    const mixed = `${part(cookie, 'at')}; ${part(cookieHeader(second), 'rt')}`;
+    expect((await list(mixed)).status).toBe(401);
+    const mixedThird = `${part(cookie, 'at')}; ${part(cookieHeader(third), 'rt')}`;
+    expect((await list(mixedThird)).status).toBe(401);
+  });
+
+  it('does not count a sign-in that was already over as ended (so it is not recorded as an event)', async () => {
+    const res = await register(ALICE);
+    const token = /rt=([^;]+)/.exec(cookieHeader(res))![1]!;
+
+    await RefreshSessionModel.updateMany({}, { $set: { expiresAt: new Date(Date.now() - 1_000) } });
+    expect(await endSignInOf(token)).toBeNull();
+
+    await RefreshSessionModel.updateMany(
+      {},
+      { $set: { expiresAt: new Date(Date.now() + 60_000) } },
+    );
+    expect(await endSignInOf(token)).toEqual({ userId: expect.anything() });
+    expect(await endSignInOf(token)).toBeNull();
+    expect(await endSignInOf(undefined)).toBeNull();
+    expect(await endSignInOf('not-a-token-we-ever-issued')).toBeNull();
   });
 
   it('is cleaned up by the database 30 days after the sign-in began, not when a token expires', () => {
@@ -365,12 +411,49 @@ describe('a new sign-in ends the one the browser held (iron rules S5, S9)', () =
     expect(unknown.status).toBe(401);
     expect(await liveRows()).toHaveLength(1);
     expect((await me(aliceCookie)).status).toBe(200);
+    // Both refusals are on the record before the absence of a "replaced" entry means anything.
+    await waitForAuditCount(
+      { action: 'auth.login', outcome: 'failure', createdAt: { $gte: since } },
+      2,
+    );
     expect(
       await AuditLogModel.countDocuments({
         action: 'auth.session_replaced',
         createdAt: { $gte: since },
       }),
     ).toBe(0);
+  });
+
+  it('ends the whole sign-in even when the browser presents a token that was already renewed away', async () => {
+    const first = await register(ALICE);
+    const renewed = await refresh(cookieHeader(first));
+    expect(renewed.status).toBe(200);
+
+    // Another tab renewed a moment ago; this one still sends the token from before.
+    const second = await login(ALICE, PASSWORD, cookieHeader(first));
+
+    expect(second.status).toBe(200);
+    expect(await liveRows()).toHaveLength(1);
+    expect((await me(cookieHeader(renewed))).status).toBe(401);
+    expect((await me(cookieHeader(second))).status).toBe(200);
+  });
+
+  it('signs in all the same when ending the earlier sign-in fails, and says so in the log', async () => {
+    const alice = await register(ALICE);
+    const logged = vi.spyOn(logger, 'error');
+    // The first read of a refresh row in a sign-in is the one that finds the earlier sign-in.
+    vi.spyOn(RefreshSessionModel, 'findOne').mockRejectedValueOnce(new Error('database went away'));
+
+    const res = await login(ALICE, PASSWORD, cookieHeader(alice));
+
+    expect(res.status).toBe(200);
+    expect(setCookieOf(res, 'rt')).toMatch(/^rt=[^;]+/);
+    expect(logged).toHaveBeenCalledWith(
+      expect.objectContaining({ err: expect.any(Error) }),
+      'Could not end the sign-in the browser held before this one',
+    );
+    // The earlier one is still there, and ends on its own limits.
+    expect(await liveRows()).toHaveLength(2);
   });
 
   it('ends nothing for a cookie that names no sign-in, and signs in all the same', async () => {

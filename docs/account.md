@@ -218,10 +218,10 @@ browser a new one - a password changed or added, two-factor turned on or off: `A
 Iron rule S5 (`docs/compliance.md`). A sign-in is the family of refresh tokens that rotate together (a device, below);
 `auth/session-lifetime.ts` holds the two limits and the sooner one wins:
 
-| Limit    | Value                                  | Where it lives                                                                                                                         |
-| -------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Idle     | 7 days from the last renewal           | `expiresAt` of each row: `min(now + 7 days, signedInAt + 30 days)`. A browser that is open renews every 15 minutes, so it never idles. |
-| Absolute | 30 days from the moment of the sign-in | `signedInAt`, set when a sign-in begins and copied by every renewal; none moves it.                                                    |
+| Limit    | Value                                  | Where it lives                                                                                                                                                                                                                              |
+| -------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Idle     | 7 days from the last renewal           | `expiresAt` of each row: `min(now + 7 days, signedInAt + 30 days)`. The browser renews on the first request after its 15-minute access token ran out (nothing polls), so the idle limit counts from the last time the person used the site. |
+| Absolute | 30 days from the moment of the sign-in | `signedInAt`, set when a sign-in begins and copied by every renewal; none moves it.                                                                                                                                                         |
 
 - **"Over" means signing in again.** Nothing of the account is deleted, no bot stops, no key is touched.
 - **Read at the point of use, not left to the database.** `refresh`, `requireAuth` (`isSignInLive`), the device list and
@@ -246,12 +246,21 @@ Iron rule S5 (`docs/compliance.md`). A sign-in is the family of refresh tokens t
   cookies are sent. Without it the old sign-in stayed live in the database for up to 30 days: a "device" in its
   account's list that no browser holds, and good for any copy of its cookies. Recorded as `auth.session_replaced` under
   the account whose sign-in ended, with no metadata (nothing of the account that signed in). A failed sign-in, or a
-  password that is right but still owes its code, ends nothing. If ending fails, the request fails and no cookies are
-  set.
+  password that is right but still owes its code, ends nothing. Ending is best effort: if it fails, the failure is
+  logged and the sign-in goes on (the new cookies overwrite the old, so nothing on the device reaches the old sign-in; it
+  then ends on its own limits). A sign-in that was already over (past its 7 days) is not counted as ended, so no event
+  is recorded for it.
 - **Not covered (a rare, bounded leftover):** a reset link, an undo link, a deleted account and a Google callback that
   fails also drop this browser's cookies. The first three end the sessions of the account they act on, but not a
   sign-in of a different account that the same browser happened to hold; a failed Google callback ends none. Such a
   sign-in lives until its own 7 days idle or 30 days (and nothing reaches it from the device: its cookies are gone).
+- **Rows from before the limit existed** have no `signedInAt`: every check refuses them, the database's cleanup never
+  deletes them (a TTL index skips a document without the field), and they stay until their account is deleted. Dev
+  database only - nothing is deployed. A one-off `deleteMany({ signedInAt: { $exists: false } })` on `refreshsessions`
+  clears them; it is not needed for anything to work.
+- **A narrow race, as for sign-out:** a renewal in flight in another tab while a sign-in in the same browser ends its
+  family gets a 401 and clears the cookies; if that answer lands after the sign-in's, the person is asked to sign in
+  again. It needs the two to overlap by a few hundred milliseconds.
 
 ## Devices
 
@@ -271,8 +280,8 @@ A row of the list is `{ id, current, browser, os, ip, lastActiveAt }`:
   text the client wrote about itself: it is never sent back, and nothing is decided by it.
 - `ip` is the address stored with the sign-in, without a `::ffff:` prefix. It is already part of the person's own
   copy of their data (`docs/personal-data.md`).
-- `lastActiveAt` is when the live token was written - the last renewal. An open browser renews every 15 minutes
-  (the access token's life), so this is "last seen" to within that.
+- `lastActiveAt` is when the live token was written - the last renewal. The browser renews on the first request after
+  its 15-minute access token ran out, so this is "last seen" to within 15 minutes while the site is in use.
 
 | Rule                                                                                                                                                                          | Why                                                                                                                                                                                                    |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

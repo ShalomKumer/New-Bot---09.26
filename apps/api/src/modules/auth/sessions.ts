@@ -22,8 +22,8 @@ export const revokeAllSessions = async (
  * Ends the WHOLE sign-in a refresh token belongs to - every row of its family, whichever of its tokens was
  * presented, because the token may already be rotated away (another tab renewed a moment before). A family is
  * one browser's sign-in; the other devices of the account are other families. Says whose sign-in ended, or
- * `null` when there was nothing live to end (no token, an unknown one, or already over), so the caller records
- * one event and not two.
+ * `null` when there was nothing live to end (no token, an unknown one, already revoked, or past its 7 days),
+ * so the caller records one event and not two, and none for a sign-in that was already over.
  */
 export const endSignInOf = async (
   refreshToken: string | undefined,
@@ -32,8 +32,10 @@ export const endSignInOf = async (
   if (refreshToken === undefined || refreshToken.length === 0) return null;
   const session = await RefreshSessionModel.findOne({ tokenHash: hashRefreshToken(refreshToken) });
   if (session === null) return null;
+  // A row past its `expiresAt` is over without anybody revoking it (the database deletes it up to 30 days later);
+  // ending it again would be recorded as an event that did not happen.
   const ended = await RefreshSessionModel.updateMany(
-    { familyId: session.familyId, revokedAt: { $exists: false } },
+    { familyId: session.familyId, revokedAt: { $exists: false }, expiresAt: { $gt: now } },
     { $set: { revokedAt: now } },
   );
   return ended.modifiedCount > 0 ? { userId: session.userId } : null;
