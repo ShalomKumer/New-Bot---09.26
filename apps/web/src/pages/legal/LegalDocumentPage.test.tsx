@@ -36,7 +36,14 @@ describe.each(legalDocumentSchema.options)('LegalDocumentPage - %s', (document) 
   it('says which version it is, as a date a person can read', () => {
     renderDocument(document);
 
-    const time = screen.getByText(/10 באוקטובר 2026/);
+    // Written out per document, not computed: the point is the words a person reads. A text that moves to a
+    // new version moves its date here too.
+    const readable: Record<typeof document, string> = {
+      terms: '10 באוקטובר 2026',
+      privacy: '15 באוקטובר 2026',
+      risk: '10 באוקטובר 2026',
+    };
+    const time = screen.getByText(readable[document]);
     expect(time.tagName).toBe('TIME');
     expect(time).toHaveAttribute('dateTime', CURRENT_LEGAL_VERSIONS[document]);
   });

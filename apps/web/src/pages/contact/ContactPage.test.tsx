@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import { CONTACT_TOPICS } from '@app/shared';
+import { CONTACT_TOPICS, CONTACT_VISITOR_MESSAGE_DAYS } from '@app/shared';
 import { ApiError, NetworkError } from '../../api/http.js';
 import {
   GENERIC_ERROR_MESSAGE,
@@ -65,6 +65,51 @@ describe('ContactPage - a visitor', () => {
     expect(screen.getByText(/אל תכתבו כאן סיסמה, קוד אימות או מפתח API/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'עמוד העזרה' })).toHaveAttribute('href', '/help');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('says what happens to the message and for how long, with the days the database keeps it', async () => {
+    renderPage();
+    await screen.findByRole('heading', { level: 1, name: 'יצירת קשר' });
+    const notice = inPage().getByText(/נשמר כדי שנוכל לענות/);
+    expect(notice).toHaveTextContent(`נמחקת אחרי ${CONTACT_VISITOR_MESSAGE_DAYS} יום`);
+    expect(notice).toHaveTextContent('ורק מפעיל האתר ומי שהוא הסמיך לטפל בפניות רואים אותו');
+    expect(notice).toHaveTextContent('בלי התחברות');
+  });
+
+  it('links the privacy policy under the form, in a new tab so the text typed is not lost', async () => {
+    renderPage();
+    await screen.findByRole('heading', { level: 1, name: 'יצירת קשר' });
+    const link = screen.getByRole('link', { name: 'מדיניות הפרטיות' });
+    expect(link).toHaveAttribute('href', '/legal/privacy');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
+    expect(link).toHaveAccessibleDescription('נפתח בלשונית חדשה');
+  });
+
+  it('puts the notice between the text and the send button, and the keyboard passes through its link', async () => {
+    renderPage();
+    await screen.findByRole('heading', { level: 1, name: 'יצירת קשר' });
+    const link = screen.getByRole('link', { name: 'מדיניות הפרטיות' });
+    expect(
+      messageField().compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(link.compareDocumentPosition(submit()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    messageField().focus();
+    await userEvent.tab();
+    expect(link).toHaveFocus();
+    await userEvent.tab();
+    expect(submit()).toHaveFocus();
+  });
+
+  it('does not repeat the notice on the page that says it was sent', async () => {
+    renderPage();
+    await screen.findByRole('heading', { level: 1, name: 'יצירת קשר' });
+    await fill();
+    await userEvent.click(submit());
+
+    expect(await screen.findByText(/הפנייה נשלחה\. תודה/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'מדיניות הפרטיות' })).not.toBeInTheDocument();
   });
 
   it('offers every topic in words, after a prompt that is not a topic', async () => {
@@ -266,6 +311,19 @@ describe('ContactPage - a signed-in account', () => {
     await screen.findByText('dana@example.com');
     expect(screen.queryByLabelText('האימייל שלכם')).not.toBeInTheDocument();
     expect(screen.getByText(/כתובת החשבון/)).toBeInTheDocument();
+  });
+
+  it('tells an account its message stays as long as the account does - not the visitor’s days - and links the policy', async () => {
+    renderPage(createFakeContactClient(), signedIn());
+    await screen.findByText('dana@example.com');
+    const notice = inPage().getByText(/נשמר כדי שנוכל לענות/);
+    expect(notice).toHaveTextContent('כל עוד החשבון קיים, ונמחק יחד איתו');
+    expect(notice).toHaveTextContent('ורק מפעיל האתר ומי שהוא הסמיך לטפל בפניות רואים אותו');
+    expect(notice).not.toHaveTextContent(String(CONTACT_VISITOR_MESSAGE_DAYS));
+    expect(screen.getByRole('link', { name: 'מדיניות הפרטיות' })).toHaveAttribute(
+      'href',
+      '/legal/privacy',
+    );
   });
 
   it('sends the topic and the text through the account route, and never an address', async () => {

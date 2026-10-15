@@ -120,7 +120,9 @@ minimalist UI, Hebrew RTL, light default + dark.
   the page says so, and no account is changed because of such a message. A message from an account holds no address (read
   from the account), a visitor's expires and goes with an account that had the address (a `person` collection with an
   `addressField` in the map), a text shaped like an exchange key is refused before it is stored, and five a day is the
-  limit per account (a visitor is held by the limit per IP; `docs/admin.md`, "The inbox").
+  limit per account (a visitor is held by the limit per IP; `docs/admin.md`, "The inbox"). The days a visitor's message is
+  kept are one constant, `CONTACT_VISITOR_MESSAGE_DAYS` in `@app/shared`: the database expiry, the notice under the
+  contact form and the privacy policy all read it - moving the number changes the policy text, so its version moves too (the fingerprint test fails until it does).
 - Email links are single-use and only their SHA-256 is stored. Verification: 24h, redeemed only by
   the signed-in account it was issued to, and only against the address it was sent to - an unverified
   account that mistyped it moves the address itself, with the current password, and gets a fresh link

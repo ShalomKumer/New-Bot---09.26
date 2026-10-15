@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
-import { CONTACT_TOPICS } from '@app/shared';
+import { CONTACT_TOPICS, CONTACT_VISITOR_MESSAGE_DAYS } from '@app/shared';
 import { createApp } from '../../app.js';
 import { createMemoryMailer } from '../../platform/mail/mailer.js';
 import {
@@ -353,6 +353,8 @@ describe('the stored message', () => {
     const ttl = indexes.filter((index) => index.expireAfterSeconds !== undefined);
     expect(ttl).toHaveLength(1);
     expect(ttl[0]?.expireAfterSeconds).toBe(VISITOR_MESSAGE_TTL_SECONDS);
+    // The days the form and the privacy policy tell the visitor are the days the database keeps the row.
+    expect(ttl[0]?.expireAfterSeconds).toBe(CONTACT_VISITOR_MESSAGE_DAYS * 86_400);
     expect(ttl[0]?.partialFilterExpression).toEqual({ email: { $exists: true } });
   });
 });

@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { Link } from 'react-router';
-import { CONTACT_TOPICS, type ContactTopic } from '@app/shared';
+import { CONTACT_TOPICS, CONTACT_VISITOR_MESSAGE_DAYS, type ContactTopic } from '@app/shared';
 import { invalidFieldsOf } from '../../api/fieldErrors.js';
 import { ApiError } from '../../api/http.js';
 import { describeError, SECRET_IN_MESSAGE } from '../../api/messages.js';
@@ -9,6 +9,7 @@ import { Alert } from '../../components/Alert.js';
 import { buttonClassName, Button } from '../../components/Button.js';
 import { Input } from '../../components/Input.js';
 import { Layout } from '../../components/Layout.js';
+import { LegalLink } from '../../components/LegalLink.js';
 import { LoadingState } from '../../components/LoadingState.js';
 import { Select } from '../../components/Select.js';
 import { Textarea } from '../../components/Textarea.js';
@@ -243,7 +244,24 @@ export const ContactPage = () => {
           readOnly={submitting}
         />
 
-        <Button type="submit" loading={submitting} className="mt-1 w-full">
+        {/* What happens to the message, and where the whole story is (iron rules L1, L5). The days are the database's. */}
+        <p className="text-sm text-ink-muted">
+          {user === null ? (
+            <>
+              מה שתכתבו כאן, יחד עם הכתובת, נשמר כדי שנוכל לענות, ורק מפעיל האתר ומי שהוא הסמיך לטפל
+              בפניות רואים אותו. פנייה שנשלחה בלי התחברות נמחקת אחרי {CONTACT_VISITOR_MESSAGE_DAYS}{' '}
+              יום.{' '}
+            </>
+          ) : (
+            <>
+              מה שתכתבו כאן נשמר כדי שנוכל לענות, ורק מפעיל האתר ומי שהוא הסמיך לטפל בפניות רואים
+              אותו. הוא נשמר כל עוד החשבון קיים, ונמחק יחד איתו.{' '}
+            </>
+          )}
+          פרטים מלאים ב<LegalLink document="privacy">מדיניות הפרטיות</LegalLink>.
+        </p>
+
+        <Button type="submit" loading={submitting} className="w-full">
           שליחה
         </Button>
       </form>
