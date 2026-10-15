@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ASKS_FOR_SECRET, PROMISES } from '../test/words.js';
 import { HELP_GROUPS, HELP_NOTICE } from './content.js';
 
 const allText = (): string[] =>
@@ -55,9 +56,6 @@ describe('the help text', () => {
   });
 
   it('promises no profit, no safety and no figure that could be taken for a result', () => {
-    // A word that sounds like a guarantee or a lack of risk, and any percent figure.
-    const PROMISES =
-      /מובטח|מבטיח|ערבות|התחייבות לרווח|ללא סיכון|בלי סיכון|רווח בטוח|הכנסה קבועה|%|אחוז/;
     for (const text of allText()) expect(text).not.toMatch(PROMISES);
   });
 
@@ -84,9 +82,7 @@ describe('the help text', () => {
   });
 
   it('asks nobody for a password, a code or a key', () => {
-    for (const text of allText()) {
-      expect(text).not.toMatch(/(שלחו|כתבו|שלחו לנו|הזינו כאן) (לנו )?(את )?(הסיסמה|המפתח|הקוד)/);
-    }
+    for (const text of allText()) expect(text).not.toMatch(ASKS_FOR_SECRET);
   });
 
   it('carries a notice while the service is being built', () => {
