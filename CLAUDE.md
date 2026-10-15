@@ -194,6 +194,9 @@ Check the session's skill list at the start of every session for their exact ski
 
 ## Working style
 
+- **Start of every session:** read "Where we stopped" in `docs/roadmap.md`, check the session's skill and plugin list
+  against "Plugins" above, tell the user in Hebrew where things stand, and wait for their decision. Do not start a
+  feature or a stage on your own.
 - Plan → confirm with the user → build in small chunks → tests → review skills → PR. Ask when
   unclear.
 - Reply to the user in Hebrew; code and commits in English.

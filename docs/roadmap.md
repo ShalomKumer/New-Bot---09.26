@@ -32,6 +32,33 @@ about turning the automatic trading into **manual** trading - the bot only propo
 and about the option to make it automatic again: per bot or per account, and how a person switches. It changes what
 the worker does with a signal, so it is decided before the worker's design, not after.
 
+## Where we stopped
+
+Read this first in every new session (`CLAUDE.md`, "Working style"). Last update: 2026-10-15.
+
+- **Stage 2 is done** (11 of 11 points): the operator's window (users, audit log, consents) 3 + 2 + 1, help and contact
+  3, the home page 2. The stage is not closed: the user closes it, after a full description of what it holds.
+- **Last merged:** `feature/home-page`, PR #43, into `dev` at `f742297`. Before it, `feature/help-contact`, PR #42, at
+  `500d2f4`. `main` is untouched at `afa3d66`.
+- **The user's decision that is waiting:** close stage 2 and move to stage 3 (the professional design in Figma, planned
+  on Opus; the tokens in `docs/design.md` stay locked until the user opens them); or `feature/admin-suspend-user` first
+  (the rule for a suspended person's bots is decided with the user before it is planned); or polish the items below.
+- **Open items that are not written anywhere else:**
+  - The primary button's hover contrast is 4.02:1, under AA. Not fixed yet.
+  - The timing of the danger button: check it before changing it.
+  - `google.routes.test.ts` failed once in a full `pnpm verify` with an unhandled stream error, and passed on re-run.
+    Not diagnosed. On another run, three API files failed with MongoMemoryServer's 10-second start timeout under load
+    and passed on re-run: the same cause is likely, not proven. If it comes back, diagnose it before anything else.
+  - Lists: Tailwind's reset removes list markers, and with them the list for Safari's screen reader. The home page
+    carries `role="list"`; the help page's link lists do not yet. One rule for the whole site belongs to stage 3.
+- **Reminders:**
+  - Before deploy: `pnpm db:indexes` (the contact-message indexes, including the 180-day TTL, and the audit-log indexes).
+  - Before the stage-5 signal worker: talk with the user about manual versus automatic trading.
+  - Before launch: the lawyer's list in `docs/legal.md` ("Before launch"). Free or paid is undecided, so no public page
+    names a price.
+- **Process:** a push requested by the stop hook before `/code-review` and `/security-review` have run is declined,
+  and the reason is given.
+
 ## Committed next
 
 Stage 2's committed work is done (11 of 11: the operator's window 3 + 2 + 1, help and contact 3, the home page 2). What is
