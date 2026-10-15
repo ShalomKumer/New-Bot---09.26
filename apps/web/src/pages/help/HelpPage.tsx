@@ -2,10 +2,8 @@ import { Link } from 'react-router';
 import { Alert } from '../../components/Alert.js';
 import { buttonClassName } from '../../components/Button.js';
 import { Layout } from '../../components/Layout.js';
+import { inlineLinkClassName } from '../../components/links.js';
 import { HELP_GROUPS, HELP_NOTICE, type HelpItem } from '../../help/content.js';
-
-const linkClass =
-  'inline-flex min-h-6 items-center font-medium text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 
 /** One question: native disclosure, so it opens with Enter and Space and is found by the browser's own search. */
 const Question = ({ item }: { readonly item: HelpItem }) => (
@@ -27,7 +25,7 @@ const Question = ({ item }: { readonly item: HelpItem }) => (
         <ul className="flex flex-wrap gap-x-5 gap-y-1">
           {item.links.map((link) => (
             <li key={link.to}>
-              <Link to={link.to} className={linkClass}>
+              <Link to={link.to} className={inlineLinkClassName}>
                 {link.label}
               </Link>
             </li>

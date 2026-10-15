@@ -13,16 +13,16 @@ After every feature, report the open stage to the user in Hebrew: what the stage
 left, and the percent finished (a small feature counts 1, a medium one 2, a large one 3; finished work is
 counted the same way, so the figure is an estimate and says so).
 
-| #   | Stage                          | What it holds                                                                                                                                   | Status                                       |
-| --- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| 1   | Identity and account           | Registration, sign-in, verification, recovery, two-factor, the account page, consent, export and deletion of one's data, the devices signed in. | **Closed** (2026-10-14, the user's decision) |
-| 2   | Pages that can be built now    | A public home page, the operator's window (users, audit log, consents, inbox), help and contact.                                                | **Open, about 80%**                          |
-| 3   | Professional design (Figma)    | A design system, then page by page - including the pages that have no data yet. The locked tokens in `docs/design.md` are the user's to open.   | Not started                                  |
-| 4   | The design, built page by page | Each page: function, then design, then rebuilt.                                                                                                 | Not started                                  |
-| 5   | The engine (testnet)           | Webhook intake, queue, fan-out, execution, the swap lock, the connectivity monitor, durable emails. **See the reminder below.**                 | Not started                                  |
-| 6   | The pages that need data       | A bot's own numbers, its trades, a strategy's track record.                                                                                     | Not started                                  |
-| 7   | Ready for real money           | "Release conditions" below, plus a real mail provider, hosting and deploy, backups, monitoring.                                                 | Not started                                  |
-| 8   | Staged launch                  | A closed beta, then open. Free or paid is decided with the user.                                                                                | Not started                                  |
+| #   | Stage                          | What it holds                                                                                                                                   | Status                                        |
+| --- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| 1   | Identity and account           | Registration, sign-in, verification, recovery, two-factor, the account page, consent, export and deletion of one's data, the devices signed in. | **Closed** (2026-10-14, the user's decision)  |
+| 2   | Pages that can be built now    | A public home page, the operator's window (users, audit log, consents, inbox), help and contact.                                                | **Open, about 100%** (one optional item left) |
+| 3   | Professional design (Figma)    | A design system, then page by page - including the pages that have no data yet. The locked tokens in `docs/design.md` are the user's to open.   | Not started                                   |
+| 4   | The design, built page by page | Each page: function, then design, then rebuilt.                                                                                                 | Not started                                   |
+| 5   | The engine (testnet)           | Webhook intake, queue, fan-out, execution, the swap lock, the connectivity monitor, durable emails. **See the reminder below.**                 | Not started                                   |
+| 6   | The pages that need data       | A bot's own numbers, its trades, a strategy's track record.                                                                                     | Not started                                   |
+| 7   | Ready for real money           | "Release conditions" below, plus a real mail provider, hosting and deploy, backups, monitoring.                                                 | Not started                                   |
+| 8   | Staged launch                  | A closed beta, then open. Free or paid is decided with the user.                                                                                | Not started                                   |
 
 The operator's own track - a lawyer, licensing, database registration, a legal entity ("Before launch", at the end
 of this file) - runs beside all of them.
@@ -34,11 +34,8 @@ the worker does with a signal, so it is decided before the worker's design, not 
 
 ## Committed next
 
-Stage 2, in this order (each removed when it ships, and the percent above is recounted; a small feature counts 1, a
-medium one 2, a large one 3 - stage 2 is worth 11: the operator's window 3 + 2 + 1, help and contact 3, the home page 2):
-
-1. `feature/home-page` (medium) - the public home page: what the service is, how it works in three steps, the risk,
-   sign-up and sign-in. Rebuilt in the design of stages 3-4.
+Stage 2's committed work is done (11 of 11: the operator's window 3 + 2 + 1, help and contact 3, the home page 2). What is
+left of the stage is optional, and the stage closes only when the user says so (see "Stages").
 
 Optional, the user decides: `feature/admin-suspend-user` (medium) - suspend and restore a person. It touches their
 bots, so the rule for them (paused with their own reason, like a strategy that was switched off, and never restarted
@@ -47,7 +44,12 @@ by the site) is decided with the user before it is planned.
 The user's direction (2026-10-07): everything that needs a **real** exchange connection - the signal worker, the
 connectivity monitor, the bot's own numbers - waits until most of the front end is done.
 
-Shipped most recently: `feature/help-contact` - the help page (`/help`, questions and answers as data, true to the product as
+Shipped most recently: `feature/home-page` - the public home page (`/`): for a visitor a notice that the service is being
+built, one sentence on what it does, register and sign in, the risk disclosure's own summary directly under them, three
+steps, four facts (the money stays at the exchange, how to stop without the site, no advice, no promise) and where to ask;
+for a signed-in person the greeting, or a prompt to accept new documents with only the bots open. The words are data
+(`src/home/content.ts`) pinned by a test shared with the help page (no promise, no digit, no price or "free": undecided);
+the visual design is stages 3-4 (`docs/web.md`, `docs/legal.md`), before it `feature/help-contact` - the help page (`/help`, questions and answers as data, true to the product as
 built, a draft notice, no result promised) and writing to the operator (`/contact`, open to a visitor and to any signed-in
 account, a text shaped like a key refused, five a day per account, a visitor held by the limit per IP), read in the operator's inbox (`/admin/messages`: who
 wrote, whether that address is proven, mark handled; every look and every press recorded before it happens); the messages
