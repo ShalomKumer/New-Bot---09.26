@@ -75,7 +75,7 @@ const main = async () => {
   for (const v of violations) {
     console.error(`  ${v.name}@${v.versions.join(',')}  ${v.licence}`);
   }
-  console.error('Do not ship them. See docs/compliance.md, "Open-source licences".');
+  console.error('Do not ship them. See docs/compliance.md, row C4.');
   process.exitCode = 1;
 };
 
