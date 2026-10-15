@@ -154,6 +154,32 @@ It also counts (`sessionEpoch`) the changes that end every other sign-in and giv
 changed or added, two-factor turned on or off, "sign out all others" - so what was loaded about the account's
 sign-ins (the devices card) knows it is out of date.
 
+### Sign-out and a change of person
+
+Iron rule S9 (`docs/compliance.md`): when the person at the screen changes, nothing of the one who left stays.
+
+- `logout()` resolves only once the API has ended the sign-in. When it could not (no network, a 5xx, the limiter) it
+  rejects and the user stays: the Navbar says so ("לא הצלחנו להתנתק…") and the button is ready for another try. A sign-out
+  that failed is never shown as done. (`NewPasswordFlow` does not call it: the reset's own answer already cleared the
+  cookies, so it only forgets the user.)
+- `AuthProvider` builds the page below it again (a `key`) when the signed-in person changes - a sign-out, or another
+  account - and not for the first answer of the page load, nor when a visitor signs in (there is nothing of a previous
+  account to clear, and a half-filled form is kept). No form, list or request in flight survives; focus goes to the
+  page heading, since the control that had it is gone.
+- `lib/sessionSync.ts` joins the open tabs of one browser with a `BroadcastChannel`. The message is `signed-in` or
+  `signed-out`, never who: a tab that hears `signed-out` forgets the user at once (the cookies are the browser's, so the
+  sign-out is shared), one that hears `signed-in` asks the API who. Nothing is written to the disk. A tab that comes
+  back into view after 10 seconds looks again (only a signed-in tab; a visitor's does not). A look that is answered after
+  the tab changed the user itself is dropped, so a late answer never brings the old person back.
+- A page the browser froze and restores (the back button, `pageshow` with `persisted`) is treated as a page load: nobody
+  is shown until `GET /api/auth/me` says who is signed in.
+- `signedOut` (in the context) is true from a deliberate sign-out until someone signs in: the guards then send a
+  guarded page home with no `from`, instead of to the sign-in with the way back that would lead the next person to the
+  last one's page. A session that ended on its own still goes to the sign-in with the way back.
+- Every `fetch` is `cache: 'no-store'`, and the web app keeps nothing on the device but the theme
+  (`localStorage['theme']`): `lib/browserStorage.test.ts` fails for any other use of a browser store. A new one is
+  reviewed against the rule and cleared on sign-out before it is allowed in.
+
 `hooks/useRedirectOnEmailNotVerified.ts` is the second half of the
 `RequireVerified` guard: a page's own data call can still come back
 `EMAIL_NOT_VERIFIED` (stale client state, a second tab), and this sends the
