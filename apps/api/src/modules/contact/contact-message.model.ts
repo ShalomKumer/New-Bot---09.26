@@ -1,11 +1,16 @@
 import { model, Schema, Types, type InferSchemaType, type Model } from 'mongoose';
-import { CONTACT_MESSAGE_MAX_LENGTH, CONTACT_TOPICS, type ContactTopic } from '@app/shared';
+import {
+  CONTACT_MESSAGE_MAX_LENGTH,
+  CONTACT_TOPICS,
+  CONTACT_VISITOR_MESSAGE_DAYS,
+  type ContactTopic,
+} from '@app/shared';
 
 export const MESSAGE_STATES = ['open', 'handled'] as const;
 export type MessageState = (typeof MESSAGE_STATES)[number];
 
 /** How long a message from a visitor is kept: it holds an address nobody proved, and no account to go with it. */
-export const VISITOR_MESSAGE_TTL_SECONDS = 180 * 24 * 60 * 60;
+export const VISITOR_MESSAGE_TTL_SECONDS = CONTACT_VISITOR_MESSAGE_DAYS * 24 * 60 * 60;
 
 /**
  * A message to the operator, from the contact page.

@@ -9,6 +9,13 @@ export const CONTACT_MESSAGE_MIN_LENGTH = 10;
 export const CONTACT_MESSAGE_MAX_LENGTH = 2000;
 
 /**
+ * How many days a message from a visitor (no account) is kept. The ONE place it is written: the database expires
+ * the row after this long, the contact form tells the visitor so, and the privacy policy says so (iron rules L1, L5).
+ * Changing it changes the policy text, so it moves that document's version.
+ */
+export const CONTACT_VISITOR_MESSAGE_DAYS = 180;
+
+/**
  * A run of this many letters, digits, `-` and `_` is what an exchange key or a token looks like (Binance
  * keys are 64 characters). A message that holds one is refused: a key pasted into a help request would be
  * stored in plain text and shown to the operator, and nobody should ever have to ask for it. The run must hold a
