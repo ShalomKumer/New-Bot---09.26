@@ -438,7 +438,7 @@ describe('App routing', () => {
 
     renderAt('/admin/users', client, undefined, adminUsersClient);
     expect(await screen.findByRole('heading', { level: 1, name: 'משתמשים' })).toBeVisible();
-    expect(adminUsersClient.listUsers).toHaveBeenCalled();
+    await waitFor(() => expect(adminUsersClient.listUsers).toHaveBeenCalled());
   });
 
   it('keeps the security log behind sign-in', async () => {
@@ -480,7 +480,7 @@ describe('App routing', () => {
     renderAt('/admin/audit', client, undefined, undefined, adminAuditClient);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'יומן אבטחה' })).toBeVisible();
-    expect(adminAuditClient.listAudit).toHaveBeenCalledWith({});
+    await waitFor(() => expect(adminAuditClient.listAudit).toHaveBeenCalledWith({}));
   });
 
   it('keeps the inbox behind sign-in', async () => {
@@ -549,7 +549,9 @@ describe('App routing', () => {
     );
 
     expect(await screen.findByRole('heading', { level: 1, name: 'פניות' })).toBeVisible();
-    expect(adminMessagesClient.listMessages).toHaveBeenCalledWith({ state: 'open' });
+    await waitFor(() =>
+      expect(adminMessagesClient.listMessages).toHaveBeenCalledWith({ state: 'open' }),
+    );
   });
 
   it('keeps the consents report behind sign-in', async () => {
@@ -591,7 +593,7 @@ describe('App routing', () => {
     renderAt('/admin/consents', client, undefined, undefined, undefined, adminConsentsClient);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'הסכמות' })).toBeVisible();
-    expect(adminConsentsClient.getReport).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(adminConsentsClient.getReport).toHaveBeenCalledTimes(1));
   });
 
   it('serves one person to an admin with two-factor on', async () => {
@@ -603,7 +605,9 @@ describe('App routing', () => {
 
     renderAt('/admin/users/507f1f77bcf86cd799439011', client, undefined, adminUsersClient);
     expect(await screen.findByRole('heading', { level: 1, name: 'פרטי משתמש' })).toBeVisible();
-    expect(adminUsersClient.getUser).toHaveBeenCalledWith('507f1f77bcf86cd799439011');
+    await waitFor(() =>
+      expect(adminUsersClient.getUser).toHaveBeenCalledWith('507f1f77bcf86cd799439011'),
+    );
   });
 
   it('serves the new-strategy page to a verified admin', async () => {
