@@ -1,3 +1,5 @@
+import { SERVICE_NOTICE } from '../notice.js';
+
 /** A link under an answer: a page of this site that the answer talks about. */
 export interface HelpLink {
   readonly to: string;
@@ -18,12 +20,8 @@ export interface HelpGroup {
   readonly items: readonly HelpItem[];
 }
 
-/**
- * Shown above the help page while the service is being built and the words are a draft. Removed (set to
- * null) when the engine trades with real money AND a lawyer approved these words - not before.
- */
-export const HELP_NOTICE: string | null =
-  'האתר עדיין בבנייה: המסחר האוטומטי עוד לא פועל בכסף אמיתי, והתשובות כאן מתארות את המערכת כפי שהיא נבנית. הנוסח טיוטה לבדיקת עורך דין, ואינו ייעוץ משפטי או פיננסי.';
+/** The draft notice above the help page: the same text, and the same switch, as the home page's (`src/notice.ts`). */
+export const HELP_NOTICE: string | null = SERVICE_NOTICE;
 
 /**
  * The questions and answers of the help page, as data, in the order they are shown. Every answer says
@@ -56,7 +54,7 @@ export const HELP_GROUPS: readonly HelpGroup[] = [
         id: 'result',
         question: 'האם אפשר להרוויח?',
         answer: [
-          'אין לנו כל התחייבות לתוצאה. מסחר במטבעות קריפטוגרפיים כרוך בסיכון להפסד, עד אובדן כל הסכום שבחשבון.',
+          'אין לנו כל התחייבות לתוצאה. מסחר בנכסים דיגיטליים כרוך בסיכון להפסד, ובחשבון שמאפשר מינוף ההפסד עלול לעלות על הסכום שהפקדתם.',
           'תוצאות של אסטרטגיה בעבר אינן מעידות על העתיד. מומלץ לקרוא את גילוי הסיכונים לפני שמתחילים.',
         ],
         links: [{ to: '/legal/risk', label: 'גילוי סיכונים' }],

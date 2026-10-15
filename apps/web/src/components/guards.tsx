@@ -35,7 +35,8 @@ const signInRedirect = (location: Location) => redirectWithReturn('/login', loca
  */
 const acceptFirstRedirect = (location: Location) => redirectWithReturn('/legal/accept', location);
 
-const SessionCheck = () => (
+/** What a page shows while it is still asking who is signed in: the guards, and the home page. */
+export const SessionCheck = () => (
   <div role="status" aria-label="טוען" className="flex min-h-dvh items-center justify-center">
     <SpinnerIcon className="size-8 text-ink-muted" />
   </div>

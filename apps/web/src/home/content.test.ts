@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { HELP_NOTICE } from '../help/content.js';
 import { ASKS_FOR_SECRET, PRICE_WORDS, PROMISES } from '../test/words.js';
 import {
   HOME_FACTS,
@@ -81,6 +82,20 @@ describe('the home page text', () => {
   it('says it is not advice and that there is no commitment to a result', () => {
     expect(factText('advice')).toContain('אינו נותן ייעוץ השקעות');
     expect(factText('result')).toContain('אין התחייבות לתוצאה');
+  });
+
+  it('puts no ceiling on the loss: with leverage it can exceed the deposit, as the risk disclosure says', () => {
+    expect(factText('result')).not.toMatch(/עד אובדן כל הסכום/);
+    expect(factText('result')).toContain('עלול לעלות על הסכום שהפקדתם');
+  });
+
+  it('is told to a person with documents to accept without claiming they were updated, and names what stays open', () => {
+    expect(HOME_PENDING_NOTICE).toContain('שעוד לא אישרתם');
+    expect(HOME_PENDING_NOTICE).toContain('לנהל את החשבון');
+  });
+
+  it('shares its notice, and its switch, with the help page', () => {
+    expect(HOME_NOTICE).toBe(HELP_NOTICE);
   });
 
   it('says what is meant to happen, not that it happens: the engine does not trade yet', () => {

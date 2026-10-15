@@ -50,7 +50,9 @@ replace-key form puts fields on a secondary panel).
 
 Accent text (a link) sits on `surface` only. On `surface-secondary` it measures 4.31:1 in the light theme, under AA, so a
 card that holds a link is **bordered** (`border-line` or `border-line-strong`), not filled; `ink` and `ink-muted` text are
-fine on either surface. Found in the real-browser walk of the home page (2026-10-15) and pinned by `contrast.test.ts`.
+fine on either surface. Found by axe in the real-browser walk of the home page (2026-10-15); there is no unit test for it
+(a test that asserts a pair stays below AA fails the day a token improves, and enforces nothing), so every walk of a UI
+feature must keep running axe on the light theme.
 
 ## Shape & type
 

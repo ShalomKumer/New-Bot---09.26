@@ -1,7 +1,15 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import { HOME_FACTS, HOME_HEADINGS, HOME_NOTICE, HOME_STEPS } from '../home/content.js';
+import {
+  HOME_FACTS,
+  HOME_HEADINGS,
+  HOME_LEAD,
+  HOME_NOTICE,
+  HOME_PENDING_NOTICE,
+  HOME_STEPS,
+} from '../home/content.js';
+import { LEGAL_PATHS } from '../components/LegalLink.js';
 import { RISK } from '../legal/risk.js';
 import { createFakeAuthClient, sampleUser } from '../test/fakeAuthClient.js';
 import { renderApp } from '../test/render.js';
@@ -14,9 +22,7 @@ const OPEN_TO_A_VISITOR = [
   '/login',
   '/help',
   '/contact',
-  '/legal/risk',
-  '/legal/terms',
-  '/legal/privacy',
+  ...Object.values(LEGAL_PATHS),
 ];
 
 const renderVisitor = async () => {
@@ -40,7 +46,16 @@ describe('HomePage - a visitor', () => {
     await renderVisitor();
 
     expect(HOME_NOTICE).not.toBeNull();
-    expect(within(screen.getByRole('main')).getByText(HOME_NOTICE ?? '')).toBeVisible();
+    const notice = within(screen.getByRole('main')).getByText(HOME_NOTICE ?? '');
+    expect(notice).toBeVisible();
+
+    // Above the lead, the buttons and the risk: a visitor reads it before anything invites them in.
+    const lead = screen.getByText(HOME_LEAD);
+    const register = screen.getByRole('link', { name: 'הרשמה' });
+    const risk = screen.getByRole('region', { name: HOME_HEADINGS.risk });
+    for (const later of [lead, register, risk]) {
+      expect(notice.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
   });
 
   it('shows the risk disclosure’s own summary, linked to the whole text, between the way in and the explanation', async () => {
@@ -137,12 +152,13 @@ describe('HomePage - a visitor', () => {
 });
 
 describe('HomePage - a signed-in person', () => {
-  it('shows nothing while it is still asking who is signed in', () => {
+  it('shows the same busy mark as the guards while it is still asking who is signed in, not a blank page', () => {
     const client = createFakeAuthClient();
     client.me.mockReturnValue(new Promise(() => undefined));
 
     renderApp(<HomePage />, { client });
 
+    expect(screen.getByRole('status', { name: 'טוען' })).toBeInTheDocument();
     expect(screen.queryByRole('main')).not.toBeInTheDocument();
   });
 
@@ -188,6 +204,8 @@ describe('HomePage - a signed-in person', () => {
     renderApp(<HomePage />, { client });
 
     const main = within(await screen.findByRole('main'));
+    expect(main.getByText(HOME_NOTICE ?? '')).toBeVisible();
+    expect(main.getByText(HOME_PENDING_NOTICE)).toBeVisible();
     expect(await main.findByRole('link', { name: 'לאישור המסמכים' })).toHaveAttribute(
       'href',
       '/legal/accept',

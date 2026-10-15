@@ -1,3 +1,5 @@
+import { SERVICE_NOTICE } from '../notice.js';
+
 /** One step of "how it works". Plain text: no markup, no figure that could be taken for a result - `content.test.ts` pins it. */
 export interface HomeStep {
   readonly id: string;
@@ -12,13 +14,8 @@ export interface HomeFact {
   readonly text: string;
 }
 
-/**
- * Shown on the home page while the service is being built and the words are a draft. Removed (set to
- * null) when the engine trades with real money AND a lawyer approved these words - not before. The same
- * condition as the help page's notice.
- */
-export const HOME_NOTICE: string | null =
-  'האתר עדיין בבנייה: המסחר האוטומטי עוד לא פועל בכסף אמיתי, והנוסח כאן טיוטה לבדיקת עורך דין. הוא אינו ייעוץ משפטי או פיננסי.';
+/** The draft notice above the home page: the same text, and the same switch, as the help page's (`src/notice.ts`). */
+export const HOME_NOTICE: string | null = SERVICE_NOTICE;
 
 /** The one sentence under the name. Says what is MEANT to happen; the notice above it says it does not trade yet. */
 export const HOME_LEAD =
@@ -66,7 +63,7 @@ export const HOME_FACTS: readonly HomeFact[] = [
   {
     id: 'result',
     title: 'אין התחייבות לתוצאה',
-    text: 'מסחר במטבעות קריפטוגרפיים כרוך בסיכון להפסד, עד אובדן כל הסכום שבחשבון. תוצאות בעבר אינן מעידות על העתיד.',
+    text: 'מסחר בנכסים דיגיטליים כרוך בסיכון להפסד, ובחשבון שמאפשר מינוף ההפסד עלול לעלות על הסכום שהפקדתם. תוצאות בעבר אינן מעידות על העתיד.',
   },
 ];
 
@@ -89,7 +86,7 @@ export const HOME_HELP_LINKS = {
   contact: 'לכתוב לנו',
 } as const;
 
-/** Shown to a signed-in person whose documents changed: they are asked to accept before anything else. */
+/** Shown to a signed-in person with documents to accept (never accepted, or the text changed). The routes left open are the gate's own: a bot to see, rename, pause or delete, and the account pages. */
 export const HOME_PENDING_NOTICE =
-  'יש נוסח מעודכן של המסמכים שדורש את אישורכם. עד האישור אפשר רק לראות בוט, לשנות את שמו, להשהות אותו או למחוק אותו.';
+  'יש מסמכים שעוד לא אישרתם, או שנוסחם התעדכן. עד האישור אפשר לראות בוט, לשנות את שמו, להשהות אותו או למחוק אותו, ולנהל את החשבון.';
 export const HOME_PENDING_LINK = 'לאישור המסמכים';

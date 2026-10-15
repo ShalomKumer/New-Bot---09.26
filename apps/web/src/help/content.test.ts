@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ASKS_FOR_SECRET, PROMISES } from '../test/words.js';
+import { ASKS_FOR_SECRET, PRICE_WORDS, PROMISES } from '../test/words.js';
 import { HELP_GROUPS, HELP_NOTICE } from './content.js';
 
 const allText = (): string[] =>
@@ -57,6 +57,14 @@ describe('the help text', () => {
 
   it('promises no profit, no safety and no figure that could be taken for a result', () => {
     for (const text of allText()) expect(text).not.toMatch(PROMISES);
+  });
+
+  it('names no price and does not say free: free or paid is not decided', () => {
+    for (const text of allText()) expect(text).not.toMatch(PRICE_WORDS);
+  });
+
+  it('puts no ceiling on the loss: with leverage it can exceed the deposit, as the risk disclosure says', () => {
+    for (const text of allText()) expect(text).not.toMatch(/עד אובדן כל הסכום/);
   });
 
   it('says there is no commitment to a result, and points to the risk disclosure, where it talks about gains', () => {

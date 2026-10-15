@@ -2,7 +2,9 @@ import { Link, Navigate } from 'react-router';
 import { Alert } from '../components/Alert.js';
 import { buttonClassName } from '../components/Button.js';
 import { Layout, SITE_NAME } from '../components/Layout.js';
+import { LEGAL_PATHS } from '../components/LegalLink.js';
 import { inlineLinkClassName } from '../components/links.js';
+import { SessionCheck } from '../components/guards.js';
 import { useAuth } from '../contexts/AuthContext.js';
 import {
   HOME_FACTS,
@@ -46,7 +48,8 @@ const Welcome = () => (
         {HOME_HEADINGS.risk}
       </h2>
       <p className="leading-7">{RISK.summary}</p>
-      <Link to="/legal/risk" className={inlineLinkClassName}>
+      {/* A direct child of a flex column is stretched: `self-start` keeps the pressable area to the words. */}
+      <Link to={LEGAL_PATHS.risk} className={`${inlineLinkClassName} self-start`}>
         {HOME_RISK_LINK}
       </Link>
     </section>
@@ -55,7 +58,8 @@ const Welcome = () => (
       <h2 id="home-how" className={H2}>
         {HOME_HEADINGS.how}
       </h2>
-      <ol className="flex flex-col gap-3">
+      {/* Tailwind's reset removes the markers, and with them the list for Safari's screen reader: the role puts it back. */}
+      <ol role="list" className="flex flex-col gap-3">
         {HOME_STEPS.map((step, index) => (
           <li key={step.id} className="flex items-start gap-4 rounded-xl border border-line p-4">
             {/* Plain text, not a list marker: the list has none, so this is the only number a reader meets. */}
@@ -75,7 +79,7 @@ const Welcome = () => (
       <h2 id="home-facts" className={H2}>
         {HOME_HEADINGS.facts}
       </h2>
-      <ul className="grid gap-3 sm:grid-cols-2">
+      <ul role="list" className="grid gap-3 sm:grid-cols-2">
         {HOME_FACTS.map((fact) => (
           <li key={fact.id} className="flex flex-col gap-1 rounded-xl border border-line p-4">
             <h3 className="font-medium">{fact.title}</h3>
@@ -90,7 +94,7 @@ const Welcome = () => (
         {HOME_HEADINGS.help}
       </h2>
       <p className="leading-7">{HOME_HELP_TEXT}</p>
-      <ul className="flex flex-wrap gap-x-5 gap-y-1">
+      <ul role="list" className="flex flex-wrap gap-x-5 gap-y-1">
         <li>
           <Link to="/help" className={inlineLinkClassName}>
             {HOME_HELP_LINKS.help}
@@ -106,10 +110,45 @@ const Welcome = () => (
   </>
 );
 
+/**
+ * Signed in and verified. The documents waiting to be accepted close the strategies (`RequireVerified`) and leave the
+ * bots open, so that whoever declines can still stop one - the same two doors as the gate itself.
+ */
+const SignedInHome = ({
+  displayName,
+  documentsPending,
+}: {
+  readonly displayName: string;
+  readonly documentsPending: boolean;
+}) => (
+  <Layout title={`שלום, ${displayName}`}>
+    <Notice />
+    {documentsPending ? (
+      <Alert tone="info">{HOME_PENDING_NOTICE}</Alert>
+    ) : (
+      <p className="text-ink-muted">החשבון מוכן. בחרו אסטרטגיה וחברו תת-חשבון בבורסה כדי להתחיל.</p>
+    )}
+    <div className="flex flex-col gap-3 sm:flex-row">
+      {documentsPending ? (
+        <Link to="/legal/accept" className={buttonClassName('primary', 'flex-1')}>
+          {HOME_PENDING_LINK}
+        </Link>
+      ) : (
+        <Link to="/strategies" className={buttonClassName('primary', 'flex-1')}>
+          לאסטרטגיות
+        </Link>
+      )}
+      <Link to="/bots" className={buttonClassName('secondary', 'flex-1')}>
+        הבוטים שלי
+      </Link>
+    </div>
+  </Layout>
+);
+
 export const HomePage = () => {
   const { user, loading } = useAuth();
 
-  if (loading) return null;
+  if (loading) return <SessionCheck />;
 
   if (user === null) {
     return (
@@ -123,37 +162,7 @@ export const HomePage = () => {
   // verifying instead of showing a link on a page they cannot really use yet.
   if (!user.emailVerified) return <Navigate to="/verify-email" replace />;
 
-  // The documents changed: the strategies are closed until they are accepted (`RequireVerified`), the bots stay open
-  // so that whoever declines can still stop one - the same two doors as the gate itself.
-  if (user.legalPending.length > 0) {
-    return (
-      <Layout title={`שלום, ${user.displayName}`}>
-        <Notice />
-        <Alert tone="info">{HOME_PENDING_NOTICE}</Alert>
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <Link to="/legal/accept" className={buttonClassName('primary', 'flex-1')}>
-            {HOME_PENDING_LINK}
-          </Link>
-          <Link to="/bots" className={buttonClassName('secondary', 'flex-1')}>
-            הבוטים שלי
-          </Link>
-        </div>
-      </Layout>
-    );
-  }
-
   return (
-    <Layout title={`שלום, ${user.displayName}`}>
-      <Notice />
-      <p className="text-ink-muted">החשבון מוכן. בחרו אסטרטגיה וחברו תת-חשבון בבורסה כדי להתחיל.</p>
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <Link to="/strategies" className={buttonClassName('primary', 'flex-1')}>
-          לאסטרטגיות
-        </Link>
-        <Link to="/bots" className={buttonClassName('secondary', 'flex-1')}>
-          הבוטים שלי
-        </Link>
-      </div>
-    </Layout>
+    <SignedInHome displayName={user.displayName} documentsPending={user.legalPending.length > 0} />
   );
 };
