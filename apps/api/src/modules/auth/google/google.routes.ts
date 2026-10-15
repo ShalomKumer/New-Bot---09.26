@@ -6,6 +6,7 @@ import type { Logger } from '../../../platform/logger.js';
 import type { SessionIssuer } from '../auth.service.js';
 import {
   clearAuthCookies,
+  refreshCookieOf,
   setAuthCookies,
   setChallengeCookie,
   setGrantCookie,
@@ -170,7 +171,8 @@ export const createGoogleAuthRouter = ({
         return;
       }
 
-      const { outcome, addPasswordGrant } = await service.signIn(profile, metaOf(req));
+      const meta = metaOf(req);
+      const { outcome, addPasswordGrant } = await service.signIn(profile, meta);
 
       clearHandshakeCookie(res, env);
       if (outcome.kind === 'two_factor') {
@@ -179,6 +181,8 @@ export const createGoogleAuthRouter = ({
         res.redirect(302, webUrl('/login/2fa'));
         return;
       }
+      // The browser may still hold a sign-in (the same account's or another's): it ends here, not in 30 days.
+      await sessions.endPresentedSignIn(refreshCookieOf(req), meta);
       setAuthCookies(res, env, outcome.tokens);
       if (addPasswordGrant !== undefined) {
         // A brand-new account has no password: the site asks for one right after the registration.

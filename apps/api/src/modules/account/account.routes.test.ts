@@ -783,6 +783,7 @@ describe('POST /api/auth/sign-out-others', () => {
       tokenHash: 'e'.repeat(64),
       familyId: presented.familyId,
       sessionVersion: 0,
+      signedInAt: presented.signedInAt,
       expiresAt: new Date(Date.now() + 60 * 60 * 1000),
     });
     await RefreshSessionModel.updateOne({ _id: presented._id }, { $set: patch });

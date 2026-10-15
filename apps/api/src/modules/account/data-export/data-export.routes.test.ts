@@ -695,7 +695,9 @@ describe('what the file holds', () => {
     expect(devices.length).toBeGreaterThan(0);
     for (const device of devices) {
       expect(Object.keys(device).sort()).toEqual(
-        ['createdAt', 'expiresAt', 'ip', 'userAgent'].filter((k) => k in device).sort(),
+        ['createdAt', 'expiresAt', 'ip', 'signedInAt', 'userAgent']
+          .filter((k) => k in device)
+          .sort(),
       );
     }
     for (const session of await RefreshSessionModel.find({ userId: user._id })) {

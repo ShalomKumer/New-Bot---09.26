@@ -1,7 +1,13 @@
 import { Router } from 'express';
 import type { Env } from '../../../platform/env.js';
 import { requireJsonBody, validateBody } from '../../../platform/http/validate.js';
-import { challengeCookieOf, clearChallengeCookie, setAuthCookies } from '../cookies.js';
+import type { SessionIssuer } from '../auth.service.js';
+import {
+  challengeCookieOf,
+  clearChallengeCookie,
+  refreshCookieOf,
+  setAuthCookies,
+} from '../cookies.js';
 import { authRateLimit as limiter } from '../rate-limit.js';
 import { metaOf } from '../request-meta.js';
 import {
@@ -13,6 +19,8 @@ import { SignInExpiredError, type TwoFactorLoginService } from './two-factor-log
 export interface TwoFactorLoginRouterDependencies {
   readonly env: Env;
   readonly service: TwoFactorLoginService;
+  /** Ends the sign-in the browser held before this one (see `SessionIssuer.endPresentedSignIn`). */
+  readonly sessions: SessionIssuer;
 }
 
 /**
@@ -22,6 +30,7 @@ export interface TwoFactorLoginRouterDependencies {
 export const createTwoFactorLoginRouter = ({
   env,
   service,
+  sessions,
 }: TwoFactorLoginRouterDependencies): Router => {
   const router = Router();
 
@@ -33,7 +42,9 @@ export const createTwoFactorLoginRouter = ({
     async (req, res, next) => {
       try {
         const { code } = req.body as CompleteTwoFactorLoginInput;
-        const { user, tokens } = await service.complete(challengeCookieOf(req), code, metaOf(req));
+        const meta = metaOf(req);
+        const { user, tokens } = await service.complete(challengeCookieOf(req), code, meta);
+        await sessions.endPresentedSignIn(refreshCookieOf(req), meta);
         clearChallengeCookie(res, env);
         setAuthCookies(res, env, tokens);
         res.json({ user });

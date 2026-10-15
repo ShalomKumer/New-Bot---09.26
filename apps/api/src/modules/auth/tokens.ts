@@ -4,7 +4,6 @@ import { userRoleSchema, type UserRole } from '@app/shared';
 import { randomUrlSafeToken, sha256Hex } from '../../platform/crypto/random-token.js';
 
 export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
-export const REFRESH_TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60;
 
 const JWT_ISSUER = 'automatic-trading';
 const JWT_AUDIENCE = 'automatic-trading/api';

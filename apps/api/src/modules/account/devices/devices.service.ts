@@ -3,6 +3,7 @@ import type { Logger } from '../../../platform/logger.js';
 import { createAuditService } from '../../audit/audit.service.js';
 import type { RequestMeta } from '../../auth/auth.service.js';
 import { RefreshSessionModel } from '../../auth/refresh-session.model.js';
+import { oldestLiveSignIn } from '../../auth/session-lifetime.js';
 import { findLiveRefreshSession, type LiveRefreshSession } from '../../auth/sessions.js';
 import { UserModel } from '../../users/user.model.js';
 import { describeDevice } from './device-label.js';
@@ -82,12 +83,14 @@ export const createDevicesService = ({ logger }: { logger: Logger }): DevicesSer
       const proof = await proveCurrentSignIn(userId, refreshToken);
       if (!proof.live) throw new UnauthorizedError();
 
+      const now = new Date();
       const rows = await RefreshSessionModel.find({
         userId,
         sessionVersion: proof.session.sessionVersion,
         revokedAt: { $exists: false },
         replacedByHash: { $exists: false },
-        expiresAt: { $gt: new Date() },
+        expiresAt: { $gt: now },
+        signedInAt: { $gt: oldestLiveSignIn(now) },
       })
         .select('familyId ip userAgent createdAt')
         .sort({ createdAt: -1 })

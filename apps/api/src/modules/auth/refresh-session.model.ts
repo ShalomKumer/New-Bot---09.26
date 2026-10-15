@@ -1,4 +1,5 @@
 import { model, Schema, Types, type InferSchemaType, type Model } from 'mongoose';
+import { REFRESH_ABSOLUTE_TTL_SECONDS } from './session-lifetime.js';
 
 /**
  * One row per refresh token ever issued.
@@ -25,6 +26,15 @@ const refreshSessionSchema = new Schema(
      */
     sessionVersion: { type: Number, required: true, default: 0 },
 
+    /**
+     * When the person signed in. Every renewal of the sign-in copies it and none moves it, so the absolute
+     * limit (30 days) counts from here (`session-lifetime.ts`). No default on purpose: a code path that forgets
+     * it fails loudly instead of quietly starting a new count. A row without it is from before the limit
+     * existed, and is refused.
+     */
+    signedInAt: { type: Date, required: true },
+
+    /** The sooner of 7 days after this token was issued and `signedInAt` + 30 days. */
     expiresAt: { type: Date, required: true },
     revokedAt: { type: Date },
     replacedByHash: { type: String },
@@ -35,8 +45,11 @@ const refreshSessionSchema = new Schema(
   { timestamps: true },
 );
 
-// MongoDB deletes expired rows itself; nothing accumulates forever.
-refreshSessionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+// MongoDB deletes the rows of a sign-in 30 days after it began; nothing accumulates forever. Not at `expiresAt`:
+// a token that was renewed away stays until its whole sign-in could no longer be live, or a replay of it
+// (reuse detection) would find nothing and the family it belongs to would go on. The checks never lean on this
+// deletion (it runs about once a minute): they read `expiresAt` and `signedInAt` themselves.
+refreshSessionSchema.index({ signedInAt: 1 }, { expireAfterSeconds: REFRESH_ABSOLUTE_TTL_SECONDS });
 
 export type RefreshSession = InferSchemaType<typeof refreshSessionSchema>;
 export const RefreshSessionModel: Model<RefreshSession> = model<RefreshSession>(

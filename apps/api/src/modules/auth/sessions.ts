@@ -1,5 +1,6 @@
 import type { HydratedDocument, Types } from 'mongoose';
 import { RefreshSessionModel, type RefreshSession } from './refresh-session.model.js';
+import { oldestLiveSignIn, signInIsWithinLimit } from './session-lifetime.js';
 import { hashRefreshToken } from './tokens.js';
 
 /**
@@ -15,6 +16,27 @@ export const revokeAllSessions = async (
     { userId, revokedAt: { $exists: false } },
     { $set: { revokedAt: now } },
   );
+};
+
+/**
+ * Ends the WHOLE sign-in a refresh token belongs to - every row of its family, whichever of its tokens was
+ * presented, because the token may already be rotated away (another tab renewed a moment before). A family is
+ * one browser's sign-in; the other devices of the account are other families. Says whose sign-in ended, or
+ * `null` when there was nothing live to end (no token, an unknown one, or already over), so the caller records
+ * one event and not two.
+ */
+export const endSignInOf = async (
+  refreshToken: string | undefined,
+  now: Date = new Date(),
+): Promise<{ readonly userId: Types.ObjectId } | null> => {
+  if (refreshToken === undefined || refreshToken.length === 0) return null;
+  const session = await RefreshSessionModel.findOne({ tokenHash: hashRefreshToken(refreshToken) });
+  if (session === null) return null;
+  const ended = await RefreshSessionModel.updateMany(
+    { familyId: session.familyId, revokedAt: { $exists: false } },
+    { $set: { revokedAt: now } },
+  );
+  return ended.modifiedCount > 0 ? { userId: session.userId } : null;
 };
 
 export type LiveRefreshSession =
@@ -39,11 +61,13 @@ export const findLiveRefreshSession = async (
     tokenHash: hashRefreshToken(refreshToken),
     userId,
   });
+  const now = new Date();
   if (
     session === null ||
     session.revokedAt ||
     session.replacedByHash ||
-    session.expiresAt <= new Date()
+    session.expiresAt <= now ||
+    !signInIsWithinLimit(session.signedInAt, now)
   ) {
     return { live: false, reason: 'refresh_token_not_live' };
   }
@@ -52,17 +76,23 @@ export const findLiveRefreshSession = async (
 
 /**
  * Is the sign-in an access token was minted for still alive: some row of its family that is not revoked
- * (the one a refresh rotated to, once the earlier ones were retired) and not expired. A sign-out, an ended
+ * (the one a refresh rotated to, once the earlier ones were retired), not expired and not past the 30-day limit
+ * of the sign-in (`session-lifetime.ts`). A sign-out, an ended
  * device, a reset and the kill of a family whose token was replayed all revoke every live row of it, so
  * this is what makes them take effect on the very next request instead of when the token runs out.
  */
 export const isSignInLive = async (
   userId: Types.ObjectId | string,
   familyId: string,
-): Promise<boolean> =>
-  (await RefreshSessionModel.exists({
-    userId,
-    familyId,
-    revokedAt: { $exists: false },
-    expiresAt: { $gt: new Date() },
-  })) !== null;
+): Promise<boolean> => {
+  const now = new Date();
+  return (
+    (await RefreshSessionModel.exists({
+      userId,
+      familyId,
+      revokedAt: { $exists: false },
+      expiresAt: { $gt: now },
+      signedInAt: { $gt: oldestLiveSignIn(now) },
+    })) !== null
+  );
+};

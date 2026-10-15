@@ -10,6 +10,7 @@ import {
   createTestLogger,
   interceptUserLookups,
   useMemoryMongo,
+  waitForAuditCount,
   waitForAuditEntry,
 } from '../../../test/helpers.js';
 import { finishClosingAccounts } from '../../account/delete-account/account-erasure.js';
@@ -334,6 +335,32 @@ describe('POST /api/auth/claim-address', () => {
     await claim(claimBody(token));
 
     expect((await request(app).get('/api/auth/me').set('Cookie', strangerCookie)).status).toBe(401);
+  });
+
+  it('ends the sign-in the browser of the owner held before, whoever’s it was (iron rule S5)', async () => {
+    const since = new Date();
+    await holderRegisters();
+    // The owner’s browser still holds somebody else’s session when the link is opened.
+    const other = await register({
+      email: 'bystander@example.com',
+      password: OWNER_PASSWORD,
+      displayName: 'Bystander',
+    });
+    const otherCookie = cookieHeader(other);
+    expect((await request(app).get('/api/auth/me').set('Cookie', otherCookie)).status).toBe(200);
+    const token = await ownerAsks();
+
+    const claimed = await request(app)
+      .post('/api/auth/claim-address')
+      .set('Cookie', otherCookie)
+      .send(claimBody(token));
+
+    expect(claimed.status).toBe(201);
+    expect((await request(app).get('/api/auth/me').set('Cookie', otherCookie)).status).toBe(401);
+    expect(
+      (await request(app).get('/api/auth/me').set('Cookie', cookieHeader(claimed))).status,
+    ).toBe(200);
+    await waitForAuditCount({ action: 'auth.session_replaced', createdAt: { $gte: since } }, 1);
   });
 
   it('works once', async () => {

@@ -3,7 +3,7 @@ import type { Env } from '../../platform/env.js';
 import { ADD_PASSWORD_GRANT_TTL_SECONDS } from './add-password/grant.js';
 import { clearHandshakeCookie } from './google/oauth-handshake.js';
 import { CHALLENGE_TTL_SECONDS } from './two-factor/challenge.js';
-import { ACCESS_TOKEN_TTL_SECONDS, REFRESH_TOKEN_TTL_SECONDS } from './tokens.js';
+import { ACCESS_TOKEN_TTL_SECONDS } from './tokens.js';
 
 export const ACCESS_COOKIE = 'at';
 export const REFRESH_COOKIE = 'rt';
@@ -31,10 +31,19 @@ export const accessCookieOptions = (env: Env): CookieOptions => ({
   maxAge: ACCESS_TOKEN_TTL_SECONDS * 1000,
 });
 
-export const refreshCookieOptions = (env: Env): CookieOptions => ({
+/**
+ * The browser drops the refresh cookie when its session ends, not after a fixed time: the same moment the
+ * server stops accepting it (`session-lifetime.ts`), so a cookie that is still there is a cookie that can still
+ * be tried.
+ */
+export const refreshCookieOptions = (
+  env: Env,
+  expiresAt: Date,
+  now: Date = new Date(),
+): CookieOptions => ({
   ...baseOptions(env),
   path: REFRESH_COOKIE_PATH,
-  maxAge: REFRESH_TOKEN_TTL_SECONDS * 1000,
+  maxAge: Math.max(0, expiresAt.getTime() - now.getTime()),
 });
 
 /**
@@ -50,11 +59,17 @@ export const refreshCookieOf = (req: Request): string | undefined => {
 export interface IssuedTokens {
   readonly accessToken: string;
   readonly refreshToken: string;
+  /** When the refresh token stops being good - the refresh cookie lives exactly that long. */
+  readonly refreshExpiresAt: Date;
 }
 
 export const setAuthCookies = (res: Response, env: Env, tokens: IssuedTokens): void => {
   res.cookie(ACCESS_COOKIE, tokens.accessToken, accessCookieOptions(env));
-  res.cookie(REFRESH_COOKIE, tokens.refreshToken, refreshCookieOptions(env));
+  res.cookie(
+    REFRESH_COOKIE,
+    tokens.refreshToken,
+    refreshCookieOptions(env, tokens.refreshExpiresAt),
+  );
 };
 
 /** Clearing must use the same path/options as setting, or the browser keeps the cookie. */

@@ -223,6 +223,31 @@ describe('GET /api/auth/google/callback - success', () => {
     expect(me.body.user.googleId).toBeUndefined();
   });
 
+  it('ends the sign-in the browser held before, whoever’s it was (iron rule S5)', async () => {
+    const earlier = await request(app).post('/api/auth/register').send({
+      email: 'earlier@example.com',
+      password: 'correct horse battery staple',
+      displayName: 'Earlier',
+      legal: ACCEPTED_LEGAL,
+    });
+    const held = Object.values(cookiesOf(earlier))
+      .map((c) => c.split(';')[0]!)
+      .join('; ');
+    const me = (cookie: string) => request(app).get('/api/auth/me').set('Cookie', cookie);
+    expect((await me(held)).status).toBe(200);
+
+    google.respondWith(PROFILE);
+    const { cookie, state } = await start();
+    const res = await callback({ code: 'auth-code', state }, `${cookie}; ${held}`);
+
+    expect(res.status).toBe(302);
+    expect((await me(held)).status).toBe(401);
+    const now = Object.values(cookiesOf(res))
+      .map((c) => c.split(';')[0]!)
+      .join('; ');
+    expect((await me(now)).status).toBe(200);
+  });
+
   it('leaves a brand-new account closed - it has accepted nothing - until it passes the accept route', async () => {
     const res = await signIn();
     const cookie = Object.values(cookiesOf(res))

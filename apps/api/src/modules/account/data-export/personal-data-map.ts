@@ -330,6 +330,7 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
       userId: THE_PERSON,
       ip: yes,
       userAgent: yes,
+      signedInAt: yes,
       expiresAt: yes,
       revokedAt: yes,
       createdAt: yes,
