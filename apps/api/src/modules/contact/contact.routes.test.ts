@@ -308,8 +308,10 @@ describe('POST /api/contact/me - a signed-in account', () => {
       raceWithDeletion.mockRestore();
     }
     expect(await ContactMessageModel.countDocuments()).toBe(0);
-    // And nothing was recorded as sent.
-    expect(await AuditLogModel.countDocuments({ action: 'contact.message_sent' })).toBe(0);
+    // And nothing was recorded as sent - for THIS account: an earlier test's best-effort entry may still be landing.
+    expect(
+      await AuditLogModel.countDocuments({ action: 'contact.message_sent', actorUserId: userId }),
+    ).toBe(0);
   });
 });
 
