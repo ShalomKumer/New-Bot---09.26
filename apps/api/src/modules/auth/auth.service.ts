@@ -16,13 +16,10 @@ import { claimPasswordAttempt, clearFailedPasswords } from './lockout.js';
 import { getDummyHash, hashPassword, verifyPassword } from './password.js';
 import { RefreshSessionModel } from './refresh-session.model.js';
 import type { LoginInput, RegisterInput } from './auth.schemas.js';
+import { refreshExpiryOf, signInIsWithinLimit } from './session-lifetime.js';
+import { endSignInOf } from './sessions.js';
 import { createChallenge } from './two-factor/challenge.js';
-import {
-  createAccessTokenSigner,
-  generateRefreshToken,
-  hashRefreshToken,
-  REFRESH_TOKEN_TTL_SECONDS,
-} from './tokens.js';
+import { createAccessTokenSigner, generateRefreshToken, hashRefreshToken } from './tokens.js';
 
 export { LOCKOUT_MINUTES, MAX_FAILED_LOGINS } from './lockout.js';
 
@@ -89,13 +86,30 @@ export interface SessionIssuer {
   /**
    * Starts a brand-new session family. The caller has ALREADY verified who this is - ALL of it,
    * the second factor included. A first factor alone goes through `startSignIn`.
+   *
+   * The 30-day limit counts from now, because a proof was just given. `continuing` is for the one caller that
+   * gives no proof - the sign-out of the other devices, which asks for none: its new family carries the moment
+   * the sign-in it came from began, or pressing the button would be a way to stay signed in for ever.
    */
-  issueSession(user: UserLike, meta: RequestMeta): Promise<IssuedTokens>;
+  issueSession(
+    user: UserLike,
+    meta: RequestMeta,
+    continuing?: { readonly signedInAt: Date },
+  ): Promise<IssuedTokens>;
   /**
    * The first factor is proven. An account with two-factor on gets a challenge and NO session; any
    * other gets its session. Every way of signing in that is not the second factor itself ends here.
    */
   startSignIn(user: UserLike, meta: RequestMeta): Promise<SignInOutcome>;
+  /**
+   * A person has just signed in - in a browser that may still hold a sign-in, the same account's or another's.
+   * Ends the sign-in behind the refresh cookie it presented (all of it), so that it does not stay live in the
+   * database as a device nobody holds: in the account's list of devices, and good for a copy of its cookies, for
+   * up to 30 days. Called by every route that sets the cookies of a NEW sign-in, after the sign-in succeeded and
+   * before its cookies are sent; a failed one ends nothing. Recorded as `auth.session_replaced`. Best effort: a
+   * failure to end it is logged and the sign-in goes on (the old one then ends on its own limits).
+   */
+  endPresentedSignIn(refreshToken: string | undefined, meta: RequestMeta): Promise<void>;
 }
 
 export interface AuthService extends SessionIssuer {
@@ -136,20 +150,27 @@ export const createAuthService = ({ env, logger }: { env: Env; logger: Logger })
   const audit = createAuditService(logger);
   const legal = createLegalService({ logger });
 
-  /** Mint an access token and persist a new refresh session in the given family. */
+  /**
+   * Mint an access token and persist a new refresh session in the given family. `signedInAt` is when the sign-in
+   * began: now for a new one, the sign-in's own for a renewal - it never moves (`session-lifetime.ts`).
+   */
   const issueTokens = async (
     user: UserLike,
     familyId: string,
     meta: RequestMeta,
+    signedInAt: Date,
+    now: Date = new Date(),
   ): Promise<IssuedTokens> => {
     const refreshToken = generateRefreshToken();
+    const expiresAt = refreshExpiryOf(signedInAt, now);
 
     await RefreshSessionModel.create({
       userId: user._id,
       tokenHash: hashRefreshToken(refreshToken),
       familyId,
       sessionVersion: user.sessionVersion,
-      expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_SECONDS * 1000),
+      signedInAt,
+      expiresAt,
       ...(meta.ip !== undefined ? { ip: meta.ip } : {}),
       ...(meta.userAgent !== undefined ? { userAgent: meta.userAgent } : {}),
     });
@@ -160,11 +181,18 @@ export const createAuthService = ({ env, logger }: { env: Env; logger: Logger })
       sv: user.sessionVersion,
       fid: familyId,
     });
-    return { accessToken, refreshToken };
+    return { accessToken, refreshToken, refreshExpiresAt: expiresAt };
   };
 
-  const issueSession = (user: UserLike, meta: RequestMeta): Promise<IssuedTokens> =>
-    issueTokens(user, randomUUID(), meta);
+  const issueSession = (
+    user: UserLike,
+    meta: RequestMeta,
+    continuing?: { readonly signedInAt: Date },
+  ): Promise<IssuedTokens> => {
+    // One instant: a new sign-in begins at the moment its first token is issued.
+    const now = new Date();
+    return issueTokens(user, randomUUID(), meta, continuing?.signedInAt ?? now, now);
+  };
 
   const startSignIn = async (user: UserLike, meta: RequestMeta): Promise<SignInOutcome> => {
     if (user.twoFactorEnabled) {
@@ -176,6 +204,26 @@ export const createAuthService = ({ env, logger }: { env: Env; logger: Logger })
   return {
     issueSession,
     startSignIn,
+
+    async endPresentedSignIn(refreshToken, meta) {
+      let ended;
+      try {
+        ended = await endSignInOf(refreshToken);
+      } catch (error) {
+        // Housekeeping after a sign-in that already succeeded: the new cookies overwrite the old ones, so nothing on
+        // the device reaches the old sign-in either way, and failing here would throw away a single-use code or a
+        // challenge for nothing. The old sign-in then ends on its own limits (7 days unused, 30 at most).
+        logger.error({ err: error }, 'Could not end the sign-in the browser held before this one');
+        return;
+      }
+      if (ended === null) return;
+      audit.record({
+        action: 'auth.session_replaced',
+        actorUserId: ended.userId,
+        ip: meta.ip,
+        userAgent: meta.userAgent,
+      });
+    },
 
     async register(input, meta) {
       const refuseTaken = (reason: string): never => {
@@ -241,7 +289,7 @@ export const createAuthService = ({ env, logger }: { env: Env; logger: Logger })
         userAgent: meta.userAgent,
       });
 
-      const tokens = await issueTokens(user, randomUUID(), meta);
+      const tokens = await issueSession(user, meta);
       return { user: toPublicUser(user), tokens };
     },
 
@@ -370,6 +418,11 @@ export const createAuthService = ({ env, logger }: { env: Env; logger: Logger })
       if (session.expiresAt <= now) {
         throw new UnauthorizedError();
       }
+      // 30 days from the sign-in, however much it was used. `expiresAt` already says so for a row made since;
+      // this also refuses one made before the limit existed (no `signedInAt`).
+      if (!signInIsWithinLimit(session.signedInAt, now)) {
+        throw new UnauthorizedError();
+      }
 
       const user = await UserModel.findById(session.userId);
       if (user === null) {
@@ -383,7 +436,7 @@ export const createAuthService = ({ env, logger }: { env: Env; logger: Logger })
         throw new AccountSuspendedError();
       }
 
-      const tokens = await issueTokens(user, session.familyId, meta);
+      const tokens = await issueTokens(user, session.familyId, meta, session.signedInAt);
 
       // Retire the presented token atomically. If another request rotated it
       // first, `updated` is null - treat that exactly like a replay.
@@ -403,28 +456,18 @@ export const createAuthService = ({ env, logger }: { env: Env; logger: Logger })
     },
 
     async logout(refreshToken, meta) {
-      if (refreshToken === undefined || refreshToken.length === 0) return;
-
       // The token may already be rotated away: another tab refreshed a moment before this request, and its
       // answer (the new cookies) can reach the browser AFTER this one's (the cleared cookies). So the sign-out
       // ends the whole sign-in - every row of the family, whichever of its tokens was presented - and not only
       // the row of that token, or the browser would be left holding a session this request meant to end.
       // A family is one browser's sign-in; the other devices of the account are other families.
-      const session = await RefreshSessionModel.findOne({
-        tokenHash: hashRefreshToken(refreshToken),
-      });
-      if (session === null) return;
-
-      const ended = await RefreshSessionModel.updateMany(
-        { familyId: session.familyId, revokedAt: { $exists: false } },
-        { $set: { revokedAt: new Date() } },
-      );
+      const ended = await endSignInOf(refreshToken);
 
       // Recorded once: signing out twice (two tabs) is not two events.
-      if (ended.modifiedCount > 0) {
+      if (ended !== null) {
         audit.record({
           action: 'auth.logout',
-          actorUserId: session.userId,
+          actorUserId: ended.userId,
           ip: meta.ip,
           userAgent: meta.userAgent,
         });

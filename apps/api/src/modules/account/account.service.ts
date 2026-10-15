@@ -226,7 +226,9 @@ export const createAccountService = ({
         userAgent: meta.userAgent,
       });
       await revokeAllSessions(userId);
-      return sessions.issueSession(updated, meta);
+      // No proof was given here, so the new session keeps the clock of the one it replaces: the 30 days count
+      // from the sign-in the person really made, not from the press of this button.
+      return sessions.issueSession(updated, meta, { signedInAt: proof.session.signedInAt });
     },
   };
 };

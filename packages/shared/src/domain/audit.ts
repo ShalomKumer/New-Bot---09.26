@@ -46,6 +46,7 @@ export const AUDIT_ACTIONS = [
   'auth.password_reset_requested',
   'auth.refresh_reuse_detected',
   'auth.register',
+  'auth.session_replaced',
   'auth.two_factor_challenge',
   'auth.two_factor_login',
   'bot.connections_paused',

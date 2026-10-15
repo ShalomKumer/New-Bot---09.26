@@ -46,6 +46,7 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<AuditAction, string>> = {
   'auth.password_reset_requested': 'בקשת איפוס סיסמה',
   'auth.refresh_reuse_detected': 'שימוש חוזר באסימון התחברות',
   'auth.register': 'הרשמה',
+  'auth.session_replaced': 'התחברות קודמת בדפדפן הסתיימה בכניסה חדשה',
   'auth.two_factor_challenge': 'סיסמה נכונה, ממתין לקוד דו-שלבי',
   'auth.two_factor_login': 'כניסה עם קוד דו-שלבי',
   'bot.connections_paused': 'השהיית בוטים של אסטרטגיה',

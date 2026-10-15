@@ -87,7 +87,10 @@ export const createAuthRouter = ({
 
   router.use('/password-reset', createPasswordResetRouter({ env, logger, service: passwordReset }));
 
-  router.use('/2fa', createTwoFactorLoginRouter({ env, service: twoFactorLogin }));
+  router.use(
+    '/2fa',
+    createTwoFactorLoginRouter({ env, service: twoFactorLogin, sessions: service }),
+  );
 
   router.post(
     '/register',
@@ -121,6 +124,8 @@ export const createAuthRouter = ({
         logger.error({ err: error, userId: user.id }, 'Failed to send the verification email');
       }
 
+      // The browser may still hold a sign-in (the same account's or another's): it ends here, not in 30 days.
+      await service.endPresentedSignIn(refreshCookieOf(req), meta);
       setAuthCookies(res, env, tokens);
       res.status(201).json({ user });
     },
@@ -134,7 +139,9 @@ export const createAuthRouter = ({
     requireJsonBody,
     validateBody(claimAddressSchema),
     async (req, res) => {
-      const { user, tokens } = await claims.confirm(req.body as ClaimAddressInput, metaOf(req));
+      const meta = metaOf(req);
+      const { user, tokens } = await claims.confirm(req.body as ClaimAddressInput, meta);
+      await service.endPresentedSignIn(refreshCookieOf(req), meta);
       setAuthCookies(res, env, tokens);
       res.status(201).json({ user });
     },
@@ -146,13 +153,16 @@ export const createAuthRouter = ({
     requireJsonBody,
     validateBody(loginSchema),
     async (req, res) => {
-      const outcome = await service.login(req.body as LoginInput, metaOf(req));
+      const meta = metaOf(req);
+      const outcome = await service.login(req.body as LoginInput, meta);
       if (outcome.kind === 'two_factor') {
-        // The password was right but the account wants a code: no session yet, only the challenge.
+        // The password was right but the account wants a code: no session yet, only the challenge. What the
+        // browser holds now stays until the code is given - a half sign-in ends nothing.
         setChallengeCookie(res, env, outcome.challengeToken);
         res.json({ twoFactorRequired: true });
         return;
       }
+      await service.endPresentedSignIn(refreshCookieOf(req), meta);
       setAuthCookies(res, env, outcome.tokens);
       res.json({ user: outcome.user });
     },

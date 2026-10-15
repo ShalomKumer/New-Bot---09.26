@@ -58,6 +58,7 @@ describe('resetTwoFactor', () => {
       tokenHash: 'a'.repeat(64),
       familyId: 'family-1',
       sessionVersion: 0,
+      signedInAt: new Date(),
       expiresAt: new Date(Date.now() + 60_000),
     });
 

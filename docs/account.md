@@ -196,7 +196,8 @@ password.
 browser. It needs no password: it is cheap to undo (the other devices sign in again) and it is what
 the owner reaches for when they suspect someone else is in.
 
-**It needs a whole sign-in, not only the access cookie.** It mints a 30-day session, and an access
+**It needs a whole sign-in, not only the access cookie.** It mints a new session (that keeps the clock of
+the one it came from: see "How long a sign-in lasts"), and an access
 token alone is worth 15 minutes - so the route lives under `/api/auth` (the only path the refresh
 cookie is sent to) and refuses unless the caller also presents a live refresh token **of this
 account** (not revoked, not already used, not expired). An access cookie that leaked on its own gets
@@ -212,12 +213,61 @@ page asks for the list again afterwards. So it does after anything else that end
 browser a new one - a password changed or added, two-factor turned on or off: `AuthContext` counts them
 (`sessionEpoch`), and until the new answer arrives the card shows no other device and no old failure.
 
+## How long a sign-in lasts
+
+Iron rule S5 (`docs/compliance.md`). A sign-in is the family of refresh tokens that rotate together (a device, below);
+`auth/session-lifetime.ts` holds the two limits and the sooner one wins:
+
+| Limit    | Value                                  | Where it lives                                                                                                                                                                                                                              |
+| -------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Idle     | 7 days from the last renewal           | `expiresAt` of each row: `min(now + 7 days, signedInAt + 30 days)`. The browser renews on the first request after its 15-minute access token ran out (nothing polls), so the idle limit counts from the last time the person used the site. |
+| Absolute | 30 days from the moment of the sign-in | `signedInAt`, set when a sign-in begins and copied by every renewal; none moves it.                                                                                                                                                         |
+
+- **"Over" means signing in again.** Nothing of the account is deleted, no bot stops, no key is touched.
+- **Read at the point of use, not left to the database.** `refresh`, `requireAuth` (`isSignInLive`), the device list and
+  `findLiveRefreshSession` all check `expiresAt` and `signedInAt`. A row past 30 days, or with no `signedInAt` (made
+  before the limit existed - the dev database only; nothing is deployed), is over even when its `expiresAt` says
+  otherwise. The boundaries are exact: a sign-in that began 30 days ago to the millisecond is over, one millisecond
+  earlier is live.
+- **What starts a new 30 days:** a sign-in with a password, the two-factor code, Google or an address claim; registering;
+  and the actions that mint a session after a proof (changing the password, adding one, turning two-factor on or off,
+  confirming an address change). **What does not:** a renewal, and "sign out the other devices" - it asks for no proof,
+  so its new session carries the `signedInAt` of the one it replaces (`issueSession(user, meta, { signedInAt })`);
+  otherwise pressing it once a month would keep a sign-in for ever.
+- **The cookie ends with its session.** The refresh cookie's `Max-Age` is the time left on the row, so a browser does
+  not keep presenting a token the server will refuse (`IssuedTokens.refreshExpiresAt`).
+- **Cleanup.** MongoDB deletes the rows of a sign-in 30 days after it began (TTL on `signedInAt`). Not at `expiresAt`: a
+  token that was renewed away has to stay while its sign-in could still be live, or a replay of it would find no row
+  and the family would not be killed (reuse detection). In production `autoIndex` is off: the index exists after
+  `pnpm db:indexes` (which also drops the old TTL index on `expiresAt`). The checks never lean on the deletion.
+- **A new sign-in ends the one the browser held.** Login (when no code is owed), registration, an address claim,
+  Google and the two-factor code end the sign-in behind the refresh cookie they were given - every row of the family,
+  whichever account's it was (`endSignInOf`, the same code as sign-out) - after the new sign-in succeeded and before its
+  cookies are sent. Without it the old sign-in stayed live in the database for up to 30 days: a "device" in its
+  account's list that no browser holds, and good for any copy of its cookies. Recorded as `auth.session_replaced` under
+  the account whose sign-in ended, with no metadata (nothing of the account that signed in). A failed sign-in, or a
+  password that is right but still owes its code, ends nothing. Ending is best effort: if it fails, the failure is
+  logged and the sign-in goes on (the new cookies overwrite the old, so nothing on the device reaches the old sign-in; it
+  then ends on its own limits). A sign-in that was already over (past its 7 days) is not counted as ended, so no event
+  is recorded for it.
+- **Not covered (a rare, bounded leftover):** a reset link, an undo link, a deleted account and a Google callback that
+  fails also drop this browser's cookies. The first three end the sessions of the account they act on, but not a
+  sign-in of a different account that the same browser happened to hold; a failed Google callback ends none. Such a
+  sign-in lives until its own 7 days idle or 30 days (and nothing reaches it from the device: its cookies are gone).
+- **Rows from before the limit existed** have no `signedInAt`: every check refuses them, the database's cleanup never
+  deletes them (a TTL index skips a document without the field), and they stay until their account is deleted. Dev
+  database only - nothing is deployed. A one-off `deleteMany({ signedInAt: { $exists: false } })` on `refreshsessions`
+  clears them; it is not needed for anything to work.
+- **A narrow race, as for sign-out:** a renewal in flight in another tab while a sign-in in the same browser ends its
+  family gets a 401 and clears the cookies; if that answer lands after the sign-in's, the person is asked to sign in
+  again. It needs the two to overlap by a few hundred milliseconds.
+
 ## Devices
 
 `GET /api/auth/sessions` says where the account is signed in, `POST /api/auth/sessions/end` ends one of those
 sign-ins. A **device** is one sign-in: the family of refresh tokens that rotate together (`familyId`), so it keeps
 its id while its token renews. The list holds the sign-ins still alive - not revoked, not already rotated, not
-expired, and started under the account's current `sessionVersion` (one from before a password change or a
+expired, not past 30 days from the sign-in, and started under the account's current `sessionVersion` (one from before a password change or a
 sign-out is over, whatever its row says) - this browser first, then the newest others, at most 100 of them. A token that is being
 renewed has two live rows for a moment and its device is listed once.
 
@@ -230,8 +280,8 @@ A row of the list is `{ id, current, browser, os, ip, lastActiveAt }`:
   text the client wrote about itself: it is never sent back, and nothing is decided by it.
 - `ip` is the address stored with the sign-in, without a `::ffff:` prefix. It is already part of the person's own
   copy of their data (`docs/personal-data.md`).
-- `lastActiveAt` is when the live token was written - the last renewal. An open browser renews every 15 minutes
-  (the access token's life), so this is "last seen" to within that.
+- `lastActiveAt` is when the live token was written - the last renewal. The browser renews on the first request after
+  its 15-minute access token ran out, so this is "last seen" to within 15 minutes while the site is in use.
 
 | Rule                                                                                                                                                                          | Why                                                                                                                                                                                                    |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -255,9 +305,10 @@ Neither call asks for the password or a two-factor code: ending is cheap to undo
 like "sign out all others". What can take an account over - changing the password, a reset - already demands the
 code from an account that has it on (`docs/two-factor.md`).
 
-**The list can show a browser twice.** A sign-in revokes nothing, so a browser that signs in again leaves its
-earlier sign-in alive until it expires (30 days) or is ended. Both are listed; the older one shows an older "last
-active", and ending it is harmless.
+**The list shows a browser once.** A new sign-in ends the one the browser presented ("How long a sign-in lasts"). It
+can still show twice when the browser lost its cookies without signing out (the person cleared them): the earlier
+sign-in then lives until 7 days unused, or 30 days, or until it is ended. The older one shows an older "last active",
+and ending it is harmless.
 
 ## Google-only accounts
 

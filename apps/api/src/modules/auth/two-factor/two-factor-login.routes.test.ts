@@ -9,6 +9,7 @@ import {
   giveBackupCodesTo,
   totpNow,
   useMemoryMongo,
+  waitForAuditCount,
   waitForAuditEntry,
   ACCEPTED_LEGAL,
 } from '../../../test/helpers.js';
@@ -104,6 +105,36 @@ describe('POST /api/auth/login for an account with two-factor on', () => {
     expect(res.body.user.email).toBe(CREDENTIALS.email);
     expect(cookiesOf(res)['at']).toBeDefined();
     expect(cookiesOf(res)['tf']).toBeUndefined();
+  });
+});
+
+describe('POST /api/auth/2fa and the sign-in the browser already holds (iron rule S5)', () => {
+  it('keeps it while the code is owed, and ends it when the code makes the new session', async () => {
+    const since = new Date();
+    const { secret } = await makeProtectedAccount();
+    const other = await request(app).post('/api/auth/register').send({
+      email: 'other@example.com',
+      password: CREDENTIALS.password,
+      displayName: 'Other',
+      legal: ACCEPTED_LEGAL,
+    });
+    const held = cookieHeader(other);
+    const me = (cookie: string) => request(app).get('/api/auth/me').set('Cookie', cookie);
+
+    // The password is right, the code is not given yet: a half sign-in ends nothing.
+    const half = await request(app).post('/api/auth/login').set('Cookie', held).send(CREDENTIALS);
+    expect(half.status).toBe(200);
+    expect((await me(held)).status).toBe(200);
+    // A wrong code is a failed sign-in too.
+    const wrong = totpNow(secret, 0) === '000000' ? '111111' : '000000';
+    expect((await complete(`${cookieHeader(half, 'tf')}; ${held}`, wrong)).status).toBe(400);
+    expect((await me(held)).status).toBe(200);
+
+    const done = await complete(`${cookieHeader(half, 'tf')}; ${held}`, totpNow(secret));
+    expect(done.status).toBe(200);
+    expect((await me(held)).status).toBe(401);
+    expect((await me(cookieHeader(done))).status).toBe(200);
+    await waitForAuditCount({ action: 'auth.session_replaced', createdAt: { $gte: since } }, 1);
   });
 });
 

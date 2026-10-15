@@ -223,6 +223,31 @@ describe('GET /api/auth/google/callback - success', () => {
     expect(me.body.user.googleId).toBeUndefined();
   });
 
+  it('ends the sign-in the browser held before, whoever’s it was (iron rule S5)', async () => {
+    const earlier = await request(app).post('/api/auth/register').send({
+      email: 'earlier@example.com',
+      password: 'correct horse battery staple',
+      displayName: 'Earlier',
+      legal: ACCEPTED_LEGAL,
+    });
+    const held = Object.values(cookiesOf(earlier))
+      .map((c) => c.split(';')[0]!)
+      .join('; ');
+    const me = (cookie: string) => request(app).get('/api/auth/me').set('Cookie', cookie);
+    expect((await me(held)).status).toBe(200);
+
+    google.respondWith(PROFILE);
+    const { cookie, state } = await start();
+    const res = await callback({ code: 'auth-code', state }, `${cookie}; ${held}`);
+
+    expect(res.status).toBe(302);
+    expect((await me(held)).status).toBe(401);
+    const now = Object.values(cookiesOf(res))
+      .map((c) => c.split(';')[0]!)
+      .join('; ');
+    expect((await me(now)).status).toBe(200);
+  });
+
   it('leaves a brand-new account closed - it has accepted nothing - until it passes the accept route', async () => {
     const res = await signIn();
     const cookie = Object.values(cookiesOf(res))
@@ -614,6 +639,32 @@ describe('GET /api/auth/google/callback for an account with two-factor on', () =
     expect(done.status).toBe(200);
     expect(cookiesOf(done)['at']).toBeDefined();
     expect((await UserModel.findById(user._id))!.lastLoginAt).toBeInstanceOf(Date);
+  });
+
+  it('ends nothing the browser holds while the code is still owed', async () => {
+    const earlier = await request(app).post('/api/auth/register').send({
+      email: 'earlier@example.com',
+      password: 'correct horse battery staple',
+      displayName: 'Earlier',
+      legal: ACCEPTED_LEGAL,
+    });
+    const held = Object.values(cookiesOf(earlier))
+      .map((c) => c.split(';')[0]!)
+      .join('; ');
+    const user = await UserModel.create({
+      email: PROFILE.email,
+      displayName: 'Shalom',
+      googleId: PROFILE.subject,
+      emailVerified: true,
+    });
+    await enableTwoFactorFor(user._id, env);
+
+    google.respondWith(PROFILE);
+    const { cookie, state } = await start();
+    const res = await callback({ code: 'auth-code', state }, `${cookie}; ${held}`);
+
+    expectChallengeNotSession(res);
+    expect((await request(app).get('/api/auth/me').set('Cookie', held)).status).toBe(200);
   });
 
   it('links a verified password account but still owes the code', async () => {
@@ -1114,6 +1165,19 @@ describe('GET /api/auth/google/callback - proving Google again to add a password
     expect(valueOf(cookiesOf(res)[HANDSHAKE_COOKIE])).toBe('');
     expect(cookiesOf(res)['pg']).toBeUndefined();
   };
+
+  it('does not end the sign-in it started from: adding a password is not signing in', async () => {
+    const { cookies } = await signedInWithoutPassword();
+    const me = () => request(app).get('/api/auth/me').set('Cookie', cookies);
+    expect((await me()).status).toBe(200);
+
+    const res = await roundTrip(cookies);
+
+    expect(res.status).toBe(302);
+    expect(res.headers['location']).toBe(`${ADD_PASSWORD_PAGE}?from=account`);
+    expect((await me()).status).toBe(200);
+    expect(await RefreshSessionModel.countDocuments({ revokedAt: { $exists: true } })).toBe(0);
+  });
 
   it('issues the grant for the account that started it, and starts no session', async () => {
     const { cookies, user } = await signedInWithoutPassword();

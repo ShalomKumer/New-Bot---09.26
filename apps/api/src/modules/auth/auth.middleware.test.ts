@@ -48,6 +48,7 @@ const startSignIn = async (userId: Types.ObjectId, overrides: Record<string, unk
     tokenHash: randomUUID(),
     familyId,
     sessionVersion: 0,
+    signedInAt: new Date(),
     expiresAt: new Date(Date.now() + 60 * 60 * 1000),
     ...overrides,
   });

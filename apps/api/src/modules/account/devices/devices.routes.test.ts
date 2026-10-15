@@ -108,6 +108,7 @@ const seedSession = (userId: Types.ObjectId, overrides: Record<string, unknown> 
     tokenHash: randomBytes(32).toString('hex'),
     familyId: randomUUID(),
     sessionVersion: 0,
+    signedInAt: new Date(),
     expiresAt: new Date(Date.now() + 60 * 60 * 1000),
     ...overrides,
   });
