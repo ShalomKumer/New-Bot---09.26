@@ -16,6 +16,25 @@ describe('createHttpClient', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
+  // Iron rule S9: what the API answers is about whoever is signed in, and must not outlive them in the
+  // browser's HTTP cache - not for a sign-out, and not for the refresh that renews the session.
+  it('never reads or writes the browser cache, whatever it asks for', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(json(401, { error: { code: 'UNAUTHORIZED' } }))
+      .mockResolvedValueOnce(json(200, { ok: true }))
+      .mockResolvedValueOnce(json(200, { ok: true }))
+      .mockResolvedValueOnce(json(200, { ok: true }));
+    const http = createHttpClient({ baseUrl: 'https://api.test', fetchImpl });
+
+    // The first answer is a 401: the refresh and the retry go out with the same rule.
+    await http.request('/api/thing', { method: 'GET' });
+    await http.request('/api/other', { method: 'POST', body: { a: 1 } });
+
+    expect(fetchImpl).toHaveBeenCalledTimes(4);
+    for (const [, init] of fetchImpl.mock.calls) expect(init?.cache).toBe('no-store');
+  });
+
   it('throws ApiError for a non-ok response and NetworkError when fetch itself fails', async () => {
     const fetchImpl = vi
       .fn<typeof fetch>()

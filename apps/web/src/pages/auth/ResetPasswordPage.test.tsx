@@ -116,7 +116,7 @@ describe('ResetPasswordPage', () => {
     expect(client.logout).not.toHaveBeenCalled();
   });
 
-  it('signs out a browser that was signed in: the API ended that session too', async () => {
+  it('stops showing a browser that was signed in as signed in: the API ended that session in its answer', async () => {
     const client = createFakeAuthClient();
     client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
     renderPage({ client });
@@ -126,23 +126,11 @@ describe('ResetPasswordPage', () => {
     await userEvent.click(submit());
 
     await inPage().findByText(/הסיסמה שונתה/);
-    expect(client.logout).toHaveBeenCalledOnce();
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: 'התנתקות' })).not.toBeInTheDocument(),
     );
-  });
-
-  it('still says the password changed when signing out fails', async () => {
-    const client = createFakeAuthClient();
-    client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
-    client.logout.mockRejectedValue(new NetworkError());
-    renderPage({ client });
-    await screen.findByRole('button', { name: 'התנתקות' });
-
-    await fill();
-    await userEvent.click(submit());
-
-    expect(await inPage().findByText(/הסיסמה שונתה/)).toBeInTheDocument();
+    // The reset's own answer cleared the cookies; a second request to sign out would add nothing.
+    expect(client.logout).not.toHaveBeenCalled();
   });
 
   it('shows the dead end, not a form, when the page is opened without a token', () => {

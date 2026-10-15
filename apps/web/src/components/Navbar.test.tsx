@@ -46,14 +46,47 @@ describe('Navbar', () => {
     expect(await screen.findByText('home page')).toBeInTheDocument();
   });
 
-  it('still leaves when the API cannot be reached', async () => {
+  // Iron rule S9: a sign-out that did not happen is never shown as done.
+  it('does not pretend to leave when the API cannot be reached: it stays, says so, and can try again', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ displayName: 'דנה' }));
+    client.logout.mockRejectedValueOnce(new NetworkError());
+    renderNavbar(client);
+    const button = await screen.findByRole('button', { name: 'התנתקות' });
+
+    await userEvent.click(button);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('לא הצלחנו להתנתק');
+    expect(screen.getByRole('alert')).toHaveTextContent('עדיין פתוח');
+    expect(screen.queryByText('home page')).not.toBeInTheDocument();
+    expect(screen.getByText('דנה')).toBeInTheDocument();
+    // Available again, and still where the keyboard user left it.
+    expect(button).not.toHaveAttribute('aria-disabled');
+    expect(button).toHaveFocus();
+
+    await userEvent.click(button);
+
+    expect(await screen.findByText('home page')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(client.logout).toHaveBeenCalledTimes(2);
+  });
+
+  it('takes the warning away when the next try starts', async () => {
     const client = createFakeAuthClient();
     client.me.mockResolvedValue(sampleUser());
-    client.logout.mockRejectedValue(new NetworkError());
+    client.logout.mockRejectedValueOnce(new NetworkError());
     renderNavbar(client);
+    const button = await screen.findByRole('button', { name: 'התנתקות' });
+    await userEvent.click(button);
+    await screen.findByRole('alert');
 
-    await userEvent.click(await screen.findByRole('button', { name: 'התנתקות' }));
+    let finish: () => void = () => undefined;
+    client.logout.mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)));
+    await userEvent.click(button);
 
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    finish();
     expect(await screen.findByText('home page')).toBeInTheDocument();
   });
 

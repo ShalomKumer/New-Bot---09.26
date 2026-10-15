@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../contexts/AuthContext.js';
 import { useTheme } from '../contexts/ThemeContext.js';
+import { Alert } from './Alert.js';
 import { CloseIcon, MenuIcon, MoonIcon, SunIcon } from './icons.js';
 
 const iconButton =
@@ -93,7 +94,12 @@ const ProductLinks = ({
   </>
 );
 
-const SessionMenu = () => {
+interface SessionMenuProps {
+  /** Told when a sign-out starts (false) and when the API could not end it (true). */
+  readonly onSignOutFailed: (failed: boolean) => void;
+}
+
+const SessionMenu = ({ onSignOutFailed }: SessionMenuProps) => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [leaving, setLeaving] = useState(false);
@@ -101,11 +107,17 @@ const SessionMenu = () => {
   if (user === null) return null;
 
   const handleLogout = async () => {
+    if (leaving) return;
     setLeaving(true);
+    onSignOutFailed(false);
     try {
       await logout();
     } catch {
-      // The session is already forgotten locally; nothing more to tell the user here.
+      // The API did not end the sign-in, so the account is still open in this browser: say so, never
+      // walk away as if it were done (iron rule S9). The button stays where it was, ready for another try.
+      setLeaving(false);
+      onSignOutFailed(true);
+      return;
     }
     navigate('/', { replace: true });
   };
@@ -127,8 +139,9 @@ const SessionMenu = () => {
       <button
         type="button"
         onClick={handleLogout}
-        disabled={leaving}
-        className="h-9 rounded-full px-3 text-sm font-medium tracking-tight text-ink-muted transition-colors hover:bg-surface-secondary hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50"
+        // Not `disabled`: a button that goes disabled can drop the focus of the keyboard user who pressed it.
+        aria-disabled={leaving || undefined}
+        className="h-9 rounded-full px-3 text-sm font-medium tracking-tight text-ink-muted transition-colors hover:bg-surface-secondary hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-disabled:opacity-50"
       >
         התנתקות
       </button>
@@ -148,6 +161,7 @@ export const Navbar = () => {
   const menuOpen = openAt !== null;
   const navRef = useRef<HTMLElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
+  const [signOutFailed, setSignOutFailed] = useState(false);
 
   // While open: Escape closes it wherever focus is (Safari does not focus a button on click),
   // and a tap outside the bar closes it. Focus goes back to the menu button only when it was in
@@ -186,7 +200,7 @@ export const Navbar = () => {
           </Link>
           <div className="flex min-w-0 items-center gap-2">
             {links !== null && <ProductLinks links={links} inlineFrom={inlineFrom} />}
-            <SessionMenu />
+            <SessionMenu onSignOutFailed={setSignOutFailed} />
             <ThemeToggle />
             {links !== null && (
               <button
@@ -203,6 +217,13 @@ export const Navbar = () => {
             )}
           </div>
         </div>
+        {signOutFailed && (
+          <div className="pb-3">
+            <Alert tone="error">
+              לא הצלחנו להתנתק, והחשבון עדיין פתוח בדפדפן הזה. בדקו את החיבור ונסו שוב.
+            </Alert>
+          </div>
+        )}
         {links !== null && menuOpen && (
           <ul
             id="mobile-menu"

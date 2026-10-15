@@ -1,9 +1,11 @@
 import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router';
 import type { InitialEntry } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { createFakeAuthClient, sampleUser } from '../test/fakeAuthClient.js';
 import { renderApp } from '../test/render.js';
+import { useAuth } from '../contexts/AuthContext.js';
 import {
   RequireAccepted,
   RequireAdmin,
@@ -314,5 +316,45 @@ describe('documents still to accept', () => {
     );
 
     expect(await screen.findByText('accept page, from=/bots?tab=2')).toBeInTheDocument();
+  });
+});
+
+describe('after a deliberate sign-out (iron rule S9: no way back for the next person)', () => {
+  const SignOutButton = () => {
+    const { logout } = useAuth();
+    return <button onClick={() => void logout()}>התנתקות</button>;
+  };
+
+  it('sends the person home with no return path, where an expired session would send them to sign in with one', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
+    renderApp(
+      <Routes>
+        <Route path="/" element={<p>home page</p>} />
+        <Route path="/login" element={<LoginProbe />} />
+        <Route element={<RequireVerified />}>
+          <Route
+            path="/admin/users/:id"
+            element={
+              <>
+                <p>private page</p>
+                <SignOutButton />
+              </>
+            }
+          />
+        </Route>
+      </Routes>,
+      { route: '/admin/users/664f1a?search=dana@example.com', client },
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'התנתקות' }));
+
+    expect(await screen.findByText('home page')).toBeInTheDocument();
+    expect(screen.queryByText(/login page/)).not.toBeInTheDocument();
+  });
+
+  it('still sends a visitor whose session ended on its own to sign in, with the way back', async () => {
+    renderRoutes('/bots?tab=one');
+
+    expect(await screen.findByText('login page, from=/bots?tab=one')).toBeInTheDocument();
   });
 });

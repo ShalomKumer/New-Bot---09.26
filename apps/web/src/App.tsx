@@ -14,6 +14,7 @@ import {
   RequireVerified,
 } from './components/guards.js';
 import { RouteFocus } from './components/RouteFocus.js';
+import type { SessionSync } from './lib/sessionSync.js';
 import { AnnouncerProvider } from './contexts/AnnouncerContext.js';
 import { AdminAuditClientProvider } from './contexts/AdminAuditClientContext.js';
 import { AdminConsentsClientProvider } from './contexts/AdminConsentsClientContext.js';
@@ -63,6 +64,8 @@ export interface AppProps {
   readonly adminConsentsClient: AdminConsentsClient;
   readonly adminMessagesClient: AdminMessagesClient;
   readonly contactClient: ContactClient;
+  /** Tells the other open tabs who signed in or out (iron rule S9). Nobody, when left out. */
+  readonly sessionSync?: SessionSync | undefined;
 }
 
 export const App = ({
@@ -73,9 +76,10 @@ export const App = ({
   adminConsentsClient,
   adminMessagesClient,
   contactClient,
+  sessionSync,
 }: AppProps) => (
   <ThemeProvider>
-    <AuthProvider client={client}>
+    <AuthProvider client={client} sync={sessionSync}>
       <BotsClientProvider client={botsClient}>
         <AdminUsersClientProvider client={adminUsersClient}>
           <AdminAuditClientProvider client={adminAuditClient}>

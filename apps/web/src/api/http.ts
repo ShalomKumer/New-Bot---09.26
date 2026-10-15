@@ -112,6 +112,9 @@ export const createHttpClient = ({
       return await fetchImpl(`${baseUrl}${path}`, {
         method,
         credentials: 'include',
+        // The browser's HTTP cache is neither read nor written: what the API answers is about whoever is signed in
+        // (it says so itself with no-store; this holds even where an answer came without it). Iron rule S9.
+        cache: 'no-store',
         headers: {
           Accept: 'application/json',
           ...(rawBody !== undefined

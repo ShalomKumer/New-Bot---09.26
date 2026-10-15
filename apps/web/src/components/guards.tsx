@@ -25,8 +25,12 @@ const redirectWithReturn = (to: string, location: Location) => {
   return <Navigate to={to} replace state={state} />;
 };
 
-/** A visitor is sent to sign in, and brought back to where they were headed afterwards. */
-const signInRedirect = (location: Location) => redirectWithReturn('/login', location);
+/**
+ * A visitor is sent to sign in, and brought back to where they were headed afterwards. Someone who has just
+ * signed out is not a visitor sent away but a person who left: home, with no way back for the next one.
+ */
+const signInRedirect = (location: Location, signedOut: boolean) =>
+  signedOut ? <Navigate to="/" replace /> : redirectWithReturn('/login', location);
 
 /**
  * An account with documents still to accept (a new one made with Google, or any one after a document
@@ -44,11 +48,11 @@ export const SessionCheck = () => (
 
 /** Signed-in users only. A visitor is sent to sign in and brought back afterwards. */
 export const RequireAuth = () => {
-  const { user, loading } = useAuth();
+  const { user, loading, signedOut } = useAuth();
   const location = useLocation();
 
   if (loading) return <SessionCheck />;
-  if (user === null) return signInRedirect(location);
+  if (user === null) return signInRedirect(location, signedOut);
   return <Outlet />;
 };
 
@@ -58,11 +62,11 @@ export const RequireAuth = () => {
  * `RequireAuth` alone.
  */
 export const RequireAccepted = () => {
-  const { user, loading } = useAuth();
+  const { user, loading, signedOut } = useAuth();
   const location = useLocation();
 
   if (loading) return <SessionCheck />;
-  if (user === null) return signInRedirect(location);
+  if (user === null) return signInRedirect(location, signedOut);
   if (user.legalPending.length > 0) return acceptFirstRedirect(location);
   return <Outlet />;
 };
@@ -106,11 +110,11 @@ export interface RequireVerifiedProps {
  * unverified user is sent to finish verifying instead of seeing the page.
  */
 export const RequireVerified = ({ allowUnacceptedLegal = false }: RequireVerifiedProps) => {
-  const { user, loading } = useAuth();
+  const { user, loading, signedOut } = useAuth();
   const location = useLocation();
 
   if (loading) return <SessionCheck />;
-  if (user === null) return signInRedirect(location);
+  if (user === null) return signInRedirect(location, signedOut);
   if (!allowUnacceptedLegal && user.legalPending.length > 0) return acceptFirstRedirect(location);
   if (!user.emailVerified) return <Navigate to="/verify-email" replace />;
   return <Outlet />;
@@ -123,11 +127,11 @@ export const RequireVerified = ({ allowUnacceptedLegal = false }: RequireVerifie
  * real boundary. An admin whose email is unverified is sent to verification.
  */
 export const RequireAdmin = () => {
-  const { user, loading } = useAuth();
+  const { user, loading, signedOut } = useAuth();
   const location = useLocation();
 
   if (loading) return <SessionCheck />;
-  if (user === null) return signInRedirect(location);
+  if (user === null) return signInRedirect(location, signedOut);
   // Role is checked before verification: a non-admin must see the same "not
   // found" page whether or not they happen to be verified, never a redirect
   // that confirms an admin area exists behind the email-verification wall.

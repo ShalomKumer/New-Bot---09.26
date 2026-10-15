@@ -10,6 +10,7 @@ import { createBotsClient } from './api/botsClient.js';
 import { createContactClient } from './api/contactClient.js';
 import { createHttpClient } from './api/http.js';
 import { App } from './App.js';
+import { createBroadcastSessionSync } from './lib/sessionSync.js';
 import './styles/globals.css';
 
 const container = document.getElementById('root');
@@ -37,6 +38,7 @@ createRoot(container).render(
         adminConsentsClient={adminConsentsClient}
         adminMessagesClient={adminMessagesClient}
         contactClient={contactClient}
+        sessionSync={createBroadcastSessionSync()}
       />
     </BrowserRouter>
   </StrictMode>,
