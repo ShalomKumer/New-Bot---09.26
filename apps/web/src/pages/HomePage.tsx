@@ -36,10 +36,11 @@ const Welcome = () => (
       </Link>
     </div>
 
-    {/* The risk sits beside the way in, in the disclosure's own words (one source), not behind a link. */}
+    {/* The risk sits beside the way in, in the disclosure's own words (one source), not behind a link. It is bordered, not
+        filled: the accent of its link is 4.31:1 on `surface-secondary` (`docs/design.md`), under AA. */}
     <section
       aria-labelledby="home-risk"
-      className="flex flex-col gap-3 rounded-xl bg-surface-secondary p-4"
+      className="flex flex-col gap-3 rounded-xl border border-line-strong p-4"
     >
       <h2 id="home-risk" className={H2}>
         {HOME_HEADINGS.risk}

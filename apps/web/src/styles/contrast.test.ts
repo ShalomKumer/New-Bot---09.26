@@ -91,6 +91,19 @@ describe.each([
   });
 });
 
+// Why a link (accent text) never sits on a `surface-secondary` fill: in the light theme it measures 4.31:1, under AA
+// (found in the real-browser walk of the home page, 2026-10-15). A card that holds a link is bordered instead
+// (`docs/design.md`). If a token change ever lifts this pair above AA, delete this test and the rule with it.
+describe('accent text on a secondary fill', () => {
+  it('is under AA in the light theme, which is why links are not put on one', () => {
+    const light = readTokens(/^@theme\s*\{/m);
+    const accent = light['accent'];
+    const secondary = light['surface-secondary'];
+    if (accent === undefined || secondary === undefined) throw new Error('missing token');
+    expect(contrast(accent, secondary)).toBeLessThan(AA);
+  });
+});
+
 describe('theme parsing', () => {
   it('reads two different palettes - a dark block that parsed as light would pass vacuously', () => {
     const light = readTokens(/^@theme\s*\{/m);

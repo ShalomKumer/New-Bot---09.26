@@ -48,6 +48,10 @@ the quiet `line` of cards and separators: WCAG 1.4.11 asks 3:1 for the edge of a
 alone does not identify, and the test holds it above that on `surface` and on `surface-secondary` (the
 replace-key form puts fields on a secondary panel).
 
+Accent text (a link) sits on `surface` only. On `surface-secondary` it measures 4.31:1 in the light theme, under AA, so a
+card that holds a link is **bordered** (`border-line` or `border-line-strong`), not filled; `ink` and `ink-muted` text are
+fine on either surface. Found in the real-browser walk of the home page (2026-10-15) and pinned by `contrast.test.ts`.
+
 ## Shape & type
 
 - **Buttons are pills** (`rounded-full`), never `rounded-lg`/`rounded-xl`.
