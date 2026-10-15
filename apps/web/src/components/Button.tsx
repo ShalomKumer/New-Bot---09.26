@@ -11,19 +11,23 @@ export interface ButtonProps extends ComponentProps<'button'> {
 
 // Pills, not rounded rectangles - see docs/design.md.
 const base =
-  'inline-flex h-11 items-center justify-center gap-2 rounded-full px-6 text-base font-medium tracking-tight transition-opacity ' +
+  'inline-flex h-11 items-center justify-center gap-2 rounded-full px-6 text-base font-medium tracking-tight ' +
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +
-  'aria-disabled:cursor-not-allowed aria-disabled:opacity-50 ' +
-  // Hover/active also animate opacity now, so pin the unavailable look with compound variants -
-  // their higher specificity wins over a plain hover:/active: rule regardless of generation order.
-  'aria-disabled:hover:opacity-50 aria-disabled:active:opacity-50';
+  'aria-disabled:cursor-not-allowed aria-disabled:opacity-50';
 
+// Each variant pins the unavailable look against its own hover/active rules with compound variants -
+// their higher specificity wins over a plain hover:/active: rule regardless of generation order.
 const variants: Record<Variant, string> = {
   // `text-surface` is white on the light accent (4.7:1) and black on the brighter dark accent
-  // (5.8:1); a literal white would be 3.7:1 there.
-  primary: 'bg-accent text-surface hover:opacity-90 active:opacity-80',
+  // (5.8:1); a literal white would be 3.7:1 there. Hover and pressed swap the fill for its own
+  // tokens - never an opacity, which blends the fill toward the page and drops the label under
+  // 4.5:1 - and each is further from the label than the last (the measurements: docs/design.md).
+  primary:
+    'bg-accent text-surface transition-[opacity,background-color] hover:bg-accent-hover active:bg-accent-active ' +
+    'aria-disabled:hover:bg-accent aria-disabled:active:bg-accent',
   secondary:
-    'border border-line bg-transparent text-ink hover:bg-surface-secondary active:opacity-70',
+    'border border-line bg-transparent text-ink transition-opacity hover:bg-surface-secondary active:opacity-70 ' +
+    'aria-disabled:hover:opacity-50 aria-disabled:active:opacity-50',
 };
 
 /** For links that should look like buttons (`<Link className={buttonClassName()}>`). */

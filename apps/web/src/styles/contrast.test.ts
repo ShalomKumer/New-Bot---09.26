@@ -66,13 +66,39 @@ describe.each([
     ['ink-muted', 'surface-secondary'],
     ['accent', 'surface'],
     ['down', 'surface'],
-    // Primary button: the label is `text-surface` on `bg-accent`.
+    // Primary button: the label is `text-surface` on `bg-accent`, and on its hover and pressed fills.
     ['surface', 'accent'],
+    ['surface', 'accent-hover'],
+    ['surface', 'accent-active'],
     // Google sign-in button: the label is `text-on-google` on `bg-google`.
     ['on-google', 'google'],
   ])('%s text on %s', (foreground, background) => {
     expect(contrast(token(foreground), token(background))).toBeGreaterThanOrEqual(AA);
   });
+
+  // Pressing or hovering must not make the label harder to read than at rest: each fill is further
+  // from the label than the one before it, so the pairs above cannot be met by a fill that is merely
+  // "different enough".
+  it('the primary button gains contrast from rest to hover to pressed', () => {
+    const label = token('surface');
+    const rest = contrast(label, token('accent'));
+    const hover = contrast(label, token('accent-hover'));
+    const pressed = contrast(label, token('accent-active'));
+
+    expect(hover).toBeGreaterThan(rest);
+    expect(pressed).toBeGreaterThan(hover);
+  });
+
+  // The secondary button is dimmed to 70% while pressed (`active:opacity-70`), on top of its hover fill:
+  // both its ink label and that fill are blended toward the page it sits on (docs/design.md).
+  it.each(['surface', 'surface-secondary'])(
+    'the secondary button pressed (ink and hover fill at 70%%) on %s',
+    (page) => {
+      const label = tint(token('ink'), token(page), 0.7);
+      const fill = tint(token('surface-secondary'), token(page), 0.7);
+      expect(contrast(label, fill)).toBeGreaterThanOrEqual(AA);
+    },
+  );
 
   // A field is bordered by `line-strong` (not the quiet `line` of cards and separators) so that its
   // edge can be found. It sits on the page, and - in the replace-key form - on a secondary panel.

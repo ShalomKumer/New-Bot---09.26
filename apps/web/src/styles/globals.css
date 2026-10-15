@@ -18,6 +18,11 @@
   --color-line: #d2d2d7;
   --color-line-strong: #8a8a8e;
   --color-accent: #0071e3;
+  /* The primary button's fill while hovered / pressed. Each moves away from the label (darker under
+     the white label, lighter under the black one), so the contrast only grows. Dimming the button
+     with opacity instead blends it toward the page and drops it under 4.5:1. */
+  --color-accent-hover: #0066cc;
+  --color-accent-active: #005bb5;
   --color-up: #248a3d;
   --color-down: #d70015;
 
@@ -37,6 +42,8 @@
   --color-line: #38383a;
   --color-line-strong: #68686c;
   --color-accent: #0a84ff;
+  --color-accent-hover: #2997ff;
+  --color-accent-active: #52a6ff;
   --color-up: #30d158;
   --color-down: #ff453a;
 

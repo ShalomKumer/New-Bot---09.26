@@ -19,6 +19,8 @@ under `.dark` (set on `<html>` by `ThemeContext`) — components never write `da
 | `line`              | `#D2D2D7` | `#38383A` | Borders, separators.                         |
 | `line-strong`       | `#8A8A8E` | `#68686C` | The border of a field (`Input`, `Textarea`). |
 | `accent`            | `#0071E3` | `#0A84FF` | Links, primary actions, focus rings, info.   |
+| `accent-hover`      | `#0066CC` | `#2997FF` | The primary button's fill while hovered.     |
+| `accent-active`     | `#005BB5` | `#52A6FF` | The primary button's fill while pressed.     |
 | `up`                | `#248A3D` | `#30D158` | Gains, success.                              |
 | `down`              | `#D70015` | `#FF453A` | Losses, destructive actions, form errors.    |
 | `google`            | `#FFFFFF` | `#FFFFFF` | Fill of the Google sign-in button.           |
@@ -41,6 +43,16 @@ too.
 
 The primary button's label is `text-surface` on `bg-accent` — white on the light accent
 (4.7:1), black on the brighter dark accent (5.8:1). A literal `text-white` is 3.7:1 in dark.
+
+Hovered and pressed, the fill becomes `accent-hover` / `accent-active` (light 5.6:1 / 6.6:1, dark 7.0:1 /
+8.3:1). Each moves away from the label — darker under the white one, lighter under the black one — so the
+contrast only grows from rest to hover to pressed. The button is **never dimmed with opacity** for these
+states: that blends the fill toward the page and the label with it, which measured 4.0:1 hovered and 3.4:1
+pressed in the light theme (axe `color-contrast`, serious) and 3.9:1 pressed in the dark one. Opacity stays
+for the unavailable look (`aria-disabled`, exempt from the contrast rule as an inactive control) and for the
+secondary button's pressed look, which is ink on the page and measures 5.9:1 in light and 8.1:1 in dark even
+at 70%. `aria-disabled:hover:` / `aria-disabled:active:` compound variants keep the unavailable look on top
+of both.
 
 `apps/web/src/styles/contrast.test.ts` pins these pairs in both themes; a new pairing that
 drops below 4.5:1 should be added there and fail, not ship. A field is bordered by `line-strong`, not
