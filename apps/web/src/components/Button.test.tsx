@@ -1,5 +1,8 @@
+/// <reference types="node" />
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { Button } from './Button.js';
@@ -90,6 +93,67 @@ describe('Button', () => {
     const button = screen.getByRole('button', { name: 'שלח' });
     expect(button).toHaveAttribute('aria-busy', 'true');
     expect(button).toHaveFocus();
+  });
+
+  describe('hover and pressed looks', () => {
+    // jsdom does no CSS, so the classes are all there is to pin. Dimming a primary button with
+    // opacity blends its fill toward the page and drops the label under WCAG AA (docs/design.md).
+    it('the primary swaps its fill for the hover and pressed tokens, never an opacity', () => {
+      render(<Button>שלח</Button>);
+
+      const classes = screen.getByRole('button').className.split(/\s+/);
+      expect(classes).toContain('hover:bg-accent-hover');
+      expect(classes).toContain('active:bg-accent-active');
+      // Any prefix counts (`md:hover:opacity-90` dims it just the same).
+      expect(classes.filter((c) => /(hover|active):opacity-/.test(c))).toEqual([]);
+    });
+
+    // A fill class naming a token that globals.css does not define compiles to nothing: the button
+    // would get no hover or pressed fill at all, and the string checks above would stay green.
+    it.each(['primary', 'secondary'] as const)(
+      'every fill the %s variant paints with is a token defined in both themes',
+      (variant) => {
+        render(<Button variant={variant}>שלח</Button>);
+
+        const css = readFileSync(join(__dirname, '../styles/globals.css'), 'utf-8');
+        const light = css.slice(0, css.search(/^\.dark\s*\{/m));
+        const dark = css.slice(css.search(/^\.dark\s*\{/m));
+        const fills = screen
+          .getByRole('button')
+          .className.split(/\s+/)
+          .map((c) => /(?:^|:)bg-([a-z][\w-]*)$/.exec(c)?.[1])
+          .filter((t): t is string => t !== undefined && t !== 'transparent');
+
+        expect(fills.length).toBeGreaterThan(0);
+        for (const fill of fills) {
+          const declared = new RegExp(`--color-${fill}:\\s*#`);
+          expect(light, `light --color-${fill}`).toMatch(declared);
+          expect(dark, `dark --color-${fill}`).toMatch(declared);
+        }
+      },
+    );
+
+    it('an unavailable primary pins its fill and opacity above its hover and pressed looks', () => {
+      render(<Button disabled>שלח</Button>);
+
+      const classes = screen.getByRole('button').className.split(/\s+/);
+      expect(classes).toContain('aria-disabled:opacity-50');
+      expect(classes).toContain('aria-disabled:hover:bg-accent');
+      expect(classes).toContain('aria-disabled:active:bg-accent');
+    });
+
+    it('an unavailable secondary pins its opacity above its pressed look', () => {
+      render(
+        <Button variant="secondary" disabled>
+          שלח
+        </Button>,
+      );
+
+      const classes = screen.getByRole('button').className.split(/\s+/);
+      expect(classes).toContain('aria-disabled:opacity-50');
+      expect(classes).toContain('aria-disabled:hover:opacity-50');
+      expect(classes).toContain('aria-disabled:active:opacity-50');
+    });
   });
 
   describe('inside a form', () => {
