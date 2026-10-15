@@ -77,7 +77,7 @@ describe('UndoEmailChangePage', () => {
     expect(client.logout).not.toHaveBeenCalled();
   });
 
-  it('signs out a browser that was signed in: the API ended that session too', async () => {
+  it('stops showing a browser that was signed in as signed in: the API ended that session too', async () => {
     const client = createFakeAuthClient();
     client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
     renderPage({ client });
@@ -87,7 +87,10 @@ describe('UndoEmailChangePage', () => {
     await userEvent.click(submit());
 
     await inPage().findByText(/הכתובת הקודמת הוחזרה/);
-    expect(client.logout).toHaveBeenCalledOnce();
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'התנתקות' })).not.toBeInTheDocument(),
+    );
+    expect(client.logout).not.toHaveBeenCalled();
   });
 
   it('shows the dead end, not a form, when the page is opened without a token', () => {

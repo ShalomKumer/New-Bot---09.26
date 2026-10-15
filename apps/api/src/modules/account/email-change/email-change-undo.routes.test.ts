@@ -236,7 +236,8 @@ describe('POST /api/auth/email-change-undo', () => {
     // It only clears cookies: nothing in the response is a new session.
     const setCookies = (res.headers['set-cookie'] as unknown as string[]) ?? [];
     expect(setCookies.length).toBeGreaterThan(0);
-    for (const c of setCookies) expect(c).toMatch(/^(at|rt)=;/);
+    for (const c of setCookies) expect(c).toMatch(/^(at|rt|tf|pg|gs)=;/);
+    expect(setCookies.map((c) => c.split('=')[0]).sort()).toEqual(['at', 'gs', 'pg', 'rt', 'tf']);
 
     const after = (await UserModel.findById(user._id).select('+passwordHash'))!;
     expect(after.email).toBe(EMAIL);

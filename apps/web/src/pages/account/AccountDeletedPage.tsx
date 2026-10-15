@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { Link, useLocation } from 'react-router';
+import { useEffect, useRef } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { buttonClassName } from '../../components/Button.js';
 import { Layout } from '../../components/Layout.js';
 import { useAuth } from '../../contexts/AuthContext.js';
@@ -11,13 +11,20 @@ import { useAuth } from '../../contexts/AuthContext.js';
  * hand shows the same words and changes nothing.
  */
 export const AccountDeletedPage = () => {
-  const { forgetSession } = useAuth();
+  const { user, loading, forgetSession } = useAuth();
+  const navigate = useNavigate();
   const arrivedFromDeletion =
     (useLocation().state as { deleted?: boolean } | null)?.deleted === true;
+  const done = useRef(false);
 
+  // Once: the entry of the history keeps its state, so without this a reload, the back button, or someone else
+  // signing in while this page is open would end THEIR session as well. The state is spent after it is used.
   useEffect(() => {
-    if (arrivedFromDeletion) forgetSession();
-  }, [arrivedFromDeletion, forgetSession]);
+    if (!arrivedFromDeletion || loading || done.current) return;
+    done.current = true;
+    if (user !== null) forgetSession();
+    navigate('.', { replace: true, state: null });
+  }, [arrivedFromDeletion, loading, user, forgetSession, navigate]);
 
   return (
     <Layout title="החשבון נמחק">

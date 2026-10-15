@@ -242,13 +242,14 @@ A row of the list is `{ id, current, browser, os, ip, lastActiveAt }`:
 | Open to an account that has not accepted the current documents (`legal-gate.test.ts` lists the mount as open).                                                                | It is the person's own security, not the product - like "sign out all others".                                                                                                                         |
 | Audit `account.end_device`: success with the `familyId`, failure with a reason (`no_refresh_token`, `refresh_token_not_live`, `changed_meanwhile`).                           | The same trail as `account.sign_out_others`.                                                                                                                                                           |
 
-**A device that was ended keeps its access token until it runs out - up to 15 minutes.** Access tokens are
-checked against the account's `sessionVersion`, and the token carries no device. (Not for want of a read: `requireAuth`
-loads the account on every request already.) Cutting one device off at once would take a device id inside the token
-(`fid`) and a short list of the devices just ended on the account - for as long as a token lives - checked beside the
-version: a design of its own, not built (`docs/roadmap.md`). "Sign out all others" moves the version and is instant;
-the page says both, next to the buttons, and what it tells a screen reader after an ending says the same. Someone who
-suspects a stranger ends the device and then presses the instant one.
+**An ended device is cut off at once.** The access token names the sign-in it was minted for (`fid`, the `familyId` of its
+refresh tokens) and `requireAuth` asks, on every request, whether that family still has a row that is not revoked and not
+expired (`isSignInLive`, one indexed read beside the one for the account). Ending a device revokes its rows, so the
+device's next request - not only its next refresh - is refused (`devices.routes.test.ts`). The same check is what makes a
+sign-out, a reset and the kill of a family whose rotated token was replayed take effect on the next request, and a
+cookie that outlived a sign-out worthless (`docs/compliance.md`, S9). Tokens minted before the claim existed carry no
+`fid` and are refused once; the browser refreshes and holds a new one. "Sign out all others" is still one press for
+every other device, and moves `sessionVersion` as well.
 
 Neither call asks for the password or a two-factor code: ending is cheap to undo (that device signs in again),
 like "sign out all others". What can take an account over - changing the password, a reset - already demands the

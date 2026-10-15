@@ -139,7 +139,8 @@ httpOnly cookies), and turns every failure into a typed error:
 - `NetworkError` when the API cannot be reached.
 
 On a 401 the client calls `POST /api/auth/refresh` once (shared between
-concurrent requests) and retries; sign-in routes are exempt. `api/messages.ts`
+concurrent requests, and - where the browser has Web Locks - between the tabs: the refresh token rotates, and two
+tabs presenting the same one at once look like a thief, which ends the sign-in) and retries; sign-in routes are exempt. `api/messages.ts`
 maps codes to Hebrew. Server text is never shown to the user.
 
 `api/authClient.ts` (auth), `api/botsClient.ts` (strategies, guides and
@@ -153,6 +154,38 @@ does the same for auth state and checks the session once at boot
 It also counts (`sessionEpoch`) the changes that end every other sign-in and give this browser a new one - a password
 changed or added, two-factor turned on or off, "sign out all others" - so what was loaded about the account's
 sign-ins (the devices card) knows it is out of date.
+
+### Sign-out and a change of person
+
+Iron rule S9 (`docs/compliance.md`): when the person at the screen changes, nothing of the one who left stays.
+
+- `logout()` resolves only once the API has ended the sign-in. When it could not (no network, a 5xx, the limiter) it
+  rejects and the user stays: the Navbar says so ("לא הצלחנו להתנתק…") and the button is ready for another try. A sign-out
+  that failed is never shown as done. (`NewPasswordFlow` does not call it: the reset's own answer already cleared the
+  cookies, so it only forgets the user.)
+- `AuthProvider` builds the page below it again (a `key`) when the signed-in person changes - a sign-out, or another
+  account - and not for the first answer of the page load, nor when a visitor signs in (there is nothing of a previous
+  account to clear, and a half-filled form is kept). No form, list or request in flight survives; focus goes to the
+  page heading, since the control that had it is gone.
+- `lib/sessionSync.ts` joins the open tabs of one browser with a `BroadcastChannel`. The message is `signed-in` or
+  `signed-out`, never who: a tab that hears `signed-out` forgets the user at once (the cookies are the browser's, so the
+  sign-out is shared), one that hears `signed-in` asks the API who. Nothing is written to the disk. A tab that comes
+  back into view after 10 seconds looks again (only a signed-in tab; a visitor's does not). A look that is answered after
+  the tab changed the user itself is dropped, so a late answer never brings the old person back.
+- A page the browser froze and restores (the back button, `pageshow` with `persisted`) is treated as a page load: nobody
+  is shown until `GET /api/auth/me` says who is signed in.
+- `signedOut` (in the context) is true from a deliberate sign-out until someone signs in: the guards then send a
+  guarded page to the sign-in with no `from`, instead of with the way back that would lead the next person to the
+  last one's page. A session that ended on its own still goes to the sign-in with the way back.
+- A look at the session is dropped when this tab changed the user since it was sent, or a newer look was sent after it;
+  a slow `401` that belongs to the person who left (`forgetUserOn401`) does not sign out the one who came since.
+  `AccountDeletedPage` ends the session once and spends the history state that said so (the entry keeps it, and a
+  reload or someone else signing in would otherwise end their session). `Layout` takes a `documentTitle` so the
+  greeting by name on the home page is not kept in the browser's history list. The operator's typed search
+  (`AdminUsersPage`) is kept in the history entry together with who typed it, and ignored for anyone else.
+- Every `fetch` is `cache: 'no-store'`, and the web app keeps nothing on the device but the theme
+  (`localStorage['theme']`): `lib/browserStorage.test.ts` fails for any other use of a browser store. A new one is
+  reviewed against the rule and cleared on sign-out before it is allowed in.
 
 `hooks/useRedirectOnEmailNotVerified.ts` is the second half of the
 `RequireVerified` guard: a page's own data call can still come back

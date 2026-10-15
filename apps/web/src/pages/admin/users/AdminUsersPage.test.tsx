@@ -1,10 +1,12 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation, useNavigate } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import type { AdminUserList } from '../../../api/adminUsersClient.js';
 import { ApiError, NetworkError } from '../../../api/http.js';
+import { RequireAdmin } from '../../../components/guards.js';
 import { createFakeAdminUsersClient, sampleAdminUser } from '../../../test/fakeAdminUsersClient.js';
+import { createFakeAuthClient, sampleUser } from '../../../test/fakeAuthClient.js';
 import { renderApp } from '../../../test/render.js';
 import { AdminUsersPage } from './AdminUsersPage.js';
 
@@ -420,6 +422,57 @@ describe('AdminUsersPage', () => {
       expect(where()).not.toContain('private');
       // The typed text stays in this browser's history entry, so Back brings it back with its filters.
       expect(JSON.parse(carried() ?? 'null')).toMatchObject({ q: 'private.person@example.com' });
+    });
+
+    // The typed text lives in the history entry; another operator going Back to it must not inherit it.
+    it('gives a typed search only to the operator who typed it', async () => {
+      const own = createFakeAuthClient();
+      own.me.mockResolvedValue(
+        sampleUser({ id: 'admin-1', role: 'admin', emailVerified: true, twoFactorEnabled: true }),
+      );
+      const mine = createFakeAdminUsersClient();
+      renderApp(
+        <Routes>
+          <Route element={<RequireAdmin />}>
+            <Route path="/admin/users" element={<AdminUsersPage />} />
+          </Route>
+        </Routes>,
+        {
+          route: {
+            pathname: '/admin/users',
+            state: { q: 'private.person@example.com', by: 'admin-1' },
+          },
+          client: own,
+          adminUsersClient: mine,
+        },
+      );
+      await waitFor(() =>
+        expect(mine.listUsers).toHaveBeenCalledWith({ q: 'private.person@example.com' }),
+      );
+      cleanup();
+
+      const other = createFakeAuthClient();
+      other.me.mockResolvedValue(
+        sampleUser({ id: 'admin-2', role: 'admin', emailVerified: true, twoFactorEnabled: true }),
+      );
+      const theirs = createFakeAdminUsersClient();
+      renderApp(
+        <Routes>
+          <Route element={<RequireAdmin />}>
+            <Route path="/admin/users" element={<AdminUsersPage />} />
+          </Route>
+        </Routes>,
+        {
+          route: {
+            pathname: '/admin/users',
+            state: { q: 'private.person@example.com', by: 'admin-1' },
+          },
+          client: other,
+          adminUsersClient: theirs,
+        },
+      );
+      await waitFor(() => expect(theirs.listUsers).toHaveBeenCalledWith({}));
+      expect(screen.getByLabelText('חיפוש לפי תחילת אימייל או מזהה')).toHaveValue('');
     });
 
     it('asks again when the same filters are submitted again', async () => {

@@ -4,6 +4,11 @@ import { Navbar } from './Navbar.js';
 
 export interface LayoutProps {
   readonly title: string;
+  /**
+   * What the tab and the browser's history list say, when it must not be the heading: a greeting by name
+   * would stay in the history of a shared device after the person signed out (iron rule S9).
+   */
+  readonly documentTitle?: string | undefined;
   readonly children: ReactNode;
   /** 'md' (default) fits one form; 'lg' gives a catalog or list room to breathe. */
   readonly maxWidth?: 'md' | 'lg';
@@ -17,13 +22,14 @@ const maxWidths: Record<'md' | 'lg', string> = {
 export const SITE_NAME = 'מסחר אוטומטי';
 
 /** One column, one heading, one job per screen. */
-export const Layout = ({ title, children, maxWidth = 'md' }: LayoutProps) => {
+export const Layout = ({ title, documentTitle, children, maxWidth = 'md' }: LayoutProps) => {
   const main = useRef<HTMLElement>(null);
 
   // The route changes without a page load, so the tab / history / screen-reader title follows the heading.
   useEffect(() => {
-    document.title = title === SITE_NAME ? SITE_NAME : `${title} · ${SITE_NAME}`;
-  }, [title]);
+    const shown = documentTitle ?? title;
+    document.title = shown === SITE_NAME ? SITE_NAME : `${shown} · ${SITE_NAME}`;
+  }, [title, documentTitle]);
 
   return (
     <div className="flex min-h-dvh flex-col">

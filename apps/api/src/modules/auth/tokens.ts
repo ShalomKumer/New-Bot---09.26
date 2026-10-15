@@ -15,6 +15,11 @@ export interface AccessTokenClaims {
   readonly role: UserRole;
   /** The user's `sessionVersion` when the token was minted; a newer one in the database kills it. */
   readonly sv: number;
+  /**
+   * The `familyId` of the sign-in (one browser's refresh tokens) the token was minted for. `requireAuth` asks
+   * that the sign-in is still live, so a sign-out, an ended device or a killed family cuts the token off at once.
+   */
+  readonly fid: string;
 }
 
 export interface AccessTokenSigner {
@@ -26,19 +31,20 @@ export interface AccessTokenSigner {
 /**
  * Short-lived access tokens.
  *
- * They are deliberately not revocable on their own - revocation happens by
- * killing the refresh session, after which no new access token can be minted.
- * That is why the TTL is only 15 minutes: it bounds how long a stolen token or
- * a stale role can be used. The one exception is `sv`: the user's `sessionVersion`
- * is compared on every request (`requireAuth`), so a password reset cuts off the
- * tokens already out there at once.
+ * They are not revocable on their own - revocation happens by killing the
+ * refresh session, after which no new access token can be minted. The TTL is
+ * only 15 minutes: it bounds how long a stale role can be used. Two claims are
+ * checked against the database on every request (`requireAuth`) and cut the
+ * tokens already out there off at once: `sv`, the user's `sessionVersion` (a
+ * password reset), and `fid`, the sign-in they belong to (a sign-out, an ended
+ * device).
  */
 export const createAccessTokenSigner = (secret: string): AccessTokenSigner => {
   const key = new TextEncoder().encode(secret);
 
   return {
     sign: (claims) =>
-      new SignJWT({ role: claims.role, sv: claims.sv })
+      new SignJWT({ role: claims.role, sv: claims.sv, fid: claims.fid })
         .setProtectedHeader({ alg: JWT_ALGORITHM })
         // Unique per token, so two tokens minted in the same second still differ.
         .setJti(randomUUID())
@@ -59,17 +65,20 @@ export const createAccessTokenSigner = (secret: string): AccessTokenSigner => {
 
         const role = userRoleSchema.safeParse(payload['role']);
         const sv = payload['sv'];
+        const fid = payload['fid'];
         if (
           typeof payload.sub !== 'string' ||
           payload.sub.length === 0 ||
           !role.success ||
           typeof sv !== 'number' ||
           !Number.isInteger(sv) ||
-          sv < 0
+          sv < 0 ||
+          typeof fid !== 'string' ||
+          fid.length === 0
         ) {
           return null;
         }
-        return { sub: payload.sub, role: role.data, sv };
+        return { sub: payload.sub, role: role.data, sv, fid };
       } catch {
         return null;
       }

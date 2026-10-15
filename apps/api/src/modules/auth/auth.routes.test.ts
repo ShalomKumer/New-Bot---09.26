@@ -425,6 +425,10 @@ describe('POST /api/auth/refresh', () => {
 
     const live = await RefreshSessionModel.countDocuments({ revokedAt: { $exists: false } });
     expect(live).toBe(0);
+    // ...and the victim's access token with it: it does not run on for its last minutes.
+    expect(
+      (await request(app).get('/api/auth/me').set('Cookie', cookieHeader(rotated))).status,
+    ).toBe(401);
 
     // This account's entry only: the test before this one replays a token too, and its entry can
     // land after the collections were cleaned.
@@ -488,5 +492,83 @@ describe('POST /api/auth/logout', () => {
       .post('/api/auth/refresh')
       .set('Cookie', cookieHeader(phone));
     expect(phoneStillWorks.status).toBe(200);
+  });
+
+  // Iron rule S9: nothing of the account is left on the device.
+  it('tells the browser to empty its HTTP cache for the site', async () => {
+    const signedIn = await register();
+
+    const res = await request(app).post('/api/auth/logout').set('Cookie', cookieHeader(signedIn));
+
+    expect(res.headers['clear-site-data']).toBe('"cache"');
+    // Not the theme: that is not the person's.
+    expect(res.headers['clear-site-data']).not.toContain('storage');
+  });
+
+  it('cuts off the access token the browser held, with minutes left on it', async () => {
+    const signedIn = await register();
+    const cookie = cookieHeader(signedIn);
+    expect((await request(app).get('/api/auth/me').set('Cookie', cookie)).status).toBe(200);
+
+    await request(app).post('/api/auth/logout').set('Cookie', cookie);
+
+    // A copy of the cookie that outlived the sign-out - a cached one, a stolen one.
+    expect((await request(app).get('/api/auth/me').set('Cookie', cookie)).status).toBe(401);
+  });
+
+  it('drops every cookie the API sets, each at the path it was set at', async () => {
+    const signedIn = await register();
+
+    const cookies = cookiesOf(
+      await request(app).post('/api/auth/logout').set('Cookie', cookieHeader(signedIn)),
+    );
+
+    const paths = {
+      at: '/',
+      rt: '/api/auth',
+      tf: '/api/auth',
+      pg: '/api/account/password',
+      gs: '/api/auth/google',
+    };
+    for (const [name, path] of Object.entries(paths)) {
+      expect(cookies[name], `${name} is cleared`).toMatch(/Expires=Thu, 01 Jan 1970/);
+      expect(cookies[name], `${name} at its own path`).toContain(`Path=${path}`);
+    }
+    expect(Object.keys(cookies).sort()).toEqual(Object.keys(paths).sort());
+  });
+
+  it('ends the whole sign-in even when the token it carries was rotated a moment ago', async () => {
+    await register();
+    const phone = await login({ email: VALID.email, password: VALID.password });
+    const laptop = await login({ email: VALID.email, password: VALID.password });
+    // Another tab refreshed first; the sign-out was sent with the token from before that, and the
+    // refresh's answer - the new cookies - is the one the browser ends up holding.
+    const before = cookieHeader(laptop);
+    const refreshed = await request(app).post('/api/auth/refresh').set('Cookie', before);
+    expect(refreshed.status).toBe(200);
+
+    expect((await request(app).post('/api/auth/logout').set('Cookie', before)).status).toBe(204);
+
+    const holding = await request(app)
+      .post('/api/auth/refresh')
+      .set('Cookie', cookieHeader(refreshed));
+    expect(holding.status).toBe(401);
+    // One browser's sign-in, not the account's: the phone is another family.
+    expect(
+      (await request(app).post('/api/auth/refresh').set('Cookie', cookieHeader(phone))).status,
+    ).toBe(200);
+  });
+
+  it('is recorded once, however many tabs send it', async () => {
+    const signedIn = await register();
+    const user = await UserModel.findOne({ email: VALID.email });
+    const scope = { action: 'auth.logout', actorUserId: user!._id };
+
+    await request(app).post('/api/auth/logout').set('Cookie', cookieHeader(signedIn));
+    await request(app).post('/api/auth/logout').set('Cookie', cookieHeader(signedIn));
+
+    await waitForAuditCount(scope, 1);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(await AuditLogModel.countDocuments(scope)).toBe(1);
   });
 });

@@ -18,8 +18,8 @@ import {
 import { AddressClaimableError } from './address-claim/release-address.js';
 import { createRequireAuth } from './auth.middleware.js';
 import {
+  clearAllCookies,
   clearAuthCookies,
-  clearChallengeCookie,
   refreshCookieOf,
   setAuthCookies,
   setChallengeCookie,
@@ -164,7 +164,9 @@ export const createAuthRouter = ({
       setAuthCookies(res, env, tokens);
       res.json({ ok: true });
     } catch (error) {
-      // Whatever went wrong, the browser must not keep presenting these cookies.
+      // Whatever went wrong, the browser must not keep presenting these cookies. Only the session's two: a
+      // refresh that fails is also what a visitor with no session gets on every page load, and the code
+      // challenge of a sign-in half done must survive a reload of its page.
       clearAuthCookies(res, env);
       next(error);
     }
@@ -172,8 +174,11 @@ export const createAuthRouter = ({
 
   router.post('/logout', async (req, res) => {
     await service.logout(refreshCookieOf(req), metaOf(req));
-    clearAuthCookies(res, env);
-    clearChallengeCookie(res, env);
+    clearAllCookies(res, env);
+    // The browser empties its HTTP cache for this origin too: whatever it kept before every answer was
+    // no-store, or kept against the header, goes with the sign-out. (Not "storage" or "cookies": the theme
+    // is not the person's, and the cookies are cleared one by one above.) Iron rule S9.
+    res.set('Clear-Site-Data', '"cache"');
     res.status(204).end();
   });
 

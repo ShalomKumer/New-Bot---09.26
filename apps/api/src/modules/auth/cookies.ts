@@ -1,6 +1,7 @@
 import type { CookieOptions, Request, Response } from 'express';
 import type { Env } from '../../platform/env.js';
 import { ADD_PASSWORD_GRANT_TTL_SECONDS } from './add-password/grant.js';
+import { clearHandshakeCookie } from './google/oauth-handshake.js';
 import { CHALLENGE_TTL_SECONDS } from './two-factor/challenge.js';
 import { ACCESS_TOKEN_TTL_SECONDS, REFRESH_TOKEN_TTL_SECONDS } from './tokens.js';
 
@@ -100,6 +101,22 @@ export const setGrantCookie = (res: Response, env: Env, token: string): void => 
 
 export const clearGrantCookie = (res: Response, env: Env): void => {
   res.clearCookie(GRANT_COOKIE, { ...baseOptions(env), path: GRANT_COOKIE_PATH });
+};
+
+/**
+ * Every cookie this API ever puts in a browser, gone: the session, a half-finished sign-in (the code
+ * challenge), the add-password grant and the Google handshake - the last two name an account. For the end of
+ * a session (sign-out, a deleted account, a reset, the undo link), so that nothing of the person is
+ * left for whoever uses the device next (iron rule S9). A refresh that failed clears only the session's two
+ * (`clearAuthCookies`): it is also what a visitor gets on every page load, and the code challenge of a
+ * sign-in half done must survive a reload. A cookie added later joins this list, and a test
+ * fails until it does (`cookies.test.ts`).
+ */
+export const clearAllCookies = (res: Response, env: Env): void => {
+  clearAuthCookies(res, env);
+  clearChallengeCookie(res, env);
+  clearGrantCookie(res, env);
+  clearHandshakeCookie(res, env);
 };
 
 /** The grant token the browser sent, if it sent a string (see `refreshCookieOf`). */

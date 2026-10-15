@@ -14,16 +14,16 @@ After every feature, report the open stage to the user in Hebrew: what the stage
 left, and the percent finished (a small feature counts 1, a medium one 2, a large one 3; finished work is
 counted the same way, so the figure is an estimate and says so).
 
-| #   | Stage                          | What it holds                                                                                                                                   | Status                                                                                                                                  |
-| --- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Identity and account           | Registration, sign-in, verification, recovery, two-factor, the account page, consent, export and deletion of one's data, the devices signed in. | **Closed** (2026-10-14, the user's decision)                                                                                            |
-| 2   | Pages that can be built now    | A public home page, the operator's window (users, audit log, consents, inbox), help and contact.                                                | **Closed** (2026-10-15, the user's decision)                                                                                            |
-| 3   | Professional design (Figma)    | A design system, then page by page - including the pages that have no data yet. The locked tokens in `docs/design.md` are the user's to open.   | **Open**, planned 2026-10-15 (8 design branches, about 19 points, plus 4 small ones); 2 of about 23 points done (about 9%, an estimate) |
-| 4   | The design, built page by page | Each page: function, then design, then rebuilt.                                                                                                 | Not started                                                                                                                             |
-| 5   | The engine (testnet)           | Webhook intake, queue, fan-out, execution, the swap lock, the connectivity monitor, durable emails. **See the reminder below.**                 | Not started                                                                                                                             |
-| 6   | The pages that need data       | A bot's own numbers, its trades, a strategy's track record.                                                                                     | Not started                                                                                                                             |
-| 7   | Ready for real money           | "Release conditions" below, plus a real mail provider, hosting and deploy, backups, monitoring.                                                 | Not started                                                                                                                             |
-| 8   | Staged launch                  | A closed beta, then open. Free or paid is decided with the user.                                                                                | Not started                                                                                                                             |
+| #   | Stage                          | What it holds                                                                                                                                   | Status                                                                                                                                   |
+| --- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Identity and account           | Registration, sign-in, verification, recovery, two-factor, the account page, consent, export and deletion of one's data, the devices signed in. | **Closed** (2026-10-14, the user's decision)                                                                                             |
+| 2   | Pages that can be built now    | A public home page, the operator's window (users, audit log, consents, inbox), help and contact.                                                | **Closed** (2026-10-15, the user's decision)                                                                                             |
+| 3   | Professional design (Figma)    | A design system, then page by page - including the pages that have no data yet. The locked tokens in `docs/design.md` are the user's to open.   | **Open**, planned 2026-10-15 (8 design branches, about 19 points, plus 5 small ones); 4 of about 25 points done (about 16%, an estimate) |
+| 4   | The design, built page by page | Each page: function, then design, then rebuilt.                                                                                                 | Not started                                                                                                                              |
+| 5   | The engine (testnet)           | Webhook intake, queue, fan-out, execution, the swap lock, the connectivity monitor, durable emails. **See the reminder below.**                 | Not started                                                                                                                              |
+| 6   | The pages that need data       | A bot's own numbers, its trades, a strategy's track record.                                                                                     | Not started                                                                                                                              |
+| 7   | Ready for real money           | "Release conditions" below, plus a real mail provider, hosting and deploy, backups, monitoring.                                                 | Not started                                                                                                                              |
+| 8   | Staged launch                  | A closed beta, then open. Free or paid is decided with the user.                                                                                | Not started                                                                                                                              |
 
 The operator's own track - a lawyer, licensing, database registration, a legal entity ("Before launch", at the end
 of this file) - runs beside all of them.
@@ -39,8 +39,9 @@ A snapshot, not a history: read it at the start of a session (`CLAUDE.md`, "Work
 docs commit of every feature, together with the stage report. Last update: 2026-10-15.
 
 - **Stage:** see the table above. Stage 2 is closed (the user's decision, 2026-10-15); stage 3 is open and PLANNED (the
-  user approved the plan on 2026-10-15; "Committed next" lists its branches). Done so far: `chore/iron-rules` and
-  `fix/primary-button-contrast` (branch 0), 2 of about 23 points: about 9%, an estimate. No Figma work has started.
+  user approved the plan on 2026-10-15; "Committed next" lists its branches). Done so far: `chore/iron-rules`,
+  `fix/primary-button-contrast` (branch 0) and `fix/logout-leaves-nothing` (the user's shared-device rule, S9), 4 of about 25
+  points: about 16%, an estimate. No Figma work has started.
 - **Figma needs a Full seat (found 2026-10-15).** The account is a Starter team with a **View** seat: the Figma MCP gives
   such a seat about 20 calls a month (one source says 6) and, by Figma's rule, no writing to a file outside drafts. The
   design system alone needs 80-120 calls. Before branch 1 the user upgrades the team to Professional and takes a Full
@@ -49,7 +50,7 @@ docs commit of every feature, together with the stage report. Last update: 2026-
   `accent-active` (branch 0, done). Any other token - type scale, spacing, radius, shadow, a font - is shown in Figma
   first and needs its own approval; approving the plan did not approve them.
 - **Iron rules (the user's, 2026-10-15):** `docs/compliance.md` holds them with a status each, and every plan names the
-  ones it touches. Open rows and where each is scheduled: the contact form has no notice and the privacy text omits the
+  ones it touches. Row S9 (nothing of the person stays on the device) is Met. Open rows and where each is scheduled: the contact form has no notice and the privacy text omits the
   contact messages (`fix/contact-privacy-notice`); a session never ends while it is used within 30 days
   (`fix/session-idle-timeout`: 7 days unused, 30 at most); the accessibility statement page (designed in stage 3 branch 3,
   built in stage 4); Turnstile instead of reCAPTCHA, HTTPS enforcement and a tried backup restore (stage 7); the icons'
@@ -90,7 +91,10 @@ is merged). Sizes count 1 / 2 / 3 for the stage percent.
    Iron rules L1, L5.
 2. `fix/session-idle-timeout` (2) - refresh sessions end after 7 days unused and 30 days at most; signing in again,
    nothing deleted. Auth: plan on Opus, QA agent once, `/security-review`. Iron rule S5. Every place that issues or
-   rotates a refresh session is read first (login, Google, 2FA, reset, add-password, sign-out-others).
+   rotates a refresh session is read first (login, Google, 2FA, reset, add-password, sign-out-others). Also decided
+   there: a sign-in over a browser that still holds a session (the presented refresh cookie) revokes that session's
+   family, so it does not stay live in the database as a ghost device on the old account for up to 30 days (found by the
+   QA review of `fix/logout-leaves-nothing`; the cookies are replaced, so nothing on the device reaches it).
 3. Stage 3 branch 1, `feature/design-foundations` (2) - needs the Full Figma seat. The Figma file; variables for light and
    dark; the font (an open licence, self-hosted - C1); type scale, spacing, radius, shadow, motion, RTL rules. Each new
    non-colour token is shown first and approved on its own.
@@ -191,11 +195,6 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
   or a code. The ones that matter most do not exist yet - replacing an exchange key, switching the trading account,
   changing a bot from manual to automatic - so it is designed against them, in stages 5-6, and built before real
   money. Medium.
-- **Ending one device at once (moved here from stage 1, 2026-10-14, the user's decision; from the code review of
-  `feature/session-devices`).** An ended device keeps its access token for up to 15 minutes (`docs/account.md`,
-  "Devices"; "sign out all others" is instant). The fix is a device id in the access token and a short list of the
-  devices just ended on the account, checked by `requireAuth` beside `sv` - which already loads the account, so no
-  extra read. Small to medium.
 - **The reverse proxy / load balancer in front of the API must not log query strings** (stage 7, deploy): the people
   search is a `GET` and its query holds an address (`docs/admin.md`, "Looking is recorded"). The API's own request log
   already writes the path only.

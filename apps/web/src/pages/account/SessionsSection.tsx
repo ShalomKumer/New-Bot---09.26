@@ -11,8 +11,8 @@ import { timeAgo } from '../../lib/relativeTime.js';
 import { sectionClassName } from './sectionStyle.js';
 
 const DONE_MESSAGE = 'כל המכשירים האחרים נותקו. הדפדפן הזה נשאר מחובר';
-// Not "cut off": the device keeps its short access pass for up to 15 minutes (the card says so under the list).
-const ENDED_MESSAGE = 'המכשיר נותק. הגישה שלו נסגרת תוך עד 15 דקות';
+// The access token names its device, so ending it cuts the device off on its very next request.
+const ENDED_MESSAGE = 'המכשיר נותק. הגישה שלו לחשבון נסגרה מיד';
 
 /** What was last heard about the devices, and in which `sessionEpoch` - an answer from before the sign-ins changed is old. */
 type Devices =
@@ -244,7 +244,7 @@ export const SessionsSection = () => {
       )}
 
       <p className="text-sm text-ink-muted">
-        ניתוק מכשיר אחד נכנס לתוקף תוך עד 15 דקות. ניתוק מכל המכשירים האחרים מיידי.
+        ניתוק נכנס לתוקף מיד: מי שהיה במכשיר שנותק יצטרך להתחבר מחדש.
       </p>
       <Button variant="secondary" loading={busy} onClick={handleSignOutOthers} className="w-full">
         ניתוק מכל המכשירים האחרים

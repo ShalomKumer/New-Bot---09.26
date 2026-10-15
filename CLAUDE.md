@@ -67,6 +67,12 @@ minimalist UI, Hebrew RTL, light default + dark.
   access tokens at once. Anything that checks a password claims its attempt on the lock BEFORE
   looking at the password (`auth/lockout.ts`, `docs/account.md`), so guesses in flight cannot all
   be checked.
+- Sign-out leaves nothing on the device (iron rule S9, `docs/compliance.md`): it ends the whole sign-in (every row of the
+  refresh family) and drops all five cookies; the access token names its sign-in (`fid`) and `requireAuth` asks that it is still
+  live, so a sign-out, an ended device, a reset or a replayed token cuts it off on the next request; every API answer is
+  `no-store`; a change of the signed-in person rebuilds the web app below `AuthProvider` and reaches the other tabs
+  (`BroadcastChannel`, the words `signed-in` / `signed-out` only). A new cookie must be added to `clearAllCookies` (a test
+  fails until it is), and the web app keeps nothing on the device but the theme (a test fails for another store).
 - Two-factor (TOTP) is mandatory for admins and open to everyone: `requireRole('admin')` also needs
   `twoFactorEnabled`, so an admin without it is closed out of every admin route. Turning it on gives
   10 one-time backup codes (HMAC under a key derived from `ENCRYPTION_KEY` and the owner; spent
@@ -153,6 +159,10 @@ owns it - is `docs/compliance.md`; read the rows a task touches. The ones that a
   reCAPTCHA), automatic backups that have been restored once.
 - **Licences:** a font or an icon set only under an open licence, self-hosted, with its licence text kept; a
   dependency only under an allow-listed licence (`pnpm licenses:check`); no copied code or images.
+- **Shared devices:** after a sign-out - and when another person signs in on the same device - nothing of the previous
+  account stays in cookies, browser storage, the HTTP cache or the page's memory, and no open tab keeps showing it; a
+  sign-out that failed is never shown as done (S9). What the person saved themselves, the browser's history and Google's
+  own session are outside the site's reach, and the docs say so.
 - **Age and abuse:** the minimum age is stated and accepted; text that one visitor shows to another is filtered and can
   be reported.
 

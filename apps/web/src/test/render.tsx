@@ -10,6 +10,7 @@ import type { AdminUsersClient } from '../api/adminUsersClient.js';
 import type { AuthClient } from '../api/authClient.js';
 import type { BotsClient } from '../api/botsClient.js';
 import type { ContactClient } from '../api/contactClient.js';
+import type { SessionSync } from '../lib/sessionSync.js';
 import { AdminAuditClientProvider } from '../contexts/AdminAuditClientContext.js';
 import { AdminConsentsClientProvider } from '../contexts/AdminConsentsClientContext.js';
 import { AdminMessagesClientProvider } from '../contexts/AdminMessagesClientContext.js';
@@ -36,6 +37,8 @@ export interface RenderAppOptions {
   readonly adminConsentsClient?: AdminConsentsClient;
   readonly adminMessagesClient?: AdminMessagesClient;
   readonly contactClient?: ContactClient;
+  /** The line to the other tabs; nobody by default. */
+  readonly sessionSync?: SessionSync;
 }
 
 /** Renders with every provider a component may expect, at the given route. */
@@ -50,12 +53,13 @@ export const renderApp = (
     adminConsentsClient = createFakeAdminConsentsClient(),
     adminMessagesClient = createFakeAdminMessagesClient(),
     contactClient = createFakeContactClient(),
+    sessionSync,
   }: RenderAppOptions = {},
 ): RenderResult =>
   render(
     <MemoryRouter initialEntries={[route]}>
       <ThemeProvider>
-        <AuthProvider client={client}>
+        <AuthProvider client={client} sync={sessionSync}>
           <BotsClientProvider client={botsClient}>
             <AdminUsersClientProvider client={adminUsersClient}>
               <AdminAuditClientProvider client={adminAuditClient}>

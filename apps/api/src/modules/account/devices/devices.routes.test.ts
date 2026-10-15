@@ -305,6 +305,8 @@ describe('POST /api/auth/sessions/end', () => {
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ ok: true });
     expect((await refresh(phone)).status).toBe(401);
+    // Not only its refresh token: the access token it holds stops at once, with minutes left on it (rule S9).
+    expect((await me(phone)).status).toBe(401);
     expect((await refresh(tablet)).status).toBe(200);
     expect((await me(laptop)).status).toBe(200);
     // The laptop's token is renewed here, so its next call carries the new one.

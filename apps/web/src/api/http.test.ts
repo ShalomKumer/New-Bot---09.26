@@ -16,6 +16,99 @@ describe('createHttpClient', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
+  // Iron rule S9: what the API answers is about whoever is signed in, and must not outlive them in the
+  // browser's HTTP cache - not for a sign-out, and not for the refresh that renews the session.
+  it('never reads or writes the browser cache, whatever it asks for', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(json(401, { error: { code: 'UNAUTHORIZED' } }))
+      .mockResolvedValueOnce(json(200, { ok: true }))
+      .mockResolvedValueOnce(json(200, { ok: true }))
+      .mockResolvedValueOnce(json(200, { ok: true }));
+    const http = createHttpClient({ baseUrl: 'https://api.test', fetchImpl });
+
+    // The first answer is a 401: the refresh and the retry go out with the same rule.
+    await http.request('/api/thing', { method: 'GET' });
+    await http.request('/api/other', { method: 'POST', body: { a: 1 } });
+
+    expect(fetchImpl).toHaveBeenCalledTimes(4);
+    for (const [, init] of fetchImpl.mock.calls) expect(init?.cache).toBe('no-store');
+  });
+
+  // Two tabs that present the same refresh token at once look like a thief to the API, which ends the whole
+  // sign-in: the refresh is made one tab at a time where the browser can say so (Web Locks).
+  it('refreshes under a lock shared by the tabs of the browser, and sends the request inside it', async () => {
+    const events: string[] = [];
+    const request = vi.fn(async (name: string, task: () => Promise<unknown>) => {
+      events.push(`lock ${name}`);
+      const result = await task();
+      events.push('unlock');
+      return result;
+    });
+    Object.defineProperty(navigator, 'locks', { configurable: true, value: { request } });
+    try {
+      const fetchImpl = vi.fn<typeof fetch>((input) => {
+        events.push(`fetch ${String(input).replace('https://api.test', '')}`);
+        const refreshing = String(input).endsWith('/api/auth/refresh');
+        const seen = events.filter((event) => event.startsWith('fetch /api/thing')).length;
+        return Promise.resolve(
+          refreshing || seen > 1 ? json(200, { ok: true }) : json(401, { error: { code: 'X' } }),
+        );
+      });
+      const http = createHttpClient({ baseUrl: 'https://api.test', fetchImpl });
+
+      await http.request('/api/thing', { method: 'GET' });
+
+      expect(events).toEqual([
+        'fetch /api/thing',
+        'lock auth-refresh',
+        'fetch /api/auth/refresh',
+        'unlock',
+        'fetch /api/thing',
+      ]);
+    } finally {
+      Reflect.deleteProperty(navigator, 'locks');
+    }
+  });
+
+  it('refreshes all the same when the browser refuses the lock, and does not send the refresh twice when it is the refresh that fails', async () => {
+    const refused = vi.fn(() => Promise.reject(new DOMException('opaque origin', 'SecurityError')));
+    Object.defineProperty(navigator, 'locks', { configurable: true, value: { request: refused } });
+    try {
+      const fetchImpl = vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(json(401, { error: { code: 'X' } }))
+        .mockResolvedValueOnce(json(200, { ok: true }))
+        .mockResolvedValueOnce(json(200, { ok: true }));
+      const http = createHttpClient({ baseUrl: 'https://api.test', fetchImpl });
+
+      await expect(http.request('/api/thing', { method: 'GET' })).resolves.toEqual({ ok: true });
+
+      expect(fetchImpl).toHaveBeenCalledTimes(3);
+      expect(String(fetchImpl.mock.calls[1]?.[0])).toContain('/api/auth/refresh');
+
+      // A lock that is granted, and a refresh that then fails: one attempt, not two.
+      const granted = vi.fn((_name: string, task: () => Promise<unknown>) => task());
+      Object.defineProperty(navigator, 'locks', {
+        configurable: true,
+        value: { request: granted },
+      });
+      const failing = vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(json(401, { error: { code: 'X' } }))
+        .mockRejectedValueOnce(new TypeError('network'));
+      const second = createHttpClient({ baseUrl: 'https://api.test', fetchImpl: failing });
+
+      await expect(second.request('/api/thing', { method: 'GET' })).rejects.toBeInstanceOf(
+        ApiError,
+      );
+
+      expect(failing).toHaveBeenCalledTimes(2);
+    } finally {
+      Reflect.deleteProperty(navigator, 'locks');
+    }
+  });
+
   it('throws ApiError for a non-ok response and NetworkError when fetch itself fails', async () => {
     const fetchImpl = vi
       .fn<typeof fetch>()

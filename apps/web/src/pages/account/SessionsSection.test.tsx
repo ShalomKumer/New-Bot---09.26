@@ -191,11 +191,11 @@ describe('the devices signed in to the account', () => {
     expect(within(rowOf('המכשיר הזה')).getByText('המכשיר הזה')).toHaveClass('whitespace-nowrap');
   });
 
-  it('says how soon each kind of ending takes hold', async () => {
+  it('says an ending takes hold at once, and promises no grace period', async () => {
     await ready();
 
-    expect(inSection().getByText(/ניתוק מכשיר אחד נכנס לתוקף תוך עד 15 דקות/)).toBeInTheDocument();
-    expect(inSection().getByText(/ניתוק מכל המכשירים האחרים מיידי/)).toBeInTheDocument();
+    expect(inSection().getByText(/ניתוק נכנס לתוקף מיד/)).toBeInTheDocument();
+    expect(inSection().queryByText(/15 דקות/)).not.toBeInTheDocument();
   });
 
   describe('ending one', () => {
@@ -210,8 +210,8 @@ describe('the devices signed in to the account', () => {
       await waitFor(() => expect(inSection().queryByText('Safari ב-iOS')).not.toBeInTheDocument());
       expect(inSection().getAllByRole('listitem')).toHaveLength(2);
       expect(inSection().getByText('Chrome ב-Windows')).toBeInTheDocument();
-      // Said as it is: the device is signed out, but its short access pass runs out on its own.
-      expect(announcement()).toHaveTextContent('המכשיר נותק. הגישה שלו נסגרת תוך עד 15 דקות');
+      // Said as it is: the device's access token names it, so it stops at its next request.
+      expect(announcement()).toHaveTextContent('המכשיר נותק. הגישה שלו לחשבון נסגרה מיד');
       expect(inSection().getByRole('list')).toHaveFocus();
       expect(client.signOutOthers).not.toHaveBeenCalled();
     });

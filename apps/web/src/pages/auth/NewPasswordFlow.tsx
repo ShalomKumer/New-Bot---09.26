@@ -60,7 +60,7 @@ export const NewPasswordFlow = ({
   doneMessage,
   failureMessage,
 }: NewPasswordFlowProps) => {
-  const { user, logout } = useAuth();
+  const { user, forgetSession } = useAuth();
   const announce = useAnnounce();
   const location = useLocation();
   const navigate = useNavigate();
@@ -159,8 +159,9 @@ export const NewPasswordFlow = ({
       } else {
         await redeem(token, password);
       }
-      // The API ended every session, this browser's included: do not keep showing a signed-in user.
-      if (user !== null) await logout().catch(() => undefined);
+      // The API ended every session and cleared this browser's cookies in the same answer: do not keep
+      // showing a signed-in user. Nothing to ask the API again.
+      if (user !== null) forgetSession({ keepPage: true });
       setStage('done');
       announce(doneMessage);
     } catch (error) {

@@ -25,6 +25,19 @@ describe('Layout', () => {
     expect(screen.getByRole('contentinfo')).toHaveTextContent(String(new Date().getFullYear()));
   });
 
+  // The title goes to the browser's history list, which outlives a sign-out (iron rule S9).
+  it('can keep a heading out of the document title: a greeting by name does not stay in the history', () => {
+    renderApp(
+      <Layout title="שלום, דנה" documentTitle="מסחר אוטומטי">
+        x
+      </Layout>,
+    );
+
+    expect(screen.getByRole('heading', { level: 1, name: 'שלום, דנה' })).toBeInTheDocument();
+    expect(document.title).toBe('מסחר אוטומטי');
+    expect(document.title).not.toContain('דנה');
+  });
+
   it('titles the document after the page, so every route is distinguishable', () => {
     const { unmount } = renderApp(<Layout title="החיבורים שלי">x</Layout>);
     expect(document.title).toBe('החיבורים שלי · מסחר אוטומטי');

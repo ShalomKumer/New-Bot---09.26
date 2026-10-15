@@ -559,6 +559,16 @@ describe('GET /api/guide-images/:id', () => {
     expect(res.headers['cache-control']).toContain('max-age=300');
   });
 
+  it('keeps nothing of a screenshot in an admin’s browser cache: a draft must not outlive their sign-out', async () => {
+    const admin = await registerAdmin();
+    const id = await uploadAs(admin.cookie);
+
+    const draft = await request(app).get(`/api/guide-images/${id}`).set('Cookie', admin.cookie);
+
+    expect(draft.status).toBe(200);
+    expect(draft.headers['cache-control']).toBe('no-store');
+  });
+
   it('keeps an unpublished screenshot from an admin without two-factor too, and gives it back with it', async () => {
     const admin = await registerAdmin();
     const id = await uploadAs(admin.cookie);

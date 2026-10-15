@@ -117,18 +117,60 @@ describe('AuthProvider', () => {
     expect(state()).toHaveTextContent('signed-out');
   });
 
-  it('logout forgets the user even when the API call fails', async () => {
+  it('logout forgets the user once the API has ended the sign-in', async () => {
     const client = createFakeAuthClient();
     client.me.mockResolvedValue(sampleUser());
-    client.logout.mockRejectedValue(new NetworkError());
     renderProbe(client);
     await waitFor(() => expect(state()).toHaveTextContent('dana@example.com'));
 
     await userEvent.click(screen.getByRole('button', { name: 'logout' }));
 
-    expect(state()).toHaveTextContent('signed-out');
+    await waitFor(() => expect(state()).toHaveTextContent('signed-out'));
     expect(client.logout).toHaveBeenCalledOnce();
   });
+
+  // Iron rule S9: the cookies are still there when the call failed, so the user is still signed in.
+  it.each([
+    ['no network', () => new NetworkError()],
+    ['a server error', () => new ApiError(500, 'INTERNAL_ERROR', 'x')],
+    ['the limiter', () => new ApiError(429, 'TOO_MANY_REQUESTS', 'x')],
+  ])(
+    'logout keeps the user, and fails, when the API could not end the sign-in (%s)',
+    async (_name, error) => {
+      const client = createFakeAuthClient();
+      client.me.mockResolvedValue(sampleUser());
+      client.logout.mockRejectedValue(error());
+      let outcome: unknown = 'pending';
+      const Asker = () => {
+        const auth = useAuth();
+        return (
+          <button
+            onClick={() =>
+              auth.logout().then(
+                () => (outcome = 'resolved'),
+                (rejection: unknown) => (outcome = rejection),
+              )
+            }
+          >
+            ask
+          </button>
+        );
+      };
+      render(
+        <AuthProvider client={client}>
+          <Probe />
+          <Asker />
+        </AuthProvider>,
+      );
+      await waitFor(() => expect(state()).toHaveTextContent('dana@example.com'));
+
+      await userEvent.click(screen.getByRole('button', { name: 'ask' }));
+
+      await waitFor(() => expect(outcome).not.toBe('pending'));
+      expect(outcome).toBeInstanceOf(Error);
+      expect(state()).toHaveTextContent('dana@example.com');
+    },
+  );
 
   it('verifyEmail replaces the user with the verified one', async () => {
     const client = createFakeAuthClient();

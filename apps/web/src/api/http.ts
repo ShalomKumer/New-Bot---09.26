@@ -112,6 +112,9 @@ export const createHttpClient = ({
       return await fetchImpl(`${baseUrl}${path}`, {
         method,
         credentials: 'include',
+        // The browser's HTTP cache is neither read nor written: what the API answers is about whoever is signed in
+        // (it says so itself with no-store; this holds even where an answer came without it). Iron rule S9.
+        cache: 'no-store',
         headers: {
           Accept: 'application/json',
           ...(rawBody !== undefined
@@ -133,8 +136,28 @@ export const createHttpClient = ({
 
   // Every caller that hits an expired access token shares one refresh, so a
   // burst of requests rotates the refresh token exactly once.
+  //
+  // Across the tabs of the browser too, where the browser can say so (Web Locks): the refresh token rotates, and
+  // two tabs that present the same one at once look like a thief to the API, which ends the whole sign-in. The
+  // second tab waits its turn and then presents the cookie the first one received.
+  const exclusively = async <T>(task: () => Promise<T>): Promise<T> => {
+    if (typeof navigator === 'undefined' || navigator.locks === undefined) return task();
+    let began = false;
+    try {
+      return await navigator.locks.request('auth-refresh', () => {
+        began = true;
+        return task();
+      });
+    } catch (error) {
+      // The browser refused the lock before the refresh began (a sandboxed origin): refresh without it. An error
+      // from the refresh itself is the refresh's own, and is not tried twice.
+      if (began) throw error;
+      return task();
+    }
+  };
+
   const refresh = (): Promise<boolean> => {
-    refreshInFlight ??= send('/api/auth/refresh', { method: 'POST' })
+    refreshInFlight ??= exclusively(() => send('/api/auth/refresh', { method: 'POST' }))
       .then((response) => response.ok)
       .catch(() => false)
       .finally(() => {

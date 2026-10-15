@@ -3,8 +3,7 @@ import type { Env } from '../../platform/env.js';
 import { currentUser } from '../../platform/http/request-helpers.js';
 import { requireJsonBody, validateBody } from '../../platform/http/validate.js';
 import {
-  clearAuthCookies,
-  clearChallengeCookie,
+  clearAllCookies,
   clearGrantCookie,
   grantCookieOf,
   refreshCookieOf,
@@ -236,9 +235,7 @@ export const createAccountRouter = ({
       // Every session of the account is dead once it was claimed - deleted, or closed and waiting to be finished -
       // so this browser must not keep presenting its cookies either way.
       const forgetCookies = (): void => {
-        clearAuthCookies(res, env);
-        clearChallengeCookie(res, env);
-        clearGrantCookie(res, env);
+        clearAllCookies(res, env);
       };
       try {
         await deleteAccount.confirm(

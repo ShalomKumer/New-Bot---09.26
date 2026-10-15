@@ -774,7 +774,18 @@ describe('POST /api/auth/sign-out-others', () => {
   ])('refuses a refresh token that is %s', async (_label, patch) => {
     const user = await makeUser();
     const cookie = await signIn();
-    await RefreshSessionModel.updateMany({ userId: user._id }, { $set: patch });
+    // What is dead is the refresh token this request presents. The access token's own sign-in has to stay
+    // live, or it is stopped at the door before the route looks at anything (auth.middleware.test.ts): a
+    // second, live row of the same family keeps it going.
+    const presented = (await RefreshSessionModel.findOne({ userId: user._id }))!;
+    await RefreshSessionModel.create({
+      userId: user._id,
+      tokenHash: 'e'.repeat(64),
+      familyId: presented.familyId,
+      sessionVersion: 0,
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+    });
+    await RefreshSessionModel.updateOne({ _id: presented._id }, { $set: patch });
 
     const res = await signOutOthers(cookie);
 

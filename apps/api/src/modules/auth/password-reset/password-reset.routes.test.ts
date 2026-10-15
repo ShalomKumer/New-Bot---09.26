@@ -346,7 +346,15 @@ describe('POST /api/auth/password-reset', () => {
     // It only clears cookies: nothing in the response is a new session.
     const setCookies = (res.headers['set-cookie'] as unknown as string[]) ?? [];
     expect(setCookies.length).toBeGreaterThan(0);
-    for (const cookie of setCookies) expect(cookie).toMatch(/^(at|rt)=;/);
+    for (const cookie of setCookies) expect(cookie).toMatch(/^(at|rt|tf|pg|gs)=;/);
+    // All of them, the add-password grant and the Google handshake too: nothing of the person stays (rule S9).
+    expect(setCookies.map((cookie) => cookie.split('=')[0]).sort()).toEqual([
+      'at',
+      'gs',
+      'pg',
+      'rt',
+      'tf',
+    ]);
 
     // Access tokens minted before the reset are dead on the very next request...
     expect((await me(phone)).status).toBe(401);
