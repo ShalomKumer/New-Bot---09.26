@@ -37,7 +37,10 @@ describe('what the web app keeps on the device (iron rule S9)', () => {
   it('uses no browser store but the theme, which belongs to no account', () => {
     const users: Record<string, string[]> = {};
     for (const file of sources(sourceRoot)) {
-      const text = readFileSync(file, 'utf-8');
+      // The code, not what a comment says about a cache or a cookie.
+      const text = readFileSync(file, 'utf-8')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/^\s*\/\/.*$/gm, '');
       const found = STORES.filter((store) => new RegExp(`\\b${store}\\b`).test(text));
       if (found.length > 0) users[relative(sourceRoot, file).replaceAll('\\', '/')] = found;
     }

@@ -46,7 +46,12 @@ export const createRequireAuth = (env: Env): RequestHandler => {
         return;
       }
 
-      const user = await UserModel.findById(claims.sub);
+      // Two indexed reads that do not depend on each other: the account, and whether the sign-in the token was
+      // minted for is still alive. Together, so authenticating costs one round trip to the database, not two.
+      const [user, signInLive] = await Promise.all([
+        UserModel.findById(claims.sub),
+        isSignInLive(claims.sub, claims.fid),
+      ]);
       if (user === null) {
         next(new UnauthorizedError());
         return;
@@ -58,7 +63,7 @@ export const createRequireAuth = (env: Env): RequestHandler => {
       }
       // The sign-in it was minted for is over (signed out, the device ended, the family killed): so is the
       // token, although it has minutes left. Otherwise a cookie that outlived a sign-out could still be used.
-      if (!(await isSignInLive(user._id, claims.fid))) {
+      if (!signInLive) {
         next(new UnauthorizedError());
         return;
       }

@@ -165,11 +165,15 @@ export const AuthProvider = ({ client, children, sync = noSessionSync }: AuthPro
   const [loadKey, setLoadKey] = useState(0);
   const [signedOut, setSignedOut] = useState(false);
   const [keepPage, setKeepPage] = useState(false);
-  const wasSignedIn = useRef(false);
+  // Who `user` is right now, for the callbacks that must not wait for a render to know.
+  const currentId = useRef<string | null>(null);
 
-  /** What a look at the session learned: the user changes, but it is not something this tab did. */
+  /** What a look at the session learned. */
   const learn = useCallback((next: User | null) => {
-    wasSignedIn.current = next !== null;
+    const id = next?.id ?? null;
+    // Another person, or nobody, is a change like any other: what was asked on behalf of the one before is old.
+    if (id !== currentId.current) changes.current += 1;
+    currentId.current = id;
     if (next !== null) setSignedOut(false);
     setUser(next);
   }, []);
@@ -184,19 +188,21 @@ export const AuthProvider = ({ client, children, sync = noSessionSync }: AuthPro
 
   /** A person left on purpose (here, or in another tab): the guards will not hand the next one a way back. */
   const leave = useCallback(() => {
-    if (wasSignedIn.current) setSignedOut(true);
+    if (currentId.current !== null) setSignedOut(true);
     put(null);
   }, [put]);
 
   useEffect(() => {
     let cancelled = false;
     const started = changes.current;
+    const mine = ++lookSeq.current;
     lastLook.current = Date.now();
 
     client
       .me()
       .then((current) => {
-        if (!cancelled && changes.current === started) put(current);
+        // Out of date like any other look: this tab changed the user meanwhile, or a newer look was sent.
+        if (!cancelled && changes.current === started && lookSeq.current === mine) learn(current);
       })
       .catch(() => {
         // Signed out, or the API is unreachable: either way there is no session to show.
@@ -208,7 +214,7 @@ export const AuthProvider = ({ client, children, sync = noSessionSync }: AuthPro
     return () => {
       cancelled = true;
     };
-  }, [client, loadKey, put]);
+  }, [client, loadKey, learn]);
 
   // The page below is built again when it was built for someone and now there is someone else or nobody.
   // From nobody to a person it is not: there is nothing of a previous account to clear, and a form half

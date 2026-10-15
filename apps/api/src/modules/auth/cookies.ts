@@ -106,8 +106,10 @@ export const clearGrantCookie = (res: Response, env: Env): void => {
 /**
  * Every cookie this API ever puts in a browser, gone: the session, a half-finished sign-in (the code
  * challenge), the add-password grant and the Google handshake - the last two name an account. For the end of
- * a session (sign-out, a refresh that failed, a deleted account, a reset), so that nothing of the person is
- * left for whoever uses the device next (iron rule S9). A cookie added later joins this list, and a test
+ * a session (sign-out, a deleted account, a reset, the undo link), so that nothing of the person is
+ * left for whoever uses the device next (iron rule S9). A refresh that failed clears only the session's two
+ * (`clearAuthCookies`): it is also what a visitor gets on every page load, and the code challenge of a
+ * sign-in half done must survive a reload. A cookie added later joins this list, and a test
  * fails until it does (`cookies.test.ts`).
  */
 export const clearAllCookies = (res: Response, env: Env): void => {

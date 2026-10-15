@@ -376,6 +376,47 @@ describe('an answer that arrives after the person changed', () => {
     expect(who()).toHaveTextContent('משה');
   });
 
+  it('does not sign out the person a look has just found when the slow 401 is the previous one’s', async () => {
+    const bus = createSessionBus();
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValueOnce(dana);
+    tab(client, bus.tab());
+    await waitFor(() => expect(who()).toHaveTextContent('דנה'));
+    let refuse: (error: unknown) => void = () => undefined;
+    client.account.mockReturnValue(new Promise((_resolve, reject) => (refuse = reject)));
+    const asked = auth()
+      .account()
+      .catch(() => undefined);
+    // Dana left in another tab and Moshe came: this tab only hears "signed-in" and asks.
+    client.me.mockResolvedValueOnce(moshe);
+    act(() => bus.tab().announce('signed-in'));
+    await waitFor(() => expect(who()).toHaveTextContent('משה'));
+
+    await act(async () => {
+      refuse(unauthorized());
+      await asked;
+    });
+
+    expect(who()).toHaveTextContent('משה');
+  });
+
+  it('lets a look that was sent while the page was loading win over the slower first answer', async () => {
+    const bus = createSessionBus();
+    const client = createFakeAuthClient();
+    let first: (user: ReturnType<typeof sampleUser>) => void = () => undefined;
+    client.me.mockReturnValueOnce(new Promise((resolve) => (first = resolve)));
+    tab(client, bus.tab());
+    client.me.mockResolvedValueOnce(moshe);
+    act(() => bus.tab().announce('signed-in'));
+    // Still loading (the first answer has not come), so the page shows nobody yet: the look was answered.
+    await waitFor(() => expect(client.me).toHaveBeenCalledTimes(2));
+
+    await act(async () => first(dana));
+
+    await waitFor(() => expect(who()).toHaveTextContent('משה'));
+    expect(document.body).not.toHaveTextContent('דנה');
+  });
+
   it('lets the newest look at the session win when an older one is answered after it', async () => {
     const bus = createSessionBus();
     const client = createFakeAuthClient();
