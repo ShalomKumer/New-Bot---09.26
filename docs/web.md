@@ -220,6 +220,15 @@ details. `src/test/availability.ts` says what a held control looks like: `expect
 `expectAvailable` for a `Button` (`aria-disabled`; jest-dom's `toBeDisabled` does not see it) and
 `expectFieldLocked` / `expectFieldOpen` for a field a form holds with `readOnly`.
 
+A test that turns a calendar day into a moment (`lib/dateTime.ts`) names the time zone it is for:
+`src/test/timeZone.ts` gives `useTimeZone('Asia/Jerusalem')`, which runs the enclosing `describe` in that zone whatever
+the machine's is (and fails if the zone did not take). It moves `Date`, not the formatters built at import:
+`formatDateTime` and `formatDay` keep the machine's zone, so their text is not asserted under it. CI runs in UTC, where
+nothing east of it is ever met, so `dateTime.test.ts` runs in UTC, Jerusalem, Los Angeles and Kiritimati (UTC+14), and in
+Cairo, where the clocks jump at midnight, and in Kiritimati again for a day the zone skipped. To run a file under another
+machine zone from the terminal, use PowerShell (`$env:TZ = 'America/Los_Angeles'`): Git Bash did not pass
+`Asia/Jerusalem`, `America/Los_Angeles` or `Pacific/Kiritimati` on to Node (only `UTC`), so a "run in LA" there proves nothing.
+
 ## Strategies and bots (UI vocabulary)
 
 The UI says **"אסטרטגיה"** for what the API calls a _bot_ (the thing an admin

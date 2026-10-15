@@ -9,6 +9,7 @@ import {
   sampleAuditEntry,
 } from '../../../test/fakeAdminAuditClient.js';
 import { renderApp } from '../../../test/render.js';
+import { useTimeZone } from '../../../test/timeZone.js';
 import { AdminAuditPage } from './AdminAuditPage.js';
 
 const PERSON = '507f1f77bcf86cd799439011';
@@ -278,14 +279,27 @@ describe('AdminAuditPage', () => {
       expect(screen.getByLabelText('פעולה')).toHaveValue('');
     });
 
-    it('send no end at all for the last day there is: the day after it has no moment', async () => {
-      const client = renderPage(
-        createFakeAdminAuditClient(),
-        '/admin/audit?from=2026-10-01&to=9999-12-31',
-      );
-      await screen.findByText('לא נמצאו אירועים.');
-      expect(client.listAudit).toHaveBeenCalledWith({ from: day(2026, 10, 1) });
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    // The day after the last day there is begins in year 10000 (UTC) for a viewer west of UTC - a moment the
+    // API does not read, so no end - and still in 9999 for one east of it, where it is sent like any other.
+    describe.each([
+      ['America/Los_Angeles', undefined],
+      ['Asia/Jerusalem', '9999-12-31T22:00:00.000Z'],
+      ['Pacific/Kiritimati', '9999-12-31T10:00:00.000Z'],
+    ])('for the last day there is, seen from %s', (zone, end) => {
+      useTimeZone(zone);
+
+      it('send the end only when the day after it has a moment', async () => {
+        const client = renderPage(
+          createFakeAdminAuditClient(),
+          '/admin/audit?from=2026-10-01&to=9999-12-31',
+        );
+        await screen.findByText('לא נמצאו אירועים.');
+        expect(client.listAudit).toHaveBeenCalledWith({
+          from: day(2026, 10, 1),
+          ...(end === undefined ? {} : { to: end }),
+        });
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      });
     });
 
     it('drop the end when the address has it before the start', async () => {
