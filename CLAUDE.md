@@ -194,9 +194,11 @@ Check the session's skill list at the start of every session for their exact ski
 
 ## Working style
 
-- **Start of every session:** read "Where we stopped" in `docs/roadmap.md`, check the session's skill and plugin list
-  against "Plugins" above, tell the user in Hebrew where things stand, and wait for their decision. Do not start a
-  feature or a stage on your own.
+- **Start of an interactive session:** read the "Where we stopped" section of `docs/roadmap.md` (find it with `grep -n`
+  and read only that section, not the whole file), and make the skill and plugin check of "Plugins" above. Unless the
+  user's first message already names a task, tell them in Hebrew where things stand and wait for their decision; never
+  start a feature or a stage on your own. Sub-agents and non-interactive runs skip this. Every feature's last docs
+  commit refreshes the section.
 - Plan → confirm with the user → build in small chunks → tests → review skills → PR. Ask when
   unclear.
 - Reply to the user in Hebrew; code and commits in English.
@@ -228,5 +230,5 @@ Check the session's skill list at the start of every session for their exact ski
 - `docs/bots-connections.md` — strategies and users' bots (each with its own sub-account): routes, rules, the decision, error codes.
 - `docs/connection-guide.md` — start-trading flow, per-exchange guide and screenshots, adding an exchange.
 - `docs/binance-adapter.md` — the Binance testnet adapter, `BINANCE_NETWORK`, one connection per sub-account, why testnet only.
-- `docs/roadmap.md` — what's committed next; `/new-feature` checks it before branching.
+- `docs/roadmap.md` — the stages, what's committed next (`/new-feature` checks it before branching), and "Where we stopped", the snapshot a new session reads first.
 - Architecture (living): https://claude.ai/code/artifact/403305d0-578a-48bc-a683-35fb92cfc434

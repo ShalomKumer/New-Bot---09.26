@@ -1,7 +1,8 @@
 # Roadmap
 
 Living list of what's next. `/new-feature` reads "Committed next" before
-starting a new branch and asks first if the branch name skips it.
+starting a new branch and asks first if the branch name skips it. "Where we stopped" is the snapshot a new session
+reads first.
 
 ## Stages
 
@@ -34,30 +35,38 @@ the worker does with a signal, so it is decided before the worker's design, not 
 
 ## Where we stopped
 
-Read this first in every new session (`CLAUDE.md`, "Working style"). Last update: 2026-10-15.
+A snapshot, not a history: read it at the start of a session (`CLAUDE.md`, "Working style") and refresh it in the last
+docs commit of every feature, together with the stage report. Last update: 2026-10-15.
 
-- **Stage 2 is done** (11 of 11 points): the operator's window (users, audit log, consents) 3 + 2 + 1, help and contact
-  3, the home page 2. The stage is not closed: the user closes it, after a full description of what it holds.
-- **Last merged:** `feature/home-page`, PR #43, into `dev` at `f742297`. Before it, `feature/help-contact`, PR #42, at
-  `500d2f4`. `main` is untouched at `afa3d66`.
+- **Stage 2 is done** (see the table above). It is not closed: the user closes it, after a full description of what it
+  holds.
+- **Last merged:** `feature/home-page`, PR #43; before it `feature/help-contact`, PR #42 (`git log origin/dev` has
+  the rest). `main` is untouched at `afa3d66`.
 - **The user's decision that is waiting:** close stage 2 and move to stage 3 (the professional design in Figma, planned
   on Opus; the tokens in `docs/design.md` stay locked until the user opens them); or `feature/admin-suspend-user` first
   (the rule for a suspended person's bots is decided with the user before it is planned); or polish the items below.
 - **Open items that are not written anywhere else:**
-  - The primary button's hover contrast is 4.02:1, under AA. Not fixed yet.
-  - The timing of the danger button: check it before changing it.
-  - `google.routes.test.ts` failed once in a full `pnpm verify` with an unhandled stream error, and passed on re-run.
-    Not diagnosed. On another run, three API files failed with MongoMemoryServer's 10-second start timeout under load
-    and passed on re-run: the same cause is likely, not proven. If it comes back, diagnose it before anything else.
-  - Lists: Tailwind's reset removes list markers, and with them the list for Safari's screen reader. The home page
-    carries `role="list"`; the help page's link lists do not yet. One rule for the whole site belongs to stage 3.
+  - The primary button's hover contrast is 4.02:1, under AA, and the pressed state (`active:opacity-80`) is lower
+    still (about 3.4:1, from a review, to confirm). Not fixed. Check whether the fix needs a new token before assuming
+    the locked tokens block it.
+  - "The danger button's timing" was noted in an earlier session without saying what it meant (the only danger control
+    is `TextButton`'s `danger` tone). Ask the user before spending time on it.
+  - A test that failed once and passed on re-run: `google.routes.test.ts` in a full `pnpm verify`, with an unhandled
+    stream error, not diagnosed. On another run three API files failed with MongoMemoryServer's 10-second start
+    timeout under load (passed on re-run). The second is related to an item under "Deferred, not scheduled" (`useMemoryMongo`'s
+    `afterAll` can hide the real start error), which is about the hiding, not about why the start is slow. The two may
+    or may not share a cause. If either comes back, diagnose it before anything else.
+  - Lists: Tailwind's reset removes list markers, and with them the list for Safari's screen reader. Only the home page
+    carries `role="list"`; every other `ul` and `ol` of the web app (the operator's pages, the bots, the strategies,
+    the devices, the navigation bar, the help page) has the same gap. One rule for the whole site belongs to stage 3.
 - **Reminders:**
-  - Before deploy: `pnpm db:indexes` (the contact-message indexes, including the 180-day TTL, and the audit-log indexes).
-  - Before the stage-5 signal worker: talk with the user about manual versus automatic trading.
-  - Before launch: the lawyer's list in `docs/legal.md` ("Before launch"). Free or paid is undecided, so no public page
-    names a price.
-- **Process:** a push requested by the stop hook before `/code-review` and `/security-review` have run is declined,
-  and the reason is given.
+  - First deploy: run `pnpm db:indexes` and create ALL the indexes, the unique ones the money-safety rules rest on
+    included (one sub-account per bot, one order per signal per connection), not only the newest (the contact-message
+    indexes with the 180-day TTL, the audit log's). Nothing has been deployed yet: `main` is still the first commit.
+  - The reminders already in this file (manual versus automatic trading before the stage-5 worker, the "Before launch"
+    list for the lawyer, free or paid) still stand; no public page names a price.
+- **Process:** nothing is pushed before both `/code-review` and `/security-review` have run (lifecycle step 3), even
+  when a user-level stop hook asks for a push earlier.
 
 ## Committed next
 
