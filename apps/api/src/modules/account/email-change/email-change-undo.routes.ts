@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { Env } from '../../../platform/env.js';
 import { requireJsonBody, validateBody } from '../../../platform/http/validate.js';
-import { clearAuthCookies } from '../../auth/cookies.js';
+import { clearAllCookies } from '../../auth/cookies.js';
 import { authRateLimit as limiter } from '../../auth/rate-limit.js';
 import { metaOf } from '../../auth/request-meta.js';
 import { undoEmailChangeSchema, type UndoEmailChangeInput } from './email-change-undo.schemas.js';
@@ -33,7 +33,7 @@ export const createEmailChangeUndoRouter = ({
       const { token, password, twoFactorCode } = req.body as UndoEmailChangeInput;
       await service.undo(token, password, twoFactorCode, metaOf(req));
       // Whatever cookies this browser holds belong to a session that no longer exists.
-      clearAuthCookies(res, env);
+      clearAllCookies(res, env);
       res.json({ ok: true });
     },
   );

@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import express from 'express';
+import type { Types } from 'mongoose';
 import { describe, expect, it } from 'vitest';
 import { SignJWT } from 'jose';
 import request from 'supertest';
@@ -8,6 +10,7 @@ import { createTestEnv, createTestLogger, useMemoryMongo } from '../../test/help
 import { UserModel } from '../users/user.model.js';
 import { createRequireAuth, requireRole } from './auth.middleware.js';
 import { ACCESS_COOKIE } from './cookies.js';
+import { RefreshSessionModel } from './refresh-session.model.js';
 import { createAccessTokenSigner } from './tokens.js';
 
 useMemoryMongo();
@@ -37,9 +40,24 @@ const makeUser = (role: 'user' | 'admin', twoFactorEnabled = false) =>
     twoFactorEnabled,
   });
 
+/** A sign-in that is under way: the refresh row an access token's `fid` points to. */
+const startSignIn = async (userId: Types.ObjectId, overrides: Record<string, unknown> = {}) => {
+  const familyId = randomUUID();
+  const row = await RefreshSessionModel.create({
+    userId,
+    tokenHash: randomUUID(),
+    familyId,
+    sessionVersion: 0,
+    expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+    ...overrides,
+  });
+  return { familyId, row };
+};
+
 const asUser = async (role: 'user' | 'admin', twoFactorEnabled = false) => {
   const user = await makeUser(role, twoFactorEnabled);
-  const token = await signer.sign({ sub: user._id.toString(), role, sv: 0 });
+  const { familyId } = await startSignIn(user._id);
+  const token = await signer.sign({ sub: user._id.toString(), role, sv: 0, fid: familyId });
   return `${ACCESS_COOKIE}=${token}`;
 };
 
@@ -63,7 +81,13 @@ describe('requireAuth', () => {
 
   it('rejects a token minted before the account’s session version moved', async () => {
     const user = await makeUser('user');
-    const token = await signer.sign({ sub: user._id.toString(), role: 'user', sv: 0 });
+    const { familyId } = await startSignIn(user._id);
+    const token = await signer.sign({
+      sub: user._id.toString(),
+      role: 'user',
+      sv: 0,
+      fid: familyId,
+    });
     const cookie = `${ACCESS_COOKIE}=${token}`;
     expect((await request(app).get('/user-only').set('Cookie', cookie)).status).toBe(200);
 
@@ -75,7 +99,13 @@ describe('requireAuth', () => {
   it('treats a user document from before the field existed as version 0', async () => {
     const user = await makeUser('user');
     await UserModel.collection.updateOne({ _id: user._id }, { $unset: { sessionVersion: 1 } });
-    const token = await signer.sign({ sub: user._id.toString(), role: 'user', sv: 0 });
+    const { familyId } = await startSignIn(user._id);
+    const token = await signer.sign({
+      sub: user._id.toString(),
+      role: 'user',
+      sv: 0,
+      fid: familyId,
+    });
 
     const res = await request(app).get('/user-only').set('Cookie', `${ACCESS_COOKIE}=${token}`);
 
@@ -100,9 +130,91 @@ describe('requireAuth', () => {
 
   it('rejects a token that claims a newer session version than the database has', async () => {
     const user = await makeUser('user');
-    const token = await signer.sign({ sub: user._id.toString(), role: 'user', sv: 1 });
+    const { familyId } = await startSignIn(user._id);
+    const token = await signer.sign({
+      sub: user._id.toString(),
+      role: 'user',
+      sv: 1,
+      fid: familyId,
+    });
     const res = await request(app).get('/user-only').set('Cookie', `${ACCESS_COOKIE}=${token}`);
     expect(res.status).toBe(401);
+  });
+});
+
+describe('requireAuth and the sign-in a token belongs to (iron rule S9)', () => {
+  const tokenFor = async (userId: Types.ObjectId, familyId: string) =>
+    `${ACCESS_COOKIE}=${await signer.sign({ sub: userId.toString(), role: 'user', sv: 0, fid: familyId })}`;
+
+  it('stops serving a token the moment its sign-in is ended, with minutes left on it', async () => {
+    const user = await makeUser('user');
+    const { familyId } = await startSignIn(user._id);
+    const cookie = await tokenFor(user._id, familyId);
+    expect((await request(app).get('/user-only').set('Cookie', cookie)).status).toBe(200);
+
+    await RefreshSessionModel.updateMany({ familyId }, { $set: { revokedAt: new Date() } });
+
+    expect((await request(app).get('/user-only').set('Cookie', cookie)).status).toBe(401);
+  });
+
+  it('keeps serving it across a refresh: the row it was minted with is retired, the next one is live', async () => {
+    const user = await makeUser('user');
+    const { familyId, row } = await startSignIn(user._id);
+    const cookie = await tokenFor(user._id, familyId);
+    await startSignIn(user._id, { familyId });
+    await RefreshSessionModel.updateOne({ _id: row._id }, { $set: { revokedAt: new Date() } });
+
+    expect((await request(app).get('/user-only').set('Cookie', cookie)).status).toBe(200);
+  });
+
+  it('refuses a validly signed token that names no sign-in at all', async () => {
+    const user = await makeUser('user');
+    await startSignIn(user._id);
+    const withoutFid = await new SignJWT({ role: 'user', sv: 0 })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setSubject(user._id.toString())
+      .setIssuer('automatic-trading')
+      .setAudience('automatic-trading/api')
+      .setIssuedAt()
+      .setExpirationTime('15m')
+      .sign(new TextEncoder().encode(env.JWT_SECRET));
+
+    const res = await request(app)
+      .get('/user-only')
+      .set('Cookie', `${ACCESS_COOKIE}=${withoutFid}`);
+
+    expect(res.status).toBe(401);
+  });
+
+  it('refuses a token that names a sign-in that is not the account own', async () => {
+    const user = await makeUser('user');
+    const other = await UserModel.create({
+      email: 'other@example.com',
+      displayName: 'other',
+      passwordHash: '$argon2id$fake',
+    });
+    const { familyId } = await startSignIn(other._id);
+
+    const res = await request(app)
+      .get('/user-only')
+      .set('Cookie', await tokenFor(user._id, familyId));
+
+    expect(res.status).toBe(401);
+  });
+
+  it('refuses a token whose sign-in does not exist, or ran out', async () => {
+    const user = await makeUser('user');
+    const { familyId } = await startSignIn(user._id, { expiresAt: new Date(Date.now() - 1000) });
+
+    const expired = await request(app)
+      .get('/user-only')
+      .set('Cookie', await tokenFor(user._id, familyId));
+    const unknown = await request(app)
+      .get('/user-only')
+      .set('Cookie', await tokenFor(user._id, randomUUID()));
+
+    expect(expired.status).toBe(401);
+    expect(unknown.status).toBe(401);
   });
 });
 
@@ -158,7 +270,13 @@ describe('requireRole', () => {
   it('does not trust the role inside the token - the database wins', async () => {
     // Token says admin, database says user: a stolen/old token must not escalate.
     const user = await makeUser('user');
-    const token = await signer.sign({ sub: user._id.toString(), role: 'admin', sv: 0 });
+    const { familyId } = await startSignIn(user._id);
+    const token = await signer.sign({
+      sub: user._id.toString(),
+      role: 'admin',
+      sv: 0,
+      fid: familyId,
+    });
     const res = await request(app).get('/admin-only').set('Cookie', `${ACCESS_COOKIE}=${token}`);
     expect(res.status).toBe(403);
   });

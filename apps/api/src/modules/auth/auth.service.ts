@@ -158,6 +158,7 @@ export const createAuthService = ({ env, logger }: { env: Env; logger: Logger })
       sub: user._id.toString(),
       role: user.role,
       sv: user.sessionVersion,
+      fid: familyId,
     });
     return { accessToken, refreshToken };
   };

@@ -4,6 +4,7 @@ import type { Env } from '../../platform/env.js';
 import { AppError, ForbiddenError, UnauthorizedError } from '../../platform/http/errors.js';
 import { UserModel } from '../users/user.model.js';
 import { ACCESS_COOKIE } from './cookies.js';
+import { isSignInLive } from './sessions.js';
 import { createAccessTokenSigner } from './tokens.js';
 import { toPublicUser, type PublicUser } from './auth.service.js';
 import { isActingAdmin } from './admin-access.js';
@@ -22,9 +23,10 @@ declare global {
  * Authenticate the request from the access cookie.
  *
  * The user is reloaded from the database on every request rather than trusted
- * from the token. That costs one indexed lookup, and buys instant effect for
- * suspensions and role changes - a demoted admin or a suspended account is cut
- * off on their very next request, not up to 15 minutes later.
+ * from the token, and so is the sign-in the token belongs to. That costs two
+ * indexed lookups, and buys instant effect for suspensions, role changes and
+ * sign-outs - a demoted admin, a suspended account or a signed-out browser is
+ * cut off on the very next request, not up to 15 minutes later.
  */
 export const createRequireAuth = (env: Env): RequestHandler => {
   const signer = createAccessTokenSigner(env.JWT_SECRET);
@@ -51,6 +53,12 @@ export const createRequireAuth = (env: Env): RequestHandler => {
       }
       // A password reset bumps the version: tokens minted before it are dead on the spot.
       if (claims.sv !== user.sessionVersion) {
+        next(new UnauthorizedError());
+        return;
+      }
+      // The sign-in it was minted for is over (signed out, the device ended, the family killed): so is the
+      // token, although it has minutes left. Otherwise a cookie that outlived a sign-out could still be used.
+      if (!(await isSignInLive(user._id, claims.fid))) {
         next(new UnauthorizedError());
         return;
       }

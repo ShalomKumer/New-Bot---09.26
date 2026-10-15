@@ -2,7 +2,7 @@ import { Router } from 'express';
 import type { Env } from '../../../platform/env.js';
 import type { Logger } from '../../../platform/logger.js';
 import { requireJsonBody, validateBody } from '../../../platform/http/validate.js';
-import { clearAuthCookies } from '../cookies.js';
+import { clearAllCookies } from '../cookies.js';
 import { authRateLimit as limiter } from '../rate-limit.js';
 import { metaOf } from '../request-meta.js';
 import {
@@ -60,7 +60,7 @@ export const createPasswordResetRouter = ({
       const { token, password, twoFactorCode } = req.body as ResetPasswordInput;
       await service.reset(token, password, twoFactorCode, metaOf(req));
       // Whatever cookies this browser holds belong to a session that no longer exists.
-      clearAuthCookies(res, env);
+      clearAllCookies(res, env);
       res.json({ ok: true });
     },
   );

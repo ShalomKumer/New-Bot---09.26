@@ -425,6 +425,10 @@ describe('POST /api/auth/refresh', () => {
 
     const live = await RefreshSessionModel.countDocuments({ revokedAt: { $exists: false } });
     expect(live).toBe(0);
+    // ...and the victim's access token with it: it does not run on for its last minutes.
+    expect(
+      (await request(app).get('/api/auth/me').set('Cookie', cookieHeader(rotated))).status,
+    ).toBe(401);
 
     // This account's entry only: the test before this one replays a token too, and its entry can
     // land after the collections were cleaned.
@@ -491,6 +495,17 @@ describe('POST /api/auth/logout', () => {
   });
 
   // Iron rule S9: nothing of the account is left on the device.
+  it('cuts off the access token the browser held, with minutes left on it', async () => {
+    const signedIn = await register();
+    const cookie = cookieHeader(signedIn);
+    expect((await request(app).get('/api/auth/me').set('Cookie', cookie)).status).toBe(200);
+
+    await request(app).post('/api/auth/logout').set('Cookie', cookie);
+
+    // A copy of the cookie that outlived the sign-out - a cached one, a stolen one.
+    expect((await request(app).get('/api/auth/me').set('Cookie', cookie)).status).toBe(401);
+  });
+
   it('drops every cookie the API sets, each at the path it was set at', async () => {
     const signedIn = await register();
 

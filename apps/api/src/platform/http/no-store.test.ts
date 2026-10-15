@@ -50,15 +50,15 @@ describe('Cache-Control on the API (iron rule S9)', () => {
     expect(preflight.headers['cache-control']).toBe('no-store');
   });
 
-  it('leaves the liveness probes alone: they carry nothing about a person', async () => {
+  it('is no-store on the probes too: there is nothing worth keeping in any answer of this server', async () => {
     const res = await request(app).get('/health');
 
-    expect(res.headers['cache-control']).toBeUndefined();
+    expect(res.headers['cache-control']).toBe('no-store');
   });
 
   it('lets a route that has a reason to differ set its own header after it', async () => {
     const mini = express();
-    mini.use('/api', noStore);
+    mini.use(noStore);
     mini.get('/api/public-thing', (_req, res) => {
       res.set('Cache-Control', 'private, max-age=300').send('ok');
     });

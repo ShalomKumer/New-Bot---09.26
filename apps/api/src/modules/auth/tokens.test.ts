@@ -12,18 +12,23 @@ const signer = createAccessTokenSigner(SECRET);
 
 describe('access tokens', () => {
   it('round-trips subject, role and session version', async () => {
-    const token = await signer.sign({ sub: 'user-1', role: 'admin', sv: 3 });
-    expect(await signer.verify(token)).toEqual({ sub: 'user-1', role: 'admin', sv: 3 });
+    const token = await signer.sign({ sub: 'user-1', role: 'admin', sv: 3, fid: 'family-1' });
+    expect(await signer.verify(token)).toEqual({
+      sub: 'user-1',
+      role: 'admin',
+      sv: 3,
+      fid: 'family-1',
+    });
   });
 
   it('rejects a token signed with a different secret', async () => {
     const other = createAccessTokenSigner('a-completely-different-secret-value-32chars');
-    const token = await other.sign({ sub: 'user-1', role: 'user', sv: 0 });
+    const token = await other.sign({ sub: 'user-1', role: 'user', sv: 0, fid: 'family-1' });
     expect(await signer.verify(token)).toBeNull();
   });
 
   it('rejects a tampered token', async () => {
-    const token = await signer.sign({ sub: 'user-1', role: 'user', sv: 0 });
+    const token = await signer.sign({ sub: 'user-1', role: 'user', sv: 0, fid: 'family-1' });
     const [header, payload, signature] = token.split('.');
     // Flip the role to admin in the payload; the signature no longer matches.
     const forged = Buffer.from(
@@ -38,13 +43,13 @@ describe('access tokens', () => {
   it('rejects garbage, empty, and truncated tokens', async () => {
     expect(await signer.verify('')).toBeNull();
     expect(await signer.verify('not.a.jwt')).toBeNull();
-    const token = await signer.sign({ sub: 'user-1', role: 'user', sv: 0 });
+    const token = await signer.sign({ sub: 'user-1', role: 'user', sv: 0, fid: 'family-1' });
     expect(await signer.verify(token.slice(0, -5))).toBeNull();
   });
 
   it('rejects an expired token', async () => {
     const key = new TextEncoder().encode(SECRET);
-    const expired = await new SignJWT({ role: 'user', sv: 0 })
+    const expired = await new SignJWT({ role: 'user', sv: 0, fid: 'family-1' })
       .setProtectedHeader({ alg: 'HS256' })
       .setSubject('user-1')
       .setIssuer('automatic-trading')
@@ -57,7 +62,7 @@ describe('access tokens', () => {
 
   it('rejects a token for a different issuer or audience', async () => {
     const key = new TextEncoder().encode(SECRET);
-    const wrongIssuer = await new SignJWT({ role: 'user', sv: 0 })
+    const wrongIssuer = await new SignJWT({ role: 'user', sv: 0, fid: 'family-1' })
       .setProtectedHeader({ alg: 'HS256' })
       .setSubject('user-1')
       .setIssuer('someone-else')
@@ -84,7 +89,7 @@ describe('access tokens', () => {
 
   it('rejects a valid signature carrying an unknown role', async () => {
     const key = new TextEncoder().encode(SECRET);
-    const token = await new SignJWT({ role: 'superuser', sv: 0 })
+    const token = await new SignJWT({ role: 'superuser', sv: 0, fid: 'family-1' })
       .setProtectedHeader({ alg: 'HS256' })
       .setSubject('user-1')
       .setIssuer('automatic-trading')

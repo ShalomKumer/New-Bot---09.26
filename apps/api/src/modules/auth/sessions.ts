@@ -49,3 +49,20 @@ export const findLiveRefreshSession = async (
   }
   return { live: true, session };
 };
+
+/**
+ * Is the sign-in an access token was minted for still alive: some row of its family that is not revoked
+ * (the one a refresh rotated to, once the earlier ones were retired) and not expired. A sign-out, an ended
+ * device, a reset and the kill of a family whose token was replayed all revoke every live row of it, so
+ * this is what makes them take effect on the very next request instead of when the token runs out.
+ */
+export const isSignInLive = async (
+  userId: Types.ObjectId | string,
+  familyId: string,
+): Promise<boolean> =>
+  (await RefreshSessionModel.exists({
+    userId,
+    familyId,
+    revokedAt: { $exists: false },
+    expiresAt: { $gt: new Date() },
+  })) !== null;

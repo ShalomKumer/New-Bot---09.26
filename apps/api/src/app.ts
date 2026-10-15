@@ -115,7 +115,7 @@ export const createApp = ({
   app.use(pinoHttp({ logger, serializers: { req: requestForLog } }));
   app.use(createSecurityHeaders(env));
   // Before the limiter and the parsers, so a 429 and a malformed body are covered too (iron rule S9).
-  app.use('/api', noStore);
+  app.use(noStore);
   app.use(createCorsMiddleware(env));
   app.use(createGlobalRateLimit(env));
 
