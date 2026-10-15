@@ -31,7 +31,7 @@ const PUBLISHED: Readonly<Record<LegalDocument, readonly { version: string; sha2
     // The contact messages (what is kept, who sees it, for how long) - iron rule L1.
     {
       version: '2026-10-15',
-      sha256: '54696d37e550f8872850ec0d3ae1d3645d0d8edd419ed5fa189e3ca6016babd7',
+      sha256: '1c102b53859d29c42bfbf96404402d331774e39cf689122a4dd3a8666fdf3192',
     },
   ],
   risk: [
@@ -98,7 +98,11 @@ describe('the privacy policy and the contact form (iron rules L1, L5)', () => {
     expect(collected).toContain('פניות אלינו');
     expect(collected).toContain('הנושא שבחרתם והטקסט');
     expect(collected).toContain('ואיש לא מאמת שהיא שלו');
-    expect(collected).toContain('בלי הטקסט ובלי הכתובת שהוקלדה');
+    // The log is not said to hold "only" the topic: it holds the IP and the browser too, like every entry.
+    expect(collected).toContain(
+      'עם כתובת ה-IP והדפדפן כמו בכל פעולה, אבל בלי הטקסט ובלי הכתובת שהוקלדה',
+    );
+    expect(collected).not.toContain('נרשם רק');
     expect(collected).toContain('הפניות נגישות למפעיל');
   });
 

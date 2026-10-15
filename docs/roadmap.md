@@ -73,7 +73,8 @@ docs commit of every feature, together with the stage report. Last update: 2026-
 - **Reminders:**
   - First deploy: run `pnpm db:indexes` and create ALL the indexes, the unique ones the money-safety rules rest on
     included (one sub-account per bot, one order per signal per connection), not only the newest: the TTL index of the
-    contact messages is what makes a visitor's message expire after 180 days (without it none does), and the audit
+    contact messages is what makes a visitor's message expire after 180 days (without it none does - and the contact form's
+    notice and the privacy policy now PROMISE that deletion, so a deploy without it breaks a public statement), and the audit
     log's indexes keep its pages an index walk. Nothing has been deployed yet: `main` is still the first commit.
   - The reminders already in this file (manual versus automatic trading before the stage-5 worker, the "Before launch"
     list for the lawyer, free or paid) still stand; no public page names a price.
