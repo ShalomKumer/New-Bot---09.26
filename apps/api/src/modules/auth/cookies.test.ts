@@ -141,7 +141,12 @@ describe('clearAllCookies (iron rule S9: nothing of the person is left on the de
 
     const setBy: string[] = [];
     for (const file of walk(sourceRoot)) {
-      for (const match of readFileSync(file, 'utf-8').matchAll(/\.cookie\(\s*([^,\s)]+)/g)) {
+      const text = readFileSync(file, 'utf-8');
+      // A cookie set by hand would not be seen by the scan below: there is no reason to, so it fails here.
+      expect(text, `${file} writes a Set-Cookie header by hand`).not.toMatch(
+        /\.(append|setHeader|set|header)\(\s*['"]set-cookie/i,
+      );
+      for (const match of text.matchAll(/\.cookie\(\s*([^,\s)]+)/g)) {
         setBy.push(match[1] as string);
       }
     }

@@ -91,7 +91,10 @@ is merged). Sizes count 1 / 2 / 3 for the stage percent.
    Iron rules L1, L5.
 2. `fix/session-idle-timeout` (2) - refresh sessions end after 7 days unused and 30 days at most; signing in again,
    nothing deleted. Auth: plan on Opus, QA agent once, `/security-review`. Iron rule S5. Every place that issues or
-   rotates a refresh session is read first (login, Google, 2FA, reset, add-password, sign-out-others).
+   rotates a refresh session is read first (login, Google, 2FA, reset, add-password, sign-out-others). Also decided
+   there: a sign-in over a browser that still holds a session (the presented refresh cookie) revokes that session's
+   family, so it does not stay live in the database as a ghost device on the old account for up to 30 days (found by the
+   QA review of `fix/logout-leaves-nothing`; the cookies are replaced, so nothing on the device reaches it).
 3. Stage 3 branch 1, `feature/design-foundations` (2) - needs the Full Figma seat. The Figma file; variables for light and
    dark; the font (an open licence, self-hosted - C1); type scale, spacing, radius, shadow, motion, RTL rules. Each new
    non-colour token is shown first and approved on its own.

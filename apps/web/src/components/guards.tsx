@@ -27,10 +27,11 @@ const redirectWithReturn = (to: string, location: Location) => {
 
 /**
  * A visitor is sent to sign in, and brought back to where they were headed afterwards. Someone who has just
- * signed out is not a visitor sent away but a person who left: home, with no way back for the next one.
+ * signed out is sent to the same page with no way back: the next person to sign in on this device must not be
+ * taken to the last one's page (iron rule S9).
  */
 const signInRedirect = (location: Location, signedOut: boolean) =>
-  signedOut ? <Navigate to="/" replace /> : redirectWithReturn('/login', location);
+  signedOut ? <Navigate to="/login" replace /> : redirectWithReturn('/login', location);
 
 /**
  * An account with documents still to accept (a new one made with Google, or any one after a document

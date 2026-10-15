@@ -33,8 +33,8 @@ export interface AuthContextValue {
   readonly loading: boolean;
   /**
    * The person signed out on purpose - here, or in another tab - and nobody has signed in since. A guarded
-   * page then sends the visitor home with nothing of where they were, instead of to the sign-in with the
-   * way back: that way would lead the next person to the last one's page.
+   * page then sends the visitor to the sign-in with nothing of where they were, instead of with the way
+   * back: that way would lead the next person to the last one's page.
    */
   readonly signedOut: boolean;
   readonly googleSignInUrl: string;
@@ -160,17 +160,27 @@ export const AuthProvider = ({ client, children, sync = noSessionSync }: AuthPro
   // answered after it, and its answer is out of date: it is dropped instead of bringing the old person back.
   const changes = useRef(0);
   const lastLook = useRef(0);
+  // The newest look at the session: an older one that is answered later is out of date, whatever it says.
+  const lookSeq = useRef(0);
   const [loadKey, setLoadKey] = useState(0);
   const [signedOut, setSignedOut] = useState(false);
   const [keepPage, setKeepPage] = useState(false);
   const wasSignedIn = useRef(false);
 
-  const put = useCallback((next: User | null) => {
-    changes.current += 1;
+  /** What a look at the session learned: the user changes, but it is not something this tab did. */
+  const learn = useCallback((next: User | null) => {
     wasSignedIn.current = next !== null;
     if (next !== null) setSignedOut(false);
     setUser(next);
   }, []);
+
+  const put = useCallback(
+    (next: User | null) => {
+      changes.current += 1;
+      learn(next);
+    },
+    [learn],
+  );
 
   /** A person left on purpose (here, or in another tab): the guards will not hand the next one a way back. */
   const leave = useCallback(() => {
@@ -215,17 +225,18 @@ export const AuthProvider = ({ client, children, sync = noSessionSync }: AuthPro
   /** Asks the API who is signed in. A different person, or nobody, rebuilds the page; the same one changes nothing. */
   const lookAgain = useCallback(async () => {
     const started = changes.current;
+    const mine = ++lookSeq.current;
     lastLook.current = Date.now();
+    // Out of date: this tab did something to the user meanwhile, or a newer look was sent after this one.
+    const outOfDate = () => changes.current !== started || lookSeq.current !== mine;
     try {
       const current = await client.me();
-      if (changes.current === started) put(current);
+      if (!outOfDate()) learn(current);
     } catch (error) {
-      if (changes.current === started && error instanceof ApiError && error.status === 401) {
-        put(null);
-      }
+      if (!outOfDate() && error instanceof ApiError && error.status === 401) learn(null);
       // Anything else (no network): what is shown stays, and the next look tries again.
     }
-  }, [client, put]);
+  }, [client, learn]);
 
   // A sign-in or a sign-out in another tab. The cookies are the browser's, so a sign-out there is one here.
   useEffect(
@@ -269,11 +280,16 @@ export const AuthProvider = ({ client, children, sync = noSessionSync }: AuthPro
   const value = useMemo<AuthContextValue>(() => {
     // The API says the session is gone; keep showing a signed-in user and every
     // next click would fail the same way.
+    // Only if the user is still the one the request was made for: a slow 401 that belongs to the person who
+    // left must not sign out the one who has come since.
     const forgetUserOn401 = async <T,>(action: Promise<T>): Promise<T> => {
+      const started = changes.current;
       try {
         return await action;
       } catch (error) {
-        if (error instanceof ApiError && error.status === 401) put(null);
+        if (error instanceof ApiError && error.status === 401 && changes.current === started) {
+          put(null);
+        }
         throw error;
       }
     };
@@ -309,10 +325,13 @@ export const AuthProvider = ({ client, children, sync = noSessionSync }: AuthPro
       claimAddress: (input) => client.claimAddress(input).then(signedInAs),
       acceptLegal: (legal) => forgetUserOn401(client.acceptLegal(legal)).then(adopt),
       refreshUser: async () => {
+        const started = changes.current;
         try {
           return adopt(await client.me());
         } catch (error) {
-          if (error instanceof ApiError && error.status === 401) put(null);
+          if (error instanceof ApiError && error.status === 401 && changes.current === started) {
+            put(null);
+          }
           // Anything else: the old state stays, and the caller is told it could not ask.
           return null;
         }

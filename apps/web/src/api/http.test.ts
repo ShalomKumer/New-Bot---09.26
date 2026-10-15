@@ -35,6 +35,42 @@ describe('createHttpClient', () => {
     for (const [, init] of fetchImpl.mock.calls) expect(init?.cache).toBe('no-store');
   });
 
+  // Two tabs that present the same refresh token at once look like a thief to the API, which ends the whole
+  // sign-in: the refresh is made one tab at a time where the browser can say so (Web Locks).
+  it('refreshes under a lock shared by the tabs of the browser, and sends the request inside it', async () => {
+    const events: string[] = [];
+    const request = vi.fn(async (name: string, task: () => Promise<unknown>) => {
+      events.push(`lock ${name}`);
+      const result = await task();
+      events.push('unlock');
+      return result;
+    });
+    Object.defineProperty(navigator, 'locks', { configurable: true, value: { request } });
+    try {
+      const fetchImpl = vi.fn<typeof fetch>((input) => {
+        events.push(`fetch ${String(input).replace('https://api.test', '')}`);
+        const refreshing = String(input).endsWith('/api/auth/refresh');
+        const seen = events.filter((event) => event.startsWith('fetch /api/thing')).length;
+        return Promise.resolve(
+          refreshing || seen > 1 ? json(200, { ok: true }) : json(401, { error: { code: 'X' } }),
+        );
+      });
+      const http = createHttpClient({ baseUrl: 'https://api.test', fetchImpl });
+
+      await http.request('/api/thing', { method: 'GET' });
+
+      expect(events).toEqual([
+        'fetch /api/thing',
+        'lock auth-refresh',
+        'fetch /api/auth/refresh',
+        'unlock',
+        'fetch /api/thing',
+      ]);
+    } finally {
+      Reflect.deleteProperty(navigator, 'locks');
+    }
+  });
+
   it('throws ApiError for a non-ok response and NetworkError when fetch itself fails', async () => {
     const fetchImpl = vi
       .fn<typeof fetch>()

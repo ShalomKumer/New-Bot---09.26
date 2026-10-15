@@ -1,11 +1,14 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { createFakeAuthClient, sampleUser } from '../../test/fakeAuthClient.js';
 import { renderApp } from '../../test/render.js';
+import { createSessionBus } from '../../test/sessionBus.js';
+
+import type { SessionSync } from '../../lib/sessionSync.js';
 import { AccountDeletedPage } from './AccountDeletedPage.js';
 
-const renderPage = (state?: unknown) => {
+const renderPage = (state?: unknown, sessionSync?: SessionSync) => {
   const client = createFakeAuthClient();
   client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
   renderApp(
@@ -15,6 +18,7 @@ const renderPage = (state?: unknown) => {
     {
       route: state === undefined ? '/account-deleted' : { pathname: '/account-deleted', state },
       client,
+      ...(sessionSync !== undefined ? { sessionSync } : {}),
     },
   );
   return client;
@@ -38,6 +42,21 @@ describe('AccountDeletedPage', () => {
     await screen.findByRole('heading', { level: 1, name: 'החשבון נמחק' });
 
     await waitFor(() => expect(signOutButton()).not.toBeInTheDocument());
+  });
+
+  // The history entry keeps its state; the page spends it, or a reload - or someone else signing in while
+  // the page is open - would end that person's session as well (iron rule S9).
+  it('ends the session once: whoever signs in afterwards on this page keeps theirs', async () => {
+    const bus = createSessionBus();
+    const client = renderPage({ deleted: true }, bus.tab());
+    await screen.findByRole('heading', { level: 1, name: 'החשבון נמחק' });
+    await waitFor(() => expect(signOutButton()).not.toBeInTheDocument());
+
+    // Another person signs in from another tab: this tab asks, and is told who.
+    client.me.mockResolvedValue(sampleUser({ id: 'someone-else', emailVerified: true }));
+    await act(() => bus.tab().announce('signed-in'));
+
+    expect(await screen.findByRole('button', { name: 'התנתקות' })).toBeInTheDocument();
   });
 
   it('changes nothing when the address is opened by hand', async () => {

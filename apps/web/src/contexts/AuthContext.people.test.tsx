@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, NetworkError } from '../api/authClient.js';
 import type { AuthClient } from '../api/authClient.js';
@@ -18,6 +18,8 @@ const moshe = sampleUser({ id: 'user-moshe', email: 'moshe@example.com', display
 
 afterEach(() => {
   vi.useRealTimers();
+  // The visibility tests override it on the document itself.
+  Reflect.deleteProperty(document, 'visibilityState');
 });
 
 /** Reaches the context from the tests, to call what a page would call. */
@@ -28,7 +30,7 @@ const auth = (): AuthContextValue => {
 };
 const Capture = () => {
   const value = useAuth();
-  useEffect(() => {
+  useLayoutEffect(() => {
     latest = value;
   });
   return null;
@@ -347,6 +349,50 @@ describe('a look at the session that is answered late', () => {
     act(() => bus.tab().announce('signed-in'));
 
     await waitFor(() => expect(who()).toHaveTextContent('nobody'));
+  });
+});
+
+describe('an answer that arrives after the person changed', () => {
+  it('does not sign out the person who came since, when the slow 401 belongs to the one who left', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(dana);
+    client.login.mockResolvedValue(moshe);
+    tab(client);
+    await waitFor(() => expect(who()).toHaveTextContent('דנה'));
+    let refuse: (error: unknown) => void = () => undefined;
+    client.account.mockReturnValue(new Promise((_resolve, reject) => (refuse = reject)));
+    const asked = auth()
+      .account()
+      .catch(() => undefined);
+    await act(() => auth().logout());
+    await act(() => auth().login({ email: 'moshe@example.com', password: 'pw' }));
+    expect(who()).toHaveTextContent('משה');
+
+    await act(async () => {
+      refuse(unauthorized());
+      await asked;
+    });
+
+    expect(who()).toHaveTextContent('משה');
+  });
+
+  it('lets the newest look at the session win when an older one is answered after it', async () => {
+    const bus = createSessionBus();
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValueOnce(dana);
+    tab(client, bus.tab());
+    await waitFor(() => expect(who()).toHaveTextContent('דנה'));
+    // The first look is slow and will say "nobody"; the second is quick and says Moshe.
+    let slow: (error: unknown) => void = () => undefined;
+    client.me.mockReturnValueOnce(new Promise((_resolve, reject) => (slow = reject)));
+    act(() => bus.tab().announce('signed-in'));
+    client.me.mockResolvedValueOnce(moshe);
+    act(() => bus.tab().announce('signed-in'));
+    await waitFor(() => expect(who()).toHaveTextContent('משה'));
+
+    await act(async () => slow(unauthorized()));
+
+    expect(who()).toHaveTextContent('משה');
   });
 });
 

@@ -175,6 +175,10 @@ export const createAuthRouter = ({
   router.post('/logout', async (req, res) => {
     await service.logout(refreshCookieOf(req), metaOf(req));
     clearAllCookies(res, env);
+    // The browser empties its HTTP cache for this origin too: whatever it kept before every answer was
+    // no-store, or kept against the header, goes with the sign-out. (Not "storage" or "cookies": the theme
+    // is not the person's, and the cookies are cleared one by one above.) Iron rule S9.
+    res.set('Clear-Site-Data', '"cache"');
     res.status(204).end();
   });
 

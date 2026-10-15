@@ -104,9 +104,10 @@ export const createGuideImagesRouter = ({
   router.use(requireAuth);
 
   router.get('/:id', async (req, res) => {
+    // Screenshots that are in no published guide: an admin's, and only one who may act as one.
+    const admin = isActingAdmin(currentUser(req));
     const { contentType, data } = await service.getImage(idParam(req), {
-      // Screenshots that are in no published guide: an admin's, and only one who may act as one.
-      includeUnpublished: isActingAdmin(currentUser(req)),
+      includeUnpublished: admin,
     });
     res
       .type(contentType)
@@ -114,7 +115,9 @@ export const createGuideImagesRouter = ({
         'Content-Length': String(data.length),
         // Private, because it sits behind sign-in, and short: a screenshot an admin removes (say,
         // one that showed too much) must stop being served from browser caches within minutes.
-        'Cache-Control': 'private, max-age=300',
+        // An acting admin may be shown a draft that no guide shows, so nothing is kept for them: the next
+        // person on the device must not find it in the cache (iron rule S9).
+        'Cache-Control': admin ? 'no-store' : 'private, max-age=300',
       })
       .send(data);
   });

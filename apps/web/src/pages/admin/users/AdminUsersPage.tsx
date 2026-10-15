@@ -18,6 +18,7 @@ import { LoadingState } from '../../../components/LoadingState.js';
 import { Select } from '../../../components/Select.js';
 import { useAnnounce } from '../../../contexts/AnnouncerContext.js';
 import { useAdminUsersClient } from '../../../contexts/AdminUsersClientContext.js';
+import { useAuth } from '../../../contexts/AuthContext.js';
 import { useRedirectOnEmailNotVerified } from '../../../hooks/useRedirectOnEmailNotVerified.js';
 import { formatDay } from '../../../lib/dateTime.js';
 import { LEGAL_STANDING_LABELS, USER_STATUS_LABELS, USER_STATUS_TONES } from './display.js';
@@ -37,12 +38,19 @@ interface Filters {
 const Q_MAX = 254;
 
 /** The filters of a place in the history. What is not a filter (or not a valid one) is dropped, never an error. */
-const filtersOf = (search: string, state: unknown): Filters => {
+const filtersOf = (search: string, state: unknown, personId: string | undefined): Filters => {
   const params = new URLSearchParams(search);
   const status = userStatusSchema.safeParse(params.get('status'));
   const legal = legalStandingSchema.safeParse(params.get('legal'));
+  // What was typed (an address of a customer) is kept with the history entry, so it is kept with who typed it:
+  // another operator who signs in on the same device and goes Back does not get the last one's search (rule S9).
   const typed =
-    typeof state === 'object' && state !== null && 'q' in state && typeof state.q === 'string'
+    typeof state === 'object' &&
+    state !== null &&
+    'q' in state &&
+    typeof state.q === 'string' &&
+    'by' in state &&
+    state.by === personId
       ? state.q
       : '';
   return {
@@ -122,10 +130,11 @@ export const AdminUsersPage = () => {
   const announce = useAnnounce();
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
   const location = useLocation();
+  const { user } = useAuth();
   const [, setSearchParams] = useSearchParams();
 
   const search = useMemo<Search>(
-    () => ({ filters: filtersOf(location.search, location.state) }),
+    () => ({ filters: filtersOf(location.search, location.state, user?.id) }),
     // A new object for every navigation (the key), even to the same address: asking again looks again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [location.key, location.search],
@@ -195,7 +204,10 @@ export const AdminUsersPage = () => {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const filters = { ...draft, q: draft.q.trim() };
-    setSearchParams(paramsOf(filters), filters.q === '' ? undefined : { state: { q: filters.q } });
+    setSearchParams(
+      paramsOf(filters),
+      filters.q === '' ? undefined : { state: { q: filters.q, by: user?.id } },
+    );
   };
 
   const loadMore = async () => {

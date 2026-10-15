@@ -33,7 +33,13 @@ const isSessionChange = (data: unknown): data is SessionChange =>
  */
 export const createBroadcastSessionSync = (): SessionSync => {
   if (typeof BroadcastChannel === 'undefined') return noSessionSync;
-  const channel = new BroadcastChannel(CHANNEL_NAME);
+  let channel: BroadcastChannel;
+  try {
+    channel = new BroadcastChannel(CHANNEL_NAME);
+  } catch {
+    // A sandboxed or opaque origin refuses it. The tabs then learn the old way, when they come back into view.
+    return noSessionSync;
+  }
 
   return {
     announce: (change) => channel.postMessage(change),

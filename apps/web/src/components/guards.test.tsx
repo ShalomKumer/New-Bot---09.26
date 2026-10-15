@@ -325,7 +325,7 @@ describe('after a deliberate sign-out (iron rule S9: no way back for the next pe
     return <button onClick={() => void logout()}>התנתקות</button>;
   };
 
-  it('sends the person home with no return path, where an expired session would send them to sign in with one', async () => {
+  it('sends the person to the sign-in with no return path, where an expired session would send them with one', async () => {
     const client = createFakeAuthClient();
     client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
     renderApp(
@@ -348,8 +348,8 @@ describe('after a deliberate sign-out (iron rule S9: no way back for the next pe
     );
     await userEvent.click(await screen.findByRole('button', { name: 'התנתקות' }));
 
-    expect(await screen.findByText('home page')).toBeInTheDocument();
-    expect(screen.queryByText(/login page/)).not.toBeInTheDocument();
+    // Nothing of where they were - an operator's search in the address, a customer's id - is carried on.
+    expect(await screen.findByText('login page, from=nowhere')).toBeInTheDocument();
   });
 
   it('still sends a visitor whose session ended on its own to sign in, with the way back', async () => {

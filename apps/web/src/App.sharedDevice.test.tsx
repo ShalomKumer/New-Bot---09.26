@@ -92,7 +92,8 @@ describe('two people, one device', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'התנתקות' }));
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'מסחר אוטומטי' })).toBeVisible();
+    // On the sign-in page, ready for the next person - and with no way back to the last one's page.
+    expect(await screen.findByRole('heading', { level: 1, name: 'התחברות' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'התנתקות' })).not.toBeInTheDocument();
     nothingOfDana();
 
@@ -100,12 +101,13 @@ describe('two people, one device', () => {
     client.login.mockResolvedValue(moshe);
     client.me.mockResolvedValue(moshe);
     botsClient.listConnections.mockResolvedValue([botOf(moshe.id, MOSHE_PRIVATE)]);
-    await userEvent.click(screen.getByRole('link', { name: 'התחברות' }));
     await userEvent.click(await screen.findByRole('button', { name: 'המשך עם אימייל' }));
     await userEvent.type(screen.getByLabelText('אימייל'), 'moshe@example.com');
     await userEvent.type(screen.getByLabelText('סיסמה'), 'a long enough passphrase');
     await userEvent.click(screen.getByRole('button', { name: 'התחברות' }));
     expect(await screen.findByRole('button', { name: 'התנתקות' })).toBeVisible();
+    // Not taken to where Dana was: she left no way back. (A path is not an account, but it can hold an id.)
+    expect(screen.queryByText(DANA_PRIVATE)).not.toBeInTheDocument();
     await userEvent.click(await screen.findByRole('link', { name: 'בוטים' }));
 
     expect(await screen.findByText(MOSHE_PRIVATE)).toBeInTheDocument();
@@ -149,9 +151,13 @@ describe('two people, one device', () => {
     const { client, view } = setUp('/contact', bus.tab());
     client.me.mockResolvedValue(dana);
     view();
-    await screen.findByLabelText('ההודעה');
     const region = () => document.querySelector('.sr-only[aria-live]');
-    expect(region()).toBeInTheDocument();
+    // Dana sends a message: the page tells a screen reader so (and the words are hers to hear).
+    const topics = (await screen.findByLabelText('נושא')) as HTMLSelectElement;
+    await userEvent.selectOptions(topics, topics.options[1]?.value ?? '');
+    await userEvent.type(screen.getByLabelText('ההודעה'), 'שלום, יש לי שאלה על החשבון שלי בבקשה');
+    await userEvent.click(screen.getByRole('button', { name: 'שליחה' }));
+    await waitFor(() => expect(region()).toHaveTextContent('הפנייה נשלחה'));
 
     act(() => bus.tab().announce('signed-out'));
 

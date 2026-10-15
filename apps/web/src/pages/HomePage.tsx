@@ -121,7 +121,7 @@ const SignedInHome = ({
   readonly displayName: string;
   readonly documentsPending: boolean;
 }) => (
-  <Layout title={`שלום, ${displayName}`}>
+  <Layout title={`שלום, ${displayName}`} documentTitle={SITE_NAME}>
     <Notice />
     {documentsPending ? (
       <Alert tone="info">{HOME_PENDING_NOTICE}</Alert>

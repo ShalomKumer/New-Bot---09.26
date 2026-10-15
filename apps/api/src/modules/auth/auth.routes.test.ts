@@ -495,6 +495,16 @@ describe('POST /api/auth/logout', () => {
   });
 
   // Iron rule S9: nothing of the account is left on the device.
+  it('tells the browser to empty its HTTP cache for the site', async () => {
+    const signedIn = await register();
+
+    const res = await request(app).post('/api/auth/logout').set('Cookie', cookieHeader(signedIn));
+
+    expect(res.headers['clear-site-data']).toBe('"cache"');
+    // Not the theme: that is not the person's.
+    expect(res.headers['clear-site-data']).not.toContain('storage');
+  });
+
   it('cuts off the access token the browser held, with minutes left on it', async () => {
     const signedIn = await register();
     const cookie = cookieHeader(signedIn);

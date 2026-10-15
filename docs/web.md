@@ -139,7 +139,8 @@ httpOnly cookies), and turns every failure into a typed error:
 - `NetworkError` when the API cannot be reached.
 
 On a 401 the client calls `POST /api/auth/refresh` once (shared between
-concurrent requests) and retries; sign-in routes are exempt. `api/messages.ts`
+concurrent requests, and - where the browser has Web Locks - between the tabs: the refresh token rotates, and two
+tabs presenting the same one at once look like a thief, which ends the sign-in) and retries; sign-in routes are exempt. `api/messages.ts`
 maps codes to Hebrew. Server text is never shown to the user.
 
 `api/authClient.ts` (auth), `api/botsClient.ts` (strategies, guides and
@@ -174,8 +175,14 @@ Iron rule S9 (`docs/compliance.md`): when the person at the screen changes, noth
 - A page the browser froze and restores (the back button, `pageshow` with `persisted`) is treated as a page load: nobody
   is shown until `GET /api/auth/me` says who is signed in.
 - `signedOut` (in the context) is true from a deliberate sign-out until someone signs in: the guards then send a
-  guarded page home with no `from`, instead of to the sign-in with the way back that would lead the next person to the
+  guarded page to the sign-in with no `from`, instead of with the way back that would lead the next person to the
   last one's page. A session that ended on its own still goes to the sign-in with the way back.
+- A look at the session is dropped when this tab changed the user since it was sent, or a newer look was sent after it;
+  a slow `401` that belongs to the person who left (`forgetUserOn401`) does not sign out the one who came since.
+  `AccountDeletedPage` ends the session once and spends the history state that said so (the entry keeps it, and a
+  reload or someone else signing in would otherwise end their session). `Layout` takes a `documentTitle` so the
+  greeting by name on the home page is not kept in the browser's history list. The operator's typed search
+  (`AdminUsersPage`) is kept in the history entry together with who typed it, and ignored for anyone else.
 - Every `fetch` is `cache: 'no-store'`, and the web app keeps nothing on the device but the theme
   (`localStorage['theme']`): `lib/browserStorage.test.ts` fails for any other use of a browser store. A new one is
   reviewed against the rule and cleared on sign-out before it is allowed in.
