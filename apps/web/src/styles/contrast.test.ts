@@ -89,6 +89,17 @@ describe.each([
     expect(pressed).toBeGreaterThan(hover);
   });
 
+  // The secondary button is dimmed to 70% while pressed (`active:opacity-70`), on top of its hover fill:
+  // both its ink label and that fill are blended toward the page it sits on (docs/design.md).
+  it.each(['surface', 'surface-secondary'])(
+    'the secondary button pressed (ink and hover fill at 70%%) on %s',
+    (page) => {
+      const label = tint(token('ink'), token(page), 0.7);
+      const fill = tint(token('surface-secondary'), token(page), 0.7);
+      expect(contrast(label, fill)).toBeGreaterThanOrEqual(AA);
+    },
+  );
+
   // A field is bordered by `line-strong` (not the quiet `line` of cards and separators) so that its
   // edge can be found. It sits on the page, and - in the replace-key form - on a secondary panel.
   // The Google button is white on both pages: its stroke is what marks its edge on a white page.

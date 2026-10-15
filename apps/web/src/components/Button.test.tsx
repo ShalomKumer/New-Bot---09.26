@@ -104,8 +104,9 @@ describe('Button', () => {
       const classes = screen.getByRole('button').className.split(/\s+/);
       expect(classes).toContain('hover:bg-accent-hover');
       expect(classes).toContain('active:bg-accent-active');
-      // Any prefix counts (`md:hover:opacity-90` dims it just the same).
-      expect(classes.filter((c) => /(hover|active):opacity-/.test(c))).toEqual([]);
+      // Any prefix counts (`md:hover:opacity-90` dims it just the same) - and so does a see-through
+      // fill (`hover:bg-accent/90`), which blends toward the page in the same way.
+      expect(classes.filter((c) => /(hover|active):(opacity-|bg-[\w-]+\/)/.test(c))).toEqual([]);
     });
 
     // A fill class naming a token that globals.css does not define compiles to nothing: the button
