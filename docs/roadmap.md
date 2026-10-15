@@ -18,7 +18,7 @@ counted the same way, so the figure is an estimate and says so).
 | --- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | Identity and account           | Registration, sign-in, verification, recovery, two-factor, the account page, consent, export and deletion of one's data, the devices signed in. | **Closed** (2026-10-14, the user's decision)                                                                                             |
 | 2   | Pages that can be built now    | A public home page, the operator's window (users, audit log, consents, inbox), help and contact.                                                | **Closed** (2026-10-15, the user's decision)                                                                                             |
-| 3   | Professional design (Figma)    | A design system, then page by page - including the pages that have no data yet. The locked tokens in `docs/design.md` are the user's to open.   | **Open**, planned 2026-10-15 (8 design branches, about 19 points, plus 5 small ones); 5 of about 25 points done (about 20%, an estimate) |
+| 3   | Professional design (Figma)    | A design system, then page by page - including the pages that have no data yet. The locked tokens in `docs/design.md` are the user's to open.   | **Open**, planned 2026-10-15 (8 design branches, about 19 points, plus 5 small ones); 7 of about 25 points done (about 28%, an estimate) |
 | 4   | The design, built page by page | Each page: function, then design, then rebuilt.                                                                                                 | Not started                                                                                                                              |
 | 5   | The engine (testnet)           | Webhook intake, queue, fan-out, execution, the swap lock, the connectivity monitor, durable emails. **See the reminder below.**                 | Not started                                                                                                                              |
 | 6   | The pages that need data       | A bot's own numbers, its trades, a strategy's track record.                                                                                     | Not started                                                                                                                              |
@@ -36,12 +36,12 @@ the worker does with a signal, so it is decided before the worker's design, not 
 ## Where we stopped
 
 A snapshot, not a history: read it at the start of a session (`CLAUDE.md`, "Working style") and refresh it in the last
-docs commit of every feature, together with the stage report. Last update: 2026-10-15.
+docs commit of every feature, together with the stage report. Last update: 2026-10-16.
 
 - **Stage:** see the table above. Stage 2 is closed (the user's decision, 2026-10-15); stage 3 is open and PLANNED (the
   user approved the plan on 2026-10-15; "Committed next" lists its branches). Done so far: `chore/iron-rules`,
   `fix/primary-button-contrast` (branch 0), `fix/logout-leaves-nothing` (the user's shared-device rule, S9) and
-  `fix/contact-privacy-notice` (L1, L5), 5 of about 25 points: about 20%, an estimate. No Figma work has started.
+  `fix/contact-privacy-notice` (L1, L5) and `fix/session-idle-timeout` (S5), 7 of about 25 points: about 28%, an estimate. No Figma work has started.
 - **Figma needs a Full seat (found 2026-10-15).** The account is a Starter team with a **View** seat: the Figma MCP gives
   such a seat about 20 calls a month (one source says 6) and, by Figma's rule, no writing to a file outside drafts. The
   design system alone needs 80-120 calls. Before branch 1 the user upgrades the team to Professional and takes a Full
@@ -50,8 +50,7 @@ docs commit of every feature, together with the stage report. Last update: 2026-
   `accent-active` (branch 0, done). Any other token - type scale, spacing, radius, shadow, a font - is shown in Figma
   first and needs its own approval; approving the plan did not approve them.
 - **Iron rules (the user's, 2026-10-15):** `docs/compliance.md` holds them with a status each, and every plan names the
-  ones it touches. Row S9 (nothing of the person stays on the device) is Met. Row L5 is Met (the contact form's notice and the privacy text of 2026-10-15). Open rows and where each is scheduled: a session never ends while it is used within 30 days
-  (`fix/session-idle-timeout`: 7 days unused, 30 at most); the accessibility statement page (designed in stage 3 branch 3,
+  ones it touches. Row S9 (nothing of the person stays on the device) is Met. Row L5 is Met (the contact form's notice and the privacy text of 2026-10-15). Row S5 (sessions that end when unused: 7 days, 30 at most) is Met. Open rows and where each is scheduled: the accessibility statement page (designed in stage 3 branch 3,
   built in stage 4); Turnstile instead of reCAPTCHA, HTTPS enforcement and a tried backup restore (stage 7); the icons'
   origin (the operator confirms); real business details, the minimum-age question and the legal items (the operator and
   the lawyer, `docs/legal.md`).
@@ -74,8 +73,9 @@ docs commit of every feature, together with the stage report. Last update: 2026-
   - First deploy: run `pnpm db:indexes` and create ALL the indexes, the unique ones the money-safety rules rest on
     included (one sub-account per bot, one order per signal per connection), not only the newest: the TTL index of the
     contact messages is what makes a visitor's message expire after 180 days (without it none does - and the contact form's
-    notice and the privacy policy now PROMISE that deletion, so a deploy without it breaks a public statement), and the audit
-    log's indexes keep its pages an index walk. Nothing has been deployed yet: `main` is still the first commit.
+    notice and the privacy policy now PROMISE that deletion, so a deploy without it breaks a public statement), the TTL index
+    of the refresh sessions (on `signedInAt`, 30 days: without it no sign-in row is ever deleted; the checks still refuse
+    the old ones), and the audit log's indexes keep its pages an index walk. Nothing has been deployed yet: `main` is still the first commit.
   - The reminders already in this file (manual versus automatic trading before the stage-5 worker, the "Before launch"
     list for the lawyer, free or paid) still stand; no public page names a price.
 - **Process:** nothing is pushed before both `/code-review` and `/security-review` have run (lifecycle step 3), even
@@ -86,27 +86,21 @@ docs commit of every feature, together with the stage report. Last update: 2026-
 In this order (approved 2026-10-15; each one is its own session and branch, and nothing starts before the one above it
 is merged). Sizes count 1 / 2 / 3 for the stage percent.
 
-1. `fix/session-idle-timeout` (2) - refresh sessions end after 7 days unused and 30 days at most; signing in again,
-   nothing deleted. Auth: plan on Opus, QA agent once, `/security-review`. Iron rule S5. Every place that issues or
-   rotates a refresh session is read first (login, Google, 2FA, reset, add-password, sign-out-others). Also decided
-   there: a sign-in over a browser that still holds a session (the presented refresh cookie) revokes that session's
-   family, so it does not stay live in the database as a ghost device on the old account for up to 30 days (found by the
-   QA review of `fix/logout-leaves-nothing`; the cookies are replaced, so nothing on the device reaches it).
-2. Stage 3 branch 1, `feature/design-foundations` (2) - needs the Full Figma seat. The Figma file; variables for light and
+1. Stage 3 branch 1, `feature/design-foundations` (2) - needs the Full Figma seat. The Figma file; variables for light and
    dark; the font (an open licence, self-hosted - C1); type scale, spacing, radius, shadow, motion, RTL rules. Each new
    non-colour token is shown first and approved on its own.
-3. Stage 3 branch 2, `feature/design-components` (3) - every component of `components/` in every state, what is missing
+2. Stage 3 branch 2, `feature/design-components` (3) - every component of `components/` in every state, what is missing
    (card, confirmation dialog, list row or table, empty state, number display, the red `danger` button), one rule for the
    lists (`role="list"`), the icon set under an open licence (C2).
-4. Stage 3 branch 3, `feature/design-shell-public` (2) - navigation (desktop and phone), footer, grid, the home, help,
+3. Stage 3 branch 3, `feature/design-shell-public` (2) - navigation (desktop and phone), footer, grid, the home, help,
    contact, legal and 404 pages, and the **accessibility statement page** (A6; it needs the operator's details, L11).
-5. Stage 3 branch 4, `feature/design-auth-account` (3) - registration and sign-in, two-factor, reset, verification, the
+4. Stage 3 branch 4, `feature/design-auth-account` (3) - registration and sign-in, two-factor, reset, verification, the
    address claim, the undo link, the account page and its sub-pages; the claim and reset pages show which address they act
    on (an item from the unverified-address review).
-6. Stage 3 branch 5, `feature/design-trading` (3) - strategies, one strategy, start trading (exchange, guide, key), my
+5. Stage 3 branch 5, `feature/design-trading` (3) - strategies, one strategy, start trading (exchange, guide, key), my
    bots, switch account, the guide editor.
-7. Stage 3 branch 6, `feature/design-admin` (2) - users, one user, the security log, consents, messages.
-8. Stage 3 branch 7, `feature/design-data-pages` (3) - a bot's own numbers, its trades, a strategy's track record; the
+6. Stage 3 branch 6, `feature/design-admin` (2) - users, one user, the security log, consents, messages.
+7. Stage 3 branch 7, `feature/design-data-pages` (3) - a bot's own numbers, its trades, a strategy's track record; the
    manual-or-automatic question for the stage-5 worker is raised first, because it changes the bot page.
 
 Every Figma branch ends with `design-critique` and `accessibility-review` on its screens (light and dark, desktop and

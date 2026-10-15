@@ -73,6 +73,12 @@ minimalist UI, Hebrew RTL, light default + dark.
   `no-store`; a change of the signed-in person rebuilds the web app below `AuthProvider` and reaches the other tabs
   (`BroadcastChannel`, the words `signed-in` / `signed-out` only). A new cookie must be added to `clearAllCookies` (a test
   fails until it is), and the web app keeps nothing on the device but the theme (a test fails for another store).
+- Sessions end when unused (iron rule S5, `auth/session-lifetime.ts`, `docs/account.md`, "How long a sign-in lasts"): a
+  sign-in lasts 7 days unused and 30 days at most from the moment of the sign-in (`signedInAt` on every refresh row,
+  copied by each renewal and moved by none; a new proof starts a new count, "sign out others" keeps the old clock). Every
+  check reads the limits itself - the database's TTL (on `signedInAt`) is cleanup only - and a route that starts a new
+  sign-in first ends the one the browser presented (`endPresentedSignIn`, audited as `auth.session_replaced`). Over
+  means signing in again; nothing is deleted.
 - Two-factor (TOTP) is mandatory for admins and open to everyone: `requireRole('admin')` also needs
   `twoFactorEnabled`, so an admin without it is closed out of every admin route. Turning it on gives
   10 one-time backup codes (HMAC under a key derived from `ENCRYPTION_KEY` and the owner; spent
