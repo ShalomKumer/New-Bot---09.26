@@ -404,12 +404,23 @@ export const createAuthService = ({ env, logger }: { env: Env; logger: Logger })
     async logout(refreshToken, meta) {
       if (refreshToken === undefined || refreshToken.length === 0) return;
 
-      const session = await RefreshSessionModel.findOneAndUpdate(
-        { tokenHash: hashRefreshToken(refreshToken), revokedAt: { $exists: false } },
+      // The token may already be rotated away: another tab refreshed a moment before this request, and its
+      // answer (the new cookies) can reach the browser AFTER this one's (the cleared cookies). So the sign-out
+      // ends the whole sign-in - every row of the family, whichever of its tokens was presented - and not only
+      // the row of that token, or the browser would be left holding a session this request meant to end.
+      // A family is one browser's sign-in; the other devices of the account are other families.
+      const session = await RefreshSessionModel.findOne({
+        tokenHash: hashRefreshToken(refreshToken),
+      });
+      if (session === null) return;
+
+      const ended = await RefreshSessionModel.updateMany(
+        { familyId: session.familyId, revokedAt: { $exists: false } },
         { $set: { revokedAt: new Date() } },
       );
 
-      if (session !== null) {
+      // Recorded once: signing out twice (two tabs) is not two events.
+      if (ended.modifiedCount > 0) {
         audit.record({
           action: 'auth.logout',
           actorUserId: session.userId,

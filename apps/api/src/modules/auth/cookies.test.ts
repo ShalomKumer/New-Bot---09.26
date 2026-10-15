@@ -1,17 +1,23 @@
-import type { Request } from 'express';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { CookieOptions, Request, Response } from 'express';
 import { describe, expect, it } from 'vitest';
 import { createTestEnv } from '../../test/helpers.js';
 import { ADD_PASSWORD_GRANT_TTL_SECONDS } from './add-password/grant.js';
 import {
+  ACCESS_COOKIE,
   CHALLENGE_COOKIE,
   challengeCookieOf,
   challengeCookieOptions,
+  clearAllCookies,
   GRANT_COOKIE,
   GRANT_COOKIE_PATH,
   grantCookieOf,
   grantCookieOptions,
+  REFRESH_COOKIE,
   REFRESH_COOKIE_PATH,
 } from './cookies.js';
+import { HANDSHAKE_COOKIE, HANDSHAKE_COOKIE_PATH } from './google/oauth-handshake.js';
 import { CHALLENGE_TTL_SECONDS } from './two-factor/challenge.js';
 
 const requestWith = (cookies: Record<string, unknown> | undefined): Request =>
@@ -74,5 +80,80 @@ describe('the add-password grant cookie', () => {
     expect(grantCookieOf(requestWith({ [GRANT_COOKIE]: { a: 1 } }))).toBeUndefined();
     expect(grantCookieOf(requestWith({}))).toBeUndefined();
     expect(grantCookieOf(requestWith(undefined))).toBeUndefined();
+  });
+});
+
+/** What a browser needs to drop a cookie: its name and the path it was set at. */
+const clearedBy = (clear: (res: Response) => void): { name: string; options: CookieOptions }[] => {
+  const calls: { name: string; options: CookieOptions }[] = [];
+  const res = {
+    clearCookie: (name: string, options: CookieOptions) => calls.push({ name, options }),
+  } as unknown as Response;
+  clear(res);
+  return calls;
+};
+
+describe('clearAllCookies (iron rule S9: nothing of the person is left on the device)', () => {
+  it('clears every cookie the API sets, each at the path it was set at', () => {
+    const calls = clearedBy((res) => clearAllCookies(res, createTestEnv()));
+
+    expect(Object.fromEntries(calls.map((c) => [c.name, c.options.path]))).toEqual({
+      [ACCESS_COOKIE]: '/',
+      [REFRESH_COOKIE]: REFRESH_COOKIE_PATH,
+      [CHALLENGE_COOKIE]: REFRESH_COOKIE_PATH,
+      [GRANT_COOKIE]: GRANT_COOKIE_PATH,
+      [HANDSHAKE_COOKIE]: HANDSHAKE_COOKIE_PATH,
+    });
+    // The browser drops a cookie only if the attributes match the ones it was set with.
+    for (const { options } of calls) {
+      expect(options).toMatchObject({ httpOnly: true, sameSite: 'lax', secure: false });
+    }
+  });
+
+  it('is Secure in production, as the cookies it clears are', () => {
+    const production = { ...createTestEnv(), NODE_ENV: 'production' } as ReturnType<
+      typeof createTestEnv
+    >;
+
+    for (const { options } of clearedBy((res) => clearAllCookies(res, production))) {
+      expect(options.secure).toBe(true);
+    }
+  });
+
+  // A cookie that is set but not in the list above would stay on the device after sign-out.
+  it('names every cookie the source sets: a new one fails here until it is cleared too', () => {
+    const named: Record<string, string> = {
+      ACCESS_COOKIE,
+      REFRESH_COOKIE,
+      CHALLENGE_COOKIE,
+      GRANT_COOKIE,
+      HANDSHAKE_COOKIE,
+    };
+    const sourceRoot = join(__dirname, '../..');
+    const walk = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+        entry.isDirectory()
+          ? walk(join(dir, entry.name))
+          : entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts')
+            ? [join(dir, entry.name)]
+            : [],
+      );
+
+    const setBy: string[] = [];
+    for (const file of walk(sourceRoot)) {
+      for (const match of readFileSync(file, 'utf-8').matchAll(/\.cookie\(\s*([^,\s)]+)/g)) {
+        setBy.push(match[1] as string);
+      }
+    }
+
+    expect(setBy.length).toBeGreaterThanOrEqual(Object.keys(named).length);
+    for (const constant of setBy) {
+      expect(
+        Object.keys(named),
+        `${constant} is set but not cleared: add it to clearAllCookies and to this list`,
+      ).toContain(constant);
+    }
+    const cleared = clearedBy((res) => clearAllCookies(res, createTestEnv())).map((c) => c.name);
+    expect(cleared.sort()).toEqual(Object.values(named).sort());
   });
 });
