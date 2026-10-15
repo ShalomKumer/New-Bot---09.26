@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../../app.js';
@@ -501,5 +503,47 @@ describe('a new sign-in ends the one the browser held (iron rules S5, S9)', () =
         createdAt: { $gte: since },
       }),
     ).toBe(0);
+  });
+});
+
+describe('every route that sets the cookies of a sign-in has decided what happens to the one the browser held', () => {
+  // A tripwire, like the one for cookies (`cookies.test.ts`): a new place that calls `setAuthCookies` changes the
+  // count of its file and fails here until somebody decides. A route that starts a NEW sign-in calls
+  // `endPresentedSignIn` before it; a renewal keeps its own family; a re-issue after a change of the account
+  // (password, two-factor, address, "sign out others") follows `revokeAllSessions`, which ends the browser's own
+  // family with all the others.
+  const DECIDED: Record<string, { sets: number; ends: number }> = {
+    'modules/auth/auth.routes.ts': { sets: 4, ends: 3 }, // register, claim-address, login / the renewal
+    'modules/auth/google/google.routes.ts': { sets: 1, ends: 1 },
+    'modules/auth/two-factor/two-factor.routes.ts': { sets: 1, ends: 1 },
+    'modules/account/account.routes.ts': { sets: 6, ends: 0 }, // all after `revokeAllSessions`
+  };
+
+  it('is a list that matches the source', () => {
+    const sourceRoot = join(__dirname, '../..');
+    const walk = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+        entry.isDirectory()
+          ? walk(join(dir, entry.name))
+          : entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts')
+            ? [join(dir, entry.name)]
+            : [],
+      );
+
+    const found: Record<string, { sets: number; ends: number }> = {};
+    for (const file of walk(sourceRoot)) {
+      const text = readFileSync(file, 'utf-8');
+      const sets = [...text.matchAll(/\bsetAuthCookies\(/g)].length;
+      const ends = [...text.matchAll(/\.endPresentedSignIn\(/g)].length;
+      if (sets > 0 || ends > 0) {
+        found[file.slice(sourceRoot.length + 1).replaceAll('\\', '/')] = { sets, ends };
+      }
+    }
+
+    expect(
+      found,
+      'a place that sets the cookies of a sign-in changed: a NEW sign-in must call endPresentedSignIn first ' +
+        '(docs/account.md, "How long a sign-in lasts"); then update this list',
+    ).toEqual(DECIDED);
   });
 });
