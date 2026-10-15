@@ -1,12 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import { ASKS_FOR_SECRET, PRICE_WORDS, PROMISES } from '../test/words.js';
-import { HOME_FACTS, HOME_LEAD, HOME_NOTICE, HOME_STEPS } from './content.js';
+import {
+  HOME_FACTS,
+  HOME_HEADINGS,
+  HOME_HELP_LINKS,
+  HOME_HELP_TEXT,
+  HOME_LEAD,
+  HOME_NOTICE,
+  HOME_PENDING_LINK,
+  HOME_PENDING_NOTICE,
+  HOME_RISK_LINK,
+  HOME_STEPS,
+} from './content.js';
 
 const allText = (): string[] => [
   ...(HOME_NOTICE === null ? [] : [HOME_NOTICE]),
   HOME_LEAD,
   ...HOME_STEPS.flatMap((step) => [step.title, step.text]),
   ...HOME_FACTS.flatMap((fact) => [fact.title, fact.text]),
+  ...Object.values(HOME_HEADINGS),
+  ...Object.values(HOME_HELP_LINKS),
+  HOME_HELP_TEXT,
+  HOME_RISK_LINK,
+  HOME_PENDING_NOTICE,
+  HOME_PENDING_LINK,
 ];
 
 /** The title and the text of one fact, together. */

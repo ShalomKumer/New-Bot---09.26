@@ -69,3 +69,27 @@ export const HOME_FACTS: readonly HomeFact[] = [
     text: 'מסחר במטבעות קריפטוגרפיים כרוך בסיכון להפסד, עד אובדן כל הסכום שבחשבון. תוצאות בעבר אינן מעידות על העתיד.',
   },
 ];
+
+/** The headings of the sections, in the order they are shown to a visitor. */
+export const HOME_HEADINGS = {
+  risk: 'הסיכון',
+  how: 'איך זה עובד',
+  facts: 'מה חשוב לדעת',
+  help: 'שאלות או בעיה?',
+} as const;
+
+/** The link under the risk disclosure's own summary, to the whole document. */
+export const HOME_RISK_LINK = 'לגילוי הסיכונים המלא';
+
+/** For the people who cannot get in, or did not find what they wanted. The links are named differently from the footer's. */
+export const HOME_HELP_TEXT =
+  'לא מצליחים להיכנס, או שיש שאלה? בעמוד השאלות והתשובות יש הסברים, ואם לא מצאתם אפשר לכתוב לנו.';
+export const HOME_HELP_LINKS = {
+  help: 'לשאלות ותשובות',
+  contact: 'לכתוב לנו',
+} as const;
+
+/** Shown to a signed-in person whose documents changed: they are asked to accept before anything else. */
+export const HOME_PENDING_NOTICE =
+  'יש נוסח מעודכן של המסמכים שדורש את אישורכם. עד האישור אפשר רק לראות בוט, לשנות את שמו, להשהות אותו או למחוק אותו.';
+export const HOME_PENDING_LINK = 'לאישור המסמכים';
