@@ -5,6 +5,7 @@ import { googleOAuthConfig, type Env } from './platform/env.js';
 import type { Logger } from './platform/logger.js';
 import { createConsoleMailer, type Mailer } from './platform/mail/mailer.js';
 import { createErrorHandler, notFoundHandler } from './platform/http/error-handler.js';
+import { noStore } from './platform/http/no-store.js';
 import { requestForLog } from './platform/http/request-log.js';
 import {
   createCorsMiddleware,
@@ -113,6 +114,8 @@ export const createApp = ({
 
   app.use(pinoHttp({ logger, serializers: { req: requestForLog } }));
   app.use(createSecurityHeaders(env));
+  // Before the limiter and the parsers, so a 429 and a malformed body are covered too (iron rule S9).
+  app.use('/api', noStore);
   app.use(createCorsMiddleware(env));
   app.use(createGlobalRateLimit(env));
 
