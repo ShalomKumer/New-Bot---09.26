@@ -72,7 +72,7 @@ describe('ContactPage - a visitor', () => {
     await screen.findByRole('heading', { level: 1, name: 'יצירת קשר' });
     const notice = inPage().getByText(/נשמר כדי שנוכל לענות/);
     expect(notice).toHaveTextContent(`נמחקת אחרי ${CONTACT_VISITOR_MESSAGE_DAYS} יום`);
-    expect(notice).toHaveTextContent('ורק מפעיל האתר רואה אותו');
+    expect(notice).toHaveTextContent('ורק מפעיל האתר ומי שהוא הסמיך לטפל בפניות רואים אותו');
     expect(notice).toHaveTextContent('בלי התחברות');
   });
 
@@ -318,7 +318,7 @@ describe('ContactPage - a signed-in account', () => {
     await screen.findByText('dana@example.com');
     const notice = inPage().getByText(/נשמר כדי שנוכל לענות/);
     expect(notice).toHaveTextContent('כל עוד החשבון קיים, ונמחק יחד איתו');
-    expect(notice).toHaveTextContent('ורק מפעיל האתר רואה אותו');
+    expect(notice).toHaveTextContent('ורק מפעיל האתר ומי שהוא הסמיך לטפל בפניות רואים אותו');
     expect(notice).not.toHaveTextContent(String(CONTACT_VISITOR_MESSAGE_DAYS));
     expect(screen.getByRole('link', { name: 'מדיניות הפרטיות' })).toHaveAttribute(
       'href',
