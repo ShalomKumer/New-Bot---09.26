@@ -12,7 +12,8 @@ minimalist UI, Hebrew RTL, light default + dark.
 
 ## Commands
 
-- `pnpm verify` — format:check + lint + typecheck + tests. What CI runs. Must be green before commit.
+- `pnpm verify` — format:check + lint + typecheck + tests + licences. What CI runs. Must be green before commit.
+- `pnpm licenses:check` — fails on a production dependency whose licence is not on the allow-list (iron rule C4).
 - `pnpm --filter @app/shared build` — required before api typecheck/tests after touching `shared`, and on a
   fresh clone or worktree before the api OR web tests.
 - `pnpm --filter @app/api test:run` / `pnpm --filter @app/web test:run` — one app's tests (faster loop).
@@ -134,10 +135,35 @@ minimalist UI, Hebrew RTL, light default + dark.
   request (see `docs/email-verification.md`, "An address held by an account that never verified it").
   Emails go through `platform/mail/mailer.ts`; the console mailer refuses to run in production.
 
+## Iron rules (the user's, 2026-10-15 - for this project and every project after it)
+
+Legal, accessibility, server security and licences. The full table - id, status, how each is met, how to check it, who
+owns it - is `docs/compliance.md`; read the rows a task touches. The ones that are never negotiable:
+
+- **Law and consent:** a privacy policy, terms and cookies text that match what the site really does; a notice (with
+  its link) at every form that collects data; deletion of the account; only the data that is needed; no cookie, script,
+  font, map, video or captcha from another host unless consent and the policy text come first, in the same PR.
+- **Honesty:** no invented reviews, no claim the site cannot back, a refund policy before the first charge, affiliate
+  links labelled as such, real business details (not `[placeholders]`) before launch.
+- **Payments:** a hosted checkout of a licensed provider only; a card number never reaches our server or database.
+- **Accessibility:** WCAG 2.1 AA at least - contrast, alt text, keyboard-only forms, clear button labels - and a
+  published accessibility statement page.
+- **Server:** injection and XSS closed, HTTPS only, every route rate-limited, no internal error text to a visitor,
+  sessions that end when unused, a confirmed address before anything is open, bots blocked at forms (Turnstile, not
+  reCAPTCHA), automatic backups that have been restored once.
+- **Licences:** a font or an icon set only under an open licence, self-hosted, with its licence text kept; a
+  dependency only under an allow-listed licence (`pnpm licenses:check`); no copied code or images.
+- **Age and abuse:** the minimum age is stated and accepted; text that one visitor shows to another is filtered and can
+  be reported.
+
+Every plan ends with one line, "Iron rules touched: <ids>" (or "none"), and `/ship` checks those rows before a push.
+A row that is not _Met_ is scheduled in `docs/roadmap.md`, never just remembered. A new rule goes into
+`docs/compliance.md` and into the user-level `~/.claude/CLAUDE.md`.
+
 ## Feature lifecycle (use the repo skills, every time)
 
 1. `/new-feature <feature/x>` — verifies the previous branch was merged, syncs `dev`, branches,
-   then plans. **Tell the user to switch to Opus for this planning step**, wait for confirmation.
+   then plans (the plan names the iron rules it touches). **Tell the user to switch to Opus for this planning step**, wait for confirmation.
 2. User approves the plan ("מאשר") → **tell the user to switch to Sonnet for the execution**,
    wait for confirmation → build in small chunks with tests, one commit per chunk.
    While building, `pnpm verify` runs after every chunk. An independent **QA agent** (Agent
@@ -223,6 +249,7 @@ Check the session's skill list at the start of every session for their exact ski
 - `docs/account.md` — the account page: rename, change email (a link to the new address, and the "this was not me" link back), change password (shares the login lock), the devices signed in (listed, ended one by one, or all the others at once).
 - `docs/admin.md` — the operator's window on the people who have an account, on the security log, on the consents and the inbox of messages (read only but for marking a message handled, every look recorded, what never leaves and the tests that pin it).
 - `docs/two-factor.md` — two-factor (TOTP) and backup codes: turning it on, the sign-in challenge, the code lock and replay, the admin gate, lost phone.
+- `docs/compliance.md` — the iron rules: law and consent, honesty, accessibility, server security, licences. Status of each, how it is met and checked, where a gap is scheduled.
 - `docs/legal.md` — terms, privacy policy and risk disclosure: versions, the recorded consent, what is gated, and what must happen before launch.
 - `docs/personal-data.md` — the map of the personal data the site holds (the base of data export and account deletion), the copy a person can download, and how an account is deleted.
 - `docs/web.md` — web app: dev proxy, routes and guards, API client, forms, test helpers.

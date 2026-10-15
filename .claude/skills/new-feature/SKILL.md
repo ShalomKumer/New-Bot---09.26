@@ -66,6 +66,10 @@ Reply in Hebrew with a short plan (max ~15 lines):
 - Files to add/change (paths).
 - Tests to write (including edge cases).
 - Security/money-safety points that apply.
+- **Iron rules touched:** the ids from `docs/compliance.md` (for example `L4, A1, C2`), or "none". Read the
+  rows of the area first. Adding a cookie, a stored field, a third-party script, a font, an icon, a form, or text
+  that other visitors will see always touches at least one. A row that the feature would turn from _Met_ into
+  something else is a reason to stop and ask.
 - Open questions, if any.
 
 Wait for the user's approval ("מאשר"). Once approved, tell the user to switch to **Sonnet** for
