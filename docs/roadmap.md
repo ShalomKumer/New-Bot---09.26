@@ -1,7 +1,8 @@
 # Roadmap
 
 Living list of what's next. `/new-feature` reads "Committed next" before
-starting a new branch and asks first if the branch name skips it.
+starting a new branch and asks first if the branch name skips it. "Where we stopped" is the snapshot a new session
+reads first.
 
 ## Stages
 
@@ -31,6 +32,41 @@ of this file) - runs beside all of them.
 about turning the automatic trading into **manual** trading - the bot only proposes, the user confirms each order -
 and about the option to make it automatic again: per bot or per account, and how a person switches. It changes what
 the worker does with a signal, so it is decided before the worker's design, not after.
+
+## Where we stopped
+
+A snapshot, not a history: read it at the start of a session (`CLAUDE.md`, "Working style") and refresh it in the last
+docs commit of every feature, together with the stage report. Last update: 2026-10-15.
+
+- **Stage 2 is done** (see the table above). It is not closed: the user closes it, after a full description of what it
+  holds.
+- **Last merged:** `feature/home-page`, PR #43; before it `feature/help-contact`, PR #42 (`git log origin/dev` has
+  the rest). `main` is untouched at `afa3d66`.
+- **The user's decision that is waiting:** close stage 2 and move to stage 3 (the professional design in Figma, planned
+  on Opus; the tokens in `docs/design.md` stay locked until the user opens them); or `feature/admin-suspend-user` first
+  (the rule for a suspended person's bots is decided with the user before it is planned); or polish the items below.
+- **Open items that are not written anywhere else:**
+  - The primary button's hover contrast is 4.02:1, under AA, and the pressed state (`active:opacity-80`) is lower
+    still (about 3.4:1, from a review, to confirm). Not fixed. Check whether the fix needs a new token before assuming
+    the locked tokens block it.
+  - "The danger button's timing" was noted in an earlier session without saying what it meant (the only danger control
+    is `TextButton`'s `danger` tone). Ask the user before spending time on it.
+  - A test that failed once and passed on re-run: `google.routes.test.ts` in a full `pnpm verify`, with an unhandled
+    stream error, not diagnosed. On another run three API files failed with MongoMemoryServer's 10-second start
+    timeout under load (passed on re-run). The second is related to an item under "Deferred, not scheduled" (`useMemoryMongo`'s
+    `afterAll` can hide the real start error), which is about the hiding, not about why the start is slow. The two may
+    or may not share a cause. If either comes back, diagnose it before anything else.
+  - Lists: Tailwind's reset removes list markers, and with them the list for Safari's screen reader. Only the home page
+    carries `role="list"`; every other `ul` and `ol` of the web app (the operator's pages, the bots, the strategies,
+    the devices, the navigation bar, the help page) has the same gap. One rule for the whole site belongs to stage 3.
+- **Reminders:**
+  - First deploy: run `pnpm db:indexes` and create ALL the indexes, the unique ones the money-safety rules rest on
+    included (one sub-account per bot, one order per signal per connection), not only the newest (the contact-message
+    indexes with the 180-day TTL, the audit log's). Nothing has been deployed yet: `main` is still the first commit.
+  - The reminders already in this file (manual versus automatic trading before the stage-5 worker, the "Before launch"
+    list for the lawyer, free or paid) still stand; no public page names a price.
+- **Process:** nothing is pushed before both `/code-review` and `/security-review` have run (lifecycle step 3), even
+  when a user-level stop hook asks for a push earlier.
 
 ## Committed next
 
