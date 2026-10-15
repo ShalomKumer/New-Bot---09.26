@@ -217,3 +217,10 @@ real user (`docs/roadmap.md`):
   days and an account's goes with the account; the privacy policy does not mention them yet (changing it moves its version
   and closes every account until it is accepted again, so it waits for the review). The lawyer sets the retention, has
   the policy name them, and decides whether the operator may reply to an address nobody verified.
+- **The words of the public pages** (`apps/web/src/home/content.ts` for the home page, `help/content.ts` for the help page).
+  Both are drafts with a notice on top that is removed only when the engine trades with real money AND the words are
+  approved. They say what the site does today, and "is meant to" where the engine does not trade yet; a test pins that
+  they promise no result, carry no figure and name no price (free or paid is undecided). The home page puts the risk
+  disclosure's own summary directly under the sign-up button, not behind a link: the lawyer should confirm that this is the
+  right place and that the lead sentence ("a signal that is meant to be carried out in your own sub-account") is
+  acceptable for a service that copies signals.
