@@ -14,16 +14,16 @@ After every feature, report the open stage to the user in Hebrew: what the stage
 left, and the percent finished (a small feature counts 1, a medium one 2, a large one 3; finished work is
 counted the same way, so the figure is an estimate and says so).
 
-| #   | Stage                          | What it holds                                                                                                                                   | Status                                        |
-| --- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| 1   | Identity and account           | Registration, sign-in, verification, recovery, two-factor, the account page, consent, export and deletion of one's data, the devices signed in. | **Closed** (2026-10-14, the user's decision)  |
-| 2   | Pages that can be built now    | A public home page, the operator's window (users, audit log, consents, inbox), help and contact.                                                | **Open, about 100%** (one optional item left) |
-| 3   | Professional design (Figma)    | A design system, then page by page - including the pages that have no data yet. The locked tokens in `docs/design.md` are the user's to open.   | Not started                                   |
-| 4   | The design, built page by page | Each page: function, then design, then rebuilt.                                                                                                 | Not started                                   |
-| 5   | The engine (testnet)           | Webhook intake, queue, fan-out, execution, the swap lock, the connectivity monitor, durable emails. **See the reminder below.**                 | Not started                                   |
-| 6   | The pages that need data       | A bot's own numbers, its trades, a strategy's track record.                                                                                     | Not started                                   |
-| 7   | Ready for real money           | "Release conditions" below, plus a real mail provider, hosting and deploy, backups, monitoring.                                                 | Not started                                   |
-| 8   | Staged launch                  | A closed beta, then open. Free or paid is decided with the user.                                                                                | Not started                                   |
+| #   | Stage                          | What it holds                                                                                                                                   | Status                                                                        |
+| --- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| 1   | Identity and account           | Registration, sign-in, verification, recovery, two-factor, the account page, consent, export and deletion of one's data, the devices signed in. | **Closed** (2026-10-14, the user's decision)                                  |
+| 2   | Pages that can be built now    | A public home page, the operator's window (users, audit log, consents, inbox), help and contact.                                                | **Closed** (2026-10-15, the user's decision)                                  |
+| 3   | Professional design (Figma)    | A design system, then page by page - including the pages that have no data yet. The locked tokens in `docs/design.md` are the user's to open.   | **Open** (approved 2026-10-15), not started: planned in a new session on Opus |
+| 4   | The design, built page by page | Each page: function, then design, then rebuilt.                                                                                                 | Not started                                                                   |
+| 5   | The engine (testnet)           | Webhook intake, queue, fan-out, execution, the swap lock, the connectivity monitor, durable emails. **See the reminder below.**                 | Not started                                                                   |
+| 6   | The pages that need data       | A bot's own numbers, its trades, a strategy's track record.                                                                                     | Not started                                                                   |
+| 7   | Ready for real money           | "Release conditions" below, plus a real mail provider, hosting and deploy, backups, monitoring.                                                 | Not started                                                                   |
+| 8   | Staged launch                  | A closed beta, then open. Free or paid is decided with the user.                                                                                | Not started                                                                   |
 
 The operator's own track - a lawyer, licensing, database registration, a legal entity ("Before launch", at the end
 of this file) - runs beside all of them.
@@ -38,13 +38,12 @@ the worker does with a signal, so it is decided before the worker's design, not 
 A snapshot, not a history: read it at the start of a session (`CLAUDE.md`, "Working style") and refresh it in the last
 docs commit of every feature, together with the stage report. Last update: 2026-10-15.
 
-- **Stage 2 is done** (see the table above). It is not closed: the user closes it, after a full description of what it
-  holds.
-- **Last merged:** `feature/home-page`, PR #43; before it `feature/help-contact`, PR #42 (`git log origin/dev` has
-  the rest). `main` is untouched at `afa3d66`.
-- **The user's decision that is waiting:** close stage 2 and move to stage 3 (the professional design in Figma, planned
-  on Opus; the tokens in `docs/design.md` stay locked until the user opens them); or `feature/admin-suspend-user` first
-  (the rule for a suspended person's bots is decided with the user before it is planned); or polish the items below.
+- **Stage:** see the table above. Stage 2 is closed (the user's decision, 2026-10-15); stage 3 is open, approved by the
+  user to start in a NEW session, and not started. Its next step is a plan on Opus: the design system first, then page
+  by page, including the pages that have no data yet.
+- **The tokens in `docs/design.md` stay locked** until a plan proposes a change and the user approves that plan
+  explicitly. On 2026-10-15 the user left the judgment of whether to propose one to the plan; the approval stays theirs.
+- **Last merges:** `git log origin/dev` has them. `main` is untouched at `afa3d66`.
 - **Open items that are not written anywhere else:**
   - The primary button's hover contrast is 4.02:1, under AA, and the pressed state (`active:opacity-80`) is lower
     still (about 3.4:1, from a review, to confirm). Not fixed. Check whether the fix needs a new token before assuming
@@ -53,16 +52,18 @@ docs commit of every feature, together with the stage report. Last update: 2026-
     is `TextButton`'s `danger` tone). Ask the user before spending time on it.
   - A test that failed once and passed on re-run: `google.routes.test.ts` in a full `pnpm verify`, with an unhandled
     stream error, not diagnosed. On another run three API files failed with MongoMemoryServer's 10-second start
-    timeout under load (passed on re-run). The second is related to an item under "Deferred, not scheduled" (`useMemoryMongo`'s
-    `afterAll` can hide the real start error), which is about the hiding, not about why the start is slow. The two may
-    or may not share a cause. If either comes back, diagnose it before anything else.
+    timeout under load (passed on re-run). The second is related to an item under "Deferred, not scheduled"
+    (`useMemoryMongo`'s `afterAll` can hide the real start error), which is about the hiding, not about why the start is
+    slow. The two may or may not share a cause. If either comes back, diagnose it before anything else.
   - Lists: Tailwind's reset removes list markers, and with them the list for Safari's screen reader. Only the home page
-    carries `role="list"`; every other `ul` and `ol` of the web app (the operator's pages, the bots, the strategies,
-    the devices, the navigation bar, the help page) has the same gap. One rule for the whole site belongs to stage 3.
+    carries `role="list"`; every other `ul` and `ol` of the web app has the same gap
+    (`grep -rlE "<(ul|ol)" apps/web/src --include=*.tsx`, minus the tests, about 17 files). One rule for the whole site
+    belongs to stage 3.
 - **Reminders:**
   - First deploy: run `pnpm db:indexes` and create ALL the indexes, the unique ones the money-safety rules rest on
-    included (one sub-account per bot, one order per signal per connection), not only the newest (the contact-message
-    indexes with the 180-day TTL, the audit log's). Nothing has been deployed yet: `main` is still the first commit.
+    included (one sub-account per bot, one order per signal per connection), not only the newest: the TTL index of the
+    contact messages is what makes a visitor's message expire after 180 days (without it none does), and the audit
+    log's indexes keep its pages an index walk. Nothing has been deployed yet: `main` is still the first commit.
   - The reminders already in this file (manual versus automatic trading before the stage-5 worker, the "Before launch"
     list for the lawyer, free or paid) still stand; no public page names a price.
 - **Process:** nothing is pushed before both `/code-review` and `/security-review` have run (lifecycle step 3), even
@@ -70,12 +71,8 @@ docs commit of every feature, together with the stage report. Last update: 2026-
 
 ## Committed next
 
-Stage 2's committed work is done (11 of 11: the operator's window 3 + 2 + 1, help and contact 3, the home page 2). What is
-left of the stage is optional, and the stage closes only when the user says so (see "Stages").
-
-Optional, the user decides: `feature/admin-suspend-user` (medium) - suspend and restore a person. It touches their
-bots, so the rule for them (paused with their own reason, like a strategy that was switched off, and never restarted
-by the site) is decided with the user before it is planned.
+Nothing is committed yet: the first feature of stage 3 comes out of its plan, and the user confirms it before any branch
+is cut (see "Where we stopped").
 
 The user's direction (2026-10-07): everything that needs a **real** exchange connection - the signal worker, the
 connectivity monitor, the bot's own numbers - waits until most of the front end is done.
@@ -342,6 +339,9 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
 
 ## Deferred, not scheduled
 
+- **`feature/admin-suspend-user` (medium)** - suspend and restore a person. Left out of stage 2 by the user's decision
+  (2026-10-15). It touches their bots, so the rule for them (paused with their own reason, like a strategy that was
+  switched off, and never restarted by the site) is decided with the user before it is planned.
 - **A weak spot in the tests (seen 2026-10-14 on a clean `dev`, passed on a re-run):** `useMemoryMongo`'s `afterAll`
   calls `server.stop()` even when the memory server never started, so the real error ("could not start") is hidden
   behind a `TypeError` and every test of the file is skipped. Small; fix with a `chore/`. (The other half - the focus

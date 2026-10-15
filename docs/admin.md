@@ -6,7 +6,7 @@ report, to answer "how many accepted the new text, and who has not" - and the in
 wrote from the contact page are read. **Read only, with one exception**: nothing here changes anyone, and the one
 write marks a message handled ([the inbox](#the-inbox)). The people come first; the log is [below](#the-security-log),
 the report [after it](#the-consents-report) and the inbox [after that](#the-inbox). (Suspending a person is a
-separate feature, see [roadmap](roadmap.md), stage 2.)
+separate feature, see [roadmap](roadmap.md), "Deferred, not scheduled".)
 
 ## Who may use it
 
