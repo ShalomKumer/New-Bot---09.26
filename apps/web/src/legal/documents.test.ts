@@ -1,5 +1,10 @@
 import { createHash } from 'node:crypto';
-import { CURRENT_LEGAL_VERSIONS, legalDocumentSchema, type LegalDocument } from '@app/shared';
+import {
+  CONTACT_VISITOR_MESSAGE_DAYS,
+  CURRENT_LEGAL_VERSIONS,
+  legalDocumentSchema,
+  type LegalDocument,
+} from '@app/shared';
 import { describe, expect, it } from 'vitest';
 import { DRAFT_NOTICE, LEGAL_DOCUMENTS } from './documents.js';
 
@@ -22,6 +27,11 @@ const PUBLISHED: Readonly<Record<LegalDocument, readonly { version: string; sha2
     {
       version: '2026-10-10',
       sha256: '6056b81f35a22c96b248b0c1468dccb78012021f69fd9e130d29d59f9076f45f',
+    },
+    // The contact messages (what is kept, who sees it, for how long) - iron rule L1.
+    {
+      version: '2026-10-15',
+      sha256: '54696d37e550f8872850ec0d3ae1d3645d0d8edd419ed5fa189e3ca6016babd7',
     },
   ],
   risk: [
@@ -70,6 +80,38 @@ describe.each(legalDocumentSchema.options)('the %s document', (document) => {
         expect(text.trim()).not.toBe('');
       }
     }
+  });
+});
+
+describe('the privacy policy and the contact form (iron rules L1, L5)', () => {
+  // What the form promises a sender is what the policy says and what the database does. The days are one
+  // constant; this ties the policy to it, so a change of the number cannot leave the text behind.
+  const sectionOf = (heading: string) =>
+    LEGAL_DOCUMENTS.privacy.content.sections.find((section) => section.heading === heading);
+  const textOf = (heading: string): string => {
+    const section = sectionOf(heading);
+    return [...(section?.paragraphs ?? []), ...(section?.bullets ?? [])].join('\n');
+  };
+
+  it('says what a message holds, who can read it, and that the log keeps no text', () => {
+    const collected = textOf('איזה מידע נאסף');
+    expect(collected).toContain('פניות אלינו');
+    expect(collected).toContain('הנושא שבחרתם והטקסט');
+    expect(collected).toContain('ואיש לא מאמת שהיא שלו');
+    expect(collected).toContain('בלי הטקסט ובלי הכתובת שהוקלדה');
+    expect(collected).toContain('הפניות נגישות למפעיל');
+  });
+
+  it('says how long a message is kept - the visitor’s days are the shared constant', () => {
+    const kept = textOf('כמה זמן המידע נשמר');
+    expect(kept).toContain(`נמחקת אחרי ${CONTACT_VISITOR_MESSAGE_DAYS} יום`);
+    expect(kept).toContain('כל עוד החשבון קיים, ונמחקת יחד איתו');
+    expect(kept).toContain('או מוקדם יותר אם נמחק חשבון שיש בו אותה כתובת');
+  });
+
+  it('names the purpose of a message and that the site sends no reply by itself', () => {
+    expect(textOf('למה אנחנו משתמשים במידע')).toContain('לקרוא ולענות לפניות');
+    expect(textOf('למי המידע עובר')).toContain('האתר עצמו לא שולח תשובות לפניות');
   });
 });
 
