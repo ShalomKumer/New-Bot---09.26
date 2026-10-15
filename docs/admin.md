@@ -383,7 +383,7 @@ gives each "mark handled" button a name of its own (the topic and who wrote), so
 - Whether the operator may write to the people who have not accepted a new text (the report only lists them; there is
   no mail for it, and a real mail provider is stage 7).
 - **Messages to the operator.** How long they are kept: a visitor's expire after 180 days (a decision made here, not by a
-  lawyer), an account's are kept as long as the account and erased with it - and the privacy policy does not mention them
-  yet (changing it moves its version and closes every account until it is accepted again, so it waits for the lawyer's
-  review). Whether the operator may reply to an address nobody verified, and what the policy must say about a message that
+  lawyer; the number is `CONTACT_VISITOR_MESSAGE_DAYS`, read by the database, the contact form's notice and the privacy
+  policy), an account's are kept as long as the account and erased with it. The privacy policy names them since
+  2026-10-15; the lawyer confirms the wording. Whether the operator may reply to an address nobody verified, and what the policy must say about a message that
   holds another person's address or details.

@@ -213,10 +213,14 @@ real user (`docs/roadmap.md`):
 - **Running bots when the risk text changes.** A new risk version is asked only when the next bot starts. Whether a
   bot that already runs should be paused until its owner accepts the new text is open. The operator's consents report
   now counts them (`bots.running`: under the version in force, an older one, or none on record); it does not act.
-- **Messages to the operator** (the contact form, `docs/admin.md`, "The inbox"). A visitor's message expires after 180
-  days and an account's goes with the account; the privacy policy does not mention them yet (changing it moves its version
-  and closes every account until it is accepted again, so it waits for the review). The lawyer sets the retention, has
-  the policy name them, and decides whether the operator may reply to an address nobody verified.
+- **Messages to the operator** (the contact form, `docs/admin.md`, "The inbox"). A visitor's message expires after
+  `CONTACT_VISITOR_MESSAGE_DAYS` (180) days and an account's goes with the account. The privacy policy names them since
+  2026-10-15 (what a message holds, who reads it, what the log keeps, the purpose, the retention) and the form says the
+  same under the text. The lawyer confirms the wording and the legal basis (the policy brackets it), sets the retention,
+  and decides whether the operator may reply to an address nobody verified. **When backups are turned on (stage 7)** the
+  retention sentences must say how long a backup copy of an expired message lives, or the policy would promise a deletion
+  the backups do not make. Deleting one visitor's message before its days run out is done by hand in the database
+  today (the inbox has no button for it).
 - **The words of the public pages** (`apps/web/src/home/content.ts` for the home page, `help/content.ts` for the help page).
   Both are drafts with a notice on top (one text and one switch, `src/notice.ts`) that is removed only when the engine
   trades with real money AND the words are approved. They say what the site does today, and "is meant to" where the engine does not trade yet; a test pins that
