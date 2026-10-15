@@ -15,12 +15,24 @@ const Probe = () => {
         {auth.loading ? 'loading' : auth.user === null ? 'signed-out' : auth.user.email}
       </output>
       <output data-testid="verified">{String(auth.user?.emailVerified ?? '')}</output>
+      <output data-testid="pending">{auth.user?.legalPending.join(',') ?? ''}</output>
+      <button
+        onClick={swallow(() => auth.acceptLegal({ terms: '2026-10-10', privacy: '2026-10-10' }))}
+      >
+        accept
+      </button>
+      <button onClick={swallow(() => auth.refreshUser())}>refresh</button>
       <button onClick={swallow(() => auth.login({ email: 'dana@example.com', password: 'pw' }))}>
         login
       </button>
       <button
         onClick={swallow(() =>
-          auth.register({ email: 'dana@example.com', password: 'pw', displayName: 'דנה' }),
+          auth.register({
+            email: 'dana@example.com',
+            password: 'pw',
+            displayName: 'דנה',
+            legal: { terms: '2026-10-10', privacy: '2026-10-10' },
+          }),
         )}
       >
         register
@@ -238,6 +250,71 @@ describe('AuthProvider', () => {
     expect(state()).toHaveTextContent('dana@example.com');
   });
 
+  it('accepting the documents adopts the user who has nothing left to accept', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ legalPending: ['terms', 'privacy'] }));
+    client.acceptLegal.mockResolvedValue(sampleUser({ legalPending: [] }));
+    renderProbe(client);
+    await waitFor(() => expect(screen.getByTestId('pending')).toHaveTextContent('terms,privacy'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'accept' }));
+
+    expect(client.acceptLegal).toHaveBeenCalledWith({ terms: '2026-10-10', privacy: '2026-10-10' });
+    expect(screen.getByTestId('pending')).toBeEmptyDOMElement();
+  });
+
+  it('keeps the user, and what is pending, when accepting fails', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ legalPending: ['terms'] }));
+    client.acceptLegal.mockRejectedValue(new ApiError(409, 'LEGAL_VERSION_OUTDATED', 'x'));
+    renderProbe(client);
+    await waitFor(() => expect(screen.getByTestId('pending')).toHaveTextContent('terms'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'accept' }));
+
+    expect(state()).toHaveTextContent('dana@example.com');
+    expect(screen.getByTestId('pending')).toHaveTextContent('terms');
+  });
+
+  it('a 401 while accepting means the session is gone', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ legalPending: ['terms'] }));
+    client.acceptLegal.mockRejectedValue(unauthorized());
+    renderProbe(client);
+    await waitFor(() => expect(state()).toHaveTextContent('dana@example.com'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'accept' }));
+
+    expect(state()).toHaveTextContent('signed-out');
+  });
+
+  it('refreshing asks the API who is signed in and adopts the answer', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValueOnce(sampleUser({ legalPending: [] }));
+    renderProbe(client);
+    await waitFor(() => expect(state()).toHaveTextContent('dana@example.com'));
+    client.me.mockResolvedValueOnce(sampleUser({ legalPending: ['privacy'] }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'refresh' }));
+
+    expect(screen.getByTestId('pending')).toHaveTextContent('privacy');
+  });
+
+  it('refreshing keeps the user when the API cannot be reached, and forgets them on a 401', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValueOnce(sampleUser());
+    renderProbe(client);
+    await waitFor(() => expect(state()).toHaveTextContent('dana@example.com'));
+
+    client.me.mockRejectedValueOnce(new NetworkError());
+    await userEvent.click(screen.getByRole('button', { name: 'refresh' }));
+    expect(state()).toHaveTextContent('dana@example.com');
+
+    client.me.mockRejectedValueOnce(unauthorized());
+    await userEvent.click(screen.getByRole('button', { name: 'refresh' }));
+    expect(state()).toHaveTextContent('signed-out');
+  });
+
   it('refuses to be used outside the provider', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
@@ -337,4 +414,91 @@ describe('AuthProvider - two-factor', () => {
       await waitFor(() => expect(state()).toHaveTextContent('signed-out'));
     },
   );
+});
+
+describe('AuthProvider - sessionEpoch', () => {
+  const EpochProbe = () => {
+    const auth = useAuth();
+    const swallow = (action: () => Promise<unknown>) => () => action().catch(() => undefined);
+    return (
+      <div>
+        <output data-testid="epoch">{auth.sessionEpoch}</output>
+        <button onClick={swallow(() => auth.changePassword('old passphrase', 'new passphrase'))}>
+          change
+        </button>
+        <button onClick={swallow(() => auth.addPassword('a brand new passphrase 42'))}>add</button>
+        <button onClick={swallow(() => auth.enableTwoFactor('123456'))}>enable</button>
+        <button onClick={swallow(() => auth.disableTwoFactor('pw', '123456'))}>disable</button>
+        <button onClick={swallow(() => auth.signOutOthers())}>others</button>
+        <button onClick={swallow(() => auth.updateDisplayName('דנה כהן'))}>rename</button>
+        <button onClick={swallow(() => auth.startTwoFactorSetup('pw'))}>setup</button>
+      </div>
+    );
+  };
+
+  const renderEpoch = async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
+    client.enableTwoFactor.mockResolvedValue({
+      user: sampleUser({ emailVerified: true, twoFactorEnabled: true }),
+      backupCodes: ['aaaaa-bbbbb'],
+    });
+    client.disableTwoFactor.mockResolvedValue(sampleUser({ emailVerified: true }));
+    client.updateDisplayName.mockResolvedValue(sampleUser({ displayName: 'דנה כהן' }));
+    client.startTwoFactorSetup.mockResolvedValue({ secret: 'S', otpauthUrl: 'otpauth://x' });
+    render(
+      <AuthProvider client={client}>
+        <EpochProbe />
+      </AuthProvider>,
+    );
+    await waitFor(() => expect(client.me).toHaveBeenCalled());
+    return client;
+  };
+  const epoch = () => screen.getByTestId('epoch');
+
+  it('starts at zero', async () => {
+    await renderEpoch();
+    expect(epoch()).toHaveTextContent('0');
+  });
+
+  it.each([
+    ['changing the password', 'change'],
+    ['adding a password', 'add'],
+    ['turning two-factor on', 'enable'],
+    ['turning two-factor off', 'disable'],
+    ['signing out all the others', 'others'],
+  ])(
+    'moves when %s succeeds: every other sign-in ended and this browser has a new one',
+    async (_label, button) => {
+      await renderEpoch();
+
+      await userEvent.click(screen.getByRole('button', { name: button }));
+
+      await waitFor(() => expect(epoch()).toHaveTextContent('1'));
+    },
+  );
+
+  it('does not move when the call fails: nothing was ended', async () => {
+    const client = await renderEpoch();
+    client.changePassword.mockRejectedValueOnce(new NetworkError());
+    client.signOutOthers.mockRejectedValueOnce(new ApiError(500, 'INTERNAL', 'x'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'change' }));
+    await userEvent.click(screen.getByRole('button', { name: 'others' }));
+    await waitFor(() => expect(client.signOutOthers).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(epoch()).toHaveTextContent('0');
+  });
+
+  it('does not move for a change that keeps every sign-in', async () => {
+    const client = await renderEpoch();
+
+    await userEvent.click(screen.getByRole('button', { name: 'rename' }));
+    await userEvent.click(screen.getByRole('button', { name: 'setup' }));
+    await waitFor(() => expect(client.startTwoFactorSetup).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(epoch()).toHaveTextContent('0');
+  });
 });

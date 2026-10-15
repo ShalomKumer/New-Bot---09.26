@@ -1,6 +1,7 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import type { Logger } from '../logger.js';
 import { isAppError, NotFoundError } from './errors.js';
+import { loggableUrl } from './request-log.js';
 
 export const notFoundHandler: RequestHandler = (_req, _res, next) => {
   next(new NotFoundError());
@@ -54,7 +55,7 @@ export const createErrorHandler = (logger: Logger): ErrorRequestHandler => {
   return (error, req, res, _next) => {
     if (isAppError(error)) {
       logger.warn(
-        { code: error.code, statusCode: error.statusCode, path: req.path },
+        { code: error.code, statusCode: error.statusCode, path: loggableUrl(req.path) },
         error.message,
       );
       res.status(error.statusCode).json({
@@ -70,7 +71,7 @@ export const createErrorHandler = (logger: Logger): ErrorRequestHandler => {
     const clientError = asClientFacingError(error);
     if (clientError !== null) {
       logger.warn(
-        { statusCode: clientError.status, path: req.path },
+        { statusCode: clientError.status, path: loggableUrl(req.path) },
         'Rejected malformed client request',
       );
       res
@@ -79,7 +80,10 @@ export const createErrorHandler = (logger: Logger): ErrorRequestHandler => {
       return;
     }
 
-    logger.error({ err: error, path: req.path, method: req.method }, 'Unhandled error');
+    logger.error(
+      { err: error, path: loggableUrl(req.path), method: req.method },
+      'Unhandled error',
+    );
     res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Something went wrong' } });
   };
 };

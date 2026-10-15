@@ -10,6 +10,7 @@ import {
   totpNow,
   useMemoryMongo,
   waitForAuditEntry,
+  acceptedLegalFlags,
 } from '../../test/helpers.js';
 import { createAuthService, MAX_FAILED_LOGINS } from '../auth/auth.service.js';
 import { hashPassword, verifyPassword } from '../auth/password.js';
@@ -44,6 +45,7 @@ const makeAdmin = (overrides: Record<string, unknown> = {}) =>
     passwordHash: PASSWORD_HASH,
     emailVerified: true,
     role: 'admin',
+    ...acceptedLegalFlags(),
     ...overrides,
   });
 

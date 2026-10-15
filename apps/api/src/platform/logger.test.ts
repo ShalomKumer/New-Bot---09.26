@@ -37,6 +37,18 @@ describe('createLogger', () => {
     expect(nested).toContain('[redacted]');
   });
 
+  it("never writes where a response redirects to - the Google start carries the sign-in's state and nonce", () => {
+    const target =
+      'https://accounts.example/o/oauth2/v2/auth?state=STATE-123456&nonce=NONCE-123456';
+
+    const out = logged({ res: { statusCode: 302, headers: { location: target } } });
+
+    expect(out).not.toContain('STATE-123456');
+    expect(out).not.toContain('NONCE-123456');
+    expect(out).toContain('[redacted]');
+    expect(out).toContain('302');
+  });
+
   it('keeps the fields that are not secrets', () => {
     expect(logged({ userId: 'u-1' })).toContain('u-1');
   });

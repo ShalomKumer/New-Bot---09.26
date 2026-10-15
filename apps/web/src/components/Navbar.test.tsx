@@ -7,6 +7,14 @@ import { createFakeAuthClient, sampleUser } from '../test/fakeAuthClient.js';
 import { renderApp } from '../test/render.js';
 import { Navbar } from './Navbar.js';
 
+const renderNavbarWithCleanup = (client = createFakeAuthClient()) =>
+  renderApp(
+    <Routes>
+      <Route path="/settings" element={<Navbar />} />
+    </Routes>,
+    { route: '/settings', client },
+  );
+
 const renderNavbar = (client = createFakeAuthClient()) => {
   renderApp(
     <Routes>
@@ -80,6 +88,65 @@ describe('Navbar', () => {
     expect(await screen.findByRole('link', { name: 'אסטרטגיות' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'ניהול' })).not.toBeInTheDocument();
   });
+
+  it('gives the people list to an admin who can act as one, and to nobody else', async () => {
+    const admin = createFakeAuthClient();
+    admin.me.mockResolvedValue(
+      sampleUser({ role: 'admin', emailVerified: true, twoFactorEnabled: true }),
+    );
+    const { unmount } = renderNavbarWithCleanup(admin);
+    expect(await screen.findByRole('link', { name: 'משתמשים' })).toHaveAttribute(
+      'href',
+      '/admin/users',
+    );
+    expect(screen.getByRole('link', { name: 'הסכמות' })).toHaveAttribute('href', '/admin/consents');
+    expect(screen.getByRole('link', { name: 'פניות' })).toHaveAttribute('href', '/admin/messages');
+    expect(screen.getByRole('link', { name: 'יומן אבטחה' })).toHaveAttribute(
+      'href',
+      '/admin/audit',
+    );
+    unmount();
+
+    // An admin without two-factor is refused by the API, so the link is not offered.
+    const noFactor = createFakeAuthClient();
+    noFactor.me.mockResolvedValue(sampleUser({ role: 'admin', emailVerified: true }));
+    const second = renderNavbarWithCleanup(noFactor);
+    await screen.findByRole('link', { name: 'אסטרטגיות' });
+    expect(screen.queryByRole('link', { name: 'משתמשים' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'הסכמות' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'פניות' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'יומן אבטחה' })).not.toBeInTheDocument();
+    second.unmount();
+
+    const user = createFakeAuthClient();
+    user.me.mockResolvedValue(sampleUser({ emailVerified: true, twoFactorEnabled: true }));
+    renderNavbarWithCleanup(user);
+    await screen.findByRole('link', { name: 'אסטרטגיות' });
+    expect(screen.queryByRole('link', { name: 'משתמשים' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'הסכמות' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'פניות' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'יומן אבטחה' })).not.toBeInTheDocument();
+  });
+  it('keeps the links of an admin in the menu below the large width - six links do not fit a tablet - and a regular user’s two in the bar from the small one', async () => {
+    const admin = createFakeAuthClient();
+    admin.me.mockResolvedValue(
+      sampleUser({ role: 'admin', emailVerified: true, twoFactorEnabled: true }),
+    );
+    const { unmount } = renderNavbarWithCleanup(admin);
+    const adminLink = await screen.findByRole('link', { name: 'פניות' });
+    expect(adminLink).toHaveClass('lg:inline');
+    expect(adminLink).not.toHaveClass('sm:inline');
+    expect(screen.getByRole('button', { name: 'תפריט' })).toHaveClass('lg:hidden');
+    unmount();
+
+    const user = createFakeAuthClient();
+    user.me.mockResolvedValue(sampleUser({ emailVerified: true }));
+    renderNavbarWithCleanup(user);
+    const userLink = await screen.findByRole('link', { name: 'אסטרטגיות' });
+    expect(userLink).toHaveClass('sm:inline');
+    expect(screen.getByRole('button', { name: 'תפריט' })).toHaveClass('sm:hidden');
+  });
+
   it('turns a verified user’s name into the way to their account', async () => {
     const client = createFakeAuthClient();
     client.me.mockResolvedValue(sampleUser({ displayName: 'דנה', emailVerified: true }));

@@ -9,6 +9,7 @@ import {
   useMemoryMongo,
   waitForAuditCount,
   waitForAuditEntry,
+  ACCEPTED_LEGAL,
 } from '../../../test/helpers.js';
 import { UserModel } from '../../users/user.model.js';
 import { hashPassword } from '../password.js';
@@ -48,7 +49,7 @@ const cookieHeader = (res: request.Response): string => {
 const registerUser = async (email: string, displayName = 'Shalom') => {
   const res = await request(app)
     .post('/api/auth/register')
-    .send({ email, password: PASSWORD, displayName });
+    .send({ email, password: PASSWORD, displayName, legal: ACCEPTED_LEGAL });
   expect(res.status).toBe(201);
   const token = TOKEN_PATTERN.exec(mailer.sent.at(-1)?.text ?? '')?.[1];
   expect(token).toBeDefined();
@@ -105,7 +106,7 @@ describe('registration sends a verification email', () => {
     expect(row.expiresAt.getTime()).toBeLessThanOrEqual(Date.now() + ttlMs);
 
     expect(await isVerified('shalom@example.com')).toBe(false);
-    await waitForAuditCount({ action: 'auth.email_verification_sent' }, 1);
+    await waitForAuditCount({ action: 'auth.email_verification_sent', actorUserId: userId }, 1);
   });
 
   it('escapes the display name inside the HTML body', async () => {
@@ -128,9 +129,12 @@ describe('registration sends a verification email', () => {
       mailer: failingMailer,
     });
 
-    const res = await request(fragileApp)
-      .post('/api/auth/register')
-      .send({ email: 'shalom@example.com', password: PASSWORD, displayName: 'Shalom' });
+    const res = await request(fragileApp).post('/api/auth/register').send({
+      email: 'shalom@example.com',
+      password: PASSWORD,
+      displayName: 'Shalom',
+      legal: ACCEPTED_LEGAL,
+    });
 
     expect(res.status).toBe(201);
     expect(res.body.user.emailVerified).toBe(false);
@@ -158,7 +162,10 @@ describe('POST /api/auth/verify-email', () => {
 
     // A verified account keeps no links around.
     expect(await EmailVerificationTokenModel.countDocuments({ userId })).toBe(0);
-    await waitForAuditCount({ action: 'auth.email_verified', outcome: 'success' }, 1);
+    await waitForAuditCount(
+      { action: 'auth.email_verified', outcome: 'success', actorUserId: userId },
+      1,
+    );
   });
 
   it('rejects the same link a second time', async () => {

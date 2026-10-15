@@ -69,6 +69,14 @@ const userSchema = new Schema(
      */
     twoFactorBackupCodes: { type: [String], select: false },
 
+    /**
+     * The version of each document the account accepted last (`CURRENT_LEGAL_VERSIONS` when it did).
+     * Absent until it does - a Google account starts without them, and the product stays closed until
+     * the person accepts. The proof is the `consents` collection, written before these.
+     */
+    termsVersion: { type: String, maxlength: 10 },
+    privacyVersion: { type: String, maxlength: 10 },
+
     lastLoginAt: { type: Date },
 
     /**
@@ -86,6 +94,12 @@ const userSchema = new Schema(
 
     /** The same for the email-change link (`account/email-change`): one atomic claim is the cooldown. */
     emailChangeSentAt: { type: Date, select: false },
+
+    /** The same for the data-export link (`account/data-export`). */
+    dataExportSentAt: { type: Date, select: false },
+
+    /** The same for the account-deletion link (`account/delete-account`). */
+    deleteAccountSentAt: { type: Date, select: false },
 
     /**
      * Brute-force protection. Counted per account (not per IP) so an attacker
@@ -114,6 +128,8 @@ const userSchema = new Schema(
         delete ret['sessionVersion'];
         delete ret['passwordResetSentAt'];
         delete ret['emailChangeSentAt'];
+        delete ret['dataExportSentAt'];
+        delete ret['deleteAccountSentAt'];
         delete ret['__v'];
         return ret;
       },

@@ -12,6 +12,7 @@ import {
   totpNow,
   useMemoryMongo,
   waitForAuditEntry,
+  ACCEPTED_LEGAL,
 } from '../../../test/helpers.js';
 import { createAuthService } from '../../auth/auth.service.js';
 import { createTwoFactorService } from '../../auth/two-factor/two-factor.service.js';
@@ -808,9 +809,12 @@ describe('POST /api/auth/email-change-undo - when the account moved meanwhile', 
 
 describe('registering while the link is out', () => {
   const register = (email: string) =>
-    request(app)
-      .post('/api/auth/register')
-      .send({ email, displayName: 'Stranger', password: 'some strong passphrase 55' });
+    request(app).post('/api/auth/register').send({
+      email,
+      displayName: 'Stranger',
+      password: 'some strong passphrase 55',
+      legal: ACCEPTED_LEGAL,
+    });
 
   it('is refused for the old address, like an address that is taken - until the link expires', async () => {
     await makeUser();

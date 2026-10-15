@@ -5,8 +5,10 @@ import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/Alert.js';
 import { Button, buttonClassName } from '../../components/Button.js';
 import { Layout } from '../../components/Layout.js';
+import { TextButton } from '../../components/TextButton.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { useCooldown } from '../../hooks/useCooldown.js';
+import { FixEmailForm } from './FixEmailForm.js';
 
 /** Mirrors the API's per-account cooldown on the resend route. */
 export const RESEND_COOLDOWN_SECONDS = 60;
@@ -36,6 +38,16 @@ export const VerifyEmailPage = () => {
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState<Notice | undefined>(undefined);
   const { remaining: cooldown, counting, start: setCooldown } = useCooldown();
+
+  // "Wrong address?": closing the form removes the control that has focus, so put it back on the
+  // button that opened it.
+  const [fixing, setFixing] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const wasFixing = useRef(false);
+  useEffect(() => {
+    if (wasFixing.current && !fixing) trigger.current?.focus();
+    wasFixing.current = fixing;
+  }, [fixing]);
 
   // Redeem once the session is known: the link only works for the account it was sent to.
   useEffect(() => {
@@ -70,6 +82,14 @@ export const VerifyEmailPage = () => {
     }
   };
 
+  /** The address moved and a fresh link went to it: the old address's failures and cooldown are history. */
+  const handleFixed = (email: string) => {
+    setFixing(false);
+    setRedemption({ status: 'idle' });
+    setNotice({ tone: 'success', text: `הכתובת עודכנה. שלחנו קישור אימות אל ${email}` });
+    setCooldown(RESEND_COOLDOWN_SECONDS);
+  };
+
   if (user.emailVerified || redemption.status === 'verified') {
     return (
       <Layout title="אימות אימייל">
@@ -101,15 +121,35 @@ export const VerifyEmailPage = () => {
 
       {notice !== undefined && <Alert tone={notice.tone}>{notice.text}</Alert>}
 
-      <Button
-        variant="secondary"
-        onClick={handleResend}
-        loading={sending}
-        disabled={counting || redemption.status === 'verifying'}
-        className="w-full"
-      >
-        {counting ? `אפשר לבקש שוב בעוד ${cooldown} שניות` : 'שליחת קישור חדש'}
-      </Button>
+      {fixing ? (
+        <FixEmailForm
+          currentEmail={user.email}
+          onFixed={handleFixed}
+          onCancel={() => setFixing(false)}
+        />
+      ) : (
+        <div className="flex flex-col items-center gap-1">
+          <Button
+            variant="secondary"
+            onClick={handleResend}
+            loading={sending}
+            disabled={counting || redemption.status === 'verifying'}
+            className="w-full"
+          >
+            {counting ? `אפשר לבקש שוב בעוד ${cooldown} שניות` : 'שליחת קישור חדש'}
+          </Button>
+          <TextButton
+            ref={trigger}
+            disabled={redemption.status === 'verifying'}
+            onClick={() => {
+              setNotice(undefined);
+              setFixing(true);
+            }}
+          >
+            הכתובת שגויה?
+          </TextButton>
+        </div>
+      )}
     </Layout>
   );
 };

@@ -7,6 +7,7 @@ import {
   enableTwoFactorFor,
   giveBackupCodesTo,
   useMemoryMongo,
+  acceptedLegalFlags,
 } from '../../../test/helpers.js';
 import { AuditLogModel } from '../../audit/audit-log.model.js';
 import { UserModel } from '../../users/user.model.js';
@@ -28,6 +29,7 @@ const makeAdmin = (email = 'admin@example.com') =>
     passwordHash: PASSWORD_HASH,
     emailVerified: true,
     role: 'admin',
+    ...acceptedLegalFlags(),
   });
 
 const state = (id: unknown) =>

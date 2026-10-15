@@ -9,6 +9,9 @@ const REDACTED_PATHS = [
   'req.headers.authorization',
   'req.headers.cookie',
   'res.headers["set-cookie"]',
+  // A redirect's target: the start of a Google sign-in redirects to a URL that carries the state, the
+  // nonce and the PKCE challenge of that sign-in.
+  'res.headers.location',
   'password',
   'currentPassword',
   'newPassword',

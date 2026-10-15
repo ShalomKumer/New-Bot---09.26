@@ -1,15 +1,170 @@
 # Roadmap
 
 Living list of what's next. `/new-feature` reads "Committed next" before
-starting a new branch and asks first if the branch name skips it.
+starting a new branch and asks first if the branch name skips it. "Where we stopped" is the snapshot a new session
+reads first.
+
+## Stages
+
+The map of the whole project, agreed with the user (2026-10-10). **One stage is open at a time, and a stage
+closes only when the user says so**: at its end, describe everything it holds in full detail and ask whether to
+move on. Nothing in the next stage starts before that answer.
+
+After every feature, report the open stage to the user in Hebrew: what the stage is, what was done, what is
+left, and the percent finished (a small feature counts 1, a medium one 2, a large one 3; finished work is
+counted the same way, so the figure is an estimate and says so).
+
+| #   | Stage                          | What it holds                                                                                                                                   | Status                                                                                          |
+| --- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| 1   | Identity and account           | Registration, sign-in, verification, recovery, two-factor, the account page, consent, export and deletion of one's data, the devices signed in. | **Closed** (2026-10-14, the user's decision)                                                    |
+| 2   | Pages that can be built now    | A public home page, the operator's window (users, audit log, consents, inbox), help and contact.                                                | **Closed** (2026-10-15, the user's decision)                                                    |
+| 3   | Professional design (Figma)    | A design system, then page by page - including the pages that have no data yet. The locked tokens in `docs/design.md` are the user's to open.   | **Open**, planned 2026-10-15 (8 design branches, about 19 points, plus 4 small ones), not built |
+| 4   | The design, built page by page | Each page: function, then design, then rebuilt.                                                                                                 | Not started                                                                                     |
+| 5   | The engine (testnet)           | Webhook intake, queue, fan-out, execution, the swap lock, the connectivity monitor, durable emails. **See the reminder below.**                 | Not started                                                                                     |
+| 6   | The pages that need data       | A bot's own numbers, its trades, a strategy's track record.                                                                                     | Not started                                                                                     |
+| 7   | Ready for real money           | "Release conditions" below, plus a real mail provider, hosting and deploy, backups, monitoring.                                                 | Not started                                                                                     |
+| 8   | Staged launch                  | A closed beta, then open. Free or paid is decided with the user.                                                                                | Not started                                                                                     |
+
+The operator's own track - a lawyer, licensing, database registration, a legal entity ("Before launch", at the end
+of this file) - runs beside all of them.
+
+**Reminder for stage 5, before the signal worker is designed (asked by the user, 2026-10-10):** talk with the user
+about turning the automatic trading into **manual** trading - the bot only proposes, the user confirms each order -
+and about the option to make it automatic again: per bot or per account, and how a person switches. It changes what
+the worker does with a signal, so it is decided before the worker's design, not after.
+
+## Where we stopped
+
+A snapshot, not a history: read it at the start of a session (`CLAUDE.md`, "Working style") and refresh it in the last
+docs commit of every feature, together with the stage report. Last update: 2026-10-15.
+
+- **Stage:** see the table above. Stage 2 is closed (the user's decision, 2026-10-15); stage 3 is open and PLANNED (the
+  user approved the plan on 2026-10-15; "Committed next" lists its branches). Nothing of it is built.
+- **Figma needs a Full seat (found 2026-10-15).** The account is a Starter team with a **View** seat: the Figma MCP gives
+  such a seat about 20 calls a month (one source says 6) and, by Figma's rule, no writing to a file outside drafts. The
+  design system alone needs 80-120 calls. Before branch 1 the user upgrades the team to Professional and takes a Full
+  seat (a purchase only they can make); `whoami` then shows it (it is not counted). Without it, stage 3 has no Figma.
+- **The tokens in `docs/design.md` stay locked.** On 2026-10-15 the user approved ONE change: `accent-hover` and
+  `accent-active` (branch 0, below). Any other token - type scale, spacing, radius, shadow, a font - is shown in Figma
+  first and needs its own approval; approving the plan did not approve them.
+- **Iron rules (the user's, 2026-10-15):** `docs/compliance.md` holds them with a status each, and every plan names the
+  ones it touches. Open rows and where each is scheduled: the contact form has no notice and the privacy text omits the
+  contact messages (`fix/contact-privacy-notice`); a session never ends while it is used within 30 days
+  (`fix/session-idle-timeout`: 7 days unused, 30 at most); the accessibility statement page (designed in stage 3 branch 3,
+  built in stage 4); Turnstile instead of reCAPTCHA, HTTPS enforcement and a tried backup restore (stage 7); the icons'
+  origin (the operator confirms); real business details, the minimum-age question and the legal items (the operator and
+  the lawyer, `docs/legal.md`).
+- **Last merges:** `git log origin/dev` has them. `main` is untouched at `afa3d66`.
+- **Open items that are not written anywhere else:**
+  - The primary button's hover contrast is 4.02:1, under AA, and the pressed state is about 3.4:1 (dark theme pressed:
+    3.9:1). The fix needs two tokens and is written and tested, parked in commit `7d0ce23` on `fix/primary-button-contrast`
+    (never pushed, `pnpm verify` not run). It is stage 3 branch 0. That branch is OLD (cut from PR #28), so bring `dev`
+    into it before anything else.
+  - "The danger button's timing" meant: when does `Button` get a red `danger` variant for destructive acts - now, or in
+    the design stage? Answered by the plan: stage 3 branch 2 designs it with all the button states (a red fill needs its
+    own hover and pressed colours, the same problem as the blue one); stage 4 builds it together with the delete-account
+    page, the one destructive act whose submit is a blue `Button` today (its page already asks for a ticked box).
+  - A test that failed once and passed on re-run: `google.routes.test.ts` in a full `pnpm verify`, with an unhandled
+    stream error, not diagnosed. On another run three API files failed with MongoMemoryServer's 10-second start
+    timeout under load (passed on re-run). The second is related to an item under "Deferred, not scheduled"
+    (`useMemoryMongo`'s `afterAll` can hide the real start error), which is about the hiding, not about why the start is
+    slow. The two may or may not share a cause. If either comes back, diagnose it before anything else.
+  - Lists: Tailwind's reset removes list markers, and with them the list for Safari's screen reader. Only the home page
+    carries `role="list"`; every other `ul` and `ol` of the web app has the same gap
+    (`grep -rlE "<(ul|ol)" apps/web/src --include=*.tsx`, minus the tests, about 17 files). One rule for the whole site
+    belongs to stage 3.
+- **Reminders:**
+  - First deploy: run `pnpm db:indexes` and create ALL the indexes, the unique ones the money-safety rules rest on
+    included (one sub-account per bot, one order per signal per connection), not only the newest: the TTL index of the
+    contact messages is what makes a visitor's message expire after 180 days (without it none does), and the audit
+    log's indexes keep its pages an index walk. Nothing has been deployed yet: `main` is still the first commit.
+  - The reminders already in this file (manual versus automatic trading before the stage-5 worker, the "Before launch"
+    list for the lawyer, free or paid) still stand; no public page names a price.
+- **Process:** nothing is pushed before both `/code-review` and `/security-review` have run (lifecycle step 3), even
+  when a user-level stop hook asks for a push earlier.
 
 ## Committed next
 
-Nothing is committed. The user's direction (2026-10-07): everything that needs a **real** exchange
-connection - the signal worker, the connectivity monitor, the bot's own numbers - waits until most of
-the front end is done. The next feature is chosen with the user, from the front end first.
+In this order (approved 2026-10-15; each one is its own session and branch, and nothing starts before the one above it
+is merged). Sizes count 1 / 2 / 3 for the stage percent.
 
-Shipped most recently: `feature/email-change-undo` - the mail to the old address carries a "this was not me"
+1. `chore/iron-rules` (1) - `docs/compliance.md`, the README, the rules in `CLAUDE.md` and both skills, and
+   `pnpm licenses:check` inside `pnpm verify`. Docs and one script: no QA agent.
+2. Stage 3 branch 0, `fix/primary-button-contrast` (1) - EXISTS, parked in `7d0ce23`; bring `dev` into it, `pnpm verify`,
+   a browser walk of hover and pressed in both themes, then the two reviews. Adds `accent-hover` / `accent-active`
+   (approved). UI only: no QA agent.
+3. `fix/contact-privacy-notice` (1) - a notice and the policy link under the contact form saying what the message is and
+   how long it is kept (180 days for a visitor), and the matching line in the privacy text for the lawyer to confirm.
+   Iron rules L1, L5.
+4. `fix/session-idle-timeout` (2) - refresh sessions end after 7 days unused and 30 days at most; signing in again,
+   nothing deleted. Auth: plan on Opus, QA agent once, `/security-review`. Iron rule S5. Every place that issues or
+   rotates a refresh session is read first (login, Google, 2FA, reset, add-password, sign-out-others).
+5. Stage 3 branch 1, `feature/design-foundations` (2) - needs the Full Figma seat. The Figma file; variables for light and
+   dark; the font (an open licence, self-hosted - C1); type scale, spacing, radius, shadow, motion, RTL rules. Each new
+   non-colour token is shown first and approved on its own.
+6. Stage 3 branch 2, `feature/design-components` (3) - every component of `components/` in every state, what is missing
+   (card, confirmation dialog, list row or table, empty state, number display, the red `danger` button), one rule for the
+   lists (`role="list"`), the icon set under an open licence (C2).
+7. Stage 3 branch 3, `feature/design-shell-public` (2) - navigation (desktop and phone), footer, grid, the home, help,
+   contact, legal and 404 pages, and the **accessibility statement page** (A6; it needs the operator's details, L11).
+8. Stage 3 branch 4, `feature/design-auth-account` (3) - registration and sign-in, two-factor, reset, verification, the
+   address claim, the undo link, the account page and its sub-pages; the claim and reset pages show which address they act
+   on (an item from the unverified-address review).
+9. Stage 3 branch 5, `feature/design-trading` (3) - strategies, one strategy, start trading (exchange, guide, key), my
+   bots, switch account, the guide editor.
+10. Stage 3 branch 6, `feature/design-admin` (2) - users, one user, the security log, consents, messages.
+11. Stage 3 branch 7, `feature/design-data-pages` (3) - a bot's own numbers, its trades, a strategy's track record; the
+    manual-or-automatic question for the stage-5 worker is raised first, because it changes the bot page.
+
+Every Figma branch ends with `design-critique` and `accessibility-review` on its screens (light and dark, desktop and
+phone, every state) and the user's approval of the area. Then stage 3 closes only when the user says so.
+
+The user's direction (2026-10-07): everything that needs a **real** exchange connection - the signal worker, the
+connectivity monitor, the bot's own numbers - waits until most of the front end is done.
+
+Shipped most recently: `feature/home-page` - the public home page (`/`): for a visitor a notice that the service is being
+built, one sentence on what it does, register and sign in, the risk disclosure's own summary directly under them, three
+steps, four facts (the money stays at the exchange, how to stop without the site, no advice, no promise) and where to ask;
+for a signed-in person the greeting, or a prompt to accept new documents with only the bots open. The words are data
+(`src/home/content.ts`) pinned by a test shared with the help page (no promise, no digit, no price or "free": undecided);
+the visual design is stages 3-4 (`docs/web.md`, `docs/legal.md`), before it `feature/help-contact` - the help page (`/help`, questions and answers as data, true to the product as
+built, a draft notice, no result promised) and writing to the operator (`/contact`, open to a visitor and to any signed-in
+account, a text shaped like a key refused, five a day per account, a visitor held by the limit per IP), read in the operator's inbox (`/admin/messages`: who
+wrote, whether that address is proven, mark handled; every look and every press recorded before it happens); the messages
+are in the personal-data map (an account's in its copy and erased with it, a visitor's expire and go with an account that had
+the address) (`docs/admin.md`, "The inbox") -, before it `feature/admin-consents` - the consents report for the operator (`/admin/consents`): counts only, of
+who accepted the terms and the privacy policy in force, an older version or never, the bots by the risk disclosure on
+record, and a check that no account is open without a consent row; the people list filters by "closed until they
+accept" with the filter in the address (`docs/admin.md`, "The consents report") -, before it `feature/admin-audit-log` - the whole security log for the operator (`/admin/audit`): newest first,
+50 a page, filtered by action, outcome, the account an entry was made under or was about (who looked at a person),
+and a range of days, with the filters in the address; nothing free-form in the answer, every look recorded before it
+is answered, one typed list of actions in `@app/shared`, and the log's indexes all end in `_id` (`docs/admin.md`,
+"The security log") -, before it `feature/admin-users` - the operator's window on the people who have an account: a searchable
+list and one person's page (the account, the consents, the bots without a key, the latest security events), read
+only, admin with two-factor only, every look recorded and nothing secret in either answer
+(`docs/admin.md`) -, before it `feature/session-devices` - the account page lists the devices signed in to the account (this
+one marked; a browser, a system, an address and "last active" each) and ends any other one; the instant "sign out
+all others" stays beside it, since an ended device keeps its access token for up to 15 minutes; the text buttons
+are 44px (`docs/account.md`, "Devices") -, before it `feature/unverified-address` - an address held by an account that never verified it is no
+longer taken for good: whoever proves the inbox (registering gets an emailed single-use link and no account, a reset
+request gets the same link, Google signs in at once) erases the unverified holder the way a deletion does and opens
+a verified account, choosing the name and password at that moment; "did you mean gmail.com?" under the address
+field (`docs/email-verification.md`, "An address held by an account that never verified it") -, before it
+`feature/delete-account` - an account deletes itself (an emailed single-use link, a confirm
+page with a box saying it is final): the bots and their exchange keys go first, then everything the map of personal
+data says to erase, then the account; the consents and the security log stay, with a fingerprint of the address to
+connect a later claim to them; closed to an admin and while an address change can still be undone
+(`docs/personal-data.md`, "Deleting an account") -, before it `feature/export-my-data` - an account downloads a copy of the personal data held about it
+(an emailed single-use link, the file made only when its button is pressed, no secret in it), built from a
+classified map of every collection and field of the database that account deletion reads
+(`docs/personal-data.md`) -, before it `feature/legal-consent` - the terms of use, the privacy policy and the risk disclosure,
+versioned; the acceptance is recorded as evidence at registration, on the accept screen (a Google account, or
+a text that moved) and for every bot that starts, and the API closes the product to an account without it
+(`docs/legal.md`) -, before it `feature/fix-signup-email` - an account that has not verified its address can correct a
+mistyped one from `/verify-email` ("הכתובת שגויה?": the right address + the current password; the address moves,
+a fresh link goes there, the old links die, the session stays; `docs/email-verification.md`, "Wrong address"),
+and verifying a link now matches the address it was sent to in its own write -, before it
+`feature/email-change-undo` - the mail to the old address carries a "this was not me"
 link (7 days, single use, no session needed) that puts the address back, sets a new password, ends every
 session and removes a Google sign-in added after the change (`docs/account.md`, "If the change was not yours")
 -, before it `feature/change-email` - the account's address changes through a single-use link sent to
@@ -39,6 +194,26 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
 
 ## Release conditions for real money (not for the testnet)
 
+- **Recent re-authentication for the sensitive actions (moved here from stage 1, 2026-10-14, the user's decision;
+  `docs/two-factor.md`, "Not covered yet").** The sensitive actions that exist today already ask for the password
+  or a code. The ones that matter most do not exist yet - replacing an exchange key, switching the trading account,
+  changing a bot from manual to automatic - so it is designed against them, in stages 5-6, and built before real
+  money. Medium.
+- **Ending one device at once (moved here from stage 1, 2026-10-14, the user's decision; from the code review of
+  `feature/session-devices`).** An ended device keeps its access token for up to 15 minutes (`docs/account.md`,
+  "Devices"; "sign out all others" is instant). The fix is a device id in the access token and a short list of the
+  devices just ended on the account, checked by `requireAuth` beside `sv` - which already loads the account, so no
+  extra read. Small to medium.
+- **The reverse proxy / load balancer in front of the API must not log query strings** (stage 7, deploy): the people
+  search is a `GET` and its query holds an address (`docs/admin.md`, "Looking is recorded"). The API's own request log
+  already writes the path only.
+- **The contact form (`docs/admin.md`, "The inbox"):** with a real mail provider, a mail to the operator for each new
+  message (today the operator only learns of one by looking), a captcha on the public form, and a confirm-by-mail step so
+  that an address a visitor typed is proven before it is answered.
+- **The operator's window (`docs/admin.md`):** a limit of its own and an alert on the volume of `admin.users_list` /
+  `admin.user_view` / `admin.audit_list` / `admin.messages_list`, so an admin account that is taken over cannot page through every person or
+  the whole log unnoticed.
+
 - **Binance mainnet:** call `GET /sapi/v1/account/apiRestrictions` and refuse a key that can
   withdraw or transfer, and require `enableSpotAndMarginTrading` for "can trade" (the account flags
   the testnet adapter reads describe the account, not the key); decide how users allowlist our
@@ -46,6 +221,13 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
   to a network, which is fine only while the two never share a database). See
   `docs/binance-adapter.md`.
 
+- **Retention after an account is deleted (`feature/delete-account`, 2026-10-10):** deleting an account keeps its
+  `consents` and security log, and the fingerprint of its address, with **no end date** (the privacy policy says
+  `[תקופה - למילוי]`). Once the lawyer sets the period, build the removal of those rows when it ends, and decide with
+  the lawyer whether `orders` (erased with the account today, nothing writes them yet) must be kept instead
+  (`docs/personal-data.md`, `docs/legal.md`, "Before launch").
+- **The deletion that is cut off** is finished by hand (`pnpm admin:finish-deletions`); before real users, run it on a
+  schedule or at boot, or alert on a `closing` account that is older than a few minutes.
 - **Account tag, keyed (QA, 2026-10-07):** `account.token` (`accountTokenOf`,
   `connection.service.ts`) is a plain truncated SHA-256 of the bot's id, the exchange and the
   exchange's own id, and an exchange id is short enough to be guessed back out of it. It goes only
@@ -172,15 +354,13 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
   triple-slash `node` reference - a `?raw` import of the CSS comes back empty under the suite's
   `css: false`, so the file is read from disk; moving that one test to its own tsconfig would be the
   clean way out of the global Node types.
-- **Web a11y, from `feature/replace-exchange-key`:** the text buttons in a card (`TextButton`) are 36px
-  high - above WCAG 2.2's 24px minimum, below the 44px of the pill buttons on a phone. (The other item
-  of this entry, the field border at 1.5:1, was settled with the user in `feature/web-polish`: a
-  `line-strong` token for fields, 3:1 on both surfaces, `docs/design.md`.)
+- **Web a11y, from `feature/replace-exchange-key`:** SETTLED. The text buttons in a card (`TextButton`) are 44px
+  since `feature/session-devices`, and the field border (1.5:1) got a `line-strong` token, 3:1 on both surfaces, in
+  `feature/web-polish` (`docs/design.md`).
 - Signal worker - durable queue, per-signal fan-out, order execution.
-- **Two-factor, what is left** (`docs/two-factor.md`, "Not covered yet"): recent re-authentication for other
-  sensitive actions. (Backup codes and two-factor for regular users: `feature/two-factor-backup-codes`.)
-- Account page extras (`docs/account.md`, "Not covered yet"): deleting the account, listing the devices one
-  by one. Changing the password while signed in is BUILT in `feature/account-page`; adding one to a
+- Account page extras (`docs/account.md`, "Not covered yet"): naming a device, or showing where its address is.
+  (A copy of one's data is BUILT in `feature/export-my-data`, `docs/personal-data.md`; deleting the account in
+  `feature/delete-account`; listing the devices one by one in `feature/session-devices`.) Changing the password while signed in is BUILT in `feature/account-page`; adding one to a
   Google-only account in `feature/google-account-password`; changing the email in `feature/change-email`.
 - **Email change, what is left** (`feature/change-email` and `feature/email-change-undo`, 2026-10-09):
   - **Retracting the undo link, or asking for none - decided against (2026-10-09).** It was the answer
@@ -188,12 +368,30 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
     that owner from a thief who holds the session and the password (and the code): both would tick the
     box, and the thief first. Two-factor is the protection - the link asks for the code - and the change
     form says to turn it on first (`docs/account.md`, "If the change was not yours").
-  - **A typo at registration.** An unverified account is closed out of the account area, so it cannot
-    change a wrong address. The server routes need only `requireAuth` instead of the verified variant
-    to allow it; the UI would live on `/verify-email` ("הכתובת שגויה?"). Decide with the user.
+  - **A typo at registration - BUILT in `feature/fix-signup-email`** (`docs/email-verification.md`,
+    "Wrong address"). The address moves at once, still unverified, instead of waiting for a link to the new
+    one: the page would otherwise keep showing - and resending to - the wrong address. Open, from that
+    feature (2026-10-10): **unverified accounts are never cleaned up** - since `feature/unverified-address` the
+    typo no longer blocks the real owner (they claim the address), and the suggestion while typing is built
+    ("gmial.com - did you mean gmail.com?", `components/EmailInput.tsx`). What is still open: a retention rule for
+    accounts nobody claims (delete after N days) needs a scheduled job - stage 7, with the scheduled
+    `admin:finish-deletions` -, and a **verified** account that changes its address to one an unverified account
+    holds still gets `EMAIL_TAKEN`. And a small one from the security review of that feature: the claim page does not
+    show which address the account will be opened on (the link holds none), so a link forwarded to someone by
+    a stranger who controls its inbox looks the same as the person's own - the reset page has the same property;
+    showing it needs a call that turns the token into its address (no endpoint yet), best done with the stage-3
+    design of these pages.
 
 ## Deferred, not scheduled
 
+- **`feature/admin-suspend-user` (medium)** - suspend and restore a person. Left out of stage 2 by the user's decision
+  (2026-10-15). It touches their bots, so the rule for them (paused with their own reason, like a strategy that was
+  switched off, and never restarted by the site) is decided with the user before it is planned.
+- **A weak spot in the tests (seen 2026-10-14 on a clean `dev`, passed on a re-run):** `useMemoryMongo`'s `afterAll`
+  calls `server.stop()` even when the memory server never started, so the real error ("could not start") is hidden
+  behind a `TypeError` and every test of the file is skipped. Small; fix with a `chore/`. (The other half - the focus
+  assertions of `SwitchAccountPage.test.tsx`, which expected the focus at once and failed under CPU load - was fixed
+  in `feature/admin-users`, where it blocked `pnpm verify`: they wait for it now.)
 - **Several bots on one strategy.** Today a user runs a strategy once (unique `{ userId, botId }`);
   more exposure means more money in the one sub-account. Allowing N would mean changing that index,
   giving each bot a name to tell them apart, and a limit - which belongs with purchases, below. The
@@ -206,3 +404,24 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
 - Billing (hooks only for now - plans/limits/entitlements, no implementation).
 - Futures/leverage (spot, long-only for now).
 - Production DB backups + Atlas IP allowlist for the dev machine.
+
+## Before launch (not code - the operator's, with a lawyer)
+
+Nothing below blocks merging a feature; all of it blocks the first real user. The detail is in `docs/legal.md`,
+"Before launch".
+
+- A lawyer reviews the three Hebrew drafts (`apps/web/src/legal/`) and the placeholders are filled: the
+  operator's name, address and privacy contact, the hosting region, the retention periods, the limit of
+  liability, the court. Then the draft notice goes and the versions move.
+- **Licensing**: is a service that copies trading signals into other people's accounts regulated (Securities
+  Authority, Capital Market Authority, MiCA for EU users)? The texts say "no advice" and "no custody"; they do
+  not answer it.
+- Registration of the database under the Israeli privacy law (after amendment 13).
+- The operator is an individual today: whether to set up a company before real users.
+- Retention of `consents` and the audit log after an account closes (account deletion and data export exist since
+  stage 1).
+- The operator's window (`docs/admin.md`): who may see a person's data and what the privacy policy says about it; how
+  long the record of an admin's views is kept; whether a person must be told who looked at their account.
+- Whether a bot that already runs is paused until its owner accepts a new risk text.
+- Messages to the operator (`docs/admin.md`, "The inbox"): how long they are kept, what the privacy policy must say about
+  them (it does not mention them yet), and whether the operator may reply to an address nobody verified.

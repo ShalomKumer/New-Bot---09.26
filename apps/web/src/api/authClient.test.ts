@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, NetworkError, createAuthClient } from './authClient.js';
+import { ApiError, NetworkError, createAuthClient, isClaimSent } from './authClient.js';
 import { sampleUser } from '../test/fakeAuthClient.js';
 
 const json = (status: number, body: unknown): Response =>
@@ -31,6 +31,61 @@ const callOf = (fetchImpl: ReturnType<typeof vi.fn<typeof fetch>>, index: number
   return { url: String(url), init: init ?? {} };
 };
 
+const LEGAL = { terms: '2026-10-10', privacy: '2026-10-10' };
+
+describe('createAuthClient - the address of an unverified account', () => {
+  it('tells a registration for such an address from an ordinary one: a link was sent, no user', async () => {
+    const { client } = setup(json(202, { claimSent: true }));
+
+    const result = await client.register({
+      email: 'dana@example.com',
+      password: 'correct horse battery',
+      displayName: 'דנה',
+      legal: LEGAL,
+    });
+
+    expect(result).toEqual({ claimSent: true });
+    expect(isClaimSent(result)).toBe(true);
+  });
+
+  it('does not take a user for a claim notice', () => {
+    expect(isClaimSent(sampleUser())).toBe(false);
+  });
+
+  it('redeems the link with the name and password chosen on the page, and returns the user', async () => {
+    const user = sampleUser({ emailVerified: true });
+    const { client, fetchImpl } = setup(json(201, { user }));
+
+    const result = await client.claimAddress({
+      token: 'c'.repeat(43),
+      password: 'correct horse battery',
+      displayName: 'דנה',
+      legal: LEGAL,
+    });
+
+    expect(result).toEqual(user);
+    const { url, init } = callOf(fetchImpl, 0);
+    expect(url).toBe('https://api.test/api/auth/claim-address');
+    expect(init.method).toBe('POST');
+    expect(init.credentials).toBe('include');
+    expect(JSON.parse(String(init.body))).toEqual({
+      token: 'c'.repeat(43),
+      password: 'correct horse battery',
+      displayName: 'דנה',
+      legal: LEGAL,
+    });
+  });
+
+  it('never tries to refresh a session for the link (a 401 would only say there is none)', async () => {
+    const { client, fetchImpl } = setup(json(401, errorBody('UNAUTHORIZED')));
+
+    await expect(
+      client.claimAddress({ token: 'c'.repeat(43), password: 'p', displayName: 'd', legal: LEGAL }),
+    ).rejects.toBeInstanceOf(ApiError);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('createAuthClient', () => {
   it('posts JSON with credentials and returns the user', async () => {
     const user = sampleUser();
@@ -40,6 +95,7 @@ describe('createAuthClient', () => {
       email: 'dana@example.com',
       password: 'correct horse battery',
       displayName: 'דנה',
+      legal: LEGAL,
     });
 
     expect(result).toEqual(user);
@@ -52,7 +108,21 @@ describe('createAuthClient', () => {
       email: 'dana@example.com',
       password: 'correct horse battery',
       displayName: 'דנה',
+      legal: LEGAL,
     });
+  });
+
+  it('sends the versions that were accepted, and returns the user who now has nothing pending', async () => {
+    const user = sampleUser({ legalPending: [] });
+    const { client, fetchImpl } = setup(json(200, { user }));
+
+    expect(await client.acceptLegal(LEGAL)).toEqual(user);
+
+    const { url, init } = callOf(fetchImpl, 0);
+    expect(url).toBe('https://api.test/api/legal/accept');
+    expect(init.method).toBe('POST');
+    expect(init.credentials).toBe('include');
+    expect(JSON.parse(String(init.body))).toEqual(LEGAL);
   });
 
   it('sends GET requests without a body or content type', async () => {
@@ -230,6 +300,53 @@ describe('createAuthClient', () => {
     });
   });
 
+  describe('devices', () => {
+    it('lists them from under /api/auth, where the refresh cookie goes', async () => {
+      const devices = [
+        {
+          id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+          current: true,
+          browser: 'Chrome',
+          os: 'Windows',
+          ip: '203.0.113.7',
+          lastActiveAt: '2026-10-12T08:00:00.000Z',
+        },
+      ];
+      const { client, fetchImpl } = setup(json(200, { devices }));
+
+      await expect(client.listDevices()).resolves.toEqual(devices);
+
+      const { url, init } = callOf(fetchImpl, 0);
+      expect(url).toBe('https://api.test/api/auth/sessions');
+      expect(init.method).toBe('GET');
+      expect(init.body).toBeUndefined();
+    });
+
+    it('ends one by its id, in a JSON body', async () => {
+      const { client, fetchImpl } = setup(json(200, { ok: true }));
+
+      await expect(
+        client.endDevice('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),
+      ).resolves.toBeUndefined();
+
+      const { url, init } = callOf(fetchImpl, 0);
+      expect(url).toBe('https://api.test/api/auth/sessions/end');
+      expect(init.method).toBe('POST');
+      expect(JSON.parse(String(init.body))).toEqual({ id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' });
+    });
+
+    it('lets the refusal to end the device in use through, with its code', async () => {
+      const { client } = setup(
+        json(409, { error: { code: 'CURRENT_DEVICE', message: 'Sign out instead' } }),
+      );
+
+      await expect(client.endDevice('x')).rejects.toMatchObject({
+        status: 409,
+        code: 'CURRENT_DEVICE',
+      });
+    });
+  });
+
   describe('expired access token', () => {
     it('refreshes once and retries the original request', async () => {
       const user = sampleUser();
@@ -310,7 +427,7 @@ describe('createAuthClient', () => {
       for (const action of [
         (c: ReturnType<typeof createAuthClient>) => c.login({ email: 'x', password: 'y' }),
         (c: ReturnType<typeof createAuthClient>) =>
-          c.register({ email: 'x', password: 'y', displayName: 'z' }),
+          c.register({ email: 'x', password: 'y', displayName: 'z', legal: LEGAL }),
         (c: ReturnType<typeof createAuthClient>) => c.logout(),
       ]) {
         const { client, fetchImpl } = setup(json(401, errorBody('INVALID_CREDENTIALS')));
@@ -452,5 +569,90 @@ describe('createAuthClient - two-factor', () => {
       { currentPassword: 'pw', code: 'abcde-fghjk' },
       { currentPassword: 'pw', code: '654321' },
     ]);
+  });
+});
+
+describe('the data export calls', () => {
+  it('asks for the link without a body of its own when there is no code', async () => {
+    const { client, fetchImpl } = setup(json(200, { sentTo: 'dana@example.com' }));
+
+    await expect(client.requestDataExport()).resolves.toBe('dana@example.com');
+
+    const { url, init } = callOf(fetchImpl, 0);
+    expect(url).toBe('https://api.test/api/account/data-export');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(String(init.body))).toEqual({});
+  });
+
+  it('sends the code when there is one', async () => {
+    const { client, fetchImpl } = setup(json(200, { sentTo: 'dana@example.com' }));
+
+    await client.requestDataExport('123456');
+
+    expect(JSON.parse(String(callOf(fetchImpl, 0).init.body))).toEqual({ twoFactorCode: '123456' });
+  });
+
+  it('hands back the file as text, indented so a person can read it', async () => {
+    const { client, fetchImpl } = setup(json(200, { account: { email: 'dana@example.com' } }));
+
+    const text = await client.downloadDataExport('a'.repeat(43));
+
+    expect(text).toBe('{\n  "account": {\n    "email": "dana@example.com"\n  }\n}');
+    const { url, init } = callOf(fetchImpl, 0);
+    expect(url).toBe('https://api.test/api/account/data-export/download');
+    expect(init.credentials).toBe('include');
+    expect(JSON.parse(String(init.body))).toEqual({ token: 'a'.repeat(43) });
+  });
+
+  it('throws what the server refused with, for the page to explain', async () => {
+    const { client } = setup(json(400, errorBody('INVALID_DATA_EXPORT_TOKEN')));
+
+    await expect(client.downloadDataExport('a'.repeat(43))).rejects.toMatchObject({
+      status: 400,
+      code: 'INVALID_DATA_EXPORT_TOKEN',
+    });
+  });
+});
+
+describe('the account deletion calls', () => {
+  it('asks for the link without a body of its own when there is no code', async () => {
+    const { client, fetchImpl } = setup(json(200, { sentTo: 'dana@example.com' }));
+
+    await expect(client.requestAccountDeletion()).resolves.toBe('dana@example.com');
+
+    const { url, init } = callOf(fetchImpl, 0);
+    expect(url).toBe('https://api.test/api/account/delete');
+    expect(init.method).toBe('POST');
+    expect(init.credentials).toBe('include');
+    expect(JSON.parse(String(init.body))).toEqual({});
+  });
+
+  it('sends the code when there is one', async () => {
+    const { client, fetchImpl } = setup(json(200, { sentTo: 'dana@example.com' }));
+
+    await client.requestAccountDeletion('123456');
+
+    expect(JSON.parse(String(callOf(fetchImpl, 0).init.body))).toEqual({ twoFactorCode: '123456' });
+  });
+
+  it('confirms with the token from the link, and resolves with nothing', async () => {
+    const { client, fetchImpl } = setup(json(200, { ok: true }));
+
+    await expect(client.confirmAccountDeletion('a'.repeat(43))).resolves.toBeUndefined();
+
+    const { url, init } = callOf(fetchImpl, 0);
+    expect(url).toBe('https://api.test/api/account/delete/confirm');
+    expect(init.method).toBe('POST');
+    expect(init.credentials).toBe('include');
+    expect(JSON.parse(String(init.body))).toEqual({ token: 'a'.repeat(43) });
+  });
+
+  it('throws what the server refused with, for the page to explain', async () => {
+    const { client } = setup(json(400, errorBody('INVALID_DELETE_ACCOUNT_TOKEN')));
+
+    await expect(client.confirmAccountDeletion('a'.repeat(43))).rejects.toMatchObject({
+      status: 400,
+      code: 'INVALID_DELETE_ACCOUNT_TOKEN',
+    });
   });
 });

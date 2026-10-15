@@ -5,6 +5,8 @@ import { Button } from './Button.js';
 export interface EmailOptionProps {
   /** The form. It does not exist in the page until the user asks for it. */
   readonly children: ReactNode;
+  /** For a page that comes back to the form with what was typed: it is open from the start. */
+  readonly defaultOpen?: boolean;
 }
 
 /**
@@ -12,8 +14,8 @@ export interface EmailOptionProps {
  * when pressed. The first field of the form should carry `autoFocus` - the button the user pressed
  * is gone by then, and focus has to land on what replaced it.
  */
-export const EmailOption = ({ children }: EmailOptionProps) => {
-  const [open, setOpen] = useState(false);
+export const EmailOption = ({ children, defaultOpen = false }: EmailOptionProps) => {
+  const [open, setOpen] = useState(defaultOpen);
   const contentId = useId();
 
   if (open) return <div id={contentId}>{children}</div>;

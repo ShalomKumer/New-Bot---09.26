@@ -34,6 +34,8 @@ Thumbs.db
 # Local reference material (old codebase) — never part of this repo
 _reference/
 .claude/settings.local.json
+# Other sessions' working copies - never part of this repo
+.claude/worktrees/
 
 # Local notes that must never be committed
 DB USER.txt

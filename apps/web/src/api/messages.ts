@@ -1,5 +1,9 @@
 import { ApiError, NetworkError } from './http.js';
 
+/** A message to the operator that holds something shaped like a key: the page says so before it sends, and so does the API's answer. */
+export const SECRET_IN_MESSAGE =
+  'בהודעה יש רצף שנראה כמו מפתח או קוד סודי. מחקו אותו ושלחו שוב. אנחנו לא צריכים מפתחות וסיסמאות לעולם';
+
 const byCode: Readonly<Record<string, string>> = {
   INVALID_CREDENTIALS: 'האימייל או הסיסמה שגויים',
   ACCOUNT_LOCKED: 'יותר מדי ניסיונות כושלים. נסו שוב בעוד כמה דקות',
@@ -14,6 +18,7 @@ const byCode: Readonly<Record<string, string>> = {
   NO_PASSWORD: 'החשבון הזה נכנס עם Google ואין לו סיסמה',
   PASSWORD_ALREADY_SET: 'לחשבון הזה כבר יש סיסמה',
   REAUTH_REQUIRED: 'כדי להוסיף סיסמה צריך לאמת שוב את החשבון מול Google',
+  CURRENT_DEVICE: 'זה המכשיר שמחובר עכשיו. כדי לצאת ממנו, התנתקו מהאתר',
   ACCOUNT_CHANGED: 'החשבון השתנה בזמן הפעולה (למשל באיפוס סיסמה). רעננו את הדף ונסו שוב',
   INVALID_TWO_FACTOR_CODE:
     'הקוד שגוי או שכבר שומש. נסו קוד נוכחי מהאפליקציה, או קוד גיבוי שלא שומש',
@@ -29,7 +34,25 @@ const byCode: Readonly<Record<string, string>> = {
     'הקישור אינו תקין או שפג תוקפו. ודאו שאתם מחוברים לחשבון שביקש את ההחלפה, או בקשו החלפה מחדש',
   INVALID_EMAIL_CHANGE_UNDO_TOKEN: 'הקישור אינו תקין, שפג תוקפו, או שכבר נעשה בו שימוש',
   EMAIL_CHANGE_COOLDOWN: 'נשלח קישור לפני פחות מדקה. המתינו רגע ונסו שוב',
+  INVALID_DATA_EXPORT_TOKEN:
+    'הקישור אינו תקין, שפג תוקפו או שכבר נעשה בו שימוש. ודאו שאתם מחוברים לחשבון שביקש את המידע, או בקשו קישור חדש',
+  DATA_EXPORT_COOLDOWN: 'נשלח קישור לפני פחות מדקה. המתינו רגע ונסו שוב',
+  INVALID_DELETE_ACCOUNT_TOKEN:
+    'הקישור אינו תקין, שפג תוקפו או שכבר נעשה בו שימוש. ודאו שאתם מחוברים לחשבון שביקש את המחיקה, או בקשו קישור חדש',
+  DELETION_IN_PROGRESS:
+    'החשבון נסגר והמחיקה תושלם בקרוב. אין צורך בפעולה נוספת מצדכם, ואי אפשר להתחבר אליו יותר',
+  DELETE_ACCOUNT_COOLDOWN: 'נשלח קישור לפני פחות מדקה. המתינו רגע ונסו שוב',
+  ADMIN_ACCOUNT_NOT_DELETABLE:
+    'חשבון מנהל אי אפשר למחוק מכאן. יש לבקש מהמפעיל להסיר קודם את ההרשאה',
+  EMAIL_CHANGE_UNDO_PENDING:
+    'כתובת האימייל של החשבון הוחלפה לאחרונה. אפשר יהיה למחוק את החשבון כשיעבור הזמן שבו אפשר לבטל את ההחלפה (עד 7 ימים)',
+  INVALID_ADDRESS_CLAIM_TOKEN:
+    'הקישור אינו תקין, שפג תוקפו או שכבר נעשה בו שימוש. אפשר לבקש קישור חדש בהרשמה עם אותה כתובת',
   EMAIL_NOT_SENT: 'לא הצלחנו לשלוח את האימייל. נסו שוב בעוד רגע',
+  LEGAL_VERSION_OUTDATED:
+    'המסמכים עודכנו מאז שהדף נטען. רעננו את הדף, קראו את הנוסח העדכני ונסו שוב',
+  LEGAL_CONSENT_REQUIRED: 'כדי להמשיך יש לאשר את תנאי השימוש ואת מדיניות הפרטיות',
+  CONTACT_LOOKS_LIKE_SECRET: SECRET_IN_MESSAGE,
 
   // bots-connections
   EMAIL_NOT_VERIFIED: 'יש לאמת את כתובת האימייל כדי להמשיך',
@@ -65,6 +88,8 @@ const byCode: Readonly<Record<string, string>> = {
 };
 
 export const GENERIC_ERROR_MESSAGE = 'משהו השתבש. נסו שוב';
+/** The operator asked for a person who is not there (a mistyped id, or an account that was deleted since). */
+export const ADMIN_USER_NOT_FOUND_MESSAGE = 'המשתמש לא נמצא. ייתכן שהחשבון נמחק';
 export const NETWORK_ERROR_MESSAGE = 'אין חיבור לשרת. בדקו את החיבור ונסו שוב';
 
 /** A Hebrew sentence for whatever the API client threw. Never echoes server text. */

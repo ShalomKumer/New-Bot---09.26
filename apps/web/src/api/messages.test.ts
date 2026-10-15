@@ -25,6 +25,10 @@ describe('describeError', () => {
     expect(describeError(new ApiError(409, 'ACCOUNT_CHANGED', 'x'))).toMatch(/רעננו את הדף/);
   });
 
+  it('says the device in use cannot be ended from the list, and where to go instead', () => {
+    expect(describeError(new ApiError(409, 'CURRENT_DEVICE', 'x'))).toMatch(/התנתקו מהאתר/);
+  });
+
   it('explains a bot that changed or vanished under the user, instead of a generic failure', () => {
     expect(describeError(new ApiError(409, 'STATUS_CHANGED_CONCURRENTLY', 'x'))).toMatch(
       /השתנה בינתיים/,
@@ -53,6 +57,44 @@ describe('describeError', () => {
     expect(describeError(new ApiError(409, 'GUIDE_VERSION_CONFLICT', 'x'))).toMatch(/מישהו אחר/);
     expect(describeError(new ApiError(415, 'UNSUPPORTED_IMAGE_TYPE', 'x'))).toMatch(/PNG, JPEG/);
     expect(describeError(new ApiError(400, 'GUIDE_IMAGE_UNKNOWN', 'x'))).toMatch(/תמונות|תמונה/);
+  });
+
+  it('explains the two legal refusals in words a person can act on', () => {
+    expect(describeError(new ApiError(409, 'LEGAL_VERSION_OUTDATED', 'raw'))).toContain('רעננו');
+    expect(describeError(new ApiError(403, 'LEGAL_CONSENT_REQUIRED', 'raw'))).toContain(
+      'תנאי השימוש',
+    );
+  });
+
+  it('explains a dead address-claim link, and where to get another', () => {
+    const message = describeError(new ApiError(400, 'INVALID_ADDRESS_CLAIM_TOKEN', 'raw'));
+    expect(message).toContain('קישור חדש');
+    expect(message).toContain('הרשמה');
+  });
+
+  it('explains the two ways the data-export link can be refused', () => {
+    expect(describeError(new ApiError(400, 'INVALID_DATA_EXPORT_TOKEN', 'raw'))).toContain(
+      'קישור חדש',
+    );
+    expect(describeError(new ApiError(429, 'DATA_EXPORT_COOLDOWN', 'raw'))).toContain('המתינו רגע');
+  });
+
+  it('explains each way deleting the account can be refused, in words a person can act on', () => {
+    expect(describeError(new ApiError(400, 'INVALID_DELETE_ACCOUNT_TOKEN', 'raw'))).toContain(
+      'קישור חדש',
+    );
+    expect(describeError(new ApiError(429, 'DELETE_ACCOUNT_COOLDOWN', 'raw'))).toContain(
+      'המתינו רגע',
+    );
+    expect(describeError(new ApiError(403, 'ADMIN_ACCOUNT_NOT_DELETABLE', 'raw'))).toContain(
+      'חשבון מנהל',
+    );
+    expect(describeError(new ApiError(409, 'DELETION_IN_PROGRESS', 'raw'))).toContain(
+      'המחיקה תושלם בקרוב',
+    );
+    expect(describeError(new ApiError(409, 'EMAIL_CHANGE_UNDO_PENDING', 'raw'))).toContain(
+      'הוחלפה לאחרונה',
+    );
   });
 
   it('never shows the server message for an unknown code', () => {

@@ -1,0 +1,53 @@
+import { EXCHANGE_NAMES, exchangeIdSchema, type LegalStanding, type UserStatus } from '@app/shared';
+import type { BadgeTone } from '../../../components/Badge.js';
+import { labelOr } from '../../../lib/labels.js';
+
+export const USER_STATUS_LABELS: Readonly<Record<UserStatus, string>> = {
+  active: 'פעיל',
+  suspended: 'מושעה',
+  closing: 'בסגירה',
+};
+
+export const USER_STATUS_TONES: Readonly<Record<UserStatus, BadgeTone>> = {
+  active: 'good',
+  suspended: 'bad',
+  closing: 'attention',
+};
+
+/** The filter by the documents: whether the product is closed to the account until it accepts. */
+export const LEGAL_STANDING_LABELS: Readonly<Record<LegalStanding, string>> = {
+  pending: 'לא אישרו את המסמכים בתוקף',
+  current: 'אישרו את המסמכים בתוקף',
+};
+
+const DOCUMENT_LABELS: Readonly<Record<string, string>> = {
+  terms: 'תנאי שימוש',
+  privacy: 'מדיניות פרטיות',
+  risk: 'גילוי סיכון',
+};
+
+const CONSENT_VIA_LABELS: Readonly<Record<string, string>> = {
+  register: 'בהרשמה',
+  accept: 'במסך האישור',
+  bot_start: 'בהפעלת בוט',
+};
+
+const BOT_STATUS_LABELS: Readonly<Record<string, string>> = {
+  active: 'פעיל',
+  paused: 'מושהה',
+  disabled: 'מנוטרל',
+};
+
+const PAUSE_REASON_LABELS: Readonly<Record<string, string>> = {
+  strategy_deactivated: 'האסטרטגיה כובתה',
+};
+
+export const documentLabel = (document: string): string => labelOr(DOCUMENT_LABELS, document);
+export const consentViaLabel = (via: string): string => labelOr(CONSENT_VIA_LABELS, via);
+export const botStatusLabel = (status: string): string => labelOr(BOT_STATUS_LABELS, status);
+export const pauseReasonLabel = (reason: string): string => labelOr(PAUSE_REASON_LABELS, reason);
+
+export const exchangeLabel = (exchange: string): string => {
+  const known = exchangeIdSchema.safeParse(exchange);
+  return known.success ? EXCHANGE_NAMES[known.data] : exchange;
+};

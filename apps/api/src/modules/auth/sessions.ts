@@ -1,5 +1,6 @@
-import type { Types } from 'mongoose';
-import { RefreshSessionModel } from './refresh-session.model.js';
+import type { HydratedDocument, Types } from 'mongoose';
+import { RefreshSessionModel, type RefreshSession } from './refresh-session.model.js';
+import { hashRefreshToken } from './tokens.js';
 
 /**
  * Ends every refresh session of the account that is still live. A password reset and a password
@@ -14,4 +15,37 @@ export const revokeAllSessions = async (
     { userId, revokedAt: { $exists: false } },
     { $set: { revokedAt: now } },
   );
+};
+
+export type LiveRefreshSession =
+  | { readonly live: true; readonly session: HydratedDocument<RefreshSession> }
+  | { readonly live: false; readonly reason: 'no_refresh_token' | 'refresh_token_not_live' };
+
+/**
+ * Proof of a whole sign-in: a refresh token that belongs to THIS account and is still good (not
+ * revoked, not already rotated, not expired). The access cookie got a caller past `requireAuth`, but on
+ * its own it is a 15-minute pass; every action that mints a 30-day session, or reaches the other
+ * sessions of the account, asks for this as well. The refresh cookie is only sent to `/api/auth`, which
+ * is why those routes live there.
+ */
+export const findLiveRefreshSession = async (
+  userId: Types.ObjectId | string,
+  refreshToken: string | undefined,
+): Promise<LiveRefreshSession> => {
+  if (refreshToken === undefined || refreshToken.length === 0) {
+    return { live: false, reason: 'no_refresh_token' };
+  }
+  const session = await RefreshSessionModel.findOne({
+    tokenHash: hashRefreshToken(refreshToken),
+    userId,
+  });
+  if (
+    session === null ||
+    session.revokedAt ||
+    session.replacedByHash ||
+    session.expiresAt <= new Date()
+  ) {
+    return { live: false, reason: 'refresh_token_not_live' };
+  }
+  return { live: true, session };
 };

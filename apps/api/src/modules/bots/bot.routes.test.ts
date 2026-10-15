@@ -8,8 +8,9 @@ import {
   createTestLogger,
   enableTwoFactorFor,
   useMemoryMongo,
+  ACCEPTED_LEGAL,
+  waitForAuditCount,
 } from '../../test/helpers.js';
-import { AuditLogModel } from '../audit/audit-log.model.js';
 import { ConnectionModel } from '../connections/connection.model.js';
 import { UserModel } from '../users/user.model.js';
 import { BotModel } from './bot.model.js';
@@ -40,7 +41,7 @@ const cookieHeader = (res: request.Response): string => {
 const registerUser = async (email: string, displayName = 'Shalom') => {
   const res = await request(app)
     .post('/api/auth/register')
-    .send({ email, password: PASSWORD, displayName });
+    .send({ email, password: PASSWORD, displayName, legal: ACCEPTED_LEGAL });
   expect(res.status).toBe(201);
   const userId = res.body.user.id as string;
   await UserModel.updateOne({ _id: userId }, { $set: { emailVerified: true } });
@@ -82,9 +83,12 @@ describe('POST /api/admin/bots', () => {
   });
 
   it('refuses a signed-in user whose email is not verified', async () => {
-    const res = await request(app)
-      .post('/api/auth/register')
-      .send({ email: 'unverified@example.com', password: PASSWORD, displayName: 'Shalom' });
+    const res = await request(app).post('/api/auth/register').send({
+      email: 'unverified@example.com',
+      password: PASSWORD,
+      displayName: 'Shalom',
+      legal: ACCEPTED_LEGAL,
+    });
     const res2 = await createBot(cookieHeader(res));
     expect(res2.status).toBe(403);
     expect(res2.body.error.code).toBe('EMAIL_NOT_VERIFIED');
@@ -119,11 +123,8 @@ describe('POST /api/admin/bots', () => {
     expect(stored?.webhookSecretEncrypted?.ciphertext).toBeDefined();
     expect(JSON.stringify(stored?.webhookSecretEncrypted)).not.toContain(res.body.webhookSecret);
 
-    // Audit writes are fire-and-forget; give them a tick to land.
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    expect(await AuditLogModel.countDocuments({ action: 'bot.create', actorUserId: userId })).toBe(
-      1,
-    );
+    // Audit writes are fire-and-forget: wait for this admin's entry to land.
+    await waitForAuditCount({ action: 'bot.create', actorUserId: userId }, 1);
   });
 
   it('rejects a duplicate key', async () => {

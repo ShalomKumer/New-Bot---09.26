@@ -1,4 +1,4 @@
-import type { UserRole, UserStatus } from '@app/shared';
+import type { AccountLegalDocument, LegalAcceptance, UserRole, UserStatus } from '@app/shared';
 import { createHttpClient, type HttpClient } from './http.js';
 
 export { ApiError, NetworkError } from './http.js';
@@ -13,6 +13,8 @@ export interface User {
   readonly status: UserStatus;
   readonly emailVerified: boolean;
   readonly twoFactorEnabled: boolean;
+  /** The documents still to be accepted. While any is listed the product is closed (`/legal/accept`). */
+  readonly legalPending: readonly AccountLegalDocument[];
   readonly createdAt: string;
 }
 
@@ -30,6 +32,31 @@ export interface RegisterInput {
   readonly email: string;
   readonly password: string;
   readonly displayName: string;
+  /** The versions of the terms and the privacy policy that were on screen when the box was ticked. */
+  readonly legal: LegalAcceptance;
+}
+
+/**
+ * The address belongs to an account that never verified it, so nothing was created: a link went to the
+ * address, and whoever opens it takes the address over (`claimAddress`). The person at the form is told so.
+ */
+export interface AddressClaimSent {
+  readonly claimSent: true;
+}
+
+export type RegisterResult = User | AddressClaimSent;
+
+export const isClaimSent = (result: RegisterResult): result is AddressClaimSent =>
+  'claimSent' in result;
+
+/** What the page the emailed link opens sends: the name and the password are chosen there. */
+export interface ClaimAddressInput {
+  /** The link's token, from the address bar. */
+  readonly token: string;
+  readonly password: string;
+  readonly displayName: string;
+  /** The versions of the terms and the privacy policy on the screen when the box was ticked. */
+  readonly legal: LegalAcceptance;
 }
 
 export interface LoginInput {
@@ -49,6 +76,22 @@ export type LoginResult = User | TwoFactorRequired;
 
 export const isTwoFactorRequired = (result: LoginResult): result is TwoFactorRequired =>
   'twoFactorRequired' in result;
+
+/**
+ * One browser or phone the account is signed in on. `browser` and `os` are short names the API read from
+ * what the browser said about itself (`null` where it was not recognised) - never the raw text.
+ */
+export interface Device {
+  /** Stable while the device's sign-in renews. Not a credential. */
+  readonly id: string;
+  /** The device this very request comes from. */
+  readonly current: boolean;
+  readonly browser: string | null;
+  readonly os: string | null;
+  readonly ip: string | null;
+  /** When the device last renewed its sign-in (ISO). */
+  readonly lastActiveAt: string;
+}
 
 /** What an authenticator app needs to add the account. Shown once; the API never sends it again. */
 export interface TwoFactorSetup {
@@ -70,7 +113,21 @@ export interface AuthClient {
    * password: it proves Google again, then comes back to the add-password page.
    */
   readonly googleAddPasswordUrl: string;
-  register(input: RegisterInput): Promise<User>;
+  /**
+   * Makes the account and signs it in. For an address that an unverified account holds it makes nothing:
+   * it resolves with `{ claimSent: true }` and a link goes to the address.
+   */
+  register(input: RegisterInput): Promise<RegisterResult>;
+  /**
+   * Redeems the link mailed to an address that an unverified account held: that account is erased and a
+   * verified one is made with the name and password given here, and signed in. Resolves with the user.
+   */
+  claimAddress(input: ClaimAddressInput): Promise<User>;
+  /**
+   * Records that the signed-in account accepted the terms and the privacy policy, in the versions it
+   * was shown. Resolves with the user, whose `legalPending` is empty from then on.
+   */
+  acceptLegal(legal: LegalAcceptance): Promise<User>;
   login(input: LoginInput): Promise<LoginResult>;
   /** The second step of a sign-in: the code from the authenticator app finishes it. */
   verifyTwoFactor(code: string): Promise<User>;
@@ -78,6 +135,12 @@ export interface AuthClient {
   me(): Promise<User>;
   verifyEmail(token: string): Promise<User>;
   resendVerification(): Promise<void>;
+  /**
+   * For an account that has not verified its address: moves it to the right one (the current password
+   * is asked) and mails a fresh link there. Resolves with the user, now at the new address and still
+   * unverified. The session stays.
+   */
+  correctEmail(email: string, currentPassword: string): Promise<User>;
   /** Always resolves for a well-formed address: the API never says whether an account exists. */
   requestPasswordReset(email: string): Promise<void>;
   /**
@@ -119,6 +182,26 @@ export interface AuthClient {
    */
   confirmEmailChange(token: string): Promise<User>;
   /**
+   * Asks for a copy of the data the site holds about the account: emails a single-use link to the
+   * account's own address (the code is needed when two-factor is on). Resolves with that address.
+   */
+  requestDataExport(twoFactorCode?: string): Promise<string>;
+  /**
+   * Redeems the link for the signed-in account it was sent for. Resolves with the file's text - the
+   * copy is built at that moment, kept nowhere, and the link works once.
+   */
+  downloadDataExport(token: string): Promise<string>;
+  /**
+   * Asks to delete the signed-in account: nothing is deleted yet, a single-use link goes to the
+   * account's own address (the code is needed when two-factor is on). Resolves with that address.
+   */
+  requestAccountDeletion(twoFactorCode?: string): Promise<string>;
+  /**
+   * Redeems the link for the signed-in account it was sent for, and deletes the account - for good.
+   * Every session ends; the browser's cookies are cleared by the answer.
+   */
+  confirmAccountDeletion(token: string): Promise<void>;
+  /**
    * The first password of an account that signs in with Google only. It works only right after a
    * Google round trip made for this account (`REAUTH_REQUIRED` otherwise). Every other session ends;
    * this browser gets a fresh one, so the user stays signed in here.
@@ -137,6 +220,10 @@ export interface AuthClient {
   disableTwoFactor(currentPassword: string, code: string): Promise<User>;
   /** Ends every other session of the account. This browser stays signed in. */
   signOutOthers(): Promise<void>;
+  /** The devices signed in to this account: this one first, then the newest. */
+  listDevices(): Promise<readonly Device[]>;
+  /** Ends one other device. Ending one that is already over is not an error; this device's own is (`CURRENT_DEVICE`). */
+  endDevice(id: string): Promise<void>;
 }
 
 export type AuthClientOptions =
@@ -167,11 +254,21 @@ export const createAuthClient = (options: AuthClientOptions): AuthClient => {
     googleAddPasswordUrl: `${apiBaseUrl}/api/auth/google/add-password`,
 
     register: (input) =>
-      request<{ user: User }>('/api/auth/register', {
+      request<{ user: User } | AddressClaimSent>('/api/auth/register', {
+        method: 'POST',
+        body: input,
+        refreshOnUnauthorized: false,
+      }).then((payload) => ('claimSent' in payload ? { claimSent: true } : payload.user)),
+
+    claimAddress: (input) =>
+      request<{ user: User }>('/api/auth/claim-address', {
         method: 'POST',
         body: input,
         refreshOnUnauthorized: false,
       }).then(userOf),
+
+    acceptLegal: (legal) =>
+      request<{ user: User }>('/api/legal/accept', { method: 'POST', body: legal }).then(userOf),
 
     login: (input) =>
       request<{ user: User } | TwoFactorRequired>('/api/auth/login', {
@@ -203,6 +300,12 @@ export const createAuthClient = (options: AuthClientOptions): AuthClient => {
       request<{ ok: true }>('/api/auth/verify-email/send', { method: 'POST', body: {} }).then(
         () => undefined,
       ),
+
+    correctEmail: (email, currentPassword) =>
+      request<{ user: User }>('/api/auth/verify-email/address', {
+        method: 'POST',
+        body: { email, currentPassword },
+      }).then(userOf),
 
     requestPasswordReset: (email) =>
       request<{ ok: true }>('/api/auth/password-reset/request', {
@@ -258,6 +361,30 @@ export const createAuthClient = (options: AuthClientOptions): AuthClient => {
         body: { token },
       }).then(userOf),
 
+    requestDataExport: (twoFactorCode) =>
+      request<{ sentTo: string }>('/api/account/data-export', {
+        method: 'POST',
+        body: twoFactorCode !== undefined ? { twoFactorCode } : {},
+      }).then((payload) => payload.sentTo),
+
+    downloadDataExport: (token) =>
+      request<unknown>('/api/account/data-export/download', {
+        method: 'POST',
+        body: { token },
+      }).then((file) => JSON.stringify(file, null, 2)),
+
+    requestAccountDeletion: (twoFactorCode) =>
+      request<{ sentTo: string }>('/api/account/delete', {
+        method: 'POST',
+        body: twoFactorCode !== undefined ? { twoFactorCode } : {},
+      }).then((payload) => payload.sentTo),
+
+    confirmAccountDeletion: (token) =>
+      request<{ ok: true }>('/api/account/delete/confirm', {
+        method: 'POST',
+        body: { token },
+      }).then(() => undefined),
+
     addPassword: (newPassword) =>
       request<{ ok: true }>('/api/account/password/add', {
         method: 'POST',
@@ -287,6 +414,17 @@ export const createAuthClient = (options: AuthClientOptions): AuthClient => {
 
     signOutOthers: () =>
       request<{ ok: true }>('/api/auth/sign-out-others', { method: 'POST', body: {} }).then(
+        () => undefined,
+      ),
+
+    // Under /api/auth, like sign-out-others: the refresh cookie is only sent there, and both need it.
+    listDevices: () =>
+      request<{ devices: readonly Device[] }>('/api/auth/sessions', { method: 'GET' }).then(
+        (payload) => payload.devices,
+      ),
+
+    endDevice: (id) =>
+      request<{ ok: true }>('/api/auth/sessions/end', { method: 'POST', body: { id } }).then(
         () => undefined,
       ),
   };

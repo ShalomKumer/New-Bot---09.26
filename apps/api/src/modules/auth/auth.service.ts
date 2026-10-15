@@ -1,11 +1,15 @@
 import { randomUUID } from 'node:crypto';
-import type { Types } from 'mongoose';
-import type { UserRole, UserStatus } from '@app/shared';
+import { Types } from 'mongoose';
+import type { AccountLegalDocument, UserRole, UserStatus } from '@app/shared';
+import { isDuplicateKeyOn } from '../../platform/db/mongo-errors.js';
 import type { Env } from '../../platform/env.js';
 import type { Logger } from '../../platform/logger.js';
 import { AppError, ConflictError, UnauthorizedError } from '../../platform/http/errors.js';
 import { createAuditService } from '../audit/audit.service.js';
-import { isHeldForUndo } from '../account/email-change/email-change-undo-token.model.js';
+import { whyAddressIsUnavailable } from '../account/email-change/address-availability.js';
+import { AddressClaimableError, holderIsClaimable } from './address-claim/release-address.js';
+import { createLegalService } from '../legal/legal.service.js';
+import { legalPendingOf } from '../legal/legal-state.js';
 import { UserModel } from '../users/user.model.js';
 import type { IssuedTokens } from './cookies.js';
 import { claimPasswordAttempt, clearFailedPasswords } from './lockout.js';
@@ -57,6 +61,8 @@ export interface PublicUser {
   readonly status: UserStatus;
   readonly emailVerified: boolean;
   readonly twoFactorEnabled: boolean;
+  /** The documents this account still has to accept: while any is listed, the product is closed. */
+  readonly legalPending: readonly AccountLegalDocument[];
   readonly createdAt: Date;
 }
 
@@ -108,6 +114,8 @@ export interface UserLike {
   emailVerified: boolean;
   twoFactorEnabled: boolean;
   sessionVersion: number;
+  termsVersion?: string | null | undefined;
+  privacyVersion?: string | null | undefined;
   createdAt?: Date;
 }
 
@@ -119,12 +127,14 @@ export const toPublicUser = (user: UserLike): PublicUser => ({
   status: user.status,
   emailVerified: user.emailVerified,
   twoFactorEnabled: user.twoFactorEnabled,
+  legalPending: legalPendingOf(user),
   createdAt: user.createdAt ?? new Date(0),
 });
 
 export const createAuthService = ({ env, logger }: { env: Env; logger: Logger }): AuthService => {
   const signer = createAccessTokenSigner(env.JWT_SECRET);
   const audit = createAuditService(logger);
+  const legal = createLegalService({ logger });
 
   /** Mint an access token and persist a new refresh session in the given family. */
   const issueTokens = async (
@@ -178,20 +188,51 @@ export const createAuthService = ({ env, logger }: { env: Env; logger: Logger })
         throw new ConflictError('An account with this email already exists', 'EMAIL_TAKEN');
       };
 
-      if ((await UserModel.exists({ email: input.email })) !== null) {
-        return refuseTaken('email_taken');
-      }
-      // An address that was just taken off an account is held for its owner while their "this was not
-      // me" link works: registering costs no inbox, so a stranger could otherwise squat on it and
-      // block the undo. Said the same way as a taken address. Order matters: the link is written
-      // BEFORE the address leaves its account, so an address that is free above is already held here.
-      if (await isHeldForUndo(input.email)) return refuseTaken('email_held_for_undo');
+      // Before anything is looked up or made: a page that shows old texts creates no account.
+      legal.assertCurrent(input.legal);
 
-      const user = await UserModel.create({
-        email: input.email,
-        displayName: input.displayName,
-        passwordHash: await hashPassword(input.password),
-      });
+      const unavailable = await whyAddressIsUnavailable(input.email);
+      if (unavailable !== null) {
+        // An address held by an account that never verified it is not "taken" for good: whoever controls
+        // the inbox can claim it (`address-claim`). Nothing is created here - the route mails the link.
+        if (unavailable === 'email_taken' && (await holderIsClaimable(input.email))) {
+          audit.record({
+            action: 'auth.register',
+            outcome: 'failure',
+            ip: meta.ip,
+            userAgent: meta.userAgent,
+            metadata: { reason: 'address_claimable' },
+          });
+          throw new AddressClaimableError();
+        }
+        return refuseTaken(unavailable);
+      }
+
+      // (`address-claim.service.ts` makes an account the same way, verified: keep the two in step.)
+      // The evidence goes first, under the id the account is about to get, and the account is created
+      // WITH its flags in one write: it is never open without proof, and a failure to write the proof
+      // creates no account (the person simply sends the form again). The cost is a row for an account
+      // that was never made, when the unique index below then loses a race for the address.
+      const _id = new Types.ObjectId();
+      const passwordHash = await hashPassword(input.password);
+      await legal.recordAccountConsents(_id, input.legal, 'register', meta);
+
+      // The unique index has the last word: another registration - or a correction
+      // (`EmailVerificationService.correctEmail`) - may take the address between the look above and here.
+      let user;
+      try {
+        user = await UserModel.create({
+          _id,
+          email: input.email,
+          displayName: input.displayName,
+          passwordHash,
+          termsVersion: input.legal.terms,
+          privacyVersion: input.legal.privacy,
+        });
+      } catch (error) {
+        if (isDuplicateKeyOn(error, 'email')) return refuseTaken('email_taken_meanwhile');
+        throw error;
+      }
       audit.record({
         action: 'auth.register',
         actorUserId: user._id,

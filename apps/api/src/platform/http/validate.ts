@@ -1,6 +1,14 @@
 import type { RequestHandler } from 'express';
-import type { ZodTypeAny, z } from 'zod';
+import type { ZodError, ZodTypeAny, z } from 'zod';
 import { UnsupportedMediaTypeError, ValidationError } from './errors.js';
+
+const validationErrorOf = (error: ZodError): ValidationError =>
+  new ValidationError(
+    error.issues.map((issue) => ({
+      path: issue.path.join('.'),
+      message: issue.message,
+    })),
+  );
 
 /**
  * Validate and replace `req.body` with the parsed, typed result.
@@ -12,19 +20,26 @@ export const validateBody =
   (req, _res, next) => {
     const result = schema.safeParse(req.body);
     if (!result.success) {
-      next(
-        new ValidationError(
-          result.error.issues.map((issue) => ({
-            path: issue.path.join('.'),
-            message: issue.message,
-          })),
-        ),
-      );
+      next(validationErrorOf(result.error));
       return;
     }
     req.body = result.data as z.infer<TSchema>;
     next();
   };
+
+/**
+ * The query string, parsed the same way: unknown parameters, a parameter given twice, and an
+ * operator object (`?q[$ne]=x`) are all refused by the schema. Express 5 makes `req.query` read-only,
+ * so the typed result is returned instead of replacing it - call it from the handler.
+ */
+export const parseQuery = <TSchema extends ZodTypeAny>(
+  schema: TSchema,
+  query: unknown,
+): z.infer<TSchema> => {
+  const result = schema.safeParse(query);
+  if (!result.success) throw validationErrorOf(result.error);
+  return result.data as z.infer<TSchema>;
+};
 
 /**
  * Part of the CSRF defence: an HTML form cannot send `application/json`, so

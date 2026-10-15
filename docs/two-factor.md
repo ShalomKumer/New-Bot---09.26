@@ -165,6 +165,10 @@ the secret and every trace of the lock, ends every session, and writes `admin.tw
 audit log. Nothing in the product can do it for someone else, on purpose. The admin signs in with the
 password and turns it on again from `/account`.
 
+A person who lost the phone and has no backup code writes from `/contact` (the help page says so). That message is from
+a visitor, so **the address in it is unproven** (`docs/admin.md`, "The inbox"): the operator replies to the address on the
+account, checks that the writer owns it, and only then runs the command.
+
 ## Error codes
 
 | Code                       | Status | Meaning                                                                              |

@@ -154,7 +154,10 @@ describe('SwitchAccountPage', () => {
     it('starts at the choice of an exchange, and goes into the guide for the one picked', async () => {
       renderPage(setup({ steps: oneStep }));
       await waitForLoaded();
-      expect(screen.getByRole('heading', { name: 'בחירת בורסה' })).toHaveFocus();
+      // The focus moves in an effect after the page shows: under load it is not there yet at once.
+      await waitFor(() =>
+        expect(screen.getByRole('heading', { name: 'בחירת בורסה' })).toHaveFocus(),
+      );
 
       await userEvent.click(screen.getByRole('button', { name: 'Binance' }));
 
@@ -333,7 +336,11 @@ describe('SwitchAccountPage', () => {
     it('shows the old and the new account, and says what the move does not do', async () => {
       await reachConfirmation();
 
-      expect(screen.getByRole('heading', { name: 'אישור החלפת חשבון' })).toHaveFocus();
+      // The focus arrives after the screen is drawn (an effect): under load it is not there at the
+      // first look, which is why this waits for it like the other focus checks of this file.
+      await waitFor(() =>
+        expect(screen.getByRole('heading', { name: 'אישור החלפת חשבון' })).toHaveFocus(),
+      );
       expect(screen.getByText('שום דבר עדיין לא נשמר', { exact: false })).toBeInTheDocument();
       const [current, next] = screen.getAllByRole('definition');
       expect(current).toHaveTextContent('Binance · חשבון ישן');
@@ -595,7 +602,7 @@ describe('SwitchAccountPage', () => {
 
       const heading = await screen.findByRole('heading', { name: 'החשבון הוחלף' });
 
-      expect(heading).toHaveFocus();
+      await waitFor(() => expect(heading).toHaveFocus());
       expect(screen.getByText(/הבוט מחובר עכשיו ל-Binance · חשבון חדש/)).toBeInTheDocument();
       expect(screen.getByText(/מצב הבוט \(פעיל או כבוי\) לא השתנה/)).toBeInTheDocument();
       expect(screen.getByText(/עדיין תקף בבורסה - מחקו אותו שם/)).toBeInTheDocument();

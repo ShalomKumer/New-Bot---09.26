@@ -1,7 +1,7 @@
 # Account
 
-The signed-in user manages their own account: the name, the email, the password, and the other devices
-signed in to it. Every route is for the account the session belongs to - there is no id in any path - and
+The signed-in user manages their own account: the name, the email, the password, and the devices
+signed in to it, one by one. Every route is for the account the session belongs to - there is no id in any path - and
 every one needs a verified email, like the rest of the product.
 
 | Route                                | Does                                                                                                                                                                                  |
@@ -14,6 +14,8 @@ every one needs a verified email, like the rest of the product.
 | `POST /api/account/password/add`     | `{ newPassword }` - a Google-only account's first password; needs a grant. See "Google-only accounts".                                                                                |
 | `GET /api/auth/google/add-password`  | Starts the Google round trip that issues the grant (a full-page navigation). `docs/google-oauth.md`.                                                                                  |
 | `POST /api/auth/sign-out-others`     | `{}` - ends every other session of the account. Under `/api/auth`, see below.                                                                                                         |
+| `GET /api/auth/sessions`             | The devices signed in: `{ devices: [{ id, current, browser, os, ip, lastActiveAt }] }`. Under `/api/auth`, see "Devices".                                                             |
+| `POST /api/auth/sessions/end`        | `{ id }` - ends one other device. See "Devices".                                                                                                                                      |
 | `POST /api/account/2fa/setup`        | `{ currentPassword }` - start turning two-factor on. See `docs/two-factor.md`.                                                                                                        |
 | `POST /api/account/2fa/enable`       | `{ code }` - the first code from the app turns it on, ends every other session, returns 10 backup codes.                                                                              |
 | `POST /api/account/2fa/backup-codes` | `{ currentPassword, code }` - a new set of 10 backup codes; the old set stops working. No sessions end.                                                                               |
@@ -205,6 +207,57 @@ Someone who holds a whole stolen sign-in could press it too, and be the only one
 again does not end their session (a login revokes nothing): the owner presses it themselves, or
 changes the password, which ends every session.
 
+This browser gets a NEW sign-in out of it (`issueSession` starts a new family), so its device id changes: the
+page asks for the list again afterwards. So it does after anything else that ends every other sign-in and gives this
+browser a new one - a password changed or added, two-factor turned on or off: `AuthContext` counts them
+(`sessionEpoch`), and until the new answer arrives the card shows no other device and no old failure.
+
+## Devices
+
+`GET /api/auth/sessions` says where the account is signed in, `POST /api/auth/sessions/end` ends one of those
+sign-ins. A **device** is one sign-in: the family of refresh tokens that rotate together (`familyId`), so it keeps
+its id while its token renews. The list holds the sign-ins still alive - not revoked, not already rotated, not
+expired, and started under the account's current `sessionVersion` (one from before a password change or a
+sign-out is over, whatever its row says) - this browser first, then the newest others, at most 100 of them. A token that is being
+renewed has two live rows for a moment and its device is listed once.
+
+A row of the list is `{ id, current, browser, os, ip, lastActiveAt }`:
+
+- `browser` and `os` are two short fixed names read from the `User-Agent` stored when the sign-in started
+  (`devices/device-label.ts`: Chrome, Edge, Opera, Samsung Internet, Firefox, Safari; Windows, macOS, iOS,
+  Android, ChromeOS, Linux), `null` where nothing is recognised. Safari on a Mac is `macOS / iPadOS`: since iPadOS 13
+  an iPad's Safari says it is a Mac, word for word, and a person would not know their own iPad. The agent itself is
+  text the client wrote about itself: it is never sent back, and nothing is decided by it.
+- `ip` is the address stored with the sign-in, without a `::ffff:` prefix. It is already part of the person's own
+  copy of their data (`docs/personal-data.md`).
+- `lastActiveAt` is when the live token was written - the last renewal. An open browser renews every 15 minutes
+  (the access token's life), so this is "last seen" to within that.
+
+| Rule                                                                                                                                                                          | Why                                                                                                                                                                                                    |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Both calls need a whole sign-in - a live refresh token **of this account**, `findLiveRefreshSession`, the check "sign out all others" uses too - not the access cookie alone. | The list shows where else the account is in use and ending reaches the other sign-ins; an access cookie that leaked on its own is a 15-minute pass. They live under `/api/auth` for the cookie's path. |
+| Ending matches `{ userId, familyId }`. An id that is unknown, already over, or another account's answers `200 { ok: true }` like a live one, and writes no audit entry.       | No oracle for which ids exist, and ending twice is not an error.                                                                                                                                       |
+| The device the request comes from is refused: `409 CURRENT_DEVICE`.                                                                                                           | That is signing out, which also clears this browser's cookies.                                                                                                                                         |
+| Every row of the family is revoked in one write; a renewal in flight finds its token revoked when it retires it, takes that for a replay and ends the family.                 | A device cannot come back out of the renewal that was running when it was ended.                                                                                                                       |
+| Open to an account that has not accepted the current documents (`legal-gate.test.ts` lists the mount as open).                                                                | It is the person's own security, not the product - like "sign out all others".                                                                                                                         |
+| Audit `account.end_device`: success with the `familyId`, failure with a reason (`no_refresh_token`, `refresh_token_not_live`, `changed_meanwhile`).                           | The same trail as `account.sign_out_others`.                                                                                                                                                           |
+
+**A device that was ended keeps its access token until it runs out - up to 15 minutes.** Access tokens are
+checked against the account's `sessionVersion`, and the token carries no device. (Not for want of a read: `requireAuth`
+loads the account on every request already.) Cutting one device off at once would take a device id inside the token
+(`fid`) and a short list of the devices just ended on the account - for as long as a token lives - checked beside the
+version: a design of its own, not built (`docs/roadmap.md`). "Sign out all others" moves the version and is instant;
+the page says both, next to the buttons, and what it tells a screen reader after an ending says the same. Someone who
+suspects a stranger ends the device and then presses the instant one.
+
+Neither call asks for the password or a two-factor code: ending is cheap to undo (that device signs in again),
+like "sign out all others". What can take an account over - changing the password, a reset - already demands the
+code from an account that has it on (`docs/two-factor.md`).
+
+**The list can show a browser twice.** A sign-in revokes nothing, so a browser that signs in again leaves its
+earlier sign-in alive until it expires (30 days) or is ended. Both are listed; the older one shows an older "last
+active", and ending it is harmless.
+
 ## Google-only accounts
 
 An account with no password has nothing to change: `POST /api/account/password` answers
@@ -258,6 +311,22 @@ standard as signing in with Google.
 The effect for an **admin** who signs in with Google only: add a password, then turn two-factor on at
 `/account` (`docs/two-factor.md`).
 
+## A copy of the data
+
+"המידע שלי" on the account page asks for a copy of what the site holds about the account: an emailed single-use link
+to the account's own address (the code first, with two-factor on), a page that makes the file only when its button
+is pressed. It is built from a classified map of the whole database and never contains a secret. The rules, the
+sections and the limits are in `docs/personal-data.md`.
+
+## Deleting the account
+
+"מחיקת החשבון" on the account page: an emailed single-use link (and the code, with two-factor on), a confirm page with a
+box that says the deletion is final, then everything the map of personal data says to erase goes - the bots and their
+exchange keys first - and the consents and the security log stay, as the privacy policy says. **The site never closes
+positions or cancels keys at the exchange**: the page and the last email say so. Closed to an admin, and while the
+"this was not me" link of an address change is live. The whole flow, the rules, the codes and what is kept are in
+`docs/personal-data.md`, "Deleting an account".
+
 ## Error codes
 
 | Code                                                   | Status | Meaning                                                                                                                                                                 |
@@ -275,6 +344,7 @@ The effect for an **admin** who signs in with Google only: add a password, then 
 | `PASSWORD_ALREADY_SET`                                 | 409    | Adding a password to an account that has one.                                                                                                                           |
 | `REAUTH_REQUIRED`                                      | 403    | Adding a password without a live grant: Google has to be shown again.                                                                                                   |
 | `ACCOUNT_CHANGED`                                      | 409    | The password or the account changed while the request was being handled.                                                                                                |
+| `CURRENT_DEVICE`                                       | 409    | Ending a device: it is the one the request comes from. Sign out instead.                                                                                                |
 | `EMAIL_NOT_VERIFIED`                                   | 403    | The account is not verified.                                                                                                                                            |
 | `UNAUTHORIZED`                                         | 401    | No session, or the session ended.                                                                                                                                       |
 | `UNSUPPORTED_MEDIA_TYPE`                               | 415    | The body is not JSON.                                                                                                                                                   |
@@ -295,10 +365,12 @@ password. Nothing is left half-changed in a way that keeps an old session alive.
 
 ## Web
 
-`/account` (verified users): four cards - "פרטים" (the email, with "החלפת כתובת": the new address, the
+`/account` (verified users): five cards - "פרטים" (the email, with "החלפת כתובת": the new address, the
 password and, with two-factor on, the code; afterwards the card says a link went to the new address while
 the account keeps the old one - and the name, renamed in place), "שינוי סיסמה" (current + new twice; a Google-only account sees "הוספת סיסמה"
-instead), "אימות דו-שלבי" and "מכשירים מחוברים". `/account/add-password` is where the first password
+instead), "אימות דו-שלבי", "מכשירים מחוברים" (the list, a "ניתוק" for each other device, and the instant "ניתוק מכל המכשירים האחרים"), "המידע שלי" (a copy of the data, `docs/personal-data.md`) and "מחיקת החשבון".
+`/account/export` is where that copy's emailed link lands, `/account/delete` where the deletion's does, and
+`/account-deleted` is where a deleted account ends (public). `/account/add-password` is where the first password
 is chosen, and `/account/confirm-email` is where the emailed link lands (it redeems the token once and takes it
 out of the address bar; a visitor is sent to sign in and brought back with it). `/undo-email-change` is the "this was not
 me" page, open to everyone (`docs/web.md`). The user's name in the bar is the way in; the phone menu has "החשבון שלי". See
@@ -306,8 +378,10 @@ me" page, open to everyone (`docs/web.md`). The user's name in the bar is the wa
 
 ## Not covered yet
 
-- **Changing the email of an account that never verified it** (a typo at registration): the account area
-  is closed to an unverified account like the rest of the product, so there is no way to fix it yet.
-- **Deleting the account**, which touches bots and exchange keys.
-- **Listing the devices** one by one: only "all the others" is offered.
-  Changing the password and a reset already demand the code from an account that has it on.
+- **Accounts that never verify**: nothing removes an unverified account on a timer, so a mistyped address that
+  was never fixed stays on its account until the real owner of the address claims it - registering, resetting
+  the password or signing in with Google erases the unverified holder and opens a verified account
+  (`docs/email-verification.md`, "An address held by an account that never verified it"). Fixing the address is
+  built too ("Wrong address"). A **verified** account that changes its address to one an unverified account holds
+  still gets `EMAIL_TAKEN`; a retention rule for the rest needs a scheduled job.
+- **Naming or locating a device** beyond the browser, the system and the address: there is no device name to set, and the address is not looked up for a place.

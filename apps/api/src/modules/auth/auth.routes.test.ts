@@ -2,11 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../../app.js';
 import {
+  ACCEPTED_LEGAL,
   createTestEnv,
   createTestLogger,
   lockAccountBeforeNextClaim,
   useMemoryMongo,
   waitForAuditCount,
+  waitForAuditEntry,
 } from '../../test/helpers.js';
 import { AuditLogModel } from '../audit/audit-log.model.js';
 import { UserModel } from '../users/user.model.js';
@@ -26,6 +28,7 @@ const VALID = {
   email: 'shalom@example.com',
   password: 'correct horse battery staple',
   displayName: 'Shalom',
+  legal: ACCEPTED_LEGAL,
 };
 
 const register = (body: Record<string, unknown> = VALID) =>
@@ -75,9 +78,31 @@ describe('POST /api/auth/register', () => {
 
   it('rejects a duplicate email, regardless of case', async () => {
     await register();
+    // A verified address is its owner's for good (an unverified one can be claimed: address-claim.routes.test.ts).
+    await UserModel.updateOne({ email: 'shalom@example.com' }, { $set: { emailVerified: true } });
     const res = await register({ ...VALID, email: 'SHALOM@example.com' });
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe('EMAIL_TAKEN');
+  });
+
+  it('answers EMAIL_TAKEN, not a 500, when the address is taken between the look and the write', async () => {
+    await register();
+    // The look says "free" although it is not: another registration (or a correction of an unverified
+    // account) took the address a moment ago. The unique index has the last word.
+    const exists = vi.spyOn(UserModel, 'exists').mockResolvedValueOnce(null as never);
+    try {
+      const res = await register({ ...VALID, displayName: 'Someone else' });
+      expect(res.status).toBe(409);
+      expect(res.body.error.code).toBe('EMAIL_TAKEN');
+    } finally {
+      exists.mockRestore();
+    }
+    expect(await UserModel.countDocuments({ email: 'shalom@example.com' })).toBe(1);
+    await waitForAuditEntry({
+      action: 'auth.register',
+      outcome: 'failure',
+      'metadata.reason': 'email_taken_meanwhile',
+    });
   });
 
   it('rejects a weak password with a useful message', async () => {
@@ -164,7 +189,7 @@ describe('POST /api/auth/login', () => {
     `checks only ${MAX_FAILED_LOGINS} of the guesses that all arrive at the same moment`,
     { timeout: 20_000 },
     async () => {
-      await register();
+      const userId = (await register()).body.user.id as string;
 
       const results = await Promise.all(
         Array.from({ length: 20 }, (_unused, i) =>
@@ -182,14 +207,14 @@ describe('POST /api/auth/login', () => {
       expect(user?.failedLoginCount).toBe(MAX_FAILED_LOGINS);
       expect(user?.lockedUntil).toBeInstanceOf(Date);
       await waitForAuditCount(
-        { action: 'auth.login', 'metadata.reason': 'wrong_password' },
+        { action: 'auth.login', 'metadata.reason': 'wrong_password', actorUserId: userId },
         MAX_FAILED_LOGINS,
       );
     },
   );
 
   it('refuses even the right password when the account was locked after the request read it', async () => {
-    await register();
+    const userId = (await register()).body.user.id as string;
     // Guesses in flight lock the account between this request's read and its claim.
     lockAccountBeforeNextClaim(VALID.email);
 
@@ -202,7 +227,10 @@ describe('POST /api/auth/login', () => {
     expect(cookiesOf(res)['rt']).toBeUndefined();
     const user = await UserModel.findOne({ email: VALID.email }).select('+failedLoginCount');
     expect(user?.failedLoginCount).toBe(0);
-    await waitForAuditCount({ action: 'auth.login', 'metadata.reason': 'locked' }, 1);
+    await waitForAuditCount(
+      { action: 'auth.login', 'metadata.reason': 'locked', actorUserId: userId },
+      1,
+    );
   });
 
   it('signs in on the last attempt before the limit, and the account is not left locked', async () => {
@@ -288,13 +316,17 @@ describe('POST /api/auth/login', () => {
   });
 
   it('records both failed and successful attempts in the audit log', async () => {
-    await register();
+    const registered = await register();
+    const userId = registered.body.user.id as string;
     await login({ email: VALID.email, password: 'wrong password here' });
     await login({ email: VALID.email, password: VALID.password });
-    // Audit writes are fire-and-forget; give them a tick to land.
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    // Audit writes are fire-and-forget: wait for THIS account's entries - one written late by an
+    // earlier test must not be mistaken for them.
+    await waitForAuditCount({ action: 'auth.login', actorUserId: userId }, 2);
 
-    const entries = await AuditLogModel.find({ action: 'auth.login' }).sort({ createdAt: 1 });
+    const entries = await AuditLogModel.find({ action: 'auth.login', actorUserId: userId }).sort({
+      createdAt: 1,
+    });
     expect(entries.map((e) => e.outcome)).toEqual(['failure', 'success']);
     expect(JSON.stringify(entries)).not.toContain(VALID.password);
   });
@@ -372,6 +404,7 @@ describe('POST /api/auth/refresh', () => {
 
   it('revokes the whole family when a rotated token is replayed (theft detection)', async () => {
     const signedIn = await register();
+    const userId = signedIn.body.user.id as string;
     // Legitimate rotation: the victim's browser now holds `rotated`.
     const rotated = await request(app)
       .post('/api/auth/refresh')
@@ -393,8 +426,9 @@ describe('POST /api/auth/refresh', () => {
     const live = await RefreshSessionModel.countDocuments({ revokedAt: { $exists: false } });
     expect(live).toBe(0);
 
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    expect(await AuditLogModel.countDocuments({ action: 'auth.refresh_reuse_detected' })).toBe(1);
+    // This account's entry only: the test before this one replays a token too, and its entry can
+    // land after the collections were cleaned.
+    await waitForAuditCount({ action: 'auth.refresh_reuse_detected', actorUserId: userId }, 1);
   });
 
   it('refuses an expired refresh token', async () => {

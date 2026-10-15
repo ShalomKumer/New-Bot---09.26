@@ -5,6 +5,7 @@ import { googleOAuthConfig, type Env } from './platform/env.js';
 import type { Logger } from './platform/logger.js';
 import { createConsoleMailer, type Mailer } from './platform/mail/mailer.js';
 import { createErrorHandler, notFoundHandler } from './platform/http/error-handler.js';
+import { requestForLog } from './platform/http/request-log.js';
 import {
   createCorsMiddleware,
   createGlobalRateLimit,
@@ -17,6 +18,10 @@ import {
 } from './modules/account/account.routes.js';
 import { createAccountService } from './modules/account/account.service.js';
 import { createAddPasswordService } from './modules/account/add-password.service.js';
+import { createDataExportService } from './modules/account/data-export/data-export.service.js';
+import { createDeleteAccountService } from './modules/account/delete-account/delete-account.service.js';
+import { createDevicesRouter } from './modules/account/devices/devices.routes.js';
+import { createDevicesService } from './modules/account/devices/devices.service.js';
 import { createEmailChangeUndoRouter } from './modules/account/email-change/email-change-undo.routes.js';
 import { createEmailChangeUndoService } from './modules/account/email-change/email-change-undo.service.js';
 import { createEmailChangeService } from './modules/account/email-change/email-change.service.js';
@@ -25,10 +30,23 @@ import { createTwoFactorService } from './modules/auth/two-factor/two-factor.ser
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { createAuthService } from './modules/auth/auth.service.js';
 import { createRequireAuth, requireVerifiedEmail } from './modules/auth/auth.middleware.js';
+import { requireLegalConsent } from './modules/legal/legal.middleware.js';
+import { createLegalRouter } from './modules/legal/legal.routes.js';
+import { createLegalService } from './modules/legal/legal.service.js';
 import {
   createGoogleOAuthClient,
   type GoogleOAuthClient,
 } from './modules/auth/google/google-client.js';
+import { createAdminAuditRouter } from './modules/admin-audit/admin-audit.routes.js';
+import { createAdminAuditService } from './modules/admin-audit/admin-audit.service.js';
+import { createAdminConsentsRouter } from './modules/admin-consents/admin-consents.routes.js';
+import { createAdminConsentsService } from './modules/admin-consents/admin-consents.service.js';
+import { createAdminMessagesRouter } from './modules/admin-messages/admin-messages.routes.js';
+import { createAdminMessagesService } from './modules/admin-messages/admin-messages.service.js';
+import { createContactRouter } from './modules/contact/contact.routes.js';
+import { createContactService } from './modules/contact/contact.service.js';
+import { createAdminUsersRouter } from './modules/admin-users/admin-users.routes.js';
+import { createAdminUsersService } from './modules/admin-users/admin-users.service.js';
 import { createAdminBotsRouter, createBotsCatalogRouter } from './modules/bots/bot.routes.js';
 import { createBotNotifier } from './modules/bots/bot-notifier.js';
 import { createBotService } from './modules/bots/bot.service.js';
@@ -93,7 +111,7 @@ export const createApp = ({
   // One proxy hop (load balancer) so client IPs are correct for rate limiting.
   app.set('trust proxy', 1);
 
-  app.use(pinoHttp({ logger }));
+  app.use(pinoHttp({ logger, serializers: { req: requestForLog } }));
   app.use(createSecurityHeaders(env));
   app.use(createCorsMiddleware(env));
   app.use(createGlobalRateLimit(env));
@@ -116,6 +134,24 @@ export const createApp = ({
       requireVerifiedEmail(req, res, next);
     });
   };
+
+  // The product routes (bots, connections, guides, admin) also need the terms and the privacy policy
+  // accepted in their current versions. The account routes do not: whoever has not accepted can still
+  // manage the account, read the documents, accept them, and sign out.
+  const requireProductAuth: RequestHandler = (req, res, next) => {
+    requireVerifiedAuth(req, res, (err?: unknown) => {
+      if (err !== undefined) {
+        next(err);
+        return;
+      }
+      requireLegalConsent(req, res, next);
+    });
+  };
+
+  app.use(
+    '/api/legal',
+    createLegalRouter({ service: createLegalService({ logger }), requireAuth }),
+  );
 
   const appMailer = resolveMailer(env, logger, mailer);
 
@@ -153,6 +189,8 @@ export const createApp = ({
         sessions,
         twoFactor,
       }),
+      dataExport: createDataExportService({ env, logger, mailer: appMailer, twoFactor }),
+      deleteAccount: createDeleteAccountService({ env, logger, mailer: appMailer, twoFactor }),
       twoFactor: createTwoFactorSettingsService({
         logger,
         mailer: appMailer,
@@ -176,6 +214,56 @@ export const createApp = ({
     '/api/auth/sign-out-others',
     createSignOutOthersRouter({ env, service: accountService, requireAuth: requireVerifiedAuth }),
   );
+  // The devices signed in to this account, one by one - under `/api/auth` for the same reason.
+  app.use(
+    '/api/auth/sessions',
+    createDevicesRouter({
+      env,
+      service: createDevicesService({ logger }),
+      requireAuth: requireVerifiedAuth,
+    }),
+  );
+
+  // Writing to the operator. Open to a visitor too (the people who need it most cannot sign in); the signed-in
+  // route needs only a session - not a verified address, not the documents.
+  app.use(
+    '/api/contact',
+    createContactRouter({ env, service: createContactService({ logger }), requireAuth }),
+  );
+
+  // The operator's window on the people who have an account. Admin with two-factor only, read only.
+  app.use(
+    '/api/admin/users',
+    createAdminUsersRouter({
+      service: createAdminUsersService({ logger }),
+      requireAuth: requireProductAuth,
+    }),
+  );
+  // The security log, read by the operator. The same gate, read only.
+  app.use(
+    '/api/admin/audit',
+    createAdminAuditRouter({
+      service: createAdminAuditService({ logger }),
+      requireAuth: requireProductAuth,
+    }),
+  );
+  // How many accepted the documents in force, and who has not. The same gate, read only, counts only.
+  app.use(
+    '/api/admin/consents',
+    createAdminConsentsRouter({
+      service: createAdminConsentsService({ logger }),
+      requireAuth: requireProductAuth,
+    }),
+  );
+
+  // The inbox of what people wrote to the operator. The same gate; the one write marks a message handled.
+  app.use(
+    '/api/admin/messages',
+    createAdminMessagesRouter({
+      service: createAdminMessagesService({ logger }),
+      requireAuth: requireProductAuth,
+    }),
+  );
 
   const botService = createBotService({
     env,
@@ -184,11 +272,11 @@ export const createApp = ({
   });
   app.use(
     '/api/admin/bots',
-    createAdminBotsRouter({ service: botService, requireAuth: requireVerifiedAuth }),
+    createAdminBotsRouter({ service: botService, requireAuth: requireProductAuth }),
   );
   app.use(
     '/api/bots',
-    createBotsCatalogRouter({ service: botService, requireAuth: requireVerifiedAuth }),
+    createBotsCatalogRouter({ service: botService, requireAuth: requireProductAuth }),
   );
 
   // A bot carries its own exchange sub-account: starting one verifies the key through these.
@@ -199,21 +287,27 @@ export const createApp = ({
   });
   app.use(
     '/api/connections',
-    createConnectionsRouter({ service: connectionService, requireAuth: requireVerifiedAuth }),
+    createConnectionsRouter({
+      service: connectionService,
+      // Seeing, renaming, pausing and deleting a bot stay open without the documents; the router
+      // closes what starts a bot or changes where it trades.
+      requireAuth: requireVerifiedAuth,
+      requireLegal: requireLegalConsent,
+    }),
   );
 
   const guideService = createGuideService({ logger });
   app.use(
     '/api/guides',
-    createGuidesRouter({ service: guideService, requireAuth: requireVerifiedAuth }),
+    createGuidesRouter({ service: guideService, requireAuth: requireProductAuth }),
   );
   app.use(
     '/api/admin/guides',
-    createAdminGuidesRouter({ service: guideService, requireAuth: requireVerifiedAuth }),
+    createAdminGuidesRouter({ service: guideService, requireAuth: requireProductAuth }),
   );
   app.use(
     '/api/guide-images',
-    createGuideImagesRouter({ service: guideService, requireAuth: requireVerifiedAuth }),
+    createGuideImagesRouter({ service: guideService, requireAuth: requireProductAuth }),
   );
 
   app.use(notFoundHandler);

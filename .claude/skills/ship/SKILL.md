@@ -33,6 +33,15 @@ Run `/code-review` and `/security-review` against this branch's diff (`dev...HEA
 uncommitted changes) — every time, no exceptions for auth/money/UI work. Fix what they find, or
 tell the user why a finding doesn't apply, before moving on.
 
+## 3b. Iron rules
+
+Open `docs/compliance.md` and go through the rows the plan named under "Iron rules touched", plus any row the diff
+touched without the plan saying so (a new cookie or storage key, an external host in a script, link, font or image,
+a new stored field, a new form, a new `<img>`, text shown to other visitors). For each: is it still true, and is the
+row's status and "how it is met" still accurate? Update the row in this same PR when the answer changed, and tell the
+user in the hand-off what moved. If the diff changes `package.json` or the lockfile, `pnpm licenses:check` (inside
+`pnpm verify` below) must pass; a licence it refuses is decided by the user, never added to the allow-list silently.
+
 ## 4. Verify (what CI runs)
 
 ```bash

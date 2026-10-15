@@ -12,12 +12,15 @@ minimalist UI, Hebrew RTL, light default + dark.
 
 ## Commands
 
-- `pnpm verify` — format:check + lint + typecheck + tests. What CI runs. Must be green before commit.
-- `pnpm --filter @app/shared build` — required before api typecheck/tests after touching `shared`.
+- `pnpm verify` — format:check + lint + typecheck + tests + licences. What CI runs. Must be green before commit.
+- `pnpm licenses:check` — fails on a production dependency whose licence is not on the allow-list (iron rule C4).
+- `pnpm --filter @app/shared build` — required before api typecheck/tests after touching `shared`, and on a
+  fresh clone or worktree before the api OR web tests.
 - `pnpm --filter @app/api test:run` / `pnpm --filter @app/web test:run` — one app's tests (faster loop).
 - `pnpm dev` — API on :3000 and web on :5173; the web dev server proxies `/api` to the API.
 - `pnpm db:ping` / `pnpm db:indexes` — verify the DB connection / create the money-safety indexes.
 - `pnpm admin:grant -- <email>` — the only way an account becomes an admin (nothing in the product does it).
+- `pnpm admin:finish-deletions` — finishes the erasure of an account whose deletion was cut off (`closing`); safe to run twice.
 
 ## Git flow (non-negotiable)
 
@@ -76,8 +79,46 @@ minimalist UI, Hebrew RTL, light default + dark.
   only when its email is already verified on our side (see `docs/google-oauth.md`). A Google-only
   account gets a password only with a single-use grant - proof that this browser has just shown Google
   again, for the account's own `sub` - never on a session alone (`docs/account.md`).
+- Legal consent: terms, privacy policy and risk disclosure are versioned (`CURRENT_LEGAL_VERSIONS` in
+  `@app/shared`). Registration and `/api/legal/accept` carry the versions the person SAW (anything but the
+  version in force is `409 LEGAL_VERSION_OUTDATED`); starting a bot needs `riskAccepted`, checked before the key
+  leaves for the exchange. The evidence (`consents`, append-only) is written BEFORE the account's flags, and
+  `requireLegalConsent` closes every product route without them (`403 LEGAL_CONSENT_REQUIRED`) - except
+  seeing, renaming, pausing and deleting a bot, which stay open (whoever declines new terms can still stop it). The texts are
+  drafts for a lawyer, pinned to their version by a test (see `docs/legal.md`, "Before launch").
+- Personal data: every collection and every field of the database is classified in one map
+  (`modules/account/data-export/personal-data-map.ts`) - given back to the person in their copy, or kept out with
+  the reason - and a test fails for a model or a field that is not in it, an exported field the schema hides, or
+  one that looks like a credential. A person's copy is built from that map alone (an emailed single-use link to
+  their own address, the file made only when the button is pressed, nothing stored), so a new secret cannot
+  reach it by accident. Add a model or a field -> classify it in the same change (see `docs/personal-data.md`).
+  Deleting an account reads the same map (`onDelete` on every collection: erased, or kept with the reason - only the
+  consents and the security log are kept, pinned by a test): an emailed single-use link, a confirm page, then ONE atomic
+  claim (`closing`, sessions ended) before anything is erased, the bots and exchange keys first, the account last, and a
+  second sweep for a write in flight. Closed to admins and while an address change can still be undone. The site never
+  closes positions or cancels exchange keys, and says so.
+- The operator's window on people (`docs/admin.md`) is read only, for an admin with two-factor, and its answers are an
+  allowlist in two layers (an inclusion `$project`, then a mapper): whether there is a password is computed in the
+  database, never the hash; a test seeds every kind of secret and pins every key, and ties the projected account
+  fields to the personal-data map. Every look is recorded under the admin (`admin.users_list`, `admin.user_view`
+  with the person) BEFORE it is answered and awaited (`recordStrict`): a look that cannot be recorded does not
+  happen. What was typed in the search is in no log: the request log writes the path only, never the query string
+  (`platform/http/request-log.ts`), and `metaOf` cuts the browser string to what the log stores so a long header
+  cannot make an entry fail. The operator's view of the security log (`/api/admin/audit`) follows the same rules: its answer is
+  built from named fields (the free-form `metadata` is read for its short `reason` only), the actions are one typed list
+  (`AUDIT_ACTIONS` in `@app/shared`), every look is recorded before it is answered (`admin.audit_list`), and every index of the log ends in `_id`. The consents
+  report (`/api/admin/consents`) is counts only, built on the gate's own rule (`legalPendingOf`; the people list's
+  `?legal=` filter is tied to it by a test), and recorded before it is answered (`admin.consents_report`). The operator's
+  inbox (`/api/admin/messages`, what people write from `/contact`) follows the same rules - an allowlisted answer, every
+  look and the one write (mark handled) recorded BEFORE they happen - and treats an address a visitor typed as unproven:
+  the page says so, and no account is changed because of such a message. A message from an account holds no address (read
+  from the account), a visitor's expires and goes with an account that had the address (a `person` collection with an
+  `addressField` in the map), a text shaped like an exchange key is refused before it is stored, and five a day is the
+  limit per account (a visitor is held by the limit per IP; `docs/admin.md`, "The inbox").
 - Email links are single-use and only their SHA-256 is stored. Verification: 24h, redeemed only by
-  the signed-in account it was issued to (see `docs/email-verification.md`). Password reset: 1h,
+  the signed-in account it was issued to, and only against the address it was sent to - an unverified
+  account that mistyped it moves the address itself, with the current password, and gets a fresh link
+  (see `docs/email-verification.md`). Password reset: 1h,
   redeemed WITHOUT a session (whoever forgot the password cannot sign in), so it is the one link that
   can take over an account - the request route answers every address identically and before it works,
   and redeeming ends every session of the account and signs nobody in (see `docs/password-reset.md`).
@@ -86,12 +127,43 @@ minimalist UI, Hebrew RTL, light default + dark.
   account must not be able to cut the owner's way back), it puts the address back and chooses a new
   password in the same write, asks the two-factor code before the link is spent, and while it is live
   nobody can register with that address (see `docs/account.md`, "If the change was not yours").
+  An address held by an account that NEVER verified it is not taken for good: whoever proves the inbox - an
+  emailed single-use claim link (1h, one row per address, the 60 s cooldown one atomic upsert; mailed by a
+  registration or by a reset request), or Google - erases that holder the way a deletion does (one atomic claim,
+  then the map; never a verified account, an admin, a suspended or closing one, or an address held for an undo)
+  and a VERIFIED account is made with the name and password chosen at that moment, never ones typed with the
+  request (see `docs/email-verification.md`, "An address held by an account that never verified it").
   Emails go through `platform/mail/mailer.ts`; the console mailer refuses to run in production.
+
+## Iron rules (the user's, 2026-10-15 - for this project and every project after it)
+
+Legal, accessibility, server security and licences. The full table - id, status, how each is met, how to check it, who
+owns it - is `docs/compliance.md`; read the rows a task touches. The ones that are never negotiable:
+
+- **Law and consent:** a privacy policy, terms and cookies text that match what the site really does; a notice (with
+  its link) at every form that collects data; deletion of the account; only the data that is needed; no cookie, script,
+  font, map, video or captcha from another host unless consent and the policy text come first, in the same PR.
+- **Honesty:** no invented reviews, no claim the site cannot back, a refund policy before the first charge, affiliate
+  links labelled as such, real business details (not `[placeholders]`) before launch.
+- **Payments:** a hosted checkout of a licensed provider only; a card number never reaches our server or database.
+- **Accessibility:** WCAG 2.1 AA at least - contrast, alt text, keyboard-only forms, clear button labels - and a
+  published accessibility statement page.
+- **Server:** injection and XSS closed, HTTPS only, every route rate-limited, no internal error text to a visitor,
+  sessions that end when unused, a confirmed address before anything is open, bots blocked at forms (Turnstile, not
+  reCAPTCHA), automatic backups that have been restored once.
+- **Licences:** a font or an icon set only under an open licence, self-hosted, with its licence text kept; a
+  dependency only under an allow-listed licence (`pnpm licenses:check`); no copied code or images.
+- **Age and abuse:** the minimum age is stated and accepted; text that one visitor shows to another is filtered and can
+  be reported.
+
+Every plan ends with one line, "Iron rules touched: <ids>" (or "none"), and `/ship` checks those rows before a push.
+A row that is not _Met_ is scheduled in `docs/roadmap.md`, never just remembered. A new rule goes into
+`docs/compliance.md` and into the user-level `~/.claude/CLAUDE.md`.
 
 ## Feature lifecycle (use the repo skills, every time)
 
 1. `/new-feature <feature/x>` — verifies the previous branch was merged, syncs `dev`, branches,
-   then plans. **Tell the user to switch to Opus for this planning step**, wait for confirmation.
+   then plans (the plan names the iron rules it touches). **Tell the user to switch to Opus for this planning step**, wait for confirmation.
 2. User approves the plan ("מאשר") → **tell the user to switch to Sonnet for the execution**,
    wait for confirmation → build in small chunks with tests, one commit per chunk.
    While building, `pnpm verify` runs after every chunk. An independent **QA agent** (Agent
@@ -148,9 +220,18 @@ Check the session's skill list at the start of every session for their exact ski
 
 ## Working style
 
+- **Start of an interactive session:** read the "Where we stopped" section of `docs/roadmap.md` (find it with `grep -n`
+  and read only that section, not the whole file), and make the skill and plugin check of "Plugins" above. Unless the
+  user's first message already names a task, tell them in Hebrew where things stand and wait for their decision; never
+  start a feature or a stage on your own. Sub-agents and non-interactive runs skip this. Every feature's last docs
+  commit refreshes the section.
 - Plan → confirm with the user → build in small chunks → tests → review skills → PR. Ask when
   unclear.
 - Reply to the user in Hebrew; code and commits in English.
+- **Stages** (`docs/roadmap.md`, "Stages"): the project is a map of stages, one open at a time. After every
+  feature, report the stage to the user: what it is, what was done, what is left, and the percent. When a stage is
+  finished, describe in full detail everything it holds and ask whether to move on - **never start the next stage
+  without the user's explicit approval.**
 - Keep context lean: `tail`/`grep` tool output, don't re-read unchanged files. No subagents for
   ordinary exploration — but do use the Agent tool where a skill's own instructions call for it
   (e.g. `/security-review`'s sub-task methodology), since that keeps large diffs out of the main
@@ -163,14 +244,18 @@ Check the session's skill list at the start of every session for their exact ski
 
 - `docs/database.md` — Atlas setup, indexes, backups (required before real users).
 - `docs/google-oauth.md` — Google sign-in flow, error codes, console setup.
-- `docs/email-verification.md` — verification flow, rules, error codes, mail setup.
+- `docs/email-verification.md` — verification flow, rules, error codes, mail setup, fixing a mistyped address, and taking over an address an unverified account holds.
 - `docs/password-reset.md` — password reset: the link, the sessions it ends, the rules, the error codes.
-- `docs/account.md` — the account page: rename, change email (a link to the new address, and the "this was not me" link back), change password (shares the login lock), sign out other devices.
+- `docs/account.md` — the account page: rename, change email (a link to the new address, and the "this was not me" link back), change password (shares the login lock), the devices signed in (listed, ended one by one, or all the others at once).
+- `docs/admin.md` — the operator's window on the people who have an account, on the security log, on the consents and the inbox of messages (read only but for marking a message handled, every look recorded, what never leaves and the tests that pin it).
 - `docs/two-factor.md` — two-factor (TOTP) and backup codes: turning it on, the sign-in challenge, the code lock and replay, the admin gate, lost phone.
+- `docs/compliance.md` — the iron rules: law and consent, honesty, accessibility, server security, licences. Status of each, how it is met and checked, where a gap is scheduled.
+- `docs/legal.md` — terms, privacy policy and risk disclosure: versions, the recorded consent, what is gated, and what must happen before launch.
+- `docs/personal-data.md` — the map of the personal data the site holds (the base of data export and account deletion), the copy a person can download, and how an account is deleted.
 - `docs/web.md` — web app: dev proxy, routes and guards, API client, forms, test helpers.
 - `docs/design.md` — locked design tokens (colors, shape, type) for `apps/web`.
 - `docs/bots-connections.md` — strategies and users' bots (each with its own sub-account): routes, rules, the decision, error codes.
 - `docs/connection-guide.md` — start-trading flow, per-exchange guide and screenshots, adding an exchange.
 - `docs/binance-adapter.md` — the Binance testnet adapter, `BINANCE_NETWORK`, one connection per sub-account, why testnet only.
-- `docs/roadmap.md` — what's committed next; `/new-feature` checks it before branching.
+- `docs/roadmap.md` — the stages, what's committed next (`/new-feature` checks it before branching), and "Where we stopped", the snapshot a new session reads first.
 - Architecture (living): https://claude.ai/code/artifact/403305d0-578a-48bc-a683-35fb92cfc434

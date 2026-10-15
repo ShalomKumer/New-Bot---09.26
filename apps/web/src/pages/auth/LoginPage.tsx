@@ -147,6 +147,13 @@ export const LoginPage = () => {
           להרשמה
         </Link>
       </p>
+      {/* The people who cannot get in are the ones who most need to find help or write to us. */}
+      <p className="text-center text-sm text-ink-muted">
+        לא מצליחים להיכנס?{' '}
+        <Link to="/help" className="font-medium text-accent underline-offset-4 hover:underline">
+          מה אפשר לעשות
+        </Link>
+      </p>
     </Layout>
   );
 };

@@ -20,15 +20,12 @@ import {
   validatePasswordConfirmation,
   validateSecondFactor,
 } from './validation.js';
+import { tokenOfHash } from './tokenOfHash.js';
 
 type Field = 'password' | 'confirmation' | 'twoFactorCode';
 type Errors = Partial<Record<Field, string | undefined>>;
 /** `dead`: the link is missing, wrong, expired or used - nothing here can work any more. */
 type Stage = 'form' | 'done' | 'dead';
-
-/** The link carries its token in the fragment, which no server - ours, a CDN, a proxy - ever sees. */
-const tokenOfHash = (hash: string): string | null =>
-  new URLSearchParams(hash.replace(/^#/, '')).get('token');
 
 export interface NewPasswordFlowProps {
   readonly title: string;

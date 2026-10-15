@@ -1,7 +1,7 @@
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose, { type Types } from 'mongoose';
 import { afterAll, afterEach, beforeAll, expect, vi } from 'vitest';
-import type { ExchangeId } from '@app/shared';
+import { CURRENT_LEGAL_VERSIONS, type ExchangeId, type LegalAcceptance } from '@app/shared';
 import { parseEnv, type Env } from '../platform/env.js';
 import { createLogger } from '../platform/logger.js';
 import { createMemoryMailer } from '../platform/mail/mailer.js';
@@ -77,15 +77,25 @@ export const connectionAccountFixture = (overrides: Record<string, unknown> = {}
 };
 
 /**
+ * What ties an audit lookup to the test that made it: the actor, or - for an event that has none,
+ * such as a sign-in with an unknown address - a `createdAt` later than something the test did first.
+ */
+export type AuditScope =
+  { actorUserId: Types.ObjectId | string } | { createdAt: { $gt: Date } | { $gte: Date } };
+
+/**
  * The audit log is written fire-and-forget, so a test that reads it straight after the response
  * can beat the write - which happens under load. These wait until the expected entries have landed.
  *
  * The same write can also land late in the other direction: after the test that caused it has ended
  * and the collections were cleaned. Such an entry looks like the next test's own, so a filter that
- * names only the action and outcome can match it. Add the actor (`actorUserId`), or `createdAt`
- * later than something the test did first.
+ * names only the action and outcome can match it. `waitForAuditCount` therefore does not compile
+ * without an `AuditScope`.
  */
-export const waitForAuditCount = (filter: Record<string, unknown>, count: number): Promise<void> =>
+export const waitForAuditCount = (
+  filter: Record<string, unknown> & AuditScope,
+  count: number,
+): Promise<void> =>
   vi.waitFor(async () => {
     expect(await AuditLogModel.countDocuments(filter)).toBe(count);
   });
@@ -112,6 +122,59 @@ export const lockAccountBeforeNextClaim = (email: string): void => {
       return original(...args).select(...fields);
     },
   })) as never);
+};
+
+/**
+ * Lets a test choose when a lookup of a user returns, to force the order in which requests that run
+ * at the same time meet the database. `hook` gets the field the lookup is by (the only key of its
+ * filter, or '' for any other shape) and a function that performs it; it returns a promise to take
+ * the lookup over, or `undefined` to let it run as it is. A lookup taken over is a plain promise, not
+ * a query: hook only lookups whose caller awaits them as they are (no `.select`, `.lean`, `.exec`).
+ * Needs `vi.restoreAllMocks()` after the test.
+ */
+export const interceptUserLookups = (
+  hook: (field: string, perform: () => Promise<unknown>) => Promise<unknown> | undefined,
+): void => {
+  const original = UserModel.findOne.bind(UserModel) as unknown as (
+    ...args: unknown[]
+  ) => PromiseLike<unknown>;
+  vi.spyOn(UserModel, 'findOne').mockImplementation(((
+    filter: Record<string, unknown> | undefined,
+    ...rest: unknown[]
+  ) => {
+    const keys = Object.keys(filter ?? {});
+    const perform = async () => original(filter, ...rest);
+    return hook(keys.length === 1 ? keys[0]! : '', perform) ?? original(filter, ...rest);
+  }) as never);
+};
+
+/**
+ * Opens once `count` callers have reached it; one that comes after it opened goes straight through.
+ * If the others have not come `timeoutMs` after the first, it fails the ones waiting instead of
+ * leaving their requests hanging past the test.
+ */
+export const gate = (count: number, timeoutMs = 3_000): (() => Promise<void>) => {
+  let arrived = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let open!: () => void;
+  let fail!: (error: Error) => void;
+  const opened = new Promise<void>((resolve, reject) => {
+    open = resolve;
+    fail = reject;
+  });
+  return async () => {
+    arrived += 1;
+    if (arrived === count) {
+      clearTimeout(timer);
+      open();
+    } else if (arrived === 1) {
+      timer = setTimeout(
+        () => fail(new Error(`gate: ${String(arrived)} of ${String(count)} callers arrived`)),
+        timeoutMs,
+      );
+    }
+    await opened;
+  };
 };
 
 export const waitForAuditEntry = (filter: Record<string, unknown>) =>
@@ -171,3 +234,18 @@ export const forgetUsedCodes = async (userId: Types.ObjectId | string): Promise<
     },
   );
 };
+
+/** The terms and privacy versions in force: what a registration body carries once the box is ticked. */
+export const ACCEPTED_LEGAL: LegalAcceptance = {
+  terms: CURRENT_LEGAL_VERSIONS.terms,
+  privacy: CURRENT_LEGAL_VERSIONS.privacy,
+};
+
+/** The risk disclosure version in force: what starting a bot carries once its box is ticked. */
+export const RISK_ACCEPTED: string = CURRENT_LEGAL_VERSIONS.risk;
+
+/** What an account that accepted the documents in force remembers, for a test that writes users straight to the database. */
+export const acceptedLegalFlags = () => ({
+  termsVersion: CURRENT_LEGAL_VERSIONS.terms,
+  privacyVersion: CURRENT_LEGAL_VERSIONS.privacy,
+});

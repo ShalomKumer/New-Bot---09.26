@@ -1,6 +1,7 @@
 import { Types } from 'mongoose';
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CURRENT_LEGAL_VERSIONS } from '@app/shared';
 import { createApp } from '../../app.js';
 import {
   ExchangeAdapterError,
@@ -20,9 +21,12 @@ import {
   useMemoryMongo,
   waitForAuditCount,
   waitForAuditEntry,
+  ACCEPTED_LEGAL,
+  RISK_ACCEPTED,
 } from '../../test/helpers.js';
 import { AuditLogModel } from '../audit/audit-log.model.js';
 import { BotModel } from '../bots/bot.model.js';
+import { ConsentModel } from '../legal/consent.model.js';
 import { UserModel } from '../users/user.model.js';
 import { ConnectionModel } from './connection.model.js';
 
@@ -58,6 +62,10 @@ const fakeBinanceAdapter: ExchangeAdapter = {
   verifyApiKey: async ({ apiKey }) => {
     exchangeCalls += 1;
     if (apiKey === 'throws-key') throw new Error('exchange says: nope (raw internal detail)');
+    if (apiKey === 'account-closes-key') {
+      // The account is claimed for deletion while the exchange is being asked.
+      await UserModel.updateMany({ role: 'user' }, { $set: { status: 'closing' } });
+    }
     if (apiKey === 'unreachable-key') throw new ExchangeAdapterError('unreachable');
     if (apiKey === 'missing-id-key') return { accountId: '  ', canTrade: true, canWithdraw: false };
     if (apiKey === 'long-id-key') {
@@ -138,7 +146,7 @@ const cookieHeader = (res: request.Response): string => {
 const registerUser = async (email: string, displayName = 'Shalom') => {
   const res = await request(app)
     .post('/api/auth/register')
-    .send({ email, password: PASSWORD, displayName });
+    .send({ email, password: PASSWORD, displayName, legal: ACCEPTED_LEGAL });
   expect(res.status).toBe(201);
   const userId = res.body.user.id as string;
   await UserModel.updateOne({ _id: userId }, { $set: { emailVerified: true } });
@@ -189,6 +197,7 @@ const startBody = (botId: string, overrides: Record<string, unknown> = {}) => {
     subAccountRef: `sub-${keyCounter}`,
     apiKey: `a-valid-looking-key-${keyCounter}`,
     apiSecret: 'a-valid-looking-secret',
+    riskAccepted: RISK_ACCEPTED,
     ...overrides,
   };
 };
@@ -225,9 +234,12 @@ describe('POST /api/connections - starting a bot', () => {
   });
 
   it('refuses a signed-in user whose email is not verified', async () => {
-    const res = await request(app)
-      .post('/api/auth/register')
-      .send({ email: 'unverified@example.com', password: PASSWORD, displayName: 'Shalom' });
+    const res = await request(app).post('/api/auth/register').send({
+      email: 'unverified@example.com',
+      password: PASSWORD,
+      displayName: 'Shalom',
+      legal: ACCEPTED_LEGAL,
+    });
 
     const res2 = await startBot(cookieHeader(res), '507f1f77bcf86cd799439011');
 
@@ -592,7 +604,12 @@ describe('POST /api/connections - starting a bot', () => {
       expect([a.status, b.status].sort()).toEqual([201, 409]);
       expect(loser.body.error.code).toBe('ALREADY_CONNECTED_TO_BOT');
       expect(await ConnectionModel.countDocuments()).toBe(1);
-      await new Promise((resolve) => setTimeout(resolve, 150));
+      // Absence cannot be waited for, so wait for the winner's own entry - written in the same
+      // breath as the loser's would be - and only then look for the one that must not exist.
+      await waitForAuditCount(
+        { action: 'connection.create', outcome: 'success', actorUserId: userId },
+        1,
+      );
       expect(
         await AuditLogModel.countDocuments({
           action: 'connection.create',
@@ -966,9 +983,12 @@ describe('PUT /api/connections/:id/account/key - replacing the key behind a bot'
 
   it('refuses a signed-in user whose email is not verified, and does not ask the exchange', async () => {
     const { connection } = await setupBotWithKey();
-    const registered = await request(app)
-      .post('/api/auth/register')
-      .send({ email: 'unverified@example.com', password: PASSWORD, displayName: 'Shalom' });
+    const registered = await request(app).post('/api/auth/register').send({
+      email: 'unverified@example.com',
+      password: PASSWORD,
+      displayName: 'Shalom',
+      legal: ACCEPTED_LEGAL,
+    });
 
     const before = exchangeCalls;
     const res = await replace(cookieHeader(registered), connection.id);
@@ -1520,9 +1540,12 @@ describe('moving a bot to another sub-account - POST .../account/check and PUT .
 
     it('refuses a signed-in user whose email is not verified, and does not ask the exchange', async () => {
       const { connection } = await setupBotOnOldAccount();
-      const registered = await request(app)
-        .post('/api/auth/register')
-        .send({ email: 'unverified@example.com', password: PASSWORD, displayName: 'Shalom' });
+      const registered = await request(app).post('/api/auth/register').send({
+        email: 'unverified@example.com',
+        password: PASSWORD,
+        displayName: 'Shalom',
+        legal: ACCEPTED_LEGAL,
+      });
 
       const res = await expectNoExchangeCall(() => check(cookieHeader(registered), connection.id));
 
@@ -1697,9 +1720,12 @@ describe('moving a bot to another sub-account - POST .../account/check and PUT .
 
     it('refuses a signed-in user whose email is not verified, and does not ask the exchange', async () => {
       const { connection } = await setupBotOnOldAccount();
-      const registered = await request(app)
-        .post('/api/auth/register')
-        .send({ email: 'unverified@example.com', password: PASSWORD, displayName: 'Shalom' });
+      const registered = await request(app).post('/api/auth/register').send({
+        email: 'unverified@example.com',
+        password: PASSWORD,
+        displayName: 'Shalom',
+        legal: ACCEPTED_LEGAL,
+      });
 
       const res = await expectNoExchangeCall(() =>
         switchTo(cookieHeader(registered), connection.id),
@@ -2468,6 +2494,284 @@ describe('DELETE /api/connections/:id', () => {
   });
 });
 
+describe('the risk disclosure when a bot is started', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const consents = () => ConsentModel.find({ document: 'risk' }).lean();
+
+  it.each([
+    ['is left out', { riskAccepted: undefined }],
+    ['is not a date', { riskAccepted: 'latest' }],
+    ['is empty', { riskAccepted: '' }],
+    ['is a boolean', { riskAccepted: true }],
+  ])('refuses a start whose acceptance %s - and never asks the exchange', async (_n, overrides) => {
+    const { cookie: admin } = await registerAdmin();
+    const { cookie: user } = await registerUser('shalom@example.com');
+    const bot = await createActiveBot(admin);
+    const before = exchangeCalls;
+
+    const res = await startBot(user, bot.id, overrides);
+
+    expect(res.status).toBe(400);
+    expect(exchangeCalls).toBe(before);
+    expect(await ConnectionModel.countDocuments()).toBe(0);
+    expect(await consents()).toHaveLength(0);
+  });
+
+  it('answers 409 when the text on the page was not the one in force - before the key leaves for the exchange', async () => {
+    const { cookie: admin } = await registerAdmin();
+    const { cookie: user } = await registerUser('shalom@example.com');
+    const bot = await createActiveBot(admin);
+    const before = exchangeCalls;
+
+    const res = await startBot(user, bot.id, { riskAccepted: '2020-01-01' });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('LEGAL_VERSION_OUTDATED');
+    expect(exchangeCalls).toBe(before);
+    expect(await ConnectionModel.countDocuments()).toBe(0);
+    expect(await consents()).toHaveLength(0);
+  });
+
+  it('records the acceptance under the id of the bot it started, with who, when and from where', async () => {
+    const { cookie: admin } = await registerAdmin();
+    const { cookie: user, userId } = await registerUser('shalom@example.com');
+    const bot = await createActiveBot(admin);
+
+    const res = await startBot(user, bot.id);
+
+    expect(res.status).toBe(201);
+    const rows = await consents();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      userId: new Types.ObjectId(userId),
+      document: 'risk',
+      version: CURRENT_LEGAL_VERSIONS.risk,
+      via: 'bot_start',
+      connectionId: new Types.ObjectId(res.body.connection.id as string),
+      strategyId: new Types.ObjectId(bot.id),
+      exchange: 'binance',
+    });
+    expect(rows[0]?.ip).toBeTruthy();
+    expect(rows[0]?.createdAt).toBeInstanceOf(Date);
+  });
+
+  it('starts nothing when the proof cannot be written', async () => {
+    const { cookie: admin } = await registerAdmin();
+    const { cookie: user } = await registerUser('shalom@example.com');
+    const bot = await createActiveBot(admin);
+    vi.spyOn(ConsentModel, 'create').mockRejectedValueOnce(new Error('disk is full') as never);
+
+    const res = await startBot(user, bot.id);
+
+    expect(res.status).toBe(500);
+    expect(await ConnectionModel.countDocuments()).toBe(0);
+  });
+
+  it('records nothing for a key the exchange refuses - the person never got as far as a bot', async () => {
+    const { cookie: admin } = await registerAdmin();
+    const { cookie: user } = await registerUser('shalom@example.com');
+    const bot = await createActiveBot(admin);
+
+    const res = await startBot(user, bot.id, { apiKey: 'withdraw-key' });
+
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(await ConnectionModel.countDocuments()).toBe(0);
+    expect(await consents()).toHaveLength(0);
+  });
+
+  it('keeps the proof when the bot is deleted', async () => {
+    const { user, connection } = await setupRunningBot();
+
+    const res = await request(app).delete(`/api/connections/${connection.id}`).set('Cookie', user);
+
+    expect(res.status).toBe(204);
+    const rows = await consents();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.connectionId?.toString()).toBe(connection.id);
+  });
+
+  it('asks for nothing more when the bot is paused, resumed, or moved to another account', async () => {
+    const { user, connection } = await setupRunningBot();
+
+    const paused = await request(app)
+      .patch(`/api/connections/${connection.id}/status`)
+      .set('Cookie', user)
+      .send({ status: 'paused' });
+    const resumed = await request(app)
+      .patch(`/api/connections/${connection.id}/status`)
+      .set('Cookie', user)
+      .send({ status: 'active' });
+    const moved = await request(app)
+      .put(`/api/connections/${connection.id}/account`)
+      .set('Cookie', user)
+      .send({
+        exchange: 'binance',
+        label: 'Another sub-account',
+        subAccountRef: 'sub-other',
+        apiKey: 'another-valid-key',
+        apiSecret: 'a-valid-looking-secret',
+        expectedAccount: connection.account.token,
+      });
+
+    expect([paused.status, resumed.status, moved.status]).toEqual([200, 200, 200]);
+    expect(await consents()).toHaveLength(1);
+  });
+
+  it('is one proof per bot: two bots, two rows', async () => {
+    const { cookie: admin } = await registerAdmin();
+    const { cookie: user } = await registerUser('shalom@example.com');
+    const first = await createActiveBot(admin);
+    const second = await createActiveBot(admin);
+
+    await startBot(user, first.id);
+    await startBot(user, second.id);
+
+    expect(await consents()).toHaveLength(2);
+  });
+});
+
+describe('an account that has not accepted the documents in force', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** A user with a running bot, then a text moves on: the account has to accept again. */
+  const setupUnaccepted = async () => {
+    const running = await setupRunningBot();
+    await UserModel.updateOne(
+      { _id: running.userId },
+      { $unset: { termsVersion: 1, privacyVersion: 1 } },
+    );
+    return running;
+  };
+
+  const status = (cookie: string, id: string, next: 'active' | 'paused') =>
+    request(app)
+      .patch(`/api/connections/${id}/status`)
+      .set('Cookie', cookie)
+      .send({ status: next });
+
+  it('can still see its bots, rename the account, pause and delete - whoever declines new terms can stop what runs', async () => {
+    const { user, connection } = await setupUnaccepted();
+
+    const list = await request(app).get('/api/connections').set('Cookie', user);
+    const one = await request(app).get(`/api/connections/${connection.id}`).set('Cookie', user);
+    const renamed = await request(app)
+      .patch(`/api/connections/${connection.id}/account`)
+      .set('Cookie', user)
+      .send({ label: 'Renamed' });
+    const paused = await status(user, connection.id, 'paused');
+    const deleted = await request(app)
+      .delete(`/api/connections/${connection.id}`)
+      .set('Cookie', user);
+
+    expect([list.status, one.status, renamed.status, paused.status, deleted.status]).toEqual([
+      200, 200, 200, 200, 204,
+    ]);
+    expect(await ConnectionModel.countDocuments()).toBe(0);
+  });
+
+  it('cannot turn a bot on again, and the exchange is not asked', async () => {
+    const { user, connection } = await setupUnaccepted();
+    expect((await status(user, connection.id, 'paused')).status).toBe(200);
+
+    const res = await status(user, connection.id, 'active');
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('LEGAL_CONSENT_REQUIRED');
+    expect((await ConnectionModel.findById(connection.id))?.status).toBe('paused');
+  });
+
+  it('cannot start a bot, check a key, replace it, or move the bot to another account - and the exchange is never asked', async () => {
+    const { admin, user, connection } = await setupUnaccepted();
+    const another = await createActiveBot(admin, { key: 'another-strategy' });
+    const before = exchangeCalls;
+
+    const responses = await Promise.all([
+      startBot(user, another.id),
+      request(app)
+        .put(`/api/connections/${connection.id}/account/key`)
+        .set('Cookie', user)
+        .send({ apiKey: 'a-valid-looking-key-2', apiSecret: 'a-valid-looking-secret' }),
+      request(app)
+        .post(`/api/connections/${connection.id}/account/check`)
+        .set('Cookie', user)
+        .send({
+          exchange: 'binance',
+          apiKey: 'a-valid-looking-key-3',
+          apiSecret: 'a-valid-looking-secret',
+        }),
+      request(app).put(`/api/connections/${connection.id}/account`).set('Cookie', user).send({
+        exchange: 'binance',
+        label: 'Moved',
+        subAccountRef: 'sub-moved',
+        apiKey: 'a-valid-looking-key-4',
+        apiSecret: 'a-valid-looking-secret',
+        expectedAccount: connection.account.token,
+      }),
+    ]);
+
+    expect(responses.map((r) => [r.status, r.body.error?.code])).toEqual(
+      Array(4).fill([403, 'LEGAL_CONSENT_REQUIRED']),
+    );
+    expect(exchangeCalls).toBe(before);
+    expect(await ConnectionModel.countDocuments()).toBe(1);
+  });
+
+  it('is told the documents are the problem even for a body that is wrong in other ways', async () => {
+    const { user } = await setupUnaccepted();
+
+    const res = await request(app)
+      .post('/api/connections')
+      .set('Cookie', user)
+      .send({ botId: 'x' });
+
+    expect(res.body.error.code).toBe('LEGAL_CONSENT_REQUIRED');
+  });
+
+  it('opens again the moment the documents are accepted', async () => {
+    const { admin, user } = await setupUnaccepted();
+    const another = await createActiveBot(admin, { key: 'another-strategy' });
+    await request(app).post('/api/legal/accept').set('Cookie', user).send(ACCEPTED_LEGAL);
+
+    const res = await startBot(user, another.id);
+
+    expect(res.status).toBe(201);
+  });
+});
+
+describe('a start that cannot succeed leaves no proof of the risk disclosure', () => {
+  it('refuses a sub-account that is already connected before anything is recorded', async () => {
+    const { cookie: admin } = await registerAdmin();
+    const { cookie: alice } = await registerUser('alice@example.com', 'Alice');
+    const { cookie: bob } = await registerUser('bob@example.com', 'Bob');
+    const bot = await createActiveBot(admin);
+    expect((await startBot(alice, bot.id, { apiKey: 'shared-key' })).status).toBe(201);
+    const rowsBefore = await ConsentModel.countDocuments({ document: 'risk' });
+
+    const res = await startBot(bob, bot.id, { apiKey: 'shared-key' });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('EXCHANGE_ACCOUNT_TAKEN');
+    expect(await ConsentModel.countDocuments({ document: 'risk' })).toBe(rowsBefore);
+  });
+
+  it('answers a double submit by the same person the same way, with no second proof', async () => {
+    const { cookie: admin } = await registerAdmin();
+    const { cookie: user } = await registerUser('shalom@example.com');
+    const bot = await createActiveBot(admin);
+    expect((await startBot(user, bot.id, { apiKey: 'shared-key' })).status).toBe(201);
+
+    const again = await startBot(user, bot.id, { apiKey: 'shared-key' });
+
+    expect(again.status).toBe(409);
+    expect(await ConsentModel.countDocuments({ document: 'risk' })).toBe(1);
+  });
+});
+
 describe('turning a bot on and off', () => {
   // A failed assertion must not leave a spy behind for the tests after it.
   afterEach(() => {
@@ -2612,5 +2916,25 @@ describe('turning a bot on and off', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.connection.status).toBe('active');
+  });
+});
+
+describe('POST /api/connections - an account that is being deleted', () => {
+  it('leaves no bot behind when the account was claimed for deletion while the key was being verified', async () => {
+    const { cookie: admin } = await registerAdmin();
+    const { cookie: user, userId } = await registerUser('shalom@example.com');
+    const bot = await createActiveBot(admin);
+
+    const res = await startBot(user, bot.id, { apiKey: 'account-closes-key' });
+
+    expect(res.status).toBe(401);
+    // Nothing is left to trade for an account that is going away - and no key with it.
+    expect(await ConnectionModel.countDocuments({ userId })).toBe(0);
+    // Said in the log, so the consent that was recorded for it is not left unexplained.
+    await waitForAuditEntry({
+      action: 'connection.create',
+      outcome: 'failure',
+      'metadata.reason': 'account_not_active',
+    });
   });
 });

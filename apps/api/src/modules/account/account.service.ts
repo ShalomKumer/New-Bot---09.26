@@ -14,9 +14,7 @@ import type { IssuedTokens } from '../auth/cookies.js';
 import { passwordChangedEmail } from '../auth/password-changed-email.js';
 import { PasswordResetTokenModel } from '../auth/password-reset/password-reset-token.model.js';
 import { hashPassword, passwordContainsEmail } from '../auth/password.js';
-import { RefreshSessionModel } from '../auth/refresh-session.model.js';
-import { revokeAllSessions } from '../auth/sessions.js';
-import { hashRefreshToken } from '../auth/tokens.js';
+import { findLiveRefreshSession, revokeAllSessions } from '../auth/sessions.js';
 import {
   auditingRefusal,
   TwoFactorCodeRequiredError,
@@ -208,28 +206,14 @@ export const createAccountService = ({
         throw new UnauthorizedError();
       };
 
-      // The access cookie got the caller this far, but on its own it is a 15-minute pass. This
-      // action mints a 30-day session, so it needs proof of a whole sign-in: a live refresh token
-      // that belongs to this very account (the cookie is only sent to `/api/auth`, which is where
-      // the route lives).
-      if (refreshToken === undefined || refreshToken.length === 0)
-        return refuse('no_refresh_token');
-      const session = await RefreshSessionModel.findOne({
-        tokenHash: hashRefreshToken(refreshToken),
-        userId,
-      });
-      if (
-        session === null ||
-        session.revokedAt ||
-        session.replacedByHash ||
-        session.expiresAt <= new Date()
-      ) {
-        return refuse('refresh_token_not_live');
-      }
+      // This action mints a 30-day session, so it needs proof of a whole sign-in, not only the access
+      // cookie (see `findLiveRefreshSession`).
+      const proof = await findLiveRefreshSession(userId, refreshToken);
+      if (!proof.live) return refuse(proof.reason);
 
       // The version is compared too: a change or another sign-out that landed meanwhile wins.
       const updated = await UserModel.findOneAndUpdate(
-        { _id: userId, status: 'active', sessionVersion: session.sessionVersion },
+        { _id: userId, status: 'active', sessionVersion: proof.session.sessionVersion },
         { $inc: { sessionVersion: 1 } },
         { returnDocument: 'after' },
       );

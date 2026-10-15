@@ -33,6 +33,22 @@ export {
   type EmailChangeUndoToken,
 } from '../../modules/account/email-change/email-change-undo-token.model.js';
 export {
+  DataExportTokenModel,
+  type DataExportToken,
+} from '../../modules/account/data-export/data-export-token.model.js';
+export {
+  DeleteAccountTokenModel,
+  type DeleteAccountToken,
+} from '../../modules/account/delete-account/delete-account-token.model.js';
+export {
+  ClosedAccountModel,
+  type ClosedAccount,
+} from '../../modules/account/delete-account/closed-account.model.js';
+export {
+  AddressClaimModel,
+  type AddressClaim,
+} from '../../modules/auth/address-claim/address-claim.model.js';
+export {
   AddPasswordGrantModel,
   type AddPasswordGrant,
 } from '../../modules/auth/add-password/grant.model.js';
@@ -40,3 +56,8 @@ export {
   TwoFactorChallengeModel,
   type TwoFactorChallenge,
 } from '../../modules/auth/two-factor/challenge.model.js';
+export { ConsentModel, type Consent } from '../../modules/legal/consent.model.js';
+export {
+  ContactMessageModel,
+  type ContactMessage,
+} from '../../modules/contact/contact-message.model.js';
