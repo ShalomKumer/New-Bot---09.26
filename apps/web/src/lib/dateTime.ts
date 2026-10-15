@@ -41,14 +41,19 @@ export const isDayField = (day: string): boolean => localDayOf(day) !== null;
 /**
  * The moment a local day begins, written the way the API reads it. With `afterDays: 1` it is the start of
  * the NEXT day: the end of a range, which the API leaves out, so a chosen last day is included whole.
- * `null` for a day that does not exist, or whose moment has no four-digit year.
+ * `null` for a day that does not exist, or whose moment has no four-digit year in UTC (the API reads years
+ * 0000 to 9999). Past 9999-12-31 there is no later moment to name, so no bound; which viewer gets none depends
+ * on the zone: the day after 9999-12-31 begins in year 10000 (UTC) for a viewer west of UTC, but still in
+ * 9999 for one east of it, whose midnight is a bound like any other.
  */
 export const startOfDayIso = (day: string, afterDays = 0): string | null => {
   const start = localDayOf(day);
   if (start === null) return null;
   start.setDate(start.getDate() + afterDays);
+  // Where a zone's clocks jump at midnight, the first moment of a day is 01:00, and moving a day on keeps
+  // that 01:00: the end of a range would reach an hour into the next day.
+  start.setHours(0, 0, 0, 0);
   const iso = start.toISOString();
-  // The day after 9999-12-31 is year 10000, which is written with a sign and is no moment the API reads:
-  // there is no later moment to name, so no bound.
+  // A moment past the end of year 9999 (UTC) is written with a sign, which the API does not read.
   return /^\d{4}-/.test(iso) ? iso : null;
 };
