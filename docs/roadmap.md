@@ -36,7 +36,7 @@ the worker does with a signal, so it is decided before the worker's design, not 
 ## Where we stopped
 
 A snapshot, not a history: read it at the start of a session (`CLAUDE.md`, "Working style") and refresh it in the last
-docs commit of every feature, together with the stage report. Last update: 2026-10-16.
+docs commit of every feature, together with the stage report. Last update: 2026-10-17.
 
 - **Stage:** see the table above. Stage 2 is closed (the user's decision, 2026-10-15); stage 3 is open and PLANNED (the
   user approved the plan on 2026-10-15; "Committed next" lists its branches). Done so far: `chore/iron-rules`,
@@ -78,6 +78,13 @@ docs commit of every feature, together with the stage report. Last update: 2026-
     the old ones), and the audit log's indexes keep its pages an index walk. Nothing has been deployed yet: `main` is still the first commit.
   - The reminders already in this file (manual versus automatic trading before the stage-5 worker, the "Before launch"
     list for the lawyer, free or paid) still stand; no public page names a price.
+- **Dev tooling (2026-10-17, `chore/dev-tooling`):** the user chose three skills from `addyosmani/agent-skills`
+  (debugging, TDD, performance; copied and pinned, `.claude/skills/THIRD_PARTY.md`, row C5) and the code graph
+  `graphify` (`graphify-out/`, git-ignored): after every chunk that changes code `graphify update .` runs, and `/ship`
+  runs it again. Not installed on purpose: OmniRoute (a gateway every prompt and key would pass through), ponytail
+  (hooks on every message that push for less testing, against this project's rules), `graphify claude install` and
+  `hook install`. `feature/design-foundations` exists locally, empty, cut from `dev` at `1062f90`: continue on it after
+  this merge (merge `dev` into it first), do not create it again.
 - **Process:** nothing is pushed before both `/code-review` and `/security-review` have run (lifecycle step 3), even
   when a user-level stop hook asks for a push earlier.
 

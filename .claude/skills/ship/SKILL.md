@@ -52,6 +52,16 @@ pnpm verify
 Read the tail of the output. If anything is red: fix it, then rerun `pnpm verify` — do not
 commit until it is fully green. Report the test count to the user.
 
+## 4b. Refresh the graph
+
+```bash
+graphify update .
+```
+
+Code only, no LLM, no cost (`graphify-out/` is git-ignored, so nothing from it is committed). If the command is not
+on the PATH use `~/.local/bin/graphify`. Tell the user in the hand-off whether the graph was refreshed; if it could
+not be, say so.
+
 ## 5. Commit
 
 - Stage only the files that belong to this feature (`git add -A` is fine after step 2 passed).

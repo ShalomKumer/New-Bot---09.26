@@ -234,6 +234,18 @@ Check the session's skill list at the start of every session for their exact ski
   and do not carry on without it once it can be.
 - `Figma` (MCP tools `mcp__Figma__*`, installed 2026-10-09) — whenever a feature plans or uses a
   design, unless you know it and recommend against it - say why.
+- `debugging-and-error-recovery`, `test-driven-development`, `performance-optimization` (copied from
+  `addyosmani/agent-skills`, MIT, pinned and never edited - `.claude/skills/THIRD_PARTY.md`) — a failing test or
+  an unexpected error: debugging first. New logic or a bug fix: test first. A speed or size claim: measure before
+  and after. Load one only when the task matches: a docs or text-only change loads none. Where one disagrees with this
+  file, this file wins (`pnpm verify`, not `npm test`), and a command in them that installs or runs a package
+  (`npx`, `npm install`) or checks out another commit (`git bisect`) waits for the user's yes.
+- `graphify` (the user's rule, 2026-10-17; the graph is `graphify-out/`, never committed) — ask the graph before reading
+  many files (`graphify query`, `explain`, `path`, `affected`, `god-nodes`), and **after every chunk that changes code
+  run `graphify update .`** (code only, no LLM, no cost; `/ship` runs it again). It does not refresh docs or markdown:
+  read those files directly, and do not run `/graphify --update` (it calls an LLM). Never `extract` with an LLM, never the
+  hosted platform (the code would leave the machine), never `graphify claude install` or `hook install` without the
+  user's decision. Say so when the graph is stale; never claim it is current when it is not.
 - `/code-review` + `/security-review` — before every `/ship` (lifecycle step 3).
 
 ## Working style
