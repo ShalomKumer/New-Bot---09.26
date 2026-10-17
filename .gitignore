@@ -39,3 +39,6 @@ _reference/
 
 # Local notes that must never be committed
 DB USER.txt
+
+# graphify output (generated; rebuilt with `graphify update .`)
+graphify-out/

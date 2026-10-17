@@ -5,3 +5,6 @@ coverage/
 pnpm-lock.yaml
 _reference/
 .claude/worktrees/
+.claude/skills/debugging-and-error-recovery/
+.claude/skills/test-driven-development/
+.claude/skills/performance-optimization/
