@@ -23,8 +23,8 @@ band with a huge title, the card hanging from it) and **שתי דלתות** (bot
   behind it, on a white paper blob (light-theme colours in both themes, as the DNA says).
   - Its eyes look at the field in focus and move along as the person types.
   - They close while a password field has focus (the password and its confirmation), and open again when it leaves.
-  - On the documents checkbox and anywhere else, they look straight ahead. It never reacts to an error, a lock or a
-    success.
+  - On the documents checkbox and anywhere else, they look straight ahead. (It did not react to an error or a success
+    at first; the user changed that on 2026-10-18: see rule 9 below.)
   - Under `prefers-reduced-motion` the eyes do not move; closing them is a change of state, not motion, and stays.
   - It is decoration: hidden from assistive technology, and nothing it does carries information that is not in text.
 - **The primary button is the submit** (orange, with its shelf). Google's button follows Google's own rules for its
@@ -177,6 +177,7 @@ Each was decided on one page and holds for every sign-in page, and for any later
 6. **An answer the site cannot confirm is neutral**: a letter icon, not a green tick (forgot password).
 7. **The endings are plain**: one alert and one orange button; a "פנו אלינו" in it carries a contact link.
 8. **Resend is the secondary button** with its 60-second wait; the main act happens in the inbox.
+9. **The character responds to the event** (the user's rule of 2026-10-18, for the whole project: happy on a success (a smile and a small hop; a cheer, two hops with smiling eyes and orange sparks, on a full success such as a verified address or a changed password), sad on an error (brows raised in the middle, a downturned mouth, a small droop), calm otherwise. An answer the site cannot confirm keeps it calm (forgot password). Under reduced motion only the face changes, and the words on the page always say the same thing. Never money: a gain, a loss or a trade gets no reaction. On these pages: a cheer when the address is verified, the password changed or the account opened; a smile when a link is sent; sad on every error, a lock, an expired sign-in or a dead link; none on "this was not me", which has no character.
 
 ## The reviews that closed the branch (2026-10-18)
 

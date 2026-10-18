@@ -33,11 +33,12 @@ black-green outline. The drawing is `docs/design/mascot.svg` (static, original, 
 - **Poses** (specified here, built in stage 4): _idle_ (a slow sway and a blink), _hero_ (the same, and its eyes follow the
   pointer), _sleeping_ (eyes closed, drifting "z" letters: an empty screen or a paused bot), _thinking_ (loading and key
   checks). Every state changes with what the person does or what the app is doing, never with money.
+- **It responds to the event** (the user's rule of 2026-10-18, for the whole project: happy on a success (a smile and a small hop; a cheer, two hops with smiling eyes and orange sparks, on a full success such as a verified address or a changed password), sad on an error (brows raised in the middle, a downturned mouth, a small droop), calm otherwise. An answer the site cannot confirm keeps it calm (forgot password). Under reduced motion only the face changes, and the words on the page always say the same thing. Never money: a gain, a loss or a trade gets no reaction. It never looks at a secret: its eyes shut for a password or a code.
 - **Where it may appear:** the home hero, onboarding and guides, empty states, loading, errors, 404, the site header and
   footer mark, and emails.
 - **Where it never appears:** next to the risk disclosure, the legal pages, a money figure, a table, the moment a bot is
-  started or a risk is accepted, and the operator's screens. It never celebrates a gain or mourns a loss (no confetti, no
-  sad face): a character that cheers or consoles would read as a promise of profit (H1), and the "gamification" of trading apps has
+  started or a risk is accepted, and the operator's screens. It never celebrates a gain or mourns a loss (no confetti and no sad face over
+  money): a character that cheers or consoles would read as a promise of profit (H1), and the "gamification" of trading apps has
   drawn criticism from regulators (a question for the lawyer, `docs/legal.md`; not verified here).
 - **Where it sits:** the large poses (hero, onboarding, empty states) sit on a white paper blob (a "sticker") in both
   themes and always use the light-theme colours, so the outline keeps its contrast on a dark page. The small mark in the
