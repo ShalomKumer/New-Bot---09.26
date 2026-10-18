@@ -37,9 +37,11 @@ black-green outline. The drawing is `docs/design/mascot.svg` (static, original, 
   footer mark, and emails.
 - **Where it never appears:** next to the risk disclosure, the legal pages, a money figure, a table, the moment a bot is
   started or a risk is accepted, and the operator's screens. It never celebrates a gain or mourns a loss (no confetti, no
-  sad face): a trading UI that rewards or consoles is the "gamification" regulators have criticised, and it would read as a
-  promise of profit (H1). Ask the lawyer.
-- **Where it sits:** on a white paper blob (a "sticker") in both themes, so its outline keeps its contrast on a dark page.
+  sad face): a character that cheers or consoles would read as a promise of profit (H1), and the "gamification" of trading apps has
+  drawn criticism from regulators (a question for the lawyer, `docs/legal.md`; not verified here).
+- **Where it sits:** the large poses (hero, onboarding, empty states) sit on a white paper blob (a "sticker") in both
+  themes and always use the light-theme colours, so the outline keeps its contrast on a dark page. The small mark in the
+  header and footer is drawn bare, with the theme's own colours from the table above.
 
 ### Colours
 
@@ -80,12 +82,13 @@ Placement rules the measurement forced:
   file when it is downloaded in stage 4, and record it in `docs/compliance.md`, row C1.
 - **Numbers** are always left-to-right and isolated in the Hebrew text (`direction: ltr; unicode-bidi: isolate`), with
   tabular figures where they line up.
-- The type scale (sizes and line heights) is **not decided**: it is shown in stage 3 branch 2 and approved on its own.
+- The type scale (sizes and line heights) is **not decided**: it is shown in the home-page branch (`feature/design-home`) and approved on its own.
 
 ### Shape, cards and motion
 
 These values are read from the approved mock-up and are a starting point; the exact scale is set, shown and approved in
-stage 3 branch 2 (spacing, radius, shadow and motion are non-colour tokens, each approved on its own).
+the home-page branch, `feature/design-home` (spacing, radius, shadow and motion are non-colour tokens, each approved
+on its own).
 
 - **Buttons and badges are pills.** Fields are rounded rectangles (about 12 px), cards about 20 px.
 - **Two kinds of card.** _Clean_ (white, thin border, a soft shadow, always straight): forms, data, money. _Sticker_
@@ -117,7 +120,7 @@ and no character, no sticker, no tilt and no tape. Its words are the real text (
 ### Not decided yet
 
 - The character's **name**, and the site's **name and logo** (they may be one decision).
-- The type scale, the spacing scale, shadow and motion values (stage 3 branch 2).
+- The type scale, the spacing scale, shadow and motion values (the home-page branch, `feature/design-home`).
 - The icon set and its licence (rule C2).
 - How each page uses the DNA: that is the page-by-page work of stage 3 (five layouts per page, within this DNA).
 

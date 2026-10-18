@@ -97,7 +97,7 @@ docs commit of every feature, together with the stage report. Last update: 2026-
 
 ## Committed next
 
-In this order (approved 2026-10-15; each one is its own session and branch, and nothing starts before the one above it
+In this order (approved 2026-10-15, replanned page by page 2026-10-18; each one is its own session and branch, and nothing starts before the one above it
 is merged). Sizes count 1 / 2 / 3 for the stage percent.
 
 1. Stage 3, `feature/design-home` (2) - the home page for a visitor and for a signed-in person: five layouts, the user
