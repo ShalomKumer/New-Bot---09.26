@@ -117,6 +117,24 @@ sending, sent (the same answer for every address), sent and ready to ask again, 
 - **"שליחת קישור חדש" is the secondary button**, with the 60-second wait; the only orange button is "שליחת קישור" in the
   form. After sending, focus moves to the page heading, as it does today.
 
+### 4. Choosing a new password (`/reset-password`, approved 2026-10-18)
+
+Shown in https://claude.ai/artifact/7qeqBTfQ4ZXE9sv5cwxTwM, with its nine states: the form, errors in the fields, saving,
+an account that asks for its two-factor code, a wrong code, a password that holds the email, no connection, the password
+changed, and a link that is not valid, has expired or was used.
+
+- **The length rule ticks as it is met**: "לפחות 10 תווים" gains a green tick while typing; its words stay the same, and
+  colour is not the only sign.
+- **An account with two-factor**: the server says so and the code field appears. The message is shown as information (a
+  shield icon), not as an error, because the person did nothing wrong. The field is the same large code field as on the
+  two-factor page, with the same switch to a backup code.
+- **The endings are plain**: "הסיסמה שונתה. כל ההתחברויות הקודמות לחשבון נותקו." with one orange button to sign in; a
+  dead link gets one alert and one orange button, "בקשת קישור חדש". The character shuts its eyes for both passwords and the
+  code.
+- **Deferred by the user (2026-10-18)**: a line saying which account the new password is for ("סיסמה חדשה לחשבון ...").
+  It answers an open item in `docs/roadmap.md` (a link forwarded by a stranger looks the same as one's own) and needs a
+  new API call that turns the link into its address; the user said not now, so the item stays open there.
+
 ## Still to decide in this branch
 
-The three other pages, one at a time, in the chosen layout: a new password, claiming an address, and "this was not me".
+The two other pages, one at a time, in the chosen layout: claiming an address, and "this was not me".

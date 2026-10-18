@@ -378,7 +378,8 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
     show which address the account will be opened on (the link holds none), so a link forwarded to someone by
     a stranger who controls its inbox looks the same as the person's own - the reset page has the same property;
     showing it needs a call that turns the token into its address (no endpoint yet), best done with the stage-3
-    design of these pages.
+    design of these pages. **Deferred by the user (2026-10-18)**: it was drawn on the new-password page and the user
+    said not now (`docs/design/auth.md`, page 4), so neither page shows the address yet; the item stays open here.
 
 ## Deferred, not scheduled
 
