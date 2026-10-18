@@ -135,6 +135,20 @@ changed, and a link that is not valid, has expired or was used.
   It answers an open item in `docs/roadmap.md` (a link forwarded by a stranger looks the same as one's own) and needs a
   new API call that turns the link into its address; the user said not now, so the item stays open there.
 
+### 5. Opening an account on one's own address (`/claim-address`, approved 2026-10-18)
+
+Shown in https://claude.ai/artifact/NPH5Ev7Cy4M6eiME9RfjMc, with its nine states: the form, errors in the fields, opening
+the account, a name or password the server refused, documents updated meanwhile, no connection, a link that is not valid,
+has expired or was used, an address someone took meanwhile, and a missing link.
+
+- **"The unverified account will be deleted" stands in its own note** with an icon: the same words, but a real consequence
+  that must not hide inside a paragraph.
+- **No address on the page**, as the user decided on page 4.
+- **The documents checkbox is the one of registration**; the character stays at the top of the card, away from it, looks
+  ahead while the box has focus, and shuts its eyes for the passwords.
+- **The endings are plain, and this is now the rule for every sign-in page**: one alert and one orange button: "להרשמה"
+  for a missing, expired or used link, "להתחברות" when someone opened an account on the address meanwhile.
+
 ## Still to decide in this branch
 
-The two other pages, one at a time, in the chosen layout: claiming an address, and "this was not me".
+The last page, in the chosen layout: "this was not me".
