@@ -1,0 +1,57 @@
+# The sign-in pages (stage 3, `feature/design-auth`)
+
+The design of the pages a person meets before they are inside: registration, sign-in, the two-factor code at sign-in,
+forgot password, a new password, verifying the address, claiming an address, and "this was not me". It is built on the
+approved DNA (`docs/design.md`); nothing here is in the code until stage 4.
+
+## Round 1: the layout (decided 2026-10-18)
+
+Five working layouts of sign-in and registration were shown in one private artifact
+(https://claude.ai/artifact/X7USXpHd1CAZfc4Sr62R6x): **הצצה** (one card, the character peeking over it), **שאלה אחת**
+(one question per screen), **קיר מדבקות** (the form beside a wall of the three steps on stickers), **פס שמיים** (a sky
+band with a huge title, the card hanging from it) and **שתי דלתות** (both forms side by side). The user chose
+**הצצה**, as it was shown; the runner-up's wall of steps was not taken.
+
+### The layout
+
+- **One clean, straight card** in the middle of the page (about 448 px wide at most), on the page background. Inside it,
+  in this order: the page title (Suez One), an error from the server if there is one, **Continue with Google**, an "או"
+  divider, then **Continue with email**, which opens the form in its place (as the site does today). Under the form, the
+  links to the other page ("אין לך חשבון? להרשמה" / "כבר יש לך חשבון? להתחברות") and, on sign-in, "לא מצליחים
+  להיכנס? מה אפשר לעשות".
+- **The character peeks over the card's top edge**, at the end side: its head and eyes above the card, the rest hidden
+  behind it, on a white paper blob (light-theme colours in both themes, as the DNA says).
+  - Its eyes look at the field in focus and move along as the person types.
+  - They close while a password field has focus (the password and its confirmation), and open again when it leaves.
+  - On the documents checkbox and anywhere else, they look straight ahead. It never reacts to an error, a lock or a
+    success.
+  - Under `prefers-reduced-motion` the eyes do not move; closing them is a change of state, not motion, and stays.
+  - It is decoration: hidden from assistive technology, and nothing it does carries information that is not in text.
+- **The primary button is the submit** (orange, with its shelf). Google's button follows Google's own rules for its
+  logo, colours and wording (light: white fill, `#747775` edge, `#1F1F1F` text; dark: `#131314`, `#8E918F`,
+  `#E3E3E3`), to be checked against Google's current guidelines when it is built.
+- **A place for the bot check** (Cloudflare Turnstile, iron rule S7, stage 7) above the submit of every public form,
+  about 300 × 65 px. Until then the space is not drawn.
+- **The header for someone not signed in:** the character's small mark (bare, in the theme's colours), the site's name
+  in Suez One, and the theme button. The header of a signed-in person (its links and the phone menu) is designed with
+  the home page, the first page that person sees.
+- **The footer:** two rows of links, centred (help and contact; terms, privacy, the risk disclosure and the
+  **accessibility statement**, iron rule A6), and the year with the site's name.
+
+### The states it was checked in
+
+Sign-in: Google first, the email form open, errors in the fields, sending, a wrong email or password, the lock after
+failed attempts, no connection. Registration: the same, plus a suggested fix of a mistyped address ("התכוונתם ל-…?"),
+an address already taken, and the link sent to an address that an account never verified (with the 60-second wait
+before another link). Every error is the site's own Hebrew text (`api/messages.ts`, `pages/auth/validation.ts`), and
+focus moves to the first field in error.
+
+Checked in a browser: desktop and phone (390 px), light and dark, no sideways scroll in any state, and every text at
+4.5:1 or more (3:1 for large text) in both themes.
+
+## Still to decide in this branch
+
+1. The non-colour tokens, each on its own: the type scale, spacing, corner radius, shadow and motion.
+2. The icon set, under an open licence (iron rule C2).
+3. The six other pages, one at a time, in the chosen layout: the two-factor code at sign-in, forgot password, a new
+   password, verifying the address (with fixing a mistyped one), claiming an address, and "this was not me".
