@@ -14,16 +14,16 @@ After every feature, report the open stage to the user in Hebrew: what the stage
 left, and the percent finished (a small feature counts 1, a medium one 2, a large one 3; finished work is
 counted the same way, so the figure is an estimate and says so).
 
-| #   | Stage                          | What it holds                                                                                                                                   | Status                                                                                                                                   |
-| --- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Identity and account           | Registration, sign-in, verification, recovery, two-factor, the account page, consent, export and deletion of one's data, the devices signed in. | **Closed** (2026-10-14, the user's decision)                                                                                             |
-| 2   | Pages that can be built now    | A public home page, the operator's window (users, audit log, consents, inbox), help and contact.                                                | **Closed** (2026-10-15, the user's decision)                                                                                             |
-| 3   | Professional design (Figma)    | A design system, then page by page - including the pages that have no data yet. The locked tokens in `docs/design.md` are the user's to open.   | **Open**, planned 2026-10-15 (8 design branches, about 19 points, plus 5 small ones); 7 of about 25 points done (about 28%, an estimate) |
-| 4   | The design, built page by page | Each page: function, then design, then rebuilt.                                                                                                 | Not started                                                                                                                              |
-| 5   | The engine (testnet)           | Webhook intake, queue, fan-out, execution, the swap lock, the connectivity monitor, durable emails. **See the reminder below.**                 | Not started                                                                                                                              |
-| 6   | The pages that need data       | A bot's own numbers, its trades, a strategy's track record.                                                                                     | Not started                                                                                                                              |
-| 7   | Ready for real money           | "Release conditions" below, plus a real mail provider, hosting and deploy, backups, monitoring.                                                 | Not started                                                                                                                              |
-| 8   | Staged launch                  | A closed beta, then open. Free or paid is decided with the user.                                                                                | Not started                                                                                                                              |
+| #   | Stage                          | What it holds                                                                                                                                                               | Status                                                                                                                         |
+| --- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | Identity and account           | Registration, sign-in, verification, recovery, two-factor, the account page, consent, export and deletion of one's data, the devices signed in.                             | **Closed** (2026-10-14, the user's decision)                                                                                   |
+| 2   | Pages that can be built now    | A public home page, the operator's window (users, audit log, consents, inbox), help and contact.                                                                            | **Closed** (2026-10-15, the user's decision)                                                                                   |
+| 3   | Professional design            | The look of the whole site (the DNA), then page by page: five layouts per page within it, the user decides, then the next page - including the pages that have no data yet. | **Open**, replanned 2026-10-18 (the DNA is approved; 7 page branches next); 9 of about 27 points done (about 33%, an estimate) |
+| 4   | The design, built page by page | Each page: function, then design, then rebuilt.                                                                                                                             | Not started                                                                                                                    |
+| 5   | The engine (testnet)           | Webhook intake, queue, fan-out, execution, the swap lock, the connectivity monitor, durable emails. **See the reminder below.**                                             | Not started                                                                                                                    |
+| 6   | The pages that need data       | A bot's own numbers, its trades, a strategy's track record.                                                                                                                 | Not started                                                                                                                    |
+| 7   | Ready for real money           | "Release conditions" below, plus a real mail provider, hosting and deploy, backups, monitoring.                                                                             | Not started                                                                                                                    |
+| 8   | Staged launch                  | A closed beta, then open. Free or paid is decided with the user.                                                                                                            | Not started                                                                                                                    |
 
 The operator's own track - a lawyer, licensing, database registration, a legal entity ("Before launch", at the end
 of this file) - runs beside all of them.
@@ -36,19 +36,27 @@ the worker does with a signal, so it is decided before the worker's design, not 
 ## Where we stopped
 
 A snapshot, not a history: read it at the start of a session (`CLAUDE.md`, "Working style") and refresh it in the last
-docs commit of every feature, together with the stage report. Last update: 2026-10-17.
+docs commit of every feature, together with the stage report. Last update: 2026-10-18.
 
-- **Stage:** see the table above. Stage 2 is closed (the user's decision, 2026-10-15); stage 3 is open and PLANNED (the
-  user approved the plan on 2026-10-15; "Committed next" lists its branches). Done so far: `chore/iron-rules`,
-  `fix/primary-button-contrast` (branch 0), `fix/logout-leaves-nothing` (the user's shared-device rule, S9) and
-  `fix/contact-privacy-notice` (L1, L5) and `fix/session-idle-timeout` (S5), 7 of about 25 points: about 28%, an estimate. No Figma work has started.
-- **Figma needs a Full seat (found 2026-10-15).** The account is a Starter team with a **View** seat: the Figma MCP gives
-  such a seat about 20 calls a month (one source says 6) and, by Figma's rule, no writing to a file outside drafts. The
-  design system alone needs 80-120 calls. Before branch 1 the user upgrades the team to Professional and takes a Full
-  seat (a purchase only they can make); `whoami` then shows it (it is not counted). Without it, stage 3 has no Figma.
-- **The tokens in `docs/design.md` stay locked.** On 2026-10-15 the user approved ONE change: `accent-hover` and
-  `accent-active` (branch 0, done). Any other token - type scale, spacing, radius, shadow, a font - is shown in Figma
-  first and needs its own approval; approving the plan did not approve them.
+- **Stage:** see the table above. Stage 3 is open and was REPLANNED on 2026-10-18 (the user's method, next bullet). Done so
+  far: `chore/iron-rules`, `fix/primary-button-contrast` (branch 0), `fix/logout-leaves-nothing` (the user's shared-device
+  rule, S9), `fix/contact-privacy-notice` (L1, L5), `fix/session-idle-timeout` (S5) and `feature/design-foundations` (the
+  approved DNA, docs only): 9 of about 27 points, about 33%, an estimate. Next: the home page.
+- **How stage 3 works now (the user's method, 2026-10-17 and 18; it replaces the Figma plan of 2026-10-15).** One page at a
+  time, each in full before the next. For each page: no questionnaire (a missing fact is an assumption written in two
+  lines); five layouts that really differ (in at least three of structure, fonts, colour world, density, the one
+  memorable element) - the first page set the language, so from the second page the five vary the layout inside the DNA,
+  not five new worlds; the site's own real texts (`apps/web/src/**/content.ts`), never invented numbers, reviews or claims
+  (H1, H2); all five in one artifact, a tab each, working on a phone, in both themes; then my pick with three short
+  reasons and what to take from the runner-up; then the user decides (my pick, another, or a mix) and the decision is
+  applied to the chosen page only; the approved page is recorded under `docs/design/` (the decision, the layout, the states).
+  The exploration is live HTML in an artifact, so Figma no longer gates the stage (the View seat's limit does not matter);
+  Figma stays optional, for a library, if the user wants one later.
+- **The DNA is approved (2026-10-18); the code still uses the old tokens.** `docs/design.md` holds both layers and says which
+  is which; `apps/web` changes only in stage 4, a page at a time, and a page is all old or all new. NOT decided yet:
+  the non-colour tokens (type scale, spacing, radius numbers, shadow, motion) - the home-page branch shows each and the user
+  approves each on its own - and the icon set (C2). **Open for the user:** the character's name (it matters to them) and the
+  site's name and logo (postponed; perhaps one decision). Until then the docs say "the character" (working name "Shirbut").
 - **Iron rules (the user's, 2026-10-15):** `docs/compliance.md` holds them with a status each, and every plan names the
   ones it touches. Row S9 (nothing of the person stays on the device) is Met. Row L5 is Met (the contact form's notice and the privacy text of 2026-10-15). Row S5 (sessions that end when unused: 7 days, 30 at most) is Met. Open rows and where each is scheduled: the accessibility statement page (designed in stage 3 branch 3,
   built in stage 4); Turnstile instead of reCAPTCHA, HTTPS enforcement and a tried backup restore (stage 7); the icons'
@@ -57,7 +65,7 @@ docs commit of every feature, together with the stage report. Last update: 2026-
 - **Last merges:** `git log origin/dev` has them. `main` is untouched at `afa3d66`.
 - **Open items that are not written anywhere else:**
   - "The danger button's timing" meant: when does `Button` get a red `danger` variant for destructive acts - now, or in
-    the design stage? Answered by the plan: stage 3 branch 2 designs it with all the button states (a red fill needs its
+    the design stage? Answered by the plan: stage 3's account branch designs it with all the button states (a red fill needs its
     own hover and pressed colours, the same problem as the blue one); stage 4 builds it together with the delete-account
     page, the one destructive act whose submit is a blue `Button` today (its page already asks for a ticked box).
   - A test that failed once and passed on re-run: `google.routes.test.ts` in a full `pnpm verify`, with an unhandled
@@ -83,40 +91,39 @@ docs commit of every feature, together with the stage report. Last update: 2026-
   `graphify` (`graphify-out/`, git-ignored): after every chunk that changes code `graphify update .` runs, and `/ship`
   runs it again. Not installed on purpose: OmniRoute (a gateway every prompt and key would pass through), ponytail
   (hooks on every message that push for less testing, against this project's rules), `graphify claude install` and
-  `hook install`. `feature/design-foundations` exists locally, empty, cut from `dev` at `1062f90`: continue on it after
-  this merge (merge `dev` into it first), do not create it again.
+  `hook install`.
 - **Process:** nothing is pushed before both `/code-review` and `/security-review` have run (lifecycle step 3), even
   when a user-level stop hook asks for a push earlier.
 
 ## Committed next
 
-In this order (approved 2026-10-15; each one is its own session and branch, and nothing starts before the one above it
+In this order (approved 2026-10-15, replanned page by page 2026-10-18; each one is its own session and branch, and nothing starts before the one above it
 is merged). Sizes count 1 / 2 / 3 for the stage percent.
 
-1. Stage 3 branch 1, `feature/design-foundations` (2) - needs the Full Figma seat. The Figma file; variables for light and
-   dark; the font (an open licence, self-hosted - C1); type scale, spacing, radius, shadow, motion, RTL rules. Each new
-   non-colour token is shown first and approved on its own.
-2. Stage 3 branch 2, `feature/design-components` (3) - every component of `components/` in every state, what is missing
-   (card, confirmation dialog, list row or table, empty state, number display, the red `danger` button), one rule for the
-   lists (`role="list"`), the icon set under an open licence (C2).
-3. Stage 3 branch 3, `feature/design-shell-public` (2) - navigation (desktop and phone), footer, grid, the home, help,
-   contact, legal and 404 pages, and the **accessibility statement page** (A6; it needs the operator's details, L11).
-4. Stage 3 branch 4, `feature/design-auth-account` (3) - registration and sign-in, two-factor, reset, verification, the
-   address claim, the undo link, the account page and its sub-pages; the claim and reset pages show which address they act
-   on (an item from the unverified-address review).
-5. Stage 3 branch 5, `feature/design-trading` (3) - strategies, one strategy, start trading (exchange, guide, key), my
-   bots, switch account, the guide editor.
-6. Stage 3 branch 6, `feature/design-admin` (2) - users, one user, the security log, consents, messages.
-7. Stage 3 branch 7, `feature/design-data-pages` (3) - a bot's own numbers, its trades, a strategy's track record; the
+1. Stage 3, `feature/design-home` (2) - the home page for a visitor and for a signed-in person: five layouts, the user
+   decides. It also sets the non-colour tokens (type scale, spacing, radius, shadow, motion), each shown first and approved
+   on its own, the navigation and footer on desktop and phone, and the icon set under an open licence (C2).
+2. Stage 3, `feature/design-auth` (3) - registration and sign-in, the two-factor sign-in, forgot and reset, verification, the
+   address claim and the undo link; the claim and reset pages show which address they act on (an item from the
+   unverified-address review).
+3. Stage 3, `feature/design-account` (3) - the account page and its sub-pages (profile, email, password, devices,
+   two-factor, the copy of one's data, deletion); the red `danger` button with its own hover and pressed colours, and the
+   confirmation dialog, are designed here (the delete page is the one destructive act).
+4. Stage 3, `feature/design-public` (2) - help, contact, the three legal pages, 404 and the **accessibility statement page**
+   (A6; it needs the operator's details, L11); one rule for the lists (`role="list"`) on the whole site.
+5. Stage 3, `feature/design-trading` (3) - strategies, one strategy, start trading (exchange, guide, key), my bots, switch
+   account, the guide editor; the empty states and the way a number is shown.
+6. Stage 3, `feature/design-admin` (2) - users, one user, the security log, consents, messages.
+7. Stage 3, `feature/design-data-pages` (3) - a bot's own numbers, its trades, a strategy's track record; the
    manual-or-automatic question for the stage-5 worker is raised first, because it changes the bot page.
 
-Every Figma branch ends with `design-critique` and `accessibility-review` on its screens (light and dark, desktop and
-phone, every state) and the user's approval of the area. Then stage 3 closes only when the user says so.
+Every design branch ends with `design-critique` and `accessibility-review` on its page (light and dark, desktop and phone,
+every state) and the user's approval of it. Then stage 3 closes only when the user says so.
 
 The user's direction (2026-10-07): everything that needs a **real** exchange connection - the signal worker, the
 connectivity monitor, the bot's own numbers - waits until most of the front end is done.
 
-Shipped most recently: `feature/home-page` - the public home page (`/`): for a visitor a notice that the service is being
+Shipped most recently: `feature/design-foundations` - the design stage's DNA, docs only (the approved look in `docs/design.md`, the character's drawing in `docs/design/mascot.svg`), before it `feature/home-page` - the public home page (`/`): for a visitor a notice that the service is being
 built, one sentence on what it does, register and sign in, the risk disclosure's own summary directly under them, three
 steps, four facts (the money stays at the exchange, how to stop without the site, no advice, no promise) and where to ask;
 for a signed-in person the greeting, or a prompt to accept new documents with only the bots open. The words are data
@@ -414,3 +421,6 @@ Nothing below blocks merging a feature; all of it blocks the first real user. Th
 - Whether a bot that already runs is paused until its owner accepts a new risk text.
 - Messages to the operator (`docs/admin.md`, "The inbox"): how long they are kept, what the privacy policy must say about
   them (it does not mention them yet), and whether the operator may reply to an address nobody verified.
+- The site's character (`docs/design.md`): who holds the rights in artwork made with an AI tool, whether it can become a
+  registered mark if it is the logo, and whether a trading service may show a character at all. Its name, and the site's name
+  and logo, are the user's decisions.

@@ -1,4 +1,132 @@
-# Design tokens
+# Design
+
+Two layers live in this file, and it says which is which:
+
+1. **The approved DNA** (below) is the look of the whole site, chosen by the user page by page on 2026-10-18. It is the
+   target of stage 4 ("the design, built page by page"). Nothing in `apps/web` uses it yet.
+2. **The tokens in code today** (after it) are the Apple-style palette `apps/web` still uses, locked and unchanged, until
+   stage 4 moves a page to the DNA. Do not mix the two on one page: a page is either all old or all new.
+
+Either way: never hardcode a raw hex value or a generic Tailwind colour (`neutral-*`, `blue-*`, `red-*`, ...) in a
+component. Extend the token set in `apps/web/src/styles/globals.css` and in this file instead.
+
+## The approved DNA
+
+### How it was chosen
+
+The user asked for a look that is illustrative and cool on one side and professional and serious on the other, with a
+mascot (a green trading candle with eyes), in rough greens and oranges. Five characters were drawn, then five directions
+around the chosen one; the user combined two of them (**"סטודיו"**, a clean product, and **"קולאז'"**, stickers and tape)
+and rejected a third element (a night-green panel with a chalk chart), and removed a dotted blue board behind the hero.
+Inspiration links the user gave were used for tones and style only; nothing was copied from them (iron rule C5).
+The mock-up the user approved is a private artifact (https://claude.ai/artifact/AeWzq5Tzgmz5wLybkUt69Z); **this file is the
+source of truth**, not the artifact. The data in the mock-up is invented and labelled as a sample; a real page shows real data.
+
+### The character
+
+A tall green trading candle standing on its lower wick, with dot eyes, eyebrows that carry the expression, and a curled
+upper wick. It is drawn as an ink doodle in riso print: the green fill and the orange shadow are printed slightly off the
+black-green outline. The drawing is `docs/design/mascot.svg` (static, original, drawn for this project: rule C3).
+
+- **Its name is not decided.** "Shirbut" (שרבוט, "doodle") is only a working name; the user will name it, and the name
+  matters to them. Until then the docs say "the character". The file is called `mascot.svg` so no file is renamed later.
+- **Poses** (specified here, built in stage 4): _idle_ (a slow sway and a blink), _hero_ (the same, and its eyes follow the
+  pointer), _sleeping_ (eyes closed, drifting "z" letters: an empty screen or a paused bot), _thinking_ (loading and key
+  checks). Every state changes with what the person does or what the app is doing, never with money.
+- **Where it may appear:** the home hero, onboarding and guides, empty states, loading, errors, 404, the site header and
+  footer mark, and emails.
+- **Where it never appears:** next to the risk disclosure, the legal pages, a money figure, a table, the moment a bot is
+  started or a risk is accepted, and the operator's screens. It never celebrates a gain or mourns a loss (no confetti, no
+  sad face): a character that cheers or consoles would read as a promise of profit (H1), and the "gamification" of trading apps has
+  drawn criticism from regulators (a question for the lawyer, `docs/legal.md`; not verified here).
+- **Where it sits:** the large poses (hero, onboarding, empty states) sit on a white paper blob (a "sticker") in both
+  themes and always use the light-theme colours, so the outline keeps its contrast on a dark page. The small mark in the
+  header and footer is drawn bare, with the theme's own colours from the table above.
+
+### Colours
+
+Light and dark, each measured (WCAG ratios; text needs 4.5:1, the edge of a field 3:1).
+
+| Token                    | Light                           | Dark                            | Use                                                                                                |
+| ------------------------ | ------------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `bg`                     | `#EEF1E7`                       | `#121A15`                       | The page: a pale sage in light, a deep green-black in dark.                                        |
+| `surface`                | `#FFFFFF`                       | `#1B241E`                       | Cards and fields.                                                                                  |
+| `surface-2`              | `#F3F4EE`                       | `#232E26`                       | Hover fills, badges, secondary panels.                                                             |
+| `ink`                    | `#16271D`                       | `#ECEFE8`                       | Text. 13.7:1 on `bg` (light), 15.3:1 (dark).                                                       |
+| `muted`                  | `#55615A`                       | `#A9B3A8`                       | Secondary text. 5.7:1 on `bg` (light), 8.2:1 (dark).                                               |
+| `line`                   | `#DCE0D3`                       | `#2C3830`                       | Separators and card borders (decorative).                                                          |
+| `line-strong`            | `#7B8579`                       | `#74827A`                       | The border of a field. 3.4:1 on `bg`, 3.8:1 on `surface` (light); 4.4 (dark).                      |
+| `brand`                  | `#1F6B45`                       | `#6CCB94`                       | Forest green: the brand, the switch, the sparkline. 5.7:1 (light).                                 |
+| `link`                   | `#1F6B45`                       | `#7FD6A3`                       | Links. 6.5:1 on `surface` (light), 9.1:1 (dark).                                                   |
+| `cta` / `on-cta`         | `#F06A2A` / `#16271D`           | `#FF8549` / `#1A0C04`           | The primary action only. Label on fill: 5.1:1 (light), 7.9:1 (dark).                               |
+| `cta-press`              | `#B9481A`                       | `#A8461C`                       | The button's lower edge (a 3 px "shelf" that it presses into).                                     |
+| `butter` / `sky`         | `#F7D774` / `#A9D3EE`           | `#E8C65A` / `#7FB8DE`           | Sticker and tape fills. Text on them is always the fixed dark `#16271D` (9.4:1 and above on both). |
+| `up` / `down`            | `#17804A` / `#C2392E`           | `#5ECF8E` / `#FF7D70`           | Gains and losses, and nothing else.                                                                |
+| `character` (the candle) | `#1E9E63`, `#F06A2A`, `#16271D` | `#23A66B`, `#FF8549`, `#ECEFE8` | Its fill, its shadow and its outline. Never used for data.                                         |
+
+Placement rules the measurement forced:
+
+- **`up` text sits on `surface` in light** (4.97:1); on the page `bg` it is 4.35:1, under AA. In dark it passes everywhere.
+- **The orange fill is not a 3:1 edge on `bg` in light (2.7:1).** A button is identified by its label (5.1:1), and its
+  `cta-press` shelf gives the edge (4.6:1); a control with no label would not be allowed this colour.
+- **Text on `butter` or `sky` is the fixed dark ink**, never `ink` (in dark, `ink` on `sky` is 1.8:1).
+- **Brand green and the `up` green are different**: a green mascot and a green brand must never read as "price up". Every
+  number that carries a gain or a loss also carries a sign and an arrow; colour is never the only signal.
+
+### Type
+
+- **Suez One** for large headings only (display, a sticker's line, the hero). One weight.
+- **Rubik** for everything else: interface, body text, labels and numbers (weights 400 to 700).
+- Both are under the SIL Open Font License; the user's rule C1 applies: **self-hosted, with the licence file kept beside
+  them, never from a font CDN**. The mock-up loaded them from Google Fonts for preview only. Check each font's own licence
+  file when it is downloaded in stage 4, and record it in `docs/compliance.md`, row C1.
+- **Numbers** are always left-to-right and isolated in the Hebrew text (`direction: ltr; unicode-bidi: isolate`), with
+  tabular figures where they line up.
+- The type scale (sizes and line heights) is **not decided**: it is shown in the home-page branch (`feature/design-home`) and approved on its own.
+
+### Shape, cards and motion
+
+These values are read from the approved mock-up and are a starting point; the exact scale is set, shown and approved in
+the home-page branch, `feature/design-home` (spacing, radius, shadow and motion are non-colour tokens, each approved
+on its own).
+
+- **Buttons and badges are pills.** Fields are rounded rectangles (about 12 px), cards about 20 px.
+- **Two kinds of card.** _Clean_ (white, thin border, a soft shadow, always straight): forms, data, money. _Sticker_
+  (borderless, tilted about 1 to 1.5 degrees, a strip of butter or sky tape on top, straightening when the pointer is over
+  it): marketing, onboarding, guides and empty states.
+- **The primary button is orange with a dark label and a 3 px shelf**; pressed, it sinks into the shelf. The secondary
+  button is an outline. The focus ring is 2.5 px in `ink`, offset 3 px, and never removed.
+- **Motion** is small and meaningful: the character's sway and blink, a sticker straightening, a button pressing. All of it
+  stops under `prefers-reduced-motion`, and a test pins that in stage 4. Nothing moves without a reason, and no motion
+  carries information that is not also in text.
+- **Paper grain** (a very faint noise) sits on the page background; it is decoration, hidden from assistive technology.
+
+### Rules for using it
+
+1. **Stickers and tape only in marketing, onboarding, guides and empty states.** A form, a table and anything with money in
+   it is always a clean, straight card.
+2. **The character lives at the edges** (see its rules above) and never near risk, money, law or the operator.
+3. **Suez One for large headings only.** Everything else is Rubik.
+4. **Orange is for the primary action only.** Gains and losses use `up` and `down`, with a sign and an arrow.
+5. **Hebrew first, right to left.** Layout uses logical properties (`start` and `end`), not left and right.
+6. **Both themes, always.** Light is the default; the dark values above apply under `.dark`, and a page is checked in both
+   (axe on light, and the measured pairs in `contrast.test.ts` once stage 4 adopts the tokens: iron rule A1).
+
+### The serious zone
+
+The risk disclosure and anything legal or about money is a plain bordered note in `ink` on `surface`, with a warning icon
+and no character, no sticker, no tilt and no tape. Its words are the real text (`apps/web/src/legal/`), shown whole.
+
+### Not decided yet
+
+- The character's **name**, and the site's **name and logo** (they may be one decision).
+- The type scale, the spacing scale, shadow and motion values (the home-page branch, `feature/design-home`).
+- The icon set and its licence (rule C2).
+- How each page uses the DNA: that is the page-by-page work of stage 3 (five layouts per page, within this DNA).
+
+---
+
+# Tokens in code today (until stage 4)
 
 Apple.com-style minimalist UI. Locked palette — do not invent new colors; extend this file (and
 the `@theme` block in `apps/web/src/styles/globals.css`) instead of hardcoding hex values or
