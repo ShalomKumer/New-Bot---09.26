@@ -178,6 +178,28 @@ Each was decided on one page and holds for every sign-in page, and for any later
 7. **The endings are plain**: one alert and one orange button; a "פנו אלינו" in it carries a contact link.
 8. **Resend is the secondary button** with its 60-second wait; the main act happens in the inbox.
 
+## The reviews that closed the branch (2026-10-18)
+
+`design-critique` and `accessibility-review` on the eight pages, against `docs/design.md`.
+
+- **Measured in a browser, every page and every state**: text contrast 4.5:1 (3:1 for large text) in both themes, no
+  sideways scroll at 390 px and at **320 px** (WCAG 1.4.10), the site's own error texts with focus to the first field in
+  error, `aria-invalid` and `aria-describedby` on fields, `aria-busy` and `aria-disabled` (never `disabled`) on a working
+  button, focus to the heading when a form is replaced by its outcome, Escape and focus return on the email-fix form, icons
+  `aria-hidden` beside words, the character hidden from assistive technology and still under reduced motion.
+- **Fixed in this branch**: on the verify page the signed-in header did not fit at 320 px (the site's name, "התנתקות" and
+  the theme button). Under 360 px the site's name is now hidden from the eye only (the link keeps its accessible name); the
+  mark stays and the word "התנתקות" never goes.
+- **For stage 4, when the pages are built** (no design change):
+  - One information alert for the whole site; on the drawings the verify page and the new-password page styled it
+    differently.
+  - Errors and alerts appear without the spring's overshoot; the spring (motion C) stays for the character, stickers and
+    buttons, so an error never bounces.
+  - Windows high-contrast mode (forced colours): the checkbox hides its tick by colour, and the orange button has no
+    border, so in that mode the tick could show and the button's edge vanish. Hide the tick with `visibility`, give buttons
+    a transparent border, and check the pages in that mode.
+  - A real screen reader (NVDA, VoiceOver) walk of the built pages, which a drawing cannot replace.
+
 ## What this branch leaves for later
 
 - **Stage 4 builds all of it**: the tokens, Tabler's icons with their licence, the fonts with theirs, and these eight pages.
