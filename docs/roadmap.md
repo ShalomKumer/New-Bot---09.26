@@ -53,12 +53,12 @@ docs commit of every feature, together with the stage report. Last update: 2026-
   The exploration is live HTML in an artifact, so Figma no longer gates the stage (the View seat's limit does not matter);
   Figma stays optional, for a library, if the user wants one later.
 - **The DNA is approved (2026-10-18); the code still uses the old tokens.** `docs/design.md` holds both layers and says which
-  is which; `apps/web` changes only in stage 4, a page at a time, and a page is all old or all new. Decided: the non-colour tokens, all on 2026-10-18 in `feature/design-auth` (type A, spacing B, corner radius A, shadow B, motion C). Still NOT decided: the icon set (C2). **Open for the user:** the character's name (it matters to them) and the
+  is which; `apps/web` changes only in stage 4, a page at a time, and a page is all old or all new. Decided: the non-colour tokens, all on 2026-10-18 in `feature/design-auth` (type A, spacing B, corner radius A, shadow B, motion C). The icon set is Tabler Icons (MIT, C2), chosen the same day. **Open for the user:** the character's name (it matters to them) and the
   site's name and logo (postponed; perhaps one decision). Until then the docs say "the character" (working name "Shirbut").
 - **Iron rules (the user's, 2026-10-15):** `docs/compliance.md` holds them with a status each, and every plan names the
   ones it touches. Row S9 (nothing of the person stays on the device) is Met. Row L5 is Met (the contact form's notice and the privacy text of 2026-10-15). Row S5 (sessions that end when unused: 7 days, 30 at most) is Met. Open rows and where each is scheduled: the accessibility statement page (designed in stage 3 branch 3,
   built in stage 4); Turnstile instead of reCAPTCHA, HTTPS enforcement and a tried backup restore (stage 7); the icons'
-  origin (the operator confirms); real business details, the minimum-age question and the legal items (the operator and
+  origin (settled in stage 4, when Tabler's icons replace the drawn ones); real business details, the minimum-age question and the legal items (the operator and
   the lawyer, `docs/legal.md`).
 - **Last merges:** `git log origin/dev` has them. `main` is untouched at `afa3d66`.
 - **Open items that are not written anywhere else:**
@@ -100,7 +100,7 @@ is merged). Sizes count 1 / 2 / 3 for the stage percent.
 
 1. Stage 3, `feature/design-auth` (4) - the sign-in pages: registration, sign-in, the two-factor code at sign-in, forgot and
    reset, verification (with fixing a mistyped address), the address claim, "this was not me". The layout is chosen (one
-   card, the character peeking over it). It also records the non-colour tokens, all approved on 2026-10-18 (type A, spacing B, corner radius A, shadow B, motion C), the icon set under an open licence (C2), still to be chosen, and the header and footer.
+   card, the character peeking over it). It also records the non-colour tokens, all approved on 2026-10-18 (type A, spacing B, corner radius A, shadow B, motion C), the icon set (Tabler Icons, MIT, C2), and the header and footer.
 2. Stage 3, `feature/design-legal` (2) - the terms, the privacy policy, the risk disclosure, the acceptance page, and the
    **accessibility statement page** (A6; it needs the operator's details, L11).
 3. Stage 3, `feature/design-system-pages` (2) - 404, "two-factor required", a page that says something went wrong without a

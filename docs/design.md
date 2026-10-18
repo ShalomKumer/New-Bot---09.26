@@ -99,6 +99,21 @@ The approved values (2026-10-18, each one approved on its own in the sign-in bra
   carries information that is not also in text.
 - **Paper grain** (a very faint noise) sits on the page background; it is decoration, hidden from assistive technology.
 
+### Icons
+
+- **Tabler Icons, the outline set** (approved 2026-10-18 in the sign-in branch, `docs/design/auth.md`): version 3.48.0,
+  MIT, about 5,200 icons, among them the ones a trading site needs (a candle chart, Bitcoin, a bank, a wallet). It was
+  chosen over Lucide (very close in look, but the default of most interfaces built with AI today) and Phosphor (the
+  roundest, but the fewest icons and no release since March 2024).
+- **One set for the whole site.** Icons are 2 px lines on a 24 px grid by default; the stroke may be tuned once, for the
+  whole site, to sit with Rubik. An icon takes the colour of its text.
+- **In Hebrew an icon that points a way is mirrored:** back, sign out, and a link that leaves the site.
+- **Built in stage 4 as our own SVG components**, with Tabler's `LICENSE` kept beside them (iron rule C2); nothing is loaded
+  from another host. They replace the eight icons drawn in `components/icons.tsx`.
+- An icon is decoration next to a word (`aria-hidden`); a button with an icon and no word has an accessible name (A4).
+- Not decided: a two-tone icon (a line with a butter or sky fill) on stickers, from the runner-up Phosphor; decided when a
+  page with stickers is designed.
+
 ### Rules for using it
 
 1. **Stickers and tape only in marketing, onboarding, guides and empty states.** A form, a table and anything with money in
@@ -118,7 +133,6 @@ and no character, no sticker, no tilt and no tape. Its words are the real text (
 ### Not decided yet
 
 - The character's **name**, and the site's **name and logo** (they may be one decision).
-- The icon set and its licence (rule C2).
 - How each page uses the DNA: that is the page-by-page work of stage 3 (five layouts per page, within this DNA).
 
 ---

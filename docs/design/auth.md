@@ -65,10 +65,11 @@ The user approved each token on its own, from the options in the artifact
 - **Motion: option C, "חי"**. Springy easing with a small overshoot; 160 ms, 260 ms and 420 ms; a faster sway for the
   character (1.3 s); and one hop of the character when a form opens. Everything stops under reduced motion. The hop is never
   tied to money, a gain, a loss or an error.
+- **Icons: Tabler** (the outline set, version 3.48.0, MIT), approved 2026-10-18 from three sets shown in an artifact
+  (https://claude.ai/artifact/4ddABbLE3y3TiiJJpJoZ4a): Lucide, Tabler and Phosphor, each on this page with the approved
+  tokens. The reasons and the rules are in `docs/design.md`, "Icons".
 
 ## Still to decide in this branch
 
-1. The icon set, under an open licence (iron rule C2). The sets and their licences are proposed for the user's yes before
-   anything is downloaded.
-2. The six other pages of this branch, one at a time, in the chosen layout: the two-factor code at sign-in, forgot password,
-   a new password, verifying the address (with fixing a mistyped one), claiming an address, and "this was not me".
+The six other pages of this branch, one at a time, in the chosen layout: verifying the address (with fixing a mistyped
+one), the two-factor code at sign-in, forgot password, a new password, claiming an address, and "this was not me".
