@@ -149,6 +149,39 @@ has expired or was used, an address someone took meanwhile, and a missing link.
 - **The endings are plain, and this is now the rule for every sign-in page**: one alert and one orange button: "להרשמה"
   for a missing, expired or used link, "להתחברות" when someone opened an account on the address meanwhile.
 
-## Still to decide in this branch
+### 6. "This was not me" (`/undo-email-change`, approved 2026-10-18)
 
-The last page, in the chosen layout: "this was not me".
+Shown in https://claude.ai/artifact/GfppRAHJrNhXUp2e778V12, with its ten states: the form, errors in the fields, saving,
+an account that asks for its two-factor code, a wrong code, a password that holds the email, an old address that now
+belongs to another account, no connection, the address put back, and a dead link.
+
+- **No character on this page.** Whoever is here may have lost control of the account, and a playful character does not
+  fit that moment (the spirit of the DNA's serious zone). The card keeps its place and the header mark stays, so the page
+  still looks like the other sign-in pages.
+- **"כל ההתחברויות לחשבון ינותקו." stands in its own note**, by the rule of page 5.
+- **Every "פנו אלינו" has a "יצירת קשר" link beside it** (a dead link, an old address taken by another account): whoever is
+  stuck here needs help now, not at the bottom of the page. It is a text link, not a second button.
+- Everything else is page 4's: the length rule that ticks, the two-factor field shown as information, the plain endings.
+
+## The rules these pages set
+
+Each was decided on one page and holds for every sign-in page, and for any later page in the same situation:
+
+1. **One clean card in the middle**, the character peeking over it, the submit as the only orange button.
+2. **The character never looks at a secret**: it shuts its eyes for a password, its confirmation, a code and a backup
+   code. It looks at the field in focus otherwise, and straight ahead at the documents checkbox.
+3. **No character where a person may be under attack** (the "this was not me" page).
+4. **A real consequence gets its own note** (an account that will be deleted, every sign-in that will end), with an icon,
+   in the site's own words.
+5. **The address a page acts on is highlighted** (bold, left to right, on butter), so a typo is seen at once.
+6. **An answer the site cannot confirm is neutral**: a letter icon, not a green tick (forgot password).
+7. **The endings are plain**: one alert and one orange button; a "פנו אלינו" in it carries a contact link.
+8. **Resend is the secondary button** with its 60-second wait; the main act happens in the inbox.
+
+## What this branch leaves for later
+
+- **Stage 4 builds all of it**: the tokens, Tabler's icons with their licence, the fonts with theirs, and these eight pages.
+- **One new link to build** (approved): "הכתובת שגויה? חזרה לטופס" after a reset request.
+- **Deferred by the user**: naming the account on the new-password and claim pages (it needs a new API call;
+  `docs/roadmap.md` keeps the item).
+- **The header of a signed-in person** (its links and the phone menu) is designed with the home page.
