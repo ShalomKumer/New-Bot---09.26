@@ -102,7 +102,21 @@ field, a wrong or used code, verifying, the lock after failed attempts, no conne
   the hint change and focus stays in the field.
 - **An expired sign-in** shows one alert and one orange button back to sign-in, nothing else.
 
+### 3. Forgot password (`/forgot-password`, approved 2026-10-18)
+
+Shown in https://claude.ai/artifact/5uXAUzWsmme6Ria2tcDqTX, with its seven states: the form, an error in the field,
+sending, sent (the same answer for every address), sent and ready to ask again, too many requests, and no connection.
+
+- **The answer is neutral, not a success**: the site answers every address the same way and never says whether there is
+  an account, so the message carries a letter icon, not a green tick. "Sent" here holds only if there is an account, and
+  a tick would promise more than the site can say.
+- **The address stands out** on the butter highlight, as on the verify page, so a typo is seen at once.
+- **A new link, approved as a change for stage 4**: "הכתובת שגויה? חזרה לטופס" after sending, which puts the address back
+  in the field to be fixed. Today there is no way to fix it without leaving the page; registration already has the same
+  link.
+- **"שליחת קישור חדש" is the secondary button**, with the 60-second wait; the only orange button is "שליחת קישור" in the
+  form. After sending, focus moves to the page heading, as it does today.
+
 ## Still to decide in this branch
 
-The four other pages, one at a time, in the chosen layout: forgot password, a new password, claiming an address, and "this
-was not me".
+The three other pages, one at a time, in the chosen layout: a new password, claiming an address, and "this was not me".
