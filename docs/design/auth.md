@@ -16,7 +16,9 @@ band with a huge title, the card hanging from it) and **שתי דלתות** (bot
 
 - **One clean, straight card** in the middle of the page (about 448 px wide at most), on the page background. Inside it,
   in this order: the page title (Suez One), an error from the server if there is one, **Continue with Google**, an "או"
-  divider, then **Continue with email**, which opens the form in its place (as the site does today). Under the form, the
+  divider, then the email form. **On sign-in the form is open from the start**; on registration **Continue with email**
+  opens it in its place, as the site does today (decided after the design review, 2026-10-18: someone who signs in with
+  a password should not press once more every time, and some password managers fill only the fields there at load). Under the form, the
   links to the other page ("אין לך חשבון? להרשמה" / "כבר יש לך חשבון? להתחברות") and, on sign-in, "לא מצליחים
   להיכנס? מה אפשר לעשות".
 - **The character peeks over the card's top edge**, at the end side: its head and eyes above the card, the rest hidden
@@ -204,7 +206,8 @@ Each was decided on one page and holds for every sign-in page, and for any later
 ## What this branch leaves for later
 
 - **Stage 4 builds all of it**: the tokens, Tabler's icons with their licence, the fonts with theirs, and these eight pages.
-- **One new link to build** (approved): "הכתובת שגויה? חזרה לטופס" after a reset request.
+- **Two changes of behaviour to build** (approved): "הכתובת שגויה? חזרה לטופס" after a reset request, and the sign-in
+  page's email form open from the start (today it sits behind "המשך עם אימייל"; registration keeps that).
 - **Deferred by the user**: naming the account on the new-password and claim pages (it needs a new API call;
   `docs/roadmap.md` keeps the item).
 - **The header of a signed-in person** (its links and the phone menu) is designed with the home page.

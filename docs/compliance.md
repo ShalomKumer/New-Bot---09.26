@@ -89,7 +89,7 @@ lawyer's to confirm.
 
 | Row                                 | Where                                                                                                        |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| A6 (accessibility statement)        | Stage 3 branch 3 (design), stage 4 (build); needs L11                                                        |
+| A6 (accessibility statement)        | Stage 3 `feature/design-legal` (design, the next branch), stage 4 (build); needs L11                         |
 | C1, C2 (a font, an icon set)        | C1: fonts chosen (Suez One, Rubik), added in stage 4. C2: Tabler Icons chosen (2026-10-18), added in stage 4 |
 | S7 (bots), S2 (HTTPS), S8 (backups) | Stage 7                                                                                                      |
 | L10, L11, L12                       | The operator and the lawyer, beside every stage (`docs/legal.md`)                                            |
