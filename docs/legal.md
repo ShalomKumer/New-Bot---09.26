@@ -228,3 +228,8 @@ real user (`docs/roadmap.md`):
   disclosure's own summary directly under the sign-up button, not behind a link: the lawyer should confirm that this is the
   right place and that the lead sentence ("a signal that is meant to be carried out in your own sub-account") is
   acceptable for a service that copies signals.
+- **The character and the artwork** (`docs/design.md`, "The character"). The site's mascot, a green candle, is original artwork
+  drawn for this project with an AI tool. The lawyer says who holds the rights in such artwork, whether it can be registered
+  as a mark if it becomes the logo, and whether a trading service may show a character at all, given that it is kept away
+  from risk, money and law and never reacts to a gain or a loss (the "gamification" of trading apps has drawn criticism from
+  regulators; this is not legal advice).

@@ -7,8 +7,9 @@ subscriber's own exchange sub-account. Real money. Correctness and security over
 
 pnpm monorepo, Node 22. `apps/api` (Express 5 + TS, Mongoose 9) · `apps/web` (React 19 + Vite +
 Tailwind 4 + React Router 8) · `packages/shared` (Zod schemas + domain types). Tests: Vitest +
-Supertest + mongodb-memory-server (api), Vitest + Testing Library + jsdom (web). Apple.com-style
-minimalist UI, Hebrew RTL, light default + dark.
+Supertest + mongodb-memory-server (api), Vitest + Testing Library + jsdom (web). UI: Hebrew RTL, light default + dark;
+the look is the approved DNA of `docs/design.md` (a clean product with stickers and a mascot) - the target of stage 4 - and
+`apps/web` keeps its Apple-style tokens until a page is rebuilt.
 
 ## Commands
 
@@ -233,7 +234,8 @@ Check the session's skill list at the start of every session for their exact ski
   recommend against it - say why. Not available in a session where it is not enabled: tell the user
   and do not carry on without it once it can be.
 - `Figma` (MCP tools `mcp__Figma__*`, installed 2026-10-09) — whenever a feature plans or uses a
-  design, unless you know it and recommend against it - say why.
+  design, unless you know it and recommend against it - say why. Said so for stage 3 (2026-10-18): its page design is
+  live HTML in artifacts (the user's method, `docs/roadmap.md`), which also avoids the View seat's limits; Figma stays optional.
 - `debugging-and-error-recovery`, `test-driven-development`, `performance-optimization` (copied from
   `addyosmani/agent-skills`, MIT, pinned and never edited - `.claude/skills/THIRD_PARTY.md`) — a failing test or
   an unexpected error: debugging first. New logic or a bug fix: test first. A speed or size claim: measure before
@@ -267,8 +269,13 @@ Check the session's skill list at the start of every session for their exact ski
   (e.g. `/security-review`'s sub-task methodology), since that keeps large diffs out of the main
   session instead of bloating it, and for the QA agent in the feature lifecycle.
 - Old codebase at `C:\Users\שלום קומר\Desktop\BOT - 2` is reference only. Never bulk-read it.
-- Design tokens are locked — see `docs/design.md`. Never hardcode a raw Tailwind color
-  (`neutral-*`, `blue-*`, `red-*`, ...) in `apps/web`; extend the token set instead.
+- **Design (stage 3).** One page at a time: five layouts that really differ, in one artifact with a tab each, real texts
+  of the site, my pick with three reasons, the user decides - the method is in `docs/roadmap.md`, "How stage 3 works
+  now". `docs/design.md` has two layers: the approved DNA (the target; nothing in `apps/web` uses it until stage 4) and
+  the Apple-style tokens the code uses today, locked. Never hardcode a raw Tailwind color (`neutral-*`, `blue-*`,
+  `red-*`, ...) or a raw hex in `apps/web`; extend the token set instead. A non-colour token (type scale, spacing, radius,
+  shadow, motion) is shown first and approved on its own. The character (a green candle) never appears next to risk,
+  money, law or the operator, and never reacts to a gain or a loss; its name is the user's to decide.
 
 ## Docs
 
@@ -283,7 +290,7 @@ Check the session's skill list at the start of every session for their exact ski
 - `docs/legal.md` — terms, privacy policy and risk disclosure: versions, the recorded consent, what is gated, and what must happen before launch.
 - `docs/personal-data.md` — the map of the personal data the site holds (the base of data export and account deletion), the copy a person can download, and how an account is deleted.
 - `docs/web.md` — web app: dev proxy, routes and guards, API client, forms, test helpers.
-- `docs/design.md` — locked design tokens (colors, shape, type) for `apps/web`.
+- `docs/design.md` — the approved DNA (palette with measured contrast, type, shape, the character, the rules; the target of stage 4) and the locked tokens `apps/web` uses today; `docs/design/mascot.svg` is the character.
 - `docs/bots-connections.md` — strategies and users' bots (each with its own sub-account): routes, rules, the decision, error codes.
 - `docs/connection-guide.md` — start-trading flow, per-exchange guide and screenshots, adding an exchange.
 - `docs/binance-adapter.md` — the Binance testnet adapter, `BINANCE_NETWORK`, one connection per sub-account, why testnet only.
