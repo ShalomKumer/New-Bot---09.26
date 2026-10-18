@@ -89,7 +89,20 @@ link that is not valid or has expired, a new link sent (and the 60-second wait),
 - **The header of someone signed in but not verified**: the name (plain text, not a link, hidden on a phone) and "התנתקות",
   with no links into the product. A sign-out that failed is shown as an alert under the header, never as done (S9).
 
+### 2. The two-factor code at sign-in (`/login/2fa`, approved 2026-10-18)
+
+Shown in https://claude.ai/artifact/XZVWvCJvtYbQqkPnHSZtmF, with its eight states: ready, a backup code, an error in the
+field, a wrong or used code, verifying, the lock after failed attempts, no connection, and a sign-in that expired.
+
+- **One wide field, not six boxes**: the phone fills the code in by itself, pasting works, and a screen reader reads it as
+  usual. The digits are large and spaced (tabular, left to right), so it reads as a code.
+- **The character never looks at a secret**: it shuts its eyes for a password, a code and a backup code. This is the rule
+  for the whole site.
+- **The backup code** is a text button under the field, with a key icon (and a phone icon on the way back); the label and
+  the hint change and focus stays in the field.
+- **An expired sign-in** shows one alert and one orange button back to sign-in, nothing else.
+
 ## Still to decide in this branch
 
-The five other pages, one at a time, in the chosen layout: the two-factor code at sign-in, forgot password, a new
-password, claiming an address, and "this was not me".
+The four other pages, one at a time, in the chosen layout: forgot password, a new password, claiming an address, and "this
+was not me".
