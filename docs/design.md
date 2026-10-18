@@ -33,7 +33,7 @@ black-green outline. The drawing is `docs/design/mascot.svg` (static, original, 
 - **Poses** (specified here, built in stage 4): _idle_ (a slow sway and a blink), _hero_ (the same, and its eyes follow the
   pointer), _sleeping_ (eyes closed, drifting "z" letters: an empty screen or a paused bot), _thinking_ (loading and key
   checks). Every state changes with what the person does or what the app is doing, never with money.
-- **It responds to the event** (the user's rule of 2026-10-18, for the whole project: happy on a success (a smile and a small hop; a cheer, two hops with smiling eyes and orange sparks, on a full success such as a verified address or a changed password), sad on an error (brows raised in the middle, a downturned mouth, a small droop), calm otherwise. An answer the site cannot confirm keeps it calm (forgot password). Under reduced motion only the face changes, and the words on the page always say the same thing. Never money: a gain, a loss or a trade gets no reaction. It never looks at a secret: its eyes shut for a password or a code.
+- **It responds to the event** (the user's rule of 2026-10-18, for the whole project): happy on a success (a smile and a small hop; a cheer, two hops with smiling eyes and orange sparks, on a full success such as a verified address or a changed password), sad on an error (brows raised in the middle, a downturned mouth, a small droop), calm otherwise. An answer the site cannot confirm keeps it calm (forgot password). Under reduced motion only the face changes, and the words on the page always say the same thing. Never money: a gain, a loss or a trade gets no reaction. It never looks at a secret: its eyes shut for a password or a code.
 - **Where it may appear:** the home hero, onboarding and guides, empty states, loading, errors, 404, the site header and
   footer mark, and emails.
 - **Where it never appears:** next to the risk disclosure, the legal pages, a money figure, a table, the moment a bot is
@@ -104,7 +104,8 @@ The approved values (2026-10-18, each one approved on its own in the sign-in bra
 
 - **Tabler Icons, the outline set** (approved 2026-10-18 in the sign-in branch, `docs/design/auth.md`): version 3.48.0,
   MIT, about 5,200 icons, among them the ones a trading site needs (a candle chart, Bitcoin, a bank, a wallet). It was
-  chosen over Lucide (very close in look, but the default of most interfaces built with AI today) and Phosphor (the
+  chosen over Lucide (very close in look, but a very common default of interfaces built with AI tools, the generic look the user asked to avoid; an impression,
+  not measured) and Phosphor (the
   roundest, but the fewest icons and no release since March 2024).
 - **One set for the whole site.** Icons are 2 px lines on a 24 px grid by default; the stroke may be tuned once, for the
   whole site, to sit with Rubik. An icon takes the colour of its text.
@@ -134,7 +135,8 @@ and no character, no sticker, no tilt and no tape. Its words are the real text (
 ### Not decided yet
 
 - The character's **name**, and the site's **name and logo** (they may be one decision).
-- How each page uses the DNA: that is the page-by-page work of stage 3 (five layouts per page, within this DNA).
+- How each page uses the DNA: that is the page-by-page work of stage 3 (five layouts for the first page of each kind, within this DNA; the other pages of that kind
+  are drawn in its chosen layout and approved one by one).
 
 ---
 
