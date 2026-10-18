@@ -82,13 +82,13 @@ Placement rules the measurement forced:
   file when it is downloaded in stage 4, and record it in `docs/compliance.md`, row C1.
 - **Numbers** are always left-to-right and isolated in the Hebrew text (`direction: ltr; unicode-bidi: isolate`), with
   tabular figures where they line up.
-- The type scale (sizes and line heights) is **not decided**: it is shown in the home-page branch (`feature/design-home`) and approved on its own.
+- **The type scale is approved (2026-10-18), option A, "צפוף"** (based on 15 px, ratio 1.2): Suez One for the display at 31 px, a page title at 26 px, a section heading at 21.6 px; the lead at 18 px; running text at 15 px with a line height of 1.55; a label at 14 px; small text at 13.5 px; a caption at 12.5 px. Text in a field is 16 px, so a phone does not zoom in on it. The decision was made in the sign-in branch, `feature/design-auth` (`docs/design/auth.md`); the user chose A over the recommended B.
 
 ### Shape, cards and motion
 
 These values are read from the approved mock-up and are a starting point; the exact scale is set, shown and approved in
-the home-page branch, `feature/design-home` (spacing, radius, shadow and motion are non-colour tokens, each approved
-on its own).
+the sign-in branch, `feature/design-auth` (spacing, radius, shadow and motion are non-colour tokens, each shown and approved
+on its own there).
 
 - **Buttons and badges are pills.** Fields are rounded rectangles (about 12 px), cards about 20 px.
 - **Two kinds of card.** _Clean_ (white, thin border, a soft shadow, always straight): forms, data, money. _Sticker_
@@ -120,7 +120,7 @@ and no character, no sticker, no tilt and no tape. Its words are the real text (
 ### Not decided yet
 
 - The character's **name**, and the site's **name and logo** (they may be one decision).
-- The type scale, the spacing scale, shadow and motion values (the home-page branch, `feature/design-home`).
+- The spacing, radius, shadow and motion values: each is shown and approved on its own in `feature/design-auth`. The type scale is approved (see "Type").
 - The icon set and its licence (rule C2).
 - How each page uses the DNA: that is the page-by-page work of stage 3 (five layouts per page, within this DNA).
 

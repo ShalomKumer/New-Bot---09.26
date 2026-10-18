@@ -49,9 +49,19 @@ focus moves to the first field in error.
 Checked in a browser: desktop and phone (390 px), light and dark, no sideways scroll in any state, and every text at
 4.5:1 or more (3:1 for large text) in both themes.
 
+## Round 2: the non-colour tokens, one at a time
+
+- **Type: approved, option A, "צפוף"** (2026-10-18). The sizes are in `docs/design.md`, "Type". The user chose A over the
+  recommended B (a base of 16). Running text is 15 px under A; text in a field stays 16 px, so a phone does not zoom in on
+  it. Captions at 12.5 px are the smallest text on the site, and are to be checked on a real phone in stage 4.
+- **Spacing:** open. Three options were shown (A tight, B balanced, C airy).
+- **Corner radius:** open. Three options were shown (A soft, B round, C bubbly).
+- **Shadow:** open. Three options were shown (A flat, B soft, C shelf).
+- **Motion:** open. Three options were shown (A quiet, B measured, C lively).
+- **Icon set (C2):** open. The sets and their licences are proposed for the user's yes before anything is downloaded.
+
 ## Still to decide in this branch
 
-1. The non-colour tokens, each on its own: the type scale, spacing, corner radius, shadow and motion.
-2. The icon set, under an open licence (iron rule C2).
-3. The six other pages, one at a time, in the chosen layout: the two-factor code at sign-in, forgot password, a new
-   password, verifying the address (with fixing a mistyped one), claiming an address, and "this was not me".
+1. Spacing, corner radius, shadow and motion, each on its own, and the icon set (iron rule C2).
+2. The six other pages of this branch, one at a time, in the chosen layout: the two-factor code at sign-in, forgot password,
+   a new password, verifying the address (with fixing a mistyped one), claiming an address, and "this was not me".
