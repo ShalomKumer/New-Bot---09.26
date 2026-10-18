@@ -69,7 +69,27 @@ The user approved each token on its own, from the options in the artifact
   (https://claude.ai/artifact/4ddABbLE3y3TiiJJpJoZ4a): Lucide, Tabler and Phosphor, each on this page with the approved
   tokens. The reasons and the rules are in `docs/design.md`, "Icons".
 
+## Round 3: the other pages, one at a time
+
+Each page is drawn in the chosen layout with the approved tokens and icons, shown with all its real states, and approved
+on its own.
+
+### 1. Verifying the address (`/verify-email`, approved 2026-10-18)
+
+Shown in https://claude.ai/artifact/97U8Exq6EeNX7vkgV2jV4x, with its eleven states: the link sent, verifying the link, a
+link that is not valid or has expired, a new link sent (and the 60-second wait), asked again too soon, fixing the address
+(open, with errors, an address already taken, fixed), verified, and a sign-out that failed.
+
+- **The address stands out**: bold, left to right, on a soft butter highlight, because the common problem here is a
+  mistyped address and it must be seen at a glance. "הכתובת שגויה?" sits right under the resend button.
+- **"שליחת קישור חדש" is the secondary button**, not orange: the main act happens in the inbox, not on the site. The orange
+  button appears only in the fix form ("עדכון הכתובת ושליחת קישור") and after verifying ("המשך").
+- **The fix opens inside the same card**, under a thin line: the character hops once, looks at the field and shuts its
+  eyes for the password; Escape or "ביטול" closes it and focus goes back to "הכתובת שגויה?".
+- **The header of someone signed in but not verified**: the name (plain text, not a link, hidden on a phone) and "התנתקות",
+  with no links into the product. A sign-out that failed is shown as an alert under the header, never as done (S9).
+
 ## Still to decide in this branch
 
-The six other pages of this branch, one at a time, in the chosen layout: verifying the address (with fixing a mistyped
-one), the two-factor code at sign-in, forgot password, a new password, claiming an address, and "this was not me".
+The five other pages, one at a time, in the chosen layout: the two-factor code at sign-in, forgot password, a new
+password, claiming an address, and "this was not me".
