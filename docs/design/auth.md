@@ -49,19 +49,26 @@ focus moves to the first field in error.
 Checked in a browser: desktop and phone (390 px), light and dark, no sideways scroll in any state, and every text at
 4.5:1 or more (3:1 for large text) in both themes.
 
-## Round 2: the non-colour tokens, one at a time
+## Round 2: the non-colour tokens (all approved, 2026-10-18)
 
-- **Type: approved, option A, "צפוף"** (2026-10-18). The sizes are in `docs/design.md`, "Type". The user chose A over the
-  recommended B (a base of 16). Running text is 15 px under A; text in a field stays 16 px, so a phone does not zoom in on
-  it. Captions at 12.5 px are the smallest text on the site, and are to be checked on a real phone in stage 4.
-- **Spacing:** open. Three options were shown (A tight, B balanced, C airy).
-- **Corner radius:** open. Three options were shown (A soft, B round, C bubbly).
-- **Shadow:** open. Three options were shown (A flat, B soft, C shelf).
-- **Motion:** open. Three options were shown (A quiet, B measured, C lively).
-- **Icon set (C2):** open. The sets and their licences are proposed for the user's yes before anything is downloaded.
+The user approved each token on its own, from the options in the artifact
+(https://claude.ai/artifact/854kCn58crPaqLyJH3gwU7). They are built into the code in stage 4, not before.
+
+- **Type: option A, "צפוף"** (based on 15 px, ratio 1.2). The sizes are in `docs/design.md`, "Type". The user chose A over the
+  recommended B (a base of 16). Running text is 15 px; text in a field stays 16 px, so a phone does not zoom in on it.
+  Captions at 12.5 px are the smallest text on the site, to be checked on a real phone in stage 4.
+- **Spacing: option B, "מאוזן"** (steps of 4 px). A card has 28 px of padding, 18 px between its parts and between its
+  fields, 6 px from a label to its field, and 40 px between the parts of a page. A field is 50 px high; a button is 2 px taller.
+- **Corner radius: option A, "רך"**. Fields 8 px, cards 14 px, stickers 12 px, dialogs 18 px, alerts 10 px, checkboxes 5 px.
+  Buttons and badges stay pills in every option. The DNA's values (about 12 px and 20 px) were a starting point, and these replace them.
+- **Shadow: option B, "רך"**. A low, soft shadow on clean cards and stickers, a wider one under a dialog. A clean card keeps its thin border.
+- **Motion: option C, "חי"**. Springy easing with a small overshoot; 160 ms, 260 ms and 420 ms; a faster sway for the
+  character (1.3 s); and one hop of the character when a form opens. Everything stops under reduced motion. The hop is never
+  tied to money, a gain, a loss or an error.
 
 ## Still to decide in this branch
 
-1. Spacing, corner radius, shadow and motion, each on its own, and the icon set (iron rule C2).
+1. The icon set, under an open licence (iron rule C2). The sets and their licences are proposed for the user's yes before
+   anything is downloaded.
 2. The six other pages of this branch, one at a time, in the chosen layout: the two-factor code at sign-in, forgot password,
    a new password, verifying the address (with fixing a mistyped one), claiming an address, and "this was not me".

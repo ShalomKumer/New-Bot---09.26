@@ -86,17 +86,15 @@ Placement rules the measurement forced:
 
 ### Shape, cards and motion
 
-These values are read from the approved mock-up and are a starting point; the exact scale is set, shown and approved in
-the sign-in branch, `feature/design-auth` (spacing, radius, shadow and motion are non-colour tokens, each shown and approved
-on its own there).
+The approved values (2026-10-18, each one approved on its own in the sign-in branch, `feature/design-auth`, `docs/design/auth.md`): spacing B (steps of 4 px, a field 50 px high), corner radius A (fields 8 px, cards 14 px), shadow B (soft), motion C (lively: the character hops once when a form opens). They replace the starting values this section had before.
 
-- **Buttons and badges are pills.** Fields are rounded rectangles (about 12 px), cards about 20 px.
+- **Buttons and badges are pills.** Fields are rounded rectangles (8 px, the approved radius), cards 14 px.
 - **Two kinds of card.** _Clean_ (white, thin border, a soft shadow, always straight): forms, data, money. _Sticker_
   (borderless, tilted about 1 to 1.5 degrees, a strip of butter or sky tape on top, straightening when the pointer is over
   it): marketing, onboarding, guides and empty states.
 - **The primary button is orange with a dark label and a 3 px shelf**; pressed, it sinks into the shelf. The secondary
   button is an outline. The focus ring is 2.5 px in `ink`, offset 3 px, and never removed.
-- **Motion** is small and meaningful: the character's sway and blink, a sticker straightening, a button pressing. All of it
+- **Motion** (approved C, lively): springy easing, the character's sway and blink, one hop of the character when a form opens, a sticker straightening, a button pressing. All of it
   stops under `prefers-reduced-motion`, and a test pins that in stage 4. Nothing moves without a reason, and no motion
   carries information that is not also in text.
 - **Paper grain** (a very faint noise) sits on the page background; it is decoration, hidden from assistive technology.
@@ -120,7 +118,6 @@ and no character, no sticker, no tilt and no tape. Its words are the real text (
 ### Not decided yet
 
 - The character's **name**, and the site's **name and logo** (they may be one decision).
-- The spacing, radius, shadow and motion values: each is shown and approved on its own in `feature/design-auth`. The type scale is approved (see "Type").
 - The icon set and its licence (rule C2).
 - How each page uses the DNA: that is the page-by-page work of stage 3 (five layouts per page, within this DNA).
 
