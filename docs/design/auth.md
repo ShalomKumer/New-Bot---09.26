@@ -157,9 +157,9 @@ Shown in https://claude.ai/artifact/GfppRAHJrNhXUp2e778V12, with its ten states:
 an account that asks for its two-factor code, a wrong code, a password that holds the email, an old address that now
 belongs to another account, no connection, the address put back, and a dead link.
 
-- **No character on this page.** Whoever is here may have lost control of the account, and a playful character does not
-  fit that moment (the spirit of the DNA's serious zone). The card keeps its place and the header mark stays, so the page
-  still looks like the other sign-in pages.
+- **The character is here too, by the user's decision (2026-10-18).** It was first left out (whoever is here may have
+  lost control of the account); the user brought it back. It peeks as on every sign-in page, shuts its eyes for the
+  passwords and the code, and follows the event rule (rule 9).
 - **"כל ההתחברויות לחשבון ינותקו." stands in its own note**, by the rule of page 5.
 - **Every "פנו אלינו" has a "יצירת קשר" link beside it** (a dead link, an old address taken by another account): whoever is
   stuck here needs help now, not at the bottom of the page. It is a text link, not a second button.
@@ -172,14 +172,16 @@ Each was decided on one page and holds for every sign-in page, and for any later
 1. **One clean card in the middle**, the character peeking over it, the submit as the only orange button.
 2. **The character never looks at a secret**: it shuts its eyes for a password, its confirmation, a code and a backup
    code. It looks at the field in focus otherwise, and straight ahead at the documents checkbox.
-3. **No character where a person may be under attack** (the "this was not me" page).
+3. **The character only ever peeks**: it is never seen whole. The card never fades on its own; a page's entrance moves
+   the character and its card together, and only when the page arrives, never on a click inside it (the user's comment,
+   2026-10-18).
 4. **A real consequence gets its own note** (an account that will be deleted, every sign-in that will end), with an icon,
    in the site's own words.
 5. **The address a page acts on is highlighted** (bold, left to right, on butter), so a typo is seen at once.
 6. **An answer the site cannot confirm is neutral**: a letter icon, not a green tick (forgot password).
 7. **The endings are plain**: one alert and one orange button; a "פנו אלינו" in it carries a contact link.
 8. **Resend is the secondary button** with its 60-second wait; the main act happens in the inbox.
-9. **The character responds to the event** (the user's rule of 2026-10-18, for the whole project): happy on a success (a smile and a small hop; a cheer, two hops with smiling eyes and orange sparks, on a full success such as a verified address or a changed password), sad on an error (brows raised in the middle, a downturned mouth, a small droop), calm otherwise. An answer the site cannot confirm keeps it calm (forgot password). Under reduced motion only the face changes, and the words on the page always say the same thing. Never money: a gain, a loss or a trade gets no reaction. On these pages: a cheer when the address is verified, the password changed or the account opened; a smile when a link is sent; sad on every error, a lock, an expired sign-in or a dead link; none on "this was not me", which has no character.
+9. **The character responds to the event** (the user's rule of 2026-10-18, for the whole project): happy on a success (a smile and a small hop; a cheer, two hops with smiling eyes and orange sparks, on a full success such as a verified address or a changed password), sad on an error (brows raised in the middle, a downturned mouth, a small droop), calm otherwise. An answer the site cannot confirm keeps it calm (forgot password). Under reduced motion only the face changes, and the words on the page always say the same thing. Never money: a gain, a loss or a trade gets no reaction. On these pages: a cheer when the address is verified, the password changed or the account opened; a smile when a link is sent; sad on every error, a lock, an expired sign-in or a dead link; a cheer when "this was not me" puts the address back.
 
 ## The reviews that closed the branch (2026-10-18)
 

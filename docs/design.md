@@ -95,7 +95,8 @@ The approved values (2026-10-18, each one approved on its own in the sign-in bra
   it): marketing, onboarding, guides and empty states.
 - **The primary button is orange with a dark label and a 3 px shelf**; pressed, it sinks into the shelf. The secondary
   button is an outline. The focus ring is 2.5 px in `ink`, offset 3 px, and never removed.
-- **Motion** (approved C, lively): springy easing, the character's sway and blink, one hop of the character when a form opens, a sticker straightening, a button pressing. All of it
+- **Motion** (approved C, lively): springy easing, the character's sway and blink, one hop of the character when a form opens (where it peeks over a card, the card never fades on its own and the two enter
+  together, only when a page arrives, so the character is never seen whole), a sticker straightening, a button pressing. All of it
   stops under `prefers-reduced-motion`, and a test pins that in stage 4. Nothing moves without a reason, and no motion
   carries information that is not also in text.
 - **Paper grain** (a very faint noise) sits on the page background; it is decoration, hidden from assistive technology.
