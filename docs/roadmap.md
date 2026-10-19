@@ -76,7 +76,7 @@ docs commit of every feature, together with the stage report. Last update: 2026-
     stream error, not diagnosed. On another run three API files failed with MongoMemoryServer's 10-second start
     timeout under load (passed on re-run). The second is related to an item under "Deferred, not scheduled"
     (`useMemoryMongo`'s `afterAll` can hide the real start error), which is about the hiding, not about why the start is
-    slow. The two may or may not share a cause. If either comes back, diagnose it before anything else.
+    slow. The two may or may not share a cause. If either comes back, diagnose it before anything else. A third instance (2026-10-19, `feature/design-legal`, a docs-only branch): `AccountDeletedPage.test.tsx` ("ends the session once...") failed in a full `pnpm verify` while the machine was also running a browser pane and the api suite (the web suite took 274 s), and passed alone and on the re-run; not diagnosed.
   - Lists: Tailwind's reset removes list markers, and with them the list for Safari's screen reader. Only the home page
     carries `role="list"`; every other `ul` and `ol` of the web app has the same gap
     (`grep -rlE "<(ul|ol)" apps/web/src --include=*.tsx`, minus the tests, about 17 files). One rule for the whole site
