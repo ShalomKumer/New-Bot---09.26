@@ -28,8 +28,8 @@ A tall green trading candle standing on its lower wick, with dot eyes, eyebrows 
 upper wick. It is drawn as an ink doodle in riso print: the green fill and the orange shadow are printed slightly off the
 black-green outline. The drawing is `docs/design/mascot.svg` (static, original, drawn for this project: rule C3).
 
-- **Its name is not decided.** "Shirbut" (שרבוט, "doodle") is only a working name; the user will name it, and the name
-  matters to them. Until then the docs say "the character". The file is called `mascot.svg` so no file is renamed later.
+- **Its name is Or (אור, "light"),** the user's decision of 2026-10-19; "Shirbut" (שרבוט, "doodle") was only the design's
+  working name. Text on the site and in emails may call it by name. The file is called `mascot.svg`, the same as before.
 - **Poses** (specified here, built in stage 4): _idle_ (a slow sway and a blink), _hero_ (the same, and its eyes follow the
   pointer), _sleeping_ (eyes closed, drifting "z" letters: an empty screen or a paused bot), _thinking_ (loading and key
   checks). Every state changes with what the person does or what the app is doing, never with money.
@@ -83,7 +83,7 @@ Placement rules the measurement forced:
   file when it is downloaded in stage 4, and record it in `docs/compliance.md`, row C1.
 - **Numbers** are always left-to-right and isolated in the Hebrew text (`direction: ltr; unicode-bidi: isolate`), with
   tabular figures where they line up.
-- **The type scale is approved (2026-10-18), option A, "צפוף"** (based on 15 px, ratio 1.2): Suez One for the display at 31 px, a page title at 26 px, a section heading at 21.6 px; the lead at 18 px; running text at 15 px with a line height of 1.55; a label at 14 px; small text at 13.5 px; a caption at 12.5 px. Text in a field is 16 px, so a phone does not zoom in on it. The decision was made in the sign-in branch, `feature/design-auth` (`docs/design/auth.md`); the user chose A over the recommended B.
+- **The type scale is approved (2026-10-18), option A, "צפוף"** (based on 15 px, ratio 1.2): Suez One for the display at 31 px, a page title at 26 px, a section heading at 21.6 px; the lead at 18 px; running text at 15 px with a line height of 1.55 (and 1.7, `--lh-read`, for the text of a document: the user left it to my judgment on 2026-10-19, `docs/design/legal.md`); a label at 14 px; small text at 13.5 px; a caption at 12.5 px. Text in a field is 16 px, so a phone does not zoom in on it. The decision was made in the sign-in branch, `feature/design-auth` (`docs/design/auth.md`); the user chose A over the recommended B.
 
 ### Shape, cards and motion
 
@@ -131,11 +131,11 @@ The approved values (2026-10-18, each one approved on its own in the sign-in bra
 ### The serious zone
 
 The risk disclosure and anything legal or about money is a plain bordered note in `ink` on `surface`, with a warning icon
-and no character, no sticker, no tilt and no tape. Its words are the real text (`apps/web/src/legal/`), shown whole.
+and no character, no sticker, no tilt and no tape. Its words are the real text (`apps/web/src/legal/`), shown whole. The legal documents themselves are laid out as `docs/design/legal.md` says (an index beside the text; the risk disclosure's summary is the note).
 
 ### Not decided yet
 
-- The character's **name**, and the site's **name and logo** (they may be one decision).
+- The site's **name and logo** (the character is named, Or; the site's name may still be tied to it).
 - How each page uses the DNA: that is the page-by-page work of stage 3 (five layouts for the first page of each kind, within this DNA; the other pages of that kind
   are drawn in its chosen layout and approved one by one).
 

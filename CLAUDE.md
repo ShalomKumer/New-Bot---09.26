@@ -276,7 +276,7 @@ Check the session's skill list at the start of every session for their exact ski
   `red-*`, ...) or a raw hex in `apps/web` (the two exceptions are Google's logo colours and the two-factor QR code,
   black on white); extend the token set instead. A non-colour token (type scale, spacing, radius,
   shadow, motion) is shown first and approved on its own. The character (a green candle) never appears next to risk,
-  money, law or the operator, and never reacts to a gain or a loss; its name is the user's to decide.
+  money, law or the operator, and never reacts to a gain or a loss; its name is Or (אור), the user's decision.
 
 ## Docs
 
