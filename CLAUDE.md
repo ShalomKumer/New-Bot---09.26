@@ -36,6 +36,12 @@ the look is the approved DNA of `docs/design.md` (a clean product with stickers 
 
 ## Code conventions
 
+- **Architecture (the user's rule, 2026-10-19, for every file written from now on):** act as a Senior Software Architect.
+  A modular, component-based structure; no monolithic files - small reusable functions in distinct files, one job each
+  (single responsibility); UI components, business logic and API calls kept apart; a concise comment on each function; and
+  the folder structure shown BEFORE any code is generated (every plan opens with it). The code that exists is brought to the
+  same standard by the restructure that comes before stage 4 (`docs/roadmap.md`, "Committed next", last item): a move to the
+  order an experienced programmer would choose, never a deletion and never a change in behaviour.
 - Feature-first: `apps/api/src/modules/<feature>/` holds routes, service, schemas, model, and
   `*.test.ts` side by side. Cross-cutting code lives in `apps/api/src/platform/`.
 - ESM with `.js` import extensions. Strict TS (`exactOptionalPropertyTypes`,
@@ -182,7 +188,7 @@ A row that is not _Met_ is scheduled in `docs/roadmap.md`, never just remembered
 ## Feature lifecycle (use the repo skills, every time)
 
 1. `/new-feature <feature/x>` — verifies the previous branch was merged, syncs `dev`, branches,
-   then plans (the plan names the iron rules it touches). **Tell the user to switch to Opus for this planning step**, wait for confirmation.
+   then plans (the plan shows the folder structure first, and names the iron rules it touches). **Tell the user to switch to Opus for this planning step**, wait for confirmation.
 2. User approves the plan ("מאשר") → **tell the user to switch to Sonnet for the execution**,
    wait for confirmation → build in small chunks with tests, one commit per chunk.
    While building, `pnpm verify` runs after every chunk. An independent **QA agent** (Agent

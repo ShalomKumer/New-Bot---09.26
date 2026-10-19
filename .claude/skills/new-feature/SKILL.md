@@ -63,6 +63,8 @@ for their confirmation before writing the plan.
 Reply in Hebrew with a short plan (max ~15 lines):
 
 - Goal in one sentence.
+- **The folder structure first**, as a short tree of what is added or moved, before any code (the user's architecture rule,
+  `CLAUDE.md`, "Code conventions"): one job per file, UI, logic and API calls apart.
 - Files to add/change (paths).
 - Tests to write (including edge cases).
 - Security/money-safety points that apply.
