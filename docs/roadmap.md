@@ -58,8 +58,8 @@ docs commit of every feature, together with the stage report. Last update: 2026-
   each shown with all its states and approved on its own. The rules those pages set (`docs/design/auth.md`) hold for the
   pages after them, and the character responds to the event everywhere (`docs/design.md`, "The character").
 - **The DNA is approved (2026-10-18); the code still uses the old tokens.** `docs/design.md` holds both layers and says which
-  is which; `apps/web` changes only in stage 4, a page at a time, and a page is all old or all new. Decided: the non-colour tokens, all on 2026-10-18 in `feature/design-auth` (type A, spacing B, corner radius A, shadow B, motion C). The icon set is Tabler Icons (MIT, C2), chosen the same day. **Open for the user:** the character's name (it matters to them) and the
-  site's name and logo (postponed; perhaps one decision). Until then the docs say "the character" (working name "Shirbut").
+  is which; `apps/web` changes only in stage 4, a page at a time, and a page is all old or all new. Decided: the non-colour tokens, all on 2026-10-18 in `feature/design-auth` (type A, spacing B, corner radius A, shadow B, motion C). The icon set is Tabler Icons (MIT, C2), chosen the same day. The character is named Or (אור), the user's decision of 2026-10-19.
+  **Open for the user:** the site's name and logo (postponed; it may be tied to the character).
 - **Iron rules (the user's, 2026-10-15):** `docs/compliance.md` holds them with a status each, and every plan names the
   ones it touches. Row S9 (nothing of the person stays on the device) is Met. Row L5 is Met (the contact form's notice and the privacy text of 2026-10-15). Row S5 (sessions that end when unused: 7 days, 30 at most) is Met. Open rows and where each is scheduled: the accessibility statement page (designed in `feature/design-legal`, the next branch,
   built in stage 4); Turnstile instead of reCAPTCHA, HTTPS enforcement and a tried backup restore (stage 7); the icons'

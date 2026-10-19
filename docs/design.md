@@ -28,8 +28,8 @@ A tall green trading candle standing on its lower wick, with dot eyes, eyebrows 
 upper wick. It is drawn as an ink doodle in riso print: the green fill and the orange shadow are printed slightly off the
 black-green outline. The drawing is `docs/design/mascot.svg` (static, original, drawn for this project: rule C3).
 
-- **Its name is not decided.** "Shirbut" (שרבוט, "doodle") is only a working name; the user will name it, and the name
-  matters to them. Until then the docs say "the character". The file is called `mascot.svg` so no file is renamed later.
+- **Its name is Or (אור, "light"),** the user's decision of 2026-10-19; "Shirbut" (שרבוט, "doodle") was only the design's
+  working name. Text on the site and in emails may call it by name. The file is called `mascot.svg`, the same as before.
 - **Poses** (specified here, built in stage 4): _idle_ (a slow sway and a blink), _hero_ (the same, and its eyes follow the
   pointer), _sleeping_ (eyes closed, drifting "z" letters: an empty screen or a paused bot), _thinking_ (loading and key
   checks). Every state changes with what the person does or what the app is doing, never with money.
@@ -135,7 +135,7 @@ and no character, no sticker, no tilt and no tape. Its words are the real text (
 
 ### Not decided yet
 
-- The character's **name**, and the site's **name and logo** (they may be one decision).
+- The site's **name and logo** (the character is named, Or; the site's name may still be tied to it).
 - How each page uses the DNA: that is the page-by-page work of stage 3 (five layouts for the first page of each kind, within this DNA; the other pages of that kind
   are drawn in its chosen layout and approved one by one).
 

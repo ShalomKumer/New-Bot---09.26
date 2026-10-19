@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 240" width="200" height="240" role="img" aria-labelledby="mascot-title">
-  <title id="mascot-title">The site's character, a green trading candle (working name: Shirbut)</title>
+  <title id="mascot-title">The site's character, a green trading candle (named Or, אור)</title>
   <desc>Original artwork drawn for this project: a tall green candle with an orange shadow printed slightly off the ink line, dot eyes, eyebrows and a curled wick. Static pose; the idle, sleeping and hero poses and their motion are specified in docs/design.md.</desc>
   <defs>
     <filter id="grain" x="0" y="0" width="100%" height="100%">
