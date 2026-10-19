@@ -32,7 +32,7 @@ black-green outline. The drawing is `docs/design/mascot.svg` (static, original, 
   working name. Text on the site and in emails may call it by name. The file is called `mascot.svg`, the same as before.
 - **Poses** (specified here, built in stage 4): _idle_ (a slow sway and a blink), _hero_ (the same, and its eyes follow the
   pointer), _sleeping_ (eyes closed, drifting "z" letters: an empty screen or a paused bot), _thinking_ (loading and key
-  checks). Every state changes with what the person does or what the app is doing, never with money.
+  checks). Every state changes with what the person does or what the app is doing, never with money. The system pages add two moods of the sad face: _searching_ (the 404: the eyes sweep once, in under five seconds) and _droop_ (an error: a small sink), and fix _thinking_ as the eyes looking up with three dots (`docs/design/system-pages.md`).
 - **It responds to the event** (the user's rule of 2026-10-18, for the whole project): happy on a success (a smile and a small hop; a cheer, two hops with smiling eyes and orange sparks, on a full success such as a verified address or a changed password), sad on an error (brows raised in the middle, a downturned mouth, a small droop), calm otherwise. An answer the site cannot confirm keeps it calm (forgot password). Under reduced motion only the face changes, and the words on the page always say the same thing. Never money: a gain, a loss or a trade gets no reaction. It never looks at a secret: its eyes shut for a password or a code.
 - **Where it may appear:** the home hero, onboarding and guides, empty states, loading, errors, 404, the site header and
   footer mark, and emails.
@@ -131,7 +131,7 @@ The approved values (2026-10-18, each one approved on its own in the sign-in bra
 ### The serious zone
 
 The risk disclosure and anything legal or about money is a plain bordered note in `ink` on `surface`, with a warning icon
-and no character, no sticker, no tilt and no tape. Its words are the real text (`apps/web/src/legal/`), shown whole. The legal documents themselves are laid out as `docs/design/legal.md` says (an index beside the text; the risk disclosure's summary is the note).
+and no character, no sticker, no tilt and no tape. Its words are the real text (`apps/web/src/legal/`), shown whole. The legal documents themselves are laid out as `docs/design/legal.md` says (an index beside the text; the risk disclosure's summary is the note). A system page in the operator's area (two-factor required, an error inside an admin screen) is the sign-in card without the character.
 
 ### Not decided yet
 
