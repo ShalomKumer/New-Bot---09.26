@@ -14,16 +14,16 @@ After every feature, report the open stage to the user in Hebrew: what the stage
 left, and the percent finished (a small feature counts 1, a medium one 2, a large one 3; finished work is
 counted the same way, so the figure is an estimate and says so).
 
-| #   | Stage                          | What it holds                                                                                                                                                               | Status                                                                                                                                                                  |
-| --- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Identity and account           | Registration, sign-in, verification, recovery, two-factor, the account page, consent, export and deletion of one's data, the devices signed in.                             | **Closed** (2026-10-14, the user's decision)                                                                                                                            |
-| 2   | Pages that can be built now    | A public home page, the operator's window (users, audit log, consents, inbox), help and contact.                                                                            | **Closed** (2026-10-15, the user's decision)                                                                                                                            |
-| 3   | Professional design            | The look of the whole site (the DNA), then page by page: five layouts per page within it, the user decides, then the next page - including the pages that have no data yet. | **Open**, replanned 2026-10-18 (the DNA, the sign-in pages and the legal pages are approved; 8 page branches next); 15 of about 31 points done (about 48%, an estimate) |
-| 4   | The design, built page by page | Each page: function, then design, then rebuilt.                                                                                                                             | Not started                                                                                                                                                             |
-| 5   | The engine (testnet)           | Webhook intake, queue, fan-out, execution, the swap lock, the connectivity monitor, durable emails. **See the reminder below.**                                             | Not started                                                                                                                                                             |
-| 6   | The pages that need data       | A bot's own numbers, its trades, a strategy's track record.                                                                                                                 | Not started                                                                                                                                                             |
-| 7   | Ready for real money           | "Release conditions" below, plus a real mail provider, hosting and deploy, backups, monitoring.                                                                             | Not started                                                                                                                                                             |
-| 8   | Staged launch                  | A closed beta, then open. Free or paid is decided with the user.                                                                                                            | Not started                                                                                                                                                             |
+| #   | Stage                          | What it holds                                                                                                                                                               | Status                                                                                                                                                                |
+| --- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Identity and account           | Registration, sign-in, verification, recovery, two-factor, the account page, consent, export and deletion of one's data, the devices signed in.                             | **Closed** (2026-10-14, the user's decision)                                                                                                                          |
+| 2   | Pages that can be built now    | A public home page, the operator's window (users, audit log, consents, inbox), help and contact.                                                                            | **Closed** (2026-10-15, the user's decision)                                                                                                                          |
+| 3   | Professional design            | The look of the whole site (the DNA), then page by page: five layouts per page within it, the user decides, then the next page - including the pages that have no data yet. | **Open**, replanned 2026-10-18 (the DNA, the sign-in, legal and system pages are approved; 7 page branches next); 17 of about 31 points done (about 55%, an estimate) |
+| 4   | The design, built page by page | Each page: function, then design, then rebuilt. Begins after the code restructure that sits between stages 3 and 4 ("Committed next").                                      | Not started                                                                                                                                                           |
+| 5   | The engine (testnet)           | Webhook intake, queue, fan-out, execution, the swap lock, the connectivity monitor, durable emails. **See the reminder below.**                                             | Not started                                                                                                                                                           |
+| 6   | The pages that need data       | A bot's own numbers, its trades, a strategy's track record.                                                                                                                 | Not started                                                                                                                                                           |
+| 7   | Ready for real money           | "Release conditions" below, plus a real mail provider, hosting and deploy, backups, monitoring.                                                                             | Not started                                                                                                                                                           |
+| 8   | Staged launch                  | A closed beta, then open. Free or paid is decided with the user.                                                                                                            | Not started                                                                                                                                                           |
 
 The operator's own track - a lawyer, licensing, database registration, a legal entity ("Before launch", at the end
 of this file) - runs beside all of them.
@@ -43,8 +43,7 @@ docs commit of every feature, together with the stage report. Last update: 2026-
   rule, S9), `fix/contact-privacy-notice` (L1, L5), `fix/session-idle-timeout` (S5), `feature/design-foundations` (the
   approved DNA, docs only) and `feature/design-auth` (the eight sign-in pages, the non-colour tokens, Tabler's icons;
   docs only, `docs/design/auth.md`) and `feature/design-legal` (the four documents in one layout, the acceptance page,
-  the accessibility statement and its draft text; docs only, `docs/design/legal.md`): 15 of about 31 points, about 48%, an estimate. Next: the system pages
-  (`feature/design-system-pages`).
+  the accessibility statement and its draft text; docs only, `docs/design/legal.md`) and `feature/design-system-pages` (the 404 page, "two-factor required", "something went wrong", the loading screens and the errors inside a page; docs only, `docs/design/system-pages.md`): 17 of about 31 points, about 55%, an estimate. Next: the home page (`feature/design-home`). After the last design page, and before stage 4, the code that exists is restructured (below).
 - **How stage 3 works now (the user's method, 2026-10-17 and 18; it replaces the Figma plan of 2026-10-15).** One page at a
   time, each in full before the next. For each page: no questionnaire (a missing fact is an assumption written in two
   lines); five layouts that really differ (in at least three of structure, fonts, colour world, density, the one
@@ -81,6 +80,7 @@ docs commit of every feature, together with the stage report. Last update: 2026-
     carries `role="list"`; every other `ul` and `ol` of the web app has the same gap
     (`grep -rlE "<(ul|ol)" apps/web/src --include=*.tsx`, minus the tests, about 17 files). One rule for the whole site
     belongs to stage 3.
+- **The code restructure before stage 4 (the user, 2026-10-19):** not a deletion - a pass over all the code written so far (`apps/api`, `apps/web`, `packages/shared`) that moves it to the folder and file order an experienced programmer would choose, so a newcomer sees what happens and where each thing lives, with no change in behaviour (the tests stay green throughout). It follows the architecture rule of `CLAUDE.md` ("Code conventions"): small files with one job, UI, logic and API calls apart, a short comment on each function, and the folder structure shown before any code. Planned as its own branches after the last design page ("Committed next", last item); it starts with a read-only audit that lists the big and mixed files, and the user approves the plan before anything moves.
 - **Reminders:**
   - First deploy: run `pnpm db:indexes` and create ALL the indexes, the unique ones the money-safety rules rest on
     included (one sub-account per bot, one order per signal per connection), not only the newest: the TTL index of the
@@ -104,21 +104,22 @@ docs commit of every feature, together with the stage report. Last update: 2026-
 In this order (approved 2026-10-15, replanned page by page 2026-10-18; each one is its own session and branch, and nothing starts before the one above it
 is merged). Sizes count 1 / 2 / 3 for the stage percent.
 
-1. Stage 3, `feature/design-system-pages` (2) - 404, "two-factor required", a page that says something went wrong without a
-   code, the loading screen, and the errors shown inside a page (server unavailable, too many tries, locked).
-2. Stage 3, `feature/design-home` (1) - the home page for a visitor and for a signed-in person: five layouts, the user decides;
+1. Stage 3, `feature/design-home` (1) - the home page for a visitor and for a signed-in person: five layouts, the user decides;
    the signed-in header and its phone menu.
-3. Stage 3, `feature/design-help-contact` (1) - help and contact; one rule for the lists (`role="list"`) on the whole site.
-4. Stage 3, `feature/design-account` (3) - the account page and its sub-pages (profile, email, password, devices, two-factor,
+2. Stage 3, `feature/design-help-contact` (1) - help and contact; one rule for the lists (`role="list"`) on the whole site.
+3. Stage 3, `feature/design-account` (3) - the account page and its sub-pages (profile, email, password, devices, two-factor,
    the copy of one's data, deletion, "account deleted"); the red `danger` button with its own hover and pressed colours, and
    the confirmation dialog.
-5. Stage 3, `feature/design-trading` (3) - strategies, one strategy, start trading (exchange, guide, key), my bots, switch
+4. Stage 3, `feature/design-trading` (3) - strategies, one strategy, start trading (exchange, guide, key), my bots, switch
    account, the guide editor; the empty states and the way a number is shown.
-6. Stage 3, `feature/design-admin` (2) - users, one user, the security log, consents, messages.
-7. Stage 3, `feature/design-data-pages` (3) - a bot's own numbers, its trades, a strategy's track record; the
+5. Stage 3, `feature/design-admin` (2) - users, one user, the security log, consents, messages.
+6. Stage 3, `feature/design-data-pages` (3) - a bot's own numbers, its trades, a strategy's track record; the
    manual-or-automatic question for the stage-5 worker is raised first, because it changes the bot page.
-8. Stage 3, `feature/design-emails` (1) - every email the site sends (verification, reset, address change, deletion, the
+7. Stage 3, `feature/design-emails` (1) - every email the site sends (verification, reset, address change, deletion, the
    copy of one's data, the two-factor backup codes).
+8. Before stage 4 (the user, 2026-10-19; not a stage 3 point), `chore/restructure-*` - the code restructure described in
+   "Where we stopped": an audit first, then one branch per area (`apps/api`, `apps/web`, `packages/shared`), planned with the
+   folder structure first, behaviour unchanged, tests green after every chunk.
 
 Every design branch ends with `design-critique` and `accessibility-review` on its page (light and dark, desktop and phone,
 every state) and the user's approval of it. Then stage 3 closes only when the user says so.
@@ -126,7 +127,7 @@ every state) and the user's approval of it. Then stage 3 closes only when the us
 The user's direction (2026-10-07): everything that needs a **real** exchange connection - the signal worker, the
 connectivity monitor, the bot's own numbers - waits until most of the front end is done.
 
-Shipped most recently: `feature/design-legal` - the four legal documents in one index layout, the acceptance page and the accessibility statement with its draft text, the character named Or (docs only, `docs/design/legal.md`); before it `feature/design-auth` - the eight sign-in pages designed and approved one by one, the non-colour
+Shipped most recently: `feature/design-system-pages` - the system pages in the sign-in card (the 404 page with two quiet links, "two-factor required" without the character, "something went wrong", the loading screens and the errors inside a page; docs only, `docs/design/system-pages.md`); before it `feature/design-legal` - the four legal documents in one index layout, the acceptance page and the accessibility statement with its draft text, the character named Or (docs only, `docs/design/legal.md`); before it `feature/design-auth` - the eight sign-in pages designed and approved one by one, the non-colour
 tokens, Tabler's icons and the character that responds to the event (docs only, `docs/design/auth.md`); before it
 `feature/design-foundations` - the design stage's DNA, docs only (the approved look in `docs/design.md`, the character's drawing in `docs/design/mascot.svg`), before it `feature/home-page` - the public home page (`/`): for a visitor a notice that the service is being
 built, one sentence on what it does, register and sign in, the risk disclosure's own summary directly under them, three
