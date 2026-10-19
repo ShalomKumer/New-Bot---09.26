@@ -67,7 +67,7 @@ For the pages after them (the same way as `auth.md` and `legal.md`):
 3. **A message is chosen by the error's code, never taken from the server, and no code is shown** (S4).
 4. **A retry only where a retry can succeed**; none on a lock or a rate limit.
 5. **A load is an icon and the word "טוען"** in a status region; a full-window check shows nothing for 400 ms; a long load says
-   so (a proposal, "mine").
+   so after 8 seconds and offers a refresh (approved with the page; the wording is mine).
 6. **A section that fails keeps the plain alert and a text "נסו שוב"**, with no character.
 7. **A decoration that moves stops within five seconds** (WCAG 2.2.2): the searching eyes sweep once. A spinner and the
    thinking dots show a process that is running and are not decoration.
@@ -78,7 +78,7 @@ For the pages after them (the same way as `auth.md` and `legal.md`):
 state, light and dark, desktop and 390px):
 
 - **Held:** no sideways scroll; every target at least 44px; text contrast 5.07:1 at the lowest (the orange button's label in
-  light), 7.36:1 in dark; one `h1` per page (the full-window loading screen has none: it is a status region); one
+  light), 7.92:1 in dark; one `h1` per page (the full-window loading screen has none: it is a status region); one
   `header`, `main` and `footer` and a skip link where there is a page around them; every icon `aria-hidden` next to words;
   no `disabled` attribute (a retry is a real button); an error is a warning icon and words, never colour alone; the
   character is `aria-hidden`.
