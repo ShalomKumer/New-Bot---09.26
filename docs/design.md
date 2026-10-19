@@ -33,11 +33,12 @@ black-green outline. The drawing is `docs/design/mascot.svg` (static, original, 
 - **Poses** (specified here, built in stage 4): _idle_ (a slow sway and a blink), _hero_ (the same, and its eyes follow the
   pointer), _sleeping_ (eyes closed, drifting "z" letters: an empty screen or a paused bot), _thinking_ (loading and key
   checks). Every state changes with what the person does or what the app is doing, never with money.
+- **It responds to the event** (the user's rule of 2026-10-18, for the whole project): happy on a success (a smile and a small hop; a cheer, two hops with smiling eyes and orange sparks, on a full success such as a verified address or a changed password), sad on an error (brows raised in the middle, a downturned mouth, a small droop), calm otherwise. An answer the site cannot confirm keeps it calm (forgot password). Under reduced motion only the face changes, and the words on the page always say the same thing. Never money: a gain, a loss or a trade gets no reaction. It never looks at a secret: its eyes shut for a password or a code.
 - **Where it may appear:** the home hero, onboarding and guides, empty states, loading, errors, 404, the site header and
   footer mark, and emails.
 - **Where it never appears:** next to the risk disclosure, the legal pages, a money figure, a table, the moment a bot is
-  started or a risk is accepted, and the operator's screens. It never celebrates a gain or mourns a loss (no confetti, no
-  sad face): a character that cheers or consoles would read as a promise of profit (H1), and the "gamification" of trading apps has
+  started or a risk is accepted, and the operator's screens. It never celebrates a gain or mourns a loss (no confetti and no sad face over
+  money): a character that cheers or consoles would read as a promise of profit (H1), and the "gamification" of trading apps has
   drawn criticism from regulators (a question for the lawyer, `docs/legal.md`; not verified here).
 - **Where it sits:** the large poses (hero, onboarding, empty states) sit on a white paper blob (a "sticker") in both
   themes and always use the light-theme colours, so the outline keeps its contrast on a dark page. The small mark in the
@@ -82,24 +83,39 @@ Placement rules the measurement forced:
   file when it is downloaded in stage 4, and record it in `docs/compliance.md`, row C1.
 - **Numbers** are always left-to-right and isolated in the Hebrew text (`direction: ltr; unicode-bidi: isolate`), with
   tabular figures where they line up.
-- The type scale (sizes and line heights) is **not decided**: it is shown in the home-page branch (`feature/design-home`) and approved on its own.
+- **The type scale is approved (2026-10-18), option A, "צפוף"** (based on 15 px, ratio 1.2): Suez One for the display at 31 px, a page title at 26 px, a section heading at 21.6 px; the lead at 18 px; running text at 15 px with a line height of 1.55; a label at 14 px; small text at 13.5 px; a caption at 12.5 px. Text in a field is 16 px, so a phone does not zoom in on it. The decision was made in the sign-in branch, `feature/design-auth` (`docs/design/auth.md`); the user chose A over the recommended B.
 
 ### Shape, cards and motion
 
-These values are read from the approved mock-up and are a starting point; the exact scale is set, shown and approved in
-the home-page branch, `feature/design-home` (spacing, radius, shadow and motion are non-colour tokens, each approved
-on its own).
+The approved values (2026-10-18, each one approved on its own in the sign-in branch, `feature/design-auth`, `docs/design/auth.md`): spacing B (steps of 4 px, a field 50 px high), corner radius A (fields 8 px, cards 14 px), shadow B (soft), motion C (lively: the character hops once when a form opens). They replace the starting values this section had before.
 
-- **Buttons and badges are pills.** Fields are rounded rectangles (about 12 px), cards about 20 px.
+- **Buttons and badges are pills.** Fields are rounded rectangles (8 px, the approved radius), cards 14 px.
 - **Two kinds of card.** _Clean_ (white, thin border, a soft shadow, always straight): forms, data, money. _Sticker_
   (borderless, tilted about 1 to 1.5 degrees, a strip of butter or sky tape on top, straightening when the pointer is over
   it): marketing, onboarding, guides and empty states.
 - **The primary button is orange with a dark label and a 3 px shelf**; pressed, it sinks into the shelf. The secondary
   button is an outline. The focus ring is 2.5 px in `ink`, offset 3 px, and never removed.
-- **Motion** is small and meaningful: the character's sway and blink, a sticker straightening, a button pressing. All of it
+- **Motion** (approved C, lively): springy easing, the character's sway and blink, one hop of the character when a form opens (where it peeks over a card, the card never fades on its own and the two enter
+  together, only when a page arrives, so the character is never seen whole), a sticker straightening, a button pressing. All of it
   stops under `prefers-reduced-motion`, and a test pins that in stage 4. Nothing moves without a reason, and no motion
   carries information that is not also in text.
 - **Paper grain** (a very faint noise) sits on the page background; it is decoration, hidden from assistive technology.
+
+### Icons
+
+- **Tabler Icons, the outline set** (approved 2026-10-18 in the sign-in branch, `docs/design/auth.md`): version 3.48.0,
+  MIT, about 5,200 icons, among them the ones a trading site needs (a candle chart, Bitcoin, a bank, a wallet). It was
+  chosen over Lucide (very close in look, but a very common default of interfaces built with AI tools, the generic look the user asked to avoid; an impression,
+  not measured) and Phosphor (the
+  roundest, but the fewest icons and no release since March 2024).
+- **One set for the whole site.** Icons are 2 px lines on a 24 px grid by default; the stroke may be tuned once, for the
+  whole site, to sit with Rubik. An icon takes the colour of its text.
+- **In Hebrew an icon that points a way is mirrored:** back, sign out, and a link that leaves the site.
+- **Built in stage 4 as our own SVG components**, with Tabler's `LICENSE` kept beside them (iron rule C2); nothing is loaded
+  from another host. They replace the eight icons drawn in `components/icons.tsx`.
+- An icon is decoration next to a word (`aria-hidden`); a button with an icon and no word has an accessible name (A4).
+- Not decided: a two-tone icon (a line with a butter or sky fill) on stickers, from the runner-up Phosphor; decided when a
+  page with stickers is designed.
 
 ### Rules for using it
 
@@ -120,9 +136,8 @@ and no character, no sticker, no tilt and no tape. Its words are the real text (
 ### Not decided yet
 
 - The character's **name**, and the site's **name and logo** (they may be one decision).
-- The type scale, the spacing scale, shadow and motion values (the home-page branch, `feature/design-home`).
-- The icon set and its licence (rule C2).
-- How each page uses the DNA: that is the page-by-page work of stage 3 (five layouts per page, within this DNA).
+- How each page uses the DNA: that is the page-by-page work of stage 3 (five layouts for the first page of each kind, within this DNA; the other pages of that kind
+  are drawn in its chosen layout and approved one by one).
 
 ---
 

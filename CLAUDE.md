@@ -291,7 +291,7 @@ Check the session's skill list at the start of every session for their exact ski
 - `docs/legal.md` — terms, privacy policy and risk disclosure: versions, the recorded consent, what is gated, and what must happen before launch.
 - `docs/personal-data.md` — the map of the personal data the site holds (the base of data export and account deletion), the copy a person can download, and how an account is deleted.
 - `docs/web.md` — web app: dev proxy, routes and guards, API client, forms, test helpers.
-- `docs/design.md` — the approved DNA (palette with measured contrast, type, shape, the character, the rules; the target of stage 4) and the locked tokens `apps/web` uses today; `docs/design/mascot.svg` is the character.
+- `docs/design.md` — the approved DNA (palette with measured contrast, type, shape, the character, the rules; the target of stage 4) and the locked tokens `apps/web` uses today; `docs/design/mascot.svg` is the character, and `docs/design/<area>.md` records each approved area (`auth.md`: the sign-in pages and the rules they set for the pages after them).
 - `docs/bots-connections.md` — strategies and users' bots (each with its own sub-account): routes, rules, the decision, error codes.
 - `docs/connection-guide.md` — start-trading flow, per-exchange guide and screenshots, adding an exchange.
 - `docs/binance-adapter.md` — the Binance testnet adapter, `BINANCE_NETWORK`, one connection per sub-account, why testnet only.
