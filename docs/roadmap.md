@@ -42,7 +42,8 @@ docs commit of every feature, together with the stage report. Last update: 2026-
   far: `chore/iron-rules`, `fix/primary-button-contrast` (branch 0), `fix/logout-leaves-nothing` (the user's shared-device
   rule, S9), `fix/contact-privacy-notice` (L1, L5), `fix/session-idle-timeout` (S5), `feature/design-foundations` (the
   approved DNA, docs only) and `feature/design-auth` (the eight sign-in pages, the non-colour tokens, Tabler's icons;
-  docs only, `docs/design/auth.md`): `feature/design-legal` (the four documents in one layout, the acceptance page, the accessibility statement and its draft text; docs only, `docs/design/legal.md`): 15 of about 31 points, about 48%, an estimate. Next: the system pages
+  docs only, `docs/design/auth.md`) and `feature/design-legal` (the four documents in one layout, the acceptance page,
+  the accessibility statement and its draft text; docs only, `docs/design/legal.md`): 15 of about 31 points, about 48%, an estimate. Next: the system pages
   (`feature/design-system-pages`).
 - **How stage 3 works now (the user's method, 2026-10-17 and 18; it replaces the Figma plan of 2026-10-15).** One page at a
   time, each in full before the next. For each page: no questionnaire (a missing fact is an assumption written in two

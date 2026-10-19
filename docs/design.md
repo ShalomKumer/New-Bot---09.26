@@ -130,8 +130,8 @@ The approved values (2026-10-18, each one approved on its own in the sign-in bra
 
 ### The serious zone
 
-The risk disclosure and anything legal or about money (the legal documents are laid out as `docs/design/legal.md` says: an index beside the text) is a plain bordered note in `ink` on `surface`, with a warning icon
-and no character, no sticker, no tilt and no tape. Its words are the real text (`apps/web/src/legal/`), shown whole.
+The risk disclosure and anything legal or about money is a plain bordered note in `ink` on `surface`, with a warning icon
+and no character, no sticker, no tilt and no tape. Its words are the real text (`apps/web/src/legal/`), shown whole. The legal documents themselves are laid out as `docs/design/legal.md` says (an index beside the text; the risk disclosure's summary is the note).
 
 ### Not decided yet
 
