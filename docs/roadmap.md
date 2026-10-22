@@ -104,8 +104,10 @@ docs commit of every feature, together with the stage report. Last update: 2026-
 In this order (approved 2026-10-15, replanned page by page 2026-10-18; each one is its own session and branch, and nothing starts before the one above it
 is merged). Sizes count 1 / 2 / 3 for the stage percent.
 
-1. Stage 3, `feature/design-home` (1) - the home page for a visitor and for a signed-in person: five layouts, the user decides;
-   the signed-in header and its phone menu.
+1. Stage 3, `feature/design-home` (2) - the home page for a visitor ("שער" with taped step cards, decided 2026-10-22) and for a
+   signed-in person (a control panel built from the data that exists today, the user's wish of 2026-10-22: five layouts, the
+   user decides); the signed-in header and its phone menu. Raised from 1 to 2 when the signed-in home became a control panel;
+   the stage's percent is recounted when the branch closes.
 2. Stage 3, `feature/design-help-contact` (1) - help and contact; one rule for the lists (`role="list"`) on the whole site.
 3. Stage 3, `feature/design-account` (3) - the account page and its sub-pages (profile, email, password, devices, two-factor,
    the copy of one's data, deletion, "account deleted"); the red `danger` button with its own hover and pressed colours, and
@@ -114,7 +116,9 @@ is merged). Sizes count 1 / 2 / 3 for the stage percent.
    account, the guide editor; the empty states and the way a number is shown.
 5. Stage 3, `feature/design-admin` (2) - users, one user, the security log, consents, messages.
 6. Stage 3, `feature/design-data-pages` (3) - a bot's own numbers, its trades, a strategy's track record; the
-   manual-or-automatic question for the stage-5 worker is raised first, because it changes the bot page.
+   manual-or-automatic question for the stage-5 worker is raised first, because it changes the bot page. The number cards that
+   join the signed-in home (balance, results, trades) are designed here too, by the same rules: straight clean cards, a sign
+   and an arrow, no character; they reach the home page only when real data exists (H1).
 7. Stage 3, `feature/design-emails` (1) - every email the site sends (verification, reset, address change, deletion, the
    copy of one's data, the two-factor backup codes).
 8. Before stage 4 (the user, 2026-10-19; not a stage 3 point), `chore/restructure-*` - the code restructure described in
