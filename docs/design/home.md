@@ -52,7 +52,9 @@ control panel**, built only from the data that exists today:
   notes and the list, counts of the person's own bots from their real state: how many bots, how many running, how many not,
   how many need attention (that card gets the red border and the warning icon only when its count is above zero). A person with
   no bots sees the empty state instead of four zeros.
-- _Shortcuts_: the strategies, the bots.
+- _No shortcut buttons_ (the user, 2026-10-22, "they are in the navigation bar"): the strategies and the bots are the header's
+  two links, so the page repeats neither. The only buttons are the one that accepts documents (the header has no place for it;
+  it sits inside the documents note) and the first-step button of a person with no bots yet.
 
 There is no card of the account's details on this page (the user, 2026-10-22, "take it off"): the address, two-factor and the
 documents belong to the account page, "the address is verified" is always true here (an unverified person is sent to verify),
