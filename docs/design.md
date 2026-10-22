@@ -43,6 +43,12 @@ black-green outline. The drawing is `docs/design/mascot.svg` (static, original, 
 - **Where it sits:** the large poses (hero, onboarding, empty states) sit on a white paper blob (a "sticker") in both
   themes and always use the light-theme colours, so the outline keeps its contrast on a dark page. The small mark in the
   header and footer is drawn bare, with the theme's own colours from the table above.
+- **Size (the user, 2026-10-22, "almost twice what it is now"):** about 1.8 times the size of the first drawings, on every
+  page of the site. The mark in the header is 44 px wide (it was 24); the one that peeks over a card is 288 px wide on its
+  blob (it was 160), with 202 px above the card (it was 112); on a narrow screen (under 480 px) 240 px and 168 px, so the
+  card is not pushed out of the first screen. The pages drawn before this decision (sign-in, legal, system) show the old size
+  in their private artifacts and are built at the new one in stage 4; the pages that carry a peeking character start about
+  90 px lower because of it. Drawn first in `docs/design/home.md`.
 
 ### Colours
 

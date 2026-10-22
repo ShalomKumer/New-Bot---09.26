@@ -48,8 +48,12 @@ control panel**, built only from the data that exists today:
   sub-account, a strategy that came back (the bot stays off until its owner turns it on).
 - _My bots_: the strategy's name, its symbol and timeframe, the exchange and the sub-account's label, and a state that is an icon
   and a word (never colour alone): running, not running, needs attention.
-- _The account_: the address and whether it is verified, two-factor, the documents.
 - _Shortcuts_: the strategies, the bots.
+
+There is no card of the account's details on this page (the user, 2026-10-22, "take it off"): the address, two-factor and the
+documents belong to the account page, "the address is verified" is always true here (an unverified person is sent to verify),
+and a document waiting is already a note above the bots. The "data about the account" the user meant is most likely the money
+data of rule 1.
 
 Rules decided with it:
 
