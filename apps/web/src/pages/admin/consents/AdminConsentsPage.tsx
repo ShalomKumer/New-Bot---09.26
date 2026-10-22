@@ -73,7 +73,7 @@ const DocumentSection = ({
     {counts.versions.length > 0 && (
       <>
         <h3 className="text-sm font-medium">לפי גרסה</h3>
-        <ul className="flex flex-col gap-1.5">
+        <ul role="list" className="flex flex-col gap-1.5">
           {counts.versions.map((row) => (
             <li key={row.version} className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span>

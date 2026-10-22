@@ -215,6 +215,7 @@ export const SessionsSection = () => {
       {shown.status === 'ready' && (
         <>
           <ul
+            role="list"
             ref={list}
             tabIndex={-1}
             aria-labelledby={headingId}

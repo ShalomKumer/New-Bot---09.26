@@ -115,7 +115,7 @@ const FlagsOf = ({ user }: { readonly user: AdminUserSummary }) => {
   }
   if (flags.length === 0) return null;
   return (
-    <ul className="flex flex-wrap gap-2">
+    <ul role="list" className="flex flex-wrap gap-2">
       {flags.map((flag) => (
         <li key={flag.key}>
           <Badge tone={flag.tone}>{flag.text}</Badge>
@@ -310,7 +310,7 @@ export const AdminUsersPage = () => {
           <p className="text-sm text-ink-muted">
             מוצגים {current.users.length} משתמשים{current.nextCursor === null ? '' : ' · יש עוד'}
           </p>
-          <ul className="flex flex-col gap-3">
+          <ul role="list" className="flex flex-col gap-3">
             {current.users.map((user) => (
               <li
                 key={user.id}

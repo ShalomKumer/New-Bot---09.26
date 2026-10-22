@@ -226,6 +226,7 @@ export const Navbar = () => {
         )}
         {links !== null && menuOpen && (
           <ul
+            role="list"
             id="mobile-menu"
             className={`flex flex-col gap-1 pb-3 ${INLINE_FROM[inlineFrom].menu}`}
           >

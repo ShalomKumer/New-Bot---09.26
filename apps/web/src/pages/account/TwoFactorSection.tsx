@@ -354,6 +354,7 @@ export const TwoFactorSection = ({ hasPassword, backupCodesLeft }: TwoFactorSect
           className="flex flex-col gap-5"
         >
           <ol
+            role="list"
             ref={steps}
             tabIndex={-1}
             className="flex list-decimal flex-col gap-2 ps-5 text-ink-muted outline-none"

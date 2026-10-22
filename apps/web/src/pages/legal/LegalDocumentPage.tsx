@@ -25,7 +25,7 @@ export const LegalSections = ({ sections }: { readonly sections: readonly LegalS
           <p key={text}>{text}</p>
         ))}
         {section.bullets !== undefined && (
-          <ul className="list-disc ps-6">
+          <ul role="list" className="list-disc ps-6">
             {section.bullets.map((text) => (
               <li key={text}>{text}</li>
             ))}

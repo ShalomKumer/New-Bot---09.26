@@ -240,7 +240,7 @@ export const GuideEditor = ({ exchange, guide, onSaved, onCancel, onReload }: Gu
 
       {steps.length === 0 && <p className="text-ink-muted">עדיין אין שלבים במדריך.</p>}
 
-      <ol className="flex flex-col gap-6">
+      <ol role="list" className="flex flex-col gap-6">
         {steps.map((step, index) => {
           const stepNumber = index + 1;
           return (
@@ -282,7 +282,7 @@ export const GuideEditor = ({ exchange, guide, onSaved, onCancel, onReload }: Gu
               />
 
               {step.blocks.length > 0 && (
-                <ul className="flex flex-col gap-3">
+                <ul role="list" className="flex flex-col gap-3">
                   {step.blocks.map((block, blockIndex) => (
                     <BlockEditor
                       key={block.id}
@@ -349,7 +349,7 @@ export const GuideEditor = ({ exchange, guide, onSaved, onCancel, onReload }: Gu
       {problems.length > 0 && (
         <Alert tone="error">
           <p className="font-medium">יש לתקן לפני השמירה:</p>
-          <ul className="mt-1 list-disc ps-5">
+          <ul role="list" className="mt-1 list-disc ps-5">
             {problems.map((problem) => (
               <li key={problem}>{problem}</li>
             ))}

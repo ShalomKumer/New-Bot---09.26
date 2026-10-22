@@ -52,6 +52,7 @@ export const BackupCodesPanel = ({ codes, onDone }: BackupCodesPanelProps) => {
       </Alert>
 
       <ul
+        role="list"
         aria-labelledby={headingId}
         dir="ltr"
         className="grid grid-cols-2 gap-x-6 gap-y-2 rounded-xl border border-line px-4 py-3 font-mono text-sm"

@@ -555,7 +555,7 @@ export const MyBotsPage = () => {
       )}
 
       {connections !== null && connections.length > 0 && (
-        <ul className="flex flex-col gap-3">
+        <ul role="list" className="flex flex-col gap-3">
           {connections.map((connection) => (
             <BotRow
               key={connection.id}

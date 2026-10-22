@@ -393,7 +393,7 @@ export const AdminAuditPage = () => {
       </form>
 
       {(applied.actor !== '' || applied.target !== '') && (
-        <ul className="flex flex-col gap-2">
+        <ul role="list" className="flex flex-col gap-2">
           {applied.actor !== '' && (
             <PersonFilter
               prefix="רק אירועים בחשבון"
@@ -428,7 +428,7 @@ export const AdminAuditPage = () => {
           <p className="text-sm text-ink-muted">
             מוצגים {current.entries.length} אירועים{current.nextCursor === null ? '' : ' · יש עוד'}
           </p>
-          <ul className="flex flex-col gap-3">
+          <ul role="list" className="flex flex-col gap-3">
             {current.entries.map((entry) => (
               <Entry key={entry.id} entry={entry} />
             ))}
