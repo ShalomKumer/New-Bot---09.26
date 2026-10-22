@@ -48,6 +48,10 @@ control panel**, built only from the data that exists today:
   sub-account, a strategy that came back (the bot stays off until its owner turns it on).
 - _My bots_: the strategy's name, its symbol and timeframe, the exchange and the sub-account's label, and a state that is an icon
   and a word (never colour alone): running, not running, needs attention.
+- _Mini statistics_ (the user, 2026-10-22, "cards of mini statistics about the bots"): one row of small clean cards between the
+  notes and the list, counts of the person's own bots from their real state: how many bots, how many running, how many not,
+  how many need attention (that card gets the red border and the warning icon only when its count is above zero). A person with
+  no bots sees the empty state instead of four zeros.
 - _Shortcuts_: the strategies, the bots.
 
 There is no card of the account's details on this page (the user, 2026-10-22, "take it off"): the address, two-factor and the
@@ -59,7 +63,7 @@ Rules decided with it:
 
 1. **No numbers about money yet.** Balance, results and trades need a real exchange connection and the worker (stage 5); "0" in a
    results card of a site that does not trade yet would mislead (H1). Their cards are designed in `feature/design-data-pages`
-   and join the home page when there is real data, in a place the page leaves for them.
+   and join the row of mini statistics when there is real data.
 2. **No switch on the home page.** Turning a bot off leaves an open position unmanaged, so the bot's own page says so first
    (`MyBotsPage`); the home page links to the bot, it does not repeat the act without its note.
 3. **A page of bots is a page of money:** clean straight cards, no sticker and no character in its body; the character stays as
