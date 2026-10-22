@@ -93,8 +93,8 @@ a person whose everything is ordinary.
 
 ### The control panel (the chosen layout)
 
-Top to bottom: the greeting "שלום, <name>" (the page's title, Suez One; the tab's title stays the site's name, so a name never
-stays in the history of a shared device, S9) and under it "N of M bots are running" (mine); the site's notice; the notes; the
+Top to bottom: the site's notice; the greeting "שלום, <name>" (the page's title, Suez One; the tab's title stays the site's name,
+so a name never stays in the history of a shared device, S9) and under it "N of M bots are running" (mine); the notes; the
 mini statistics; the bots. The states:
 
 - _Bots running and one off_: no note; statistics 3 / 2 / 1 / 0.
@@ -148,7 +148,7 @@ The five of the section above, and:
 themes, full width and a phone) and again at 640 px (200% zoom of 1280), 375 px and 320 px:
 
 - **Held:** no sideways scroll at 320, 375, 640 and full width; every target at least 44 px; text contrast 5.07:1 at the lowest (the
-  orange button's label in light) and 7.31:1 in dark; one `h1`, no heading level skipped; one `header`, `main` and `footer`; the two
+  orange button's label in light) and 7.36:1 in dark; one `h1`, no heading level skipped; one `header`, `main` and `footer`; the two
   `nav` of the header are never exposed together (one is hidden at each width); every icon `aria-hidden` next to words; no
   `disabled` attribute; a state is never colour alone; the menu opens by keyboard, Escape and a tap outside close it, focus returns.
 - **Fixed in the sketches:** the phone header did not fit at 390 px (the name now leaves under 440 px); the footer's short links

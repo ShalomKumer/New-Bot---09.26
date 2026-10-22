@@ -48,7 +48,7 @@ black-green outline. The drawing is `docs/design/mascot.svg` (static, original, 
   blob (it was 160), with 202 px above the card (it was 112); on a narrow screen (under 480 px) 240 px and 168 px, so the
   card is not pushed out of the first screen. The pages drawn before this decision (sign-in, legal, system) show the old size
   in their private artifacts and are built at the new one in stage 4; the pages that carry a peeking character start about
-  90 px lower because of it. Drawn first in `docs/design/home.md`.
+  90 px lower because of it (56 px on a narrow screen). Drawn first in `docs/design/home.md`.
 
 ### Colours
 
