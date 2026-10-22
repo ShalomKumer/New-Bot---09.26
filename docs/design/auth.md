@@ -36,7 +36,7 @@ band with a huge title, the card hanging from it) and **שתי דלתות** (bot
   about 300 × 65 px. Until then the space is not drawn.
 - **The header for someone not signed in:** the character's small mark (bare, in the theme's colours), the site's name
   in Suez One, and the theme button. The header of a signed-in person (its links and the phone menu) is designed with
-  the home page, the first page that person sees.
+  the home page, the first page that person sees (done: `docs/design/home.md`).
 - **The footer:** two rows of links, centred (help and contact; terms, privacy, the risk disclosure and the
   **accessibility statement**, iron rule A6), and the year with the site's name.
 
@@ -212,4 +212,4 @@ Each was decided on one page and holds for every sign-in page, and for any later
   page's email form open from the start (today it sits behind "המשך עם אימייל"; registration keeps that).
 - **Deferred by the user**: naming the account on the new-password and claim pages (it needs a new API call;
   `docs/roadmap.md` keeps the item).
-- **The header of a signed-in person** (its links and the phone menu) is designed with the home page.
+- **The header of a signed-in person** (its links and the phone menu) was designed with the home page (`docs/design/home.md`).

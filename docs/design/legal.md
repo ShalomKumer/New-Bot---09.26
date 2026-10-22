@@ -83,7 +83,7 @@ when a document moved on. A form, so the card of the sign-in pages (`docs/design
   (`aria-busy`, never `disabled`), the texts moved while reading (the tick stays), no connection, too many requests. The
   texts are the site's (`AcceptLegalPage.tsx`, `LegalCheckboxes.tsx`, `api/messages.ts`).
 - **The signed-in header** is drawn with only what this page needs, a sign-out button; the full one (menu, account) is
-  designed in the home branch.
+  designed in the home branch (`docs/design/home.md`).
 
 ## Round 4: the accessibility statement (`/accessibility`, approved 2026-10-19)
 
@@ -139,4 +139,4 @@ dark; draft and final):
   cannot open a print dialog), the skip link at 44px.
 - **The operator and the lawyer:** the details of L11, the review of the four texts, the accessibility coordinator, a
   screen-reader test and an outside audit before launch.
-- **Other branches:** the signed-in header and the footer (home), the box of the risk disclosure on starting a bot (trading).
+- **Other branches:** the signed-in header and the footer (home, done: `docs/design/home.md`), the box of the risk disclosure on starting a bot (trading).

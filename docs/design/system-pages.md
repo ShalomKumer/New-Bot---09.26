@@ -40,7 +40,7 @@ The user approved them together. The words are the site's (`NotFoundPage.tsx`, `
   operator's area. The sentence is a note with a shield icon (rule 4 of `auth.md`: a real consequence gets its own note); the
   one button, "לעמוד החשבון". The inline link "להפעלה בעמוד החשבון" of `TwoFactorNotice` stays where the notice sits inside
   another page: here it would be a second way to the same place. The header is the signed-in one, with only a sign-out button
-  (the full one is the home branch's).
+  (the full one is in `docs/design/home.md`).
 - **Something went wrong** (a crash or a failure the site did not foresee; there is no such page in the code today): the card,
   the character sad and sinking a little, no code and no technical text, the orange "טעינה מחדש" (mine) and quiet links to the
   home page and to contact. The sentence is mine: "נסו לטעון את הדף מחדש. אם זה חוזר, כתבו לנו."
@@ -100,5 +100,5 @@ state, light and dark, desktop and 390px):
   appear (so a screen reader announces it); the moods (searching, sinking, thinking) in the character component.
 - **Tests (stage 4):** every message by its code, no retry button on a lock or a rate limit, no `disabled` attribute, the roles
   `status` and `alert`, the same 404 for an unknown address and for the admin area.
-- **Other branches:** the signed-in header and its menu (home), the retry on the pages of the account, trading and admin
+- **Other branches:** the signed-in header and its menu (home, done: `docs/design/home.md`), the retry on the pages of the account, trading and admin
   branches (they use the load-error component).

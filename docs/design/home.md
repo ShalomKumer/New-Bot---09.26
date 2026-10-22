@@ -75,4 +75,99 @@ Rules decided with it:
 5. **Loading and failing** use the system pages' pieces (`system-pages.md`): the icon and the word, and the card with the words
    chosen by the error's code, a retry only where it can succeed.
 
-(Round 2, the five layouts of the control panel and the header, is added when it is decided.)
+## Round 2: the control panel and the header (decided 2026-10-22)
+
+The visitor's page as decided in round 1, the control panel in five layouts and the signed-in header in every state are in one
+private artifact (https://claude.ai/artifact/SgVx8Zk8JiSLiT6BfGPqDx; the panel in five states: bots running and one off, no bots
+yet, problems, documents waiting, a strategy that came back). Sample names, accounts and the address are for the drawing only.
+
+The five layouts: **רשימה** (the bots as rows of one card), **כרטיסים** (a card for each bot), **שתי עמודות** (the bots, and the
+statistics as a column beside them), **לפי מצב** (grouped: what needs attention first) and **הצעד הבא** (one big card that says
+what to do next). The user chose **רשימה**, my pick ("I go with your recommendation"), for three reasons: it is the most compact
+and the one that scales (a row of the same shape per bot, so a person with twenty bots and one with a single bot read the same
+page); it is the same page on a phone (no side column and no grid to reflow: the rows stack and the statistics become two by two);
+and the place of the money cards is clear and moves nothing (the row of statistics between the notes and the list). Not chosen:
+the cards repeat four lines per bot and are long with many; two columns works but leaves the side with only the statistics; the
+groups are nearly empty with one to three bots and a bot moves on the screen when its state changes; the next-step card is poor for
+a person whose everything is ordinary.
+
+### The control panel (the chosen layout)
+
+Top to bottom: the greeting "שלום, <name>" (the page's title, Suez One; the tab's title stays the site's name, so a name never
+stays in the history of a shared device, S9) and under it "N of M bots are running" (mine); the site's notice; the notes; the
+mini statistics; the bots. The states:
+
+- _Bots running and one off_: no note; statistics 3 / 2 / 1 / 0.
+- _No bots yet_: no statistics. A card with "עדיין אין לך בוטים.", the site's "החשבון מוכן..." and the one orange button
+  "לאסטרטגיות" (the person's first step).
+- _Problems_: a note for each case in the words of `MyBotsPage` (the strategy an admin switched off, with its bot's name; the lost
+  link to the sub-account), red border and a warning icon; in the list the bot's pill says "האסטרטגיה הושבתה" or "אין קישוריות".
+- _Documents waiting_: the site's note (`HOME_PENDING_NOTICE`) with the orange button "לאישור המסמכים" inside it; the bots stay.
+- _A strategy came back_: the site's note that its bots stay off until their owners turn them on.
+
+A row: the strategy's name (`h3`), "ETHUSDT · 4h · Binance · <the sub-account's label>" (the pair and the timeframe left to right,
+isolated), a state pill (an icon and a word: פעיל, לא פעיל, or the problem words) and the link "ניהול" whose accessible name is
+"ניהול הבוט <name>" (the visible word is inside it). The statistics: "בוטים", "פעילים", "לא פעילים", "דורשים טיפול" (the numbers in
+Rubik 600, tabular; Suez One is for large headings only, `docs/design.md`).
+
+What was written by this design (a proposal; the rest is the site's words): "N of M bots are running", the four statistics'
+labels, and the group titles of the layouts that were not chosen.
+
+### The signed-in header
+
+One bar for a regular user and an admin, drawn in seven states (artifact tab "הסרגל העליון"): the mark of Or (44 px) and the
+site's name; the links "אסטרטגיות" and "בוטים" (an admin: and "משתמשים", "הסכמות", "פניות", "יומן אבטחה"); the person's name, which
+is the way to the account (a user icon and the name, accessible name "החשבון של <name>"); "התנתקות"; the theme button; and, where
+the links do not fit, the menu button.
+
+- The links sit in the bar from 720 px wide (an admin's six from 1040 px); below that they are in the menu. Every target is at
+  least 44 px, so the bar is wider than the one in the code today. The name leaves the bar below 720 px and is "החשבון שלי" in the
+  menu.
+- "התנתקות" stays in the bar at every width (the decision of the sign-in branch). A sign-out that failed is an alert under the bar,
+  never shown as done (S9).
+- The current page is a dark pill with `aria-current="page"` (a hover is the light fill, so the two never look alike); in the menu
+  it is the light fill and a heavier weight.
+- The menu: rows of 48 px, a line before the admin links and before the account row. Escape, and a tap outside the bar, close it
+  and the focus goes back to its button; any navigation closes it (as in the code).
+- Under 440 px the site's name is hidden from the eye (the link keeps its accessible name) and Or's mark stays, so the word
+  "התנתקות", the theme button and the menu fit at 375 px and at 320 px; under 360 px the same holds for the visitor's header.
+
+### The rules these pages set
+
+The five of the section above, and:
+
+6. **The page repeats nothing the header has** (the user, "they are in the navigation bar"): a button only where the header has no
+   place for it (accepting documents) or a person has no other first step (no bots yet).
+7. **A control repeated on every row** names its row ("ניהול הבוט <name>"), with the visible word inside the name.
+8. **A state is an icon and a word**, and a count of something that needs attention gets its red border only above zero.
+9. **The number in a statistics card is Rubik**, tabular and left to right; Suez One stays for large headings.
+
+### The reviews that closed the branch (2026-10-22)
+
+`design-critique` and `accessibility-review` on the pages, measured in a real browser in every tab and state (108 checks: both
+themes, full width and a phone) and again at 640 px (200% zoom of 1280), 375 px and 320 px:
+
+- **Held:** no sideways scroll at 320, 375, 640 and full width; every target at least 44 px; text contrast 5.07:1 at the lowest (the
+  orange button's label in light) and 7.31:1 in dark; one `h1`, no heading level skipped; one `header`, `main` and `footer`; the two
+  `nav` of the header are never exposed together (one is hidden at each width); every icon `aria-hidden` next to words; no
+  `disabled` attribute; a state is never colour alone; the menu opens by keyboard, Escape and a tap outside close it, focus returns.
+- **Fixed in the sketches:** the phone header did not fit at 390 px (the name now leaves under 440 px); the footer's short links
+  and the risk link were under 44 px; the statistics' numbers used Suez One against the DNA's rule 3; a hover and the current page
+  looked the same in the bar; the empty state said "the account is ready" twice.
+- **Left on purpose:** on a phone of 667 px or less the visitor's "הרשמה" button sits at the fold (633 px from the top at 375 px:
+  the notice, which goes when the site really trades, and Or's larger peek take the room); the visitor's tilted step cards stay
+  tilted under reduced motion (a static angle is not motion; only their straightening stops).
+- **Open for the user:** Or's idle sway, which loops for ever on every page where it peeks over a card (WCAG 2.2.2), same as in
+  `system-pages.md`; recommended: a finite sway (one or two swings, then rest), decided with the pages of stage 4. Not measured: a
+  real screen reader, Windows high-contrast mode, and an outside audit.
+
+## What this branch leaves for later
+
+- **Stage 4:** the visitor's page and the control panel as components (the page asks for its data and holds none of the markup of
+  its pieces; the plan opens with the folder tree, `CLAUDE.md`): the greeting, the notes, the statistics from the state of each
+  bot, the rows, the empty state, the documents note with its button; the header's states as one component with its menu;
+  `aria-current`; the footer's 44 px links, the risk link, the unbroken "בתת-החשבון", the tape strips with physical offsets.
+- **Tests (stage 4):** every state of the panel; the counts follow the bots' state; no button but the two; no `disabled`; the
+  header at its widths and the menu by keyboard; a failed sign-out is an alert; a greeting by name never reaches the tab's title.
+- **Other branches:** `design-help-contact` (the rule for the lists, `role="list"`, for the whole site); `design-data-pages` (the money
+  cards that join the row of statistics).
