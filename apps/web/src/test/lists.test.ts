@@ -7,11 +7,8 @@ import { sourceFiles } from './sourceFiles.js';
 
 const sourceRoot = join(__dirname, '..');
 
-/** The code, not what a comment says about a list. */
-const withoutComments = (text: string): string =>
-  text
-    .replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '))
-    .replace(/^\s*\/\/.*$/gm, (comment) => comment.replace(/[^\n]/g, ' '));
+/** `role="list"` as an attribute of its own: not `data-role` and not `aria-role`. */
+const HAS_LIST_ROLE = /(?<![\w-])role="list"/;
 
 describe('lists (iron rule A5, docs/design.md, rule 7)', () => {
   // Tailwind's reset takes the markers off every list, and Safari's screen reader then stops announcing it as one.
@@ -20,9 +17,10 @@ describe('lists (iron rule A5, docs/design.md, rule 7)', () => {
     const without: string[] = [];
     for (const file of sourceFiles(sourceRoot)) {
       if (!file.endsWith('.tsx')) continue;
-      const text = withoutComments(readFileSync(file, 'utf-8'));
-      for (const tag of listTags(text)) {
-        if (!/\brole="list"/.test(tag.text)) {
+      // Comments are not stripped: a list named in a comment fails loudly (reword the comment), while a scan that took a
+      // `/*` inside a string for a comment would skip real lists without a word.
+      for (const tag of listTags(readFileSync(file, 'utf-8'))) {
+        if (!HAS_LIST_ROLE.test(tag.text)) {
           without.push(`${relative(sourceRoot, file).replaceAll('\\', '/')}:${tag.line}`);
         }
       }
@@ -46,11 +44,24 @@ describe('lists (iron rule A5, docs/design.md, rule 7)', () => {
       expect(tag?.text.endsWith('role="list">')).toBe(true);
     });
 
+    it('does not stop at a brace or a quote inside a string of an expression', () => {
+      const [tag] = listTags('<ul title={"}"} className={\'a}\'} role="list">');
+
+      expect(tag?.text.endsWith('role="list">')).toBe(true);
+    });
+
     it('sees a list without the role, and ignores other elements that start the same way', () => {
       const tags = listTags('<ol className="x"><option>1</option><ul>');
 
-      expect(tags.map((tag) => /role="list"/.test(tag.text))).toEqual([false, false]);
+      expect(tags.map((tag) => HAS_LIST_ROLE.test(tag.text))).toEqual([false, false]);
       expect(tags).toHaveLength(2);
+    });
+
+    it('does not take data-role or aria-role for the role', () => {
+      const [tag] = listTags('<ul data-role="list" aria-role="list">');
+
+      expect(HAS_LIST_ROLE.test(tag?.text ?? '')).toBe(false);
+      expect(HAS_LIST_ROLE.test('<ul role="list">')).toBe(true);
     });
 
     it('does not mistake <ul> for a longer tag name', () => {

@@ -133,7 +133,7 @@ The approved values (2026-10-18, each one approved on its own in the sign-in bra
 5. **Hebrew first, right to left.** Layout uses logical properties (`start` and `end`), not left and right.
 6. **Both themes, always.** Light is the default; the dark values above apply under `.dark`, and a page is checked in both
    (axe on light, and the measured pairs in `contrast.test.ts` once stage 4 adopts the tokens: iron rule A1).
-7. **Every `ul` and `ol` carries `role="list"`** (the user's page-by-page work, `docs/design/help-contact.md`). The reset takes
+7. **Every `ul` and `ol` carries `role="list"`** (decided with the help and contact pages, `docs/design/help-contact.md`). The reset takes
    the markers off a list, and Safari's screen reader then stops announcing it as one; the role gives it back. It is code already
    (all the lists of `apps/web`), and `src/test/lists.test.ts` fails, with the file and the line, for a list written without it.
 8. **A link inside a sentence has a 44 px target** like every other control: an invisible area around it (about 14 px above and

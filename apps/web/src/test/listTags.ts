@@ -4,19 +4,23 @@ export interface ListTag {
   readonly line: number;
 }
 
-/** Where the opening tag that starts at `from` ends: the first `>` outside a `{...}` expression and outside quotes. */
+/**
+ * Where the opening tag that starts at `from` ends: the first `>` outside a `{...}` expression and outside quotes. A string
+ * inside an expression is skipped whole, so a brace or a `>` in it counts for nothing.
+ */
 const endOfTag = (source: string, from: number): number => {
   let depth = 0;
   let quote: string | null = null;
   for (let i = from; i < source.length; i += 1) {
     const char = source.charAt(i);
     if (quote !== null) {
-      if (char === quote) quote = null;
-    } else if (depth > 0) {
+      if (char === '\\' && depth > 0) i += 1;
+      else if (char === quote) quote = null;
+    } else if (char === '"' || char === "'" || (char === '`' && depth > 0)) quote = char;
+    else if (depth > 0) {
       if (char === '{') depth += 1;
       else if (char === '}') depth -= 1;
-    } else if (char === '"' || char === "'") quote = char;
-    else if (char === '{') depth = 1;
+    } else if (char === '{') depth = 1;
     else if (char === '>') return i;
   }
   return source.length;

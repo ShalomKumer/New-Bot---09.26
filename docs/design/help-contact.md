@@ -113,7 +113,7 @@ and the contact page's twelve, light and dark, full width and 390 px) and again 
 - **Held:** no sideways scroll at 390 and 320 px; every target at least 44 px; text contrast 5.07:1 at the lowest (the orange
   button's label in light); one `h1` per page, then `h2` and `h3` in order (the help page: the stop box, the four groups with
   their questions, the end card); one `header`, `main` and `footer`, the groups' two navigations labelled the same and never both
-  visible; every icon `aria-hidden` and the character `aria-hidden`; every field has its `label`, every `aria-describedby`,
+  visible; every icon `aria-hidden` and the character `aria-hidden`; every field has its `label`, and in every state shown every `aria-describedby`,
   `aria-controls` and `aria-labelledby` points at something that exists, no id repeats, no positive `tabindex`, no `disabled`
   (a sending button is `aria-disabled` and `aria-busy`); every field error is an icon and words under the field with the field
   `aria-invalid` and pointing at it, a server error is `role="alert"`; the phone bar opens by keyboard, Escape closes it and gives
@@ -150,5 +150,5 @@ and the contact page's twelve, light and dark, full width and 390 px) and again 
   character's mood and eyes in the component (shared with the sign-in pages).
 - **Tests (stage 4):** the stop answer is first and absent from its group; the count of each group; `aria-current` follows the
   reader; the bar opens and closes by keyboard and Escape returns focus; focus moves to the group's heading; every contact
-  state's text by its code; no `disabled`; the address of the answer highlighted.
+  state's text by its code; no `disabled`; the address of the answer highlighted; clearing a field's error removes its id from the field's `aria-describedby` (the artifact leaves it behind).
 - **Other branches:** the retry and the load-error component on the pages of the account, trading and admin branches.
