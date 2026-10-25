@@ -93,7 +93,7 @@ export const DeleteAccountPage = () => {
           <p className="text-ink-muted">
             זה הצעד האחרון. אחרי האישור החשבון נמחק, ואי אפשר לשחזר אותו:
           </p>
-          <ul className="flex list-disc flex-col gap-2 ps-6 text-ink-muted">
+          <ul role="list" className="flex list-disc flex-col gap-2 ps-6 text-ink-muted">
             <li>הבוטים שלכם נמחקים יחד עם מפתחות ה-API ששמרנו עבורם, וההתחברות לחשבון נסגרת.</li>
             <li>הפרטים האישיים, ההתחברויות והקישורים שנשלחו אליכם נמחקים.</li>
             <li>יומן האבטחה וראיות ההסכמה נשמרים, כפי שכתוב במדיניות הפרטיות.</li>

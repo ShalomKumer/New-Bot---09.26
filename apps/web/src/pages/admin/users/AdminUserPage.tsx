@@ -140,7 +140,7 @@ const Person = ({ detail }: { readonly detail: AdminUserDetail }) => {
             {truncated.consents && (
               <p className="text-sm text-ink-muted">מוצגות {consents.length} ההסכמות האחרונות.</p>
             )}
-            <ul className="flex flex-col gap-2">
+            <ul role="list" className="flex flex-col gap-2">
               {consents.map((consent, index) => (
                 <li key={`${consent.document}-${consent.version}-${consent.at}-${String(index)}`}>
                   <p className="font-medium">
@@ -176,14 +176,14 @@ const Person = ({ detail }: { readonly detail: AdminUserDetail }) => {
                 מוצגים {bots.length} הבוטים האחרונים, מתוך {user.botCount}.
               </p>
             )}
-            <ul className="flex flex-col gap-3">
+            <ul role="list" className="flex flex-col gap-3">
               {bots.map((bot) => (
                 <li key={bot.id} className="flex flex-col gap-1">
                   <p className="font-medium">{bot.strategyName ?? 'אסטרטגיה לא ידועה'}</p>
                   <p className="text-sm text-ink-muted">
                     <bdi>{exchangeLabel(bot.exchange)}</bdi> · <bdi>{bot.accountLabel}</bdi>
                   </p>
-                  <ul className="flex flex-wrap gap-2">
+                  <ul role="list" className="flex flex-wrap gap-2">
                     <li>
                       <Badge tone={bot.status === 'active' ? 'good' : 'neutral'}>
                         {botStatusLabel(bot.status)}
@@ -233,7 +233,7 @@ const Person = ({ detail }: { readonly detail: AdminUserDetail }) => {
             {truncated.events && (
               <p className="text-sm text-ink-muted">מוצגים {events.length} האחרונים.</p>
             )}
-            <ul className="flex flex-col gap-3">
+            <ul role="list" className="flex flex-col gap-3">
               {events.map((event, index) => (
                 <li
                   key={`${event.action}-${event.at}-${String(index)}`}

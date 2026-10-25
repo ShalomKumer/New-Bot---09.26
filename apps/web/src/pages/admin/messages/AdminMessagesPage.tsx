@@ -325,7 +325,7 @@ export const AdminMessagesPage = () => {
           <p className="text-sm text-ink-muted">
             מוצגות {current.messages.length} פניות{current.nextCursor === null ? '' : ' · יש עוד'}
           </p>
-          <ul className="flex flex-col gap-3">
+          <ul role="list" className="flex flex-col gap-3">
             {current.messages.map((message) => (
               <Message
                 key={message.id}

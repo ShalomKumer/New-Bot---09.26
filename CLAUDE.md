@@ -51,7 +51,8 @@ the look is the approved DNA of `docs/design.md` (a clean product with stickers 
 - Dependency injection: `createX({ env, logger })`. No module-level singletons reading `process.env`.
 - Tests next to code, covering edge cases (empty, tampered, wrong case, boundaries, replay).
   Use `apps/api/src/test/helpers.ts` (`createTestEnv`, `useMemoryMongo`).
-- Web: `apps/web/src/pages/<feature>/` (page, validation, tests), shared UI in `components/`,
+- Web: every `<ul>` and `<ol>` carries `role="list"` (a test fails for one without it, `docs/web.md`).
+  `apps/web/src/pages/<feature>/` (page, validation, tests), shared UI in `components/`,
   state in `contexts/`, all `fetch` calls in `api/http.ts` (typed errors, Hebrew messages in
   `api/messages.ts`; server text is never shown). Test through the DOM with
   `src/test/render.tsx` + `fakeAuthClient.ts`. See `docs/web.md`.

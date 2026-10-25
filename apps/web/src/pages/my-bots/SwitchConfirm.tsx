@@ -68,7 +68,7 @@ export const SwitchConfirm = ({
         </div>
       </dl>
 
-      <ul className="flex list-disc flex-col gap-2 ps-5 text-sm">
+      <ul role="list" className="flex list-disc flex-col gap-2 ps-5 text-sm">
         <li>
           <strong className="font-semibold">הבוט עובר לחשבון החדש.</strong> מרגע האישור הוא שולח
           פקודות רק אליו. החשבון הנוכחי לא יקבל מהבוט פקודות, והמפתח שלו יימחק מהאתר.

@@ -42,7 +42,7 @@ export const ExchangePicker = ({ supportedExchanges, onPick }: ExchangePickerPro
       </h2>
       <p className="text-ink-muted">באיזו בורסה נמצא תת-החשבון שעליו הבוט יסחור?</p>
 
-      <ul className="flex flex-col gap-3">
+      <ul role="list" className="flex flex-col gap-3">
         {exchangeIdSchema.options.map((id) => {
           const availability = availabilityOf(id, supportedExchanges);
           return (

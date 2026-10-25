@@ -22,7 +22,7 @@ const Question = ({ item }: { readonly item: HelpItem }) => (
         <p key={paragraph}>{paragraph}</p>
       ))}
       {item.links !== undefined && (
-        <ul className="flex flex-wrap gap-x-5 gap-y-1">
+        <ul role="list" className="flex flex-wrap gap-x-5 gap-y-1">
           {item.links.map((link) => (
             <li key={link.to}>
               <Link to={link.to} className={inlineLinkClassName}>

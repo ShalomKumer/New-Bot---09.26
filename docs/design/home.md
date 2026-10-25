@@ -169,5 +169,5 @@ themes, full width and a phone) and again at 640 px (200% zoom of 1280), 375 px 
   `aria-current`; the footer's 44 px links, the risk link, the unbroken "בתת-החשבון", the tape strips with physical offsets.
 - **Tests (stage 4):** every state of the panel; the counts follow the bots' state; no button but the two; no `disabled`; the
   header at its widths and the menu by keyboard; a failed sign-out is an alert; a greeting by name never reaches the tab's title.
-- **Other branches:** `design-help-contact` (the rule for the lists, `role="list"`, for the whole site); `design-data-pages` (the money
+- **Other branches:** `design-help-contact` (done: `docs/design/help-contact.md`, with the rule for the lists, `role="list"`, for the whole site); `design-data-pages` (the money
   cards that join the row of statistics).

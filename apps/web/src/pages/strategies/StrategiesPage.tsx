@@ -70,7 +70,7 @@ export const StrategiesPage = () => {
       )}
 
       {strategies !== null && strategies.length > 0 && (
-        <ul className="flex flex-col gap-3">
+        <ul role="list" className="flex flex-col gap-3">
           {strategies.map((strategy) => (
             // One link covers the whole card (the heading link's ::after); the start button sits
             // above it, so a card is never a link nested inside a link.

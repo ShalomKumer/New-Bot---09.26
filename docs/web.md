@@ -116,6 +116,9 @@ prop, so every route has its own title for tabs, history and screen readers.
   item (the devices list) names each button by the whole row (`aria-labelledby` = the button's text, the item's
   name and its details), so two rows with the same name are not the same button to a screen reader; when a
   press removes the row, focus goes to the list, not to the top of the page.
+- **Lists.** Every `<ul>` and `<ol>` carries `role="list"` (the reset takes the markers off a list, and Safari's screen reader
+  then stops announcing it as one). `src/test/lists.test.ts` reads every source file and fails, with the file and the line,
+  for a list without it; the walk over the files is `src/test/sourceFiles.ts`, the tag reader `src/test/listTags.ts`.
 - **Silent changes are announced** through one polite live region, `contexts/AnnouncerContext.tsx`
   (`useAnnounce()`, provided in `App` and in the test renderer): "השם נשמר", "הבוט הופעל",
   "הבוט כובה", "הבוט נמחק", "הועתק ללוח", and what to do after a bot starts. The same words twice in

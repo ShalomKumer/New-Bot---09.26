@@ -133,11 +133,16 @@ The approved values (2026-10-18, each one approved on its own in the sign-in bra
 5. **Hebrew first, right to left.** Layout uses logical properties (`start` and `end`), not left and right.
 6. **Both themes, always.** Light is the default; the dark values above apply under `.dark`, and a page is checked in both
    (axe on light, and the measured pairs in `contrast.test.ts` once stage 4 adopts the tokens: iron rule A1).
+7. **Every `ul` and `ol` carries `role="list"`** (decided with the help and contact pages, `docs/design/help-contact.md`). The reset takes
+   the markers off a list, and Safari's screen reader then stops announcing it as one; the role gives it back. It is code already
+   (all the lists of `apps/web`), and `src/test/lists.test.ts` fails, with the file and the line, for a list written without it.
+8. **A link inside a sentence has a 44 px target** like every other control: an invisible area around it (about 14 px above and
+   below), so no line moves and the focus ring stays around the words.
 
 ### The serious zone
 
 The risk disclosure and anything legal or about money is a plain bordered note in `ink` on `surface`, with a warning icon
-and no character, no sticker, no tilt and no tape. Its words are the real text (`apps/web/src/legal/`), shown whole. The legal documents themselves are laid out as `docs/design/legal.md` says (an index beside the text; the risk disclosure's summary is the note). A system page in the operator's area (two-factor required, an error inside an admin screen) is the sign-in card without the character.
+and no character, no sticker, no tilt and no tape. Its words are the real text (`apps/web/src/legal/`), shown whole. The legal documents themselves are laid out as `docs/design/legal.md` says (an index beside the text; the risk disclosure's summary is the note). A system page in the operator's area (two-factor required, an error inside an admin screen) is the sign-in card without the character. Inside the help page the same mark follows the answers: the one about stopping everything stands first in a note with a 2 px `ink` edge, and the one about risk wears a warning icon and a thicker edge wherever it appears (`docs/design/help-contact.md`).
 
 ### Not decided yet
 
