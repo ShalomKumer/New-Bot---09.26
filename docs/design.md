@@ -146,7 +146,7 @@ The approved values (2026-10-18, each one approved on its own in the sign-in bra
    for everything else. Red is for deleting, never for turning something off.
 10. **One component confirms every act the person cannot undo** (a dialog: the title names the thing, "ביטול" has the focus first, the
     consequence about money is in the serious zone's mark, the confirming button names the act). Ending a device, renaming and sending a
-    link are not asked.
+    link are not asked. The dialog as the shape is the recommendation the user agreed to with a general "approved" (2026-10-26) and is still to be confirmed by name (`docs/design/account.md`, round 2).
 11. **A page of settings with many cards is tabs by what a person came to do, and an index of the tab's cards inside each tab.**
 
 ### The serious zone
