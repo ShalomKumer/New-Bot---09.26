@@ -54,22 +54,25 @@ black-green outline. The drawing is `docs/design/mascot.svg` (static, original, 
 
 Light and dark, each measured (WCAG ratios; text needs 4.5:1, the edge of a field 3:1).
 
-| Token                    | Light                           | Dark                            | Use                                                                                                |
-| ------------------------ | ------------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `bg`                     | `#EEF1E7`                       | `#121A15`                       | The page: a pale sage in light, a deep green-black in dark.                                        |
-| `surface`                | `#FFFFFF`                       | `#1B241E`                       | Cards and fields.                                                                                  |
-| `surface-2`              | `#F3F4EE`                       | `#232E26`                       | Hover fills, badges, secondary panels.                                                             |
-| `ink`                    | `#16271D`                       | `#ECEFE8`                       | Text. 13.7:1 on `bg` (light), 15.3:1 (dark).                                                       |
-| `muted`                  | `#55615A`                       | `#A9B3A8`                       | Secondary text. 5.7:1 on `bg` (light), 8.2:1 (dark).                                               |
-| `line`                   | `#DCE0D3`                       | `#2C3830`                       | Separators and card borders (decorative).                                                          |
-| `line-strong`            | `#7B8579`                       | `#74827A`                       | The border of a field. 3.4:1 on `bg`, 3.8:1 on `surface` (light); 4.4 (dark).                      |
-| `brand`                  | `#1F6B45`                       | `#6CCB94`                       | Forest green: the brand, the switch, the sparkline. 5.7:1 (light).                                 |
-| `link`                   | `#1F6B45`                       | `#7FD6A3`                       | Links. 6.5:1 on `surface` (light), 9.1:1 (dark).                                                   |
-| `cta` / `on-cta`         | `#F06A2A` / `#16271D`           | `#FF8549` / `#1A0C04`           | The primary action only. Label on fill: 5.1:1 (light), 7.9:1 (dark).                               |
-| `cta-press`              | `#B9481A`                       | `#A8461C`                       | The button's lower edge (a 3 px "shelf" that it presses into).                                     |
-| `butter` / `sky`         | `#F7D774` / `#A9D3EE`           | `#E8C65A` / `#7FB8DE`           | Sticker and tape fills. Text on them is always the fixed dark `#16271D` (9.4:1 and above on both). |
-| `up` / `down`            | `#17804A` / `#C2392E`           | `#5ECF8E` / `#FF7D70`           | Gains and losses, and nothing else.                                                                |
-| `character` (the candle) | `#1E9E63`, `#F06A2A`, `#16271D` | `#23A66B`, `#FF8549`, `#ECEFE8` | Its fill, its shadow and its outline. Never used for data.                                         |
+| Token                           | Light                           | Dark                            | Use                                                                                                                               |
+| ------------------------------- | ------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `bg`                            | `#EEF1E7`                       | `#121A15`                       | The page: a pale sage in light, a deep green-black in dark.                                                                       |
+| `surface`                       | `#FFFFFF`                       | `#1B241E`                       | Cards and fields.                                                                                                                 |
+| `surface-2`                     | `#F3F4EE`                       | `#232E26`                       | Hover fills, badges, secondary panels.                                                                                            |
+| `ink`                           | `#16271D`                       | `#ECEFE8`                       | Text. 13.7:1 on `bg` (light), 15.3:1 (dark).                                                                                      |
+| `muted`                         | `#55615A`                       | `#A9B3A8`                       | Secondary text. 5.7:1 on `bg` (light), 8.2:1 (dark).                                                                              |
+| `line`                          | `#DCE0D3`                       | `#2C3830`                       | Separators and card borders (decorative).                                                                                         |
+| `line-strong`                   | `#7B8579`                       | `#74827A`                       | The border of a field. 3.4:1 on `bg`, 3.8:1 on `surface` (light); 4.4 (dark).                                                     |
+| `brand`                         | `#1F6B45`                       | `#6CCB94`                       | Forest green: the brand, the switch, the sparkline. 5.7:1 (light).                                                                |
+| `link`                          | `#1F6B45`                       | `#7FD6A3`                       | Links. 6.5:1 on `surface` (light), 9.1:1 (dark).                                                                                  |
+| `cta` / `on-cta`                | `#F06A2A` / `#16271D`           | `#FF8549` / `#1A0C04`           | The primary action only. Label on fill: 5.1:1 (light), 7.9:1 (dark).                                                              |
+| `cta-press`                     | `#B9481A`                       | `#A8461C`                       | The button's lower edge (a 3 px "shelf" that it presses into).                                                                    |
+| `butter` / `sky`                | `#F7D774` / `#A9D3EE`           | `#E8C65A` / `#7FB8DE`           | Sticker and tape fills. Text on them is always the fixed dark `#16271D` (9.4:1 and above on both).                                |
+| `up` / `down`                   | `#17804A` / `#C2392E`           | `#5ECF8E` / `#FF7D70`           | Gains and losses, and nothing else.                                                                                               |
+| `danger` / `on-danger`          | `#B3261E` / `#FFFFFF`           | `#CC3A2F` / `#FFFFFF`           | The red button's fill and its label: 6.54:1 (light), 4.98:1 (dark). For deleting only, never for data (`docs/design/account.md`). |
+| `danger-hover` / `danger-press` | `#9B2019` / `#7E1914`           | `#B5322A` / `#932820`           | The red button's hover, and its pressed fill and 3 px shelf. The label: 8.03 and 10.31 (light), 6.08 and 8.19 (dark).             |
+| `danger-text`                   | `#B3261E`                       | `#FF8F83`                       | The small red words in a row ("מחיקה", "ניתוק"): 6.54:1 and 7.22:1 on a card.                                                     |
+| `character` (the candle)        | `#1E9E63`, `#F06A2A`, `#16271D` | `#23A66B`, `#FF8549`, `#ECEFE8` | Its fill, its shadow and its outline. Never used for data.                                                                        |
 
 Placement rules the measurement forced:
 
@@ -138,11 +141,18 @@ The approved values (2026-10-18, each one approved on its own in the sign-in bra
    (all the lists of `apps/web`), and `src/test/lists.test.ts` fails, with the file and the line, for a list written without it.
 8. **A link inside a sentence has a 44 px target** like every other control: an invisible area around it (about 14 px above and
    below), so no line moves and the focus ring stays around the words.
+9. **One filled button per screen** (decided with the account pages, `docs/design/account.md`): orange for a guided flow that is open or
+   for an ending, the red `danger` button (filled, with its shelf, a verb that names the act and a trash icon) for a deletion, an outline
+   for everything else. Red is for deleting, never for turning something off.
+10. **One component confirms every act the person cannot undo** (a dialog: the title names the thing, "ביטול" has the focus first, the
+    consequence about money is in the serious zone's mark, the confirming button names the act). Ending a device, renaming and sending a
+    link are not asked. The dialog as the shape is the recommendation the user agreed to with a general "approved" (2026-10-26) and is still to be confirmed by name (`docs/design/account.md`, round 2).
+11. **A page of settings with many cards is tabs by what a person came to do, and an index of the tab's cards inside each tab.**
 
 ### The serious zone
 
 The risk disclosure and anything legal or about money is a plain bordered note in `ink` on `surface`, with a warning icon
-and no character, no sticker, no tilt and no tape. Its words are the real text (`apps/web/src/legal/`), shown whole. The legal documents themselves are laid out as `docs/design/legal.md` says (an index beside the text; the risk disclosure's summary is the note). A system page in the operator's area (two-factor required, an error inside an admin screen) is the sign-in card without the character. Inside the help page the same mark follows the answers: the one about stopping everything stands first in a note with a 2 px `ink` edge, and the one about risk wears a warning icon and a thicker edge wherever it appears (`docs/design/help-contact.md`).
+and no character, no sticker, no tilt and no tape. Its words are the real text (`apps/web/src/legal/`), shown whole. The legal documents themselves are laid out as `docs/design/legal.md` says (an index beside the text; the risk disclosure's summary is the note). A system page in the operator's area (two-factor required, an error inside an admin screen) is the sign-in card without the character. Inside the help page the same mark follows the answers: the one about stopping everything stands first in a note with a 2 px `ink` edge, and the one about risk wears a warning icon and a thicker edge wherever it appears (`docs/design/help-contact.md`). The sentence about open positions on the account page and on the pages of its deletion wears the same mark, and those pages have no character (`docs/design/account.md`).
 
 ### Not decided yet
 
