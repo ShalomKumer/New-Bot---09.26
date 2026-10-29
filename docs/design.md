@@ -146,8 +146,23 @@ The approved values (2026-10-18, each one approved on its own in the sign-in bra
    for everything else. Red is for deleting, never for turning something off.
 10. **One component confirms every act the person cannot undo** (a dialog: the title names the thing, "ביטול" has the focus first, the
     consequence about money is in the serious zone's mark, the confirming button names the act). Ending a device, renaming and sending a
-    link are not asked. The dialog as the shape is the recommendation the user agreed to with a general "approved" (2026-10-26) and is still to be confirmed by name (`docs/design/account.md`, round 2).
+    link are not asked. The dialog as the shape is the recommendation the user agreed to with a general "approved" (2026-10-26); the user then
+    saw it in use on the "my bots" page, for turning a bot off and for deleting it, and approved that page (2026-10-27), which confirms it.
+    It is also the dialog of switching a strategy off, rotating a secret, deleting a draft and leaving the guide editor with unsaved
+    changes (`docs/design/trading.md`). A confirmation that turns something off is a thick outline, and only a deletion is red.
 11. **A page of settings with many cards is tabs by what a person came to do, and an index of the tab's cards inside each tab.**
+12. **A flow is a timeline of dots** (decided with the trading pages, `docs/design/trading.md`): a dot per step, a check on what is done,
+    `aria-current="step"`, every dot a jump; on a phone "שלב N מתוך M · name"; a flow of more than eight steps is a bar that opens into a list.
+13. **A row in a list has an outline button, and the orange is on the page of the item.**
+14. **The operator's screens are a clean straight card** with no character and no sticker. A form with many fields that can fail ends its
+    errors in a list of links to the fields, and the focus goes to the list.
+15. **A short fixed list that the operator keeps is a select with its editor under it, inline.** The editor has its own save button; the value
+    of a record that is no longer on the list is kept and marked "לא ברשימה".
+16. **A busy form is `aria-disabled` and read-only, never `disabled`** (rule 5 of `docs/design/account.md`). A select cannot be read-only, so it
+    says `aria-disabled` and two listeners keep it shut. The one exception: a move button at the end of a list may be `disabled`, because the
+    focus has already moved to the item.
+17. **A number is `<bdi class="num">`**, left to right with tabular figures inside the right-to-left text. A page with no real data shows no
+    amount and no result (H1).
 
 ### The serious zone
 
