@@ -160,10 +160,11 @@ tabs, dialog, one filled button) in 268 + 80 + 68 + 12 states.
   - The password card (three fields, always open) fills more than half of the first tab, as the page does today.
   - A hint ("לפחות 10 תווים") stays under a field that also shows its error.
   - The red shelf in the dark theme is a faint edge (1.95:1 on a card); it is decoration, and the fill is 3.20:1.
+- **Decided after the branch (2026-10-27):**
+  - The password card's heading was "שינוי סיסמה" while the index and the Google state said "סיסמה", and the button said "שינוי סיסמה" again.
+    The user left it to my judgment: **the heading is "סיסמה" in both states, and the button "שינוי סיסמה"**. A text change for stage 4.
+  - The confirmation's shape is confirmed: the user saw the dialog in use on the "my bots" page and approved it (`trading.md`).
 - **Open for the user:**
-  - The card's heading says "שינוי סיסמה" while the index and the Google state say "סיסמה", and the button says "שינוי סיסמה" again.
-    Recommended: the heading "סיסמה" in both states. A text change, not applied without the user.
-  - The confirmation's shape (above).
   - Or's idle sway loops for ever on the two pages that show it (WCAG 2.2.2); a finite sway is recommended, decided with stage 4
     (`home.md`).
   - Not measured: a real screen reader (VoiceOver, NVDA, TalkBack), Windows high-contrast mode, the native dialog in Safari and in
