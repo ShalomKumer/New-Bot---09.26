@@ -163,6 +163,16 @@ The approved values (2026-10-18, each one approved on its own in the sign-in bra
     focus has already moved to the item.
 17. **A number is `<bdi class="num">`**, left to right with tabular figures inside the right-to-left text. A page with no real data shows no
     amount and no result (H1).
+18. **A list of people or messages has a panel beside it on a wide screen** (decided with the operator's screens, `docs/design/admin.md`): the rows
+    are buttons, the selected one says `aria-current="true"` and `aria-controls` the panel, and the panel shows only what the row already has,
+    so opening it is not a recorded look; on a phone a row is a link to the page, or a whole card where there is no page. The panel's text says
+    what the full page adds and that looking at it is recorded.
+19. **A log is rows in one card**, three columns on a wide screen (when, what, who) and a stack on a phone; it has no panel when its row
+    already holds everything.
+20. **A flag is words, an icon and an edge**, in four kinds: in order (a green edge and a check), to notice (a dark edge and an alert icon),
+    a problem (a red edge and a cross), and a quiet fact (a thin edge). Colour never carries it alone, and the orange never marks a state (rule 4).
+21. **An act that only moves a record between two lists and loses nothing is not asked** (marking a message handled; nothing is deleted, and it
+    stays readable). The focus goes to the next record, or the one before it, or the title when the list is empty, and a screen reader is told.
 
 ### The serious zone
 
