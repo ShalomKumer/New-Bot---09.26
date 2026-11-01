@@ -24,6 +24,16 @@ describe('timeAgo', () => {
     expect(timeAgo(ago(10 * DAY), NOW)).toBe('לפני 10 ימים');
   });
 
+  it('uses the words for one and for two, never the digit of a count in brackets', () => {
+    expect(timeAgo(ago(2 * MINUTE), NOW)).toBe('לפני שתי דקות');
+    expect(timeAgo(ago(2 * HOUR + 59 * MINUTE), NOW)).toBe('לפני שעתיים');
+    expect(timeAgo(ago(2 * DAY), NOW)).toBe('שלשום');
+    expect(timeAgo(ago(3 * DAY), NOW)).toBe('לפני 3 ימים');
+    for (const age of [MINUTE, 2 * MINUTE, HOUR, 2 * HOUR, DAY, 2 * DAY, 30 * DAY]) {
+      expect(timeAgo(ago(age), NOW)).not.toMatch(/\(\d+\)/);
+    }
+  });
+
   it('gives nothing for a date that is not one', () => {
     expect(timeAgo('not a date', NOW)).toBe('');
   });
