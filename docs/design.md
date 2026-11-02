@@ -173,6 +173,12 @@ The approved values (2026-10-18, each one approved on its own in the sign-in bra
     a problem (a red edge and a cross), and a quiet fact (a thin edge). Colour never carries it alone, and the orange never marks a state (rule 4).
 21. **An act that only moves a record between two lists and loses nothing is not asked** (marking a message handled; nothing is deleted, and it
     stays readable). The focus goes to the next record, or the one before it, or the title when the list is empty, and a screen reader is told.
+22. **A conversation is a list and a reader, the same on both sides** (decided with the conversation with the client, `docs/design/support-thread.md`): the
+    messages are an ordered list with the writer named in words (the support's has the brand edge as a second sign), the box is under the thread, and **a
+    panel that holds a form is never sticky**, because a thread taller than the screen would hide the box. On a phone the list and the thread are two pages.
+23. **A count on a link of the bar is an icon, a number and words**: the number is `aria-hidden` and the words are for a screen reader, so it is not read twice;
+    on a phone it is also a badge on the menu button. It is read when a page loads and is never announced live (the conversation is asynchronous).
+24. **A text box never cuts what is pasted:** no `maxlength`; the error under the field says the limit.
 
 ### The serious zone
 
