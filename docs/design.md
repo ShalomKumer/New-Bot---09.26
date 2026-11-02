@@ -152,7 +152,7 @@ The approved values (2026-10-18, each one approved on its own in the sign-in bra
     changes (`docs/design/trading.md`). A confirmation that turns something off is a thick outline, and only a deletion is red.
 11. **A page of settings with many cards is tabs by what a person came to do, and an index of the tab's cards inside each tab.**
 12. **A flow is a timeline of dots** (decided with the trading pages, `docs/design/trading.md`): a dot per step, a check on what is done,
-    `aria-current="step"`, every dot a jump; on a phone "שלב N מתוך M · name"; a flow of more than eight steps is a bar that opens into a list.
+    `aria-current="step"`, every dot a jump (but see rule 28); on a phone "שלב N מתוך M · name"; a flow of more than eight steps is a bar that opens into a list.
 13. **A row in a list has an outline button, and the orange is on the page of the item.**
 14. **The operator's screens are a clean straight card** with no character and no sticker. A form with many fields that can fail ends its
     errors in a list of links to the fields, and the focus goes to the list.
@@ -179,6 +179,14 @@ The approved values (2026-10-18, each one approved on its own in the sign-in bra
 23. **A count on a link of the bar is an icon, a number and words**: the number is `aria-hidden` and the words are for a screen reader, so it is not read twice;
     on a phone it is also a badge on the menu button. It is read when a page loads and is never announced live (the conversation is asynchronous).
 24. **A text box never cuts what is pasted:** no `maxlength`; the error under the field says the limit.
+25. **A card of money says how its number was made** (decided with the pages of data, `docs/design/data-pages.md`): a label, a value with its unit, and a note (when it was read, how it was
+    computed, what it leaves out). A number that has not happened yet is "אין עדיין", never 0; a page with no real data shows no money (rule 17, H1). The rounding is for display only and the page says so.
+    A gain or a loss follows rule 4: the number and its arrow in `up` or `down`, always with the sign and the word, on a card (`surface`).
+26. **Nothing about past results stands between the risk and the orange button.** A strategy's history is below the button, as facts: no percentage, and the sentence that a past result says nothing about a future one.
+27. **A thing that waits for a decision and expires is shown where the person already is, in absolute time:** a note on the page and the sign of rule 23 on the link of the bar. The card shows the time it expires,
+    never a countdown (a count that is not live turns false on a page left open, and a live one is a chat the design does not make).
+28. **A decision about money is made on a screen of its own and is never preselected:** radio cards in a fieldset, an error tied to the group. A dot of a path (rule 12) after a required decision that is still open is
+    locked (`aria-disabled`, the reason in its name) and unlocks when the decision is made.
 
 ### The serious zone
 

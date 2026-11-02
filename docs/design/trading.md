@@ -33,6 +33,7 @@ their own; it became my pick.
   with more than eight steps (the code allows 30) turns the line into a bar that opens into a list. Every dot jumps, so "I already
   have a key, skip to the form" is a press on the last dot and the link is gone. The step the person is on is `aria-current="step"`.
 - **The count includes the choice of the exchange as step 1** (mine; the code does not count it today).
+- **Step 2 is "מצב המסחר" (added 2026-11-02, `docs/design/data-pages.md`):** automatic or manual per bot, two radio cards, nothing preselected, the dots after it locked until a choice is made (rule 28). It comes before the guide, so the jump "I already have a key" never skips it. The path that switches the account does not have it: the bot keeps its mode.
 - **The key screen** has no character and no sticker (money and risk): the three sentences and the box that confirms them in one
   frame, an error under its field (icon, words, thick edge) and the focus on the first bad field. The orange is "הבא", and on the key
   screen "חיבור והתחלת מסחר".
@@ -60,6 +61,7 @@ with the word "פעיל" or "לא פעיל" and three text actions.
   not sent to the exchange, and it is set when the bot is made and when the account is switched. **Stage 4 drops the page's action and
   the restructure drops the route `PATCH /api/connections/:id/account`.** The three actions left (replace key, switch account, delete)
   are text buttons with no menu hiding them: each is sometimes urgent (a key that was revoked); on a narrow screen they wrap.
+  **Added with the pages of data (2026-11-02):** the bot's name is a link to its own page (`/bots/:id`, `docs/design/data-pages.md`), and the card says the mode in words ("מסחר אוטומטי" or "מסחר ידני"); the mode itself is changed on the bot's page, in its dialog. The card was not redrawn; stage 4 builds both.
 - **No page-level banners** ("a strategy was switched off", "a strategy is back", "no connectivity") are drawn: every card says it
   itself, and the banner would repeat the same sentence three times on one screen. Easy to bring back.
 - States: three bots, a bot that just started, none yet (a card with its sentence, a second line and an orange button to the
@@ -234,7 +236,7 @@ headings, ids and every `aria-*` reference, names, lists, dialog, one filled but
   the dialog's focus, Tab, Escape and return in each of its six uses; the list editor (limits, a duplicate, a bad value, a kept value on an
   existing strategy, a cleared choice on a new one); the select's guard while sending; the identifier suggestion as a pure function.
 - **Other branches:** the operator's other screens (users, the security log, consents, messages) are `feature/design-admin`; a bot's
-  numbers and trades are `feature/design-data-pages`.
+  numbers and trades are `feature/design-data-pages` (done: `docs/design/data-pages.md`).
 
 ## Open for the user
 
