@@ -164,16 +164,11 @@ audit (landmarks, headings, ids and every `aria-*` reference, names, lists, the 
   the share's rounding ("100%", "<1%", a dash) and "חשבון אחד" (they are tested today); one filled button per screen.
 - **Not removed, not renamed:** no route, no field and no text of the five screens changes; this branch changes how they look and the order
   of one page's cards.
-- **A conversation with the client** (the user's idea, 2026-11-01): see below.
+- **A conversation with the client** (the user's idea, 2026-11-01): designed in the next branch, `docs/design/support-thread.md`.
 
 ## Open for the user
 
-- **A conversation with the client in the inbox, in addition to the email** (the user, 2026-11-01): decided to be designed **in its own
-  branch after this one**, `feature/design-support-thread` (`docs/roadmap.md`). My recommendations for it, not decided yet: only for an account
-  that is signed in (a visitor has no session and stays with email); an asynchronous thread, not a live chat; a reply box and "שליחה" in the
-  reader of the inbox, and a page of the thread in the person's account with a sign of a new reply in the header; a mark on the thread that
-  the operator gives no investment advice; and the law's side, which the branch must settle first - the new stored text and read time in
-  the personal-data map (L8), the person's copy and erasure (L9), the privacy policy's text and version, a way to report and the filter
-  question (H6), and a limit of rate. The notice by email of a new reply needs a real mail provider (stage 7).
+- **A conversation with the client in the inbox, in addition to the email:** designed in `feature/design-support-thread` (`docs/design/support-thread.md`); the
+  reader of this inbox gets the thread and the reply box there, and on a phone the cards become a list page and a thread page, and the reader's panel is no longer sticky (design.md, rule 22).
 - **Carried over:** the field `imageUrl` of a strategy (`trading.md`), Or's idle sway (WCAG 2.2.2), the site's name and logo, and the
   identifier, the secret and the alert message (stage 5).
