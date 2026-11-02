@@ -187,6 +187,16 @@ The approved values (2026-10-18, each one approved on its own in the sign-in bra
     never a countdown (a count that is not live turns false on a page left open, and a live one is a chat the design does not make).
 28. **A decision about money is made on a screen of its own and is never preselected:** radio cards in a fieldset, an error tied to the group. A dot of a path (rule 12) after a required decision that is still open is
     locked (`aria-disabled`, the reason in its name) and unlocks when the decision is made.
+29. **A mail follows the page it belongs to, and so does Or** (decided with the emails, `docs/design/emails.md`): the letter's letterhead has Or peeking over its rule when the page the mail leads to has the character (sign-in, address,
+    password, two-factor), and has none when that page is about data, deletion, law, money or the operator (rule 7 of the account pages). Its face is happy for a welcome and calm for a request or a change that may not be the
+    owner's doing; never sad (a mail is not an error of Or) and never about money. The picture carries its own white arch (white paper in both themes) and has `alt=""`.
+30. **Nothing in a mail loads from outside:** no remote image, tracking pixel or web font (the system stack), the picture is embedded, every link goes straight to the site, and a provider's click and open tracking stays off (it would
+    send a single-use link through another host: L6, L7).
+31. **One orange button, only in a mail that asks for a step.** A remedy ("זו לא הייתי אני"), an irreversible step (the deletion confirm: the red button is on its page) and a decision about money (rule 28) are outline buttons. The label is
+    a verb that names the act, the button is 44 px high at least, and the link is also written in full under it.
+32. **A mail says when in absolute time, in Israel time with the label** (until when a link works, or when the thing happened), in `ink`, 14 px, bold; never a countdown (rule 27).
+33. **Every mail has one heading, in the words of the act, and the same footer:** why you got it, that we never ask for a password, a code or an exchange key by email, the privacy policy and contact, and the operator (in brackets until
+    real, L11).
 
 ### The serious zone
 

@@ -1,0 +1,160 @@
+# The emails (stage 3, `feature/design-emails`)
+
+Every email the site sends: the nineteen that exist in `apps/api` today (twelve files), designed as one letter. **Docs only**: nothing in `apps/api` or `apps/web`
+changes, and stage 4 builds it. Method as everywhere in stage 3: sketches in private artifacts, my pick with reasons, the user decides, and only then the
+document. Every name, address, date and time in the sketches is an example.
+
+- Round 1, five frames, each with two real mails (the verification mail and "the password was changed"): https://claude.ai/artifact/WUB217pJGDPAW6tFhn4fav (kept as it was shown: Or only in one frame)
+- Round 2, the chosen frame, "the letter", with Or, on all nineteen mails in HTML and plain text, light and dark, desktop and phone, with the edge cases: https://claude.ai/artifact/XWwWSbHhnCpoLDi9suBgjt
+
+## The plan the user approved (2026-11-02, "מאשר")
+
+1. **Nothing in a mail loads from outside:** no remote image, no tracking pixel, no web font (Gmail and Outlook ignore web fonts anyway; the mail uses the system stack). Every link goes straight to the site.
+   When a mail provider is chosen (stage 7) its click and open tracking is switched off: it would send a single-use link through a foreign server.
+2. **Or** - first proposed in one mail only, then **widened by the user in round 1** (see below).
+3. **Time is a duration plus an absolute time** ("valid for an hour, until 15:32, Israel time"), never a countdown (rule 27). The account has no stored time zone, so the label says Israel time.
+4. **One orange button, only in a mail that carries a link,** and the link is also written in full under it. A notice has no orange button.
+5. **A fixed footer in every mail:** why you got it; that we never ask for a password, a code or an exchange key by email; the privacy policy; contact; the operator's details, in brackets until they are real (L11).
+
+A correction to the roadmap's old line: **the backup codes themselves are never emailed**, only two notices about them ("a code was used", "a new set was made"), and a notice never holds a code.
+
+## Round 1: five frames (decided 2026-11-02)
+
+| Frame             | The idea                                                                                            | Where it is weak                                                                      |
+| ----------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| **Letter** (מכתב) | A white sheet, a thin green rule, the site's name as text. No box.                                  | Looks like any system mail unless something marks it (Or does).                       |
+| Card (כרטיס)      | The site's clean card on the pale page. My pick.                                                    | Without its background the card loses its edge in a client that strips styles.        |
+| Band (סרט צבע)    | A green band for an ordinary mail, a charcoal band for a security notice.                           | The band depends on a background; "which mails are security" is one more decision.    |
+| Sticker (מדבקה)   | Butter tape, Or above the card in the first mail, a plain card in a security mail.                  | Two structures to keep; the SVG must become a PNG (Gmail and Outlook do not show it). |
+| Facts (קבלה)      | A small table first: what happened, when, which account, what was ended. Best for security notices. | Heavy in a mail that has nothing to tell (verification).                              |
+
+My pick was the card, with three reasons (the site's own card language, it breaks in order, one frame in two tones). **The user chose the letter, with Or:**
+"אני רוצה מכתב עם אור", and then, asked in which mails: "אני רוצה שאור ילווה את האתר באופן כללי, הוא חלק מהזהות של האתר - כמובן שהוא משתנה בתגובה שלו בכל דף או בכל סיטואציה.
+לגבי הגודל אני סומך עליך." The size and the exceptions below are my decisions; rule 29 records them.
+
+## Round 2: the letter with Or on the nineteen mails (approved 2026-11-02, "מהמם")
+
+### The letter, from the top
+
+1. **A hidden preheader** (the sentence an inbox shows beside the subject; written for each mail, never "view in browser").
+2. **The letterhead:** the site's name on the start side (the working name "מסחר אוטומטי" until the site is named), and **Or on the end side** with its feet behind the rule: 96 px wide (80 on a phone),
+   cropped to the head and the upper body, standing on a white arch that is **part of the picture** (the DNA's "large poses sit on white paper in both themes"), so it works in a dark client and an image that is
+   blocked leaves a clean letterhead. The image has `alt=""`: it is decoration.
+3. **A 4 px green rule** across the whole 600 px column (`brand`; `#6CCB94` in dark).
+4. **The heading** (`h1`, 24 px bold, 22 on a phone), in the words of the act ("אימות כתובת האימייל"), then **the greeting** ("שלום דנה," - or "שלום," where the mail names no one),
+   then the text at 16 px with a line height of 1.6.
+5. **A note** (a bar on the start side, `surface-2`) where the mail says something about money or positions, in its real words: the serious zone's mark without its icon (an icon is an image, and an image can be blocked;
+   the word "חשוב:" stands in for it).
+6. **The button** in its own full-width row (a floated button made the text wrap beside it), and under it the link in full, left to right, that can break anywhere: "אם הכפתור לא נפתח, אפשר להעתיק את הקישור לדפדפן".
+7. **The lines after the button** (13 px, `muted`), then **the time lines** (14 px, bold, `ink`: they decide whether the link still works).
+8. **The footer** after a thin line: why you got the mail, "לעולם לא נבקש ממך במייל סיסמה, קוד אימות או מפתח של הבורסה.", the privacy policy and contact (each link 44 px high), and the operator.
+
+Every style is inline and every layout table has `role="presentation"`, as a mail is built; the classes only carry the dark colours and the phone rules (in a real mail a `prefers-color-scheme` media query and a width
+query). The mail is `lang="he" dir="rtl"`; a hostile name is escaped; a number is isolated (`<bdi>`), so a date never flips inside Hebrew; an address inside the text is isolated and may break at any character.
+
+### The nineteen
+
+| #   | Mail (file)                                                     | Goes to                            | Or    | Button                                  | The link lasts |
+| --- | --------------------------------------------------------------- | ---------------------------------- | ----- | --------------------------------------- | -------------- |
+| 1   | Verify the address (`email-verification.service.ts`)            | the registered address             | happy | orange "אימות הכתובת"                   | 24 hours       |
+| 2   | Reset the password (`password-reset.service.ts`)                | the account's address              | calm  | orange "איפוס הסיסמה"                   | 60 minutes     |
+| 3   | "Sign in" (a reset asked on a Google-only account; same file)   | the account's address              | calm  | orange "לדף הכניסה"                     | no secret      |
+| 4   | Open an account at this address (`address-claim-email.ts`)      | an address held by an unverified   | calm  | orange "פתיחת חשבון"                    | 60 minutes     |
+| 5   | Confirm the new address (`email-change-emails.ts`)              | the NEW address                    | calm  | orange "אישור החלפת הכתובת"             | 60 minutes     |
+| 6   | The address was changed, and the way back (same file)           | the OLD address                    | calm  | outline "זו לא הייתי אני: החזרת הכתובת" | 7 days         |
+| 7   | The change was undone (same file)                               | the address that was taken off     | calm  | none                                    | -              |
+| 8   | The password was changed (`password-changed-email.ts`)          | the account's address              | calm  | outline "איפוס הסיסמה"                  | -              |
+| 9   | A password was added (`password-added-email.ts`)                | the account's address              | calm  | outline "איפוס הסיסמה"                  | -              |
+| 10  | Two-factor: setup started (`two-factor-changed-email.ts`)       | the account's address              | calm  | none                                    | -              |
+| 11  | Two-factor: turned on (same file)                               | the account's address              | calm  | none                                    | -              |
+| 12  | Two-factor: turned off (same file)                              | the account's address              | calm  | outline "איפוס הסיסמה"                  | -              |
+| 13  | A backup code was used (`backup-codes-email.ts`)                | the account's address              | calm  | none                                    | -              |
+| 14  | A new set of backup codes (same file)                           | the account's address              | calm  | none                                    | -              |
+| 15  | A copy of one's data (`data-export-email.ts`)                   | the account's address              | none  | orange "הורדת המידע שלי"                | 60 minutes     |
+| 16  | Confirm the deletion (`delete-account-email.ts`)                | the account's address              | none  | outline "המשך למחיקת החשבון"            | 60 minutes     |
+| 17  | The account was deleted (same file)                             | the address of the deleted account | none  | none                                    | -              |
+| 18  | A strategy was switched off by the operator (`bot-notifier.ts`) | the owners of a bot on it          | none  | outline "לצפייה בבוטים שלי"             | -              |
+| 19  | A strategy is back (same file)                                  | the owners of a bot on it          | none  | outline "להפעלת הבוט מחדש"              | -              |
+
+Subjects are the code's, unchanged. The words are the code's; the design adds the heading, the preheader, the time lines, the button label where a sentence said "the link below", and the footer.
+**Three notices get an outline button that did not exist** (8, 9, 12: "איפוס הסיסמה", a link to `/forgot-password`, which carries no secret), because their text already says to reset the password at once.
+
+### Or in the mails
+
+- **One mail with a happy Or, 13 with a calm one, 5 without.** Happy only in the verification mail (the first mail a person gets: a welcome). Calm in every mail that asks for a step or reports a change that may not be the owner's doing (a reset
+  that someone asked for, an address that someone changed, a backup code that someone used): no celebration over something that may be a break-in, and no sadness either, because a mail is never an error of Or. The happy
+  face in the address-claim mail was dropped by the review below: it says that another account will be deleted.
+- **Without Or: the data, the deletion, the law, the money and the operator** (rows 15 to 19 of the table: the data copy, the two deletion mails, the two bot mails). A mail follows the page it leads to: those pages have no character
+  (`docs/design/account.md` rule 7, `docs/design/trading.md`), and "the account was deleted" speaks of an open position and an exchange key. If the user wants Or in one of them, it is a change of this table only.
+- **Or never reacts to money, a gain or a loss** (DNA), and no mail shows a figure.
+- The two faces are the DNA's own (calm and happy; the sad face and the cheer with sparks wait for the site), drawn from `docs/design/mascot.svg`; stage 4 exports each as a PNG, embedded in the mail (CID), never fetched from the site.
+
+### Buttons, time, footer
+
+- **Orange** only where the mail asks for a step (1-5, 15). **Outline** for a remedy (6, 8, 9, 12), for an irreversible step (16: the page it opens has the red button) and for a decision about money (18, 19: rule 28).
+  The label is a verb that names the act and the button is at least 44 px high; the outline is 2 px in `ink`.
+- **The time is absolute and in Israel time:** "הקישור תקף עד 3 בנובמבר 2026, 14:32 (שעון ישראל)" for a link; "בוצע ב-2 בנובמבר 2026, 14:32 (שעון ישראל)" for a thing that happened (the time of the event is already in the security log: no new data).
+- **The footer is the same in every mail** (rule 33), with a first line of its own: "קיבלת את המייל כי נרשמו לאתר עם הכתובת הזו.", "... כי זו כתובת החשבון שלך. הודעות אבטחה על החשבון נשלחות תמיד." and so on, true to why that mail is sent.
+
+### The plain-text twin
+
+Every mail has one, in the same order and the same words: the site's name, the heading, the greeting, the text, the note, the button's label and its link on its own line (a client makes it clickable), the lines after, the time lines, then `--` and the
+footer with the two links written out. No markup, no line of signs (a screen reader reads each sign), no line above 400 characters. A text-only client and a screen reader get this one.
+
+### Edge cases drawn
+
+A very long display name; a name with `<b>"&` (shown as text, nothing becomes markup); a very long address with no spaces (it breaks, no sideways scroll at 360 px); a strategy name with a line break (a subject is one line, so the break is flattened);
+images blocked (the letterhead stays, the space where Or stood is blank); a client that inverts colours by itself (a rough approximation, not Gmail); light and dark, 600 and 360 px.
+
+## The rules these mails set
+
+Added to `docs/design.md` as rules 29 to 33:
+
+29. **A mail follows the page it belongs to, and so does Or** (face: happy for a welcome, calm for a request or a change that may not be the owner's, never sad, never about money; its picture carries its white arch).
+30. **Nothing in a mail loads from outside:** no remote image, pixel or web font; the picture is embedded; every link goes straight to the site; a provider's click and open tracking stays off.
+31. **One orange button, only in a mail that asks for a step**; a remedy, an irreversible step and a decision about money are outline buttons; the link is also written in full under the button.
+32. **A mail says when in absolute Israel time, never a countdown** (rule 27), in `ink`, 14 px, bold.
+33. **Every mail has the same footer and one heading** in the words of the act.
+
+## The reviews that closed the branch (2026-11-02)
+
+`design-critique` and `accessibility-review`, on both artifacts.
+
+**Held:** 7411 checks in headless Chrome at 1262 and 504 px (light and dark, desktop and phone, plain and long names, all nineteen mails), 0 issues: the lowest contrast is 5.07:1 (the orange button's label), every button and link is 44 px high or more,
+no sideways scroll, `lang` and `dir`, one `h1`, every layout table `role="presentation"`, one image at most with an empty `alt`, no remote image, at most one orange button, the footer and the time line in every mail, no countdown, a hostile name escaped,
+the plain-text twin without markup. The outline button's 2 px edge is `ink` on the page (over 13:1 in both themes).
+
+**Fixed in the sketches:**
+
+- the address-claim mail had a happy Or although it says that another account will be deleted, and the one who asked may be a stranger: calm now (so one happy mail, 13 calm);
+- in the eight notices that say what to do "if it was not you", that opening clause is bold, so a skimmer who stops at the first line still meets it (the note block stays for money and positions only, so it keeps its meaning);
+- the plain text no longer has a line of `=` signs under the name (a screen reader reads every sign);
+- the dot between the two footer links is hidden from a screen reader;
+- the time lines are `ink`, 14 px, bold (they decide whether the link works), not the muted note size.
+
+**For stage 4 (the build):**
+
+- the document of a real mail needs `<html lang="he" dir="rtl">` and a `<title>` (the sketch puts them on a wrapper); a focus style must never be removed from a link (a client shows its own);
+- `apps/api/src/platform/mail/layout/`: `email-frame.ts` (the letter), `text-frame.ts` (its twin), `email-palette.ts` (the colours of both themes), and every `*-email.ts` becomes content only (subject, preheader, heading, lines, note, action, time, footer reason),
+  the shared `escapeHtml` and one test per mail that pins the pair (HTML and text carry the same link and the same words);
+- the times are made with `Intl` in `Asia/Jerusalem` and labelled; a test pins that no mail holds a countdown word;
+- Or's two stills as PNG files, drawn from `mascot.svg`, with the white arch, embedded by CID (the mailer needs an attachment field); the sketch's SVG is for viewing only;
+- the privacy policy's text names the mails the site sends and the footer's links are real ones (and the policy's version moves if its text does);
+- a test fails for a mail with a remote `src`, a `<script>`, or an orange button where the table above says outline.
+
+**For stage 7 (a real mail provider):** the provider's click and open tracking off; SPF, DKIM and DMARC for the sending domain; the sender's name and address; the mails tried in real clients (Gmail, Outlook, Apple Mail, a phone) - not measured here.
+
+**Left on purpose:** the site's name and logo (the footer and the letterhead carry the working name); no unsubscribe link (every mail is transactional; a marketing mail would be its own decision with its own consent, L1, L2); no per-mail "view in browser".
+
+**Not measured:** any real mail client. They ignore parts of the CSS, and several invert colours by themselves. "Inverted colours" in the sketch is a rough approximation.
+
+## What stages 4 and 7 build
+
+Stage 4: the frame and its twin as above, the nineteen mails as content, the two stills, and the tests. Stage 7: the provider, the sender, and the real-client check. A mail that tells a person about a waiting proposal (`docs/design/data-pages.md`)
+waits for stage 7 as well; it would be a twentieth mail, with a happy or calm Or only if the user decides, and no figure in it.
+
+## Open for the user
+
+- Or in one of the five mails that have none (the data copy, the deletion, the two bot mails) - a change of one row of the table.
+- The site's name and logo (the footer and the letterhead say "מסחר אוטומטי" until then) and the operator's details (L11).
+- Whether to try the mails in real clients before launch with a paid testing service (a third party: the user's decision), or only through the chosen provider's own preview.
