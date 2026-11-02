@@ -65,7 +65,7 @@ Rules decided with it:
 
 1. **No numbers about money yet.** Balance, results and trades need a real exchange connection and the worker (stage 5); "0" in a
    results card of a site that does not trade yet would mislead (H1). Their cards are designed in `feature/design-data-pages`
-   and join the row of mini statistics when there is real data.
+   (done: three cards in a row of their own under the counters, `docs/design/data-pages.md`) and appear only when there is real data.
 2. **No switch on the home page.** Turning a bot off leaves an open position unmanaged, so the bot's own page says so first
    (`MyBotsPage`); the home page links to the bot, it does not repeat the act without its note.
 3. **A page of bots is a page of money:** clean straight cards, no sticker and no character in its body; the character stays as
@@ -169,5 +169,5 @@ themes, full width and a phone) and again at 640 px (200% zoom of 1280), 375 px 
   `aria-current`; the footer's 44 px links, the risk link, the unbroken "בתת-החשבון", the tape strips with physical offsets.
 - **Tests (stage 4):** every state of the panel; the counts follow the bots' state; no button but the two; no `disabled`; the
   header at its widths and the menu by keyboard; a failed sign-out is an alert; a greeting by name never reaches the tab's title.
-- **Other branches:** `design-help-contact` (done: `docs/design/help-contact.md`, with the rule for the lists, `role="list"`, for the whole site); `design-data-pages` (the money
-  cards that join the row of statistics).
+- **Other branches:** `design-help-contact` (done: `docs/design/help-contact.md`, with the rule for the lists, `role="list"`, for the whole site); `design-data-pages` (done, 2026-11-02: the money
+  row of three cards that joins the counters, the row link "פרטים" to the bot's own page in place of "ניהול", the mode in a row, and the sign of a waiting proposal on the "בוטים" link; `docs/design/data-pages.md`).
