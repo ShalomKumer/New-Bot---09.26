@@ -18,7 +18,7 @@ import {
   createSignOutOthersRouter,
 } from './modules/account/account.routes.js';
 import { createAccountService } from './modules/account/account.service.js';
-import { createAddPasswordService } from './modules/account/add-password.service.js';
+import { createAddPasswordService } from './modules/account/add-password/add-password.service.js';
 import { createDataExportService } from './modules/account/data-export/data-export.service.js';
 import { createDeleteAccountService } from './modules/account/delete-account/delete-account.service.js';
 import { createDevicesRouter } from './modules/account/devices/devices.routes.js';

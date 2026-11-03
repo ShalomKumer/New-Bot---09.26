@@ -1,19 +1,19 @@
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createApp } from '../../app.js';
-import { createMemoryMailer } from '../../platform/mail/mailer.js';
+import { createApp } from '../../../app.js';
+import { createMemoryMailer } from '../../../platform/mail/mailer.js';
 import {
   createTestEnv,
   createTestLogger,
   useMemoryMongo,
   waitForAuditEntry,
-} from '../../test/helpers.js';
-import { createAddPasswordGrant } from '../auth/add-password/grant.js';
-import { AddPasswordGrantModel } from '../auth/add-password/grant.model.js';
-import { createAuthService } from '../auth/auth.service.js';
-import { hashPassword, verifyPassword } from '../auth/password/password.js';
-import { RefreshSessionModel } from '../auth/session/refresh-session.model.js';
-import { UserModel } from '../users/user.model.js';
+} from '../../../test/helpers.js';
+import { createAddPasswordGrant } from '../../auth/add-password/grant.js';
+import { AddPasswordGrantModel } from '../../auth/add-password/grant.model.js';
+import { createAuthService } from '../../auth/auth.service.js';
+import { hashPassword, verifyPassword } from '../../auth/password/password.js';
+import { RefreshSessionModel } from '../../auth/session/refresh-session.model.js';
+import { UserModel } from '../../users/user.model.js';
 
 useMemoryMongo();
 

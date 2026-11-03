@@ -3,19 +3,19 @@ import {
   ConflictError,
   UnauthorizedError,
   ValidationError,
-} from '../../platform/http/errors.js';
-import type { Logger } from '../../platform/logger.js';
-import type { Mailer } from '../../platform/mail/mailer.js';
-import { createAuditService } from '../audit/audit.service.js';
-import { UserModel } from '../users/user.model.js';
-import { AddPasswordGrantModel } from '../auth/add-password/grant.model.js';
-import { findAddPasswordGrant, spendAddPasswordGrant } from '../auth/add-password/grant.js';
-import type { RequestMeta, SessionIssuer } from '../auth/auth.service.js';
-import type { IssuedTokens } from '../auth/session/cookies.js';
-import { hashPassword, passwordContainsEmail } from '../auth/password/password.js';
-import { passwordAddedEmail } from '../auth/password/password-added-email.js';
-import { revokeAllSessions } from '../auth/session/sessions.js';
-import { AccountChangedError } from '../users/user.errors.js';
+} from '../../../platform/http/errors.js';
+import type { Logger } from '../../../platform/logger.js';
+import type { Mailer } from '../../../platform/mail/mailer.js';
+import { createAuditService } from '../../audit/audit.service.js';
+import { UserModel } from '../../users/user.model.js';
+import { AddPasswordGrantModel } from '../../auth/add-password/grant.model.js';
+import { findAddPasswordGrant, spendAddPasswordGrant } from '../../auth/add-password/grant.js';
+import type { RequestMeta, SessionIssuer } from '../../auth/auth.service.js';
+import type { IssuedTokens } from '../../auth/session/cookies.js';
+import { hashPassword, passwordContainsEmail } from '../../auth/password/password.js';
+import { passwordAddedEmail } from '../../auth/password/password-added-email.js';
+import { revokeAllSessions } from '../../auth/session/sessions.js';
+import { AccountChangedError } from '../../users/user.errors.js';
 
 /** The account has a password already: there is nothing to add (changing it is another action). */
 export class PasswordAlreadySetError extends ConflictError {

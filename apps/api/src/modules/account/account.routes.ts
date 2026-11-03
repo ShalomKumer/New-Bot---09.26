@@ -41,7 +41,7 @@ import {
   type UpdateAccountInput,
 } from './account.schemas.js';
 import type { AccountService } from './account.service.js';
-import type { AddPasswordService } from './add-password.service.js';
+import type { AddPasswordService } from './add-password/add-password.service.js';
 import type { DataExportService } from './data-export/data-export.service.js';
 import {
   DeletionInProgressError,
