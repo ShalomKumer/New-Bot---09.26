@@ -38,7 +38,7 @@ the branches after it follow. **Nothing below is built yet.** Each branch update
    except where this file names a split (the auth context, web point 4), and then it is cut only along the seams of rule 1
    under the QA agent:
    `platform/crypto/secret-box.ts`, `connections/exchange-key.ts` (the one door for keys, the withdrawal refusal), the
-   unique indexes and `scripts/db-indexes.ts`, `auth/lockout.ts` (an attempt claimed before the password is looked at),
+   unique indexes and `scripts/db-indexes.ts`, `auth/password/lockout.ts` (an attempt claimed before the password is looked at),
    the audit's `recordStrict` (a look recorded before it is answered), `account/data-export/personal-data-map.ts`,
    `auth/cookies.ts` with `clearAllCookies`, `platform/http/no-store.ts`, `auth/session-lifetime.ts`, and on the web
    `contexts/AuthContext.tsx` with `lib/sessionSync.ts` (a change of person rebuilds the app and reaches every tab).

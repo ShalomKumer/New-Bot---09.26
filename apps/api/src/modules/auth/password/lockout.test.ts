@@ -1,7 +1,7 @@
 import { Types } from 'mongoose';
 import { describe, expect, it } from 'vitest';
-import { useMemoryMongo } from '../../test/helpers.js';
-import { UserModel } from '../users/user.model.js';
+import { useMemoryMongo } from '../../../test/helpers.js';
+import { UserModel } from '../../users/user.model.js';
 import {
   claimPasswordAttempt,
   claimTwoFactorAttempt,

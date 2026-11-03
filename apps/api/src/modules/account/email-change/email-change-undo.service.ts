@@ -6,9 +6,9 @@ import type { Mailer } from '../../../platform/mail/mailer.js';
 import { createAuditService } from '../../audit/audit.service.js';
 import type { RequestMeta } from '../../auth/auth.service.js';
 import { EmailVerificationTokenModel } from '../../auth/email-verification/email-verification-token.model.js';
-import { passwordChangedEmail } from '../../auth/password-changed-email.js';
+import { passwordChangedEmail } from '../../auth/password/password-changed-email.js';
 import { PasswordResetTokenModel } from '../../auth/password-reset/password-reset-token.model.js';
-import { hashPassword, passwordContainsEmail } from '../../auth/password.js';
+import { hashPassword, passwordContainsEmail } from '../../auth/password/password.js';
 import { revokeAllSessions } from '../../auth/sessions.js';
 import {
   auditingRefusal,

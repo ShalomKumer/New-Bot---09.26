@@ -1,5 +1,5 @@
-import { escapeHtml } from '../../platform/mail/escape-html.js';
-import type { OutgoingEmail } from '../../platform/mail/mailer.js';
+import { escapeHtml } from '../../../platform/mail/escape-html.js';
+import type { OutgoingEmail } from '../../../platform/mail/mailer.js';
 
 export interface PasswordAddedRecipient {
   readonly email: string;

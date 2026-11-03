@@ -12,7 +12,7 @@ import {
   waitForAuditEntry,
 } from '../../../test/helpers.js';
 import { AuditLogModel } from '../../audit/audit-log.model.js';
-import { hashPassword } from '../../auth/password.js';
+import { hashPassword } from '../../auth/password/password.js';
 import { hashRefreshToken } from '../../auth/tokens.js';
 import { RefreshSessionModel } from '../../auth/refresh-session.model.js';
 import { UserModel } from '../../users/user.model.js';

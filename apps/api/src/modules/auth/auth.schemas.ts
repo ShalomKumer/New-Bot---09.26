@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { legalAcceptanceSchema } from '@app/shared';
-import { passwordContainsEmail, passwordSchema } from './password.js';
+import { passwordContainsEmail, passwordSchema } from './password/password.js';
 
 export const emailSchema = z.string().trim().toLowerCase().email().max(254);
 export const displayNameSchema = z.string().trim().min(2).max(80);

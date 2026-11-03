@@ -49,7 +49,7 @@ Bodies are JSON only (`415` otherwise) and strict: a field the route does not na
 ### Lock
 
 A wrong current password counts against the **same** counter as a wrong password at the login page
-(`auth/lockout.ts`): 5 failures lock the account for 15 minutes, for both. So a stolen session is no
+(`auth/password/lockout.ts`): 5 failures lock the account for 15 minutes, for both. So a stolen session is no
 faster at guessing the password than a stranger at the login page. While locked, the change answers
 `429 ACCOUNT_LOCKED`, even with the right password.
 

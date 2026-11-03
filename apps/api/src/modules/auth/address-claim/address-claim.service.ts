@@ -15,7 +15,7 @@ import {
   type SessionIssuer,
 } from '../auth.service.js';
 import type { ClaimAddressInput } from './address-claim.schemas.js';
-import { hashPassword, passwordContainsEmail } from '../password.js';
+import { hashPassword, passwordContainsEmail } from '../password/password.js';
 import { addressClaimEmail } from './address-claim-email.js';
 import { AddressClaimModel } from './address-claim.model.js';
 import { releaseUnverifiedAddress } from './release-address.js';

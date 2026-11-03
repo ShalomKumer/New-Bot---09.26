@@ -19,7 +19,7 @@ import { BotModel } from '../../bots/bot.model.js';
 import { ConnectionModel } from '../../connections/connection.model.js';
 import { RefreshSessionModel } from '../../auth/refresh-session.model.js';
 import { EmailVerificationTokenModel } from '../../auth/email-verification/email-verification-token.model.js';
-import { hashPassword } from '../../auth/password.js';
+import { hashPassword } from '../../auth/password/password.js';
 import { ContactMessageModel } from '../../contact/contact-message.model.js';
 import { ConsentModel } from '../../legal/consent.model.js';
 import { OrderModel } from '../../orders/order.model.js';

@@ -113,7 +113,7 @@ For a lost phone, so that two-factor can be open to everyone. `auth/two-factor/b
 - **Its own lock.** 5 wrong codes lock **the codes** for 15 minutes (`twoFactorFailedCount`,
   `twoFactorLockedUntil`), apart from the password lock. A right password does not reset it, or every
   login would hand a guesser five fresh tries. Same claim-first mechanism as the password lock
-  (`auth/lockout.ts`, one atomic update that counts and locks): codes sent at the same moment cannot all
+  (`auth/password/lockout.ts`, one atomic update that counts and locks): codes sent at the same moment cannot all
   be checked. The count is not reset when a lock expires: after the first lock a guesser gets one try
   per 15 minutes. While locked, every place a code is asked answers `429 ACCOUNT_LOCKED`.
 - **A code is good once.** `twoFactorLastStep` is the newest time step accepted, and a code of a step at

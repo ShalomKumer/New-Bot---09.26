@@ -11,7 +11,7 @@ import type { Logger } from '../../../platform/logger.js';
 import type { Mailer } from '../../../platform/mail/mailer.js';
 import { UserModel } from '../../users/user.model.js';
 import { AccountLockedError } from '../auth.service.js';
-import { claimTwoFactorAttempt, type CodeAttempt } from '../lockout.js';
+import { claimTwoFactorAttempt, type CodeAttempt } from '../password/lockout.js';
 import { backupCodeUsedEmail } from './backup-codes-email.js';
 import { hashBackupCode, newBackupCodeSet, TOTP_CODE_SHAPE } from './backup-codes.js';
 import { matchTotp } from './totp.js';

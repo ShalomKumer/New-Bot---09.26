@@ -12,8 +12,8 @@ import { createLegalService } from '../legal/legal.service.js';
 import { legalPendingOf } from '../legal/legal-state.js';
 import { UserModel } from '../users/user.model.js';
 import type { IssuedTokens } from './cookies.js';
-import { claimPasswordAttempt, clearFailedPasswords } from './lockout.js';
-import { getDummyHash, hashPassword, verifyPassword } from './password.js';
+import { claimPasswordAttempt, clearFailedPasswords } from './password/lockout.js';
+import { getDummyHash, hashPassword, verifyPassword } from './password/password.js';
 import { RefreshSessionModel } from './refresh-session.model.js';
 import type { LoginInput, RegisterInput } from './auth.schemas.js';
 import { refreshExpiryOf, signInIsWithinLimit } from './session-lifetime.js';
@@ -21,7 +21,7 @@ import { endSignInOf } from './sessions.js';
 import { createChallenge } from './two-factor/challenge.js';
 import { createAccessTokenSigner, generateRefreshToken, hashRefreshToken } from './tokens.js';
 
-export { LOCKOUT_MINUTES, MAX_FAILED_LOGINS } from './lockout.js';
+export { LOCKOUT_MINUTES, MAX_FAILED_LOGINS } from './password/lockout.js';
 
 export class InvalidCredentialsError extends AppError {
   constructor() {

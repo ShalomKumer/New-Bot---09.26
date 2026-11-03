@@ -12,7 +12,7 @@ import {
   ACCEPTED_LEGAL,
 } from '../../../test/helpers.js';
 import { UserModel } from '../../users/user.model.js';
-import { hashPassword } from '../password.js';
+import { hashPassword } from '../password/password.js';
 import { EmailVerificationTokenModel } from './email-verification-token.model.js';
 import {
   EMAIL_VERIFICATION_TTL_HOURS,

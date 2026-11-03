@@ -12,8 +12,8 @@ import { AddPasswordGrantModel } from '../auth/add-password/grant.model.js';
 import { findAddPasswordGrant, spendAddPasswordGrant } from '../auth/add-password/grant.js';
 import type { RequestMeta, SessionIssuer } from '../auth/auth.service.js';
 import type { IssuedTokens } from '../auth/cookies.js';
-import { hashPassword, passwordContainsEmail } from '../auth/password.js';
-import { passwordAddedEmail } from '../auth/password-added-email.js';
+import { hashPassword, passwordContainsEmail } from '../auth/password/password.js';
+import { passwordAddedEmail } from '../auth/password/password-added-email.js';
 import { revokeAllSessions } from '../auth/sessions.js';
 import { AccountChangedError } from '../users/user.errors.js';
 

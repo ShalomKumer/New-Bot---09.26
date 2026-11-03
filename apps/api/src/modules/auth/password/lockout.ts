@@ -1,5 +1,5 @@
 import type { Types } from 'mongoose';
-import { UserModel } from '../users/user.model.js';
+import { UserModel } from '../../users/user.model.js';
 
 /** Lock the account after this many consecutive failures... */
 export const MAX_FAILED_LOGINS = 5;

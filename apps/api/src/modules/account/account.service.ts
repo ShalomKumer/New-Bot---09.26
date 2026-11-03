@@ -12,9 +12,9 @@ import {
   type SessionIssuer,
 } from '../auth/auth.service.js';
 import type { IssuedTokens } from '../auth/cookies.js';
-import { passwordChangedEmail } from '../auth/password-changed-email.js';
+import { passwordChangedEmail } from '../auth/password/password-changed-email.js';
 import { PasswordResetTokenModel } from '../auth/password-reset/password-reset-token.model.js';
-import { hashPassword, passwordContainsEmail } from '../auth/password.js';
+import { hashPassword, passwordContainsEmail } from '../auth/password/password.js';
 import { findLiveRefreshSession, revokeAllSessions } from '../auth/sessions.js';
 import {
   auditingRefusal,
@@ -22,7 +22,7 @@ import {
   type TwoFactorService,
 } from '../auth/two-factor/two-factor.service.js';
 import type { ChangePasswordInput } from './account.schemas.js';
-import { proveCurrentPassword } from './current-password.js';
+import { proveCurrentPassword } from '../auth/password/current-password.js';
 
 export interface AccountSummary {
   readonly user: PublicUser;

@@ -11,7 +11,7 @@ import {
 import { createAddPasswordGrant } from '../auth/add-password/grant.js';
 import { AddPasswordGrantModel } from '../auth/add-password/grant.model.js';
 import { createAuthService } from '../auth/auth.service.js';
-import { hashPassword, verifyPassword } from '../auth/password.js';
+import { hashPassword, verifyPassword } from '../auth/password/password.js';
 import { RefreshSessionModel } from '../auth/refresh-session.model.js';
 import { UserModel } from '../users/user.model.js';
 

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { currentPasswordSchema, displayNameSchema, emailSchema } from '../auth/auth.schemas.js';
 import { VERIFICATION_TOKEN_PATTERN } from '../auth/email-verification/email-verification.schemas.js';
-import { passwordSchema } from '../auth/password.js';
+import { passwordSchema } from '../auth/password/password.js';
 import { totpCodeSchema, twoFactorCodeSchema } from '../auth/two-factor/two-factor.schemas.js';
 
 export const updateAccountSchema = z.object({ displayName: displayNameSchema }).strict();

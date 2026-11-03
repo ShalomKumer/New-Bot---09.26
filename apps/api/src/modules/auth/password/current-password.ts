@@ -1,8 +1,8 @@
 import type { Types } from 'mongoose';
-import { AppError, ConflictError } from '../../platform/http/errors.js';
-import { AccountLockedError } from '../auth/auth.service.js';
-import { claimPasswordAttempt, clearFailedPasswords } from '../auth/lockout.js';
-import { verifyPassword } from '../auth/password.js';
+import { AppError, ConflictError } from '../../../platform/http/errors.js';
+import { AccountLockedError } from '../auth.service.js';
+import { claimPasswordAttempt, clearFailedPasswords } from './lockout.js';
+import { verifyPassword } from './password.js';
 
 /** A wrong current password. Not a 401: the caller IS signed in, and a 401 means "sign in again". */
 export class IncorrectPasswordError extends AppError {

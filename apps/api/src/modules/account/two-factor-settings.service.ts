@@ -20,7 +20,7 @@ import {
 } from '../auth/two-factor/two-factor-changed-email.js';
 import { auditingRefusal, type TwoFactorService } from '../auth/two-factor/two-factor.service.js';
 import { AccountChangedError } from '../users/user.errors.js';
-import { proveCurrentPassword } from './current-password.js';
+import { proveCurrentPassword } from '../auth/password/current-password.js';
 import type {
   DisableTwoFactorInput,
   EnableTwoFactorInput,

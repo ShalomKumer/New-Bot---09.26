@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { legalAcceptanceSchema } from '@app/shared';
 import { displayNameSchema } from '../auth.schemas.js';
-import { passwordSchema } from '../password.js';
+import { passwordSchema } from '../password/password.js';
 import { VERIFICATION_TOKEN_PATTERN } from '../email-verification/email-verification.schemas.js';
 
 /**

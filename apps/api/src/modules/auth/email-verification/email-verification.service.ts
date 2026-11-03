@@ -7,7 +7,7 @@ import type { Logger } from '../../../platform/logger.js';
 import { escapeHtml } from '../../../platform/mail/escape-html.js';
 import type { Mailer, OutgoingEmail } from '../../../platform/mail/mailer.js';
 import { AccountChangedError, EmailTakenError } from '../../users/user.errors.js';
-import { proveCurrentPassword } from '../../account/current-password.js';
+import { proveCurrentPassword } from '../password/current-password.js';
 import { whyAddressIsUnavailable } from '../../account/email-change/address-availability.js';
 import { createAuditService } from '../../audit/audit.service.js';
 import { UserModel } from '../../users/user.model.js';

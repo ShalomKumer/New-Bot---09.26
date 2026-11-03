@@ -13,7 +13,7 @@ import {
   acceptedLegalFlags,
 } from '../../test/helpers.js';
 import { createAuthService, MAX_FAILED_LOGINS } from '../auth/auth.service.js';
-import { hashPassword, verifyPassword } from '../auth/password.js';
+import { hashPassword, verifyPassword } from '../auth/password/password.js';
 import { RefreshSessionModel } from '../auth/refresh-session.model.js';
 import { generateTotpSecret } from '../auth/two-factor/totp.js';
 import { createTwoFactorService } from '../auth/two-factor/two-factor.service.js';

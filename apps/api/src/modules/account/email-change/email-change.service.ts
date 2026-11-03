@@ -23,7 +23,7 @@ import {
 import { AccountChangedError, EmailTakenError } from '../../users/user.errors.js';
 import { UserModel } from '../../users/user.model.js';
 import type { RequestEmailChangeInput } from '../account.schemas.js';
-import { proveCurrentPassword } from '../current-password.js';
+import { proveCurrentPassword } from '../../auth/password/current-password.js';
 import { emailChangeConfirmEmail, emailChangedEmail } from './email-change-emails.js';
 import { EmailChangeTokenModel } from './email-change-token.model.js';
 import { EmailChangeUndoTokenModel } from './email-change-undo-token.model.js';

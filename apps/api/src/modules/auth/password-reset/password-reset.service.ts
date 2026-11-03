@@ -7,7 +7,7 @@ import type { Mailer, OutgoingEmail } from '../../../platform/mail/mailer.js';
 import { createAuditService } from '../../audit/audit.service.js';
 import { UserModel } from '../../users/user.model.js';
 import type { RequestMeta } from '../auth.service.js';
-import { hashPassword, passwordContainsEmail } from '../password.js';
+import { hashPassword, passwordContainsEmail } from '../password/password.js';
 import type { AddressClaimService } from '../address-claim/address-claim.service.js';
 import { holderIsClaimable } from '../address-claim/release-address.js';
 import {
@@ -15,7 +15,7 @@ import {
   auditingRefusal,
   TwoFactorCodeRequiredError,
 } from '../two-factor/two-factor.service.js';
-import { passwordChangedEmail } from '../password-changed-email.js';
+import { passwordChangedEmail } from '../password/password-changed-email.js';
 import { revokeAllSessions } from '../sessions.js';
 import { PasswordResetTokenModel } from './password-reset-token.model.js';
 

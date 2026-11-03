@@ -17,7 +17,7 @@ import {
 import { createAuthService, MAX_FAILED_LOGINS } from '../../auth/auth.service.js';
 import { RefreshSessionModel } from '../../auth/refresh-session.model.js';
 import { EmailVerificationTokenModel } from '../../auth/email-verification/email-verification-token.model.js';
-import { hashPassword } from '../../auth/password.js';
+import { hashPassword } from '../../auth/password/password.js';
 import { PasswordResetTokenModel } from '../../auth/password-reset/password-reset-token.model.js';
 import { createTwoFactorService } from '../../auth/two-factor/two-factor.service.js';
 import { UserModel } from '../../users/user.model.js';

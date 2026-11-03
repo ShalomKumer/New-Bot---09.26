@@ -89,7 +89,7 @@ The user's full Git standards (2026-11-02) are `docs/git.md`; read it when a tas
   `sv` with the user's `sessionVersion`, so a password reset - or a password change from the account
   page, which asks for the current password and counts a wrong one against the login lock - kills
   access tokens at once. Anything that checks a password claims its attempt on the lock BEFORE
-  looking at the password (`auth/lockout.ts`, `docs/account.md`), so guesses in flight cannot all
+  looking at the password (`auth/password/lockout.ts`, `docs/account.md`), so guesses in flight cannot all
   be checked.
 - Sign-out leaves nothing on the device (iron rule S9, `docs/compliance.md`): it ends the whole sign-in (every row of the
   refresh family) and drops all five cookies; the access token names its sign-in (`fid`) and `requireAuth` asks that it is still

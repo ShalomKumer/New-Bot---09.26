@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { VERIFICATION_TOKEN_PATTERN } from '../../auth/email-verification/email-verification.schemas.js';
-import { passwordSchema } from '../../auth/password.js';
+import { passwordSchema } from '../../auth/password/password.js';
 import { twoFactorCodeSchema } from '../../auth/two-factor/two-factor.schemas.js';
 
 /** The link's token (32 random bytes as base64url), the password to set, and the code when two-factor is on. */
