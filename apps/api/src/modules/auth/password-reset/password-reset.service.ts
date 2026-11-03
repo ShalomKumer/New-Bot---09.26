@@ -16,7 +16,7 @@ import {
   TwoFactorCodeRequiredError,
 } from '../two-factor/two-factor.service.js';
 import { passwordChangedEmail } from '../password/password-changed-email.js';
-import { revokeAllSessions } from '../sessions.js';
+import { revokeAllSessions } from '../session/sessions.js';
 import { PasswordResetTokenModel } from './password-reset-token.model.js';
 
 /** Short on purpose: unlike a verification link, this one can take over an account. */

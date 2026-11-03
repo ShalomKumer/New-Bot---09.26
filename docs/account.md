@@ -216,7 +216,7 @@ browser a new one - a password changed or added, two-factor turned on or off: `A
 ## How long a sign-in lasts
 
 Iron rule S5 (`docs/compliance.md`). A sign-in is the family of refresh tokens that rotate together (a device, below);
-`auth/session-lifetime.ts` holds the two limits and the sooner one wins:
+`auth/session/session-lifetime.ts` holds the two limits and the sooner one wins:
 
 | Limit    | Value                                  | Where it lives                                                                                                                                                                                                                              |
 | -------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

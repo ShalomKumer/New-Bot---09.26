@@ -10,8 +10,8 @@ import {
   type RequestMeta,
   type SessionIssuer,
 } from '../auth/auth.service.js';
-import type { IssuedTokens } from '../auth/cookies.js';
-import { revokeAllSessions } from '../auth/sessions.js';
+import type { IssuedTokens } from '../auth/session/cookies.js';
+import { revokeAllSessions } from '../auth/session/sessions.js';
 import { generateTotpSecret, otpauthUrl } from '../auth/two-factor/totp.js';
 import { backupCodesRenewedEmail } from '../auth/two-factor/backup-codes-email.js';
 import {

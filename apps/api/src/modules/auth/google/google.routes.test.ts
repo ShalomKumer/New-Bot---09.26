@@ -21,7 +21,7 @@ import { UserModel } from '../../users/user.model.js';
 import { AddPasswordGrantModel } from '../add-password/grant.model.js';
 import { findAddPasswordGrant } from '../add-password/grant.js';
 import { hashPassword } from '../password/password.js';
-import { RefreshSessionModel } from '../refresh-session.model.js';
+import { RefreshSessionModel } from '../session/refresh-session.model.js';
 import {
   GoogleAuthError,
   type AuthorizationParams,

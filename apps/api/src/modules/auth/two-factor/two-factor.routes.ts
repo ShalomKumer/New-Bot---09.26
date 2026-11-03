@@ -7,7 +7,7 @@ import {
   clearChallengeCookie,
   refreshCookieOf,
   setAuthCookies,
-} from '../cookies.js';
+} from '../session/cookies.js';
 import { authRateLimit as limiter } from '../rate-limit.js';
 import { metaOf } from '../request-meta.js';
 import {

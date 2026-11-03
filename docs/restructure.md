@@ -40,7 +40,7 @@ the branches after it follow. **Nothing below is built yet.** Each branch update
    `platform/crypto/secret-box.ts`, `connections/exchange-key.ts` (the one door for keys, the withdrawal refusal), the
    unique indexes and `scripts/db-indexes.ts`, `auth/password/lockout.ts` (an attempt claimed before the password is looked at),
    the audit's `recordStrict` (a look recorded before it is answered), `account/data-export/personal-data-map.ts`,
-   `auth/cookies.ts` with `clearAllCookies`, `platform/http/no-store.ts`, `auth/session-lifetime.ts`, and on the web
+   `auth/session/cookies.ts` with `clearAllCookies`, `platform/http/no-store.ts`, `auth/session/session-lifetime.ts`, and on the web
    `contexts/AuthContext.tsx` with `lib/sessionSync.ts` (a change of person rebuilds the app and reaches every tab).
 9. **One QA agent** (read only, `CLAUDE.md`, "Feature lifecycle") on each api branch and on the web foundation branch,
    once, on the finished diff. None on the web pages branch.

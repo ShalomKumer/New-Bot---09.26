@@ -23,7 +23,7 @@ import { UserModel } from '../../users/user.model.js';
 import { EmailVerificationTokenModel } from '../email-verification/email-verification-token.model.js';
 import { hashPassword } from '../password/password.js';
 import { PasswordResetTokenModel } from '../password-reset/password-reset-token.model.js';
-import { RefreshSessionModel } from '../refresh-session.model.js';
+import { RefreshSessionModel } from '../session/refresh-session.model.js';
 import { ADDRESS_CLAIM_COOLDOWN_SECONDS } from './address-claim.service.js';
 import { AddressClaimModel } from './address-claim.model.js';
 

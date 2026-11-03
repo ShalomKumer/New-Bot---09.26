@@ -1,8 +1,8 @@
 import type { CookieOptions, Request, Response } from 'express';
-import type { Env } from '../../platform/env.js';
-import { ADD_PASSWORD_GRANT_TTL_SECONDS } from './add-password/grant.js';
-import { clearHandshakeCookie } from './google/oauth-handshake.js';
-import { CHALLENGE_TTL_SECONDS } from './two-factor/challenge.js';
+import type { Env } from '../../../platform/env.js';
+import { ADD_PASSWORD_GRANT_TTL_SECONDS } from '../add-password/grant.js';
+import { clearHandshakeCookie } from '../google/oauth-handshake.js';
+import { CHALLENGE_TTL_SECONDS } from '../two-factor/challenge.js';
 import { ACCESS_TOKEN_TTL_SECONDS } from './tokens.js';
 
 export const ACCESS_COOKIE = 'at';

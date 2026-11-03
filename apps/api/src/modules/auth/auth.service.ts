@@ -11,15 +11,19 @@ import { AddressClaimableError, holderIsClaimable } from './address-claim/releas
 import { createLegalService } from '../legal/legal.service.js';
 import { legalPendingOf } from '../legal/legal-state.js';
 import { UserModel } from '../users/user.model.js';
-import type { IssuedTokens } from './cookies.js';
+import type { IssuedTokens } from './session/cookies.js';
 import { claimPasswordAttempt, clearFailedPasswords } from './password/lockout.js';
 import { getDummyHash, hashPassword, verifyPassword } from './password/password.js';
-import { RefreshSessionModel } from './refresh-session.model.js';
+import { RefreshSessionModel } from './session/refresh-session.model.js';
 import type { LoginInput, RegisterInput } from './auth.schemas.js';
-import { refreshExpiryOf, signInIsWithinLimit } from './session-lifetime.js';
-import { endSignInOf } from './sessions.js';
+import { refreshExpiryOf, signInIsWithinLimit } from './session/session-lifetime.js';
+import { endSignInOf } from './session/sessions.js';
 import { createChallenge } from './two-factor/challenge.js';
-import { createAccessTokenSigner, generateRefreshToken, hashRefreshToken } from './tokens.js';
+import {
+  createAccessTokenSigner,
+  generateRefreshToken,
+  hashRefreshToken,
+} from './session/tokens.js';
 
 export { LOCKOUT_MINUTES, MAX_FAILED_LOGINS } from './password/lockout.js';
 

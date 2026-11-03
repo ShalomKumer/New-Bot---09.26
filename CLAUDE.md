@@ -97,7 +97,7 @@ The user's full Git standards (2026-11-02) are `docs/git.md`; read it when a tas
   `no-store`; a change of the signed-in person rebuilds the web app below `AuthProvider` and reaches the other tabs
   (`BroadcastChannel`, the words `signed-in` / `signed-out` only). A new cookie must be added to `clearAllCookies` (a test
   fails until it is), and the web app keeps nothing on the device but the theme (a test fails for another store).
-- Sessions end when unused (iron rule S5, `auth/session-lifetime.ts`, `docs/account.md`, "How long a sign-in lasts"): a
+- Sessions end when unused (iron rule S5, `auth/session/session-lifetime.ts`, `docs/account.md`, "How long a sign-in lasts"): a
   sign-in lasts 7 days unused and 30 days at most from the moment of the sign-in (`signedInAt` on every refresh row,
   copied by each renewal and moved by none; a new proof starts a new count, "sign out others" keeps the old clock). Every
   check reads the limits itself - the database's TTL (on `signedInAt`) is cleanup only - and a route that starts a new

@@ -2,8 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CookieOptions, Request, Response } from 'express';
 import { describe, expect, it } from 'vitest';
-import { createTestEnv } from '../../test/helpers.js';
-import { ADD_PASSWORD_GRANT_TTL_SECONDS } from './add-password/grant.js';
+import { createTestEnv } from '../../../test/helpers.js';
+import { ADD_PASSWORD_GRANT_TTL_SECONDS } from '../add-password/grant.js';
 import {
   ACCESS_COOKIE,
   CHALLENGE_COOKIE,
@@ -18,8 +18,8 @@ import {
   REFRESH_COOKIE_PATH,
   refreshCookieOptions,
 } from './cookies.js';
-import { HANDSHAKE_COOKIE, HANDSHAKE_COOKIE_PATH } from './google/oauth-handshake.js';
-import { CHALLENGE_TTL_SECONDS } from './two-factor/challenge.js';
+import { HANDSHAKE_COOKIE, HANDSHAKE_COOKIE_PATH } from '../google/oauth-handshake.js';
+import { CHALLENGE_TTL_SECONDS } from '../two-factor/challenge.js';
 
 const requestWith = (cookies: Record<string, unknown> | undefined): Request =>
   ({ cookies }) as unknown as Request;
@@ -154,7 +154,7 @@ describe('clearAllCookies (iron rule S9: nothing of the person is left on the de
       GRANT_COOKIE,
       HANDSHAKE_COOKIE,
     };
-    const sourceRoot = join(__dirname, '../..');
+    const sourceRoot = join(__dirname, '../../..');
     const walk = (dir: string): string[] =>
       readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
         entry.isDirectory()

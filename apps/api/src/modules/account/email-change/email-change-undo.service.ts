@@ -9,7 +9,7 @@ import { EmailVerificationTokenModel } from '../../auth/email-verification/email
 import { passwordChangedEmail } from '../../auth/password/password-changed-email.js';
 import { PasswordResetTokenModel } from '../../auth/password-reset/password-reset-token.model.js';
 import { hashPassword, passwordContainsEmail } from '../../auth/password/password.js';
-import { revokeAllSessions } from '../../auth/sessions.js';
+import { revokeAllSessions } from '../../auth/session/sessions.js';
 import {
   auditingRefusal,
   TwoFactorCodeRequiredError,

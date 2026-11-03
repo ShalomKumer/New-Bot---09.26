@@ -10,7 +10,7 @@ import {
   setAuthCookies,
   setChallengeCookie,
   setGrantCookie,
-} from '../cookies.js';
+} from '../session/cookies.js';
 import { authRateLimit } from '../rate-limit.js';
 import { metaOf } from '../request-meta.js';
 import { GoogleAuthError, type GoogleOAuthClient } from './google-client.js';

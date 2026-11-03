@@ -15,7 +15,7 @@ export { AuditLogModel, type AuditLog } from '../../modules/audit/audit-log.mode
 export {
   RefreshSessionModel,
   type RefreshSession,
-} from '../../modules/auth/refresh-session.model.js';
+} from '../../modules/auth/session/refresh-session.model.js';
 export {
   EmailVerificationTokenModel,
   type EmailVerificationToken,

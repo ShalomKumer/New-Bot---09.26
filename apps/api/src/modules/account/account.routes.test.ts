@@ -13,7 +13,7 @@ import {
 import { createAuthService, LOCKOUT_MINUTES, MAX_FAILED_LOGINS } from '../auth/auth.service.js';
 import { hashPassword, verifyPassword } from '../auth/password/password.js';
 import { PasswordResetTokenModel } from '../auth/password-reset/password-reset-token.model.js';
-import { RefreshSessionModel } from '../auth/refresh-session.model.js';
+import { RefreshSessionModel } from '../auth/session/refresh-session.model.js';
 import { UserModel } from '../users/user.model.js';
 
 useMemoryMongo();

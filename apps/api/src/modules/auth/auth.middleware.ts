@@ -3,9 +3,9 @@ import type { UserRole } from '@app/shared';
 import type { Env } from '../../platform/env.js';
 import { AppError, ForbiddenError, UnauthorizedError } from '../../platform/http/errors.js';
 import { UserModel } from '../users/user.model.js';
-import { ACCESS_COOKIE } from './cookies.js';
-import { isSignInLive } from './sessions.js';
-import { createAccessTokenSigner } from './tokens.js';
+import { ACCESS_COOKIE } from './session/cookies.js';
+import { isSignInLive } from './session/sessions.js';
+import { createAccessTokenSigner } from './session/tokens.js';
 import { toPublicUser, type PublicUser } from './auth.service.js';
 import { isActingAdmin } from './admin-access.js';
 

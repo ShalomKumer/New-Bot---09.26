@@ -11,11 +11,11 @@ import {
   type RequestMeta,
   type SessionIssuer,
 } from '../auth/auth.service.js';
-import type { IssuedTokens } from '../auth/cookies.js';
+import type { IssuedTokens } from '../auth/session/cookies.js';
 import { passwordChangedEmail } from '../auth/password/password-changed-email.js';
 import { PasswordResetTokenModel } from '../auth/password-reset/password-reset-token.model.js';
 import { hashPassword, passwordContainsEmail } from '../auth/password/password.js';
-import { findLiveRefreshSession, revokeAllSessions } from '../auth/sessions.js';
+import { findLiveRefreshSession, revokeAllSessions } from '../auth/session/sessions.js';
 import {
   auditingRefusal,
   TwoFactorCodeRequiredError,

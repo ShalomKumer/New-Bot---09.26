@@ -2,9 +2,9 @@ import { ConflictError, UnauthorizedError } from '../../../platform/http/errors.
 import type { Logger } from '../../../platform/logger.js';
 import { createAuditService } from '../../audit/audit.service.js';
 import type { RequestMeta } from '../../auth/auth.service.js';
-import { RefreshSessionModel } from '../../auth/refresh-session.model.js';
-import { oldestLiveSignIn } from '../../auth/session-lifetime.js';
-import { findLiveRefreshSession, type LiveRefreshSession } from '../../auth/sessions.js';
+import { RefreshSessionModel } from '../../auth/session/refresh-session.model.js';
+import { oldestLiveSignIn } from '../../auth/session/session-lifetime.js';
+import { findLiveRefreshSession, type LiveRefreshSession } from '../../auth/session/sessions.js';
 import { UserModel } from '../../users/user.model.js';
 import { describeDevice } from './device-label.js';
 

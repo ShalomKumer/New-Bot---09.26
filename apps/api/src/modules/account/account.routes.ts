@@ -8,7 +8,7 @@ import {
   grantCookieOf,
   refreshCookieOf,
   setAuthCookies,
-} from '../auth/cookies.js';
+} from '../auth/session/cookies.js';
 import { authRateLimit as limiter } from '../auth/rate-limit.js';
 import { metaOf } from '../auth/request-meta.js';
 import {

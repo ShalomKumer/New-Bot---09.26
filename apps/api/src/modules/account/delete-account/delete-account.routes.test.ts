@@ -21,7 +21,7 @@ import { AddPasswordGrantModel } from '../../auth/add-password/grant.model.js';
 import { EmailVerificationTokenModel } from '../../auth/email-verification/email-verification-token.model.js';
 import { hashPassword } from '../../auth/password/password.js';
 import { PasswordResetTokenModel } from '../../auth/password-reset/password-reset-token.model.js';
-import { RefreshSessionModel } from '../../auth/refresh-session.model.js';
+import { RefreshSessionModel } from '../../auth/session/refresh-session.model.js';
 import { TwoFactorChallengeModel } from '../../auth/two-factor/challenge.model.js';
 import { BotModel } from '../../bots/bot.model.js';
 import { ConnectionModel } from '../../connections/connection.model.js';

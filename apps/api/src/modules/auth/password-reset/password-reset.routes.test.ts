@@ -16,7 +16,7 @@ import {
 import { UserModel } from '../../users/user.model.js';
 import { createAuthService } from '../auth.service.js';
 import { hashPassword, verifyPassword } from '../password/password.js';
-import { RefreshSessionModel } from '../refresh-session.model.js';
+import { RefreshSessionModel } from '../session/refresh-session.model.js';
 import { PasswordResetTokenModel } from './password-reset-token.model.js';
 import {
   PASSWORD_RESET_TTL_MINUTES,

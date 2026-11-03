@@ -1,7 +1,7 @@
 import type { AuditAction } from '@app/shared';
 import { AuditLogModel } from '../../audit/audit-log.model.js';
 import { UserModel } from '../../users/user.model.js';
-import { revokeAllSessions } from '../sessions.js';
+import { revokeAllSessions } from '../session/sessions.js';
 
 export interface TwoFactorReset {
   readonly userId: string;

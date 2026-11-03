@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { jwtVerify, SignJWT } from 'jose';
 import { userRoleSchema, type UserRole } from '@app/shared';
-import { randomUrlSafeToken, sha256Hex } from '../../platform/crypto/random-token.js';
+import { randomUrlSafeToken, sha256Hex } from '../../../platform/crypto/random-token.js';
 
 export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 

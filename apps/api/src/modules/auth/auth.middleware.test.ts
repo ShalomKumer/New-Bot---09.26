@@ -9,9 +9,9 @@ import { createErrorHandler } from '../../platform/http/error-handler.js';
 import { createTestEnv, createTestLogger, useMemoryMongo } from '../../test/helpers.js';
 import { UserModel } from '../users/user.model.js';
 import { createRequireAuth, requireRole } from './auth.middleware.js';
-import { ACCESS_COOKIE } from './cookies.js';
-import { RefreshSessionModel } from './refresh-session.model.js';
-import { createAccessTokenSigner } from './tokens.js';
+import { ACCESS_COOKIE } from './session/cookies.js';
+import { RefreshSessionModel } from './session/refresh-session.model.js';
+import { createAccessTokenSigner } from './session/tokens.js';
 
 useMemoryMongo();
 

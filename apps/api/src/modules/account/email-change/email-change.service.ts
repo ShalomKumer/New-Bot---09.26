@@ -11,10 +11,10 @@ import {
   type RequestMeta,
   type SessionIssuer,
 } from '../../auth/auth.service.js';
-import type { IssuedTokens } from '../../auth/cookies.js';
+import type { IssuedTokens } from '../../auth/session/cookies.js';
 import { EmailVerificationTokenModel } from '../../auth/email-verification/email-verification-token.model.js';
 import { PasswordResetTokenModel } from '../../auth/password-reset/password-reset-token.model.js';
-import { revokeAllSessions } from '../../auth/sessions.js';
+import { revokeAllSessions } from '../../auth/session/sessions.js';
 import {
   auditingRefusal,
   TwoFactorCodeRequiredError,

@@ -23,7 +23,7 @@ import {
   refreshCookieOf,
   setAuthCookies,
   setChallengeCookie,
-} from './cookies.js';
+} from './session/cookies.js';
 import { createEmailVerificationRouter } from './email-verification/email-verification.routes.js';
 import { createEmailVerificationService } from './email-verification/email-verification.service.js';
 import type { GoogleOAuthClient } from './google/google-client.js';
