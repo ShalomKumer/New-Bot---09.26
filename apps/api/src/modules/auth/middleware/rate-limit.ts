@@ -1,5 +1,5 @@
 import { rateLimit } from 'express-rate-limit';
-import type { Env } from '../../platform/env.js';
+import type { Env } from '../../../platform/env.js';
 
 /**
  * Per-route limits on top of the global one. Keyed by IP, so they slow down a

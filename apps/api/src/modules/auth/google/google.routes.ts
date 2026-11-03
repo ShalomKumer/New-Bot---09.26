@@ -11,8 +11,8 @@ import {
   setChallengeCookie,
   setGrantCookie,
 } from '../session/cookies.js';
-import { authRateLimit } from '../rate-limit.js';
-import { metaOf } from '../request-meta.js';
+import { authRateLimit } from '../middleware/rate-limit.js';
+import { metaOf } from '../middleware/request-meta.js';
 import { GoogleAuthError, type GoogleOAuthClient } from './google-client.js';
 import { createGoogleAuthService, GoogleSignInError } from './google-auth.service.js';
 import {

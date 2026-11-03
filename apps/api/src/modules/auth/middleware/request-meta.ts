@@ -1,5 +1,5 @@
 import type { Request } from 'express';
-import type { RequestMeta } from './auth.service.js';
+import type { RequestMeta } from '../auth.service.js';
 
 /**
  * The widest address and browser string the log and the sessions store (their schemas' `maxlength`).

@@ -16,7 +16,7 @@ import {
   type ClaimAddressInput,
 } from './address-claim/address-claim.schemas.js';
 import { AddressClaimableError } from './address-claim/release-address.js';
-import { createRequireAuth } from './auth.middleware.js';
+import { createRequireAuth } from './middleware/auth.middleware.js';
 import {
   clearAllCookies,
   clearAuthCookies,
@@ -30,8 +30,8 @@ import type { GoogleOAuthClient } from './google/google-client.js';
 import { createGoogleAuthRouter } from './google/google.routes.js';
 import { createPasswordResetRouter } from './password-reset/password-reset.routes.js';
 import { createPasswordResetService } from './password-reset/password-reset.service.js';
-import { authRateLimit as limiter } from './rate-limit.js';
-import { metaOf } from './request-meta.js';
+import { authRateLimit as limiter } from './middleware/rate-limit.js';
+import { metaOf } from './middleware/request-meta.js';
 import { createTwoFactorLoginRouter } from './two-factor/two-factor.routes.js';
 import { createTwoFactorLoginService } from './two-factor/two-factor-login.service.js';
 import { createTwoFactorService } from './two-factor/two-factor.service.js';

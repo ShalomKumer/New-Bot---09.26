@@ -3,8 +3,8 @@ import type { Env } from '../../../platform/env.js';
 import { currentUser } from '../../../platform/http/request-helpers.js';
 import { requireJsonBody, validateBody } from '../../../platform/http/validate.js';
 import { refreshCookieOf } from '../../auth/session/cookies.js';
-import { authRateLimit as limiter } from '../../auth/rate-limit.js';
-import { metaOf } from '../../auth/request-meta.js';
+import { authRateLimit as limiter } from '../../auth/middleware/rate-limit.js';
+import { metaOf } from '../../auth/middleware/request-meta.js';
 import { endDeviceSchema, type EndDeviceInput } from './devices.schemas.js';
 import type { DevicesService } from './devices.service.js';
 

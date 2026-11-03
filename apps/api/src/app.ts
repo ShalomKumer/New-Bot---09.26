@@ -30,7 +30,10 @@ import { createTwoFactorSettingsService } from './modules/account/two-factor-set
 import { createTwoFactorService } from './modules/auth/two-factor/two-factor.service.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { createAuthService } from './modules/auth/auth.service.js';
-import { createRequireAuth, requireVerifiedEmail } from './modules/auth/auth.middleware.js';
+import {
+  createRequireAuth,
+  requireVerifiedEmail,
+} from './modules/auth/middleware/auth.middleware.js';
 import { requireLegalConsent } from './modules/legal/legal.middleware.js';
 import { createLegalRouter } from './modules/legal/legal.routes.js';
 import { createLegalService } from './modules/legal/legal.service.js';

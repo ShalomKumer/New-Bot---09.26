@@ -33,7 +33,7 @@ sets up the wiring, safely.
 another user's resource, so a guessed id never confirms it exists.
 
 Every route in this feature - both groups above - additionally requires a
-**verified email** (`requireVerifiedEmail` in `modules/auth/auth.middleware.ts`,
+**verified email** (`requireVerifiedEmail` in `modules/auth/middleware/auth.middleware.ts`,
 wired in `app.ts` as `requireVerifiedAuth = requireAuth + requireVerifiedEmail`).
 The site has no unverified-but-functional tier: a signed-in user who has not
 clicked their verification link gets `403 EMAIL_NOT_VERIFIED` from every route

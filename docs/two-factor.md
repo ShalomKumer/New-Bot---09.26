@@ -154,7 +154,7 @@ If `ENCRYPTION_KEY` is ever changed, every stored secret stops opening and every
 `requireRole('admin')` (`auth.middleware.ts`) also requires `twoFactorEnabled` on the account, reloaded
 from the database on every request like the role: turning it off closes the admin routes **at once**.
 A route that regular users may use too is unaffected. Anything inside a shared route that only an admin may
-see (today the unpublished guide screenshots) uses the same definition, `isActingAdmin` (`auth/admin-access.ts`):
+see (today the unpublished guide screenshots) uses the same definition, `isActingAdmin` (`auth/middleware/admin-access.ts`):
 the role AND two-factor, so there is one rule to keep. The web app does not call admin routes for an admin
 without it: it shows a notice with a link to `/account` (`hooks/useAdminAccess.ts`).
 

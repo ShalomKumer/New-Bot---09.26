@@ -2,8 +2,8 @@ import { Router, type RequestHandler } from 'express';
 import type { Env } from '../../../platform/env.js';
 import { currentUser } from '../../../platform/http/request-helpers.js';
 import { requireJsonBody, validateBody } from '../../../platform/http/validate.js';
-import { authRateLimit as limiter } from '../rate-limit.js';
-import { metaOf } from '../request-meta.js';
+import { authRateLimit as limiter } from '../middleware/rate-limit.js';
+import { metaOf } from '../middleware/request-meta.js';
 import {
   correctEmailSchema,
   resendVerificationSchema,

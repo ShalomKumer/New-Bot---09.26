@@ -5,13 +5,13 @@ import { describe, expect, it } from 'vitest';
 import { SignJWT } from 'jose';
 import request from 'supertest';
 import cookieParser from 'cookie-parser';
-import { createErrorHandler } from '../../platform/http/error-handler.js';
-import { createTestEnv, createTestLogger, useMemoryMongo } from '../../test/helpers.js';
-import { UserModel } from '../users/user.model.js';
+import { createErrorHandler } from '../../../platform/http/error-handler.js';
+import { createTestEnv, createTestLogger, useMemoryMongo } from '../../../test/helpers.js';
+import { UserModel } from '../../users/user.model.js';
 import { createRequireAuth, requireRole } from './auth.middleware.js';
-import { ACCESS_COOKIE } from './session/cookies.js';
-import { RefreshSessionModel } from './session/refresh-session.model.js';
-import { createAccessTokenSigner } from './session/tokens.js';
+import { ACCESS_COOKIE } from '../session/cookies.js';
+import { RefreshSessionModel } from '../session/refresh-session.model.js';
+import { createAccessTokenSigner } from '../session/tokens.js';
 
 useMemoryMongo();
 

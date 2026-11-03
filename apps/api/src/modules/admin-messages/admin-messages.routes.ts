@@ -3,8 +3,8 @@ import { NotFoundError } from '../../platform/http/errors.js';
 import { currentUser, idParam } from '../../platform/http/request-helpers.js';
 import { parseQuery, requireJsonBody, validateBody } from '../../platform/http/validate.js';
 import { OBJECT_ID_PATTERN } from '../admin-users/admin-users.schemas.js';
-import { requireRole } from '../auth/auth.middleware.js';
-import { metaOf } from '../auth/request-meta.js';
+import { requireRole } from '../auth/middleware/auth.middleware.js';
+import { metaOf } from '../auth/middleware/request-meta.js';
 import { listMessagesQuerySchema, markHandledBodySchema } from './admin-messages.schemas.js';
 import type { AdminMessagesService } from './admin-messages.service.js';
 
