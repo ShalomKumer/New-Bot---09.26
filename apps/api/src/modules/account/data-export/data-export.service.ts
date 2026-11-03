@@ -75,6 +75,7 @@ export interface DataExportDependencies {
   readonly twoFactor: TwoFactorService;
 }
 
+/** Builds the service behind a person's copy of their data: an emailed single-use link, and the file made only when the button is pressed. */
 export const createDataExportService = ({
   env,
   logger,

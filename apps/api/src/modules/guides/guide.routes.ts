@@ -47,6 +47,7 @@ const readImageBody = express.raw({
   limit: GUIDE_IMAGE_MAX_BYTES,
 });
 
+/** Refuses with 415 a request whose body is not a non-empty image (the raw parser reads only the allowed image types). */
 const requireImageBody: RequestHandler = (req, _res, next) => {
   if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
     next(new UnsupportedMediaTypeError('Request body must be a PNG, JPEG or WebP image'));

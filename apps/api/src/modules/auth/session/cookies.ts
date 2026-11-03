@@ -25,6 +25,7 @@ const baseOptions = (env: Env): CookieOptions => ({
   sameSite: 'lax',
 });
 
+/** The options of the access cookie: the shared base, every path, living as long as the access token. */
 export const accessCookieOptions = (env: Env): CookieOptions => ({
   ...baseOptions(env),
   path: '/',
@@ -63,6 +64,7 @@ export interface IssuedTokens {
   readonly refreshExpiresAt: Date;
 }
 
+/** Sets the access and refresh cookies of a new or renewed sign-in. */
 export const setAuthCookies = (res: Response, env: Env, tokens: IssuedTokens): void => {
   res.cookie(ACCESS_COOKIE, tokens.accessToken, accessCookieOptions(env));
   res.cookie(
@@ -88,10 +90,12 @@ export const challengeCookieOptions = (env: Env): CookieOptions => ({
   maxAge: CHALLENGE_TTL_SECONDS * 1000,
 });
 
+/** Sets the cookie that carries the single-use two-factor challenge. */
 export const setChallengeCookie = (res: Response, env: Env, token: string): void => {
   res.cookie(CHALLENGE_COOKIE, token, challengeCookieOptions(env));
 };
 
+/** Clears the two-factor challenge cookie. */
 export const clearChallengeCookie = (res: Response, env: Env): void => {
   res.clearCookie(CHALLENGE_COOKIE, { ...baseOptions(env), path: REFRESH_COOKIE_PATH });
 };
@@ -104,16 +108,19 @@ export const clearChallengeCookie = (res: Response, env: Env): void => {
 export const GRANT_COOKIE = 'pg';
 export const GRANT_COOKIE_PATH = '/api/account/password';
 
+/** The options of the add-password grant cookie: sent only to its route, living as long as the grant. */
 export const grantCookieOptions = (env: Env): CookieOptions => ({
   ...baseOptions(env),
   path: GRANT_COOKIE_PATH,
   maxAge: ADD_PASSWORD_GRANT_TTL_SECONDS * 1000,
 });
 
+/** Sets the cookie that carries the add-password grant. */
 export const setGrantCookie = (res: Response, env: Env, token: string): void => {
   res.cookie(GRANT_COOKIE, token, grantCookieOptions(env));
 };
 
+/** Clears the add-password grant cookie. */
 export const clearGrantCookie = (res: Response, env: Env): void => {
   res.clearCookie(GRANT_COOKIE, { ...baseOptions(env), path: GRANT_COOKIE_PATH });
 };

@@ -26,6 +26,10 @@ const CODE_LOCK: LockFields = {
   lockedUntil: 'twoFactorLockedUntil',
 };
 
+/**
+ * The one atomic update both locks share: it counts the attempt and, when the count reaches the limit, sets the lock in
+ * the same write. `null` when the account is locked (or gone). The two claims below say how each caller uses it.
+ */
 const claimAttempt = async (
   userId: Types.ObjectId,
   fields: LockFields,

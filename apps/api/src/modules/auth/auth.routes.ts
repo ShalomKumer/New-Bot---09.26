@@ -44,6 +44,7 @@ export interface AuthRouterDependencies {
   readonly googleClient?: GoogleOAuthClient | undefined;
 }
 
+/** Builds the router of `/api/auth`: registering, signing in and out, renewing, and the flows that hang off them. */
 export const createAuthRouter = ({
   env,
   logger,

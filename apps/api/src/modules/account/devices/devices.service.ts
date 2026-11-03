@@ -75,6 +75,7 @@ const proveCurrentSignIn = async (
   return user === null ? { live: false, reason: 'changed_meanwhile' } : proof;
 };
 
+/** Builds the service that lists the devices signed in and ends them, one by one or all the others at once. */
 export const createDevicesService = ({ logger }: { logger: Logger }): DevicesService => {
   const audit = createAuditService(logger);
 

@@ -77,6 +77,7 @@ export interface AppDependencies {
   readonly exchangeAdapters?: readonly ExchangeAdapter[];
 }
 
+/** The Google sign-in client: the one handed in (tests), else one built from the environment, else none. */
 const resolveGoogleClient = (
   env: Env,
   injected: GoogleOAuthClient | undefined,

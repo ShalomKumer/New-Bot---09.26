@@ -56,6 +56,7 @@ export interface EmailChangeUndoDependencies {
   readonly twoFactor: TwoFactorService;
 }
 
+/** Builds the service behind the "this was not me" link: it puts the old address back and chooses a new password in the same write. */
 export const createEmailChangeUndoService = ({
   logger,
   mailer,

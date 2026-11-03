@@ -92,4 +92,5 @@ export const createAccessTokenSigner = (secret: string): AccessTokenSigner => {
  */
 export const generateRefreshToken = (): string => randomUrlSafeToken(32);
 
+/** The SHA-256 hash under which a refresh token is stored and looked up. */
 export const hashRefreshToken = (token: string): string => sha256Hex(token);

@@ -64,6 +64,7 @@ export interface AddressClaimDependencies {
   readonly sessions: SessionIssuer;
 }
 
+/** Builds the service that lets whoever proves the inbox take an address held by an account that never verified it. */
 export const createAddressClaimService = ({
   env,
   logger,

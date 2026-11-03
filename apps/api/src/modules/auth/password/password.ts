@@ -19,6 +19,7 @@ const ARGON2_OPTIONS = {
   parallelism: 1,
 } as const;
 
+/** Hashes a password with Argon2 and the options above. */
 export const hashPassword = (password: string): Promise<string> => hash(password, ARGON2_OPTIONS);
 
 /** Never throws: a malformed stored hash is simply "does not match". */
@@ -39,6 +40,7 @@ export const verifyPassword = async (storedHash: string, password: string): Prom
  * both paths cost the same.
  */
 let dummyHash: Promise<string> | undefined;
+/** The dummy hash, made once on first use and then reused. */
 export const getDummyHash = (): Promise<string> => {
   dummyHash ??= hashPassword('dummy-password-only-for-timing-equalisation');
   return dummyHash;

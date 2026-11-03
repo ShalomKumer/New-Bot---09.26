@@ -58,6 +58,7 @@ export interface AddPasswordDependencies {
   readonly sessions: SessionIssuer;
 }
 
+/** Builds the service that gives a Google-only account its first password, on the strength of a single-use grant. */
 export const createAddPasswordService = ({
   logger,
   mailer,

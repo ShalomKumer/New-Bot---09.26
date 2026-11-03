@@ -12,6 +12,7 @@ export interface LegalRouterDependencies {
   readonly requireAuth: RequestHandler;
 }
 
+/** Builds the legal router: accepting the current documents, for a signed-in account. */
 export const createLegalRouter = ({ service, requireAuth }: LegalRouterDependencies): Router => {
   const router = Router();
   router.use(requireAuth);

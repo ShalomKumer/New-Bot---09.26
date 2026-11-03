@@ -66,6 +66,7 @@ export interface AccountDependencies {
   readonly twoFactor: TwoFactorService;
 }
 
+/** Builds the account service - what the account page reads and changes about the signed-in person. */
 export const createAccountService = ({
   logger,
   mailer,

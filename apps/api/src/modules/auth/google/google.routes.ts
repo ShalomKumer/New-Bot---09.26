@@ -51,11 +51,13 @@ export interface GoogleRouterDependencies {
   readonly requireAuth: RequestHandler;
 }
 
+/** One query parameter as a non-empty string, or `undefined` (a missing, empty or repeated parameter counts as missing). */
 const queryString = (req: Request, key: string): string | undefined => {
   const value = req.query[key];
   return typeof value === 'string' && value.length > 0 ? value : undefined;
 };
 
+/** The Google handshake cookie of the request, if it carries one. */
 const handshakeCookieOf = (req: Request): string | undefined =>
   (req.cookies as Record<string, string | undefined> | undefined)?.[HANDSHAKE_COOKIE];
 
