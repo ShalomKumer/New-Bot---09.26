@@ -25,13 +25,28 @@ the look is the approved DNA of `docs/design.md` (a clean product with stickers 
 
 ## Git flow (non-negotiable)
 
+The user's full Git standards (2026-11-02) are `docs/git.md`; read it when a task touches Git beyond the lines below.
+
 - `main` = production only. Never commit, merge, or open PRs against it during development.
-- `dev` = integration. Cut feature branches from `dev`; merge back via PR with `base: dev`.
-- One branch per feature (`feature/x`, `fix/x`, `chore/x`). Once merged, never reuse it.
-- **Never delete a branch, local or remote, merged or not** — not even a closed one. If it must
-  go, the user does it themselves.
+- `dev` = integration. Cut branches from `dev`; merge back via PR with `base: dev`.
+- One branch per task, named `<type>/<kebab-case-english>`: `feature/`, `bugfix/`, `hotfix/` (urgent, production),
+  `refactor/` (structure, no change in behaviour - the restructure before stage 4 is `refactor/restructure-*`),
+  `docs/`, `chore/` (tooling and configuration). Branches merged before 2026-11-02 keep their names (`fix/`, ...). Once
+  merged, never reuse a branch; never make a new one when a fitting one exists.
+- **Never delete a branch, local or remote, merged or not** — not even a closed one (the user's rule, restated
+  2026-11-02). If it must go, the user does it themselves.
+- **Before any task and before any significant Git action: `git branch --show-current`, `git status`, `git diff`, and
+  the local commits not pushed.** The working directory is never assumed clean. Changes that are not mine, or not
+  about the task, stay untouched and out of the commit.
+- **Commit only with permission, a logical unit at a time:** approving a plan ("מאשר") allows local commits of finished,
+  verified units on the feature's own branch; `/ship` allows the final commit and the push. Never a push, merge or
+  rebase otherwise; never `--force`, `reset --hard`, `clean -fd`, a stash that could lose work, or a rewrite of a shared
+  history without the impact shown and an explicit yes. A task that ends without an approved plan ends with a summary
+  (files, what changed, new files, tests, the Git state) and waits.
 - No `gh` CLI. PRs are opened by the user via
-  `https://github.com/ShalomKumer/New-Bot---09.26/compare/dev...<branch>?expand=1`.
+  `https://github.com/ShalomKumer/New-Bot---09.26/compare/dev...<branch>?expand=1`; the PR text (what, why, main
+  files, tests run, database or configuration changes, security implications) is prepared for the user to paste.
+  The user merges; I never do.
 - Never commit `.env`. Review `git status` before every commit.
 
 ## Code conventions
@@ -188,10 +203,10 @@ A row that is not _Met_ is scheduled in `docs/roadmap.md`, never just remembered
 
 ## Feature lifecycle (use the repo skills, every time)
 
-1. `/new-feature <feature/x>` — verifies the previous branch was merged, syncs `dev`, branches,
+1. `/new-feature <type/x>` — verifies the previous branch was merged, syncs `dev`, branches,
    then plans (the plan shows the folder structure first, and names the iron rules it touches). **Tell the user to switch to Opus for this planning step**, wait for confirmation.
 2. User approves the plan ("מאשר") → **tell the user to switch to Sonnet for the execution**,
-   wait for confirmation → build in small chunks with tests, one commit per chunk.
+   wait for confirmation → build in small chunks with tests, a local commit per finished logical unit (`docs/git.md`, 4.6).
    While building, `pnpm verify` runs after every chunk. An independent **QA agent** (Agent
    tool, Sonnet, read-only) is spent only where it earns its tokens - the user wants it rare:
    - **When:** a change to money or exchange logic, auth/security, or the unique indexes the
@@ -206,9 +221,13 @@ A row that is not _Met_ is scheduled in `docs/roadmap.md`, never just remembered
    before anything is pushed to git**, for every feature, not only auth/money/UI. Fix what they
    find (or tell the user why a finding does not apply). Never push, and never open a PR, on a
    branch that has not been through both.
-4. `/ship` — secret check, `pnpm verify`, conventional commit, push, PR link (base `dev`).
+4. `/ship` — secret check, `pnpm verify`, conventional commit, push, PR link (base `dev`). **Ask for it with buttons,
+   not a sentence to type** (the user's preference, 2026-11-02): when the work is ready and both reviews are done, use
+   `AskUserQuestion` - "להריץ /ship?" with the options "כן, /ship" and "רוצה לבדוק קודם". A press of "כן, /ship" is the
+   user's explicit permission, as typing it is.
 5. User merges the PR and says "מוזג" → verify the merge → user runs `/compact` (or opens a new
-   session).
+   session). The same with buttons: after the PR link, `AskUserQuestion` - "המיזוג בוצע?" with "מוזג" and "עוד לא"
+   (typing "מוזג" still works). "מוזג" is verified against the remote before it is believed.
 
 Never start the next feature before the previous one is pushed, merged, and the context was
 compacted.
@@ -302,5 +321,6 @@ Check the session's skill list at the start of every session for their exact ski
 - `docs/bots-connections.md` — strategies and users' bots (each with its own sub-account): routes, rules, the decision, error codes.
 - `docs/connection-guide.md` — start-trading flow, per-exchange guide and screenshots, adding an exchange.
 - `docs/binance-adapter.md` — the Binance testnet adapter, `BINANCE_NETWORK`, one connection per sub-account, why testnet only.
+- `docs/git.md` — the user's Git and version-control standards: branch names, when a commit is allowed, push and PR rules, the dangerous operations that need an explicit yes (and "never delete a branch"), secrets, and the assistant's own rules.
 - `docs/roadmap.md` — the stages, what's committed next (`/new-feature` checks it before branching), and "Where we stopped", the snapshot a new session reads first.
 - Architecture (living): https://claude.ai/code/artifact/403305d0-578a-48bc-a683-35fb92cfc434

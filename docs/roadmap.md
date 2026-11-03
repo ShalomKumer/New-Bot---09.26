@@ -116,7 +116,7 @@ docs commit of every feature, together with the stage report. Last update: 2026-
 In this order (approved 2026-10-15, replanned page by page 2026-10-18; each one is its own session and branch, and nothing starts before the one above it
 is merged). Sizes count 1 / 2 / 3 for the stage percent.
 
-1. Before stage 4 (the user, 2026-10-19; not a stage 3 point), `chore/restructure-*` - the code restructure described in
+1. Before stage 4 (the user, 2026-10-19; not a stage 3 point), `refactor/restructure-*` (the user's naming of 2026-11-02, `docs/git.md`) - the code restructure described in
    "Where we stopped": an audit first, then one branch per area (`apps/api`, `apps/web`, `packages/shared`), planned with the
    folder structure first, behaviour unchanged, tests green after every chunk.
 
@@ -412,6 +412,7 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
 Nothing below blocks merging a feature; all of it blocks the first real user. The detail is in `docs/legal.md`,
 "Before launch".
 
+- **Git settings in GitHub (the user's, 2026-11-02, `docs/git.md` sections 7 and 10; not verified - the assistant cannot see them):** branch protection on `main` and on `dev` (no direct push, a pull request and the CI checks required, no deletion or rewriting of the protected branches), secret scanning on, permissions by role.
 - A lawyer reviews the three Hebrew drafts (`apps/web/src/legal/`) and the placeholders are filled: the
   operator's name, address and privacy contact, the hosting region, the retention periods, the limit of
   liability, the court. Then the draft notice goes and the versions move.
