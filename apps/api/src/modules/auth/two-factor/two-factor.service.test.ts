@@ -40,10 +40,24 @@ const makeProtectedUser = async (email?: string) => {
   return { user, secret };
 };
 
+/**
+ * One reading of the clock for a whole test: the codes, the moment the service checks them at and the step the test
+ * expects all come from it, so a 30-second step turning over mid-test cannot move the expectation by one.
+ */
+const atOneMoment = () => {
+  const now = new Date();
+  const step = totpStepAt(now.getTime());
+  return {
+    now,
+    step,
+    codeFor: (secret: string, stepsAway = 0): string => totpCodeForStep(secret, step + stepsAway),
+  };
+};
+
 const WRONG = '000000';
-/** A code that is certainly not valid now, whatever the clock says. */
-const wrongCodeFor = (secret: string): string => {
-  const valid = new Set([-1, 0, 1].map((d) => totpNow(secret, d)));
+/** A code that is certainly not valid at the moment `codeFor` reads (a test with its own moment passes its own). */
+const wrongCodeFor = (secret: string, codeFor = atOneMoment().codeFor): string => {
+  const valid = new Set([-1, 0, 1].map((d) => codeFor(secret, d)));
   return valid.has(WRONG) ? '999999' : WRONG;
 };
 
@@ -51,11 +65,12 @@ describe('verifyCode', () => {
   it('accepts the right code, spends its step and forgives the count', async () => {
     const { user, secret } = await makeProtectedUser();
     await UserModel.updateOne({ _id: user._id }, { $set: { twoFactorFailedCount: 3 } });
+    const { now, step, codeFor } = atOneMoment();
 
-    await service.verifyCode(user._id, totpNow(secret));
+    await service.verifyCode(user._id, codeFor(secret), now);
 
     const row = await state(user._id);
-    expect(row!.twoFactorLastStep).toBe(totpStepAt(Date.now()));
+    expect(row!.twoFactorLastStep).toBe(step);
     expect(row!.twoFactorFailedCount).toBe(0);
     expect(row!.twoFactorLockedUntil).toBeUndefined();
   });
@@ -76,23 +91,25 @@ describe('verifyCode', () => {
 
   it('refuses a code of an older step than the newest one accepted', async () => {
     const { user, secret } = await makeProtectedUser();
-    await service.verifyCode(user._id, totpNow(secret, 1));
+    const { now, codeFor } = atOneMoment();
+    await service.verifyCode(user._id, codeFor(secret, 1), now);
 
-    await expect(service.verifyCode(user._id, totpNow(secret, 0))).rejects.toMatchObject({
+    await expect(service.verifyCode(user._id, codeFor(secret, 0), now)).rejects.toMatchObject({
       reason: 'replayed',
     });
-    await expect(service.verifyCode(user._id, totpNow(secret, -1))).rejects.toMatchObject({
+    await expect(service.verifyCode(user._id, codeFor(secret, -1), now)).rejects.toMatchObject({
       reason: 'replayed',
     });
   });
 
   it('accepts a newer step after an older one', async () => {
     const { user, secret } = await makeProtectedUser();
-    await service.verifyCode(user._id, totpNow(secret, -1));
+    const { now, step, codeFor } = atOneMoment();
+    await service.verifyCode(user._id, codeFor(secret, -1), now);
 
-    await service.verifyCode(user._id, totpNow(secret, 0));
+    await service.verifyCode(user._id, codeFor(secret, 0), now);
 
-    expect((await state(user._id))!.twoFactorLastStep).toBe(totpStepAt(Date.now()));
+    expect((await state(user._id))!.twoFactorLastStep).toBe(step);
   });
 
   it('refuses a wrong code, counts it, and spends nothing', async () => {
@@ -220,15 +237,16 @@ describe('verifyCode', () => {
     // The other account comes first in the collection: a write that forgot its filter finds it.
     const { user: other, secret: otherSecret } = await makeProtectedUser('other@example.com');
     const { user: mine, secret } = await makeProtectedUser('mine@example.com');
-    await service.verifyCode(other._id, totpNow(otherSecret, -1));
-    await expect(service.verifyCode(mine._id, wrongCodeFor(secret))).rejects.toBeInstanceOf(
-      TwoFactorRefusedError,
-    );
+    const { now, step, codeFor } = atOneMoment();
+    await service.verifyCode(other._id, codeFor(otherSecret, -1), now);
+    await expect(
+      service.verifyCode(mine._id, wrongCodeFor(secret, codeFor), now),
+    ).rejects.toBeInstanceOf(TwoFactorRefusedError);
 
-    await service.verifyCode(mine._id, totpNow(secret));
+    await service.verifyCode(mine._id, codeFor(secret), now);
 
     const row = await state(other._id);
-    expect(row!.twoFactorLastStep).toBe(totpStepAt(Date.now()) - 1);
+    expect(row!.twoFactorLastStep).toBe(step - 1);
     expect(row!.twoFactorFailedCount).toBe(0);
   });
 
@@ -245,10 +263,11 @@ describe('checkSetupCode', () => {
   it('returns the step of a right code and spends nothing', async () => {
     const user = await makeUser();
     const secret = generateTotpSecret();
+    const { now, step, codeFor } = atOneMoment();
 
-    const step = await service.checkSetupCode(user._id, secret, totpNow(secret));
+    const returned = await service.checkSetupCode(user._id, secret, codeFor(secret), now);
 
-    expect(step).toBe(totpStepAt(Date.now()));
+    expect(returned).toBe(step);
     const row = await state(user._id);
     expect(row!.twoFactorLastStep).toBeUndefined();
     // The attempt itself was counted: the caller's own write forgives it.
