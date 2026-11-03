@@ -5,7 +5,8 @@ file in the folder an experienced programmer would choose, one job per file, the
 apart, and a short comment on every function. It runs between stage 3 (closed by the user on 2026-11-03) and stage 4.
 
 This file is the audit of 2026-11-03 (branch `refactor/restructure-audit`, read only: no code moved in it) and the plan
-the branches after it follow. **Nothing below is built yet.** Each branch updates this file when it lands.
+the branches after it follow. **Branch 1 is built (2026-11-03, `refactor/restructure-api-identity`; what it did is under
+"The branches, in order")**; the rest are not. Each branch updates this file when it lands.
 
 ## What it is, and what it is not
 
@@ -223,6 +224,30 @@ are an estimate (1 small, 2 medium, 3 large); the restructure is not a stage and
 before trading, because every module reads the sign-in core; the web foundation before the pages, because the pages
 import it. `packages/shared` has no move, only seven comments: a branch of its own would cost a full cycle of reviews for
 seven lines, so it rides in branch 1.
+
+### Branch 1 (`refactor/restructure-api-identity`): what it did, and where it left the plan
+
+Sixteen commits, one per chunk, the last two a review fix and this note. The full checks (format, lint, typecheck, the three
+test suites, licences) ran after each chunk but the comments-only one, where the static checks ran and the suites ran once
+more at the end; the totals were shared 84, api 1783, web 1532 before and after. No test changed but in its import paths and the
+one scan root of `cookies.test.ts`. A script compared every split block with the original, line by line and in order, and an
+independent QA agent found no behaviour change.
+
+- `packages/shared`: the 21 comment lines (no move). `modules/users/user.errors.ts` holds `AccountChangedError` and `EmailTakenError`.
+- `auth/`: `password/` (with `current-password.ts` from `account/`), `session/`, `middleware/`; `auth.service.ts`, `password-reset`,
+  `email-verification` and `google-auth` cut into `*.constants.ts`, `*.errors.ts`, `*.types.ts` and `use-cases/`, each old entry
+  kept as the one door that re-exports. `account/`: `add-password/` (moved), `two-factor-settings/` (moved and cut),
+  `email-change` and `delete-account` cut the same way. `account.routes.ts` stayed whole.
+- **Beyond the plan, by choice:** `auth/public-user.ts` (`toPublicUser` out of the service, to avoid an import cycle); the shared
+  `undoWindowOpen` and the two-factor-settings helpers in `*.helpers.ts`; the mail builders of `password-reset` and
+  `email-verification` in files of their own; 25 comments on functions that had none (rule 7).
+- **The auth-account loop is cut except one edge, kept on purpose** and named in `address-availability.ts` and `release-address.ts`.
+  The plan named `whyAddressIsUnavailable` and `eraseAccountData`; the edge also holds `isHeldForUndo` (the undo hold), read by the
+  Google sign-in and the claim.
+- **Known and left:** the two error classes are no longer exported from the old entries (the audit moved them); about 37 files
+  still import `PublicUser`, `RequestMeta`, `SessionIssuer` and `UserLike` through `auth.service.ts`, which stays the door (rule 4), and
+  a follow-up may move them to `auth.types.ts` so the door can shrink; `two-factor-settings.service.ts` shows in Git as a new file
+  (it was moved and cut in one commit), so its earlier history is under the old path.
 
 ## What stays for stage 4
 
