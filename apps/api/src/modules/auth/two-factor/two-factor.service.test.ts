@@ -40,13 +40,6 @@ const makeProtectedUser = async (email?: string) => {
   return { user, secret };
 };
 
-const WRONG = '000000';
-/** A code that is certainly not valid now, whatever the clock says. */
-const wrongCodeFor = (secret: string): string => {
-  const valid = new Set([-1, 0, 1].map((d) => totpNow(secret, d)));
-  return valid.has(WRONG) ? '999999' : WRONG;
-};
-
 /**
  * One reading of the clock for a whole test: the codes, the moment the service checks them at and the step the test
  * expects all come from it, so a 30-second step turning over mid-test cannot move the expectation by one.
@@ -59,6 +52,13 @@ const atOneMoment = () => {
     step,
     codeFor: (secret: string, stepsAway = 0): string => totpCodeForStep(secret, step + stepsAway),
   };
+};
+
+const WRONG = '000000';
+/** A code that is certainly not valid at the moment `codeFor` reads (a test with its own moment passes its own). */
+const wrongCodeFor = (secret: string, codeFor = atOneMoment().codeFor): string => {
+  const valid = new Set([-1, 0, 1].map((d) => codeFor(secret, d)));
+  return valid.has(WRONG) ? '999999' : WRONG;
 };
 
 describe('verifyCode', () => {
@@ -239,9 +239,9 @@ describe('verifyCode', () => {
     const { user: mine, secret } = await makeProtectedUser('mine@example.com');
     const { now, step, codeFor } = atOneMoment();
     await service.verifyCode(other._id, codeFor(otherSecret, -1), now);
-    await expect(service.verifyCode(mine._id, wrongCodeFor(secret), now)).rejects.toBeInstanceOf(
-      TwoFactorRefusedError,
-    );
+    await expect(
+      service.verifyCode(mine._id, wrongCodeFor(secret, codeFor), now),
+    ).rejects.toBeInstanceOf(TwoFactorRefusedError);
 
     await service.verifyCode(mine._id, codeFor(secret), now);
 
