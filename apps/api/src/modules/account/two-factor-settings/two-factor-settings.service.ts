@@ -34,7 +34,7 @@ export const createTwoFactorSettingsService = ({
   twoFactor,
 }: TwoFactorSettingsDependencies): TwoFactorSettingsService => {
   const audit = createAuditService(logger);
-  const recorder = createRecorder(audit);
+  const recorder = createRecorder({ audit });
   const tellTheOwner = createTellTheOwner({ logger, mailer });
 
   return {

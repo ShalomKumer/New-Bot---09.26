@@ -2,21 +2,16 @@ import { UnauthorizedError } from '../../../platform/http/errors.js';
 import type { AuditService } from '../../audit/audit.service.js';
 import { UserModel } from '../../users/user.model.js';
 import { AccountSuspendedError, RefreshTokenReusedError } from '../auth.errors.js';
-import type { RequestMeta, UserLike } from '../auth.types.js';
+import type { RequestMeta } from '../auth.types.js';
 import type { IssuedTokens } from '../session/cookies.js';
 import { RefreshSessionModel } from '../session/refresh-session.model.js';
 import { signInIsWithinLimit } from '../session/session-lifetime.js';
 import { hashRefreshToken } from '../session/tokens.js';
+import type { SessionIssuing } from './issue-session.js';
 
 export interface RefreshDependencies {
   readonly audit: AuditService;
-  readonly issueTokens: (
-    user: UserLike,
-    familyId: string,
-    meta: RequestMeta,
-    signedInAt: Date,
-    now?: Date,
-  ) => Promise<IssuedTokens>;
+  readonly issueTokens: SessionIssuing['issueTokens'];
 }
 
 /**

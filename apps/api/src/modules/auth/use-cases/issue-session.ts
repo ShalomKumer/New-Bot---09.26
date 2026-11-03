@@ -76,3 +76,6 @@ export const createSessionIssuing = ({ signer }: SessionIssuingDependencies) => 
 
   return { issueTokens, issueSession, startSignIn };
 };
+
+/** What `createSessionIssuing` gives back: the three steps, for the use cases that are handed one of them. */
+export type SessionIssuing = ReturnType<typeof createSessionIssuing>;

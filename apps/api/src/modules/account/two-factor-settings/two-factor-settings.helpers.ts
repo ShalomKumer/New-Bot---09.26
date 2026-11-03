@@ -9,12 +9,16 @@ import {
   type TwoFactorChange,
 } from '../../auth/two-factor/two-factor-changed-email.js';
 
+export interface RecorderDependencies {
+  readonly audit: AuditService;
+}
+
 /**
  * Builds the recorder of a refusal for one act: `recorder(action, userId, meta)` gives the `fail(reason, extra)` that
  * writes the failed attempt to the security log. Every use case takes one, and hands it to the password and code checks.
  */
 export const createRecorder =
-  (audit: AuditService) =>
+  ({ audit }: RecorderDependencies) =>
   (action: AuditAction, userId: string, meta: RequestMeta) =>
   (reason: string, extra: Record<string, unknown> = {}): void => {
     audit.record({
