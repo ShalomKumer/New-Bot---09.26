@@ -48,7 +48,7 @@ import {
   type DeleteAccountService,
 } from './delete-account/delete-account.service.js';
 import type { EmailChangeService } from './email-change/email-change.service.js';
-import type { TwoFactorSettingsService } from './two-factor-settings.service.js';
+import type { TwoFactorSettingsService } from './two-factor-settings/two-factor-settings.service.js';
 
 export interface AccountRouterDependencies {
   readonly env: Env;

@@ -1,0 +1,56 @@
+import type { AuditAction } from '@app/shared';
+import type { Logger } from '../../../platform/logger.js';
+import type { Mailer } from '../../../platform/mail/mailer.js';
+import type { AuditService } from '../../audit/audit.service.js';
+import type { RequestMeta } from '../../auth/auth.types.js';
+import { backupCodesRenewedEmail } from '../../auth/two-factor/backup-codes-email.js';
+import {
+  twoFactorChangedEmail,
+  type TwoFactorChange,
+} from '../../auth/two-factor/two-factor-changed-email.js';
+
+/**
+ * Builds the recorder of a refusal for one act: `recorder(action, userId, meta)` gives the `fail(reason, extra)` that
+ * writes the failed attempt to the security log. Every use case takes one, and hands it to the password and code checks.
+ */
+export const createRecorder =
+  (audit: AuditService) =>
+  (action: AuditAction, userId: string, meta: RequestMeta) =>
+  (reason: string, extra: Record<string, unknown> = {}): void => {
+    audit.record({
+      action,
+      outcome: 'failure',
+      actorUserId: userId,
+      ip: meta.ip,
+      userAgent: meta.userAgent,
+      metadata: { reason, ...extra },
+    });
+  };
+
+export type Recorder = ReturnType<typeof createRecorder>;
+
+export interface TellTheOwnerDependencies {
+  readonly logger: Logger;
+  readonly mailer: Mailer;
+}
+
+/** The owner hears of it. A mail outage must neither hold the answer nor turn it into a failure. */
+export const createTellTheOwner =
+  ({ logger, mailer }: TellTheOwnerDependencies) =>
+  (
+    user: { email: string; displayName: string },
+    userId: string,
+    change: TwoFactorChange | 'codes',
+  ): void => {
+    void Promise.resolve()
+      .then(() =>
+        mailer.send(
+          change === 'codes' ? backupCodesRenewedEmail(user) : twoFactorChangedEmail(user, change),
+        ),
+      )
+      .catch((error: unknown) => {
+        logger.error({ err: error, userId }, 'Failed to send the two-factor email');
+      });
+  };
+
+export type TellTheOwner = ReturnType<typeof createTellTheOwner>;

@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createApp } from '../../app.js';
-import { createMemoryMailer } from '../../platform/mail/mailer.js';
+import { createApp } from '../../../app.js';
+import { createMemoryMailer } from '../../../platform/mail/mailer.js';
 import {
   createTestEnv,
   createTestLogger,
@@ -11,13 +11,13 @@ import {
   useMemoryMongo,
   waitForAuditEntry,
   acceptedLegalFlags,
-} from '../../test/helpers.js';
-import { createAuthService, MAX_FAILED_LOGINS } from '../auth/auth.service.js';
-import { hashPassword, verifyPassword } from '../auth/password/password.js';
-import { RefreshSessionModel } from '../auth/session/refresh-session.model.js';
-import { generateTotpSecret } from '../auth/two-factor/totp.js';
-import { createTwoFactorService } from '../auth/two-factor/two-factor.service.js';
-import { UserModel } from '../users/user.model.js';
+} from '../../../test/helpers.js';
+import { createAuthService, MAX_FAILED_LOGINS } from '../../auth/auth.service.js';
+import { hashPassword, verifyPassword } from '../../auth/password/password.js';
+import { RefreshSessionModel } from '../../auth/session/refresh-session.model.js';
+import { generateTotpSecret } from '../../auth/two-factor/totp.js';
+import { createTwoFactorService } from '../../auth/two-factor/two-factor.service.js';
+import { UserModel } from '../../users/user.model.js';
 import { createTwoFactorSettingsService } from './two-factor-settings.service.js';
 
 useMemoryMongo();

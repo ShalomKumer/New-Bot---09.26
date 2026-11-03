@@ -26,7 +26,7 @@ import { createDevicesService } from './modules/account/devices/devices.service.
 import { createEmailChangeUndoRouter } from './modules/account/email-change/email-change-undo.routes.js';
 import { createEmailChangeUndoService } from './modules/account/email-change/email-change-undo.service.js';
 import { createEmailChangeService } from './modules/account/email-change/email-change.service.js';
-import { createTwoFactorSettingsService } from './modules/account/two-factor-settings.service.js';
+import { createTwoFactorSettingsService } from './modules/account/two-factor-settings/two-factor-settings.service.js';
 import { createTwoFactorService } from './modules/auth/two-factor/two-factor.service.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { createAuthService } from './modules/auth/auth.service.js';
