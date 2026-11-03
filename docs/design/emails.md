@@ -56,7 +56,7 @@ query). The mail is `lang="he" dir="rtl"`; a hostile name is escaped; a number i
 
 | #   | Mail (file)                                                     | Goes to                            | Or    | Button                                  | The link lasts |
 | --- | --------------------------------------------------------------- | ---------------------------------- | ----- | --------------------------------------- | -------------- |
-| 1   | Verify the address (`email-verification.service.ts`)            | the registered address             | happy | orange "אימות הכתובת"                   | 24 hours       |
+| 1   | Verify the address (`email-verification-email.ts`)              | the registered address             | happy | orange "אימות הכתובת"                   | 24 hours       |
 | 2   | Reset the password (`password-reset-emails.ts`)                 | the account's address              | calm  | orange "איפוס הסיסמה"                   | 60 minutes     |
 | 3   | "Sign in" (a reset asked on a Google-only account; same file)   | the account's address              | calm  | orange "לדף הכניסה"                     | no secret      |
 | 4   | Open an account at this address (`address-claim-email.ts`)      | an address held by an unverified   | calm  | orange "פתיחת חשבון"                    | 60 minutes     |
