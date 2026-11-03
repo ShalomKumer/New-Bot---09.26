@@ -5,7 +5,8 @@ description: Start a new feature branch from a fresh dev. Verifies the previous 
 
 # /new-feature <branch-name>
 
-Branch name: `$ARGUMENTS`. Must match `(feature|fix|chore)/<kebab-case>`. If missing or
+Branch name: `$ARGUMENTS`. Must match `(feature|bugfix|hotfix|refactor|docs|chore)/<kebab-case>` (lowercase English words
+separated by hyphens; `docs/git.md`, section 2). If missing or
 invalid, ask the user for a name and stop.
 
 Run every step in order. Stop and report on the first failure — never "work around" a red step.
@@ -27,7 +28,7 @@ git branch -r --merged origin/dev
 git branch -r --no-merged origin/dev
 ```
 
-- If any `origin/feature/*`, `origin/fix/*`, or `origin/chore/*` branch is NOT merged into
+- If any `origin/feature/*`, `bugfix/*`, `hotfix/*`, `refactor/*`, `docs/*`, `fix/*` (the older name) or `chore/*` branch is NOT merged into
   `origin/dev`, stop and show the user the open PR link
   `https://github.com/ShalomKumer/New-Bot---09.26/compare/dev...<branch>?expand=1`.
   Rule: the next feature does not start until the previous one is merged.

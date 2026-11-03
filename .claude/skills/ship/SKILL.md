@@ -13,15 +13,20 @@ Run every step in order. Stop and report on the first failure — a red step is 
 git branch --show-current
 ```
 
-Must be a `feature/*`, `fix/*`, or `chore/*` branch. On `dev` or `main`: stop — nothing is ever
-committed there directly.
+Must be a `feature/*`, `bugfix/*`, `hotfix/*`, `refactor/*`, `docs/*` or `chore/*` branch (or an older `fix/*`). On
+`dev` or `main`: stop — nothing is ever committed there directly. `/ship` is the user's explicit permission for the
+last commit and the push of THIS branch, and for nothing else: never a merge, a rebase or a force push.
 
 ## 2. Nothing sensitive staged
 
 ```bash
 git status --porcelain
 git diff --stat
+git log @{u}..HEAD --oneline   # local commits not pushed yet (if the branch has no upstream: git log dev..HEAD --oneline)
 ```
+
+Changes that are not this task's stay out of the commit and are left untouched. Commits made while building (under the
+approved plan) are never squashed, amended or rebased here.
 
 Stop if any of these appear: `.env`, `.env.*` (except `.env.example`), `_reference/`,
 `node_modules/`, `dist/`, or any file that looks like a key/credential dump. Also grep the diff
@@ -64,12 +69,16 @@ not be, say so.
 
 ## 5. Commit
 
-- Stage only the files that belong to this feature (`git add -A` is fine after step 2 passed).
-- Conventional commit in English: `feat(scope): ...`, `fix(scope): ...`, `chore: ...`,
-  `docs: ...`, `test: ...`. Subject ≤ 72 chars, body explains the _why_ when it is not obvious.
+- Stage only the files that belong to this task, by name. `git add -A` only when `git status` (step 2) showed nothing
+  that is not this task's; a change that is not this task's is never swept into the commit (`docs/git.md`, 3.7).
+- Conventional commit in English, one clear change (`docs/git.md`, section 4): `feat(scope): ...`, `fix(scope): ...`,
+  `refactor(scope): ...`, `chore: ...`, `docs: ...`, `test: ...`, `perf`, `build`, `ci`, `style`. Subject ≤ 72 chars, body explains the _why_ when it is not obvious.
 - End the message with the attribution line required by the session.
 
 ## 6. Push and hand off
+
+First make sure the remote did not move: `git fetch`, then compare the branch with its remote branch. If the remote has
+commits this branch lacks, stop and report; never `--force`. Only then:
 
 ```bash
 git push -u origin $(git branch --show-current)
@@ -80,10 +89,16 @@ Then reply in Hebrew with exactly:
 
 1. What shipped (1–3 lines) and the test count.
 2. The PR link: `https://github.com/ShalomKumer/New-Bot---09.26/compare/dev...<branch>?expand=1`
-   (base is **dev**, never main).
+   (base is **dev**, never main), and a PR text in English for the user to paste: what changed, why, the main files, the
+   tests that ran, changes in the database or the configuration (or "none"), and the possible security implications
+   (or "none"). End it with the attribution line the session requires.
+   Also the Git state in one line: the branch, a clean `git status`, nothing unpushed.
 3. The hand-off checklist for the user:
    - Open the PR and merge it into `dev` (wait for CI to be green).
    - Say "מוזג" so the merge can be verified.
    - Run `/compact` (or open a new session) — required before the next feature starts.
+
+After the reply, ask with buttons (`AskUserQuestion`, the user's preference): "המיזוג בוצע?" with the options "מוזג" and
+"עוד לא". "מוזג" (a press or typed) starts the merge verification of `CLAUDE.md`, lifecycle step 5; "עוד לא" ends the turn.
 
 Do not start any new work until the user confirms the merge and the context was compacted.
