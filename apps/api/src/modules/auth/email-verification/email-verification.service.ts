@@ -6,10 +6,9 @@ import { AppError, UnauthorizedError, ValidationError } from '../../../platform/
 import type { Logger } from '../../../platform/logger.js';
 import { escapeHtml } from '../../../platform/mail/escape-html.js';
 import type { Mailer, OutgoingEmail } from '../../../platform/mail/mailer.js';
-import { AccountChangedError } from '../../account/account.service.js';
+import { AccountChangedError, EmailTakenError } from '../../users/user.errors.js';
 import { proveCurrentPassword } from '../../account/current-password.js';
 import { whyAddressIsUnavailable } from '../../account/email-change/address-availability.js';
-import { EmailTakenError } from '../../account/email-change/email-change.service.js';
 import { createAuditService } from '../../audit/audit.service.js';
 import { UserModel } from '../../users/user.model.js';
 import type { PublicUser, RequestMeta } from '../auth.service.js';

@@ -15,7 +15,7 @@ import {
 import { UserModel } from '../../users/user.model.js';
 import { EmailChangeUndoTokenModel } from '../email-change/email-change-undo-token.model.js';
 import type { RequestDeleteAccountInput } from '../account.schemas.js';
-import { AccountChangedError } from '../account.service.js';
+import { AccountChangedError } from '../../users/user.errors.js';
 import { closeAccount } from './account-erasure.js';
 import { accountDeletedEmail, deleteAccountEmail } from './delete-account-email.js';
 import { DeleteAccountTokenModel } from './delete-account-token.model.js';

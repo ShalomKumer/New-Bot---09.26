@@ -1,8 +1,9 @@
-import { ConflictError, UnauthorizedError, ValidationError } from '../../platform/http/errors.js';
+import { UnauthorizedError, ValidationError } from '../../platform/http/errors.js';
 import type { Logger } from '../../platform/logger.js';
 import type { Mailer } from '../../platform/mail/mailer.js';
 import { createAuditService } from '../audit/audit.service.js';
 import { pendingEmailOf } from './email-change/pending-email.js';
+import { AccountChangedError } from '../users/user.errors.js';
 import { UserModel } from '../users/user.model.js';
 import {
   toPublicUser,
@@ -22,13 +23,6 @@ import {
 } from '../auth/two-factor/two-factor.service.js';
 import type { ChangePasswordInput } from './account.schemas.js';
 import { proveCurrentPassword } from './current-password.js';
-
-/** The account changed while the request was being handled (a reset, another change). */
-export class AccountChangedError extends ConflictError {
-  constructor() {
-    super('The account changed while this was being done. Try again', 'ACCOUNT_CHANGED');
-  }
-}
 
 export interface AccountSummary {
   readonly user: PublicUser;

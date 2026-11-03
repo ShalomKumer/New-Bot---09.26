@@ -1,12 +1,7 @@
 import { randomUrlSafeToken, sha256Hex } from '../../../platform/crypto/random-token.js';
 import { isDuplicateKeyOn } from '../../../platform/db/mongo-errors.js';
 import type { Env } from '../../../platform/env.js';
-import {
-  AppError,
-  ConflictError,
-  UnauthorizedError,
-  ValidationError,
-} from '../../../platform/http/errors.js';
+import { AppError, UnauthorizedError, ValidationError } from '../../../platform/http/errors.js';
 import type { Logger } from '../../../platform/logger.js';
 import type { Mailer } from '../../../platform/mail/mailer.js';
 import { createAuditService } from '../../audit/audit.service.js';
@@ -25,9 +20,9 @@ import {
   TwoFactorCodeRequiredError,
   type TwoFactorService,
 } from '../../auth/two-factor/two-factor.service.js';
+import { AccountChangedError, EmailTakenError } from '../../users/user.errors.js';
 import { UserModel } from '../../users/user.model.js';
 import type { RequestEmailChangeInput } from '../account.schemas.js';
-import { AccountChangedError } from '../account.service.js';
 import { proveCurrentPassword } from '../current-password.js';
 import { emailChangeConfirmEmail, emailChangedEmail } from './email-change-emails.js';
 import { EmailChangeTokenModel } from './email-change-token.model.js';
@@ -43,13 +38,6 @@ export const EMAIL_CHANGE_TTL_MINUTES = 60;
 export const EMAIL_CHANGE_UNDO_TTL_DAYS = 7;
 /** Minimum gap between two email-change mails for the same account. */
 export const EMAIL_CHANGE_COOLDOWN_SECONDS = 60;
-
-/** The address belongs to another account. Same code as registering with it. */
-export class EmailTakenError extends ConflictError {
-  constructor() {
-    super('An account with this email already exists', 'EMAIL_TAKEN');
-  }
-}
 
 /**
  * One error for every kind of bad link - unknown, expired, already used, another account's, from

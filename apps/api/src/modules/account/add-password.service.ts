@@ -15,7 +15,7 @@ import type { IssuedTokens } from '../auth/cookies.js';
 import { hashPassword, passwordContainsEmail } from '../auth/password.js';
 import { passwordAddedEmail } from '../auth/password-added-email.js';
 import { revokeAllSessions } from '../auth/sessions.js';
-import { AccountChangedError } from './account.service.js';
+import { AccountChangedError } from '../users/user.errors.js';
 
 /** The account has a password already: there is nothing to add (changing it is another action). */
 export class PasswordAlreadySetError extends ConflictError {
