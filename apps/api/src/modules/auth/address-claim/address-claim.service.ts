@@ -177,7 +177,7 @@ export const createAddressClaimService = ({
       );
       if (consumed === null) return fail('used');
 
-      // The same steps as a registration (`auth.service.ts`, `register`) - the evidence before the account, the
+      // The same steps as a registration (`use-cases/register.ts`) - the evidence before the account, the
       // account with its flags in one write, the unique index having the last word - except that the address is
       // verified. A change to one is a change to the other.
       const makeAccount = async () => {
@@ -194,7 +194,7 @@ export const createAddressClaimService = ({
         }
 
         // The evidence goes first, under the id the account is about to get, and the account is made WITH its
-        // flags in one write - the same order as a registration (`auth.service.ts`).
+        // flags in one write - the same order as a registration (`use-cases/register.ts`).
         const _id = new Types.ObjectId();
         await legal.recordAccountConsents(_id, input.legal, 'register', meta);
         let user;
