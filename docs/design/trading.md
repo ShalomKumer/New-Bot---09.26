@@ -59,7 +59,8 @@ with the word "פעיל" or "לא פעיל" and three text actions.
   while it is open.
 - **"שינוי שם התת-חשבון" is removed from the card** (the user: "סומך על דעתך", 2026-10-27). The name is a label the person gives, it is
   not sent to the exchange, and it is set when the bot is made and when the account is switched. **Stage 4 drops the page's action and
-  the restructure drops the route `PATCH /api/connections/:id/account`.** The three actions left (replace key, switch account, delete)
+  the route `PATCH /api/connections/:id/account`** (the user moved the route from the restructure to stage 4 on
+  2026-11-03: a removal changes behaviour, and the restructure changes none; `docs/restructure.md`). The three actions left (replace key, switch account, delete)
   are text buttons with no menu hiding them: each is sometimes urgent (a key that was revoked); on a narrow screen they wrap.
   **Added with the pages of data (2026-11-02):** the bot's name is a link to its own page (`/bots/:id`, `docs/design/data-pages.md`), and the card says the mode in words ("מסחר אוטומטי" or "מסחר ידני"); the mode itself is changed on the bot's page, in its dialog. The card was not redrawn; stage 4 builds both.
 - **No page-level banners** ("a strategy was switched off", "a strategy is back", "no connectivity") are drawn: every card says it
@@ -229,8 +230,8 @@ headings, ids and every `aria-*` reference, names, lists, dialog, one filled but
   panel and the guide editor in the operator's clean card; an error summary component with links; a router blocker for leaving the
   guide editor with unsaved changes; a busy state that is `aria-disabled` and read-only everywhere (the real guide editor uses
   `disabled` while saving today).
-- **Removed:** the bot card's rename action, the route `PATCH /api/connections/:id/account` (in the restructure), and the page's
-  `imageUrl` field (see below).
+- **Removed:** the bot card's rename action, the route `PATCH /api/connections/:id/account` (in stage 4, the user's
+  decision of 2026-11-03), and the page's `imageUrl` field (see below).
 - **Stage 5:** the webhook URL and the final alert contract; then the identifier and the secret are decided again with the user.
 - **Tests (stage 4):** the timeline by keyboard and the jump from a dot; a long guide's bar; one filled button per screen in every state;
   the dialog's focus, Tab, Escape and return in each of its six uses; the list editor (limits, a duplicate, a bad value, a kept value on an
@@ -241,8 +242,9 @@ headings, ids and every `aria-*` reference, names, lists, dialog, one filled but
 ## Open for the user
 
 - **The field `imageUrl` of a strategy** (the create form and the API): an image from another address sends the visitor's address to
-  that host (rules L7 and C3). No page shows it, and the design draws no field. **Recommended:** keep it in the API until the restructure
-  and remove it there; the alternative is an upload of our own, like the guide's pictures. Not answered yet; the design assumes the
-  recommendation.
+  that host (rules L7 and C3). No page shows it, and the design draws no field. **Recommended:** remove it from the form and from the
+  API together in stage 4 (the user moved the API's part from the restructure to stage 4 on 2026-11-03: a removal changes
+  behaviour); the alternative is an upload of our own, like the guide's pictures. Removing or uploading is not answered
+  yet; the design assumes the removal.
 - **Postponed by the user:** the identifier's type, the secret and the alert message (above).
 - **Carried over:** Or's idle sway loops for ever on the pages that show it (WCAG 2.2.2), the site's name and logo.

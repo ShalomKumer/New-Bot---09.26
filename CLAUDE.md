@@ -55,8 +55,9 @@ The user's full Git standards (2026-11-02) are `docs/git.md`; read it when a tas
   A modular, component-based structure; no monolithic files - small reusable functions in distinct files, one job each
   (single responsibility); UI components, business logic and API calls kept apart; a concise comment on each function; and
   the folder structure shown BEFORE any code is generated (every plan opens with it). The code that exists is brought to the
-  same standard by the restructure that comes before stage 4 (`docs/roadmap.md`, "Committed next", last item): a move to the
-  order an experienced programmer would choose, never a deletion and never a change in behaviour.
+  same standard by the restructure that comes before stage 4 (`docs/restructure.md`: the audit, its rules and its four
+  branches; `docs/roadmap.md`, "Committed next"): a move to the order an experienced programmer would choose, never a
+  deletion and never a change in behaviour.
 - Feature-first: `apps/api/src/modules/<feature>/` holds routes, service, schemas, model, and
   `*.test.ts` side by side. Cross-cutting code lives in `apps/api/src/platform/`.
 - ESM with `.js` import extensions. Strict TS (`exactOptionalPropertyTypes`,
@@ -322,5 +323,6 @@ Check the session's skill list at the start of every session for their exact ski
 - `docs/connection-guide.md` — start-trading flow, per-exchange guide and screenshots, adding an exchange.
 - `docs/binance-adapter.md` — the Binance testnet adapter, `BINANCE_NETWORK`, one connection per sub-account, why testnet only.
 - `docs/git.md` — the user's Git and version-control standards: branch names, when a commit is allowed, push and PR rules, the dangerous operations that need an explicit yes (and "never delete a branch"), secrets, and the assistant's own rules.
+- `docs/restructure.md` — the code restructure between stages 3 and 4: the audit of 2026-11-03 (what is too big or mixed, and why), the rules every restructure branch keeps (a move or a split, tests unchanged but for paths), the target folders, and the four branches in order.
 - `docs/roadmap.md` — the stages, what's committed next (`/new-feature` checks it before branching), and "Where we stopped", the snapshot a new session reads first.
 - Architecture (living): https://claude.ai/code/artifact/403305d0-578a-48bc-a683-35fb92cfc434
