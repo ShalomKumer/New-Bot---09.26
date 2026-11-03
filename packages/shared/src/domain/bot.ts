@@ -30,6 +30,7 @@ export const BOT_STATUS_TRANSITIONS: Readonly<Record<BotStatus, readonly BotStat
   retired: [],
 };
 
+/** Whether an admin may move a bot from one status to another (`BOT_STATUS_TRANSITIONS`). */
 export const canTransitionBotStatus = (from: BotStatus, to: BotStatus): boolean =>
   canTransition(BOT_STATUS_TRANSITIONS, from, to);
 
@@ -68,6 +69,7 @@ export const botTimeframeSchema = z
 export const connectionStatusSchema = z.enum(['active', 'paused', 'disabled']);
 export type ConnectionStatus = z.infer<typeof connectionStatusSchema>;
 
+/** True while a connection may act on a signal: only `active` does. */
 export const connectionIsLive = (status: ConnectionStatus): boolean => status === 'active';
 
 /**
@@ -92,6 +94,7 @@ export const USER_CONNECTION_STATUS_TRANSITIONS: Readonly<
   disabled: [],
 };
 
+/** Whether the OWNER may move a connection from one status to another (`USER_CONNECTION_STATUS_TRANSITIONS`). */
 export const canTransitionConnectionStatus = (
   from: ConnectionStatus,
   to: ConnectionStatus,

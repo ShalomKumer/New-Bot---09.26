@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+/** What an account may do on the site: `admin` is the operator; the server grants it by script, never a request. */
 export const userRoleSchema = z.enum(['user', 'admin']);
 export type UserRole = z.infer<typeof userRoleSchema>;
 
@@ -11,4 +12,5 @@ export type UserRole = z.infer<typeof userRoleSchema>;
 export const userStatusSchema = z.enum(['active', 'suspended', 'closing']);
 export type UserStatus = z.infer<typeof userStatusSchema>;
 
+/** True for the operator's role. (Reaching an admin route also needs two-factor: that is checked by the server.) */
 export const isAdmin = (role: UserRole): boolean => role === 'admin';

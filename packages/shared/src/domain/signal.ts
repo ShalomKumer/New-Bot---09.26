@@ -12,5 +12,6 @@ export type SignalAction = z.infer<typeof signalActionSchema>;
 export const signalStatusSchema = z.enum(['pending', 'processing', 'completed', 'failed']);
 export type SignalStatus = z.infer<typeof signalStatusSchema>;
 
+/** True once a signal will not be worked on any more (`completed`, or `failed` with its retries used up). */
 export const isTerminalSignalStatus = (status: SignalStatus): boolean =>
   status === 'completed' || status === 'failed';

@@ -19,5 +19,6 @@ export const EXCHANGE_NAMES: Readonly<Record<ExchangeId, string>> = {
 /** Exchanges that are actually wired up and selectable by users today. */
 export const SUPPORTED_EXCHANGES: readonly ExchangeId[] = ['binance'];
 
+/** Narrows a string to an exchange that is wired up today (not merely one the enum knows). */
 export const isSupportedExchange = (value: string): value is ExchangeId =>
   SUPPORTED_EXCHANGES.includes(value as ExchangeId);
