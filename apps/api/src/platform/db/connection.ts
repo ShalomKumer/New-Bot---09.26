@@ -44,7 +44,7 @@ export const connectToDatabase = async ({ env, logger }: DatabaseOptions): Promi
   logger.info({ database: mongoose.connection.name }, 'MongoDB connected');
 };
 
-/** Closes the database connection; used on shutdown, after the server stopped taking requests. */
+/** Closes the database connection: the last step of the server's shutdown, of the worker's, and of every script. */
 export const disconnectFromDatabase = async (): Promise<void> => {
   await mongoose.disconnect();
 };

@@ -252,8 +252,8 @@ independent QA agent found no behaviour change.
 
 ### Branch 2 (`refactor/restructure-api-trading`): what it did, and where it left the plan
 
-Eight commits: `connections` took two chunks, then `bots`, `admin-users`, `guides` and `admin-consents` one each, then the
-comments, then this note. The full checks (format, lint, typecheck, the three test suites, licences) ran after each of the six
+Nine commits: `connections` took two chunks, then `bots`, `admin-users`, `guides` and `admin-consents` one each, then the
+comments, then this note, then the fix of two comments and a sentence that the reviews found. The full checks (format, lint, typecheck, the three test suites, licences) ran after each of the six
 chunks that move code, and the totals were shared 84, api 1783, web 1532 before and after; the comments-only chunk ran the static
 checks, and the suites run again on the final tree in `/ship`. **No test file changed at all, not even a path:** every old
 service file stayed as the door that re-exports what it exported, so no importer had to change. A script compared every moved
@@ -276,9 +276,10 @@ of a webhook receiver which is not built yet - is fixed.
   use cases - the look is still recorded and awaited before the answer), `guides` (the error classes and the types out, the
   factory whole: 226 to 172) and `admin-consents` (275 to 64: the types, the helpers and the three queries out, which were
   closures that used nothing of the factory).
-- **Comments:** the top-level functions with no comment in this branch's area went from 45 of 145 to 0 of 154 by the audit's own
-  count, which skips the methods inside factories; 34 comments were added in 19 files (the methods of the factories included)
-  and the new files carry theirs.
+- **Comments:** the top-level functions with no comment in this branch's area went from 45 of 145 to 0 of 154 by a script that
+  counts the way the audit did (declarations that open on one line; it does not count a factory whose parameters start on the
+  next line, before or after, nor the methods inside factories); 34 comments were added in 19 files (the methods of the
+  factories included) and the new files carry theirs.
 - **Beyond the plan, by choice:** `connection.constants.ts` and `bot.constants.ts`; `admin-users.projection.ts` and
   `admin-consents.queries.ts` (the plan named `.types` and `.helpers`); the reads of `bots` (four) and `connections` (two) in
   one `read.ts` each.
