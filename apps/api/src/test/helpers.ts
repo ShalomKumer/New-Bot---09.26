@@ -29,6 +29,7 @@ export const createTestEnv = (overrides: Record<string, string> = {}): Env =>
     ...overrides,
   });
 
+/** The logger of a test environment, built from `createTestEnv`'s settings. */
 export const createTestLogger = (env: Env) => createLogger(env);
 
 /**
@@ -177,6 +178,7 @@ export const gate = (count: number, timeoutMs = 3_000): (() => Promise<void>) =>
   };
 };
 
+/** Waits until an audit entry matching the filter exists (the request does not wait for its own audit write) and returns it. */
 export const waitForAuditEntry = (filter: Record<string, unknown>) =>
   vi.waitFor(async () => {
     const entry = await AuditLogModel.findOne(filter);

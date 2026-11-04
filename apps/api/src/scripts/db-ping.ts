@@ -50,6 +50,7 @@ const explain = (error: unknown): string => {
   return message;
 };
 
+/** Connects, pings, says so and disconnects; the address it prints is masked. */
 const main = async (): Promise<void> => {
   const env = parseEnv(process.env);
   const logger = createLogger({ ...env, LOG_LEVEL: 'silent' });

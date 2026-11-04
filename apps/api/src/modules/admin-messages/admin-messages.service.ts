@@ -94,6 +94,7 @@ export const pageOf = (query: ListMessagesQuery) =>
     .sort(MESSAGE_SORT)
     .limit(MESSAGES_PAGE_SIZE + 1);
 
+/** Builds the operator's inbox of what people wrote from the contact page: an allowlisted answer, every look and the one write recorded first. */
 export const createAdminMessagesService = ({
   logger,
   now = () => new Date(),
@@ -101,6 +102,7 @@ export const createAdminMessagesService = ({
   const audit = createAuditService(logger);
 
   return {
+    /** One page of the inbox, newest first, with the address of the account each message came from; the look is recorded before the answer. */
     async list(adminId, query, meta) {
       // One more than a page, to know whether there is a next one.
       const found = await pageOf(query).lean();
@@ -158,6 +160,7 @@ export const createAdminMessagesService = ({
       };
     },
 
+    /** Marks a message handled. The press is recorded before the change, so a change that fails leaves an attempt in the log and never the reverse. */
     async markHandled(adminId, id, meta) {
       const messageId = new Types.ObjectId(id);
       if ((await ContactMessageModel.exists({ _id: messageId })) === null)

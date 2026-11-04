@@ -86,6 +86,7 @@ export const envSchema = z.object({
 
 const GOOGLE_KEYS = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REDIRECT_URI'] as const;
 
+/** The origin (scheme, host and port) of a URL, or null when it is not a URL. */
 const originOf = (url: string): string | null => {
   try {
     return new URL(url).origin;

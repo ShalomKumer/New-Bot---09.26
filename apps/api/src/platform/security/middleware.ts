@@ -24,6 +24,7 @@ export const createSecurityHeaders = (env: Env): RequestHandler =>
         : false,
   });
 
+/** The CORS middleware built from the environment's allow-list. */
 export const createCorsMiddleware = (env: Env): RequestHandler => cors(createCorsOptions(env));
 
 /**

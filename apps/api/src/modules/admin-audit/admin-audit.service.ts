@@ -104,16 +104,19 @@ export const pageOf = (query: ListAuditQuery) =>
     .sort(AUDIT_SORT)
     .limit(AUDIT_PAGE_SIZE + 1);
 
+/** The short `reason` of a log entry's free-form metadata if it has one of the shape the product writes; nothing else of the metadata is returned. */
 const reasonOf = (metadata: unknown): string | null => {
   if (typeof metadata !== 'object' || metadata === null) return null;
   const reason = (metadata as Record<string, unknown>)['reason'];
   return typeof reason === 'string' && REASON_PATTERN.test(reason) ? reason : null;
 };
 
+/** Builds the operator's view of the security log: read only, and every look is recorded before it is answered. */
 export const createAdminAuditService = ({ logger }: AdminAuditDependencies): AdminAuditService => {
   const audit = createAuditService(logger);
 
   return {
+    /** One page of the log, newest first, built from named fields; the look is recorded before the answer. */
     async list(adminId, query, meta) {
       // One more than a page, to know whether there is a next one.
       const found = await pageOf(query).lean();
