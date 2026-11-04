@@ -13,7 +13,9 @@ the look is the approved DNA of `docs/design.md` (a clean product with stickers 
 
 ## Commands
 
-- `pnpm verify` — format:check + lint + typecheck + tests + licences. What CI runs. Must be green before commit.
+- `pnpm verify` — format:check + lint + typecheck + tests + licences. What CI runs. Must be green before commit. Its test
+  step runs shared, api and web one after the other (`pnpm -r --workspace-concurrency=1 --no-bail test:run`): a trial
+  since 2026-11-04, with the measurement and the way back in `docs/roadmap.md`, "Open items".
 - `pnpm licenses:check` — fails on a production dependency whose licence is not on the allow-list (iron rule C4).
 - `pnpm --filter @app/shared build` — required before api typecheck/tests after touching `shared`, and on a
   fresh clone or worktree before the api OR web tests.
