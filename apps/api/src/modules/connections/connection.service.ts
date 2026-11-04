@@ -1,256 +1,74 @@
-import { createHash } from 'node:crypto';
 import { Types, type HydratedDocument } from 'mongoose';
 import {
   canTransitionConnectionStatus,
   type AuditAction,
-  type BotStatus,
   type ConnectionStatus,
   type ExchangeId,
 } from '@app/shared';
 import type { Env } from '../../platform/env.js';
 import type { Logger } from '../../platform/logger.js';
-import {
-  AppError,
-  ConflictError,
-  NotFoundError,
-  UnauthorizedError,
-} from '../../platform/http/errors.js';
+import { ConflictError, NotFoundError, UnauthorizedError } from '../../platform/http/errors.js';
 import { loadEncryptionKey } from '../../platform/crypto/secret-box.js';
 import { isDuplicateKeyOn } from '../../platform/db/mongo-errors.js';
 import { findOneOrThrow } from '../../platform/db/find-or-throw.js';
 import type { ExchangeAdapterRegistry } from '../../exchanges/adapter.js';
 import { createAuditService } from '../audit/audit.service.js';
 import { createLegalService } from '../legal/legal.service.js';
-import { BotModel, type Bot } from '../bots/bot.model.js';
+import { BotModel } from '../bots/bot.model.js';
 import { UserModel } from '../users/user.model.js';
 import type { RequestMeta } from '../auth/auth.service.js';
+import { NOT_FOUND_MESSAGE } from './connection.constants.js';
+import {
+  accountChanged,
+  alreadyConnectedToBot,
+  BotNotActiveError,
+  ExchangeAccountMismatchError,
+  ExchangeAccountNotUsableError,
+  exchangeAccountTaken,
+  ExchangeNotSupportedByBotError,
+  SameExchangeAccountError,
+  SignalInProgressError,
+} from './connection.errors.js';
+import {
+  accountTokenOf,
+  isLocked,
+  isSubAccountHeld,
+  loadBotSummaries,
+  toBotSummary,
+  toView,
+  viewOf,
+} from './connection.helpers.js';
 import { ConnectionModel, type Connection } from './connection.model.js';
-import type {
-  ChangeConnectionStatusInput,
-  CheckConnectionAccountInput,
-  CreateConnectionInput,
-  RenameConnectionAccountInput,
-  ReplaceConnectionKeyInput,
-  SwitchConnectionAccountInput,
-} from './connection.schemas.js';
+import type { CheckConnectionAccountInput } from './connection.schemas.js';
+import type { ConnectionService } from './connection.types.js';
 import {
   encryptCredentials,
   verifyExchangeKey,
   WithdrawalPermissionError,
 } from './exchange-key.js';
 
-const NOT_FOUND_MESSAGE = 'Connection not found';
-
-export class BotNotActiveError extends AppError {
-  constructor() {
-    super('This bot is not active right now', 409, 'BOT_NOT_ACTIVE');
-  }
-}
-
-export class ExchangeAccountNotUsableError extends AppError {
-  constructor() {
-    super('This exchange account is not usable right now', 422, 'EXCHANGE_ACCOUNT_NOT_USABLE');
-  }
-}
-
-export class ExchangeNotSupportedByBotError extends AppError {
-  constructor() {
-    super('This bot does not support that exchange', 422, 'EXCHANGE_NOT_SUPPORTED_BY_BOT');
-  }
-}
+// What the rest of the code imports from here. The pieces live in their own files (`connection.constants.ts`,
+// `.errors.ts`, `.types.ts`, `.helpers.ts`); this file stays the one door and builds the service.
+export {
+  BotNotActiveError,
+  ExchangeAccountMismatchError,
+  ExchangeAccountNotUsableError,
+  ExchangeNotSupportedByBotError,
+  SameExchangeAccountError,
+  SignalInProgressError,
+} from './connection.errors.js';
+export { accountTokenOf } from './connection.helpers.js';
+export type {
+  ConnectionAccountSummary,
+  ConnectionBotSummary,
+  ConnectionService,
+  ConnectionView,
+} from './connection.types.js';
 
 /**
- * A new key must belong to the sub-account the bot already runs on. Deliberately says nothing
- * about the account it does belong to - least of all whether another bot runs on it.
+ * Builds the service of a user's bots. The encryption key is loaded here, at construction, so a missing or malformed
+ * key fails when the app is built and not on someone's first bot.
  */
-export class ExchangeAccountMismatchError extends AppError {
-  constructor() {
-    super('This key belongs to a different exchange sub-account', 422, 'EXCHANGE_ACCOUNT_MISMATCH');
-  }
-}
-
-/**
- * The key belongs to the sub-account the bot already runs on: that is replacing a key, not moving
- * the bot. Said plainly, because it is the user's own account.
- */
-export class SameExchangeAccountError extends AppError {
-  constructor() {
-    super(
-      'This key belongs to the sub-account the bot already runs on',
-      422,
-      'SAME_EXCHANGE_ACCOUNT',
-    );
-  }
-}
-
-/** A signal is being executed for this bot right now; the move waits for it, never the other way. */
-export class SignalInProgressError extends AppError {
-  constructor() {
-    super('A signal is being executed for this bot right now', 409, 'SIGNAL_IN_PROGRESS');
-  }
-}
-
-const alreadyConnectedToBot = () =>
-  new ConflictError('Already connected to this bot', 'ALREADY_CONNECTED_TO_BOT');
-
-const exchangeAccountTaken = () =>
-  new ConflictError('This exchange sub-account is already connected', 'EXCHANGE_ACCOUNT_TAKEN');
-
-const accountChanged = () =>
-  new ConflictError(
-    "This bot's account just changed - check it and try again",
-    'ACCOUNT_CHANGED_CONCURRENTLY',
-  );
-
-/**
- * What a user may know about the bot behind their own connection. It exists so
- * "my bots" can name the strategy - and say it was switched off - even after the
- * strategy left the catalog, and so the page that moves a bot knows which exchanges it may offer
- * without asking the catalog (which lists active strategies only). A closed list of fields: never
- * the key, the webhook secret, or who created it.
- */
-export interface ConnectionBotSummary {
-  readonly id: string;
-  readonly name: string;
-  readonly symbol: string;
-  readonly timeframe: string;
-  readonly status: BotStatus;
-  readonly supportedExchanges: readonly ExchangeId[];
-}
-
-/**
- * What the owner sees of the sub-account their bot runs on. A closed list of fields: never the
- * keys, and never the exchange's own id for the account - nothing in the product shows it.
- */
-export interface ConnectionAccountSummary {
-  readonly exchange: ExchangeId;
-  readonly label: string;
-  readonly subAccountRef: string;
-  readonly isUsable: boolean;
-  /** Which sub-account this is, as an opaque tag - see `accountTokenOf`. */
-  readonly token: string;
-}
-
-/**
- * An opaque tag of WHICH sub-account a bot runs on. It changes when the bot is moved and not when a
- * key is replaced or the account renamed. A page hands it back to say "this is the account I showed
- * the user", so a move confirmed on a stale screen is refused instead of leaving funds behind on an
- * account the user never saw. The exchange's own id is never sent; the tag is a plain hash of it
- * (with the bot's id and the exchange), so it is not secret from whoever holds the bot's id - an
- * exchange id is short and could be guessed back out of it. It is returned only to the bot's
- * owner, who can read that id in their own exchange account. If an exchange id ever becomes
- * sensitive, key this hash (HMAC) with a server secret - see docs/roadmap.md.
- */
-export const accountTokenOf = ({
-  _id,
-  account,
-}: Pick<HydratedDocument<Connection>, '_id' | 'account'>): string =>
-  createHash('sha256')
-    .update(`${_id.toString()}:${account.exchange}:${account.exchangeUid}`)
-    .digest('hex')
-    .slice(0, 32);
-
-/** A lock that is still in the future: a signal is being executed. Missing, null or lapsed is free. */
-const isLocked = (lockUntil: Date | null | undefined, now: Date): boolean =>
-  lockUntil !== null && lockUntil !== undefined && lockUntil > now;
-
-/** A connection as the API returns it: the stored link plus its bot's and its account's summary. */
-export type ConnectionView = Omit<ReturnType<HydratedDocument<Connection>['toJSON']>, 'account'> & {
-  readonly account: ConnectionAccountSummary;
-  readonly bot: ConnectionBotSummary | null;
-};
-
-const BOT_SUMMARY_FIELDS = 'name symbol timeframe status supportedExchanges';
-
-const toBotSummary = (
-  bot: Pick<
-    HydratedDocument<Bot>,
-    '_id' | 'name' | 'symbol' | 'timeframe' | 'status' | 'supportedExchanges'
-  >,
-): ConnectionBotSummary => ({
-  id: bot._id.toString(),
-  name: bot.name,
-  symbol: bot.symbol,
-  timeframe: bot.timeframe,
-  status: bot.status as BotStatus,
-  supportedExchanges: [...bot.supportedExchanges] as ExchangeId[],
-});
-
-const toAccountSummary = (connection: HydratedDocument<Connection>): ConnectionAccountSummary => ({
-  exchange: connection.account.exchange as ExchangeId,
-  label: connection.account.label,
-  subAccountRef: connection.account.subAccountRef,
-  isUsable: connection.account.isUsable,
-  token: accountTokenOf(connection),
-});
-
-const toView = (
-  connection: HydratedDocument<Connection>,
-  bots: ReadonlyMap<string, ConnectionBotSummary>,
-): ConnectionView => ({
-  ...connection.toJSON(),
-  account: toAccountSummary(connection),
-  bot: bots.get(connection.botId.toString()) ?? null,
-});
-
-/** One query for the bots behind any number of connections. */
-const loadBotSummaries = async (
-  connections: readonly HydratedDocument<Connection>[],
-): Promise<ReadonlyMap<string, ConnectionBotSummary>> => {
-  const ids = [...new Set(connections.map((connection) => connection.botId.toString()))];
-  const bots = await BotModel.find({ _id: { $in: ids } }).select(BOT_SUMMARY_FIELDS);
-  return new Map(bots.map((bot) => [bot._id.toString(), toBotSummary(bot)]));
-};
-
-const viewOf = async (connection: HydratedDocument<Connection>): Promise<ConnectionView> =>
-  toView(connection, await loadBotSummaries([connection]));
-
-export interface ConnectionService {
-  create(input: CreateConnectionInput, userId: string, meta: RequestMeta): Promise<ConnectionView>;
-  list(userId: string): Promise<ConnectionView[]>;
-  get(id: string, userId: string): Promise<ConnectionView>;
-  renameAccount(
-    id: string,
-    input: RenameConnectionAccountInput,
-    userId: string,
-    meta: RequestMeta,
-  ): Promise<ConnectionView>;
-  replaceKey(
-    id: string,
-    input: ReplaceConnectionKeyInput,
-    userId: string,
-    meta: RequestMeta,
-  ): Promise<ConnectionView>;
-  /** Whether a key could become the bot's new account. Writes nothing. */
-  checkAccount(
-    id: string,
-    input: CheckConnectionAccountInput,
-    userId: string,
-    meta: RequestMeta,
-  ): Promise<void>;
-  /** Moves the bot to another sub-account, on this exchange or another, in one atomic write. */
-  switchAccount(
-    id: string,
-    input: SwitchConnectionAccountInput,
-    userId: string,
-    meta: RequestMeta,
-  ): Promise<ConnectionView>;
-  changeStatus(
-    id: string,
-    input: ChangeConnectionStatusInput,
-    userId: string,
-    meta: RequestMeta,
-  ): Promise<ConnectionView>;
-  remove(id: string, userId: string, meta: RequestMeta): Promise<void>;
-}
-
-/** Whether a bot already runs on this sub-account - this user's or anyone's. One rule for starting and for moving a bot. */
-const isSubAccountHeld = async (exchange: ExchangeId, exchangeUid: string): Promise<boolean> =>
-  (await ConnectionModel.exists({
-    'account.exchange': exchange,
-    'account.exchangeUid': exchangeUid,
-  })) !== null;
-
 export const createConnectionService = ({
   env,
   logger,

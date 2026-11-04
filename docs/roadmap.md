@@ -253,7 +253,7 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
 - **The deletion that is cut off** is finished by hand (`pnpm admin:finish-deletions`); before real users, run it on a
   schedule or at boot, or alert on a `closing` account that is older than a few minutes.
 - **Account tag, keyed (QA, 2026-10-07):** `account.token` (`accountTokenOf`,
-  `connection.service.ts`) is a plain truncated SHA-256 of the bot's id, the exchange and the
+  `connections/connection.helpers.ts`) is a plain truncated SHA-256 of the bot's id, the exchange and the
   exchange's own id, and an exchange id is short enough to be guessed back out of it. It goes only
   to the bot's owner, so nothing leaks today; before real money, key it (HMAC-SHA256 with a secret
   derived from `ENCRYPTION_KEY` under its own label) so a tag pasted into a ticket or a log cannot
