@@ -49,7 +49,7 @@ Bodies are JSON only (`415` otherwise) and strict: a field the route does not na
 ### Lock
 
 A wrong current password counts against the **same** counter as a wrong password at the login page
-(`auth/lockout.ts`): 5 failures lock the account for 15 minutes, for both. So a stolen session is no
+(`auth/password/lockout.ts`): 5 failures lock the account for 15 minutes, for both. So a stolen session is no
 faster at guessing the password than a stranger at the login page. While locked, the change answers
 `429 ACCOUNT_LOCKED`, even with the right password.
 
@@ -216,7 +216,7 @@ browser a new one - a password changed or added, two-factor turned on or off: `A
 ## How long a sign-in lasts
 
 Iron rule S5 (`docs/compliance.md`). A sign-in is the family of refresh tokens that rotate together (a device, below);
-`auth/session-lifetime.ts` holds the two limits and the sooner one wins:
+`auth/session/session-lifetime.ts` holds the two limits and the sooner one wins:
 
 | Limit    | Value                                  | Where it lives                                                                                                                                                                                                                              |
 | -------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

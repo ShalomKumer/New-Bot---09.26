@@ -12,7 +12,7 @@ import {
 } from '../../auth/two-factor/two-factor.service.js';
 import { UserModel } from '../../users/user.model.js';
 import type { RequestDataExportInput } from '../account.schemas.js';
-import { AccountChangedError } from '../account.service.js';
+import { AccountChangedError } from '../../users/user.errors.js';
 import { dataExportEmail } from './data-export-email.js';
 import { DataExportTokenModel } from './data-export-token.model.js';
 import { buildPersonalDataExport, type PersonalDataExport } from './personal-data-export.js';
@@ -75,6 +75,7 @@ export interface DataExportDependencies {
   readonly twoFactor: TwoFactorService;
 }
 
+/** Builds the service behind a person's copy of their data: an emailed single-use link, and the file made only when the button is pressed. */
 export const createDataExportService = ({
   env,
   logger,

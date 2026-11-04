@@ -5,6 +5,7 @@ export const CONTACT_TOPICS = ['account', 'bots', 'exchange', 'privacy', 'other'
 export const contactTopicSchema = z.enum(CONTACT_TOPICS);
 export type ContactTopic = z.infer<typeof contactTopicSchema>;
 
+/** The shortest and the longest a message to the operator may be (after trimming); the form and the API share them. */
 export const CONTACT_MESSAGE_MIN_LENGTH = 10;
 export const CONTACT_MESSAGE_MAX_LENGTH = 2000;
 

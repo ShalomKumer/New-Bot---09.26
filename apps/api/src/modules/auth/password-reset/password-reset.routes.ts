@@ -2,9 +2,9 @@ import { Router } from 'express';
 import type { Env } from '../../../platform/env.js';
 import type { Logger } from '../../../platform/logger.js';
 import { requireJsonBody, validateBody } from '../../../platform/http/validate.js';
-import { clearAllCookies } from '../cookies.js';
-import { authRateLimit as limiter } from '../rate-limit.js';
-import { metaOf } from '../request-meta.js';
+import { clearAllCookies } from '../session/cookies.js';
+import { authRateLimit as limiter } from '../middleware/rate-limit.js';
+import { metaOf } from '../middleware/request-meta.js';
 import {
   requestPasswordResetSchema,
   resetPasswordSchema,

@@ -18,7 +18,7 @@ import {
   createSignOutOthersRouter,
 } from './modules/account/account.routes.js';
 import { createAccountService } from './modules/account/account.service.js';
-import { createAddPasswordService } from './modules/account/add-password.service.js';
+import { createAddPasswordService } from './modules/account/add-password/add-password.service.js';
 import { createDataExportService } from './modules/account/data-export/data-export.service.js';
 import { createDeleteAccountService } from './modules/account/delete-account/delete-account.service.js';
 import { createDevicesRouter } from './modules/account/devices/devices.routes.js';
@@ -26,11 +26,14 @@ import { createDevicesService } from './modules/account/devices/devices.service.
 import { createEmailChangeUndoRouter } from './modules/account/email-change/email-change-undo.routes.js';
 import { createEmailChangeUndoService } from './modules/account/email-change/email-change-undo.service.js';
 import { createEmailChangeService } from './modules/account/email-change/email-change.service.js';
-import { createTwoFactorSettingsService } from './modules/account/two-factor-settings.service.js';
+import { createTwoFactorSettingsService } from './modules/account/two-factor-settings/two-factor-settings.service.js';
 import { createTwoFactorService } from './modules/auth/two-factor/two-factor.service.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { createAuthService } from './modules/auth/auth.service.js';
-import { createRequireAuth, requireVerifiedEmail } from './modules/auth/auth.middleware.js';
+import {
+  createRequireAuth,
+  requireVerifiedEmail,
+} from './modules/auth/middleware/auth.middleware.js';
 import { requireLegalConsent } from './modules/legal/legal.middleware.js';
 import { createLegalRouter } from './modules/legal/legal.routes.js';
 import { createLegalService } from './modules/legal/legal.service.js';
@@ -74,6 +77,7 @@ export interface AppDependencies {
   readonly exchangeAdapters?: readonly ExchangeAdapter[];
 }
 
+/** The Google sign-in client: the one handed in (tests), else one built from the environment, else none. */
 const resolveGoogleClient = (
   env: Env,
   injected: GoogleOAuthClient | undefined,

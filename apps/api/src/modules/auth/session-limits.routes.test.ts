@@ -13,15 +13,15 @@ import {
 } from '../../test/helpers.js';
 import { AuditLogModel } from '../audit/audit-log.model.js';
 import { UserModel } from '../users/user.model.js';
-import { RefreshSessionModel } from './refresh-session.model.js';
+import { RefreshSessionModel } from './session/refresh-session.model.js';
 import {
   oldestLiveSignIn,
   REFRESH_ABSOLUTE_TTL_SECONDS,
   REFRESH_IDLE_TTL_SECONDS,
   refreshExpiryOf,
   signInIsWithinLimit,
-} from './session-lifetime.js';
-import { endSignInOf } from './sessions.js';
+} from './session/session-lifetime.js';
+import { endSignInOf } from './session/sessions.js';
 
 useMemoryMongo();
 

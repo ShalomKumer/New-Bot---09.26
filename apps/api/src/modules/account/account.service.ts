@@ -1,8 +1,9 @@
-import { ConflictError, UnauthorizedError, ValidationError } from '../../platform/http/errors.js';
+import { UnauthorizedError, ValidationError } from '../../platform/http/errors.js';
 import type { Logger } from '../../platform/logger.js';
 import type { Mailer } from '../../platform/mail/mailer.js';
 import { createAuditService } from '../audit/audit.service.js';
 import { pendingEmailOf } from './email-change/pending-email.js';
+import { AccountChangedError } from '../users/user.errors.js';
 import { UserModel } from '../users/user.model.js';
 import {
   toPublicUser,
@@ -10,25 +11,18 @@ import {
   type RequestMeta,
   type SessionIssuer,
 } from '../auth/auth.service.js';
-import type { IssuedTokens } from '../auth/cookies.js';
-import { passwordChangedEmail } from '../auth/password-changed-email.js';
+import type { IssuedTokens } from '../auth/session/cookies.js';
+import { passwordChangedEmail } from '../auth/password/password-changed-email.js';
 import { PasswordResetTokenModel } from '../auth/password-reset/password-reset-token.model.js';
-import { hashPassword, passwordContainsEmail } from '../auth/password.js';
-import { findLiveRefreshSession, revokeAllSessions } from '../auth/sessions.js';
+import { hashPassword, passwordContainsEmail } from '../auth/password/password.js';
+import { findLiveRefreshSession, revokeAllSessions } from '../auth/session/sessions.js';
 import {
   auditingRefusal,
   TwoFactorCodeRequiredError,
   type TwoFactorService,
 } from '../auth/two-factor/two-factor.service.js';
 import type { ChangePasswordInput } from './account.schemas.js';
-import { proveCurrentPassword } from './current-password.js';
-
-/** The account changed while the request was being handled (a reset, another change). */
-export class AccountChangedError extends ConflictError {
-  constructor() {
-    super('The account changed while this was being done. Try again', 'ACCOUNT_CHANGED');
-  }
-}
+import { proveCurrentPassword } from '../auth/password/current-password.js';
 
 export interface AccountSummary {
   readonly user: PublicUser;
@@ -72,6 +66,7 @@ export interface AccountDependencies {
   readonly twoFactor: TwoFactorService;
 }
 
+/** Builds the account service - what the account page reads and changes about the signed-in person. */
 export const createAccountService = ({
   logger,
   mailer,

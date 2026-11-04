@@ -6,21 +6,20 @@ import type { Mailer } from '../../../platform/mail/mailer.js';
 import { createAuditService } from '../../audit/audit.service.js';
 import type { RequestMeta } from '../../auth/auth.service.js';
 import { EmailVerificationTokenModel } from '../../auth/email-verification/email-verification-token.model.js';
-import { passwordChangedEmail } from '../../auth/password-changed-email.js';
+import { passwordChangedEmail } from '../../auth/password/password-changed-email.js';
 import { PasswordResetTokenModel } from '../../auth/password-reset/password-reset-token.model.js';
-import { hashPassword, passwordContainsEmail } from '../../auth/password.js';
-import { revokeAllSessions } from '../../auth/sessions.js';
+import { hashPassword, passwordContainsEmail } from '../../auth/password/password.js';
+import { revokeAllSessions } from '../../auth/session/sessions.js';
 import {
   auditingRefusal,
   TwoFactorCodeRequiredError,
   type TwoFactorService,
 } from '../../auth/two-factor/two-factor.service.js';
 import { UserModel } from '../../users/user.model.js';
-import { AccountChangedError } from '../account.service.js';
+import { AccountChangedError, EmailTakenError } from '../../users/user.errors.js';
 import { emailChangeUndoneEmail } from './email-change-emails.js';
 import { EmailChangeTokenModel } from './email-change-token.model.js';
 import { EmailChangeUndoTokenModel } from './email-change-undo-token.model.js';
-import { EmailTakenError } from './email-change.service.js';
 
 /**
  * One error for every kind of bad link - unknown, expired, already used, for an account that can no
@@ -57,6 +56,7 @@ export interface EmailChangeUndoDependencies {
   readonly twoFactor: TwoFactorService;
 }
 
+/** Builds the service behind the "this was not me" link: it puts the old address back and chooses a new password in the same write. */
 export const createEmailChangeUndoService = ({
   logger,
   mailer,

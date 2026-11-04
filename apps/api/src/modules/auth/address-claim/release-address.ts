@@ -1,3 +1,5 @@
+// The two imports from `account/` below are the one edge from `auth/` back into it, on purpose: the claim erases an
+// unverified holder with the same code a deletion uses, and reads the same undo hold (see `address-availability.ts`).
 import type { Types } from 'mongoose';
 import { ConflictError } from '../../../platform/http/errors.js';
 import { UserModel } from '../../users/user.model.js';

@@ -22,6 +22,14 @@ export type AddressUnavailable = 'email_taken' | 'email_held_for_undo';
  * "taken"; `correctEmail` does not - correcting an address proves no inbox - and stays on the plain answer.
  *
  * The unique index on `users.email` still has the last word - callers catch its duplicate-key error.
+ *
+ * THE ONE EDGE FROM `auth/` BACK INTO `account/`, on purpose: the undo hold (`email-change-undo-token.model.ts`) is the
+ * account's own change, written before an address leaves its account, so the sign-in flows that give an address away
+ * read it instead of keeping a second copy of the rule: `auth/use-cases/register.ts` and
+ * `email-verification/use-cases/correct-email.ts` ask `whyAddressIsUnavailable` here, while `google/use-cases/sign-in.ts`
+ * and the claim in `address-claim/release-address.ts` (which also erases a holder with `eraseAccountData`) read
+ * `isHeldForUndo` from the model directly. Everything else the sign-in code needed from `account/` has moved out
+ * (`users/user.errors.ts`, `auth/password/current-password.ts`).
  */
 export const whyAddressIsUnavailable = async (
   email: string,

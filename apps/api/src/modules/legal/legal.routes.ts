@@ -2,7 +2,7 @@ import { Router, type RequestHandler } from 'express';
 import { currentUser } from '../../platform/http/request-helpers.js';
 import { requireJsonBody, validateBody } from '../../platform/http/validate.js';
 import { toPublicUser } from '../auth/auth.service.js';
-import { metaOf } from '../auth/request-meta.js';
+import { metaOf } from '../auth/middleware/request-meta.js';
 import { acceptLegalSchema, type AcceptLegalInput } from './legal.schemas.js';
 import type { LegalService } from './legal.service.js';
 
@@ -12,6 +12,7 @@ export interface LegalRouterDependencies {
   readonly requireAuth: RequestHandler;
 }
 
+/** Builds the legal router: accepting the current documents, for a signed-in account. */
 export const createLegalRouter = ({ service, requireAuth }: LegalRouterDependencies): Router => {
   const router = Router();
   router.use(requireAuth);

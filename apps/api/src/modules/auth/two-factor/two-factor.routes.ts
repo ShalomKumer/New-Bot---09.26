@@ -7,9 +7,9 @@ import {
   clearChallengeCookie,
   refreshCookieOf,
   setAuthCookies,
-} from '../cookies.js';
-import { authRateLimit as limiter } from '../rate-limit.js';
-import { metaOf } from '../request-meta.js';
+} from '../session/cookies.js';
+import { authRateLimit as limiter } from '../middleware/rate-limit.js';
+import { metaOf } from '../middleware/request-meta.js';
 import {
   completeTwoFactorLoginSchema,
   type CompleteTwoFactorLoginInput,

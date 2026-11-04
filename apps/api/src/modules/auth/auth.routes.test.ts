@@ -12,7 +12,7 @@ import {
 } from '../../test/helpers.js';
 import { AuditLogModel } from '../audit/audit-log.model.js';
 import { UserModel } from '../users/user.model.js';
-import { RefreshSessionModel } from './refresh-session.model.js';
+import { RefreshSessionModel } from './session/refresh-session.model.js';
 import { LOCKOUT_MINUTES, MAX_FAILED_LOGINS } from './auth.service.js';
 
 useMemoryMongo();

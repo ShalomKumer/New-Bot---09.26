@@ -10,9 +10,9 @@ import {
 import { NotFoundError, UnsupportedMediaTypeError } from '../../platform/http/errors.js';
 import { currentUser, idParam } from '../../platform/http/request-helpers.js';
 import { requireJsonBody, validateBody } from '../../platform/http/validate.js';
-import { requireRole } from '../auth/auth.middleware.js';
-import { metaOf } from '../auth/request-meta.js';
-import { isActingAdmin } from '../auth/admin-access.js';
+import { requireRole } from '../auth/middleware/auth.middleware.js';
+import { metaOf } from '../auth/middleware/request-meta.js';
+import { isActingAdmin } from '../auth/middleware/admin-access.js';
 import type { GuideService } from './guide.service.js';
 
 export interface GuideRouterDependencies {
@@ -47,6 +47,7 @@ const readImageBody = express.raw({
   limit: GUIDE_IMAGE_MAX_BYTES,
 });
 
+/** Refuses with 415 a request whose body is not a non-empty image (the raw parser reads only the allowed image types). */
 const requireImageBody: RequestHandler = (req, _res, next) => {
   if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
     next(new UnsupportedMediaTypeError('Request body must be a PNG, JPEG or WebP image'));

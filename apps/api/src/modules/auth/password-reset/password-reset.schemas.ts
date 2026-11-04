@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { emailSchema } from '../auth.schemas.js';
-import { passwordSchema } from '../password.js';
+import { passwordSchema } from '../password/password.js';
 import { twoFactorCodeSchema } from '../two-factor/two-factor.schemas.js';
 
 /** 32 random bytes as base64url: exactly 43 characters of [A-Za-z0-9_-]. */

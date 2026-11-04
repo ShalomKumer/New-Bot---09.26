@@ -1,8 +1,8 @@
 import { Router, type RequestHandler } from 'express';
 import { currentUser, idParam } from '../../platform/http/request-helpers.js';
 import { requireJsonBody, validateBody } from '../../platform/http/validate.js';
-import { requireRole } from '../auth/auth.middleware.js';
-import { metaOf } from '../auth/request-meta.js';
+import { requireRole } from '../auth/middleware/auth.middleware.js';
+import { metaOf } from '../auth/middleware/request-meta.js';
 import {
   changeBotStatusSchema,
   createBotSchema,

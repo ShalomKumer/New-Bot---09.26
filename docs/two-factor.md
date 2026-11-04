@@ -113,7 +113,7 @@ For a lost phone, so that two-factor can be open to everyone. `auth/two-factor/b
 - **Its own lock.** 5 wrong codes lock **the codes** for 15 minutes (`twoFactorFailedCount`,
   `twoFactorLockedUntil`), apart from the password lock. A right password does not reset it, or every
   login would hand a guesser five fresh tries. Same claim-first mechanism as the password lock
-  (`auth/lockout.ts`, one atomic update that counts and locks): codes sent at the same moment cannot all
+  (`auth/password/lockout.ts`, one atomic update that counts and locks): codes sent at the same moment cannot all
   be checked. The count is not reset when a lock expires: after the first lock a guesser gets one try
   per 15 minutes. While locked, every place a code is asked answers `429 ACCOUNT_LOCKED`.
 - **A code is good once.** `twoFactorLastStep` is the newest time step accepted, and a code of a step at
@@ -154,7 +154,7 @@ If `ENCRYPTION_KEY` is ever changed, every stored secret stops opening and every
 `requireRole('admin')` (`auth.middleware.ts`) also requires `twoFactorEnabled` on the account, reloaded
 from the database on every request like the role: turning it off closes the admin routes **at once**.
 A route that regular users may use too is unaffected. Anything inside a shared route that only an admin may
-see (today the unpublished guide screenshots) uses the same definition, `isActingAdmin` (`auth/admin-access.ts`):
+see (today the unpublished guide screenshots) uses the same definition, `isActingAdmin` (`auth/middleware/admin-access.ts`):
 the role AND two-factor, so there is one rule to keep. The web app does not call admin routes for an admin
 without it: it shows a notice with a link to `/account` (`hooks/useAdminAccess.ts`).
 

@@ -1,8 +1,8 @@
 import { Router, type RequestHandler } from 'express';
 import { currentUser } from '../../platform/http/request-helpers.js';
 import { parseQuery } from '../../platform/http/validate.js';
-import { requireRole } from '../auth/auth.middleware.js';
-import { metaOf } from '../auth/request-meta.js';
+import { requireRole } from '../auth/middleware/auth.middleware.js';
+import { metaOf } from '../auth/middleware/request-meta.js';
 import { listAuditQuerySchema } from './admin-audit.schemas.js';
 import type { AdminAuditService } from './admin-audit.service.js';
 

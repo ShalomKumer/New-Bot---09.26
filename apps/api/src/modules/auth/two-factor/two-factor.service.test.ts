@@ -13,7 +13,7 @@ import {
 } from '../../../test/helpers.js';
 import { UserModel } from '../../users/user.model.js';
 import { AccountLockedError } from '../auth.service.js';
-import { MAX_FAILED_LOGINS } from '../lockout.js';
+import { MAX_FAILED_LOGINS } from '../password/lockout.js';
 import { generateTotpSecret, totpCodeForStep, totpStepAt } from './totp.js';
 import {
   createTwoFactorService,

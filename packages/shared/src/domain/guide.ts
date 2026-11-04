@@ -6,6 +6,7 @@ import { z } from 'zod';
  * markdown) and an image is a reference to an uploaded file, never a URL someone typed.
  */
 
+/** How big a guide may grow; the API refuses more and the editor stops offering it. */
 export const GUIDE_LIMITS = {
   maxSteps: 30,
   maxBlocksPerStep: 20,
@@ -18,6 +19,7 @@ export const GUIDE_LIMITS = {
 export const GUIDE_IMAGE_CONTENT_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
 export type GuideImageContentType = (typeof GUIDE_IMAGE_CONTENT_TYPES)[number];
 
+/** The largest picture a guide accepts: 3 MB. */
 export const GUIDE_IMAGE_MAX_BYTES = 3 * 1024 * 1024;
 
 /** The one place the image URL is built, so the API route and the page can never drift apart. */
@@ -27,6 +29,7 @@ export const guideImagePath = (imageId: string): string => `/api/guide-images/${
 const localIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/);
 const imageIdSchema = z.string().regex(/^[a-f0-9]{24}$/);
 
+/** A block of plain text inside a step. */
 export const guideParagraphSchema = z
   .object({
     id: localIdSchema,
@@ -35,6 +38,7 @@ export const guideParagraphSchema = z
   })
   .strict();
 
+/** A block that shows an uploaded picture, by the id of the stored file. */
 export const guideImageBlockSchema = z
   .object({
     id: localIdSchema,
@@ -45,12 +49,14 @@ export const guideImageBlockSchema = z
   })
   .strict();
 
+/** One block of a step: a paragraph or a picture, told apart by `type`. */
 export const guideBlockSchema = z.discriminatedUnion('type', [
   guideParagraphSchema,
   guideImageBlockSchema,
 ]);
 export type GuideBlock = z.infer<typeof guideBlockSchema>;
 
+/** One step of a guide: a title and its blocks, in order. */
 export const guideStepSchema = z
   .object({
     id: localIdSchema,
@@ -72,6 +78,7 @@ const hasUniqueIds = (steps: readonly GuideStep[]): boolean => {
   return true;
 };
 
+/** All the steps of a guide: within the limit, and with no id used twice. */
 export const guideStepsSchema = z
   .array(guideStepSchema)
   .max(GUIDE_LIMITS.maxSteps)

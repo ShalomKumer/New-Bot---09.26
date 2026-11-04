@@ -10,9 +10,9 @@ import {
   setAuthCookies,
   setChallengeCookie,
   setGrantCookie,
-} from '../cookies.js';
-import { authRateLimit } from '../rate-limit.js';
-import { metaOf } from '../request-meta.js';
+} from '../session/cookies.js';
+import { authRateLimit } from '../middleware/rate-limit.js';
+import { metaOf } from '../middleware/request-meta.js';
 import { GoogleAuthError, type GoogleOAuthClient } from './google-client.js';
 import { createGoogleAuthService, GoogleSignInError } from './google-auth.service.js';
 import {
@@ -51,11 +51,13 @@ export interface GoogleRouterDependencies {
   readonly requireAuth: RequestHandler;
 }
 
+/** One query parameter as a non-empty string, or `undefined` (a missing, empty or repeated parameter counts as missing). */
 const queryString = (req: Request, key: string): string | undefined => {
   const value = req.query[key];
   return typeof value === 'string' && value.length > 0 ? value : undefined;
 };
 
+/** The Google handshake cookie of the request, if it carries one. */
 const handshakeCookieOf = (req: Request): string | undefined =>
   (req.cookies as Record<string, string | undefined> | undefined)?.[HANDSHAKE_COOKIE];
 

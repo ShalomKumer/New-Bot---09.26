@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import type { Env } from '../../../platform/env.js';
 import { requireJsonBody, validateBody } from '../../../platform/http/validate.js';
-import { clearAllCookies } from '../../auth/cookies.js';
-import { authRateLimit as limiter } from '../../auth/rate-limit.js';
-import { metaOf } from '../../auth/request-meta.js';
+import { clearAllCookies } from '../../auth/session/cookies.js';
+import { authRateLimit as limiter } from '../../auth/middleware/rate-limit.js';
+import { metaOf } from '../../auth/middleware/request-meta.js';
 import { undoEmailChangeSchema, type UndoEmailChangeInput } from './email-change-undo.schemas.js';
 import type { EmailChangeUndoService } from './email-change-undo.service.js';
 

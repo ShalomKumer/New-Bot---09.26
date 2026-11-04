@@ -15,8 +15,8 @@ import {
 } from '../../../test/helpers.js';
 import { AuditLogModel } from '../../audit/audit-log.model.js';
 import { UserModel } from '../../users/user.model.js';
-import { MAX_FAILED_LOGINS } from '../lockout.js';
-import { RefreshSessionModel } from '../refresh-session.model.js';
+import { MAX_FAILED_LOGINS } from '../password/lockout.js';
+import { RefreshSessionModel } from '../session/refresh-session.model.js';
 import { TwoFactorChallengeModel } from './challenge.model.js';
 
 useMemoryMongo();

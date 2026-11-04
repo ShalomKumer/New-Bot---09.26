@@ -8,9 +8,9 @@ import {
   grantCookieOf,
   refreshCookieOf,
   setAuthCookies,
-} from '../auth/cookies.js';
-import { authRateLimit as limiter } from '../auth/rate-limit.js';
-import { metaOf } from '../auth/request-meta.js';
+} from '../auth/session/cookies.js';
+import { authRateLimit as limiter } from '../auth/middleware/rate-limit.js';
+import { metaOf } from '../auth/middleware/request-meta.js';
 import {
   addPasswordSchema,
   changePasswordSchema,
@@ -41,14 +41,14 @@ import {
   type UpdateAccountInput,
 } from './account.schemas.js';
 import type { AccountService } from './account.service.js';
-import type { AddPasswordService } from './add-password.service.js';
+import type { AddPasswordService } from './add-password/add-password.service.js';
 import type { DataExportService } from './data-export/data-export.service.js';
 import {
   DeletionInProgressError,
   type DeleteAccountService,
 } from './delete-account/delete-account.service.js';
 import type { EmailChangeService } from './email-change/email-change.service.js';
-import type { TwoFactorSettingsService } from './two-factor-settings.service.js';
+import type { TwoFactorSettingsService } from './two-factor-settings/two-factor-settings.service.js';
 
 export interface AccountRouterDependencies {
   readonly env: Env;

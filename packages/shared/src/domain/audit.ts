@@ -68,9 +68,12 @@ export const AUDIT_ACTIONS = [
   'legal.accept',
 ] as const;
 
+/** The list above as a schema, to check an action that arrives as text (the operator's filter, in the API and the page). */
 export const auditActionSchema = z.enum(AUDIT_ACTIONS);
 export type AuditAction = z.infer<typeof auditActionSchema>;
 
+/** How an audited act ended: `success` or `failure`. */
 export const AUDIT_OUTCOMES = ['success', 'failure'] as const;
+/** `AUDIT_OUTCOMES` as a schema, to check an outcome that arrives as text (the operator's filter). */
 export const auditOutcomeSchema = z.enum(AUDIT_OUTCOMES);
 export type AuditOutcome = z.infer<typeof auditOutcomeSchema>;

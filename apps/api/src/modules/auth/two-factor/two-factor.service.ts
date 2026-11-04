@@ -11,7 +11,7 @@ import type { Logger } from '../../../platform/logger.js';
 import type { Mailer } from '../../../platform/mail/mailer.js';
 import { UserModel } from '../../users/user.model.js';
 import { AccountLockedError } from '../auth.service.js';
-import { claimTwoFactorAttempt, type CodeAttempt } from '../lockout.js';
+import { claimTwoFactorAttempt, type CodeAttempt } from '../password/lockout.js';
 import { backupCodeUsedEmail } from './backup-codes-email.js';
 import { hashBackupCode, newBackupCodeSet, TOTP_CODE_SHAPE } from './backup-codes.js';
 import { matchTotp } from './totp.js';
@@ -74,6 +74,7 @@ interface StoredSecret {
   readonly tag: string;
 }
 
+/** A stored secret in the shape the secret box opens (version 1). */
 const toEncrypted = (stored: StoredSecret): EncryptedSecret => ({
   v: 1,
   iv: stored.iv,
@@ -134,6 +135,7 @@ export interface TwoFactorServiceDependencies {
   readonly mailer: Mailer;
 }
 
+/** Builds the two-factor service: the sealed secret, the code check on its own lock, replay protection and the backup codes. */
 export const createTwoFactorService = ({
   env,
   logger,

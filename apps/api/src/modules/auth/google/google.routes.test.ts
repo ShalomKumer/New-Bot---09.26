@@ -20,8 +20,8 @@ import { AuditLogModel } from '../../audit/audit-log.model.js';
 import { UserModel } from '../../users/user.model.js';
 import { AddPasswordGrantModel } from '../add-password/grant.model.js';
 import { findAddPasswordGrant } from '../add-password/grant.js';
-import { hashPassword } from '../password.js';
-import { RefreshSessionModel } from '../refresh-session.model.js';
+import { hashPassword } from '../password/password.js';
+import { RefreshSessionModel } from '../session/refresh-session.model.js';
 import {
   GoogleAuthError,
   type AuthorizationParams,
