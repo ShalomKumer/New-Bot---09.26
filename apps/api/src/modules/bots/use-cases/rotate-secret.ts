@@ -12,7 +12,7 @@ export interface RotateSecretDependencies {
   readonly encryptionKey: Buffer;
 }
 
-/** Gives the strategy a new webhook secret, sealed under its id and given back once; the old one stops working at once. */
+/** Gives the strategy a new webhook secret, sealed under its id and given back once; it replaces the old one in a single write. */
 export const createRotateSecret =
   ({ audit, encryptionKey }: RotateSecretDependencies): BotService['rotateSecret'] =>
   async (id, adminId, meta) => {

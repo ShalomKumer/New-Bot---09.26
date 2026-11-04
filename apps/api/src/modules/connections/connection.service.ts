@@ -18,6 +18,8 @@ import { createVerifyNewAccount } from './use-cases/verify-new-account.js';
 
 // What the rest of the code imports from here. The pieces live in their own files (`connection.constants.ts`,
 // `.errors.ts`, `.types.ts`, `.helpers.ts`, `use-cases/`); this file stays the one door and builds the service from them.
+// `connections` and `bots` read each other's models on purpose: a bot's view names its strategy and a start checks that it is
+// active, and a strategy switched off pauses its bots (`connection-pause.ts`, called from `bots/use-cases/change-status.ts`).
 export {
   BotNotActiveError,
   ExchangeAccountMismatchError,

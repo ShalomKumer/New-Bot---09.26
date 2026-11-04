@@ -5,8 +5,9 @@ file in the folder an experienced programmer would choose, one job per file, the
 apart, and a short comment on every function. It runs between stage 3 (closed by the user on 2026-11-03) and stage 4.
 
 This file is the audit of 2026-11-03 (branch `refactor/restructure-audit`, read only: no code moved in it) and the plan
-the branches after it follow. **Branch 1 is built (2026-11-03, `refactor/restructure-api-identity`; what it did is under
-"The branches, in order")**; the rest are not. Each branch updates this file when it lands.
+the branches after it follow. **Branches 1 and 2 are built (2026-11-03 and 2026-11-04, `refactor/restructure-api-identity`
+and `refactor/restructure-api-trading`; what each did is under "The branches, in order")**; the rest are not. Each branch
+updates this file when it lands.
 
 ## What it is, and what it is not
 
@@ -248,6 +249,47 @@ independent QA agent found no behaviour change.
   still import `PublicUser`, `RequestMeta`, `SessionIssuer` and `UserLike` through `auth.service.ts`, which stays the door (rule 4), and
   a follow-up may move them to `auth.types.ts` so the door can shrink; `two-factor-settings.service.ts` shows in Git as a new file
   (it was moved and cut in one commit), so its earlier history is under the old path.
+
+### Branch 2 (`refactor/restructure-api-trading`): what it did, and where it left the plan
+
+Eight commits: `connections` took two chunks, then `bots`, `admin-users`, `guides` and `admin-consents` one each, then the
+comments, then this note. The full checks (format, lint, typecheck, the three test suites, licences) ran after each of the six
+chunks that move code, and the totals were shared 84, api 1783, web 1532 before and after; the comments-only chunk ran the static
+checks, and the suites run again on the final tree in `/ship`. **No test file changed at all, not even a path:** every old
+service file stayed as the door that re-exports what it exported, so no importer had to change. A script compared every moved
+line with the original on `dev` (nothing lost, no logic line added), and the comments-only chunk was proved by transpiling both
+versions of each of its 19 files with comments removed: the output is identical. An independent QA agent (read only) compared
+every method, declaration, export and import with the original by their syntax trees with comments removed, and found no
+BLOCKER and no MAJOR: all five splits preserve behaviour, nothing outside the modules imports a name that became exported,
+and the import graph has no cycle before or after. Its one MINOR - a comment in `bots/use-cases/rotate-secret.ts` that spoke
+of a webhook receiver which is not built yet - is fixed.
+
+- `connections`: `connection.service.ts` went from 784 lines to 70 - `connection.constants.ts`, `.errors.ts`, `.types.ts`,
+  `.helpers.ts` and `use-cases/` (`create`, `read`, `rename-account`, `replace-key`, `verify-new-account`, `check-account`,
+  `switch-account`, `change-status`, `remove`). Every method body is pasted unchanged, so the order of the steps that guard the
+  money is the original (the cheap refusals before the key leaves, the withdrawal refusal, the risk proof before the bot, the
+  conditional write, the look again after it). The failure recorder became `createFailureRecorder(audit)`; the check that both
+  "can this key be the new account" and the move go through is a file of its own (`verify-new-account.ts`), so they cannot
+  disagree. The largest piece is `use-cases/create.ts` (174 lines).
+- `bots` (340 to 40 lines: constants, types, helpers, six use cases), `admin-users` (350 to 28: the allowlist
+  `USER_PROJECTION` and the shape it returns in `admin-users.projection.ts`, the answer types, the mapper in the helpers, two
+  use cases - the look is still recorded and awaited before the answer), `guides` (the error classes and the types out, the
+  factory whole: 226 to 172) and `admin-consents` (275 to 64: the types, the helpers and the three queries out, which were
+  closures that used nothing of the factory).
+- **Comments:** the top-level functions with no comment in this branch's area went from 45 of 145 to 0 of 154 by the audit's own
+  count, which skips the methods inside factories; 34 comments were added in 19 files (the methods of the factories included)
+  and the new files carry theirs.
+- **Beyond the plan, by choice:** `connection.constants.ts` and `bot.constants.ts`; `admin-users.projection.ts` and
+  `admin-consents.queries.ts` (the plan named `.types` and `.helpers`); the reads of `bots` (four) and `connections` (two) in
+  one `read.ts` each.
+- **Left as it was, on purpose:** `legal`, `contact`, `audit`, `admin-audit`, `admin-messages`, `platform`, `exchanges`,
+  `scripts`, `app.ts` and `server.ts` - the audit found nothing in them to move, so they only got comments; and the long test
+  files (`connection.routes.test.ts` is 2,940 lines), which this plan does not ask to split. The loop between `bots` and
+  `connections` stays and is named in both (`connection.service.ts`, `bots/use-cases/change-status.ts`).
+- **Known and left:** the new files import `RequestMeta` from `auth/auth.types.ts`, not through `auth.service.ts`; the other
+  files that still do (branch 1's list) are not touched. Some thirty helpers and constants that were private to a service file
+  are exported now, because the split puts them in a file of their own; nothing outside their module imports them. The paths that docs and comments named follow the moves
+  (`docs/personal-data.md`, `docs/roadmap.md`, a comment of `account-erasure.ts`).
 
 ## What stays for stage 4
 
