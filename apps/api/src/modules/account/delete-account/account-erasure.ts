@@ -112,7 +112,7 @@ const assertClosing = async (userId: Types.ObjectId): Promise<void> => {
  * There are no transactions here, so every step is safe to run twice and a run that is cut off is finished
  * by running it again (`admin:finish-deletions`). The account is deleted only while it is `closing` - never an
  * active one. The second sweep is for a write that was in flight while the first ran (a bot being started
- * from a page that was open); `connection.service.ts` checks the owner after its own write for the same
+ * from a page that was open); `connections/use-cases/create.ts` checks the owner after its own write for the same
  * reason.
  */
 export const eraseAccountData = async (userId: Types.ObjectId): Promise<void> => {

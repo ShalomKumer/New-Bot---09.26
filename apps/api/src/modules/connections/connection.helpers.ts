@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import type { HydratedDocument } from 'mongoose';
-import type { BotStatus, ExchangeId } from '@app/shared';
+import type { AuditAction, BotStatus, ExchangeId } from '@app/shared';
+import type { RequestMeta } from '../auth/auth.types.js';
+import type { AuditService } from '../audit/audit.service.js';
 import { BotModel, type Bot } from '../bots/bot.model.js';
 import { BOT_SUMMARY_FIELDS } from './connection.constants.js';
 import { ConnectionModel, type Connection } from './connection.model.js';
@@ -91,3 +93,28 @@ export const isSubAccountHeld = async (
     'account.exchange': exchange,
     'account.exchangeUid': exchangeUid,
   })) !== null;
+
+/** Records why a request on a bot's account was refused, against the bot it was for. */
+export const createFailureRecorder =
+  (audit: AuditService) =>
+  (
+    action: AuditAction,
+    current: HydratedDocument<Connection>,
+    userId: string,
+    meta: RequestMeta,
+    exchange: ExchangeId,
+  ) =>
+  (reason: string): void =>
+    audit.record({
+      action,
+      outcome: 'failure',
+      actorUserId: userId,
+      targetType: 'connection',
+      targetId: current._id.toString(),
+      ip: meta.ip,
+      userAgent: meta.userAgent,
+      metadata: { reason, exchange },
+    });
+
+/** What `createFailureRecorder` builds: given the request's facts, a function that records one refusal by its reason. */
+export type FailureRecorder = ReturnType<typeof createFailureRecorder>;

@@ -131,7 +131,7 @@ but irreversible, so it asks one thing more: a box saying the deletion is final.
       write one), whatever the action - an address nested deeper is not looked for, so an entry must not put one there -
       then the account, then **the same sweep once more** for a write that was in flight
       (a bot being started from a page that was open).
-      `connection.service.ts` also looks at its owner after writing a new bot and takes the bot back out if the owner is
+      `connections/use-cases/create.ts` also looks at its owner after writing a new bot and takes the bot back out if the owner is
       no longer `active`.
    4. The audit entry `account.delete`, the browser's cookies are cleared, and a last email says the account is gone and
       that **the site does not close positions or cancel keys at the exchange**. A mail that does not leave undoes
