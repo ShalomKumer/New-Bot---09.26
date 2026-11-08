@@ -3,15 +3,15 @@ import type { ReactNode } from 'react';
 import type { ExchangeId } from '@app/shared';
 import type { Guide } from '../../api/botsClient.js';
 import { describeError } from '../../api/messages.js';
-import { Alert } from '../../components/ui/Alert.js';
-import { Button } from '../../components/ui/Button.js';
-import { LoadingState } from '../../components/ui/LoadingState.js';
-import { TextButton } from '../../components/ui/TextButton.js';
+import { Alert } from '../ui/Alert.js';
+import { Button } from '../ui/Button.js';
+import { LoadingState } from '../ui/LoadingState.js';
+import { TextButton } from '../ui/TextButton.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useAdminAccess } from '../../hooks/useAdminAccess.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
-import { GuideBlocks } from '../guides/GuideBlocks.js';
-import { GuideEditor } from '../guides/GuideEditor.js';
+import { GuideBlocks } from '../../pages/guides/GuideBlocks.js';
+import { GuideEditor } from '../../pages/guides/GuideEditor.js';
 
 /** A guide step by its 1-based number, or the last screen: entering the key. */
 export type WizardStep = number | 'connect';

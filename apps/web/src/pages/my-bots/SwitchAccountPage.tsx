@@ -12,10 +12,17 @@ import { LoadingState } from '../../components/ui/LoadingState.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
 import { NotFoundPage } from '../NotFoundPage.js';
-import { AccountForm, type AccountFormValues } from '../strategies/AccountForm.js';
-import { ExchangePicker } from '../strategies/ExchangePicker.js';
-import { GuideWizard, type KeyStepProps, type WizardStep } from '../strategies/GuideWizard.js';
-import { parseWizardStep } from '../strategies/wizardStep.js';
+import {
+  AccountForm,
+  type AccountFormValues,
+} from '../../components/exchange-account/AccountForm.js';
+import { ExchangePicker } from '../../components/exchange-account/ExchangePicker.js';
+import {
+  GuideWizard,
+  type KeyStepProps,
+  type WizardStep,
+} from '../../components/exchange-account/GuideWizard.js';
+import { parseWizardStep } from '../../components/exchange-account/wizardStep.js';
 import { SwitchConfirm, SwitchDone, type SwitchFailure } from './SwitchConfirm.js';
 
 const TITLE = 'החלפת חשבון מסחר';

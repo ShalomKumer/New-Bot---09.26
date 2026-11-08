@@ -11,10 +11,10 @@ import { LoadingState } from '../../components/ui/LoadingState.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
 import { NotFoundPage } from '../NotFoundPage.js';
-import { ExchangePicker } from './ExchangePicker.js';
-import { GuideWizard } from './GuideWizard.js';
+import { ExchangePicker } from '../../components/exchange-account/ExchangePicker.js';
+import { GuideWizard } from '../../components/exchange-account/GuideWizard.js';
 import { StartKeyStep } from './StartKeyStep.js';
-import { parseWizardStep } from './wizardStep.js';
+import { parseWizardStep } from '../../components/exchange-account/wizardStep.js';
 
 type Load =
   | { readonly status: 'loading' }

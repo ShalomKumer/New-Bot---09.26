@@ -5,7 +5,7 @@ import { Alert } from '../../components/ui/Alert.js';
 import { Button } from '../../components/ui/Button.js';
 import { StartBotForm } from './StartBotForm.js';
 import { StartNotice } from './StartNotice.js';
-import type { KeyStepProps } from './GuideWizard.js';
+import type { KeyStepProps } from '../../components/exchange-account/GuideWizard.js';
 
 export interface StartKeyStepProps extends KeyStepProps {
   readonly bot: CatalogBot;

@@ -15,7 +15,7 @@ import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { focusPageHeading } from '../../hooks/focusPageHeading.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
-import { validateLabel } from '../strategies/accountValidation.js';
+import { validateLabel } from '../../components/exchange-account/accountValidation.js';
 import { ReplaceKeyForm } from './ReplaceKeyForm.js';
 import { startedConnectionIdOf } from './startedState.js';
 

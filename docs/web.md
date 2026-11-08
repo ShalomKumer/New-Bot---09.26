@@ -201,7 +201,7 @@ alike.
 ## Forms
 
 Client-side checks (`pages/auth/validation.ts`,
-`pages/strategies/accountValidation.ts`, `pages/strategies/validation.ts`)
+`components/exchange-account/accountValidation.ts`, `pages/strategies/validation.ts`)
 mirror the API's rules - purely for fast feedback. The API validates again;
 its `VALIDATION_ERROR` details are mapped back onto the fields in Hebrew via
 `api/fieldErrors.ts`'s `invalidFieldsOf`, shared by every page with a form.
