@@ -3,8 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { Link, Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import { renderApp } from '../test/render.js';
-import { Input } from './ui/Input.js';
+import { renderApp } from '../../test/render.js';
+import { Input } from '../ui/Input.js';
 import { Layout } from './Layout.js';
 import { RouteFocus } from './RouteFocus.js';
 

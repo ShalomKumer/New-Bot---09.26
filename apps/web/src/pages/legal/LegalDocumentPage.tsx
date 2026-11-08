@@ -1,6 +1,6 @@
 import type { LegalDocument } from '@app/shared';
 import { Alert } from '../../components/ui/Alert.js';
-import { Layout } from '../../components/Layout.js';
+import { Layout } from '../../components/layout/Layout.js';
 import type { LegalSection } from '../../legal/content.js';
 import { DRAFT_NOTICE, LEGAL_DOCUMENTS } from '../../legal/documents.js';
 

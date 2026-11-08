@@ -5,7 +5,7 @@ import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/ui/Alert.js';
 import { Button } from '../../components/ui/Button.js';
 import { AccountDocumentsCheckbox } from '../../components/form/LegalCheckboxes.js';
-import { Layout } from '../../components/Layout.js';
+import { Layout } from '../../components/layout/Layout.js';
 import { returnPathOf } from '../../components/guards.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';

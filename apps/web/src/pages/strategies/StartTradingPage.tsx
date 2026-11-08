@@ -6,7 +6,7 @@ import type { CatalogBot, Connection } from '../../api/botsClient.js';
 import { ApiError } from '../../api/http.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/ui/Alert.js';
-import { Layout } from '../../components/Layout.js';
+import { Layout } from '../../components/layout/Layout.js';
 import { LoadingState } from '../../components/ui/LoadingState.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';

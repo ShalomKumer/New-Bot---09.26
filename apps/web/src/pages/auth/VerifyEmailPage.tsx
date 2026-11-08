@@ -4,7 +4,7 @@ import { ApiError } from '../../api/authClient.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/ui/Alert.js';
 import { Button, buttonClassName } from '../../components/ui/Button.js';
-import { Layout } from '../../components/Layout.js';
+import { Layout } from '../../components/layout/Layout.js';
 import { TextButton } from '../../components/ui/TextButton.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { useCooldown } from '../../hooks/useCooldown.js';

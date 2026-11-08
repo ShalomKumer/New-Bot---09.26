@@ -11,7 +11,7 @@ import { EmailOption } from '../../components/form/EmailOption.js';
 import { GoogleSignInButton, OrDivider } from '../../components/GoogleSignInButton.js';
 import { Input } from '../../components/ui/Input.js';
 import { AccountDocumentsCheckbox } from '../../components/form/LegalCheckboxes.js';
-import { Layout } from '../../components/Layout.js';
+import { Layout } from '../../components/layout/Layout.js';
 import { TextButton } from '../../components/ui/TextButton.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useAuth } from '../../contexts/AuthContext.js';

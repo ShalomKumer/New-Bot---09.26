@@ -6,7 +6,7 @@ import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/ui/Alert.js';
 import { Button, buttonClassName } from '../../components/ui/Button.js';
 import { returnPathOf } from '../../components/guards.js';
-import { Layout } from '../../components/Layout.js';
+import { Layout } from '../../components/layout/Layout.js';
 import { TwoFactorCodeInput } from '../../components/form/TwoFactorCodeInput.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';

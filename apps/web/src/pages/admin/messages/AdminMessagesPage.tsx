@@ -10,7 +10,7 @@ import { describeError } from '../../../api/messages.js';
 import { Alert } from '../../../components/ui/Alert.js';
 import { Badge } from '../../../components/ui/Badge.js';
 import { Button } from '../../../components/ui/Button.js';
-import { Layout } from '../../../components/Layout.js';
+import { Layout } from '../../../components/layout/Layout.js';
 import { LoadingState } from '../../../components/ui/LoadingState.js';
 import { Moment } from '../../../components/ui/Moment.js';
 import { useAdminMessagesClient } from '../../../contexts/AdminMessagesClientContext.js';

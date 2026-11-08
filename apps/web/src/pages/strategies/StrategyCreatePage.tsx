@@ -7,7 +7,7 @@ import { Alert } from '../../components/ui/Alert.js';
 import { Button, buttonClassName } from '../../components/ui/Button.js';
 import { CopyButton } from '../../components/ui/CopyButton.js';
 import { Input } from '../../components/ui/Input.js';
-import { Layout } from '../../components/Layout.js';
+import { Layout } from '../../components/layout/Layout.js';
 import { Textarea } from '../../components/ui/Textarea.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';

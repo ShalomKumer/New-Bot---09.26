@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Footer } from './Footer.js';
-import { Navbar } from './Navbar.js';
+import { Navbar } from './navbar/Navbar.js';
 
 export interface LayoutProps {
   readonly title: string;

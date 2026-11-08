@@ -13,7 +13,7 @@ import {
   RequireGuest,
   RequireVerified,
 } from './components/guards.js';
-import { RouteFocus } from './components/RouteFocus.js';
+import { RouteFocus } from './components/layout/RouteFocus.js';
 import type { SessionSync } from './lib/sessionSync.js';
 import { AnnouncerProvider } from './contexts/AnnouncerContext.js';
 import { AdminAuditClientProvider } from './contexts/AdminAuditClientContext.js';

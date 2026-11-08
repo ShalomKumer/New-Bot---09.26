@@ -12,7 +12,7 @@ import { Alert } from '../../../components/ui/Alert.js';
 import { Badge } from '../../../components/ui/Badge.js';
 import { Button } from '../../../components/ui/Button.js';
 import { Fact } from '../../../components/ui/Fact.js';
-import { Layout } from '../../../components/Layout.js';
+import { Layout } from '../../../components/layout/Layout.js';
 import { LoadingState } from '../../../components/ui/LoadingState.js';
 import { Moment } from '../../../components/ui/Moment.js';
 import { Section } from '../../../components/ui/Section.js';

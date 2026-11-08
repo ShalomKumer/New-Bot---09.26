@@ -5,7 +5,7 @@ import { ApiError } from '../../api/http.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/ui/Alert.js';
 import { buttonClassName } from '../../components/ui/Button.js';
-import { Layout } from '../../components/Layout.js';
+import { Layout } from '../../components/layout/Layout.js';
 import { LoadingState } from '../../components/ui/LoadingState.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { TwoFactorNotice } from '../../components/TwoFactorNotice.js';

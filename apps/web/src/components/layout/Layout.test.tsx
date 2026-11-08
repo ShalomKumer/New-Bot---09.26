@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { renderApp } from '../test/render.js';
+import { renderApp } from '../../test/render.js';
 import { Layout } from './Layout.js';
 
 describe('Layout', () => {

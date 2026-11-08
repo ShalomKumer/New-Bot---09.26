@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router';
-import { useAuth } from '../contexts/AuthContext.js';
-import { useTheme } from '../contexts/ThemeContext.js';
-import { Alert } from './ui/Alert.js';
-import { CloseIcon, MenuIcon, MoonIcon, SunIcon } from './ui/icons.js';
+import { useAuth } from '../../../contexts/AuthContext.js';
+import { useTheme } from '../../../contexts/ThemeContext.js';
+import { Alert } from '../../ui/Alert.js';
+import { CloseIcon, MenuIcon, MoonIcon, SunIcon } from '../../ui/icons.js';
 
 const iconButton =
   'flex size-10 items-center justify-center rounded-full text-ink-muted transition-colors ' +

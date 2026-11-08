@@ -7,7 +7,7 @@ import { ADMIN_USER_NOT_FOUND_MESSAGE, describeError } from '../../../api/messag
 import { Alert } from '../../../components/ui/Alert.js';
 import { Badge } from '../../../components/ui/Badge.js';
 import { Fact } from '../../../components/ui/Fact.js';
-import { Layout } from '../../../components/Layout.js';
+import { Layout } from '../../../components/layout/Layout.js';
 import { Moment } from '../../../components/ui/Moment.js';
 import { Section } from '../../../components/ui/Section.js';
 import { LoadingState } from '../../../components/ui/LoadingState.js';

@@ -2,9 +2,9 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useNavigate } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import { NetworkError } from '../api/authClient.js';
-import { createFakeAuthClient, sampleUser } from '../test/fakeAuthClient.js';
-import { renderApp } from '../test/render.js';
+import { NetworkError } from '../../../api/authClient.js';
+import { createFakeAuthClient, sampleUser } from '../../../test/fakeAuthClient.js';
+import { renderApp } from '../../../test/render.js';
 import { Navbar } from './Navbar.js';
 
 const renderNavbarWithCleanup = (client = createFakeAuthClient()) =>

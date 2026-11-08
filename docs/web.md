@@ -87,7 +87,7 @@ effect or a remount, so the focus stays on the button that was pressed. Shared b
 `components/ui/Section.tsx` and `components/ui/Fact.tsx` (a titled card and a term/value line). Non-admins never load the admin API. Return paths must be
 in-app (`/...`, never `//host` or a full URL).
 
-Navigation (`components/Navbar.tsx`): from `sm` (640 px) up the product links sit in
+Navigation (`components/layout/navbar/Navbar.tsx`): from `sm` (640 px) up the product links sit in
 the bar; below that a "תפריט" disclosure button opens the same links in a list under
 the bar (`aria-expanded` / `aria-controls`; the current page carries `aria-current`).
 It closes on Escape - focus returns to the button unless it had moved into a form
@@ -104,7 +104,7 @@ prop, so every route has its own title for tabs, history and screen readers.
 - **Skip link.** `Layout` starts with "דלג לתוכן", the first Tab stop, hidden until it has focus. It
   moves focus to `<main id="content" tabindex="-1">` from its click handler and does not touch the
   address (a bare `#content` link would be read by the router as a navigation).
-- **After a route change** `components/RouteFocus.tsx` (rendered after the routes in `App`) puts focus
+- **After a route change** `components/layout/RouteFocus.tsx` (rendered after the routes in `App`) puts focus
   on the new page's `h1` - the control that was pressed is gone with the old page, and the old
   scroll position would otherwise stay. Not on the first render (that is the browser's page load), not
   for `?step=` changes (a page's own business), and not when the page already put focus in its
