@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { invalidFieldsOf } from '../../api/fieldErrors.js';
 import { describeError } from '../../api/messages.js';
-import { Button } from '../../components/Button.js';
+import { Button } from '../../components/ui/Button.js';
 import { Input } from '../../components/Input.js';
 import { TextButton } from '../../components/TextButton.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';

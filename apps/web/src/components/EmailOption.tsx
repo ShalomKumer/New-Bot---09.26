@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Button } from './Button.js';
+import { Button } from './ui/Button.js';
 
 export interface EmailOptionProps {
   /** The form. It does not exist in the page until the user asks for it. */

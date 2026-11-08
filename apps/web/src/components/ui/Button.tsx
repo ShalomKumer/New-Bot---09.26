@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react';
-import { SpinnerIcon } from './icons.js';
+import { SpinnerIcon } from '../icons.js';
 
 type Variant = 'primary' | 'secondary';
 

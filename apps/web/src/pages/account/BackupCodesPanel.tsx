@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import { Alert } from '../../components/ui/Alert.js';
-import { Button } from '../../components/Button.js';
+import { Button } from '../../components/ui/Button.js';
 import { CopyButton } from '../../components/CopyButton.js';
 
 export interface BackupCodesPanelProps {

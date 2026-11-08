@@ -5,7 +5,7 @@ import type { Connection, ReplaceConnectionKeyInput } from '../../api/botsClient
 import { ApiError } from '../../api/http.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/ui/Alert.js';
-import { Button } from '../../components/Button.js';
+import { Button } from '../../components/ui/Button.js';
 import { Input } from '../../components/Input.js';
 import { Layout } from '../../components/Layout.js';
 import { LoadingState } from '../../components/LoadingState.js';

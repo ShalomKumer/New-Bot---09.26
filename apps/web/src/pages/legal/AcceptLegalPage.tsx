@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/ui/Alert.js';
-import { Button } from '../../components/Button.js';
+import { Button } from '../../components/ui/Button.js';
 import { AccountDocumentsCheckbox } from '../../components/LegalCheckboxes.js';
 import { Layout } from '../../components/Layout.js';
 import { returnPathOf } from '../../components/guards.js';

@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { buttonClassName } from '../components/Button.js';
+import { buttonClassName } from '../components/ui/Button.js';
 import { Layout } from '../components/Layout.js';
 import { TwoFactorNotice } from '../components/TwoFactorNotice.js';
 

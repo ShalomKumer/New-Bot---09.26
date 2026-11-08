@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { AccountSummary } from '../../api/authClient.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/ui/Alert.js';
-import { Button } from '../../components/Button.js';
+import { Button } from '../../components/ui/Button.js';
 import { Layout } from '../../components/Layout.js';
 import { LoadingState } from '../../components/LoadingState.js';
 import { useAuth } from '../../contexts/AuthContext.js';

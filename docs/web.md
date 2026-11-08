@@ -220,7 +220,7 @@ leaves the browser.
 notice in place of the form - a link went to the address - with a "send a new link" button that counts down the
 API's 60 seconds, and a way back to the form with what was typed.
 
-**A control that cannot be used right now keeps its focus.** `components/Button.tsx` is
+**A control that cannot be used right now keeps its focus.** `components/ui/Button.tsx` is
 `aria-disabled` (with the click swallowed) while it is `loading` or `disabled` - never the `disabled`
 attribute, which can make a browser drop the focus of the key the user just pressed - and a form
 holds its fields with `readOnly` while it submits, for the same reason. Enter inside a field

@@ -7,7 +7,7 @@ import type { AdminBot } from '../../api/botsClient.js';
 import { invalidFieldsOf } from '../../api/fieldErrors.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/ui/Alert.js';
-import { Button } from '../../components/Button.js';
+import { Button } from '../../components/ui/Button.js';
 import { CopyButton } from '../../components/CopyButton.js';
 import { Input } from '../../components/Input.js';
 import { Textarea } from '../../components/Textarea.js';

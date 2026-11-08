@@ -3,7 +3,7 @@ import type { ChangeEvent, FormEvent } from 'react';
 import { invalidFieldsOf } from '../../api/fieldErrors.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/ui/Alert.js';
-import { Button } from '../../components/Button.js';
+import { Button } from '../../components/ui/Button.js';
 import { Input } from '../../components/Input.js';
 import { RiskCheckbox } from '../../components/LegalCheckboxes.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';

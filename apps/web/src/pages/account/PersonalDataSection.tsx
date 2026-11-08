@@ -3,7 +3,7 @@ import type { ChangeEvent, FormEvent } from 'react';
 import { ApiError } from '../../api/authClient.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/ui/Alert.js';
-import { Button } from '../../components/Button.js';
+import { Button } from '../../components/ui/Button.js';
 import { TwoFactorCodeInput } from '../../components/TwoFactorCodeInput.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useAuth } from '../../contexts/AuthContext.js';

@@ -116,7 +116,7 @@ describe('Button', () => {
       (variant) => {
         render(<Button variant={variant}>שלח</Button>);
 
-        const css = readFileSync(join(__dirname, '../styles/globals.css'), 'utf-8');
+        const css = readFileSync(join(__dirname, '../../styles/globals.css'), 'utf-8');
         const light = css.slice(0, css.search(/^\.dark\s*\{/m));
         const dark = css.slice(css.search(/^\.dark\s*\{/m));
         const fills = screen

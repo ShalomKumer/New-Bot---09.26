@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { invalidFieldsOf } from '../../api/fieldErrors.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/ui/Alert.js';
-import { Button, buttonClassName } from '../../components/Button.js';
+import { Button, buttonClassName } from '../../components/ui/Button.js';
 import { CopyButton } from '../../components/CopyButton.js';
 import { Input } from '../../components/Input.js';
 import { Layout } from '../../components/Layout.js';

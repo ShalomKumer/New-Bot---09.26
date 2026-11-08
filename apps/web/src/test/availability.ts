@@ -2,7 +2,7 @@ import { expect } from 'vitest';
 
 /**
  * A `Button` that cannot be used right now is `aria-disabled`, not `disabled` (it keeps focus, see
- * `components/Button.tsx`), so jest-dom's `toBeDisabled` does not see it. These say what is meant.
+ * `components/ui/Button.tsx`), so jest-dom's `toBeDisabled` does not see it. These say what is meant.
  */
 export const expectUnavailable = (element: HTMLElement): void => {
   expect(element).toHaveAttribute('aria-disabled', 'true');

@@ -9,7 +9,7 @@ import type {
 import { describeError } from '../../../api/messages.js';
 import { Alert } from '../../../components/ui/Alert.js';
 import { Badge } from '../../../components/Badge.js';
-import { Button } from '../../../components/Button.js';
+import { Button } from '../../../components/ui/Button.js';
 import { Layout } from '../../../components/Layout.js';
 import { LoadingState } from '../../../components/LoadingState.js';
 import { Moment } from '../../../components/Moment.js';

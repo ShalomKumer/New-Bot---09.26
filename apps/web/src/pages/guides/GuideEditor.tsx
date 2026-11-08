@@ -11,7 +11,7 @@ import type { Guide } from '../../api/botsClient.js';
 import { ApiError } from '../../api/http.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/ui/Alert.js';
-import { Button, buttonClassName } from '../../components/Button.js';
+import { Button, buttonClassName } from '../../components/ui/Button.js';
 import { Input } from '../../components/Input.js';
 import { TextButton } from '../../components/TextButton.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
