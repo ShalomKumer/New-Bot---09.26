@@ -27,6 +27,7 @@ export interface AuditService {
   recordStrict(entry: AuditEntry): Promise<void>;
 }
 
+/** The stored document of an entry: only the fields the caller gave, and the outcome is success unless it says otherwise. */
 const documentOf = (entry: AuditEntry) => ({
   action: entry.action,
   outcome: entry.outcome ?? 'success',
@@ -44,11 +45,13 @@ const documentOf = (entry: AuditEntry) => ({
  * deliberate exception: its caller chose to fail with it.)
  */
 export const createAuditService = (logger: Logger): AuditService => ({
+  /** Fire and forget: a failed write is logged, never thrown at the request. */
   record: (entry) => {
     void AuditLogModel.create(documentOf(entry)).catch((error: unknown) => {
       logger.error({ err: error, action: entry.action }, 'Failed to write audit log entry');
     });
   },
+  /** Awaited, and a failed write is thrown: for a look that must not happen without a record. */
   recordStrict: async (entry) => {
     await AuditLogModel.create(documentOf(entry));
   },

@@ -67,6 +67,7 @@ export interface LegalService {
 const IP_MAX = 64;
 const USER_AGENT_MAX = 400;
 
+/** Builds the legal service: checks that the versions a person saw are the ones in force, and writes the consent evidence. */
 export const createLegalService = ({ logger }: { logger: Logger }): LegalService => {
   const audit = createAuditService(logger);
 
@@ -146,6 +147,7 @@ export const createLegalService = ({ logger }: { logger: Logger }): LegalService
     assertCurrent,
     recordAccountConsents,
 
+    /** Accepting the terms and the privacy policy: the evidence is written BEFORE the account's flags. */
     async acceptAccountDocuments(userId, shown, meta) {
       await recordAccountConsents(userId, shown, 'accept', meta);
       const user = await UserModel.findOneAndUpdate(
@@ -157,6 +159,7 @@ export const createLegalService = ({ logger }: { logger: Logger }): LegalService
       return user;
     },
 
+    /** The risk disclosure accepted for one bot: only the version in force is accepted, and the row names the bot and the exchange. */
     async recordRisk(userId, subject, version, meta) {
       assertCurrent({ risk: version });
       await insertConsent(new Types.ObjectId(userId), 'risk', version, 'bot_start', meta, subject);

@@ -11,6 +11,7 @@ import {
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
+/** Boots the API: validates the environment, connects to the database, then listens, and ends cleanly on a signal. */
 const start = async (): Promise<void> => {
   // Throws and stops the process if anything is missing or malformed.
   const env = parseEnv(process.env);

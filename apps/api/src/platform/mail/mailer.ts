@@ -60,6 +60,7 @@ export interface MemoryMailer extends Mailer {
   clear(): void;
 }
 
+/** A mailer that keeps what it was asked to send, for tests; it can be told to fail. */
 export const createMemoryMailer = (): MemoryMailer => {
   const sent: OutgoingEmail[] = [];
   let failure: Error | null = null;

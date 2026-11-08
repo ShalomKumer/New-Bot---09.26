@@ -1,87 +1,32 @@
 import { Types } from 'mongoose';
-import {
-  guideStepsSchema,
-  imageIdsOf,
-  type ExchangeId,
-  type GuideImageContentType,
-  type GuideStep,
-  type SaveGuideInput,
-} from '@app/shared';
-import { AppError, ConflictError, NotFoundError } from '../../platform/http/errors.js';
+import { guideStepsSchema, imageIdsOf, type ExchangeId } from '@app/shared';
+import { NotFoundError } from '../../platform/http/errors.js';
 import { isDuplicateKeyError } from '../../platform/db/mongo-errors.js';
 import type { Logger } from '../../platform/logger.js';
-import type { RequestMeta } from '../auth/auth.service.js';
 import { createAuditService } from '../audit/audit.service.js';
+import {
+  GuideImageUnknownError,
+  GuideVersionConflictError,
+  UnsupportedImageError,
+} from './guide.errors.js';
 import { GuideModel, type Guide } from './guide.model.js';
 import { GuideImageModel } from './guide-image.model.js';
 import { sniffImageType } from './guide-image-type.js';
+import type { GuideService, GuideView } from './guide.types.js';
+
+// What the rest of the code imports from here. The error classes and the types live in `guide.errors.ts` and
+// `guide.types.ts`; this file stays the one door and keeps the factory.
+export {
+  GuideImageUnknownError,
+  GuideVersionConflictError,
+  UnsupportedImageError,
+} from './guide.errors.js';
+export type { GuideImageView, GuideService, GuideView } from './guide.types.js';
 
 /** An unsaved-but-uploaded image is given this long to be saved into a guide before it is swept. */
 const ORPHAN_GRACE_MS = 60 * 60 * 1000;
 
-export class GuideVersionConflictError extends ConflictError {
-  constructor() {
-    super(
-      'This guide was changed by someone else since you opened it. Reload it and try again.',
-      'GUIDE_VERSION_CONFLICT',
-    );
-  }
-}
-
-export class GuideImageUnknownError extends AppError {
-  constructor() {
-    super(
-      'The guide points at an image that does not exist for this exchange',
-      400,
-      'GUIDE_IMAGE_UNKNOWN',
-    );
-  }
-}
-
-export class UnsupportedImageError extends AppError {
-  constructor() {
-    super('Only PNG, JPEG and WebP images are accepted', 415, 'UNSUPPORTED_IMAGE_TYPE');
-  }
-}
-
-/** What clients see. An exchange nobody has written a guide for yet is version 0 with no steps. */
-export interface GuideView {
-  readonly exchange: ExchangeId;
-  readonly steps: GuideStep[];
-  readonly version: number;
-  readonly updatedAt: string | null;
-}
-
-export interface GuideImageView {
-  readonly id: string;
-  readonly contentType: GuideImageContentType;
-  readonly size: number;
-}
-
-export interface GuideService {
-  get(exchange: ExchangeId): Promise<GuideView>;
-  save(
-    exchange: ExchangeId,
-    input: SaveGuideInput,
-    adminId: string,
-    meta: RequestMeta,
-  ): Promise<GuideView>;
-  addImage(
-    exchange: ExchangeId,
-    data: Buffer,
-    adminId: string,
-    meta: RequestMeta,
-  ): Promise<GuideImageView>;
-  /**
-   * A screenshot's bytes. Anyone signed in may read one that a saved guide shows; one that is only
-   * uploaded (not saved into a guide yet) is an admin's draft, and is hidden from everyone else.
-   */
-  getImage(
-    id: string,
-    options: { readonly includeUnpublished: boolean },
-  ): Promise<{ contentType: GuideImageContentType; data: Buffer }>;
-}
-
+/** The view of an exchange nobody has written a guide for yet: version 0, no steps. */
 const emptyGuide = (exchange: ExchangeId): GuideView => ({
   exchange,
   steps: [],
@@ -89,6 +34,7 @@ const emptyGuide = (exchange: ExchangeId): GuideView => ({
   updatedAt: null,
 });
 
+/** Builds the guides service. The helpers inside read the logger, so they live with the factory. */
 export const createGuideService = ({ logger }: { logger: Logger }): GuideService => {
   const audit = createAuditService(logger);
 

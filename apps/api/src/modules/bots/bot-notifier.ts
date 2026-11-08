@@ -44,6 +44,7 @@ interface Recipient {
   readonly displayName: string;
 }
 
+/** The mail to a user whose bot was paused because its strategy was switched off. */
 const deactivatedEmail = (
   user: Recipient,
   strategyName: string,
@@ -75,6 +76,7 @@ const deactivatedEmail = (
   };
 };
 
+/** The mail to a user whose bot was paused with its strategy, now that the strategy is back; only the user can turn the bot on again. */
 const reactivatedEmail = (
   user: Recipient,
   strategyName: string,
@@ -106,6 +108,7 @@ const reactivatedEmail = (
   };
 };
 
+/** Builds the notifier that mails the users of a strategy when it is switched off or back on. One mail per user, and a failure is logged, never thrown. */
 export const createBotNotifier = ({
   env,
   logger,
@@ -151,9 +154,11 @@ export const createBotNotifier = ({
   };
 
   return {
+    /** Tells the users who run a bot on the strategy that it was switched off. */
     strategyDeactivated: (strategy) =>
       mailUsersOf({ botId: strategy.id }, strategy, deactivatedEmail, 'strategy-deactivated'),
 
+    /** Tells the users whose bot was paused with the strategy that it is back. */
     strategyReactivated: (strategy) =>
       mailUsersOf(
         { botId: strategy.id, pauseReason: 'strategy_deactivated' },

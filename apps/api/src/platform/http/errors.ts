@@ -78,4 +78,5 @@ export class ServiceUnavailableError extends AppError {
   }
 }
 
+/** Whether an error is one of ours, whose code and message may be shown to the client. */
 export const isAppError = (error: unknown): error is AppError => error instanceof AppError;

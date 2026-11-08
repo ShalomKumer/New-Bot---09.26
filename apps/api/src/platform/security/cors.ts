@@ -16,6 +16,7 @@ export const isOriginAllowed = (
   return allowlist.includes(origin);
 };
 
+/** The CORS options: only the listed origins, with credentials, for the methods the API uses. */
 export const createCorsOptions = (env: Env): CorsOptions => ({
   origin: (origin, callback) => {
     if (isOriginAllowed(env.CORS_ORIGINS, origin)) {

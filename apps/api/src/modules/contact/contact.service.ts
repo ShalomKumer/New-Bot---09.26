@@ -38,6 +38,7 @@ export interface ContactDependencies {
   readonly now?: () => Date;
 }
 
+/** Builds the contact service: one write for both senders, a key-shaped text refused, an account held to its daily limit. */
 export const createContactService = ({
   logger,
   now = () => new Date(),
@@ -91,7 +92,9 @@ export const createContactService = ({
   };
 
   return {
+    /** A message from a visitor: the address is the one typed, and it is unproven. */
     sendAsVisitor: (input, meta) => store({ email: input.email }, input, meta),
+    /** A message from a signed-in account: no address is stored, it is read from the account. */
     sendAsAccount: (userId, input, meta) =>
       store({ userId: new Types.ObjectId(userId) }, input, meta),
   };

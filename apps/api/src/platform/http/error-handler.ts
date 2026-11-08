@@ -3,6 +3,7 @@ import type { Logger } from '../logger.js';
 import { isAppError, NotFoundError } from './errors.js';
 import { loggableUrl } from './request-log.js';
 
+/** The last route: anything that matched nothing becomes a 404 for the error handler to answer. */
 export const notFoundHandler: RequestHandler = (_req, _res, next) => {
   next(new NotFoundError());
 };

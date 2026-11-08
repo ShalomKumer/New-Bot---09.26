@@ -15,6 +15,7 @@ export const versionFieldOf = (
   document: AccountLegalDocument,
 ): 'termsVersion' | 'privacyVersion' => (document === 'terms' ? 'termsVersion' : 'privacyVersion');
 
+/** The version this account says it accepted last for the document, or nothing. */
 const acceptedVersion = (flags: LegalFlags, document: AccountLegalDocument) =>
   flags[versionFieldOf(document)];
 

@@ -2,6 +2,7 @@ import type { RequestHandler } from 'express';
 import type { ZodError, ZodTypeAny, z } from 'zod';
 import { UnsupportedMediaTypeError, ValidationError } from './errors.js';
 
+/** The validation error the client sees: each failed field by its path and message. */
 const validationErrorOf = (error: ZodError): ValidationError =>
   new ValidationError(
     error.issues.map((issue) => ({
