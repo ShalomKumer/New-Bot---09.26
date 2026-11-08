@@ -10,12 +10,12 @@ import {
 import type { AdminUserSummary, ListAdminUsersQuery } from '../../../api/adminUsersClient.js';
 import { describeError } from '../../../api/messages.js';
 import { Alert } from '../../../components/ui/Alert.js';
-import { Badge, type BadgeTone } from '../../../components/Badge.js';
+import { Badge, type BadgeTone } from '../../../components/ui/Badge.js';
 import { Button } from '../../../components/ui/Button.js';
-import { Input } from '../../../components/Input.js';
+import { Input } from '../../../components/ui/Input.js';
 import { Layout } from '../../../components/Layout.js';
-import { LoadingState } from '../../../components/LoadingState.js';
-import { Select } from '../../../components/Select.js';
+import { LoadingState } from '../../../components/ui/LoadingState.js';
+import { Select } from '../../../components/ui/Select.js';
 import { useAnnounce } from '../../../contexts/AnnouncerContext.js';
 import { useAdminUsersClient } from '../../../contexts/AdminUsersClientContext.js';
 import { useAuth } from '../../../contexts/AuthContext.js';

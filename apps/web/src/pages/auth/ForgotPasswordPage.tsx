@@ -5,7 +5,7 @@ import { invalidFieldsOf } from '../../api/fieldErrors.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/ui/Alert.js';
 import { Button } from '../../components/ui/Button.js';
-import { Input } from '../../components/Input.js';
+import { Input } from '../../components/ui/Input.js';
 import { Layout } from '../../components/Layout.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useAuth } from '../../contexts/AuthContext.js';

@@ -82,9 +82,9 @@ filters in the address (`useSearchParams`) and a draft in the form until the but
 the same for its status and documents filters, and carries what was typed in the search as the router's history
 state (`location.state`), never in the address; the draft follows
 the address by being set while rendering (the documented "adjust state when a prop changes" pattern), not by an
-effect or a remount, so the focus stays on the button that was pressed. Shared by the pages: `components/Select.tsx`
-(a labelled native select), `components/Moment.tsx` (a date as its own piece of text in a mixed-direction line),
-`components/Section.tsx` and `components/Fact.tsx` (a titled card and a term/value line). Non-admins never load the admin API. Return paths must be
+effect or a remount, so the focus stays on the button that was pressed. Shared by the pages: `components/ui/Select.tsx`
+(a labelled native select), `components/ui/Moment.tsx` (a date as its own piece of text in a mixed-direction line),
+`components/ui/Section.tsx` and `components/ui/Fact.tsx` (a titled card and a term/value line). Non-admins never load the admin API. Return paths must be
 in-app (`/...`, never `//host` or a full URL).
 
 Navigation (`components/Navbar.tsx`): from `sm` (640 px) up the product links sit in
@@ -111,7 +111,7 @@ prop, so every route has its own title for tabs, history and screen readers.
   content (an `autoFocus` field, or an in-flow heading through `useFocusOnMount`). `h1` and `main`
   are `tabIndex={-1}`; `hooks/focusPageHeading.ts` is the same move for a page whose focused control
   was removed (a deleted bot's card).
-- **Touch targets.** The text buttons in a card (`components/TextButton.tsx`) are 44px high, like the pill
+- **Touch targets.** The text buttons in a card (`components/ui/TextButton.tsx`) are 44px high, like the pill
   buttons, and `aria-disabled` dims one without taking it out of the tab order. A row with its own button per
   item (the devices list) names each button by the whole row (`aria-labelledby` = the button's text, the item's
   name and its details), so two rows with the same name are not the same button to a screen reader; when a
@@ -229,7 +229,7 @@ flight. Genuinely unavailable options (a "coming soon" exchange, "move up" on th
 `disabled`. After a failed attempt `hooks/useFocusFirstInvalid.ts` moves focus to the first field
 marked `aria-invalid` (a form calls `focusFirstInvalid()` next to the `setErrors` that shows them), and
 the form-level message of the earlier attempt is cleared when the next one starts. A longer text
-(a strategy's full description) is `components/Textarea.tsx`, with the same label, hint and error as
+(a strategy's full description) is `components/ui/Textarea.tsx`, with the same label, hint and error as
 `Input`; the strategy page keeps its line breaks (`whitespace-pre-line`).
 
 After a bot is started, `StartBotForm` navigates to `/bots` with `{ startedConnectionId }` in the
@@ -243,7 +243,7 @@ delete a strategy, rotate a webhook secret) never fires on the first click: ever
 page uses the same inline two-step confirm (click → "כן, ..." / "ביטול"
 appear in place) rather than a modal or a native `confirm()`. A one-time
 secret (a bot's webhook secret, shown on create and on rotate) is rendered
-with `components/CopyButton.tsx` and a note that it will never be shown
+with `components/ui/CopyButton.tsx` and a note that it will never be shown
 again - it never touches `localStorage` or a log.
 
 ## Tests

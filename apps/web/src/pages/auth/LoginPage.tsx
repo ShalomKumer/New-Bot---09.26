@@ -9,7 +9,7 @@ import { Button } from '../../components/ui/Button.js';
 import { EmailOption } from '../../components/EmailOption.js';
 import { GoogleSignInButton, OrDivider } from '../../components/GoogleSignInButton.js';
 import { returnPathOf } from '../../components/guards.js';
-import { Input } from '../../components/Input.js';
+import { Input } from '../../components/ui/Input.js';
 import { Layout } from '../../components/Layout.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';

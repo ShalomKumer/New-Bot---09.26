@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useAnnounce } from '../contexts/AnnouncerContext.js';
+import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 
 export interface CopyButtonProps {
   readonly value: string;

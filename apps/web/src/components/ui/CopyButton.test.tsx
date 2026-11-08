@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { renderApp } from '../test/render.js';
+import { renderApp } from '../../test/render.js';
 import { CopyButton } from './CopyButton.js';
 
 const mockClipboard = (writeText: ReturnType<typeof vi.fn>) => {

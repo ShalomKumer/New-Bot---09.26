@@ -9,13 +9,13 @@ import type {
 } from '../../../api/adminConsentsClient.js';
 import { describeError } from '../../../api/messages.js';
 import { Alert } from '../../../components/ui/Alert.js';
-import { Badge } from '../../../components/Badge.js';
+import { Badge } from '../../../components/ui/Badge.js';
 import { Button } from '../../../components/ui/Button.js';
-import { Fact } from '../../../components/Fact.js';
+import { Fact } from '../../../components/ui/Fact.js';
 import { Layout } from '../../../components/Layout.js';
-import { LoadingState } from '../../../components/LoadingState.js';
-import { Moment } from '../../../components/Moment.js';
-import { Section } from '../../../components/Section.js';
+import { LoadingState } from '../../../components/ui/LoadingState.js';
+import { Moment } from '../../../components/ui/Moment.js';
+import { Section } from '../../../components/ui/Section.js';
 import { useAdminConsentsClient } from '../../../contexts/AdminConsentsClientContext.js';
 import { useAnnounce } from '../../../contexts/AnnouncerContext.js';
 import { useRedirectOnEmailNotVerified } from '../../../hooks/useRedirectOnEmailNotVerified.js';

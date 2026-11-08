@@ -5,12 +5,12 @@ import type { AdminUserDetail } from '../../../api/adminUsersClient.js';
 import { ApiError } from '../../../api/http.js';
 import { ADMIN_USER_NOT_FOUND_MESSAGE, describeError } from '../../../api/messages.js';
 import { Alert } from '../../../components/ui/Alert.js';
-import { Badge } from '../../../components/Badge.js';
-import { Fact } from '../../../components/Fact.js';
+import { Badge } from '../../../components/ui/Badge.js';
+import { Fact } from '../../../components/ui/Fact.js';
 import { Layout } from '../../../components/Layout.js';
-import { Moment } from '../../../components/Moment.js';
-import { Section } from '../../../components/Section.js';
-import { LoadingState } from '../../../components/LoadingState.js';
+import { Moment } from '../../../components/ui/Moment.js';
+import { Section } from '../../../components/ui/Section.js';
+import { LoadingState } from '../../../components/ui/LoadingState.js';
 import { useAdminUsersClient } from '../../../contexts/AdminUsersClientContext.js';
 import { useRedirectOnEmailNotVerified } from '../../../hooks/useRedirectOnEmailNotVerified.js';
 import {

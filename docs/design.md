@@ -121,7 +121,7 @@ The approved values (2026-10-18, each one approved on its own in the sign-in bra
   whole site, to sit with Rubik. An icon takes the colour of its text.
 - **In Hebrew an icon that points a way is mirrored:** back, sign out, and a link that leaves the site.
 - **Built in stage 4 as our own SVG components**, with Tabler's `LICENSE` kept beside them (iron rule C2); nothing is loaded
-  from another host. They replace the eight icons drawn in `components/icons.tsx`.
+  from another host. They replace the eight icons drawn in `components/ui/icons.tsx`.
 - An icon is decoration next to a word (`aria-hidden`); a button with an icon and no word has an accessible name (A4).
 - Not decided: a two-tone icon (a line with a butter or sky fill) on stickers, from the runner-up Phosphor; decided when a
   page with stickers is designed.

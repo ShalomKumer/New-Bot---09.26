@@ -3,7 +3,7 @@ import { Alert } from '../components/ui/Alert.js';
 import { buttonClassName } from '../components/ui/Button.js';
 import { Layout, SITE_NAME } from '../components/Layout.js';
 import { LEGAL_PATHS } from '../components/LegalLink.js';
-import { inlineLinkClassName } from '../components/links.js';
+import { inlineLinkClassName } from '../components/ui/links.js';
 import { SessionCheck } from '../components/guards.js';
 import { useAuth } from '../contexts/AuthContext.js';
 import {

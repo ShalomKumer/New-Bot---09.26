@@ -1,5 +1,5 @@
 import { EXCHANGE_NAMES, exchangeIdSchema, type LegalStanding, type UserStatus } from '@app/shared';
-import type { BadgeTone } from '../../../components/Badge.js';
+import type { BadgeTone } from '../../../components/ui/Badge.js';
 import { labelOr } from '../../../lib/labels.js';
 
 export const USER_STATUS_LABELS: Readonly<Record<UserStatus, string>> = {

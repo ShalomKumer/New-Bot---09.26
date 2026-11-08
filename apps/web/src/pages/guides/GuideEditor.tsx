@@ -12,8 +12,8 @@ import { ApiError } from '../../api/http.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/ui/Alert.js';
 import { Button, buttonClassName } from '../../components/ui/Button.js';
-import { Input } from '../../components/Input.js';
-import { TextButton } from '../../components/TextButton.js';
+import { Input } from '../../components/ui/Input.js';
+import { TextButton } from '../../components/ui/TextButton.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useFocusOnMount } from '../../hooks/useFocusOnMount.js';
 import {

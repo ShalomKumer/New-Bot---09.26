@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import type { ChangeEventHandler } from 'react';
-import { Input } from './Input.js';
-import { TextButton } from './TextButton.js';
+import { Input } from './ui/Input.js';
+import { TextButton } from './ui/TextButton.js';
 
 export interface TwoFactorCodeInputProps {
   readonly value: string;

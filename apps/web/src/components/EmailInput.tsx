@@ -1,8 +1,8 @@
 import { useId, useRef, useState } from 'react';
 import type { FocusEvent } from 'react';
 import { suggestEmail } from '../lib/emailSuggestion.js';
-import { Input, type InputProps } from './Input.js';
-import { TextButton } from './TextButton.js';
+import { Input, type InputProps } from './ui/Input.js';
+import { TextButton } from './ui/TextButton.js';
 
 export interface EmailInputProps extends Omit<InputProps, 'type' | 'onBlur'> {
   /** The parent owns the value: this puts the suggested address in it. */
