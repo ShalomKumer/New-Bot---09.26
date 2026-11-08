@@ -10,8 +10,8 @@ import { TextButton } from '../ui/TextButton.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useAdminAccess } from '../../hooks/useAdminAccess.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
-import { GuideBlocks } from '../../pages/guides/GuideBlocks.js';
-import { GuideEditor } from '../../pages/guides/GuideEditor.js';
+import { GuideBlocks } from '../guide/GuideBlocks.js';
+import { GuideEditor } from '../guide/GuideEditor.js';
 
 /** A guide step by its 1-based number, or the last screen: entering the key. */
 export type WizardStep = number | 'connect';

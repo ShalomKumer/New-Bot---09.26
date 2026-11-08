@@ -10,10 +10,10 @@ import type { ExchangeId, GuideBlock, GuideStep } from '@app/shared';
 import type { Guide } from '../../api/botsClient.js';
 import { ApiError } from '../../api/http.js';
 import { describeError } from '../../api/messages.js';
-import { Alert } from '../../components/ui/Alert.js';
-import { Button, buttonClassName } from '../../components/ui/Button.js';
-import { Input } from '../../components/ui/Input.js';
-import { TextButton } from '../../components/ui/TextButton.js';
+import { Alert } from '../ui/Alert.js';
+import { Button, buttonClassName } from '../ui/Button.js';
+import { Input } from '../ui/Input.js';
+import { TextButton } from '../ui/TextButton.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useFocusOnMount } from '../../hooks/useFocusOnMount.js';
 import {

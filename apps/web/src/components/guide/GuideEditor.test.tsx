@@ -8,7 +8,7 @@ import { expectUnavailable } from '../../test/availability.js';
 import { sampleUser, createFakeAuthClient } from '../../test/fakeAuthClient.js';
 import { createFakeBotsClient, sampleCatalogBot, sampleGuide } from '../../test/fakeBotsClient.js';
 import { renderApp } from '../../test/render.js';
-import { StartTradingPage } from '../strategies/StartTradingPage.js';
+import { StartTradingPage } from '../../pages/strategies/StartTradingPage.js';
 
 const IMAGE_ID = 'a'.repeat(24);
 const NEW_IMAGE_ID = 'c'.repeat(24);
