@@ -251,7 +251,7 @@ Google sign-in button, and follow Google's branding guidelines, which allow a li
 neutral button and never a colour of our own. It is Google's **light** theme (the user's choice,
 2026-10-08, after trying the dark one): a white pill with a grey stroke, the same in both of our themes.
 The login and registration pages offer two ways in - Google first, and a `secondary` "המשך עם אימייל"
-that opens the form in its place (`components/EmailOption.tsx`); the form's own submit is `secondary`
+that opens the form in its place (`components/form/EmailOption.tsx`); the form's own submit is `secondary`
 too.
 
 The primary button's label is `text-surface` on `bg-accent` — white on the light accent

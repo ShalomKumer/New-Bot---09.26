@@ -1,6 +1,6 @@
 import type { AccountLegalDocument } from '@app/shared';
-import { Checkbox, type CheckboxProps } from './ui/Checkbox.js';
-import { LegalLink } from './LegalLink.js';
+import { Checkbox, type CheckboxProps } from '../ui/Checkbox.js';
+import { LegalLink } from '../LegalLink.js';
 
 type BoxProps = Omit<CheckboxProps, 'label' | 'type'>;
 

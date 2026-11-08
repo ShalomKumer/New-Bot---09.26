@@ -5,7 +5,7 @@ import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/ui/Alert.js';
 import { Button } from '../../components/ui/Button.js';
 import { Input } from '../../components/ui/Input.js';
-import { RiskCheckbox } from '../../components/LegalCheckboxes.js';
+import { RiskCheckbox } from '../../components/form/LegalCheckboxes.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
 import {

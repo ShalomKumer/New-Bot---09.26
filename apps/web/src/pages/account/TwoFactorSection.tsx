@@ -8,7 +8,7 @@ import { Alert } from '../../components/ui/Alert.js';
 import { Button } from '../../components/ui/Button.js';
 import { CopyButton } from '../../components/ui/CopyButton.js';
 import { Input } from '../../components/ui/Input.js';
-import { TwoFactorCodeInput } from '../../components/TwoFactorCodeInput.js';
+import { TwoFactorCodeInput } from '../../components/form/TwoFactorCodeInput.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';

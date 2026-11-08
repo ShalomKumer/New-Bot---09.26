@@ -400,7 +400,7 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
     one: the page would otherwise keep showing - and resending to - the wrong address. Open, from that
     feature (2026-10-10): **unverified accounts are never cleaned up** - since `feature/unverified-address` the
     typo no longer blocks the real owner (they claim the address), and the suggestion while typing is built
-    ("gmial.com - did you mean gmail.com?", `components/EmailInput.tsx`). What is still open: a retention rule for
+    ("gmial.com - did you mean gmail.com?", `components/form/EmailInput.tsx`). What is still open: a retention rule for
     accounts nobody claims (delete after N days) needs a scheduled job - stage 7, with the scheduled
     `admin:finish-deletions` -, and a **verified** account that changes its address to one an unverified account
     holds still gets `EMAIL_TAKEN`. And a small one from the security review of that feature: the claim page does not

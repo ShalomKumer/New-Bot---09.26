@@ -8,7 +8,7 @@ import { Alert } from '../../components/ui/Alert.js';
 import { Button, buttonClassName } from '../../components/ui/Button.js';
 import { Input } from '../../components/ui/Input.js';
 import { Layout } from '../../components/Layout.js';
-import { AccountDocumentsCheckbox } from '../../components/LegalCheckboxes.js';
+import { AccountDocumentsCheckbox } from '../../components/form/LegalCheckboxes.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { focusPageHeading } from '../../hooks/focusPageHeading.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';

@@ -206,7 +206,7 @@ mirror the API's rules - purely for fast feedback. The API validates again;
 its `VALIDATION_ERROR` details are mapped back onto the fields in Hebrew via
 `api/fieldErrors.ts`'s `invalidFieldsOf`, shared by every page with a form.
 
-**"Did you mean gmail.com?"** `components/EmailInput.tsx` is the email field of the registration, the "wrong
+**"Did you mean gmail.com?"** `components/form/EmailInput.tsx` is the email field of the registration, the "wrong
 address?" form and the change-email form. When the person leaves it (not while typing) with an address whose
 domain is a keystroke or two from a well-known provider's (`lib/emailSuggestion.ts`: a swapped pair of letters
 counts as one; real lookalikes such as `mail.com` are never "corrected"), a line under the field asks "התכוונתם

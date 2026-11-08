@@ -6,7 +6,7 @@ import { invalidFieldsOf } from '../../api/fieldErrors.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/ui/Alert.js';
 import { Button } from '../../components/ui/Button.js';
-import { EmailOption } from '../../components/EmailOption.js';
+import { EmailOption } from '../../components/form/EmailOption.js';
 import { GoogleSignInButton, OrDivider } from '../../components/GoogleSignInButton.js';
 import { returnPathOf } from '../../components/guards.js';
 import { Input } from '../../components/ui/Input.js';

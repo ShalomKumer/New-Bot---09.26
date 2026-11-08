@@ -7,7 +7,7 @@ import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/ui/Alert.js';
 import { Button, buttonClassName } from '../../components/ui/Button.js';
 import { Input } from '../../components/ui/Input.js';
-import { TwoFactorCodeInput } from '../../components/TwoFactorCodeInput.js';
+import { TwoFactorCodeInput } from '../../components/form/TwoFactorCodeInput.js';
 import { Layout } from '../../components/Layout.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useAuth } from '../../contexts/AuthContext.js';
