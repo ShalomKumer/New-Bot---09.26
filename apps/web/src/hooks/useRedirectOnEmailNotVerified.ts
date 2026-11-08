@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { ApiError } from '../api/http.js';
-import type { RedirectState } from '../components/guards.js';
+import type { RedirectState } from '../components/auth/guards.js';
 import { useAuth } from '../contexts/AuthContext.js';
 
 /**

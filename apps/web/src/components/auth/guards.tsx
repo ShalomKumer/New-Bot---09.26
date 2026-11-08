@@ -1,9 +1,9 @@
 import { Navigate, Outlet, useLocation } from 'react-router';
 import type { Location } from 'react-router';
-import { useAuth } from '../contexts/AuthContext.js';
-import { NotFoundPage } from '../pages/NotFoundPage.js';
-import { TwoFactorNeededPage } from '../pages/TwoFactorNeededPage.js';
-import { SpinnerIcon } from './ui/icons.js';
+import { useAuth } from '../../contexts/AuthContext.js';
+import { NotFoundPage } from '../../pages/NotFoundPage.js';
+import { TwoFactorNeededPage } from '../../pages/TwoFactorNeededPage.js';
+import { SpinnerIcon } from '../ui/icons.js';
 
 /** Where a sign-in should return to, carried in the router state by `RequireAuth`. */
 export interface RedirectState {

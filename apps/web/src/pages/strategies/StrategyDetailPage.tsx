@@ -8,7 +8,7 @@ import { buttonClassName } from '../../components/ui/Button.js';
 import { Layout } from '../../components/layout/Layout.js';
 import { LoadingState } from '../../components/ui/LoadingState.js';
 import { useAuth } from '../../contexts/AuthContext.js';
-import { TwoFactorNotice } from '../../components/TwoFactorNotice.js';
+import { TwoFactorNotice } from '../../components/auth/TwoFactorNotice.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useAdminAccess } from '../../hooks/useAdminAccess.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';

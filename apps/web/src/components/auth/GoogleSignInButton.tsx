@@ -1,4 +1,4 @@
-import { useAuth } from '../contexts/AuthContext.js';
+import { useAuth } from '../../contexts/AuthContext.js';
 
 const GoogleLogo = () => (
   <svg viewBox="0 0 24 24" aria-hidden="true" className="size-[18px]">
