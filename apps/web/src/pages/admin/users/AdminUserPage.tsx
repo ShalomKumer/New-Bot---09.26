@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router';
 import type { AdminUserDetail } from '../../../api/adminUsersClient.js';
 import { ApiError } from '../../../api/http.js';
 import { ADMIN_USER_NOT_FOUND_MESSAGE, describeError } from '../../../api/messages.js';
-import { Alert } from '../../../components/Alert.js';
+import { Alert } from '../../../components/ui/Alert.js';
 import { Badge } from '../../../components/Badge.js';
 import { Fact } from '../../../components/Fact.js';
 import { Layout } from '../../../components/Layout.js';

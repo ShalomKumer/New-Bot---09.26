@@ -1,5 +1,5 @@
 import { Link, Navigate } from 'react-router';
-import { Alert } from '../components/Alert.js';
+import { Alert } from '../components/ui/Alert.js';
 import { buttonClassName } from '../components/Button.js';
 import { Layout, SITE_NAME } from '../components/Layout.js';
 import { LEGAL_PATHS } from '../components/LegalLink.js';

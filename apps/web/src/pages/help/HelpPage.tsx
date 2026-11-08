@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { Alert } from '../../components/Alert.js';
+import { Alert } from '../../components/ui/Alert.js';
 import { buttonClassName } from '../../components/Button.js';
 import { Layout } from '../../components/Layout.js';
 import { inlineLinkClassName } from '../../components/links.js';

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef } from 'react';
-import { Alert } from '../../components/Alert.js';
+import { Alert } from '../../components/ui/Alert.js';
 import { Button } from '../../components/Button.js';
 import { CopyButton } from '../../components/CopyButton.js';
 

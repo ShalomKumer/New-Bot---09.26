@@ -1,7 +1,7 @@
 import { EXCHANGE_NAMES } from '@app/shared';
 import type { ExchangeId } from '@app/shared';
 import type { CatalogBot } from '../../api/botsClient.js';
-import { Alert } from '../../components/Alert.js';
+import { Alert } from '../../components/ui/Alert.js';
 import { Button } from '../../components/Button.js';
 import { StartBotForm } from './StartBotForm.js';
 import { StartNotice } from './StartNotice.js';

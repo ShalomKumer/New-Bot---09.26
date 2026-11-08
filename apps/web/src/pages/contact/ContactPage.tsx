@@ -5,7 +5,7 @@ import { CONTACT_TOPICS, CONTACT_VISITOR_MESSAGE_DAYS, type ContactTopic } from 
 import { invalidFieldsOf } from '../../api/fieldErrors.js';
 import { ApiError } from '../../api/http.js';
 import { describeError, SECRET_IN_MESSAGE } from '../../api/messages.js';
-import { Alert } from '../../components/Alert.js';
+import { Alert } from '../../components/ui/Alert.js';
 import { buttonClassName, Button } from '../../components/Button.js';
 import { Input } from '../../components/Input.js';
 import { Layout } from '../../components/Layout.js';

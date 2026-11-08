@@ -9,7 +9,7 @@ import {
 } from '@app/shared';
 import type { AdminUserSummary, ListAdminUsersQuery } from '../../../api/adminUsersClient.js';
 import { describeError } from '../../../api/messages.js';
-import { Alert } from '../../../components/Alert.js';
+import { Alert } from '../../../components/ui/Alert.js';
 import { Badge, type BadgeTone } from '../../../components/Badge.js';
 import { Button } from '../../../components/Button.js';
 import { Input } from '../../../components/Input.js';

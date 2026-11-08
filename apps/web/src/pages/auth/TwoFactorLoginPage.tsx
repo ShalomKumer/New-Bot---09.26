@@ -3,7 +3,7 @@ import type { ChangeEvent, FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { ApiError } from '../../api/authClient.js';
 import { describeError } from '../../api/messages.js';
-import { Alert } from '../../components/Alert.js';
+import { Alert } from '../../components/ui/Alert.js';
 import { Button, buttonClassName } from '../../components/Button.js';
 import { returnPathOf } from '../../components/guards.js';
 import { Layout } from '../../components/Layout.js';

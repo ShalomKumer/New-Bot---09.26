@@ -7,7 +7,7 @@ import type {
   ListAdminMessagesQuery,
 } from '../../../api/adminMessagesClient.js';
 import { describeError } from '../../../api/messages.js';
-import { Alert } from '../../../components/Alert.js';
+import { Alert } from '../../../components/ui/Alert.js';
 import { Badge } from '../../../components/Badge.js';
 import { Button } from '../../../components/Button.js';
 import { Layout } from '../../../components/Layout.js';

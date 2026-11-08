@@ -3,7 +3,7 @@ import type { ChangeEvent, FormEvent } from 'react';
 import { Link } from 'react-router';
 import { invalidFieldsOf } from '../../api/fieldErrors.js';
 import { describeError } from '../../api/messages.js';
-import { Alert } from '../../components/Alert.js';
+import { Alert } from '../../components/ui/Alert.js';
 import { Button } from '../../components/Button.js';
 import { Input } from '../../components/Input.js';
 import { Layout } from '../../components/Layout.js';

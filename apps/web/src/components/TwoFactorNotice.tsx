@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { Alert } from './Alert.js';
+import { Alert } from './ui/Alert.js';
 
 /** For an admin whose account has no two-factor yet: why the admin tools are missing, and the way to them. */
 export const TwoFactorNotice = () => (

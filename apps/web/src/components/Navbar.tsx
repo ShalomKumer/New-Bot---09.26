@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../contexts/AuthContext.js';
 import { useTheme } from '../contexts/ThemeContext.js';
-import { Alert } from './Alert.js';
+import { Alert } from './ui/Alert.js';
 import { CloseIcon, MenuIcon, MoonIcon, SunIcon } from './icons.js';
 
 const iconButton =

@@ -4,7 +4,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { ApiError } from '../../api/authClient.js';
 import type { TwoFactorSetup } from '../../api/authClient.js';
 import { describeError } from '../../api/messages.js';
-import { Alert } from '../../components/Alert.js';
+import { Alert } from '../../components/ui/Alert.js';
 import { Button } from '../../components/Button.js';
 import { CopyButton } from '../../components/CopyButton.js';
 import { Input } from '../../components/Input.js';

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import type { ExchangeId } from '@app/shared';
 import type { Guide } from '../../api/botsClient.js';
 import { describeError } from '../../api/messages.js';
-import { Alert } from '../../components/Alert.js';
+import { Alert } from '../../components/ui/Alert.js';
 import { Button } from '../../components/Button.js';
 import { LoadingState } from '../../components/LoadingState.js';
 import { TextButton } from '../../components/TextButton.js';

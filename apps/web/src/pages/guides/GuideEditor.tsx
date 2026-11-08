@@ -10,7 +10,7 @@ import type { ExchangeId, GuideBlock, GuideStep } from '@app/shared';
 import type { Guide } from '../../api/botsClient.js';
 import { ApiError } from '../../api/http.js';
 import { describeError } from '../../api/messages.js';
-import { Alert } from '../../components/Alert.js';
+import { Alert } from '../../components/ui/Alert.js';
 import { Button, buttonClassName } from '../../components/Button.js';
 import { Input } from '../../components/Input.js';
 import { TextButton } from '../../components/TextButton.js';
