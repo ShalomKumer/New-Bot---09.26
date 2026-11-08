@@ -15,17 +15,17 @@ import { Layout } from '../../components/layout/Layout.js';
 import { TextButton } from '../../components/ui/TextButton.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useAuth } from '../../contexts/AuthContext.js';
-import { focusPageHeading } from '../../hooks/focusPageHeading.js';
+import { focusPageHeading } from '../../lib/focusPageHeading.js';
 import { useCooldown } from '../../hooks/useCooldown.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import { shownAccountVersions } from '../../legal/documents.js';
 import {
   PASSWORD_MIN_LENGTH,
-  validateDisplayName,
-  validateEmail,
   validateNewPassword,
   validatePasswordConfirmation,
-} from './validation.js';
+} from '../../lib/validation/password.js';
+import { validateDisplayName } from '../../lib/validation/displayName.js';
+import { validateEmail } from '../../lib/validation/email.js';
 
 type Field = 'displayName' | 'email' | 'password' | 'confirmation';
 type Values = Record<Field, string>;

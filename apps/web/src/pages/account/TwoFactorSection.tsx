@@ -14,10 +14,10 @@ import { useAuth } from '../../contexts/AuthContext.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import {
   normalizeTwoFactorCode,
-  validateExistingPassword,
   validateSecondFactor,
   validateTwoFactorCode,
-} from '../auth/validation.js';
+} from '../../lib/validation/secondFactor.js';
+import { validateExistingPassword } from '../../lib/validation/password.js';
 import { BackupCodesPanel } from './BackupCodesPanel.js';
 import { sectionClassName } from './sectionStyle.js';
 

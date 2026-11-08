@@ -16,10 +16,10 @@ import { Textarea } from '../../components/ui/Textarea.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { useContactClient } from '../../contexts/ContactClientContext.js';
-import { focusPageHeading } from '../../hooks/focusPageHeading.js';
+import { focusPageHeading } from '../../lib/focusPageHeading.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import { CONTACT_TOPIC_LABELS } from '../../lib/contactTopics.js';
-import { validateEmail } from '../auth/validation.js';
+import { validateEmail } from '../../lib/validation/email.js';
 import { isTopic, validateMessage, validateTopic } from './validation.js';
 
 /** The limit per IP and the limit per account both answer 429, so the words do not say which, nor for how long. */

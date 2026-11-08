@@ -10,7 +10,7 @@ import { Layout } from '../../components/layout/Layout.js';
 import { TwoFactorCodeInput } from '../../components/form/TwoFactorCodeInput.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
-import { normalizeTwoFactorCode, validateSecondFactor } from './validation.js';
+import { normalizeTwoFactorCode, validateSecondFactor } from '../../lib/validation/secondFactor.js';
 
 /**
  * The second step of signing in, for an account with two-factor on: the password (or Google) was

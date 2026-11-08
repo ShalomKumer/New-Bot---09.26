@@ -11,14 +11,14 @@ import { Layout } from '../../components/layout/Layout.js';
 import { LoadingState } from '../../components/ui/LoadingState.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useAuth } from '../../contexts/AuthContext.js';
-import { focusPageHeading } from '../../hooks/focusPageHeading.js';
+import { focusPageHeading } from '../../lib/focusPageHeading.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import { describeAddPasswordError } from '../auth/googleErrors.js';
 import {
   PASSWORD_MIN_LENGTH,
   validateNewPassword,
   validatePasswordConfirmation,
-} from '../auth/validation.js';
+} from '../../lib/validation/password.js';
 
 /**
  * loading: asking the API how this account signs in.

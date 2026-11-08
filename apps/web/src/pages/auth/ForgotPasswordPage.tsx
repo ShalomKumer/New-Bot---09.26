@@ -9,10 +9,10 @@ import { Input } from '../../components/ui/Input.js';
 import { Layout } from '../../components/layout/Layout.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useAuth } from '../../contexts/AuthContext.js';
-import { focusPageHeading } from '../../hooks/focusPageHeading.js';
+import { focusPageHeading } from '../../lib/focusPageHeading.js';
 import { useCooldown } from '../../hooks/useCooldown.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
-import { validateEmail } from './validation.js';
+import { validateEmail } from '../../lib/validation/email.js';
 
 /** Mirrors the API's per-account cooldown between two reset emails. */
 export const RESET_REQUEST_COOLDOWN_SECONDS = 60;

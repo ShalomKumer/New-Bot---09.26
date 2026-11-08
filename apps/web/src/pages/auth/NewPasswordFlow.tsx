@@ -11,15 +11,14 @@ import { TwoFactorCodeInput } from '../../components/form/TwoFactorCodeInput.js'
 import { Layout } from '../../components/layout/Layout.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useAuth } from '../../contexts/AuthContext.js';
-import { focusPageHeading } from '../../hooks/focusPageHeading.js';
+import { focusPageHeading } from '../../lib/focusPageHeading.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
+import { normalizeTwoFactorCode, validateSecondFactor } from '../../lib/validation/secondFactor.js';
 import {
-  normalizeTwoFactorCode,
   PASSWORD_MIN_LENGTH,
   validateNewPassword,
   validatePasswordConfirmation,
-  validateSecondFactor,
-} from './validation.js';
+} from '../../lib/validation/password.js';
 import { tokenOfHash } from './tokenOfHash.js';
 
 type Field = 'password' | 'confirmation' | 'twoFactorCode';

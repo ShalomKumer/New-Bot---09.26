@@ -10,7 +10,8 @@ import { Input } from '../../components/ui/Input.js';
 import { TextButton } from '../../components/ui/TextButton.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
-import { validateExistingPassword, validateNewEmail } from './validation.js';
+import { validateExistingPassword } from '../../lib/validation/password.js';
+import { validateNewEmail } from '../../lib/validation/email.js';
 
 type Field = 'email' | 'currentPassword';
 type Errors = Partial<Record<Field, string | undefined>>;

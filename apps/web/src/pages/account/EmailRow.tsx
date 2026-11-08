@@ -12,12 +12,9 @@ import { TwoFactorCodeInput } from '../../components/form/TwoFactorCodeInput.js'
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
-import {
-  normalizeTwoFactorCode,
-  validateExistingPassword,
-  validateNewEmail,
-  validateSecondFactor,
-} from '../auth/validation.js';
+import { normalizeTwoFactorCode, validateSecondFactor } from '../../lib/validation/secondFactor.js';
+import { validateExistingPassword } from '../../lib/validation/password.js';
+import { validateNewEmail } from '../../lib/validation/email.js';
 
 type Field = 'newEmail' | 'currentPassword' | 'twoFactorCode';
 type Errors = Partial<Record<Field, string | undefined>>;

@@ -13,7 +13,7 @@ import { Switch } from '../../components/ui/Switch.js';
 import { TextButton } from '../../components/ui/TextButton.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
-import { focusPageHeading } from '../../hooks/focusPageHeading.js';
+import { focusPageHeading } from '../../lib/focusPageHeading.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
 import { validateLabel } from '../../components/exchange-account/accountValidation.js';
 import { ReplaceKeyForm } from './ReplaceKeyForm.js';

@@ -14,7 +14,8 @@ import { Layout } from '../../components/layout/Layout.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import { describeGoogleError } from './googleErrors.js';
-import { validateEmail, validateExistingPassword } from './validation.js';
+import { validateEmail } from '../../lib/validation/email.js';
+import { validateExistingPassword } from '../../lib/validation/password.js';
 
 type Field = 'email' | 'password';
 type Values = Record<Field, string>;

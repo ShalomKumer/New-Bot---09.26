@@ -109,7 +109,7 @@ prop, so every route has its own title for tabs, history and screen readers.
   scroll position would otherwise stay. Not on the first render (that is the browser's page load), not
   for `?step=` changes (a page's own business), and not when the page already put focus in its
   content (an `autoFocus` field, or an in-flow heading through `useFocusOnMount`). `h1` and `main`
-  are `tabIndex={-1}`; `hooks/focusPageHeading.ts` is the same move for a page whose focused control
+  are `tabIndex={-1}`; `lib/focusPageHeading.ts` is the same move for a page whose focused control
   was removed (a deleted bot's card).
 - **Touch targets.** The text buttons in a card (`components/ui/TextButton.tsx`) are 44px high, like the pill
   buttons, and `aria-disabled` dims one without taking it out of the tab order. A row with its own button per
@@ -200,7 +200,7 @@ alike.
 
 ## Forms
 
-Client-side checks (`pages/auth/validation.ts`,
+Client-side checks (`lib/validation/*.ts`,
 `components/exchange-account/accountValidation.ts`, `pages/strategies/validation.ts`)
 mirror the API's rules - purely for fast feedback. The API validates again;
 its `VALIDATION_ERROR` details are mapped back onto the fields in Hebrew via

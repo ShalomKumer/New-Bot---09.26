@@ -15,7 +15,7 @@ import { LoadingState } from '../../../components/ui/LoadingState.js';
 import { Moment } from '../../../components/ui/Moment.js';
 import { useAdminMessagesClient } from '../../../contexts/AdminMessagesClientContext.js';
 import { useAnnounce } from '../../../contexts/AnnouncerContext.js';
-import { focusPageHeading } from '../../../hooks/focusPageHeading.js';
+import { focusPageHeading } from '../../../lib/focusPageHeading.js';
 import { useRedirectOnEmailNotVerified } from '../../../hooks/useRedirectOnEmailNotVerified.js';
 import { CONTACT_TOPIC_LABELS } from '../../../lib/contactTopics.js';
 import { labelOr } from '../../../lib/labels.js';

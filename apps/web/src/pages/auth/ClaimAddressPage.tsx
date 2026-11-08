@@ -10,16 +10,16 @@ import { Input } from '../../components/ui/Input.js';
 import { Layout } from '../../components/layout/Layout.js';
 import { AccountDocumentsCheckbox } from '../../components/form/LegalCheckboxes.js';
 import { useAuth } from '../../contexts/AuthContext.js';
-import { focusPageHeading } from '../../hooks/focusPageHeading.js';
+import { focusPageHeading } from '../../lib/focusPageHeading.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import { shownAccountVersions } from '../../legal/documents.js';
 import { tokenOfHash } from './tokenOfHash.js';
 import {
   PASSWORD_MIN_LENGTH,
-  validateDisplayName,
   validateNewPassword,
   validatePasswordConfirmation,
-} from './validation.js';
+} from '../../lib/validation/password.js';
+import { validateDisplayName } from '../../lib/validation/displayName.js';
 
 type Field = 'displayName' | 'password' | 'confirmation';
 type Values = Record<Field, string>;

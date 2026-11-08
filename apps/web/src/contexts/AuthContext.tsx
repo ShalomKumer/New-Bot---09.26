@@ -24,7 +24,7 @@ import type {
   User,
 } from '../api/authClient.js';
 import type { LegalAcceptance } from '@app/shared';
-import { focusPageHeading } from '../hooks/focusPageHeading.js';
+import { focusPageHeading } from '../lib/focusPageHeading.js';
 import { noSessionSync, type SessionSync } from '../lib/sessionSync.js';
 
 export interface AuthContextValue {

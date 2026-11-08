@@ -10,14 +10,13 @@ import { TwoFactorCodeInput } from '../../components/form/TwoFactorCodeInput.js'
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
+import { normalizeTwoFactorCode, validateSecondFactor } from '../../lib/validation/secondFactor.js';
 import {
-  normalizeTwoFactorCode,
   PASSWORD_MIN_LENGTH,
   validateChangedPassword,
   validateExistingPassword,
   validatePasswordConfirmation,
-  validateSecondFactor,
-} from '../auth/validation.js';
+} from '../../lib/validation/password.js';
 import { sectionClassName } from './sectionStyle.js';
 
 type Field = 'currentPassword' | 'newPassword' | 'confirmation' | 'twoFactorCode';

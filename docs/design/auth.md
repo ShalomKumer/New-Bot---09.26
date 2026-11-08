@@ -45,7 +45,7 @@ band with a huge title, the card hanging from it) and **שתי דלתות** (bot
 Sign-in: Google first, the email form open, errors in the fields, sending, a wrong email or password, the lock after
 failed attempts, no connection. Registration: the same, plus a suggested fix of a mistyped address ("התכוונתם ל-…?"),
 an address already taken, and the link sent to an address that an account never verified (with the 60-second wait
-before another link). Every error is the site's own Hebrew text (`api/messages.ts`, `pages/auth/validation.ts`), and
+before another link). Every error is the site's own Hebrew text (`api/messages.ts`, `lib/validation/*.ts`), and
 focus moves to the first field in error.
 
 Checked in a browser: desktop and phone (390 px), light and dark, no sideways scroll in any state, and every text at

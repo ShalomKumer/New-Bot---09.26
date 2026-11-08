@@ -8,7 +8,7 @@ import { TextButton } from '../../components/ui/TextButton.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
-import { validateDisplayName } from '../auth/validation.js';
+import { validateDisplayName } from '../../lib/validation/displayName.js';
 import { EmailRow } from './EmailRow.js';
 import { sectionClassName } from './sectionStyle.js';
 
