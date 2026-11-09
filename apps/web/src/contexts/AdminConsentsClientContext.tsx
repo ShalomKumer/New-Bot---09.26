@@ -9,6 +9,7 @@ export interface AdminConsentsClientProviderProps {
   readonly children: ReactNode;
 }
 
+/** Gives the pages below it the client of the consents report. */
 export const AdminConsentsClientProvider = ({
   client,
   children,
@@ -18,6 +19,7 @@ export const AdminConsentsClientProvider = ({
   </AdminConsentsClientContext.Provider>
 );
 
+/** The client of the consents report; only inside its provider. */
 export const useAdminConsentsClient = (): AdminConsentsClient => {
   const context = useContext(AdminConsentsClientContext);
   if (context === undefined) {

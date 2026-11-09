@@ -1,5 +1,6 @@
 import { useAuth } from '../../contexts/AuthContext.js';
 
+/** Google's "G" in Google's own colours (the one place where colours that are not the site's are allowed). */
 const GoogleLogo = () => (
   <svg viewBox="0 0 24 24" aria-hidden="true" className="size-[18px]">
     <path

@@ -31,6 +31,7 @@ const SERVER_FIELD_MESSAGES: Readonly<Record<Field, string>> = {
   apiSecret: 'סוד ה-API אינו תקין',
 };
 
+/** The message of each field of the key form that fails its rule; a field that passes has none. */
 const validate = (values: AccountFormValues): Errors => ({
   label: validateLabel(values.label),
   subAccountRef: validateSubAccountRef(values.subAccountRef),
@@ -38,6 +39,7 @@ const validate = (values: AccountFormValues): Errors => ({
   apiSecret: validateApiSecret(values.apiSecret),
 });
 
+/** Whether any field of the form has a message. */
 const hasErrors = (errors: Errors): boolean =>
   Object.values(errors).some((message) => message !== undefined);
 

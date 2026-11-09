@@ -56,6 +56,7 @@ export interface AdminMessagesClientOptions {
   readonly http: HttpClient;
 }
 
+/** Builds the client of the operator's inbox of messages: each method is one call of the API. */
 export const createAdminMessagesClient = ({
   http,
 }: AdminMessagesClientOptions): AdminMessagesClient => ({

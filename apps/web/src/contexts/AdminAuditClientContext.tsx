@@ -9,10 +9,12 @@ export interface AdminAuditClientProviderProps {
   readonly children: ReactNode;
 }
 
+/** Gives the pages below it the client of the security log. */
 export const AdminAuditClientProvider = ({ client, children }: AdminAuditClientProviderProps) => (
   <AdminAuditClientContext.Provider value={client}>{children}</AdminAuditClientContext.Provider>
 );
 
+/** The client of the security log; only inside its provider. */
 export const useAdminAuditClient = (): AdminAuditClient => {
   const context = useContext(AdminAuditClientContext);
   if (context === undefined) {

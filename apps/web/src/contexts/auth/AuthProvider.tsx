@@ -10,6 +10,10 @@ import { useAuthActions } from './useAuthActions.js';
 /** A tab that comes back into view looks at the session again, but not more often than this. */
 const LOOK_AGAIN_EVERY_MS = 10_000;
 
+/**
+ * Holds who is signed in and gives the pages the actions on the session. When the person at the screen changes,
+ * everything below it is built again and the other tabs are told (iron rule S9).
+ */
 export const AuthProvider = ({ client, children, sync = noSessionSync }: AuthProviderProps) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);

@@ -7,6 +7,7 @@ export interface CopyButtonProps {
 
 type Status = 'idle' | 'copied' | 'failed';
 
+/** Puts `value` on the clipboard and says so, also to a screen reader; when the browser refuses, it says that instead. */
 export const CopyButton = ({ value }: CopyButtonProps) => {
   const announce = useAnnounce();
   const [status, setStatus] = useState<Status>('idle');

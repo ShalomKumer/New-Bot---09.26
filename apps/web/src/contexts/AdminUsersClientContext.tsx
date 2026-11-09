@@ -9,10 +9,12 @@ export interface AdminUsersClientProviderProps {
   readonly children: ReactNode;
 }
 
+/** Gives the pages below it the client of the operator's list of people. */
 export const AdminUsersClientProvider = ({ client, children }: AdminUsersClientProviderProps) => (
   <AdminUsersClientContext.Provider value={client}>{children}</AdminUsersClientContext.Provider>
 );
 
+/** The client of the operator's list of people; only inside its provider. */
 export const useAdminUsersClient = (): AdminUsersClient => {
   const context = useContext(AdminUsersClientContext);
   if (context === undefined) {

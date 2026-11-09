@@ -11,6 +11,7 @@ export interface InputProps extends Omit<ComponentProps<'input'>, 'id' | 'classN
 // Emails and passwords are Latin text even on a Hebrew page.
 const LTR_TYPES = new Set(['email', 'password', 'url']);
 
+/** A labelled text field with its hint and its error; an email, a password and a link are written left to right. */
 export const Input = ({
   label,
   error,

@@ -12,6 +12,7 @@ const LINKS = [
   ['risk', 'גילוי סיכונים'],
 ] as const;
 
+/** The foot of every page: the links to the help pages and to the legal documents. */
 export const Footer = () => (
   <footer className="mx-auto flex w-full max-w-5xl flex-col items-center gap-2 px-4 py-6 text-xs text-ink-muted">
     <nav aria-label="עזרה" className="flex flex-wrap justify-center gap-x-5 gap-y-1">

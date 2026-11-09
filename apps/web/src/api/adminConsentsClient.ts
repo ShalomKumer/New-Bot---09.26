@@ -51,6 +51,7 @@ export interface AdminConsentsClientOptions {
   readonly http: HttpClient;
 }
 
+/** Builds the client of the consents report for the operator: one call, counts only. */
 export const createAdminConsentsClient = ({
   http,
 }: AdminConsentsClientOptions): AdminConsentsClient => ({

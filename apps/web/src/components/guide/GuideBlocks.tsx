@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { GuideBlock } from '@app/shared';
 
+/** One screenshot of a guide; when it cannot be loaded, the text says so instead of leaving a hole. */
 const GuideImage = ({ src, alt }: { readonly src: string; readonly alt: string }) => {
   const [failed, setFailed] = useState(false);
 

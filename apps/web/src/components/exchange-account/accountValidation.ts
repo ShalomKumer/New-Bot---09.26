@@ -9,6 +9,7 @@ const SUB_ACCOUNT_REF_MAX_LENGTH = 200;
 const SECRET_MIN_LENGTH = 10;
 const SECRET_MAX_LENGTH = 256;
 
+/** The name given to the sub-account: typed, and not too long. */
 export const validateLabel = (label: string): string | undefined => {
   const length = label.trim().length;
   if (length === 0) return 'נא להזין שם לתת-החשבון';
@@ -16,6 +17,7 @@ export const validateLabel = (label: string): string | undefined => {
   return undefined;
 };
 
+/** The id of the sub-account at the exchange: typed, and not too long. */
 export const validateSubAccountRef = (value: string): string | undefined => {
   const length = value.trim().length;
   if (length === 0) return 'נא להזין את מזהה חשבון המשנה';
@@ -35,8 +37,10 @@ const validateSecret = (value: string, emptyMessage: string): string | undefined
   return undefined;
 };
 
+/** The API key: typed, and of a length the API accepts. */
 export const validateApiKey = (value: string): string | undefined =>
   validateSecret(value, 'נא להזין מפתח API');
 
+/** The API secret: typed, and of a length the API accepts. */
 export const validateApiSecret = (value: string): string | undefined =>
   validateSecret(value, 'נא להזין סוד API');

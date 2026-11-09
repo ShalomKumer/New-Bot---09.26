@@ -10,6 +10,7 @@ export interface ExchangePickerProps {
 
 type Availability = 'available' | 'soon' | 'not-for-strategy';
 
+/** Whether an exchange can be picked for this strategy, is not supported yet, or is not offered by the strategy. */
 const availabilityOf = (
   id: ExchangeId,
   supportedExchanges: readonly ExchangeId[],

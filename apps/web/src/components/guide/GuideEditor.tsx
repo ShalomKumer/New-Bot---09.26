@@ -54,6 +54,7 @@ interface BlockEditorProps {
   readonly onRemove: () => void;
 }
 
+/** The editor of one block of a step - its text, or its picture with the alt text - and the buttons that move or remove it. */
 const BlockEditor = ({
   block,
   stepNumber,

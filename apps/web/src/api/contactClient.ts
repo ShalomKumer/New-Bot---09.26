@@ -24,6 +24,7 @@ export interface ContactClientOptions {
   readonly http: HttpClient;
 }
 
+/** Builds the client of the contact form: each method is one call of the API. */
 export const createContactClient = ({ http }: ContactClientOptions): ContactClient => ({
   sendAsVisitor: async (message) => {
     await http.request<{ sent: true }>('/api/contact', {

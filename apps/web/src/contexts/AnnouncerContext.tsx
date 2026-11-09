@@ -46,6 +46,7 @@ export const AnnouncerProvider = ({ children }: AnnouncerProviderProps) => {
   );
 };
 
+/** Tells a screen reader a short message through the page's one live region; only inside an `AnnouncerProvider`. */
 export const useAnnounce = (): Announce => {
   const context = useContext(AnnouncerContext);
   if (context === undefined) {
