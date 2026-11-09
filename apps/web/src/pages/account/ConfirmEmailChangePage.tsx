@@ -31,6 +31,7 @@ const CHANGED_MESSAGE = 'החשבון השתנה בזמן האישור, והקי
 const isFinal = (error: unknown): boolean =>
   error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 429;
 
+/** What the page shows for a failed confirmation: the words for the code the API answered with. */
 const failureOf = (error: unknown): Outcome => {
   const code = error instanceof ApiError ? error.code : undefined;
   return {

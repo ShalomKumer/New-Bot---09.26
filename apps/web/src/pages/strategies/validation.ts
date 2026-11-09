@@ -24,6 +24,7 @@ export const validateBotKey = (value: string): string | undefined => {
   return undefined;
 };
 
+/** The message for a name that is empty or outside the allowed length; nothing for a valid one. */
 export const validateBotName = (value: string): string | undefined => {
   const length = value.trim().length;
   if (length === 0) return 'נא להזין שם לאסטרטגיה';
@@ -33,16 +34,19 @@ export const validateBotName = (value: string): string | undefined => {
   return undefined;
 };
 
+/** The message for a short description that is too long; nothing for a valid one. */
 export const validateShortDescription = (value: string): string | undefined =>
   value.trim().length > SHORT_DESCRIPTION_MAX_LENGTH
     ? `התיאור הקצר יכול להכיל עד ${SHORT_DESCRIPTION_MAX_LENGTH} תווים`
     : undefined;
 
+/** The message for a description that is too long; nothing for a valid one. */
 export const validateDescription = (value: string): string | undefined =>
   value.trim().length > DESCRIPTION_MAX_LENGTH
     ? `התיאור יכול להכיל עד ${DESCRIPTION_MAX_LENGTH} תווים`
     : undefined;
 
+/** The message for an image link that is too long or cannot be used; an empty one is fine. */
 export const validateImageUrl = (value: string): string | undefined => {
   const trimmed = value.trim();
   if (trimmed === '') return undefined;
@@ -58,6 +62,7 @@ export const validateImageUrl = (value: string): string | undefined => {
   return undefined;
 };
 
+/** The message for a symbol that is empty or is not letters and digits; nothing for a valid one. */
 export const validateBotSymbol = (value: string): string | undefined => {
   const trimmed = value.trim().toUpperCase();
   if (trimmed === '') return 'נא להזין את הסימבול הנסחר';
@@ -67,6 +72,7 @@ export const validateBotSymbol = (value: string): string | undefined => {
   return undefined;
 };
 
+/** The message for a time frame that is empty or is not like 1m, 15m, 4h, 1D or 1W; nothing for a valid one. */
 export const validateBotTimeframe = (value: string): string | undefined => {
   const trimmed = value.trim();
   if (trimmed === '') return 'נא להזין טווח זמן';

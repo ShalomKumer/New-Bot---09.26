@@ -9,6 +9,7 @@ import { useFocusOnMount } from '../../hooks/useFocusOnMount.js';
 /** The exchange and the name the user gave the sub-account: how the site names it everywhere. */
 type AccountName = Pick<ConnectionAccount, 'exchange' | 'label'>;
 
+/** An account in words: the exchange and the name of the sub-account. */
 const nameOf = ({ exchange, label }: AccountName) => `${EXCHANGE_NAMES[exchange]} · ${label}`;
 
 const HEADING = 'text-xl font-semibold tracking-tight outline-none';

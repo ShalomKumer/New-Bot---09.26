@@ -46,11 +46,16 @@ const PAUSE_REASON_LABELS: Readonly<Record<string, string>> = {
   strategy_deactivated: 'האסטרטגיה כובתה',
 };
 
+/** A document of the consents in words; one this page has no words for is shown as it came. */
 export const documentLabel = (document: string): string => labelOr(DOCUMENT_LABELS, document);
+/** Where a consent was given, in words. */
 export const consentViaLabel = (via: string): string => labelOr(CONSENT_VIA_LABELS, via);
+/** A bot's state in words. */
 export const botStatusLabel = (status: string): string => labelOr(BOT_STATUS_LABELS, status);
+/** Why a bot is paused, in words. */
 export const pauseReasonLabel = (reason: string): string => labelOr(PAUSE_REASON_LABELS, reason);
 
+/** An exchange in words; one this page does not know is shown as it came. */
 export const exchangeLabel = (exchange: string): string => {
   const known = exchangeIdSchema.safeParse(exchange);
   return known.success ? EXCHANGE_NAMES[known.data] : exchange;

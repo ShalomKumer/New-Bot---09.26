@@ -9,12 +9,15 @@ import { SECRET_IN_MESSAGE } from '../../api/messages.js';
 
 /** The checks of the API, asked before sending: a convenience, never the authority (the API checks again). */
 
+/** Whether a text is one of the contact topics. */
 export const isTopic = (value: string): value is ContactTopic =>
   (CONTACT_TOPICS as readonly string[]).includes(value);
 
+/** The message for a topic that is not on the list; nothing for a valid one. */
 export const validateTopic = (value: string): string | undefined =>
   isTopic(value) ? undefined : 'נא לבחור נושא';
 
+/** The message for a text that is too short or too long; nothing for a valid one. */
 export const validateMessage = (value: string): string | undefined => {
   const text = value.trim();
   if (text.length < CONTACT_MESSAGE_MIN_LENGTH) {

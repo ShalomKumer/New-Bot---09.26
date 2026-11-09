@@ -18,6 +18,7 @@ import {
 const LOG_LINK =
   'rounded-full text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent';
 
+/** The line that says a section has nothing to show. */
 const Empty = ({ children }: { readonly children: ReactNode }) => (
   <p className="text-ink-muted">{children}</p>
 );

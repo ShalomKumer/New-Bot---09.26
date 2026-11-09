@@ -17,6 +17,7 @@ import { validateEmail } from '../../lib/validation/email.js';
 /** Mirrors the API's per-account cooldown between two reset emails. */
 export const RESET_REQUEST_COOLDOWN_SECONDS = 60;
 
+/** The link back to the sign-in page. */
 const backToLogin = (
   <p className="text-center text-sm text-ink-muted">
     <Link to="/login" className="font-medium text-accent underline-offset-4 hover:underline">

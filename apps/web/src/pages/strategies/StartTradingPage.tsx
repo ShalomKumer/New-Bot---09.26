@@ -26,6 +26,7 @@ type Load =
       readonly connections: readonly Connection[];
     };
 
+/** The path that starts a bot on a strategy: the exchange, its guide, the sub-account with its key, and the confirmation. */
 export const StartTradingPage = () => {
   const { id } = useParams<{ id: string }>();
   const client = useBotsClient();

@@ -43,6 +43,7 @@ const saveAsFile = (text: string, name: string): void => {
   window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
 };
 
+/** The name of the downloaded file, with today's date in it. */
 const fileName = (): string => `my-data-${new Date().toISOString().slice(0, 10)}.json`;
 
 /**

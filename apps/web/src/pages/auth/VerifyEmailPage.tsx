@@ -24,6 +24,7 @@ interface Notice {
   readonly text: string;
 }
 
+/** The page that verifies the account's address: it redeems the emailed link, or waits for it and offers to send another. */
 export const VerifyEmailPage = () => {
   const { user, verifyEmail, resendVerification } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();

@@ -23,8 +23,10 @@ type Load =
   | { readonly status: 'error'; readonly message: string }
   | { readonly status: 'ready'; readonly strategy: Strategy };
 
+/** Whether a strategy came with the operator's fields (only an admin's answer carries its key). */
 const isAdminBot = (strategy: Strategy): strategy is AdminBot => 'key' in strategy;
 
+/** One strategy's page: what it is and the way to start a bot on it, and for an operator the management panel. */
 export const StrategyDetailPage = () => {
   const { id } = useParams<{ id: string }>();
   const client = useBotsClient();
