@@ -19,6 +19,25 @@ API's `WEB_APP_URL` and `CORS_ORIGINS` already point at `http://localhost:5173`.
 In production either serve the built `dist/` behind the same host as the API,
 or set `VITE_API_URL` (the API origin) at build time and let CORS do its job.
 
+## Folders
+
+`src/pages/<feature>/` holds the pages (a page, its field rules, its tests). What more than one feature uses lives
+outside them:
+
+| Folder                         | What is in it                                                                                                                                                             |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `components/ui/`               | the primitives: Alert, Badge, Button, Checkbox, CopyButton, Fact, Input, LoadingState, Moment, Section, Select, Switch, TextButton, Textarea, the icons, the link classes |
+| `components/form/`             | the fields that know the site: EmailInput, EmailOption, TwoFactorCodeInput, LegalCheckboxes                                                                               |
+| `components/layout/`           | the frame of a page: Layout, Footer, RouteFocus, LegalLink, and `navbar/` (the bar, cut in five)                                                                          |
+| `components/auth/`             | the route guards, the Google button, the two-factor notice                                                                                                                |
+| `components/exchange-account/` | the key form, the exchange picker, the guide wizard (shared by starting a bot and switching its account)                                                                  |
+| `components/guide/`            | the guide editor and the blocks it shows                                                                                                                                  |
+| `lib/validation/`              | the field rules: email, displayName, password, secondFactor                                                                                                               |
+| `api/`, `contexts/`, `hooks/`  | the clients (`authClient.ts` and `botsClient.ts` are entries of `api/auth/` and `api/bots/`), the contexts, the hooks                                                     |
+
+A piece one page lends another stays in the lender's folder and says so in its header (`pages/auth/googleErrors.ts`,
+`pages/my-bots/startedState.ts`, `pages/admin/users/display.ts`).
+
 ## Routes
 
 | Path                                            | Who                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Page                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -146,13 +165,14 @@ concurrent requests, and - where the browser has Web Locks - between the tabs: t
 tabs presenting the same one at once look like a thief, which ends the sign-in) and retries; sign-in routes are exempt. `api/messages.ts`
 maps codes to Hebrew. Server text is never shown to the user.
 
-`api/authClient.ts` (auth), `api/botsClient.ts` (strategies, guides and
-the user's bots) and `api/adminUsersClient.ts` (the operator's list of people, read only) are all built on top of one
+`api/authClient.ts` (auth; the entry of `api/auth/`: `types.ts`, `contract.ts`, `createAuthClient.ts`), `api/botsClient.ts` (strategies, guides and
+the user's bots; the entry of `api/bots/`, the same three files) and `api/adminUsersClient.ts` (the operator's list of people, read only) are all built on top of one
 `HttpClient` - `main.tsx` creates it once and passes it to each, so a burst of requests across, say, `AuthContext`'s
 boot check and a page's data load still rotates the refresh token exactly
 once instead of racing two independent refreshes. `contexts/BotsClientContext`
 (`useBotsClient()`) hands the `botsClient` instance down, and `AdminUsersClientContext` the same for the operator's pages; `contexts/AuthContext.tsx`
-does the same for auth state and checks the session once at boot
+(the entry of `contexts/auth/`: `AuthProvider.tsx`, `useAuthActions.ts` - the memo that builds the value - `types.ts`,
+`authContext.ts`, `useAuth.ts` and `FocusAfterRestart.tsx`) does the same for auth state and checks the session once at boot
 (`GET /api/auth/me`), forgetting the user when a signed-in action answers 401.
 It also counts (`sessionEpoch`) the changes that end every other sign-in and give this browser a new one - a password
 changed or added, two-factor turned on or off, "sign out all others" - so what was loaded about the account's

@@ -1,3 +1,7 @@
+/**
+ * Lent: the words and the tones for a person's status, their legal standing and the exchanges are written once, here,
+ * for the list of people and one person's page. The security log and the consents report read them too.
+ */
 import { EXCHANGE_NAMES, exchangeIdSchema, type LegalStanding, type UserStatus } from '@app/shared';
 import type { BadgeTone } from '../../../components/ui/Badge.js';
 import { labelOr } from '../../../lib/labels.js';
