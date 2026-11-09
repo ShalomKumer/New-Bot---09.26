@@ -4,22 +4,22 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { ApiError } from '../../api/authClient.js';
 import { invalidFieldsOf } from '../../api/fieldErrors.js';
 import { describeError } from '../../api/messages.js';
-import { Alert } from '../../components/Alert.js';
-import { Button, buttonClassName } from '../../components/Button.js';
-import { Input } from '../../components/Input.js';
-import { Layout } from '../../components/Layout.js';
-import { AccountDocumentsCheckbox } from '../../components/LegalCheckboxes.js';
+import { Alert } from '../../components/ui/Alert.js';
+import { Button, buttonClassName } from '../../components/ui/Button.js';
+import { Input } from '../../components/ui/Input.js';
+import { Layout } from '../../components/layout/Layout.js';
+import { AccountDocumentsCheckbox } from '../../components/form/LegalCheckboxes.js';
 import { useAuth } from '../../contexts/AuthContext.js';
-import { focusPageHeading } from '../../hooks/focusPageHeading.js';
+import { focusPageHeading } from '../../lib/focusPageHeading.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import { shownAccountVersions } from '../../legal/documents.js';
 import { tokenOfHash } from './tokenOfHash.js';
 import {
   PASSWORD_MIN_LENGTH,
-  validateDisplayName,
   validateNewPassword,
   validatePasswordConfirmation,
-} from './validation.js';
+} from '../../lib/validation/password.js';
+import { validateDisplayName } from '../../lib/validation/displayName.js';
 
 type Field = 'displayName' | 'password' | 'confirmation';
 type Values = Record<Field, string>;

@@ -9,7 +9,7 @@ import {
   HOME_PENDING_NOTICE,
   HOME_STEPS,
 } from '../home/content.js';
-import { LEGAL_PATHS } from '../components/LegalLink.js';
+import { LEGAL_PATHS } from '../components/layout/LegalLink.js';
 import { RISK } from '../legal/risk.js';
 import { createFakeAuthClient, sampleUser } from '../test/fakeAuthClient.js';
 import { renderApp } from '../test/render.js';

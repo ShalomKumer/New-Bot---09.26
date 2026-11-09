@@ -5,17 +5,24 @@ import type { ExchangeId } from '@app/shared';
 import type { Connection, ConnectionBot } from '../../api/botsClient.js';
 import { ApiError } from '../../api/http.js';
 import { describeError } from '../../api/messages.js';
-import { Alert } from '../../components/Alert.js';
-import { Button } from '../../components/Button.js';
-import { Layout } from '../../components/Layout.js';
-import { LoadingState } from '../../components/LoadingState.js';
+import { Alert } from '../../components/ui/Alert.js';
+import { Button } from '../../components/ui/Button.js';
+import { Layout } from '../../components/layout/Layout.js';
+import { LoadingState } from '../../components/ui/LoadingState.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
 import { NotFoundPage } from '../NotFoundPage.js';
-import { AccountForm, type AccountFormValues } from '../strategies/AccountForm.js';
-import { ExchangePicker } from '../strategies/ExchangePicker.js';
-import { GuideWizard, type KeyStepProps, type WizardStep } from '../strategies/GuideWizard.js';
-import { parseWizardStep } from '../strategies/wizardStep.js';
+import {
+  AccountForm,
+  type AccountFormValues,
+} from '../../components/exchange-account/AccountForm.js';
+import { ExchangePicker } from '../../components/exchange-account/ExchangePicker.js';
+import {
+  GuideWizard,
+  type KeyStepProps,
+  type WizardStep,
+} from '../../components/exchange-account/GuideWizard.js';
+import { parseWizardStep } from '../../components/exchange-account/wizardStep.js';
 import { SwitchConfirm, SwitchDone, type SwitchFailure } from './SwitchConfirm.js';
 
 const TITLE = 'החלפת חשבון מסחר';

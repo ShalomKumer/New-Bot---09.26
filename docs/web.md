@@ -19,6 +19,25 @@ API's `WEB_APP_URL` and `CORS_ORIGINS` already point at `http://localhost:5173`.
 In production either serve the built `dist/` behind the same host as the API,
 or set `VITE_API_URL` (the API origin) at build time and let CORS do its job.
 
+## Folders
+
+`src/pages/<feature>/` holds the pages (a page, its field rules, its tests). What more than one feature uses lives
+outside them:
+
+| Folder                         | What is in it                                                                                                                                                             |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `components/ui/`               | the primitives: Alert, Badge, Button, Checkbox, CopyButton, Fact, Input, LoadingState, Moment, Section, Select, Switch, TextButton, Textarea, the icons, the link classes |
+| `components/form/`             | the fields that know the site: EmailInput, EmailOption, TwoFactorCodeInput, LegalCheckboxes                                                                               |
+| `components/layout/`           | the frame of a page: Layout, Footer, RouteFocus, LegalLink, and `navbar/` (the bar, cut in five)                                                                          |
+| `components/auth/`             | the route guards, the Google button, the two-factor notice                                                                                                                |
+| `components/exchange-account/` | the key form, the exchange picker, the guide wizard (shared by starting a bot and switching its account)                                                                  |
+| `components/guide/`            | the guide editor and the blocks it shows                                                                                                                                  |
+| `lib/validation/`              | the field rules: email, displayName, password, secondFactor                                                                                                               |
+| `api/`, `contexts/`, `hooks/`  | the clients (`authClient.ts` and `botsClient.ts` are entries of `api/auth/` and `api/bots/`), the contexts, the hooks                                                     |
+
+A piece one page lends another stays in the lender's folder and says so in its header (`pages/auth/googleErrors.ts`,
+`pages/my-bots/startedState.ts`, `pages/admin/users/display.ts`).
+
 ## Routes
 
 | Path                                            | Who                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Page                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -55,7 +74,7 @@ or set `VITE_API_URL` (the API origin) at build time and let CORS do its job.
 | `/bots/:id/switch-account`                      | verified                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Move a bot to another sub-account or exchange: the exchange choice, the same guide and key form as `/strategies/:id/start`, a check of the key (nothing saved), then a confirmation that writes. The strategy and the exchanges it runs on are read from the bot itself (`connection.bot`), never from the catalog, which lists active strategies only - so a bot whose strategy was switched off can still be moved. The key lives in the page's memory only; `?exchange=…&step=…` is the place in the flow, and a refresh at the confirmation lands back on the key form.                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | anything else                                   | everyone                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Not found (the old `/exchange-accounts` page is gone: a sub-account belongs to its bot).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
-Guards (`components/guards.tsx`): `RequireGuest` sends a signed-in user home
+Guards (`components/auth/guards.tsx`): `RequireGuest` sends a signed-in user home
 (or to `/verify-email` when unverified) - **or back to the path that sent them to sign in**, taken from
 `location.state` right here: the login page has not navigated yet when this guard sees the new user, and
 without it a person who opened an emailed link while signed out landed on the home page and had to open
@@ -82,12 +101,12 @@ filters in the address (`useSearchParams`) and a draft in the form until the but
 the same for its status and documents filters, and carries what was typed in the search as the router's history
 state (`location.state`), never in the address; the draft follows
 the address by being set while rendering (the documented "adjust state when a prop changes" pattern), not by an
-effect or a remount, so the focus stays on the button that was pressed. Shared by the pages: `components/Select.tsx`
-(a labelled native select), `components/Moment.tsx` (a date as its own piece of text in a mixed-direction line),
-`components/Section.tsx` and `components/Fact.tsx` (a titled card and a term/value line). Non-admins never load the admin API. Return paths must be
+effect or a remount, so the focus stays on the button that was pressed. Shared by the pages: `components/ui/Select.tsx`
+(a labelled native select), `components/ui/Moment.tsx` (a date as its own piece of text in a mixed-direction line),
+`components/ui/Section.tsx` and `components/ui/Fact.tsx` (a titled card and a term/value line). Non-admins never load the admin API. Return paths must be
 in-app (`/...`, never `//host` or a full URL).
 
-Navigation (`components/Navbar.tsx`): from `sm` (640 px) up the product links sit in
+Navigation (`components/layout/navbar/Navbar.tsx`): from `sm` (640 px) up the product links sit in
 the bar; below that a "תפריט" disclosure button opens the same links in a list under
 the bar (`aria-expanded` / `aria-controls`; the current page carries `aria-current`).
 It closes on Escape - focus returns to the button unless it had moved into a form
@@ -104,14 +123,14 @@ prop, so every route has its own title for tabs, history and screen readers.
 - **Skip link.** `Layout` starts with "דלג לתוכן", the first Tab stop, hidden until it has focus. It
   moves focus to `<main id="content" tabindex="-1">` from its click handler and does not touch the
   address (a bare `#content` link would be read by the router as a navigation).
-- **After a route change** `components/RouteFocus.tsx` (rendered after the routes in `App`) puts focus
+- **After a route change** `components/layout/RouteFocus.tsx` (rendered after the routes in `App`) puts focus
   on the new page's `h1` - the control that was pressed is gone with the old page, and the old
   scroll position would otherwise stay. Not on the first render (that is the browser's page load), not
   for `?step=` changes (a page's own business), and not when the page already put focus in its
   content (an `autoFocus` field, or an in-flow heading through `useFocusOnMount`). `h1` and `main`
-  are `tabIndex={-1}`; `hooks/focusPageHeading.ts` is the same move for a page whose focused control
+  are `tabIndex={-1}`; `lib/focusPageHeading.ts` is the same move for a page whose focused control
   was removed (a deleted bot's card).
-- **Touch targets.** The text buttons in a card (`components/TextButton.tsx`) are 44px high, like the pill
+- **Touch targets.** The text buttons in a card (`components/ui/TextButton.tsx`) are 44px high, like the pill
   buttons, and `aria-disabled` dims one without taking it out of the tab order. A row with its own button per
   item (the devices list) names each button by the whole row (`aria-labelledby` = the button's text, the item's
   name and its details), so two rows with the same name are not the same button to a screen reader; when a
@@ -146,13 +165,14 @@ concurrent requests, and - where the browser has Web Locks - between the tabs: t
 tabs presenting the same one at once look like a thief, which ends the sign-in) and retries; sign-in routes are exempt. `api/messages.ts`
 maps codes to Hebrew. Server text is never shown to the user.
 
-`api/authClient.ts` (auth), `api/botsClient.ts` (strategies, guides and
-the user's bots) and `api/adminUsersClient.ts` (the operator's list of people, read only) are all built on top of one
+`api/authClient.ts` (auth; the entry of `api/auth/`: `types.ts`, `contract.ts`, `createAuthClient.ts`), `api/botsClient.ts` (strategies, guides and
+the user's bots; the entry of `api/bots/`, the same three files) and `api/adminUsersClient.ts` (the operator's list of people, read only) are all built on top of one
 `HttpClient` - `main.tsx` creates it once and passes it to each, so a burst of requests across, say, `AuthContext`'s
 boot check and a page's data load still rotates the refresh token exactly
 once instead of racing two independent refreshes. `contexts/BotsClientContext`
 (`useBotsClient()`) hands the `botsClient` instance down, and `AdminUsersClientContext` the same for the operator's pages; `contexts/AuthContext.tsx`
-does the same for auth state and checks the session once at boot
+(the entry of `contexts/auth/`: `AuthProvider.tsx`, `useAuthActions.ts` - the memo that builds the value - `types.ts`,
+`authContext.ts`, `useAuth.ts` and `FocusAfterRestart.tsx`) does the same for auth state and checks the session once at boot
 (`GET /api/auth/me`), forgetting the user when a signed-in action answers 401.
 It also counts (`sessionEpoch`) the changes that end every other sign-in and give this browser a new one - a password
 changed or added, two-factor turned on or off, "sign out all others" - so what was loaded about the account's
@@ -200,13 +220,13 @@ alike.
 
 ## Forms
 
-Client-side checks (`pages/auth/validation.ts`,
-`pages/strategies/accountValidation.ts`, `pages/strategies/validation.ts`)
+Client-side checks (`lib/validation/*.ts`,
+`components/exchange-account/accountValidation.ts`, `pages/strategies/validation.ts`)
 mirror the API's rules - purely for fast feedback. The API validates again;
 its `VALIDATION_ERROR` details are mapped back onto the fields in Hebrew via
 `api/fieldErrors.ts`'s `invalidFieldsOf`, shared by every page with a form.
 
-**"Did you mean gmail.com?"** `components/EmailInput.tsx` is the email field of the registration, the "wrong
+**"Did you mean gmail.com?"** `components/form/EmailInput.tsx` is the email field of the registration, the "wrong
 address?" form and the change-email form. When the person leaves it (not while typing) with an address whose
 domain is a keystroke or two from a well-known provider's (`lib/emailSuggestion.ts`: a swapped pair of letters
 counts as one; real lookalikes such as `mail.com` are never "corrected"), a line under the field asks "התכוונתם
@@ -220,7 +240,7 @@ leaves the browser.
 notice in place of the form - a link went to the address - with a "send a new link" button that counts down the
 API's 60 seconds, and a way back to the form with what was typed.
 
-**A control that cannot be used right now keeps its focus.** `components/Button.tsx` is
+**A control that cannot be used right now keeps its focus.** `components/ui/Button.tsx` is
 `aria-disabled` (with the click swallowed) while it is `loading` or `disabled` - never the `disabled`
 attribute, which can make a browser drop the focus of the key the user just pressed - and a form
 holds its fields with `readOnly` while it submits, for the same reason. Enter inside a field
@@ -229,7 +249,7 @@ flight. Genuinely unavailable options (a "coming soon" exchange, "move up" on th
 `disabled`. After a failed attempt `hooks/useFocusFirstInvalid.ts` moves focus to the first field
 marked `aria-invalid` (a form calls `focusFirstInvalid()` next to the `setErrors` that shows them), and
 the form-level message of the earlier attempt is cleared when the next one starts. A longer text
-(a strategy's full description) is `components/Textarea.tsx`, with the same label, hint and error as
+(a strategy's full description) is `components/ui/Textarea.tsx`, with the same label, hint and error as
 `Input`; the strategy page keeps its line breaks (`whitespace-pre-line`).
 
 After a bot is started, `StartBotForm` navigates to `/bots` with `{ startedConnectionId }` in the
@@ -243,7 +263,7 @@ delete a strategy, rotate a webhook secret) never fires on the first click: ever
 page uses the same inline two-step confirm (click → "כן, ..." / "ביטול"
 appear in place) rather than a modal or a native `confirm()`. A one-time
 secret (a bot's webhook secret, shown on create and on rotate) is rendered
-with `components/CopyButton.tsx` and a note that it will never be shown
+with `components/ui/CopyButton.tsx` and a note that it will never be shown
 again - it never touches `localStorage` or a log.
 
 ## Tests

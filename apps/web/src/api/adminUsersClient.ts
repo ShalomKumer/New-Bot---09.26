@@ -90,6 +90,7 @@ export interface AdminUsersClientOptions {
   readonly http: HttpClient;
 }
 
+/** Builds the client of the operator's window on the people who have an account: each method is one call of the API. */
 export const createAdminUsersClient = ({ http }: AdminUsersClientOptions): AdminUsersClient => ({
   listUsers: (query) => {
     const params = new URLSearchParams();

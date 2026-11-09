@@ -49,6 +49,7 @@ export interface AdminAuditClientOptions {
   readonly http: HttpClient;
 }
 
+/** Builds the client of the security log for the operator: one call, with the filters of the page as its query. */
 export const createAdminAuditClient = ({ http }: AdminAuditClientOptions): AdminAuditClient => ({
   listAudit: (query) => {
     const params = new URLSearchParams();

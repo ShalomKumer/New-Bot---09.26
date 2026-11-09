@@ -24,12 +24,14 @@ export class NetworkError extends Error {
   }
 }
 
+/** The error code to use when the answer of the API carries none, chosen by the status alone. */
 const codeForStatus = (status: number): string => {
   if (status === 401) return 'UNAUTHORIZED';
   if (status === 429) return 'TOO_MANY_REQUESTS';
   return status >= 500 ? 'INTERNAL_ERROR' : 'BAD_REQUEST';
 };
 
+/** Whether a value has the shape of one validation issue: a path and a message, both text. */
 const isIssue = (value: unknown): value is ValidationIssue =>
   typeof value === 'object' &&
   value !== null &&
@@ -56,6 +58,7 @@ const toApiError = (status: number, payload: unknown): ApiError => {
   );
 };
 
+/** The JSON body of an answer, or `undefined` when there is none (204) or it is not JSON. */
 const parseBody = async (response: Response): Promise<unknown> => {
   if (response.status === 204) return undefined;
   try {
@@ -98,6 +101,7 @@ export interface HttpClientOptions {
   readonly fetchImpl?: typeof fetch;
 }
 
+/** Builds the one HTTP layer of the app: every call to the API goes through it, with typed errors and one refresh-and-retry when the session ran out. */
 export const createHttpClient = ({
   baseUrl,
   fetchImpl = (...args) => fetch(...args),

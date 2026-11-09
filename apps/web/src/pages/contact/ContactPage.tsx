@@ -5,21 +5,21 @@ import { CONTACT_TOPICS, CONTACT_VISITOR_MESSAGE_DAYS, type ContactTopic } from 
 import { invalidFieldsOf } from '../../api/fieldErrors.js';
 import { ApiError } from '../../api/http.js';
 import { describeError, SECRET_IN_MESSAGE } from '../../api/messages.js';
-import { Alert } from '../../components/Alert.js';
-import { buttonClassName, Button } from '../../components/Button.js';
-import { Input } from '../../components/Input.js';
-import { Layout } from '../../components/Layout.js';
-import { LegalLink } from '../../components/LegalLink.js';
-import { LoadingState } from '../../components/LoadingState.js';
-import { Select } from '../../components/Select.js';
-import { Textarea } from '../../components/Textarea.js';
+import { Alert } from '../../components/ui/Alert.js';
+import { buttonClassName, Button } from '../../components/ui/Button.js';
+import { Input } from '../../components/ui/Input.js';
+import { Layout } from '../../components/layout/Layout.js';
+import { LegalLink } from '../../components/layout/LegalLink.js';
+import { LoadingState } from '../../components/ui/LoadingState.js';
+import { Select } from '../../components/ui/Select.js';
+import { Textarea } from '../../components/ui/Textarea.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { useContactClient } from '../../contexts/ContactClientContext.js';
-import { focusPageHeading } from '../../hooks/focusPageHeading.js';
+import { focusPageHeading } from '../../lib/focusPageHeading.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import { CONTACT_TOPIC_LABELS } from '../../lib/contactTopics.js';
-import { validateEmail } from '../auth/validation.js';
+import { validateEmail } from '../../lib/validation/email.js';
 import { isTopic, validateMessage, validateTopic } from './validation.js';
 
 /** The limit per IP and the limit per account both answer 429, so the words do not say which, nor for how long. */

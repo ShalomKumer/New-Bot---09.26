@@ -24,6 +24,7 @@ export const noSessionSync: SessionSync = {
 
 const CHANNEL_NAME = 'session-change';
 
+/** Whether a message from another tab is one of the two words this channel carries. */
 const isSessionChange = (data: unknown): data is SessionChange =>
   data === 'signed-in' || data === 'signed-out';
 

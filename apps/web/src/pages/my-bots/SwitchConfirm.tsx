@@ -2,8 +2,8 @@ import { useEffect, useRef } from 'react';
 import { Link } from 'react-router';
 import { EXCHANGE_NAMES } from '@app/shared';
 import type { ConnectionAccount } from '../../api/botsClient.js';
-import { Alert } from '../../components/Alert.js';
-import { Button } from '../../components/Button.js';
+import { Alert } from '../../components/ui/Alert.js';
+import { Button } from '../../components/ui/Button.js';
 import { useFocusOnMount } from '../../hooks/useFocusOnMount.js';
 
 /** The exchange and the name the user gave the sub-account: how the site names it everywhere. */

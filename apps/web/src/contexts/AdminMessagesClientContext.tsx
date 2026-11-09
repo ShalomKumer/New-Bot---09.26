@@ -9,6 +9,7 @@ export interface AdminMessagesClientProviderProps {
   readonly children: ReactNode;
 }
 
+/** Gives the pages below it the client of the operator's inbox. */
 export const AdminMessagesClientProvider = ({
   client,
   children,
@@ -18,6 +19,7 @@ export const AdminMessagesClientProvider = ({
   </AdminMessagesClientContext.Provider>
 );
 
+/** The client of the operator's inbox; only inside its provider. */
 export const useAdminMessagesClient = (): AdminMessagesClient => {
   const context = useContext(AdminMessagesClientContext);
   if (context === undefined) {

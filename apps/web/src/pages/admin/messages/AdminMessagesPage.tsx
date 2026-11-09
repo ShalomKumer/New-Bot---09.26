@@ -7,15 +7,15 @@ import type {
   ListAdminMessagesQuery,
 } from '../../../api/adminMessagesClient.js';
 import { describeError } from '../../../api/messages.js';
-import { Alert } from '../../../components/Alert.js';
-import { Badge } from '../../../components/Badge.js';
-import { Button } from '../../../components/Button.js';
-import { Layout } from '../../../components/Layout.js';
-import { LoadingState } from '../../../components/LoadingState.js';
-import { Moment } from '../../../components/Moment.js';
+import { Alert } from '../../../components/ui/Alert.js';
+import { Badge } from '../../../components/ui/Badge.js';
+import { Button } from '../../../components/ui/Button.js';
+import { Layout } from '../../../components/layout/Layout.js';
+import { LoadingState } from '../../../components/ui/LoadingState.js';
+import { Moment } from '../../../components/ui/Moment.js';
 import { useAdminMessagesClient } from '../../../contexts/AdminMessagesClientContext.js';
 import { useAnnounce } from '../../../contexts/AnnouncerContext.js';
-import { focusPageHeading } from '../../../hooks/focusPageHeading.js';
+import { focusPageHeading } from '../../../lib/focusPageHeading.js';
 import { useRedirectOnEmailNotVerified } from '../../../hooks/useRedirectOnEmailNotVerified.js';
 import { CONTACT_TOPIC_LABELS } from '../../../lib/contactTopics.js';
 import { labelOr } from '../../../lib/labels.js';

@@ -3,7 +3,7 @@ import type { ExchangeId } from '@app/shared';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { LEGAL_DOCUMENTS } from '../../legal/documents.js';
 import { startedState } from '../my-bots/startedState.js';
-import { AccountForm } from './AccountForm.js';
+import { AccountForm } from '../../components/exchange-account/AccountForm.js';
 
 export interface StartBotFormProps {
   readonly botId: string;

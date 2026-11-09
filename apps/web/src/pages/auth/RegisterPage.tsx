@@ -4,28 +4,28 @@ import { Link, useNavigate } from 'react-router';
 import { ApiError, isClaimSent } from '../../api/authClient.js';
 import { invalidFieldsOf } from '../../api/fieldErrors.js';
 import { describeError } from '../../api/messages.js';
-import { Alert } from '../../components/Alert.js';
-import { Button } from '../../components/Button.js';
-import { EmailInput } from '../../components/EmailInput.js';
-import { EmailOption } from '../../components/EmailOption.js';
-import { GoogleSignInButton, OrDivider } from '../../components/GoogleSignInButton.js';
-import { Input } from '../../components/Input.js';
-import { AccountDocumentsCheckbox } from '../../components/LegalCheckboxes.js';
-import { Layout } from '../../components/Layout.js';
-import { TextButton } from '../../components/TextButton.js';
+import { Alert } from '../../components/ui/Alert.js';
+import { Button } from '../../components/ui/Button.js';
+import { EmailInput } from '../../components/form/EmailInput.js';
+import { EmailOption } from '../../components/form/EmailOption.js';
+import { GoogleSignInButton, OrDivider } from '../../components/auth/GoogleSignInButton.js';
+import { Input } from '../../components/ui/Input.js';
+import { AccountDocumentsCheckbox } from '../../components/form/LegalCheckboxes.js';
+import { Layout } from '../../components/layout/Layout.js';
+import { TextButton } from '../../components/ui/TextButton.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useAuth } from '../../contexts/AuthContext.js';
-import { focusPageHeading } from '../../hooks/focusPageHeading.js';
+import { focusPageHeading } from '../../lib/focusPageHeading.js';
 import { useCooldown } from '../../hooks/useCooldown.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import { shownAccountVersions } from '../../legal/documents.js';
 import {
   PASSWORD_MIN_LENGTH,
-  validateDisplayName,
-  validateEmail,
   validateNewPassword,
   validatePasswordConfirmation,
-} from './validation.js';
+} from '../../lib/validation/password.js';
+import { validateDisplayName } from '../../lib/validation/displayName.js';
+import { validateEmail } from '../../lib/validation/email.js';
 
 type Field = 'displayName' | 'email' | 'password' | 'confirmation';
 type Values = Record<Field, string>;

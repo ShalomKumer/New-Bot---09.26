@@ -5,16 +5,16 @@ import type { ExchangeId } from '@app/shared';
 import type { CatalogBot, Connection } from '../../api/botsClient.js';
 import { ApiError } from '../../api/http.js';
 import { describeError } from '../../api/messages.js';
-import { Alert } from '../../components/Alert.js';
-import { Layout } from '../../components/Layout.js';
-import { LoadingState } from '../../components/LoadingState.js';
+import { Alert } from '../../components/ui/Alert.js';
+import { Layout } from '../../components/layout/Layout.js';
+import { LoadingState } from '../../components/ui/LoadingState.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
 import { NotFoundPage } from '../NotFoundPage.js';
-import { ExchangePicker } from './ExchangePicker.js';
-import { GuideWizard } from './GuideWizard.js';
+import { ExchangePicker } from '../../components/exchange-account/ExchangePicker.js';
+import { GuideWizard } from '../../components/exchange-account/GuideWizard.js';
 import { StartKeyStep } from './StartKeyStep.js';
-import { parseWizardStep } from './wizardStep.js';
+import { parseWizardStep } from '../../components/exchange-account/wizardStep.js';
 
 type Load =
   | { readonly status: 'loading' }

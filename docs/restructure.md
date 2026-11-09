@@ -5,8 +5,9 @@ file in the folder an experienced programmer would choose, one job per file, the
 apart, and a short comment on every function. It runs between stage 3 (closed by the user on 2026-11-03) and stage 4.
 
 This file is the audit of 2026-11-03 (branch `refactor/restructure-audit`, read only: no code moved in it) and the plan
-the branches after it follow. **Branches 1 and 2 are built (2026-11-03 and 2026-11-04, `refactor/restructure-api-identity`
-and `refactor/restructure-api-trading`; what each did is under "The branches, in order")**; the rest are not. Each branch
+the branches after it follow. **Branches 1, 2 and 3 are built (2026-11-03, 2026-11-04 and 2026-11-09, `refactor/restructure-api-identity`,
+`refactor/restructure-api-trading` and `refactor/restructure-web-foundation`; what each did is under "The branches, in
+order")**; the last one is not. Each branch
 updates this file when it lands.
 
 ## What it is, and what it is not
@@ -177,7 +178,7 @@ api/
   bots/        types.ts, contract.ts, createBotsClient.ts
   botsClient.ts            the entry
 contexts/
-  auth/        AuthProvider.tsx, authActions.ts, useAuth.ts, FocusAfterRestart.tsx
+  auth/        AuthProvider.tsx, authActions.ts, useAuth.ts, FocusAfterRestart.tsx   (built as useAuthActions.ts, a hook: see branch 3)
   AuthContext.tsx          the entry
 ```
 
@@ -291,6 +292,60 @@ of a webhook receiver which is not built yet - is fixed.
   files that still do (branch 1's list) are not touched. Some thirty helpers and constants that were private to a service file
   are exported now, because the split puts them in a file of their own; nothing outside their module imports them. The paths that docs and comments named follow the moves
   (`docs/personal-data.md`, `docs/roadmap.md`, a comment of `account-erasure.ts`).
+
+### Branch 3 (`refactor/restructure-web-foundation`): what it did, and where it left the plan
+
+Nineteen commits: the docs of the roadmap, then one commit per chunk (each followed by a full `pnpm verify` and `graphify update .`), then the
+comments, the docs of the new folders and this note. Shared 84, api 1783 and web 1532 tests before and after; **no test file
+changed but in its paths** (the imports, the path of `components/ui/Button.test.tsx` to `styles/globals.css`, and the test of the
+field rules, which imports from four files instead of one). Every cut was proved against the original on `dev` by a script that
+looks for a code line lost or added (nothing, but the headers of the declarations that gained an `export` and the import lists), the
+comments by transpiling both versions with the comments removed (28 files, the output is identical). An independent QA agent
+(read only) compared the 56 renamed files and the five splits by their syntax trees, with a self-test that catches a changed
+operator, an `await` removed, a swapped `leave()` and `announce`: no BLOCKER, no MAJOR; the order of the 21 hooks of
+`AuthProvider`, the guards, the sign-out and the entries are as they were, there is no new import cycle (0 before, 0 after), and
+the test files and their counts of `it`, `describe` and `expect` are the same. `/security-review` found nothing: the counts of every
+storage, cookie, `postMessage`, console and `dangerouslySetInnerHTML` use are the same at `dev` and at the head.
+
+- `components/` (28 files in one folder) by kind: `ui/` (16 primitives), `form/` (4), `layout/` (Layout, Footer, RouteFocus, LegalLink and
+  `navbar/`), `auth/` (guards, the Google button, the two-factor notice), `exchange-account/` (the key form, the exchange picker, the
+  guide wizard and their rules, from `pages/strategies`) and `guide/` (the editor, its blocks and its helpers). Each of the most
+  connected names (Alert, Button) moved in a chunk of its own.
+- `Navbar.tsx` (250 lines, five jobs) became `layout/navbar/`: `navbarStyles`, `ThemeToggle`, `useProductLinks`, `ProductLinks`,
+  `SessionMenu` (the name and the sign-out, iron rule S9, moved unchanged) and the bar itself (113 lines).
+- `api/authClient.ts` (431 lines) became `api/auth/` (`types` 104, `contract` 135, `createAuthClient` 217) and `api/botsClient.ts` (294)
+  became `api/bots/` (154, 55, 104); the old files stayed as entries (25 and 23 lines) that only re-export, so their 49 and 19
+  importers did not change.
+- `contexts/AuthContext.tsx` (419 lines, iron rule S9) became `contexts/auth/` in three chunks, each verified: `types`, `authContext`,
+  `useAuth` and `FocusAfterRestart`; then the memo that builds the value (`useAuthActions`); then `AuthProvider` (170 lines). The
+  old file is the entry (8 lines), its 41 importers and its tests did not change.
+- The field rules (`pages/auth/validation.ts`, imported by the account, contact and strategies pages too) are in
+  `lib/validation/`: `email`, `displayName`, `password`, `secondFactor`; 16 importers name the file that owns what they use.
+  `focusPageHeading` moved from `hooks/` to `lib/` (it is a function, not a hook). `pages/guides` has no page, so all of it went to
+  `components/guide/`.
+- **Comments:** the top-level functions with no comment in this branch's area went from 68 of 145 to 0 of 146 (55 comments in 28
+  files, by the script that counts the way the audit did).
+- **Beyond the plan, by choice:** `components/guide/` (the plan named only the three pieces of `exchange-account/`: `GuideEditor`
+  and `GuideBlocks` are what `GuideWizard` imports); the split of the field rules in four files; the Navbar cut in six, with the
+  names above; `ThemeToggle` and `useProductLinks` of their own.
+- **Where it differs from the plan:** the actions are a hook, `contexts/auth/useAuthActions.ts`, and not `authActions.ts`. As a plain
+  function that took the ref of the changes, the lint rule `react-hooks/refs` refused it ("passing a ref to a function may read
+  its value during render"); as a hook that holds the same `useMemo`, called at the place the memo was, it passes, and the order of
+  the hooks of the provider is the one it was. Its dependency list gained `changes`, `setSessionEpoch` and `setKeepPage` (a ref and
+  two setters, which never change) because in the hook they are parameters. `<T,>` became `<T>` in the `.ts` file.
+- **Left as it was, on purpose:** the three files that one page lends another (`pages/auth/googleErrors.ts`,
+  `pages/my-bots/startedState.ts`, `pages/admin/users/display.ts`), which now say so in a header; `App.tsx`, `api/http.ts`,
+  `api/messages.ts`, `ThemeContext`, the words as data and `test/`; and the pages, which are the next branch.
+- **Known and left:** `components/auth/guards.tsx` imports two pages (`NotFoundPage`, `TwoFactorNeededPage`), as it did before - a
+  component that imports a page, to fix with the new look of the pages in stage 4; `api/auth/types.ts` holds the two guards
+  `isClaimSent` and `isTwoFactorRequired` beside the types; the four field-rule files repeat one header; about 25 constants and
+  helpers that were private are exported now (`navbarStyles`, `AuthContext`, `FocusAfterRestart`, `AuthActionsDependencies`), and
+  nothing outside their folders imports them; the test of the guide editor now sits under `components/guide/` and imports a page.
+- **The test runs of this branch.** 25 full runs of `pnpm verify` (the numbers are in `docs/roadmap.md`, "Open items"); 6 were red,
+  with timeouts and workers that did not start - never a failed assertion. From the run in which a sampler was added, every red
+  had another project's tests on the machine at the same time, and none of the seven runs with the machine to itself was red.
+  Nothing in the code of this branch was the cause of any of them (one was a docs-only commit), but the cause of the old flaky
+  tests is still not proven.
 
 ## What stays for stage 4
 

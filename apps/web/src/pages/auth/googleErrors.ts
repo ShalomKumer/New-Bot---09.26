@@ -1,3 +1,7 @@
+/**
+ * Lent: the words for the `?error=` codes of the Google callback are written once, here, with the sign-in pages. The
+ * login page and the add-password page of the account area both come back from Google, so both read them.
+ */
 /** `?error=` codes the Google callback may send us (docs/google-oauth.md). */
 const byCode: Readonly<Record<string, string>> = {
   cancelled: 'ההתחברות עם Google בוטלה',

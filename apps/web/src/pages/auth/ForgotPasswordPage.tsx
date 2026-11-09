@@ -3,16 +3,16 @@ import type { ChangeEvent, FormEvent } from 'react';
 import { Link } from 'react-router';
 import { invalidFieldsOf } from '../../api/fieldErrors.js';
 import { describeError } from '../../api/messages.js';
-import { Alert } from '../../components/Alert.js';
-import { Button } from '../../components/Button.js';
-import { Input } from '../../components/Input.js';
-import { Layout } from '../../components/Layout.js';
+import { Alert } from '../../components/ui/Alert.js';
+import { Button } from '../../components/ui/Button.js';
+import { Input } from '../../components/ui/Input.js';
+import { Layout } from '../../components/layout/Layout.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useAuth } from '../../contexts/AuthContext.js';
-import { focusPageHeading } from '../../hooks/focusPageHeading.js';
+import { focusPageHeading } from '../../lib/focusPageHeading.js';
 import { useCooldown } from '../../hooks/useCooldown.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
-import { validateEmail } from './validation.js';
+import { validateEmail } from '../../lib/validation/email.js';
 
 /** Mirrors the API's per-account cooldown between two reset emails. */
 export const RESET_REQUEST_COOLDOWN_SECONDS = 60;

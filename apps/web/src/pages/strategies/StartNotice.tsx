@@ -1,4 +1,4 @@
-import { Alert } from '../../components/Alert.js';
+import { Alert } from '../../components/ui/Alert.js';
 
 /** What the user takes on by starting - shown before the last click, wherever that click is. */
 export const StartNotice = () => (

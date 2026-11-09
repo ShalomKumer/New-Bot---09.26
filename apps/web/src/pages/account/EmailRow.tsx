@@ -3,21 +3,18 @@ import type { ChangeEvent, FormEvent, KeyboardEvent } from 'react';
 import { ApiError } from '../../api/authClient.js';
 import { invalidFieldsOf } from '../../api/fieldErrors.js';
 import { describeError } from '../../api/messages.js';
-import { Alert } from '../../components/Alert.js';
-import { Button } from '../../components/Button.js';
-import { EmailInput } from '../../components/EmailInput.js';
-import { Input } from '../../components/Input.js';
-import { TextButton } from '../../components/TextButton.js';
-import { TwoFactorCodeInput } from '../../components/TwoFactorCodeInput.js';
+import { Alert } from '../../components/ui/Alert.js';
+import { Button } from '../../components/ui/Button.js';
+import { EmailInput } from '../../components/form/EmailInput.js';
+import { Input } from '../../components/ui/Input.js';
+import { TextButton } from '../../components/ui/TextButton.js';
+import { TwoFactorCodeInput } from '../../components/form/TwoFactorCodeInput.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
-import {
-  normalizeTwoFactorCode,
-  validateExistingPassword,
-  validateNewEmail,
-  validateSecondFactor,
-} from '../auth/validation.js';
+import { normalizeTwoFactorCode, validateSecondFactor } from '../../lib/validation/secondFactor.js';
+import { validateExistingPassword } from '../../lib/validation/password.js';
+import { validateNewEmail } from '../../lib/validation/email.js';
 
 type Field = 'newEmail' | 'currentPassword' | 'twoFactorCode';
 type Errors = Partial<Record<Field, string | undefined>>;

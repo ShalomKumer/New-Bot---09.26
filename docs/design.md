@@ -121,7 +121,7 @@ The approved values (2026-10-18, each one approved on its own in the sign-in bra
   whole site, to sit with Rubik. An icon takes the colour of its text.
 - **In Hebrew an icon that points a way is mirrored:** back, sign out, and a link that leaves the site.
 - **Built in stage 4 as our own SVG components**, with Tabler's `LICENSE` kept beside them (iron rule C2); nothing is loaded
-  from another host. They replace the eight icons drawn in `components/icons.tsx`.
+  from another host. They replace the eight icons drawn in `components/ui/icons.tsx`.
 - An icon is decoration next to a word (`aria-hidden`); a button with an icon and no word has an accessible name (A4).
 - Not decided: a two-tone icon (a line with a butter or sky fill) on stickers, from the runner-up Phosphor; decided when a
   page with stickers is designed.
@@ -251,7 +251,7 @@ Google sign-in button, and follow Google's branding guidelines, which allow a li
 neutral button and never a colour of our own. It is Google's **light** theme (the user's choice,
 2026-10-08, after trying the dark one): a white pill with a grey stroke, the same in both of our themes.
 The login and registration pages offer two ways in - Google first, and a `secondary` "המשך עם אימייל"
-that opens the form in its place (`components/EmailOption.tsx`); the form's own submit is `secondary`
+that opens the form in its place (`components/form/EmailOption.tsx`); the form's own submit is `secondary`
 too.
 
 The primary button's label is `text-surface` on `bg-accent` — white on the light accent

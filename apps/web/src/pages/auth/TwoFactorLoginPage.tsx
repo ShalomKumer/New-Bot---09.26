@@ -3,14 +3,14 @@ import type { ChangeEvent, FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { ApiError } from '../../api/authClient.js';
 import { describeError } from '../../api/messages.js';
-import { Alert } from '../../components/Alert.js';
-import { Button, buttonClassName } from '../../components/Button.js';
-import { returnPathOf } from '../../components/guards.js';
-import { Layout } from '../../components/Layout.js';
-import { TwoFactorCodeInput } from '../../components/TwoFactorCodeInput.js';
+import { Alert } from '../../components/ui/Alert.js';
+import { Button, buttonClassName } from '../../components/ui/Button.js';
+import { returnPathOf } from '../../components/auth/guards.js';
+import { Layout } from '../../components/layout/Layout.js';
+import { TwoFactorCodeInput } from '../../components/form/TwoFactorCodeInput.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
-import { normalizeTwoFactorCode, validateSecondFactor } from './validation.js';
+import { normalizeTwoFactorCode, validateSecondFactor } from '../../lib/validation/secondFactor.js';
 
 /**
  * The second step of signing in, for an account with two-factor on: the password (or Google) was

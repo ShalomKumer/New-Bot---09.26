@@ -4,20 +4,20 @@ import { QRCodeSVG } from 'qrcode.react';
 import { ApiError } from '../../api/authClient.js';
 import type { TwoFactorSetup } from '../../api/authClient.js';
 import { describeError } from '../../api/messages.js';
-import { Alert } from '../../components/Alert.js';
-import { Button } from '../../components/Button.js';
-import { CopyButton } from '../../components/CopyButton.js';
-import { Input } from '../../components/Input.js';
-import { TwoFactorCodeInput } from '../../components/TwoFactorCodeInput.js';
+import { Alert } from '../../components/ui/Alert.js';
+import { Button } from '../../components/ui/Button.js';
+import { CopyButton } from '../../components/ui/CopyButton.js';
+import { Input } from '../../components/ui/Input.js';
+import { TwoFactorCodeInput } from '../../components/form/TwoFactorCodeInput.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import {
   normalizeTwoFactorCode,
-  validateExistingPassword,
   validateSecondFactor,
   validateTwoFactorCode,
-} from '../auth/validation.js';
+} from '../../lib/validation/secondFactor.js';
+import { validateExistingPassword } from '../../lib/validation/password.js';
 import { BackupCodesPanel } from './BackupCodesPanel.js';
 import { sectionClassName } from './sectionStyle.js';
 

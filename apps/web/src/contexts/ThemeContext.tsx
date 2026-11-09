@@ -13,6 +13,7 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
+/** Whether a value is one of the two themes. */
 const isTheme = (value: unknown): value is Theme => value === 'light' || value === 'dark';
 
 // Storage can be unavailable (private mode, blocked site data); the app must
@@ -26,6 +27,7 @@ const readStoredTheme = (): Theme => {
   }
 };
 
+/** Remembers the theme for the next visit; if the browser will not, the choice lasts until the page is closed. */
 const storeTheme = (theme: Theme): void => {
   try {
     window.localStorage.setItem(THEME_STORAGE_KEY, theme);
@@ -34,6 +36,7 @@ const storeTheme = (theme: Theme): void => {
   }
 };
 
+/** Holds the theme (light or dark), puts it on the page and remembers it. */
 export const ThemeProvider = ({ children }: { readonly children: ReactNode }) => {
   const [theme, setTheme] = useState<Theme>(readStoredTheme);
 
@@ -51,6 +54,7 @@ export const ThemeProvider = ({ children }: { readonly children: ReactNode }) =>
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 };
 
+/** The theme and the switch for it; only inside a `ThemeProvider`. */
 export const useTheme = (): ThemeContextValue => {
   const context = useContext(ThemeContext);
   if (context === undefined) throw new Error('useTheme must be used within a ThemeProvider');

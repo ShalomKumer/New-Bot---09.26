@@ -2,13 +2,13 @@ import { useId, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { ApiError } from '../../api/authClient.js';
 import { describeError } from '../../api/messages.js';
-import { Alert } from '../../components/Alert.js';
-import { Button } from '../../components/Button.js';
-import { TwoFactorCodeInput } from '../../components/TwoFactorCodeInput.js';
+import { Alert } from '../../components/ui/Alert.js';
+import { Button } from '../../components/ui/Button.js';
+import { TwoFactorCodeInput } from '../../components/form/TwoFactorCodeInput.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
-import { normalizeTwoFactorCode, validateSecondFactor } from '../auth/validation.js';
+import { normalizeTwoFactorCode, validateSecondFactor } from '../../lib/validation/secondFactor.js';
 import { sectionClassName } from './sectionStyle.js';
 
 /**

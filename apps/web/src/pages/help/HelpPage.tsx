@@ -1,8 +1,8 @@
 import { Link } from 'react-router';
-import { Alert } from '../../components/Alert.js';
-import { buttonClassName } from '../../components/Button.js';
-import { Layout } from '../../components/Layout.js';
-import { inlineLinkClassName } from '../../components/links.js';
+import { Alert } from '../../components/ui/Alert.js';
+import { buttonClassName } from '../../components/ui/Button.js';
+import { Layout } from '../../components/layout/Layout.js';
+import { inlineLinkClassName } from '../../components/ui/links.js';
 import { HELP_GROUPS, HELP_NOTICE, type HelpItem } from '../../help/content.js';
 
 /** One question: native disclosure, so it opens with Enter and Space and is found by the browser's own search. */

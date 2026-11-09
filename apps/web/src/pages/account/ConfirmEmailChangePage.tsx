@@ -2,12 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { ApiError } from '../../api/authClient.js';
 import { describeError } from '../../api/messages.js';
-import { Alert } from '../../components/Alert.js';
-import { Button, buttonClassName } from '../../components/Button.js';
-import { Layout } from '../../components/Layout.js';
+import { Alert } from '../../components/ui/Alert.js';
+import { Button, buttonClassName } from '../../components/ui/Button.js';
+import { Layout } from '../../components/layout/Layout.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useAuth } from '../../contexts/AuthContext.js';
-import { focusPageHeading } from '../../hooks/focusPageHeading.js';
+import { focusPageHeading } from '../../lib/focusPageHeading.js';
 
 type Outcome =
   | { readonly status: 'working' }

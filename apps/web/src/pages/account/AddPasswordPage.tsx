@@ -4,21 +4,21 @@ import { Link, useSearchParams } from 'react-router';
 import { ApiError } from '../../api/authClient.js';
 import { invalidFieldsOf } from '../../api/fieldErrors.js';
 import { describeError } from '../../api/messages.js';
-import { Alert } from '../../components/Alert.js';
-import { Button, buttonClassName } from '../../components/Button.js';
-import { Input } from '../../components/Input.js';
-import { Layout } from '../../components/Layout.js';
-import { LoadingState } from '../../components/LoadingState.js';
+import { Alert } from '../../components/ui/Alert.js';
+import { Button, buttonClassName } from '../../components/ui/Button.js';
+import { Input } from '../../components/ui/Input.js';
+import { Layout } from '../../components/layout/Layout.js';
+import { LoadingState } from '../../components/ui/LoadingState.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useAuth } from '../../contexts/AuthContext.js';
-import { focusPageHeading } from '../../hooks/focusPageHeading.js';
+import { focusPageHeading } from '../../lib/focusPageHeading.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import { describeAddPasswordError } from '../auth/googleErrors.js';
 import {
   PASSWORD_MIN_LENGTH,
   validateNewPassword,
   validatePasswordConfirmation,
-} from '../auth/validation.js';
+} from '../../lib/validation/password.js';
 
 /**
  * loading: asking the API how this account signs in.
