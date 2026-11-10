@@ -7,7 +7,7 @@ apart, and a short comment on every function. It runs between stage 3 (closed by
 This file is the audit of 2026-11-03 (branch `refactor/restructure-audit`, read only: no code moved in it) and the plan
 the branches after it follow. **All four branches are built (2026-11-03, 2026-11-04, 2026-11-09 and 2026-11-09, `refactor/restructure-api-identity`,
 `refactor/restructure-api-trading`, `refactor/restructure-web-foundation` and `refactor/restructure-web-pages`; what each did
-is under "The branches, in order")**; the last one waits for its merge. Each branch updates this file when it lands.
+is under "The branches, in order")** and merged (PRs #69, #71, #72 and #73): the restructure is done. Each branch updated this file when it landed.
 
 ## What it is, and what it is not
 
