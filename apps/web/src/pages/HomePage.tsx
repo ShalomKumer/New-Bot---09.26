@@ -22,6 +22,7 @@ import { RISK } from '../legal/risk.js';
 
 const H2 = 'text-xl font-semibold tracking-tight';
 
+/** The notice that the service is still being built; nothing when there is none. */
 const Notice = () => (HOME_NOTICE === null ? null : <Alert tone="info">{HOME_NOTICE}</Alert>);
 
 /** What the service is, how it starts, the risk next to the way in - for whoever is not signed in. */
@@ -145,6 +146,7 @@ const SignedInHome = ({
   </Layout>
 );
 
+/** The home page: the welcome for a visitor, the signed-in home for a person with a verified address, and the way to verify it for one without. */
 export const HomePage = () => {
   const { user, loading } = useAuth();
 

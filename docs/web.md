@@ -21,8 +21,11 @@ or set `VITE_API_URL` (the API origin) at build time and let CORS do its job.
 
 ## Folders
 
-`src/pages/<feature>/` holds the pages (a page, its field rules, its tests). What more than one feature uses lives
-outside them:
+`src/pages/<feature>/` holds the pages. A page is the markup; beside it, `use<Page>.ts` holds its state and its acts (the
+hook takes the page's props and returns every name the markup uses), the extra components it shows are files of their own,
+and the types and rules of a form or a list are a file of their own (`registerForm.ts`, `auditFilters.ts`, ...), with the
+tests. A page that returns nothing when nobody is signed in leaves that to the hook, and returns nothing when the hook does.
+What more than one feature uses lives outside them:
 
 | Folder                         | What is in it                                                                                                                                                             |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

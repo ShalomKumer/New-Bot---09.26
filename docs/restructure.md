@@ -5,10 +5,9 @@ file in the folder an experienced programmer would choose, one job per file, the
 apart, and a short comment on every function. It runs between stage 3 (closed by the user on 2026-11-03) and stage 4.
 
 This file is the audit of 2026-11-03 (branch `refactor/restructure-audit`, read only: no code moved in it) and the plan
-the branches after it follow. **Branches 1, 2 and 3 are built (2026-11-03, 2026-11-04 and 2026-11-09, `refactor/restructure-api-identity`,
-`refactor/restructure-api-trading` and `refactor/restructure-web-foundation`; what each did is under "The branches, in
-order")**; the last one is not. Each branch
-updates this file when it lands.
+the branches after it follow. **All four branches are built (2026-11-03, 2026-11-04, 2026-11-09 and 2026-11-09, `refactor/restructure-api-identity`,
+`refactor/restructure-api-trading`, `refactor/restructure-web-foundation` and `refactor/restructure-web-pages`; what each did
+is under "The branches, in order")**; the last one waits for its merge. Each branch updates this file when it lands.
 
 ## What it is, and what it is not
 
@@ -346,6 +345,56 @@ storage, cookie, `postMessage`, console and `dangerouslySetInnerHTML` use are th
   had another project's tests on the machine at the same time, and none of the seven runs with the machine to itself was red.
   Nothing in the code of this branch was the cause of any of them (one was a docs-only commit), but the cause of the old flaky
   tests is still not proven.
+
+### Branch 4 (`refactor/restructure-web-pages`): what it did, and where it left the plan
+
+Sixteen commits: the roadmap, thirteen chunks of code (each followed by a full `pnpm verify` and `graphify update .`), the
+comments and this note. Shared 84, api 1783 and web 1532 tests before and after, and **not one test file was touched, not even
+a path**: every page and every component kept its name and its place, and the tests import only those. Each cut was proved
+against the original at `dev` by a script outside the repo that reads both as syntax trees: every statement of the body of a
+page is in its hook or kept in the page, unchanged and in the original order; the hook ends with `return { ... }` of plain
+names, and the page takes exactly those names; the returned markup is the same text; every other declaration of the file
+exists once in the new files with the same text (a leading `export`, a trailing comma and the parentheses Prettier puts
+round wrapped markup are formatting and do not count). The script finds a changed line (tested by turning a `setBusy(true)`
+into `setBusy(false)`); the comments were proved by transpiling both versions with the comments removed (17 files, the output is
+identical). No QA agent, as the plan said.
+
+- **The cut.** 19 files over 200 lines: the page keeps the markup, its logic is in `use<Page>.ts` beside it (the hook takes the
+  page's props and returns every name the markup uses), each extra component is in its own file (`BotRow`, `StartedNote`,
+  `SwitchKeyStep`, `DeviceRow`, `Entry`, `PersonFilter`, `FlagsOf`, `Person`, `Sender`, `Message`, `DocumentSection`, `BotCounts`,
+  `Report`, `BlockEditor`), and what a form or a list owns apart from React - its types, its empty values, its rules, its
+  words - is a file of its own (`botNotes.ts`, `switchFlow.ts`, `strategyAdminForm.ts`, `strategyCreateForm.ts`, `auditFilters.ts`,
+  `userFilters.ts`, `messageSearch.ts`, `messageDisplay.ts`, `registerForm.ts`, `claimForm.ts`, `guideUpload.ts`). 47 new files.
+  `MyBotsPage` 573 to 83 lines, `AdminUserPage` 272 to 28, `SessionsSection` 255 to 95, `AdminAuditPage` 450 to 159, `TwoFactorSection`
+  463 to 288 (its hook is 244).
+- **Where it differs from the plan.**
+  - Eight files are still over 200 lines (`BotRow`, `StrategyAdminPanel`, `TwoFactorSection`, `SwitchAccountPage`, `GuideEditor`,
+    `Person`, `ContactPage`, and the hook `useTwoFactorSection`): what is left in the seven components is markup, which stage 4
+    redoes, and cutting a screen into pieces of markup is not a move of what is there.
+  - The props interface lives with the hook (`BotRowProps` in `useBotRow.ts`), so the page imports a type from its hook and the
+    hook imports nothing from the page: no cycle.
+  - A page that returns `null` when nobody is signed in (`TwoFactorSection`, `EmailRow`, `PasswordSection`, `AddPasswordPage`): the
+    early return is among the moved statements, in its place, and the page asks the hook and returns `null` when the hook does
+    (`const state = useX(props); if (state === null) return null;`).
+  - A page with an early return that holds markup (`SwitchAccountPage`, `ContactPage`, `StrategyCreatePage`, the block of
+    `PasswordSection` for an account with no password, the helper of `AddPasswordPage`, the two helpers of the two-factor card)
+    keeps it: the hook is the part of the body before it. `SwitchAccountPage` also keeps its handlers, because they read the
+    loaded bot that its early returns narrow; its hook is the state and the load.
+  - A ref the page writes to: `starting` of `PasswordSection` is made in the page, ahead of the null check, because the lint rule
+    `react-hooks/immutability` refuses a write to a ref that came out of a hook.
+  - `useRegisterPage.tsx` is a `.tsx` (one of its messages is a link), and `ADDRESS_CLAIM_COOLDOWN_SECONDS` is still exported from
+    `RegisterPage.tsx`.
+  - The first cut of `TwoFactorSection` moved its handlers ahead of the early return and passed; it was redone as the plain
+    prefix above, so that no statement changes its place (one more full run).
+- **Beyond the plan, by choice:** 34 comments on the top-level functions of 17 files of `pages/` that no chunk touched, so no function
+  of `pages/` or `components/guide/` is without one (0 of 164; the audit found 154 of 318 bare in the whole web); the small
+  files `auditStyles.ts`, `guideUpload.ts` and `ReportBits.tsx`, for what two files of one page share.
+- **Known and left:** `components/auth/guards.tsx` still imports two pages; the checks `validate`, `hasErrors` and
+  `SERVER_FIELD_MESSAGES` are written again in each form (the two strategy forms, registration, the address claim, the sign-in
+  page and the key form), as they were, because making them one is a change of code, for stage 4 to decide with the new forms;
+  about 80 constants, types and helpers that were private are exported now, and nothing outside their folders imports them.
+- **The test runs of this branch.** 17 full runs of `pnpm verify` (the numbers are in `docs/roadmap.md`, "Open items"), all green:
+  the first with another project's tests on the machine for part of it, the other sixteen with the machine to themselves.
 
 ## What stays for stage 4
 

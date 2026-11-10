@@ -26,14 +26,17 @@ const SERVER_FIELD_MESSAGES: Readonly<Record<Field, string>> = {
   password: 'הסיסמה אינה תקינה',
 };
 
+/** The message of each field of the form that fails its rule; a field that passes has none. */
 const validate = (values: Values): Errors => ({
   email: validateEmail(values.email),
   password: validateExistingPassword(values.password),
 });
 
+/** Whether any field of the form has a message. */
 const hasErrors = (errors: Errors): boolean =>
   Object.values(errors).some((message) => message !== undefined);
 
+/** The sign-in page: the form for the address and the password. */
 export const LoginPage = () => {
   const { login } = useAuth();
   const navigate = useNavigate();

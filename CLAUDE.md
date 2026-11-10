@@ -70,7 +70,7 @@ The user's full Git standards (2026-11-02) are `docs/git.md`; read it when a tas
 - Tests next to code, covering edge cases (empty, tampered, wrong case, boundaries, replay).
   Use `apps/api/src/test/helpers.ts` (`createTestEnv`, `useMemoryMongo`).
 - Web: every `<ul>` and `<ol>` carries `role="list"` (a test fails for one without it, `docs/web.md`).
-  `apps/web/src/pages/<feature>/` (page, validation, tests), shared UI in `components/` by kind (`ui`, `form`, `layout`,
+  `apps/web/src/pages/<feature>/` (the page as markup, its `use<Page>.ts` hook, its pieces, validation, tests), shared UI in `components/` by kind (`ui`, `form`, `layout`,
   `auth`, `exchange-account`, `guide`), the field rules in `lib/validation/`, state in `contexts/` (the entries
   `AuthContext.tsx` and `api/authClient.ts` re-export their folders `auth/`), all `fetch` calls in `api/http.ts` (typed errors, Hebrew messages in
   `api/messages.ts`; server text is never shown). Test through the DOM with

@@ -13,6 +13,7 @@ import { useAdminAccess } from '../../hooks/useAdminAccess.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
 import { BOT_STATUS_LABELS, BOT_STATUS_TONES } from './statusDisplay.js';
 
+/** The list of strategies, each with its state and the way to its page. */
 export const StrategiesPage = () => {
   const client = useBotsClient();
   const { loading: authLoading } = useAuth();

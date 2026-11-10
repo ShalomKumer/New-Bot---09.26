@@ -103,6 +103,7 @@ export interface ActionGroup {
   readonly actions: readonly AuditAction[];
 }
 
+/** The area of an action: the part of its name before the dot. */
 const areaOf = (action: AuditAction): AuditArea => action.split('.')[0] as AuditArea;
 
 /** The actions of the filter, grouped by area, each group in the order of the list. */
@@ -125,4 +126,5 @@ const TARGET_LABELS: Readonly<Record<string, string>> = {
   guide: 'מדריך',
   contact_message: 'פנייה',
 };
+/** The kind of thing an entry was about, in words. */
 export const targetLabel = (type: string): string => labelOr(TARGET_LABELS, type);

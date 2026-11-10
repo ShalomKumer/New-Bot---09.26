@@ -28,11 +28,13 @@ const addPasswordByCode: Readonly<Record<string, string>> = {
   server_error: 'משהו השתבש באימות מול Google. נסו שוב',
 };
 
+/** The words for a code the Google callback brought back to the add-password page; nothing when there is no code. */
 export const describeAddPasswordError = (code: string | null): string | undefined => {
   if (code === null || code === '') return undefined;
   return addPasswordByCode[code] ?? 'האימות מול Google נכשל. נסו שוב';
 };
 
+/** The words for a code the Google callback brought back to the sign-in page; nothing when there is no code. */
 export const describeGoogleError = (code: string | null): string | undefined => {
   if (code === null || code === '') return undefined;
   return byCode[code] ?? 'ההתחברות עם Google נכשלה. נסו שוב';
