@@ -5,6 +5,8 @@
    an old one (surface, ink, line, line-strong, up, down) are redefined in the scope, so `bg-surface` paints the old colour
    outside it and the DNA's inside it. Components of the DNA live in this folder and use no name of the old look. */
 
+@import './fonts.css';
+
 @theme {
   /* Colours that no old token shares (light). Their dark values are under .dark, as the old ones are. */
   --color-bg: #eef1e7;

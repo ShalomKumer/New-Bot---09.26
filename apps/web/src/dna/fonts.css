@@ -1,0 +1,45 @@
+/* The two fonts of the DNA, self-hosted (iron rule C1; docs/design.md, "Type"): Rubik for everything but large headings, Suez One
+   for large headings only. Each is split in two files by script, Hebrew and Latin, and the browser fetches a file only when
+   text in that script is on the page and the font is used (the old pages use neither, so they fetch nothing). The files, where
+   they come from and their licences are in fonts/SOURCE.md and the OFL.txt beside each font. Nothing here is loaded from
+   another host. */
+
+@font-face {
+  font-family: 'Rubik';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 900;
+  src: url('./fonts/rubik/rubik-hebrew-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F;
+}
+
+@font-face {
+  font-family: 'Rubik';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 900;
+  src: url('./fonts/rubik/rubik-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Suez One';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('./fonts/suez-one/suez-one-hebrew-400-normal.woff2') format('woff2');
+  unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F;
+}
+
+@font-face {
+  font-family: 'Suez One';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('./fonts/suez-one/suez-one-latin-400-normal.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
