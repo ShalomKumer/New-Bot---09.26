@@ -147,6 +147,15 @@
   outline-offset: 3px;
 }
 
+/* How a pressed thing moves (motion C): it travels and its shelf changes with the spring, its colour with the quick calm curve. */
+@utility press-motion {
+  transition:
+    translate var(--dur-base) var(--ease-spring),
+    box-shadow var(--dur-base) var(--ease-spring),
+    background-color var(--dur-fast) var(--ease-calm),
+    border-color var(--dur-fast) var(--ease-calm);
+}
+
 /* A number is left to right and isolated in the Hebrew text, with figures that line up (rule 17 of docs/design.md). */
 [data-look='dna'] .num {
   direction: ltr;

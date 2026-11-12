@@ -234,6 +234,16 @@ describe('the rest of the approved values (docs/design/auth.md, "Round 2")', () 
   });
 });
 
+describe('the motion of a pressed thing', () => {
+  it('moves with the spring and changes its colours with the calm curve, from the tokens', () => {
+    const utility = block(dna, /^@utility press-motion\s*\{/m);
+
+    expect(utility).toMatch(/translate var\(--dur-base\) var\(--ease-spring\)/);
+    expect(utility).toMatch(/box-shadow var\(--dur-base\) var\(--ease-spring\)/);
+    expect(utility).toMatch(/background-color var\(--dur-fast\) var\(--ease-calm\)/);
+  });
+});
+
 describe('reduced motion (docs/design.md, "Motion")', () => {
   it('stops every animation and transition of the DNA, and only of the DNA', () => {
     const start = dna.indexOf('@media (prefers-reduced-motion: reduce)');
