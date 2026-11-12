@@ -103,7 +103,7 @@ The approved values (2026-10-18, each one approved on its own in the sign-in bra
 - **Buttons and badges are pills.** Fields are rounded rectangles (8 px, the approved radius), cards 14 px.
 - **Two kinds of card.** _Clean_ (white, thin border, a soft shadow, always straight): forms, data, money. _Sticker_
   (borderless, tilted about 1 to 1.5 degrees, a strip of butter or sky tape on top, straightening when the pointer is over
-  it): marketing, onboarding, guides and empty states. Inside a sticker the ink and the link are the fixed dark ink, because its fill is
+  it): marketing, onboarding, guides and empty states. Inside a sticker the ink, the link and the muted text are the fixed dark ink, because its fill is
   the same in both themes (the theme's own ink or link measured 1.05:1 on butter in dark).
 - **The primary button is orange with a dark label and a 3 px shelf**; pressed, it sinks into the shelf. The secondary
   button is an outline (1.5 px in `line-strong`; the thick one, for a confirmation that turns something off, is 2 px in `ink`). The focus ring is 2.5 px in `ink`, offset 3 px, and never removed.

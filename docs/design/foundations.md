@@ -140,7 +140,7 @@ list with `role="list"`, every icon hidden; the targets 44 px or more (an inline
    with a test.
 2. **Inside a sticker the theme's ink and link were drawn on a fill that never changes.** A link measured 1.05:1 on butter in dark (4.08:1 on
    sky even in light) and the focus ring 1.2 to 1.8:1. A sticker now sets the ink and the link to the fixed ink (9.4, 7.3 and 15.7:1 in dark;
-   a link is told from the text by its underline). No muted text goes in a sticker.
+   a link is told from the text by its underline). Muted text there is the fixed ink too (the hierarchy is size and weight).
 3. **The switch's thumb vanished in forced-colours mode** (it is a fill and nothing else): it has a transparent border.
 4. **Buttons are `min-height`**, not `height`, so a wrapped label or wider text spacing (WCAG 1.4.12) does not overflow the pill.
 5. **The password reveal named its act and also set `aria-pressed`**, which contradicts it; only the name stays (as in the sketch).

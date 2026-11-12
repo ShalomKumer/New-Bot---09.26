@@ -37,6 +37,8 @@ describe('Sticker', () => {
 
     expect(classes).toContain('[--color-ink:var(--color-fixed-ink)]');
     expect(classes).toContain('[--color-link:var(--color-fixed-ink)]');
+    // A secondary line in the theme's muted colour is 4.4:1 on butter in light and about 1.5:1 in dark.
+    expect(classes).toContain('[--color-muted:var(--color-fixed-ink)]');
   });
 
   it('leans the other way on request: 1.2 degrees either way, the limit the user set for the home page’s cards', () => {

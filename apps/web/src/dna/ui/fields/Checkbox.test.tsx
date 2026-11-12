@@ -113,7 +113,8 @@ describe('Checkbox (the DNA)', () => {
       const { container } = render(<Checkbox label="מסכים" />);
 
       expect(container.querySelector('span.relative')).toHaveClass('my-2.5', 'size-6');
-      expect(screen.getByText('מסכים')).toHaveClass('py-2.5', 'leading-6');
+      // The 12 px between the box and the sentence is the sentence's own padding, so a press there still ticks the box.
+      expect(screen.getByText('מסכים')).toHaveClass('py-2.5', 'ps-3', 'leading-6');
     });
 
     it('mutes the sentence while locked', () => {

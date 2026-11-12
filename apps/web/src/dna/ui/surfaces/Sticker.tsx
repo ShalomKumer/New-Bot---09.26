@@ -25,8 +25,10 @@ const tapes: Record<Fill, string> = {
 
 // The fill is the same in both themes, so what is drawn on it cannot take the theme's ink: in dark the ink is light, and a link
 // (the theme's green) or the focus ring (the ink) on butter measured 1.05:1 and 1.4:1 - on sky even a light-theme link is 4.08:1.
-// Inside a sticker the ink and the link are the fixed dark ink (the link is told from the text by its underline).
-const inkOnPaper = '[--color-ink:var(--color-fixed-ink)] [--color-link:var(--color-fixed-ink)]';
+// Inside a sticker the ink, the link and the muted text are the fixed dark ink (the link is told from the text by its underline,
+// the muted line by its size and weight): the muted colour of the theme is 4.4:1 on butter in light and about 1.5:1 in dark.
+const inkOnPaper =
+  '[--color-ink:var(--color-fixed-ink)] [--color-link:var(--color-fixed-ink)] [--color-muted:var(--color-fixed-ink)]';
 
 /**
  * The sticker (docs/design.md, "Two kinds of card"): borderless, tilted a little, with a strip of tape on top, and straightening

@@ -37,7 +37,7 @@ export const Checkbox = ({
 
   return (
     <div className={fieldClassName}>
-      <div className="flex items-start gap-3">
+      <div className="flex items-start">
         <span className="relative my-2.5 flex size-6 shrink-0">
           <input
             id={aria.id}
@@ -58,7 +58,7 @@ export const Checkbox = ({
         </span>
         <label
           htmlFor={aria.id}
-          className={`flex-1 py-2.5 text-small leading-6 ${locked ? 'cursor-not-allowed text-muted' : 'cursor-pointer'}`}
+          className={`flex-1 py-2.5 ps-3 text-small leading-6 ${locked ? 'cursor-not-allowed text-muted' : 'cursor-pointer'}`}
         >
           {label}
         </label>

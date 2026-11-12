@@ -1,8 +1,8 @@
 /// <reference types="node" />
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { extname, join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { expectRecordMatches } from '../test/assetRecord.js';
+import { expectRecordMatches, filesUnder } from '../test/assetRecord.js';
 
 // Iron rule C1 (docs/compliance.md): a font only under an open licence, hosted by us, with its licence text kept beside it.
 // Read from disk: with `css: false` in the vitest config a `?raw` CSS import comes back empty.
@@ -96,13 +96,12 @@ describe('no font or stylesheet from another host (iron rules C1 and L7)', () =>
 
   /** The files of the app that a browser loads: the page, the styles and the code (tests excluded). */
   const loaded = (dir: string): string[] =>
-    readdirSync(dir, { recursive: true, withFileTypes: true })
-      .filter((entry) => entry.isFile())
-      .map((entry) => join(entry.parentPath, entry.name))
+    filesUnder(dir)
       .filter(
         (file) =>
           ['.css', '.ts', '.tsx', '.html'].includes(extname(file)) && !/\.test\./.test(file),
-      );
+      )
+      .map((file) => join(dir, file));
 
   it('names no font host in the page, the styles or the code', () => {
     const files = [...loaded(sourceRoot), join(sourceRoot, '..', 'index.html')];

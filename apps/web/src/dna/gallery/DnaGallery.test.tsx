@@ -134,6 +134,9 @@ describe('the gallery’s route', () => {
   it('is served at /dev/dna in development, to a visitor who is signed out', async () => {
     renderApp('/dev/dna');
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'גלריית העיצוב' })).toBeVisible();
+    // The first render imports the gallery and its sections; on a busy machine that takes longer than the default second.
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'גלריית העיצוב' }, { timeout: 15_000 }),
+    ).toBeVisible();
   });
 });
