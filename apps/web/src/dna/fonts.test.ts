@@ -1,8 +1,8 @@
 /// <reference types="node" />
-import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { extname, join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { expectRecordMatches } from '../test/assetRecord.js';
 
 // Iron rule C1 (docs/compliance.md): a font only under an open licence, hosted by us, with its licence text kept beside it.
 // Read from disk: with `css: false` in the vitest config a `?raw` CSS import comes back empty.
@@ -12,12 +12,6 @@ const fontsDir = join(dna, 'fonts');
 const faces = readFileSync(join(dna, 'fonts.css'), 'utf-8');
 const tokens = readFileSync(join(dna, 'tokens.css'), 'utf-8');
 const record = readFileSync(join(fontsDir, 'SOURCE.md'), 'utf-8');
-
-/** Every file under `dir`, as a path relative to it with forward slashes. */
-const filesUnder = (dir: string): string[] =>
-  readdirSync(dir, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => relative(dir, join(entry.parentPath, entry.name)).replaceAll('\\', '/'));
 
 interface Face {
   readonly family: string;
@@ -85,20 +79,7 @@ describe('the fonts of the DNA (iron rule C1)', () => {
 
   // The record names every file with the hash it had when it was read; a file replaced or added without a word fails here.
   it('has every file of the folder in SOURCE.md with the SHA-256 it has, and nothing else', () => {
-    const listed = new Map(
-      [...record.matchAll(/^\|\s*`([^`]+)`\s*\|[^|]*\|[^|]*\|\s*`([0-9a-f]{64})`\s*\|$/gm)].map(
-        (match) => [match[1] as string, match[2] as string],
-      ),
-    );
-    const onDisk = filesUnder(fontsDir).filter((file) => file !== 'SOURCE.md');
-
-    expect([...listed.keys()].sort()).toEqual(onDisk.sort());
-    for (const file of onDisk) {
-      const hash = createHash('sha256')
-        .update(readFileSync(join(fontsDir, file)))
-        .digest('hex');
-      expect([file, hash]).toEqual([file, listed.get(file)]);
-    }
+    expectRecordMatches(fontsDir, record);
   });
 
   it('names the fonts first in the stacks, with the system fonts behind them', () => {
