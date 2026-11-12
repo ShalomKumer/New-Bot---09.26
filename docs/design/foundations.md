@@ -35,7 +35,10 @@ component (`CLAUDE.md`).
 `data-look="dna"`.** The names that are DNA only are ordinary tokens in `@theme`; the six that collide are redefined inside the
 scope (`[data-look="dna"]` for light, `.dark [data-look="dna"]` for dark, the same mechanism `.dark` already uses on `<html>`),
 so a utility such as `bg-surface` paints the old value outside the scope and the DNA's inside it, with no `dark:` variant. The
-non-colour tokens (type scale, spacing, radius, shadow, motion) are new names and are global. A page that has been rebuilt is
+non-colour tokens are new names that collide with nothing: those that make a Tailwind utility (the two font stacks, the type scale,
+the radii, the two easing curves) are `@theme` tokens, inert until a component uses them, and the rest (spacing, shadow, motion
+durations, the field and button heights) are properties of the scope. What the scope sets for everything in it (its background, its
+font and the focus ring) is in `@layer base`, below Tailwind's utilities, so a component or a page can still say otherwise. A page that has been rebuilt is
 wrapped in `DnaRoot` (the layout of the new pages does it from branch 2). **A test reads the source files and fails for a mix**:
 a file outside `src/dna/` that uses a name of the DNA only, and a file inside it that uses a name of the old look only.
 
@@ -75,26 +78,84 @@ build step and a flash of the old look while the sheet loads, for a problem an a
 - **Harder:** two copies of each primitive and of the shell until branch 12; every new component must say which look it
   belongs to (the folder says it: `dna/` is the new one).
 - **Fonts and icons cost nothing to the old pages:** Rubik and Suez One are `@font-face` rules the browser fetches only when
-  text that uses them is on the page, so an old page downloads none (checked in the browser walk of the gallery).
+  text that uses them is on the page, so an old page downloads none (checked in Chrome on `/login`: no scope, the old white page and
+  ink, the four faces `unloaded`, no font request).
 - **To revisit in branch 12:** whether `src/dna/` stays one folder or its parts move to `components/ui` and the rest by kind;
-  the test of the mix is deleted with the old layer, and `contrast.test.ts` reads the DNA only.
+  the two tests of the mix (`looks.test.ts`, `imports.test.ts`) are deleted with the old layer, and `contrast.test.ts` reads the DNA only.
 
 ### Action items
 
-1. [ ] Tokens and the tests of the mix (chunk 2).
-2. [ ] Fonts, with the licence file of each (chunk 3: asks the user before the download).
-3. [ ] Tabler icons as our own components, with its licence (chunk 4: asks the user before the download).
-4. [ ] The primitives: buttons, fields, feedback, surfaces (chunks 5 to 7).
-5. [ ] A gallery of every component in every state, for development only, and the browser walk (chunk 8).
+1. [x] Tokens and the tests of the mix (`tokens.css`, `tokens.test.ts`, `looks.test.ts`, `imports.test.ts`).
+2. [x] Fonts, with the licence file of each (`fonts.css`, `fonts/`, `fonts.test.ts`; downloaded 2026-11-11 with the user's yes).
+3. [x] Tabler icons as our own components, with its licence (`icons/`; downloaded 2026-11-12 with the user's yes).
+4. [x] The primitives: buttons, fields, feedback, surfaces (`ui/`).
+5. [x] A gallery of every component in every state, for development only, and the browser walk (`gallery/`).
 6. [ ] Delete the old layer and the attribute (branch 12).
 
-## What this branch builds
+## What this branch built
 
-The layer above and nothing that a visitor can reach: the tokens, the two fonts, the icons, the primitives and a development
-gallery at `/dev/dna` (lazy, development builds only). **No existing page changes**, and no test of an existing page changes
-except `contrast.test.ts`, which gains the DNA's pairs. What is not here and why: the shell (the header, the footer and Or's
-mark) arrives with the first page that needs it (branch 2); Or's poses and the dialog that confirms an act that cannot be
-undone arrive with the first page that uses them (the sign-in pages and the account page).
+The layer above and nothing that a visitor can reach, in `apps/web/src/dna/` (the web suite went from 1532 to 1827 tests, all of them the
+DNA's own, and no test of an existing page changed):
+
+| Part                | Where                                 | What                                                                                                                         |
+| ------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Tokens              | `tokens.css`, `DnaRoot.tsx`           | The colours of both themes, the type scale, radii, shadows, spacing and motion of the approved options; the scope            |
+| Fonts               | `fonts.css`, `fonts/`                 | Rubik (variable) and Suez One, Hebrew and Latin files, 74 KB, each with its `OFL.txt`; `fonts/SOURCE.md` records the SHA-256 |
+| Icons               | `icons/`                              | Tabler's outline set 3.48.0 (MIT), 26 icons: the originals and the licence, and our own components drawn from them           |
+| Buttons and actions | `ui/buttons/`                         | `Button` (primary, outline, thick outline, red), `TextButton`, and the class names a link can wear                           |
+| Fields              | `ui/fields/`                          | `Input` (with the password reveal), `Textarea`, `Select`, `Checkbox`, `Switch`; one wiring of label, hint and error          |
+| Feedback            | `ui/feedback/`                        | `Alert`, `Flag` (rule 20), `SeriousNote` (the serious zone)                                                                  |
+| Surfaces            | `ui/surfaces/`, `ui/Num.tsx`          | `Card` (clean), `Sticker` (tilted, taped), `Num` (a number inside Hebrew text)                                               |
+| Gallery             | `gallery/`, a lazy route in `App.tsx` | `/dev/dna`, development only: no route and no code in a production build                                                     |
+
+What is not here and why: the shell (the header, the footer and Or's mark) arrives with the first page that needs it (branch 2); Or's poses
+and the dialog that confirms an act that cannot be undone arrive with the first page that uses them (the sign-in pages and the account
+page). To look at it: `pnpm dev`, then http://localhost:5173/dev/dna.
+
+### Decisions of mine in this branch, for the user to look at
+
+The approved documents left these without a number or a rule; each is one line to change.
+
+- **The thick outline** (a confirmation that turns something off, rule 10) is 2 px in `ink`; the thin outline is 1.5 px in `line-strong`.
+- **Flags** (rule 20): the weight of the edge is the urgency. In order: 1.5 px in the brand green with a check. To notice: 2 px in `ink` with
+  an alert icon. A problem: 2 px in `down` with a cross (never lighter than a notice). A quiet fact: 1 px in `line-strong`, no icon unless the
+  state has one (a pause, a power switch).
+- **The hint stays beside an error** (the sign-in sketch shows both; the old `Input` hid the hint once there was an error). When an error
+  repeats the hint, the page chooses not to pass the hint.
+- **A sticker leans 1.2 degrees** either way (the limit the user set for the home page's cards); its tape is placed with a physical `left`.
+- **The serious zone's note has one variant**, a 2 px edge in `ink`. The help page's "thicker edge in `line-strong`" is for that branch to add.
+- **Three tokens the build needed** that the document's table did not list: `on-brand` (the tick and the switch's thumb on the brand fill),
+  `fixed-ink` (`#16271D` in both themes) and `paper` (`#FFFFFF` in both).
+- **A select can be `locked`** (rule 16: `aria-disabled` and two listeners), which the old one could not; **no text field takes a
+  `maxLength`** (rule 24), enforced by the type.
+
+### What walking it in a browser and the two reviews found
+
+Chrome, the real gallery, light and dark, then the two reviews the project requires (`design:accessibility-review`, `design:design-critique`).
+Measured: 161 text elements in each theme with no contrast failure; 320 px with no sideways scroll; every control named, no repeated id, every
+list with `role="list"`, every icon hidden; the targets 44 px or more (an inline link's area comes from its `::after`). Fixed in the branch:
+
+1. **The scope's base styles and focus ring beat every utility.** They were outside every cascade layer and Tailwind's utilities are in a
+   layer, so a field's own ring offset could never win and a `DnaRoot` could not be given a background of its own. They are in `@layer base`,
+   with a test.
+2. **Inside a sticker the theme's ink and link were drawn on a fill that never changes.** A link measured 1.05:1 on butter in dark (4.08:1 on
+   sky even in light) and the focus ring 1.2 to 1.8:1. A sticker now sets the ink and the link to the fixed ink (9.4, 7.3 and 15.7:1 in dark;
+   a link is told from the text by its underline). No muted text goes in a sticker.
+3. **The switch's thumb vanished in forced-colours mode** (it is a fill and nothing else): it has a transparent border.
+4. **Buttons are `min-height`**, not `height`, so a wrapped label or wider text spacing (WCAG 1.4.12) does not overflow the pill.
+5. **The password reveal named its act and also set `aria-pressed`**, which contradicts it; only the name stays (as in the sketch).
+6. **`color-scheme`** follows the theme, so a dark page on a light system does not get light scrollbars and a light select list.
+7. **`docs/design.md` said the fixed ink on butter and sky is "9.4:1 and above on both"**: it is 11.1 and 9.4 on butter and 9.9 and 7.3 on
+   sky (light, dark). It still passes AA; the document is corrected.
+
+### Not measured here, for a person to look at
+
+The Browser pane was a background page, so **no screenshot was taken** and `:focus-visible` could not match (`document.hasFocus()` was
+false). Not verified: the focus ring on screen, Windows' forced-colours mode (the fixes above are the known technique, not seen), reduced
+motion on screen (the rule is checked as parsed CSS and as text), a real screen reader (NVDA, VoiceOver), a phone, and `Select` with
+`locked` on a touch device (the pointer listener may not stop the native list there; the value stays, as it is controlled). One fact to
+see with an eye: Chrome snaps a border to whole device pixels, so a 1.5 px edge (a field, an "in order" flag) is one device pixel on an
+ordinary screen (measured 0.8 px at 125%), finer than the number suggests; a 2 px edge is two.
 
 ## The map of stage 4
 

@@ -3,7 +3,8 @@
 Two layers live in this file, and it says which is which:
 
 1. **The approved DNA** (below) is the look of the whole site, chosen by the user page by page on 2026-10-18. It is the
-   target of stage 4 ("the design, built page by page"). Nothing in `apps/web` uses it yet.
+   target of stage 4 ("the design, built page by page"). It is built as a layer of its own in `apps/web/src/dna/`
+   (`docs/design/foundations.md`) and no page uses it yet.
 2. **The tokens in code today** (after it) are the Apple-style palette `apps/web` still uses, locked and unchanged, until
    stage 4 moves a page to the DNA. Do not mix the two on one page: a page is either all old or all new.
 
@@ -54,25 +55,25 @@ black-green outline. The drawing is `docs/design/mascot.svg` (static, original, 
 
 Light and dark, each measured (WCAG ratios; text needs 4.5:1, the edge of a field 3:1).
 
-| Token                           | Light                           | Dark                            | Use                                                                                                                               |
-| ------------------------------- | ------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `bg`                            | `#EEF1E7`                       | `#121A15`                       | The page: a pale sage in light, a deep green-black in dark.                                                                       |
-| `surface`                       | `#FFFFFF`                       | `#1B241E`                       | Cards and fields.                                                                                                                 |
-| `surface-2`                     | `#F3F4EE`                       | `#232E26`                       | Hover fills, badges, secondary panels.                                                                                            |
-| `ink`                           | `#16271D`                       | `#ECEFE8`                       | Text. 13.7:1 on `bg` (light), 15.3:1 (dark).                                                                                      |
-| `muted`                         | `#55615A`                       | `#A9B3A8`                       | Secondary text. 5.7:1 on `bg` (light), 8.2:1 (dark).                                                                              |
-| `line`                          | `#DCE0D3`                       | `#2C3830`                       | Separators and card borders (decorative).                                                                                         |
-| `line-strong`                   | `#7B8579`                       | `#74827A`                       | The border of a field. 3.4:1 on `bg`, 3.8:1 on `surface` (light); 4.4 (dark).                                                     |
-| `brand`                         | `#1F6B45`                       | `#6CCB94`                       | Forest green: the brand, the switch, the sparkline. 5.7:1 (light).                                                                |
-| `link`                          | `#1F6B45`                       | `#7FD6A3`                       | Links. 6.5:1 on `surface` (light), 9.1:1 (dark).                                                                                  |
-| `cta` / `on-cta`                | `#F06A2A` / `#16271D`           | `#FF8549` / `#1A0C04`           | The primary action only. Label on fill: 5.1:1 (light), 7.9:1 (dark).                                                              |
-| `cta-press`                     | `#B9481A`                       | `#A8461C`                       | The button's lower edge (a 3 px "shelf" that it presses into).                                                                    |
-| `butter` / `sky`                | `#F7D774` / `#A9D3EE`           | `#E8C65A` / `#7FB8DE`           | Sticker and tape fills. Text on them is always the fixed dark `#16271D` (9.4:1 and above on both).                                |
-| `up` / `down`                   | `#17804A` / `#C2392E`           | `#5ECF8E` / `#FF7D70`           | Gains and losses, and nothing else.                                                                                               |
-| `danger` / `on-danger`          | `#B3261E` / `#FFFFFF`           | `#CC3A2F` / `#FFFFFF`           | The red button's fill and its label: 6.54:1 (light), 4.98:1 (dark). For deleting only, never for data (`docs/design/account.md`). |
-| `danger-hover` / `danger-press` | `#9B2019` / `#7E1914`           | `#B5322A` / `#932820`           | The red button's hover, and its pressed fill and 3 px shelf. The label: 8.03 and 10.31 (light), 6.08 and 8.19 (dark).             |
-| `danger-text`                   | `#B3261E`                       | `#FF8F83`                       | The small red words in a row ("מחיקה", "ניתוק"): 6.54:1 and 7.22:1 on a card.                                                     |
-| `character` (the candle)        | `#1E9E63`, `#F06A2A`, `#16271D` | `#23A66B`, `#FF8549`, `#ECEFE8` | Its fill, its shadow and its outline. Never used for data.                                                                        |
+| Token                           | Light                           | Dark                            | Use                                                                                                                                |
+| ------------------------------- | ------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `bg`                            | `#EEF1E7`                       | `#121A15`                       | The page: a pale sage in light, a deep green-black in dark.                                                                        |
+| `surface`                       | `#FFFFFF`                       | `#1B241E`                       | Cards and fields.                                                                                                                  |
+| `surface-2`                     | `#F3F4EE`                       | `#232E26`                       | Hover fills, badges, secondary panels.                                                                                             |
+| `ink`                           | `#16271D`                       | `#ECEFE8`                       | Text. 13.7:1 on `bg` (light), 15.3:1 (dark).                                                                                       |
+| `muted`                         | `#55615A`                       | `#A9B3A8`                       | Secondary text. 5.7:1 on `bg` (light), 8.2:1 (dark).                                                                               |
+| `line`                          | `#DCE0D3`                       | `#2C3830`                       | Separators and card borders (decorative).                                                                                          |
+| `line-strong`                   | `#7B8579`                       | `#74827A`                       | The border of a field. 3.4:1 on `bg`, 3.8:1 on `surface` (light); 4.4 (dark).                                                      |
+| `brand`                         | `#1F6B45`                       | `#6CCB94`                       | Forest green: the brand, the switch, the sparkline. 5.7:1 (light).                                                                 |
+| `link`                          | `#1F6B45`                       | `#7FD6A3`                       | Links. 6.5:1 on `surface` (light), 9.1:1 (dark).                                                                                   |
+| `cta` / `on-cta`                | `#F06A2A` / `#16271D`           | `#FF8549` / `#1A0C04`           | The primary action only. Label on fill: 5.1:1 (light), 7.9:1 (dark).                                                               |
+| `cta-press`                     | `#B9481A`                       | `#A8461C`                       | The button's lower edge (a 3 px "shelf" that it presses into).                                                                     |
+| `butter` / `sky`                | `#F7D774` / `#A9D3EE`           | `#E8C65A` / `#7FB8DE`           | Sticker and tape fills. Text on them is always the fixed dark `#16271D`: 11.1 and 9.4 on butter, 9.9 and 7.3 on sky (light, dark). |
+| `up` / `down`                   | `#17804A` / `#C2392E`           | `#5ECF8E` / `#FF7D70`           | Gains and losses, and nothing else.                                                                                                |
+| `danger` / `on-danger`          | `#B3261E` / `#FFFFFF`           | `#CC3A2F` / `#FFFFFF`           | The red button's fill and its label: 6.54:1 (light), 4.98:1 (dark). For deleting only, never for data (`docs/design/account.md`).  |
+| `danger-hover` / `danger-press` | `#9B2019` / `#7E1914`           | `#B5322A` / `#932820`           | The red button's hover, and its pressed fill and 3 px shelf. The label: 8.03 and 10.31 (light), 6.08 and 8.19 (dark).              |
+| `danger-text`                   | `#B3261E`                       | `#FF8F83`                       | The small red words in a row ("מחיקה", "ניתוק"): 6.54:1 and 7.22:1 on a card.                                                      |
+| `character` (the candle)        | `#1E9E63`, `#F06A2A`, `#16271D` | `#23A66B`, `#FF8549`, `#ECEFE8` | Its fill, its shadow and its outline. Never used for data.                                                                         |
 
 Placement rules the measurement forced:
 
@@ -88,8 +89,9 @@ Placement rules the measurement forced:
 - **Suez One** for large headings only (display, a sticker's line, the hero). One weight.
 - **Rubik** for everything else: interface, body text, labels and numbers (weights 400 to 700).
 - Both are under the SIL Open Font License; the user's rule C1 applies: **self-hosted, with the licence file kept beside
-  them, never from a font CDN**. The mock-up loaded them from Google Fonts for preview only. Check each font's own licence
-  file when it is downloaded in stage 4, and record it in `docs/compliance.md`, row C1.
+  them, never from a font CDN**. The mock-up loaded them from Google Fonts for preview only. Each font's own licence
+  file was read when it was downloaded (2026-11-11) and is kept beside it, with the size and the SHA-256 of every file
+  (`apps/web/src/dna/fonts/SOURCE.md`; `docs/compliance.md`, row C1).
 - **Numbers** are always left-to-right and isolated in the Hebrew text (`direction: ltr; unicode-bidi: isolate`), with
   tabular figures where they line up.
 - **The type scale is approved (2026-10-18), option A, "צפוף"** (based on 15 px, ratio 1.2): Suez One for the display at 31 px, a page title at 26 px, a section heading at 21.6 px; the lead at 18 px; running text at 15 px with a line height of 1.55 (and 1.7, `--lh-read`, for the text of a document: the user left it to my judgment on 2026-10-19, `docs/design/legal.md`); a label at 14 px; small text at 13.5 px; a caption at 12.5 px. Text in a field is 16 px, so a phone does not zoom in on it. The decision was made in the sign-in branch, `feature/design-auth` (`docs/design/auth.md`); the user chose A over the recommended B.
@@ -101,9 +103,10 @@ The approved values (2026-10-18, each one approved on its own in the sign-in bra
 - **Buttons and badges are pills.** Fields are rounded rectangles (8 px, the approved radius), cards 14 px.
 - **Two kinds of card.** _Clean_ (white, thin border, a soft shadow, always straight): forms, data, money. _Sticker_
   (borderless, tilted about 1 to 1.5 degrees, a strip of butter or sky tape on top, straightening when the pointer is over
-  it): marketing, onboarding, guides and empty states.
+  it): marketing, onboarding, guides and empty states. Inside a sticker the ink and the link are the fixed dark ink, because its fill is
+  the same in both themes (the theme's own ink or link measured 1.05:1 on butter in dark).
 - **The primary button is orange with a dark label and a 3 px shelf**; pressed, it sinks into the shelf. The secondary
-  button is an outline. The focus ring is 2.5 px in `ink`, offset 3 px, and never removed.
+  button is an outline (1.5 px in `line-strong`; the thick one, for a confirmation that turns something off, is 2 px in `ink`). The focus ring is 2.5 px in `ink`, offset 3 px, and never removed.
 - **Motion** (approved C, lively): springy easing, the character's sway and blink, one hop of the character when a form opens (where it peeks over a card, the card never fades on its own and the two enter
   together, only when a page arrives, so the character is never seen whole), a sticker straightening, a button pressing. All of it
   stops under `prefers-reduced-motion`, and a test pins that in stage 4. Nothing moves without a reason, and no motion
@@ -120,8 +123,9 @@ The approved values (2026-10-18, each one approved on its own in the sign-in bra
 - **One set for the whole site.** Icons are 2 px lines on a 24 px grid by default; the stroke may be tuned once, for the
   whole site, to sit with Rubik. An icon takes the colour of its text.
 - **In Hebrew an icon that points a way is mirrored:** back, sign out, and a link that leaves the site.
-- **Built in stage 4 as our own SVG components**, with Tabler's `LICENSE` kept beside them (iron rule C2); nothing is loaded
-  from another host. They replace the eight icons drawn in `components/ui/icons.tsx`.
+- **Built as our own SVG components** (2026-11-12, `apps/web/src/dna/icons/`: 26 icons, the originals and Tabler's `LICENSE` kept
+  unchanged beside them with their SHA-256, iron rule C2); nothing is loaded from another host. They replace the eight icons drawn in
+  `components/ui/icons.tsx` as the pages move; an icon is added only with the user's yes to the download.
 - An icon is decoration next to a word (`aria-hidden`); a button with an icon and no word has an accessible name (A4).
 - Not decided: a two-tone icon (a line with a butter or sky fill) on stickers, from the runner-up Phosphor; decided when a
   page with stickers is designed.
@@ -170,7 +174,7 @@ The approved values (2026-10-18, each one approved on its own in the sign-in bra
 19. **A log is rows in one card**, three columns on a wide screen (when, what, who) and a stack on a phone; it has no panel when its row
     already holds everything.
 20. **A flag is words, an icon and an edge**, in four kinds: in order (a green edge and a check), to notice (a dark edge and an alert icon),
-    a problem (a red edge and a cross), and a quiet fact (a thin edge). Colour never carries it alone, and the orange never marks a state (rule 4).
+    a problem (a red edge and a cross), and a quiet fact (a thin edge); the weight of the edge is the urgency, and a problem is never lighter than a notice. Colour never carries it alone, and the orange never marks a state (rule 4).
 21. **An act that only moves a record between two lists and loses nothing is not asked** (marking a message handled; nothing is deleted, and it
     stays readable). The focus goes to the next record, or the one before it, or the title when the list is empty, and a screen reader is told.
 22. **A conversation is a list and a reader, the same on both sides** (decided with the conversation with the client, `docs/design/support-thread.md`): the
