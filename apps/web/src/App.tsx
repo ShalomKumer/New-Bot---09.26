@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router';
 import type { AdminAuditClient } from './api/adminAuditClient.js';
 import type { AdminConsentsClient } from './api/adminConsentsClient.js';
@@ -55,6 +56,14 @@ import { StartTradingPage } from './pages/strategies/StartTradingPage.js';
 import { StrategiesPage } from './pages/strategies/StrategiesPage.js';
 import { StrategyCreatePage } from './pages/strategies/StrategyCreatePage.js';
 import { StrategyDetailPage } from './pages/strategies/StrategyDetailPage.js';
+
+// The gallery of the DNA (docs/design/foundations.md) exists in development only: in a production build `import.meta.env.DEV` is
+// false, this is `null`, and the import is dropped with it, so a visitor can neither reach the page nor download its code.
+const DnaGallery = import.meta.env.DEV
+  ? lazy(() =>
+      import('./dna/gallery/DnaGallery.js').then((module) => ({ default: module.DnaGallery })),
+    )
+  : null;
 
 export interface AppProps {
   readonly client: AuthClient;
@@ -145,6 +154,16 @@ export const App = ({
                         <Route path="/admin/consents" element={<AdminConsentsPage />} />
                         <Route path="/admin/messages" element={<AdminMessagesPage />} />
                       </Route>
+                      {DnaGallery !== null && (
+                        <Route
+                          path="/dev/dna"
+                          element={
+                            <Suspense fallback={null}>
+                              <DnaGallery />
+                            </Suspense>
+                          }
+                        />
+                      )}
                       <Route path="*" element={<NotFoundPage />} />
                     </Routes>
                     <RouteFocus />

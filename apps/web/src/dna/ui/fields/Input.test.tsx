@@ -92,6 +92,16 @@ describe('Input (the DNA)', () => {
     expect(field).toHaveAttribute('type', 'password');
   });
 
+  // The name already says what the next press does ("show" / "hide"); `aria-pressed` on top of it would say the opposite.
+  it('names the act of the reveal button and does not also announce a pressed state', async () => {
+    render(<Input label="סיסמה" type="password" />);
+
+    const show = screen.getByRole('button', { name: 'הצג סיסמה' });
+    expect(show).not.toHaveAttribute('aria-pressed');
+    await userEvent.click(show);
+    expect(screen.getByRole('button', { name: 'הסתר סיסמה' })).not.toHaveAttribute('aria-pressed');
+  });
+
   it('has no reveal button for non-password fields', () => {
     render(<Input label="אימייל" type="email" />);
 

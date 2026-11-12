@@ -13,16 +13,16 @@ export interface FlagProps {
   readonly children: ReactNode;
 }
 
-// Words, an icon and an edge, so colour is never the only sign and the orange never marks a state. The edge is the kind: a green
-// one for in order (the brand green, never the green of a gain), a thick dark one for what needs a look, a red one for a problem,
-// a thin quiet one for a fact.
+// Words, an icon and an edge, so colour is never the only sign and the orange never marks a state. The edge is the kind, and its
+// weight is the urgency: a thin quiet one for a fact, a green one for in order (the brand green, never the green of a gain), and a
+// thick one for what needs a look (dark) and for a problem (red) - a problem is never lighter than a notice.
 const kinds: Record<
   FlagKind,
   { readonly edge: string; readonly tint: string; readonly Icon: ComponentType<IconProps> | null }
 > = {
   ok: { edge: 'border-[1.5px] border-brand', tint: 'text-brand', Icon: CheckIcon },
   notice: { edge: 'border-2 border-ink', tint: 'text-ink', Icon: AlertCircleIcon },
-  problem: { edge: 'border-[1.5px] border-down', tint: 'text-down', Icon: XIcon },
+  problem: { edge: 'border-2 border-down', tint: 'text-down', Icon: XIcon },
   quiet: { edge: 'border border-line-strong', tint: 'text-muted', Icon: null },
 };
 

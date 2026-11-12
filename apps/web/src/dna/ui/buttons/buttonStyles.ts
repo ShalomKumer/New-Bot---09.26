@@ -6,7 +6,7 @@ export type ButtonVariant = 'primary' | 'outline' | 'outline-thick' | 'danger';
 // A pill, 52 px high (a field is 50), the label in Rubik 16 px semibold. A filled button has a transparent border: in Windows'
 // forced-colours mode the shadow that draws its shelf is dropped and the fill is replaced, and the border is what keeps its edge.
 const base =
-  'press-motion inline-flex h-(--h-button) select-none items-center justify-center gap-2.5 rounded-full border px-6 text-field font-semibold no-underline';
+  'press-motion inline-flex min-h-(--h-button) select-none items-center justify-center gap-2.5 rounded-full border px-6 py-2 text-field font-semibold no-underline';
 
 // Each variant pins its unavailable look against its own hover with a compound variant: a rule of two states that are both
 // true must not let the hover win (the unavailable control stays as it was, see Button).

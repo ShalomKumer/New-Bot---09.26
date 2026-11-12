@@ -204,11 +204,17 @@ describe('Button (the DNA)', () => {
       expect(thick.filter((c) => /danger/.test(c))).toEqual([]);
     });
 
-    it('is a pill, 52 px high (a field is 50), with 16 px semibold text', () => {
+    it('is a pill at least 52 px high (a field is 50) that grows with its label, with 16 px semibold text', () => {
       render(<Button>שלח</Button>);
 
       expect(classesOf(screen.getByRole('button'))).toEqual(
-        expect.arrayContaining(['rounded-full', 'h-(--h-button)', 'text-field', 'font-semibold']),
+        expect.arrayContaining([
+          'rounded-full',
+          'min-h-(--h-button)',
+          'py-2',
+          'text-field',
+          'font-semibold',
+        ]),
       );
     });
 

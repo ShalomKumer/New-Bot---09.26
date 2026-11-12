@@ -55,7 +55,11 @@ export const Switch = ({
             : 'justify-start border-line-strong bg-surface-2'
         }`}
       >
-        <span className={`size-4 rounded-full ${checked ? 'bg-on-brand' : 'bg-muted'}`} />
+        {/* The thumb is a fill and nothing else; in Windows' forced-colours mode every fill is replaced and it would vanish, leaving a
+            switch whose state cannot be seen. A transparent border is drawn in a system colour there and invisible everywhere else. */}
+        <span
+          className={`size-4 rounded-full border-2 border-transparent ${checked ? 'bg-on-brand' : 'bg-muted'}`}
+        />
       </span>
     </button>
   );

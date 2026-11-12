@@ -18,7 +18,7 @@ describe('Flag (rule 20 of docs/design.md)', () => {
   it.each([
     ['ok', 'border-brand', 'border-[1.5px]', true],
     ['notice', 'border-ink', 'border-2', true],
-    ['problem', 'border-down', 'border-[1.5px]', true],
+    ['problem', 'border-down', 'border-2', true],
     ['quiet', 'border-line-strong', 'border', false],
   ] as const)('%s: an edge by its kind%s', (kind, colour, width, hasIcon) => {
     const flag = edge(kind);

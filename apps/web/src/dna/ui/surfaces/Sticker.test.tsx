@@ -31,6 +31,14 @@ describe('Sticker', () => {
     expect(element.className).not.toMatch(/(^|\s)border(\s|-)/);
   });
 
+  // Measured in a browser: in dark a link on butter was 1.05:1 and the focus ring 1.4:1; on sky even a light-theme link was 4.08:1.
+  it('writes everything in it in the fixed dark ink - the text, the links and the focus ring - whatever the theme', () => {
+    const classes = sticker().className.split(' ');
+
+    expect(classes).toContain('[--color-ink:var(--color-fixed-ink)]');
+    expect(classes).toContain('[--color-link:var(--color-fixed-ink)]');
+  });
+
   it('leans the other way on request: 1.2 degrees either way, the limit the user set for the home page’s cards', () => {
     const toTheEnd = sticker({ tilt: 'end' });
 

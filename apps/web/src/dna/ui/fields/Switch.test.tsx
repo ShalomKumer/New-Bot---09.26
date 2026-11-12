@@ -112,6 +112,16 @@ describe('Switch (the DNA)', () => {
       expect(thumb()).toHaveClass('bg-muted');
     });
 
+    // In Windows' forced-colours mode every fill is replaced; a thumb that is only a fill would vanish and the state with it.
+    it('gives the thumb a transparent border, so it is drawn in forced-colours mode', () => {
+      const { container } = render(<Switch aria-label="x" checked onCheckedChange={vi.fn()} />);
+
+      expect(container.querySelector('span[aria-hidden="true"]')?.firstElementChild).toHaveClass(
+        'border-2',
+        'border-transparent',
+      );
+    });
+
     it('is dimmed and shows the refusal cursor while blocked or busy', () => {
       const { rerender } = render(<Switch aria-label="x" checked onCheckedChange={vi.fn()} />);
       expect(screen.getByRole('switch')).toHaveClass('cursor-pointer');

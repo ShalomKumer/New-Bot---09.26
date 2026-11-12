@@ -227,10 +227,46 @@ describe('the rest of the approved values (docs/design/auth.md, "Round 2")', () 
   });
 
   it('keeps the focus ring at 2.5 px, offset by 3 px, in the scope only', () => {
-    const ring = block(dna, /^\[data-look='dna'\] :focus-visible\s*\{/m);
+    const ring = block(dna, /^\s*\[data-look='dna'\] :focus-visible\s*\{/m);
 
     expect(ring).toMatch(/outline:\s*2\.5px solid var\(--color-ink\)/);
     expect(ring).toMatch(/outline-offset:\s*3px/);
+  });
+
+  // Tailwind's utilities are in a layer above `base`. A rule outside every layer beats them all: a field's own
+  // `focus-visible:outline-offset-2` could never win, and `<DnaRoot className="bg-surface">` would lose to the scope's background.
+  it('puts what the scope sets for everything in it in the base layer, so a utility can still say otherwise', () => {
+    const start = dna.indexOf('@layer base {');
+    expect(start).toBeGreaterThan(-1);
+    let depth = 0;
+    let end = start;
+    for (let i = dna.indexOf('{', start); i < dna.length; i++) {
+      if (dna[i] === '{') depth++;
+      if (dna[i] === '}' && --depth === 0) {
+        end = i;
+        break;
+      }
+    }
+    const layered = dna.slice(start, end);
+    const outside = dna.slice(0, start) + dna.slice(end);
+
+    for (const declaration of [
+      'background-color: var(--color-bg)',
+      'font-family: var(--font-dna)',
+      'outline: 2.5px solid',
+    ]) {
+      expect(layered).toContain(declaration);
+      expect(outside).not.toContain(declaration);
+    }
+  });
+});
+
+describe('the browser’s own controls', () => {
+  // The theme is a class on <html>, not the operating system's setting: without `color-scheme` a select's list and the scrollbars of
+  // a dark page would follow the system and come out light.
+  it('are told which scheme the page is in, in both themes', () => {
+    expect(block(dna, SCOPE)).toMatch(/color-scheme:\s*light;/);
+    expect(block(dna, SCOPE_DARK)).toMatch(/color-scheme:\s*dark;/);
   });
 });
 

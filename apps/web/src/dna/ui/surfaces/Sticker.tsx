@@ -23,6 +23,11 @@ const tapes: Record<Fill, string> = {
   paper: 'before:bg-sky/80',
 };
 
+// The fill is the same in both themes, so what is drawn on it cannot take the theme's ink: in dark the ink is light, and a link
+// (the theme's green) or the focus ring (the ink) on butter measured 1.05:1 and 1.4:1 - on sky even a light-theme link is 4.08:1.
+// Inside a sticker the ink and the link are the fixed dark ink (the link is told from the text by its underline).
+const inkOnPaper = '[--color-ink:var(--color-fixed-ink)] [--color-link:var(--color-fixed-ink)]';
+
 /**
  * The sticker (docs/design.md, "Two kinds of card"): borderless, tilted a little, with a strip of tape on top, and straightening
  * when the pointer is over it or the focus is inside. Only for marketing, onboarding, guides and empty states - a form, a table
@@ -35,7 +40,7 @@ export const Sticker = ({
   ...rest
 }: StickerProps) => (
   <div
-    className={`relative flex min-w-0 flex-col gap-(--sp-stack) rounded-sticker p-(--sp-card) text-fixed-ink shadow-(--sh-sticker) transition-[rotate,translate] duration-(--dur-slow) ease-spring hover:translate-y-[-3px] hover:rotate-0 focus-within:translate-y-[-3px] focus-within:rotate-0 before:absolute before:-top-[11px] before:left-[26px] before:h-[22px] before:w-[70px] before:-rotate-[5deg] before:rounded-[2px] ${
+    className={`${inkOnPaper} relative flex min-w-0 flex-col gap-(--sp-stack) rounded-sticker p-(--sp-card) text-fixed-ink shadow-(--sh-sticker) transition-[rotate,translate] duration-(--dur-slow) ease-spring hover:translate-y-[-3px] hover:rotate-0 focus-within:translate-y-[-3px] focus-within:rotate-0 before:absolute before:-top-[11px] before:left-[26px] before:h-[22px] before:w-[70px] before:-rotate-[5deg] before:rounded-[2px] ${
       fills[fill]
     } ${tapes[fill]} ${tilt === 'start' ? '-rotate-[1.2deg]' : 'rotate-[1.2deg]'} ${className}`.trim()}
     {...rest}

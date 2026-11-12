@@ -89,6 +89,10 @@
 
 /* Inside the scope: the six names the old look also has, in the DNA's values; then what the scope sets for everything in it. */
 [data-look='dna'] {
+  /* The site's theme is a class, not the operating system's choice, so the browser is told which scheme its own parts follow
+     (a select's list, scrollbars, a date picker): without it a dark page on a light system would get light ones. */
+  color-scheme: light;
+
   --color-surface: #ffffff;
   --color-ink: #16271d;
   --color-line: #dce0d3;
@@ -120,16 +124,12 @@
   --dur-base: 260ms;
   --dur-slow: 420ms;
   --sway: 1.3s;
-
-  background-color: var(--color-bg);
-  color: var(--color-ink);
-  font-family: var(--font-dna);
-  font-size: var(--text-body);
-  line-height: var(--text-body--line-height);
 }
 
 .dark [data-look='dna'],
 .dark[data-look='dna'] {
+  color-scheme: dark;
+
   --color-surface: #1b241e;
   --color-ink: #ecefe8;
   --color-line: #2c3830;
@@ -141,10 +141,23 @@
   --sh-strong: rgb(0 0 0 / 0.8);
 }
 
-/* The focus ring is 2.5 px in ink, offset by 3 px, and never removed. */
-[data-look='dna'] :focus-visible {
-  outline: 2.5px solid var(--color-ink);
-  outline-offset: 3px;
+/* What the scope sets for everything in it, in the base layer: Tailwind's utilities are in a layer above it, so a component or a
+   page can still say otherwise (a field's ring is offset by 2 px, a root can be given a background of its own). Un-layered, these
+   rules would beat every utility. */
+@layer base {
+  [data-look='dna'] {
+    background-color: var(--color-bg);
+    color: var(--color-ink);
+    font-family: var(--font-dna);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+  }
+
+  /* The focus ring is 2.5 px in ink, offset by 3 px, and never removed. */
+  [data-look='dna'] :focus-visible {
+    outline: 2.5px solid var(--color-ink);
+    outline-offset: 3px;
+  }
 }
 
 /* How a pressed thing moves (motion C): it travels and its shelf changes with the spring, its colour with the quick calm curve. */

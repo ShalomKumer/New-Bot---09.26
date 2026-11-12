@@ -63,7 +63,6 @@ export const Input = ({
             type="button"
             onClick={() => setRevealed((current) => !current)}
             aria-label={revealed ? 'הסתר סיסמה' : 'הצג סיסמה'}
-            aria-pressed={revealed}
             className="absolute end-0.75 top-1/2 flex size-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[calc(var(--radius-field)-2px)] text-muted transition-colors duration-(--dur-fast) hover:bg-surface-2 hover:text-ink"
           >
             {revealed ? <EyeOffIcon /> : <EyeIcon />}
