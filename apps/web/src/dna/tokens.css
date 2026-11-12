@@ -156,6 +156,18 @@
     border-color var(--dur-fast) var(--ease-calm);
 }
 
+/* An error appears under its field without the spring's overshoot (docs/design/auth.md, "Round 2"): it never bounces. */
+@keyframes error-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+
+@utility error-in {
+  animation: error-in var(--dur-base) var(--ease-calm) both;
+}
+
 /* A number is left to right and isolated in the Hebrew text, with figures that line up (rule 17 of docs/design.md). */
 [data-look='dna'] .num {
   direction: ltr;

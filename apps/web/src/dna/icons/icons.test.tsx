@@ -90,6 +90,17 @@ describe('the icons of the DNA (iron rule C2)', () => {
     expect(svg).toHaveAttribute('stroke-width', String(STROKE_WIDTH));
   });
 
+  it('gives way to a size of the caller’s own instead of fighting it with its default', () => {
+    const { container } = render(<icons.CheckIcon className="size-6 p-1" />);
+    const classes = container.querySelector('svg')?.getAttribute('class') ?? '';
+
+    expect(classes.split(' ')).toContain('size-6');
+    expect(classes).not.toContain('size-[1.25em]');
+    // A size under a variant counts too (`md:size-8`).
+    const { container: sized } = render(<icons.CheckIcon className="md:size-8" />);
+    expect(sized.querySelector('svg')?.getAttribute('class')).not.toContain('size-[1.25em]');
+  });
+
   it('follows the size of the text, and takes a class and an accessible name when it stands alone', () => {
     const { container } = render(
       <icons.CheckIcon className="text-brand" aria-hidden={false} aria-label="תקין" />,

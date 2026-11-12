@@ -8,6 +8,9 @@ export interface IconProps extends Omit<ComponentProps<'svg'>, 'children'> {
   readonly mirrored?: boolean;
 }
 
+/** Whether the caller gave the icon a size of its own (two `size-*` classes on one element would fight over the order of the CSS). */
+const hasSize = (className: string): boolean => /(^|\s)(\w+:)*size-/.test(className);
+
 /**
  * The drawing of every icon: Tabler's outline frame (24 px grid, round lines, the colour of the text around it) around the
  * path data of one icon. It is decoration beside a word, so it is hidden from assistive technology; a button that has an icon
@@ -30,7 +33,9 @@ export const Icon = ({
     strokeLinejoin="round"
     aria-hidden="true"
     focusable="false"
-    className={`size-[1.25em] shrink-0 ${mirrored ? 'rtl:-scale-x-100' : ''} ${className}`.trim()}
+    className={`${hasSize(className) ? '' : 'size-[1.25em]'} shrink-0 ${mirrored ? 'rtl:-scale-x-100' : ''} ${className}`
+      .replace(/\s+/g, ' ')
+      .trim()}
     {...rest}
   >
     {paths.map((d) => (
