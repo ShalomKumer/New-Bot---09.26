@@ -4,7 +4,7 @@ Two layers live in this file, and it says which is which:
 
 1. **The approved DNA** (below) is the look of the whole site, chosen by the user page by page on 2026-10-18. It is the
    target of stage 4 ("the design, built page by page"). It is built as a layer of its own in `apps/web/src/dna/`
-   (`docs/design/foundations.md`) and no page uses it yet.
+   (`docs/design/foundations.md`); the eight sign-in pages use it since stage 4, branch 2 (`docs/design/auth.md`, "What stage 4 built"), and the other pages move one branch at a time.
 2. **The tokens in code today** (after it) are the Apple-style palette `apps/web` still uses, locked and unchanged, until
    stage 4 moves a page to the DNA. Do not mix the two on one page: a page is either all old or all new.
 
@@ -34,6 +34,7 @@ black-green outline. The drawing is `docs/design/mascot.svg` (static, original, 
 - **Poses** (specified here, built in stage 4): _idle_ (a slow sway and a blink), _hero_ (the same, and its eyes follow the
   pointer), _sleeping_ (eyes closed, drifting "z" letters: an empty screen or a paused bot), _thinking_ (loading and key
   checks). Every state changes with what the person does or what the app is doing, never with money. The system pages add two moods of the sad face: _searching_ (the 404: the eyes sweep once, in under five seconds) and _droop_ (an error: a small sink), and fix _thinking_ as the eyes looking up with three dots (`docs/design/system-pages.md`).
+- **Built (stage 4, branch 2), with a finite sway - the user's decision of 2026-11-15, for WCAG 2.2.2.** Two poses exist: the large one that peeks over a card (288 px, 240 on a narrow screen), and the small mark of the bar (44 px). When a page arrives Or sways twice and blinks twice (2.8 s in all) and then rests; after that it moves only for what the person does: its eyes follow the field in focus and shut for a secret, it blinks at a new field, hops when a form opens, sinks a little for an error and hops twice with sparks for a full success. Nothing loops; under reduced motion the eyes do not move and only the face changes. Its colours are tokens (`or-fill`, `or-shadow` for the large pose, the same in both themes because it sits on white; `or-mark-fill`, `or-mark-shadow` for the mark); the face is always the fixed dark ink (4.6 and 5.0:1 on the mark's body in light and in dark, 4.56 on the large pose) and only the mark's outline meets the page, in `ink`.
 - **It responds to the event** (the user's rule of 2026-10-18, for the whole project): happy on a success (a smile and a small hop; a cheer, two hops with smiling eyes and orange sparks, on a full success such as a verified address or a changed password), sad on an error (brows raised in the middle, a downturned mouth, a small droop), calm otherwise. An answer the site cannot confirm keeps it calm (forgot password). Under reduced motion only the face changes, and the words on the page always say the same thing. Never money: a gain, a loss or a trade gets no reaction. It never looks at a secret: its eyes shut for a password or a code.
 - **Where it may appear:** the home hero, onboarding and guides, empty states, loading, errors, 404, the site header and
   footer mark, and emails.
@@ -76,6 +77,8 @@ Light and dark, each measured (WCAG ratios; text needs 4.5:1, the edge of a fiel
 | `character` (the candle)        | `#1E9E63`, `#F06A2A`, `#16271D` | `#23A66B`, `#FF8549`, `#ECEFE8` | Its fill, its shadow and its outline. Never used for data.                                                                         |
 
 Placement rules the measurement forced:
+
+- **Continue with Google follows Google's own branding guidelines** (read again 2026-11-15): the fill, the 1 px edge and the text of its light and dark themes are tokens of their own (`gsi-fill`, `gsi-line`, `gsi-text`: `#FFFFFF`, `#747775`, `#1F1F1F` and `#131314`, `#8E918F`, `#E3E3E3`; the text reads at 4.5:1 and the edge at 3:1 on the page and on a card in both themes), the G is Google's and unchanged, the spacing is Google's (12 px before the G, 10 after it, 12 after the text) and the wording is one they recommend. The one deviation: the label is in Rubik, because Google's face is not ours to host (iron rule C1).
 
 - **`up` text sits on `surface` in light** (4.97:1); on the page `bg` it is 4.35:1, under AA. In dark it passes everywhere.
 - **The orange fill is not a 3:1 edge on `bg` in light (2.7:1).** A button is identified by its label (5.1:1), and its

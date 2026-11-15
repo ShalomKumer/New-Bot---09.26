@@ -164,7 +164,7 @@ Each branch is planned on its own and approved by the user before it starts; siz
 | #   | Branch                                          | Holds                                                                                       | Size |
 | --- | ----------------------------------------------- | ------------------------------------------------------------------------------------------- | ---- |
 | 1   | `feature/web-design-foundations`                | This file: tokens, fonts, icons, primitives, the gallery                                    | 3    |
-| 2   | the sign-in pages (with the shell and Or)       | The eight pages of `docs/design/auth.md`, the header and footer, the character              | 3    |
+| 2   | `feature/web-design-auth` (the sign-in pages)   | The eight pages of `docs/design/auth.md`, the header and footer, the character              | 3    |
 | 3   | the legal pages and the accessibility statement | `docs/design/legal.md`; the statement waits for the operator's details (L11)                | 2    |
 | 4   | the system pages                                | `docs/design/system-pages.md`                                                               | 1    |
 | 5   | the home                                        | `docs/design/home.md`                                                                       | 2    |
@@ -178,3 +178,14 @@ Each branch is planned on its own and approved by the user before it starts; siz
 
 That is 29 points. The pages of data (`docs/design/data-pages.md`) belong to stages 5 and 6, where real data exists; the money
 row of the home and the choice between manual and automatic trading come with them.
+
+### What branch 2 changed in the rules above
+
+- **A rebuilt page is a file in `pages/` that imports the DNA, and it may use the DNA's colour names** (`looks.test.ts`): the old test knew only "outside `src/dna` is the
+  old look". A file of the old look is now one in `components/` and any file that imports one; it may use none of the DNA's colour names, and a file that imports the DNA
+  may use none of the old look's. The same idea tells a page that wraps an old component (and whatever imports that page) from a hook that draws nothing
+  (`imports.test.ts`); both read `src/test/looks.ts`.
+- **The scope is put on by `PageShell`**, not by each page: a page of the new look is a `PageShell` (or a `SignInPage`).
+- **Shared logic leaves `components/`** for `hooks/` and `lib/` when a page of the new look needs it (the menu, the sign-out, the title, the return path, the legal paths):
+  the old components import it from there, and nothing about them changed. The DNA's own copies of the markup (`LegalLink`, `EmailInput`, `EmailOption`, the code field)
+  go with the old ones in branch 12.

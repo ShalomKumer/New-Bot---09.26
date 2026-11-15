@@ -85,20 +85,26 @@ git push -u origin $(git branch --show-current)
 git log --oneline -1
 ```
 
-Then reply in Hebrew with exactly:
+Then reply in Hebrew with exactly (the order is the user's, 2026-11-15: the PR link is the LAST line before the buttons, so nobody scrolls up for it):
 
 1. What shipped (1–3 lines) and the test count.
-2. The PR link: `https://github.com/ShalomKumer/New-Bot---09.26/compare/dev...<branch>?expand=1`
-   (base is **dev**, never main), and a PR text in English for the user to paste: what changed, why, the main files, the
-   tests that ran, changes in the database or the configuration (or "none"), and the possible security implications
-   (or "none"). End it with the attribution line the session requires.
-   Also the Git state in one line: the branch, a clean `git status`, nothing unpushed.
-3. The hand-off checklist for the user:
+2. The Git state in one line: the branch, a clean `git status`, nothing unpushed.
+3. A PR text in English for the user to paste: what changed, why, the main files, the tests that ran, changes in the database or the
+   configuration (or "none"), and the possible security implications (or "none"). End it with the attribution line the session requires.
+4. The hand-off checklist for the user:
    - Open the PR and merge it into `dev` (wait for CI to be green).
-   - Say "מוזג" so the merge can be verified.
-   - Run `/compact` (or open a new session) — required before the next feature starts.
+   - Press "מוזג" below, so the merge can be verified.
+5. The PR link, as the last line of the text: `https://github.com/ShalomKumer/New-Bot---09.26/compare/dev...<branch>?expand=1`
+   (base is **dev**, never main).
 
-After the reply, ask with buttons (`AskUserQuestion`, the user's preference): "המיזוג בוצע?" with the options "מוזג" and
-"עוד לא". "מוזג" (a press or typed) starts the merge verification of `CLAUDE.md`, lifecycle step 5; "עוד לא" ends the turn.
+Only after the link is on screen, ask with buttons (`AskUserQuestion`, the user's preference): "המיזוג בוצע?" with the options "מוזג" and
+"עוד לא". "עוד לא" ends the turn.
 
-Do not start any new work until the user confirms the merge and the context was compacted.
+## After "מוזג" (a press or typed)
+
+1. Verify against the remote (`CLAUDE.md`, lifecycle step 5): `git fetch`, the merge commit on `origin/dev`, the branch head an ancestor, no unmerged remote
+   branch, `main` untouched. If anything is off, say so and stop.
+2. Read the context with `mcp__ccd_session_mgmt__get_usage` (load it with ToolSearch; `context.percentUsed`). At 40% or less say that `/compact` is not needed.
+   Above 40% say "כדאי /compact עכשיו" and wait for the user to run it - it is a built-in command that only the user can trigger.
+3. Run "מה הלאה" yourself (after the `/compact`, in the first turn of the continued session): the stage report, "Where we stopped" of `docs/roadmap.md`, and the
+   next step with buttons. Never start the next feature or stage without the user's yes.
