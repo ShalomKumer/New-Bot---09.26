@@ -1,0 +1,439 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Route, Routes, useNavigate } from 'react-router';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { NetworkError } from '../../../api/authClient.js';
+import { createFakeAuthClient, sampleUser } from '../../../test/fakeAuthClient.js';
+import { renderApp } from '../../../test/render.js';
+import { SiteHeader } from './SiteHeader.js';
+
+// The tests of the old bar (components/layout/navbar), asked of the bar of the new look: the same behaviour, in the new markup.
+
+beforeEach(() => {
+  document.documentElement.classList.remove('dark');
+  window.localStorage.clear();
+});
+
+const renderHeader = (client = createFakeAuthClient()) => {
+  renderApp(
+    <Routes>
+      <Route path="/" element={<p>home page</p>} />
+      <Route path="/settings" element={<SiteHeader />} />
+    </Routes>,
+    { route: '/settings', client },
+  );
+  return client;
+};
+
+const clientOf = (overrides: Parameters<typeof sampleUser>[0]) => {
+  const client = createFakeAuthClient();
+  client.me.mockResolvedValue(sampleUser(overrides));
+  return client;
+};
+
+describe('SiteHeader', () => {
+  describe('for a visitor', () => {
+    it('has Or’s mark and the name of the site as a link home, and the theme button, and no session controls', async () => {
+      const client = renderHeader();
+
+      await waitFor(() => expect(client.me).toHaveBeenCalled());
+      const home = screen.getByRole('link', { name: 'מסחר אוטומטי' });
+      expect(home).toHaveAttribute('href', '/');
+      expect(home.querySelector('[data-or="mark"]')).not.toBeNull();
+      expect(screen.getByRole('button', { name: 'מצב כהה' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'התנתקות' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'תפריט' })).not.toBeInTheDocument();
+    });
+
+    it('hides the name from the eye under 440 px and keeps it for the link, so the mark stays and the rest fits', () => {
+      renderHeader();
+
+      const name = screen.getByText('מסחר אוטומטי');
+      expect(name).toHaveClass('max-[439px]:sr-only');
+      expect(screen.getByRole('link', { name: 'מסחר אוטומטי' })).toBeInTheDocument();
+    });
+
+    it('turns the theme with its button, and says which way it will turn', async () => {
+      renderHeader();
+
+      await userEvent.click(screen.getByRole('button', { name: 'מצב כהה' }));
+      expect(document.documentElement).toHaveClass('dark');
+      expect(screen.getByRole('button', { name: 'מצב בהיר' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'מצב בהיר' }));
+      expect(document.documentElement).not.toHaveClass('dark');
+    });
+
+    it('is one navigation, named, with every target at least 44 px high', () => {
+      renderHeader();
+
+      expect(screen.getByRole('navigation', { name: 'ראשי' })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'מסחר אוטומטי' })).toHaveClass('min-h-11');
+      expect(screen.getByRole('button', { name: 'מצב כהה' })).toHaveClass('size-11');
+    });
+  });
+
+  describe('signing out', () => {
+    it('names the signed-in person and signs them out to the home page', async () => {
+      const client = clientOf({ displayName: 'דנה' });
+      renderHeader(client);
+
+      expect(await screen.findByText('דנה')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'התנתקות' }));
+
+      expect(client.logout).toHaveBeenCalledOnce();
+      expect(await screen.findByText('home page')).toBeInTheDocument();
+    });
+
+    // Iron rule S9: a sign-out that did not happen is never shown as done.
+    it('does not pretend to leave when the API cannot be reached: it stays, says so, and can try again', async () => {
+      const client = clientOf({ displayName: 'דנה' });
+      client.logout.mockRejectedValueOnce(new NetworkError());
+      renderHeader(client);
+      const button = await screen.findByRole('button', { name: 'התנתקות' });
+
+      await userEvent.click(button);
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('לא הצלחנו להתנתק');
+      expect(screen.getByRole('alert')).toHaveTextContent('עדיין פתוח');
+      expect(screen.queryByText('home page')).not.toBeInTheDocument();
+      expect(button).not.toHaveAttribute('aria-disabled');
+      expect(button).toHaveFocus();
+
+      await userEvent.click(button);
+
+      expect(await screen.findByText('home page')).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(client.logout).toHaveBeenCalledTimes(2);
+    });
+
+    it('takes the warning away when the next try starts, and holds the button with aria-disabled, never disabled', async () => {
+      const client = clientOf({});
+      client.logout.mockRejectedValueOnce(new NetworkError());
+      renderHeader(client);
+      const button = await screen.findByRole('button', { name: 'התנתקות' });
+      await userEvent.click(button);
+      await screen.findByRole('alert');
+
+      let finish: () => void = () => undefined;
+      client.logout.mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)));
+      await userEvent.click(button);
+
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(button).not.toBeDisabled();
+      finish();
+      expect(await screen.findByText('home page')).toBeInTheDocument();
+    });
+
+    it('stays in the bar at every width: nothing hides it', async () => {
+      renderHeader(clientOf({ emailVerified: true }));
+
+      const button = await screen.findByRole('button', { name: 'התנתקות' });
+
+      expect(button.className).not.toMatch(/hidden|max-\[/);
+    });
+  });
+
+  describe('the links', () => {
+    it('are hidden from a visitor and from someone who has not verified their address', async () => {
+      renderHeader(clientOf({ emailVerified: false }));
+
+      await screen.findByText('דנה');
+      expect(screen.queryByRole('link', { name: 'אסטרטגיות' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'בוטים' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'תפריט' })).not.toBeInTheDocument();
+    });
+
+    it('are the strategies and the bots for a verified person, and nothing else', async () => {
+      renderHeader(clientOf({ emailVerified: true }));
+
+      expect(await screen.findByRole('link', { name: 'אסטרטגיות' })).toHaveAttribute(
+        'href',
+        '/strategies',
+      );
+      expect(screen.getByRole('link', { name: 'בוטים' })).toHaveAttribute('href', '/bots');
+      expect(screen.queryByRole('link', { name: 'משתמשים' })).not.toBeInTheDocument();
+    });
+
+    it('add the operator’s four for an admin who has two-factor, and for nobody else', async () => {
+      const admin = renderApp(
+        <Routes>
+          <Route path="/settings" element={<SiteHeader />} />
+        </Routes>,
+        {
+          route: '/settings',
+          client: clientOf({ role: 'admin', emailVerified: true, twoFactorEnabled: true }),
+        },
+      );
+      expect(await screen.findByRole('link', { name: 'משתמשים' })).toHaveAttribute(
+        'href',
+        '/admin/users',
+      );
+      expect(screen.getByRole('link', { name: 'הסכמות' })).toHaveAttribute(
+        'href',
+        '/admin/consents',
+      );
+      expect(screen.getByRole('link', { name: 'פניות' })).toHaveAttribute(
+        'href',
+        '/admin/messages',
+      );
+      expect(screen.getByRole('link', { name: 'יומן אבטחה' })).toHaveAttribute(
+        'href',
+        '/admin/audit',
+      );
+      admin.unmount();
+
+      // An admin without two-factor is closed out of the operator's routes by the API, so the links are not offered.
+      renderHeader(clientOf({ role: 'admin', emailVerified: true }));
+      await screen.findByRole('link', { name: 'אסטרטגיות' });
+      expect(screen.queryByRole('link', { name: 'משתמשים' })).not.toBeInTheDocument();
+    });
+
+    it('sit in the bar from 720 px for a regular person, and from 1040 px for an admin’s six', async () => {
+      const admin = renderApp(
+        <Routes>
+          <Route path="/settings" element={<SiteHeader />} />
+        </Routes>,
+        {
+          route: '/settings',
+          client: clientOf({ role: 'admin', emailVerified: true, twoFactorEnabled: true }),
+        },
+      );
+      const adminLink = await screen.findByRole('link', { name: 'פניות' });
+      expect(adminLink).toHaveClass('min-[1040px]:inline-flex');
+      expect(adminLink).not.toHaveClass('min-[720px]:inline-flex');
+      expect(screen.getByRole('button', { name: 'תפריט' })).toHaveClass('min-[1040px]:hidden');
+      admin.unmount();
+
+      renderHeader(clientOf({ emailVerified: true }));
+      expect(await screen.findByRole('link', { name: 'אסטרטגיות' })).toHaveClass(
+        'min-[720px]:inline-flex',
+      );
+      expect(screen.getByRole('button', { name: 'תפריט' })).toHaveClass('min-[720px]:hidden');
+    });
+
+    it('make the current page a dark pill, by aria-current, which a hover never looks like', async () => {
+      renderApp(
+        <Routes>
+          <Route path="/strategies" element={<SiteHeader />} />
+        </Routes>,
+        { route: '/strategies', client: clientOf({ emailVerified: true }) },
+      );
+
+      const current = await screen.findByRole('link', { name: 'אסטרטגיות' });
+      const other = screen.getByRole('link', { name: 'בוטים' });
+
+      expect(current).toHaveAttribute('aria-current', 'page');
+      expect(current).toHaveClass('aria-[current=page]:bg-ink');
+      expect(other).not.toHaveAttribute('aria-current');
+      expect(other).toHaveClass('hover:bg-surface-2');
+    });
+  });
+
+  describe('the name of the person', () => {
+    it('is the way to the account for someone verified, named by where it goes, and hidden from the bar below 720 px', async () => {
+      renderHeader(clientOf({ displayName: 'דנה', emailVerified: true }));
+
+      const link = await screen.findByRole('link', { name: 'החשבון של דנה' });
+
+      expect(link).toHaveAttribute('href', '/account');
+      expect(link).toHaveTextContent('דנה');
+      expect(link).toHaveClass('hidden', 'min-[720px]:inline-flex');
+    });
+
+    it('is plain text for someone who has not verified their address: the account page is not theirs yet', async () => {
+      renderHeader(clientOf({ displayName: 'דנה', emailVerified: false }));
+
+      expect(await screen.findByText('דנה')).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /החשבון של/ })).not.toBeInTheDocument();
+    });
+  });
+
+  describe('the menu of a narrow screen', () => {
+    const renderVerified = async (role: 'user' | 'admin' = 'user') => {
+      renderApp(
+        <Routes>
+          <Route path="/" element={<SiteHeader />} />
+          <Route
+            path="/strategies"
+            element={
+              <>
+                <SiteHeader />
+                <p>strategies page</p>
+              </>
+            }
+          />
+        </Routes>,
+        { route: '/', client: clientOf({ role, emailVerified: true }) },
+      );
+      return screen.findByRole('button', { name: 'תפריט' });
+    };
+
+    it('is closed until asked for, and says so', async () => {
+      const button = await renderVerified();
+
+      expect(button).toHaveAttribute('aria-expanded', 'false');
+      expect(button).toHaveAttribute('aria-controls', 'mobile-menu');
+      expect(document.getElementById('mobile-menu')).toBeNull();
+    });
+
+    it('lists the product links and the account when opened, as a list', async () => {
+      const button = await renderVerified();
+      await userEvent.click(button);
+
+      expect(button).toHaveAttribute('aria-expanded', 'true');
+      const menu = document.getElementById('mobile-menu') as HTMLElement;
+      expect(menu.tagName).toBe('UL');
+      expect(menu).toHaveAttribute('role', 'list');
+      expect(
+        within(menu)
+          .getAllByRole('link')
+          .map((link) => link.getAttribute('href')),
+      ).toEqual(['/strategies', '/bots', '/account']);
+      expect(within(menu).getByRole('link', { name: 'החשבון שלי' })).toBeInTheDocument();
+    });
+
+    it('has rows of 48 px, and a line before the account', async () => {
+      await userEvent.click(await renderVerified());
+
+      const menu = document.getElementById('mobile-menu') as HTMLElement;
+      for (const link of within(menu).getAllByRole('link')) expect(link).toHaveClass('min-h-12');
+      expect(within(menu).getByRole('link', { name: 'החשבון שלי' }).closest('li')).toHaveClass(
+        'border-t',
+      );
+    });
+
+    it('closes on Escape and returns focus to its button', async () => {
+      const button = await renderVerified();
+      await userEvent.click(button);
+      await userEvent.tab();
+      expect(document.getElementById('mobile-menu')).toContainElement(
+        document.activeElement as HTMLElement,
+      );
+
+      await userEvent.keyboard('{Escape}');
+
+      expect(document.getElementById('mobile-menu')).toBeNull();
+      expect(button).toHaveFocus();
+    });
+
+    it('closes after following a link', async () => {
+      await userEvent.click(await renderVerified());
+      const menu = document.getElementById('mobile-menu') as HTMLElement;
+
+      await userEvent.click(within(menu).getByRole('link', { name: 'אסטרטגיות' }));
+
+      expect(await screen.findByText('strategies page')).toBeInTheDocument();
+      expect(document.getElementById('mobile-menu')).toBeNull();
+    });
+
+    it('marks the current page, by aria-current, with the light fill and a heavier weight', async () => {
+      renderApp(
+        <Routes>
+          <Route path="/strategies" element={<SiteHeader />} />
+        </Routes>,
+        { route: '/strategies', client: clientOf({ emailVerified: true }) },
+      );
+      await userEvent.click(await screen.findByRole('button', { name: 'תפריט' }));
+
+      const menu = document.getElementById('mobile-menu') as HTMLElement;
+      const current = within(menu).getByRole('link', { name: 'אסטרטגיות' });
+      expect(current).toHaveAttribute('aria-current', 'page');
+      expect(current).toHaveClass(
+        'aria-[current=page]:bg-surface-2',
+        'aria-[current=page]:font-semibold',
+      );
+      expect(within(menu).getByRole('link', { name: 'בוטים' })).not.toHaveAttribute('aria-current');
+    });
+
+    it('puts a line before the operator’s links for an admin', async () => {
+      renderApp(
+        <Routes>
+          <Route path="/" element={<SiteHeader />} />
+        </Routes>,
+        {
+          route: '/',
+          client: clientOf({ role: 'admin', emailVerified: true, twoFactorEnabled: true }),
+        },
+      );
+      await userEvent.click(await screen.findByRole('button', { name: 'תפריט' }));
+
+      const menu = document.getElementById('mobile-menu') as HTMLElement;
+      expect(within(menu).getByRole('link', { name: 'משתמשים' }).closest('li')).toHaveClass(
+        'border-t',
+      );
+      expect(within(menu).getByRole('link', { name: 'בוטים' }).closest('li')).not.toHaveClass(
+        'border-t',
+      );
+    });
+
+    describe('dismissal and orientation', () => {
+      // One route serves /p/1 and /p/2, so the header instance (and its state) survives between them.
+      const Stage = () => {
+        const navigate = useNavigate();
+        return (
+          <>
+            <SiteHeader />
+            <button type="button" onClick={() => navigate('/p/2')}>
+              go
+            </button>
+            <button type="button" onClick={() => navigate(-1)}>
+              back
+            </button>
+            <input aria-label="field" />
+            <p>outside</p>
+          </>
+        );
+      };
+
+      const renderStage = async () => {
+        renderApp(
+          <Routes>
+            <Route path="/p/:id" element={<Stage />} />
+          </Routes>,
+          { route: '/p/1', client: clientOf({ emailVerified: true }) },
+        );
+        const button = await screen.findByRole('button', { name: 'תפריט' });
+        await userEvent.click(button);
+        expect(document.getElementById('mobile-menu')).not.toBeNull();
+        return button;
+      };
+
+      it('stays closed when going Back to the page it was opened on', async () => {
+        await renderStage();
+
+        // Keyboard activation: a click outside the bar would close the menu by itself and make this pass without the navigation path.
+        screen.getByRole('button', { name: 'go' }).focus();
+        await userEvent.keyboard('{Enter}');
+        expect(document.getElementById('mobile-menu')).toBeNull();
+
+        screen.getByRole('button', { name: 'back' }).focus();
+        await userEvent.keyboard('{Enter}');
+        expect(document.getElementById('mobile-menu')).toBeNull();
+      });
+
+      it('closes on a tap outside the bar, but not on the menu button itself', async () => {
+        const button = await renderStage();
+
+        await userEvent.click(screen.getByText('outside'));
+
+        expect(document.getElementById('mobile-menu')).toBeNull();
+        expect(button).toHaveAttribute('aria-expanded', 'false');
+      });
+
+      it('closes on Escape without pulling focus out of a field the person moved to', async () => {
+        await renderStage();
+        const field = screen.getByLabelText('field');
+        field.focus();
+
+        await userEvent.keyboard('{Escape}');
+
+        expect(document.getElementById('mobile-menu')).toBeNull();
+        expect(field).toHaveFocus();
+      });
+    });
+  });
+});

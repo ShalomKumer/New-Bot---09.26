@@ -192,6 +192,18 @@
   animation: error-in var(--dur-base) var(--ease-calm) both;
 }
 
+/* A page that has a character arrives with it and its card together, once, when the page arrives and never for a click inside it
+   (docs/design/auth.md, rule 3). There is no fade: the card does not fade on its own, so the character is never seen whole. */
+@keyframes page-arrive {
+  from {
+    translate: 0 14px;
+  }
+}
+
+@utility page-arrive {
+  animation: page-arrive var(--dur-slow) var(--ease-spring) both;
+}
+
 /* A number is left to right and isolated in the Hebrew text, with figures that line up (rule 17 of docs/design.md). */
 [data-look='dna'] .num {
   direction: ltr;
