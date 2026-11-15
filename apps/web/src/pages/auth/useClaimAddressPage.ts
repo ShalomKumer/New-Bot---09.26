@@ -33,6 +33,8 @@ export const useClaimAddressPage = () => {
   const { claimAddress } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  /** How many times something went wrong: Or plays its sink again for each. */
+  const [failures, setFailures] = useState(0);
   const { formRef, focusFirstInvalid } = useFocusFirstInvalid();
 
   // Captured once, then taken out of the address bar and the history entry.
@@ -66,6 +68,7 @@ export const useClaimAddressPage = () => {
   };
 
   const showFailure = (error: unknown) => {
+    setFailures((count) => count + 1);
     const invalid = invalidFieldsOf(error);
     if (invalid.size > 0) {
       const next: Errors = {};
@@ -123,6 +126,7 @@ export const useClaimAddressPage = () => {
     };
     const missingLegal = !agreed;
     if (hasErrors(next) || missingLegal) {
+      setFailures((count) => count + 1);
       setErrors(next);
       setLegalError(missingLegal ? LEGAL_ERROR : undefined);
       focusFirstInvalid();
@@ -153,6 +157,7 @@ export const useClaimAddressPage = () => {
     legalError,
     setLegalError,
     formError,
+    failures,
     update,
     submit,
     working,

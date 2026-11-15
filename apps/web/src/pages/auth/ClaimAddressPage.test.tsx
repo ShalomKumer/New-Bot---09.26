@@ -273,3 +273,101 @@ describe('ClaimAddressPage', () => {
     expect(screen.queryByText(/@/)).toBeNull();
   });
 });
+
+describe('ClaimAddressPage - the card of the new look (docs/design/auth.md, page 5 and rules 2, 4, 7 and 9)', () => {
+  const peek = () => document.querySelector('[data-or="peek"]') as HTMLElement;
+
+  it('is a page of the new look: its scope, one h1 in the card with Or over it, and a tab title', async () => {
+    renderPage();
+
+    const card = ((await heading()) as HTMLElement).parentElement as HTMLElement;
+    expect(document.querySelector('[data-look="dna"]')).not.toBeNull();
+    expect(card).toContainElement(peek());
+    expect(document.title).toBe('פתיחת חשבון בכתובת שלכם · מסחר אוטומטי');
+  });
+
+  it('puts the deletion of the unverified account in a note of its own with an icon, in the same words', async () => {
+    renderPage();
+    await heading();
+
+    const note = screen
+      .getByText('החשבון שלא אומת, שנרשם קודם על הכתובת הזו, יימחק.')
+      .closest('div[class*="rounded-alert"]') as HTMLElement;
+    expect(note.querySelector('svg')).not.toBeNull();
+    expect(note).toHaveClass('border-line-strong');
+    // ...and not inside the paragraph that says what the link does.
+    expect(screen.getByText(/הקישור שקיבלתם באימייל פותח חשבון חדש/)).not.toHaveTextContent(
+      'יימחק',
+    );
+  });
+
+  it('has Or calm to begin with, shut-eyed at both passwords, and looking at the name; it looks straight at the documents box', async () => {
+    renderPage();
+    await heading();
+    expect(peek()).toHaveAttribute('data-mood', 'calm');
+
+    await userEvent.click(screen.getByLabelText('סיסמה'));
+    expect(peek()).toHaveAttribute('data-shut', 'true');
+    await userEvent.click(screen.getByLabelText('אימות סיסמה'));
+    expect(peek()).toHaveAttribute('data-shut', 'true');
+    await userEvent.click(screen.getByLabelText('שם'));
+    expect(peek()).toHaveAttribute('data-shut', 'false');
+    await userEvent.click(screen.getByRole('checkbox'));
+    expect(peek()).toHaveAttribute('data-shut', 'false');
+  });
+
+  it('has Or sad when the fields are refused, and plays the sink again for the next try', async () => {
+    renderPage();
+    await heading();
+
+    await userEvent.click(submitButton());
+    expect(peek()).toHaveAttribute('data-mood', 'sad');
+    const first = peek().querySelector('[data-reaction]');
+
+    await userEvent.click(submitButton());
+    await waitFor(() => expect(peek().querySelector('[data-reaction]')).not.toBe(first));
+  });
+
+  it('shows a dead link as one alert and one orange button, nothing else, with Or sad', async () => {
+    const client = renderPage();
+    client.claimAddress.mockRejectedValue(new ApiError(400, 'INVALID_ADDRESS_CLAIM_TOKEN', 'x'));
+    await heading();
+    await fill();
+    await tick();
+    await userEvent.click(submitButton());
+
+    const next = await screen.findByRole('link', { name: 'להרשמה' });
+
+    expect(next).toHaveClass('bg-cta', 'w-full');
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.queryByLabelText('סיסמה')).not.toBeInTheDocument();
+    expect(peek()).toHaveAttribute('data-mood', 'sad');
+  });
+
+  it('sends the person to sign in, with the one orange button, when the address was taken meanwhile', async () => {
+    const client = renderPage();
+    client.claimAddress.mockRejectedValue(new ApiError(409, 'EMAIL_TAKEN', 'x'));
+    await heading();
+    await fill();
+    await tick();
+    await userEvent.click(submitButton());
+
+    expect(await screen.findByRole('link', { name: 'להתחברות' })).toHaveClass('bg-cta');
+    expect(peek()).toHaveAttribute('data-mood', 'sad');
+  });
+
+  it('shows a missing link as one alert and one orange button to registration, with Or sad', async () => {
+    renderPage(`/claim-address?token=${TOKEN}`);
+
+    expect(await screen.findByText(/הקישור חסר או שגוי/)).toBeVisible();
+    expect(screen.getByRole('link', { name: 'להרשמה' })).toHaveClass('bg-cta');
+    expect(peek()).toHaveAttribute('data-mood', 'sad');
+  });
+
+  it('makes the submit the one orange button of the form', async () => {
+    renderPage();
+    await heading();
+
+    expect(submitButton()).toHaveClass('bg-cta');
+  });
+});
