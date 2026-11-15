@@ -171,4 +171,12 @@ describe('Input (the DNA)', () => {
     // @ts-expect-error - a text box never cuts what is pasted
     render(<Input label="אחר" maxLength={5} />);
   });
+
+  it('takes more classes for the box itself, and keeps its own', () => {
+    render(<Input label="קוד" inputClassName="text-lead tracking-[0.3em]" />);
+
+    const field = screen.getByLabelText('קוד');
+    expect(field).toHaveClass('text-lead', 'tracking-[0.3em]');
+    expect(field).toHaveClass('h-(--h-control)', 'border-line-strong');
+  });
 });

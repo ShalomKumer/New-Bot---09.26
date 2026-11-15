@@ -35,6 +35,12 @@
   --color-or-shadow: #f06a2a;
   --color-or-mark-fill: #1e9e63;
   --color-or-mark-shadow: #f06a2a;
+  /* The button of Google's sign-in, in the colours Google's branding guidelines give for its light and dark themes (checked
+     2026-11-15): fill, the 1 px edge, and the text. The G keeps its own colours (the one place where colours that are not the
+     site's are allowed). Names of their own, because the old look has `google` tokens that do not change with the theme. */
+  --color-gsi-fill: #ffffff;
+  --color-gsi-line: #747775;
+  --color-gsi-text: #1f1f1f;
 
   /* Type (approved 2026-10-18, option A "צפוף": a base of 15 px, ratio 1.2). Suez One for large headings only, Rubik for the rest;
      both are self-hosted (dna/fonts) and fall back to the system's fonts until they load. */
@@ -96,6 +102,9 @@
   --color-or-shadow: #f06a2a;
   --color-or-mark-fill: #23a66b;
   --color-or-mark-shadow: #ff8549;
+  --color-gsi-fill: #131314;
+  --color-gsi-line: #8e918f;
+  --color-gsi-text: #e3e3e3;
 }
 
 /* Inside the scope: the six names the old look also has, in the DNA's values; then what the scope sets for everything in it. */

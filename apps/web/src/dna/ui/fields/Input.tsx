@@ -13,6 +13,8 @@ export interface InputProps extends Omit<
   readonly label: string;
   readonly error?: string | undefined;
   readonly hint?: string | undefined;
+  /** More classes for the box itself, for a field that must look like what it takes (a code: large, spaced digits). */
+  readonly inputClassName?: string | undefined;
 }
 
 // Emails and passwords are Latin text even on a Hebrew page.
@@ -28,6 +30,7 @@ export const Input = ({
   hint,
   type = 'text',
   dir,
+  inputClassName = '',
   'aria-describedby': describedBy,
   ...rest
 }: InputProps) => {
@@ -53,7 +56,7 @@ export const Input = ({
           aria-describedby={aria.describedBy}
           className={controlClassName(
             aria.hasError,
-            `h-(--h-control) px-4${isPassword ? ' pe-14' : ''}`,
+            `h-(--h-control) px-4${isPassword ? ' pe-14' : ''} ${inputClassName}`.trim(),
           )}
           {...rest}
         />
