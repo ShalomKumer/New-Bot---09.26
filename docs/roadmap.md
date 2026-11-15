@@ -118,13 +118,12 @@ the document)`: the test found the heading, and the app was rebuilt below `AuthP
     test only: the heading is looked up again on every try (`waitFor`, 5 s); 50 of 50 runs passed under the same load. The code that runs
     did not change. The same CI run is the **first measurement of the serial test step on CI**: `pnpm verify` took 6 min 28 s (the web
     tests 179 s of it) and 8 min 59 s on the re-run, for 1827 web tests; the CI time asked about below is no longer unmeasured.
-  - **Count since the CI race, `feature/web-design-auth` (2026-11-15):** 11 more full `pnpm verify` runs until the last docs commit (the `/ship` run is not counted yet): 76 in all since the
-    change, 67 green and 9 red. Green: the runs of the logic moves, of Or, of the shell, of the form pieces, of the two-factor and forgot-password pages, of the
+  - **Count since the CI race, `feature/web-design-auth` (2026-11-15):** 13 more full `pnpm verify` runs, the `/ship` run included: 78 in all since the change, 68 green and 10 red. Green: the runs of the logic moves, of Or, of the shell, of the form pieces, of the two-factor and forgot-password pages, of the
     new-password pages and of the verification page, all with the machine to itself but one (the form pieces, with another project's tests there for 70 of 108 samples). Red,
     three: one was **my own defect** (the test that keeps the looks apart called a rebuilt page a mix, alone on the machine, found and fixed); two were the run after it,
     with another project's tests on the machine for 121 of 139 and 186 of 201 samples - the first `AccountDeletedPage.test.tsx`, "ends the session once..." (the third instance
     above, now a fourth, still undiagnosed: a failed run of workers that timed out), the second two api files that did not start under load - and the third try of that run was green
-    (2 of 112 samples). The runner waited up to 340 s for a free machine. A test run that a review's first fix put into an endless render (caught by the QA agent before it
+    (2 of 112 samples). The `/ship` run was red once too: another project's tests were on the machine for 173 of 192 samples, eight tests of the sign-in pages timed out at 15 s and four more failed after them, all in `pages/auth`; the second try, with the machine to itself (0 of 114 samples), was green (shared 84, api 1783, web 2059). The runner waited up to 340 s for a free machine. A test run that a review's first fix put into an endless render (caught by the QA agent before it
     was committed) was stopped by hand and is not counted.
   - **Left behind by branch 2 for branch 12:** `components/auth/GoogleSignInButton.tsx` (and its `OrDivider`) and `components/form/EmailOption.tsx` have no importer any more, and the old `google`
     tokens are unused; the DNA's copies of `LegalLink`, `EmailInput`, `EmailOption` and the code field sit beside their old twins until the old look is deleted. The forgot-password page's
