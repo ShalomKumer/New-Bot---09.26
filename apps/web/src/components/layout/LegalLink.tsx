@@ -1,12 +1,6 @@
 import { useId } from 'react';
 import type { LegalDocument } from '@app/shared';
-
-/** Where each document is read. */
-export const LEGAL_PATHS: Readonly<Record<LegalDocument, string>> = {
-  terms: '/legal/terms',
-  privacy: '/legal/privacy',
-  risk: '/legal/risk',
-};
+import { LEGAL_PATHS } from '../../lib/legalPaths.js';
 
 export interface LegalLinkProps {
   readonly document: LegalDocument;

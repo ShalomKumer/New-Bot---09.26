@@ -6,7 +6,7 @@ import { Alert } from '../../components/ui/Alert.js';
 import { Button } from '../../components/ui/Button.js';
 import { AccountDocumentsCheckbox } from '../../components/form/LegalCheckboxes.js';
 import { Layout } from '../../components/layout/Layout.js';
-import { returnPathOf } from '../../components/auth/guards.js';
+import { returnPathOf } from '../../lib/returnPath.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import { shownAccountVersions } from '../../legal/documents.js';

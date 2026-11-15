@@ -1,4 +1,5 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
+import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { Footer } from './Footer.js';
 import { Navbar } from './navbar/Navbar.js';
 
@@ -19,17 +20,11 @@ const maxWidths: Record<'md' | 'lg', string> = {
   lg: 'max-w-3xl',
 };
 
-export const SITE_NAME = 'מסחר אוטומטי';
-
 /** One column, one heading, one job per screen. */
 export const Layout = ({ title, documentTitle, children, maxWidth = 'md' }: LayoutProps) => {
   const main = useRef<HTMLElement>(null);
 
-  // The route changes without a page load, so the tab / history / screen-reader title follows the heading.
-  useEffect(() => {
-    const shown = documentTitle ?? title;
-    document.title = shown === SITE_NAME ? SITE_NAME : `${shown} · ${SITE_NAME}`;
-  }, [title, documentTitle]);
+  useDocumentTitle(title, documentTitle);
 
   return (
     <div className="flex min-h-dvh flex-col">

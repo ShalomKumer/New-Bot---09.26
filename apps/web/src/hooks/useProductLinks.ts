@@ -1,4 +1,4 @@
-import { useAuth } from '../../../contexts/AuthContext.js';
+import { useAuth } from '../contexts/AuthContext.js';
 
 /** One link to a product page: where it goes and what it says. */
 export interface ProductLink {

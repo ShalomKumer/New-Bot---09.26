@@ -8,7 +8,7 @@ import { Alert } from '../../components/ui/Alert.js';
 import { Button } from '../../components/ui/Button.js';
 import { EmailOption } from '../../components/form/EmailOption.js';
 import { GoogleSignInButton, OrDivider } from '../../components/auth/GoogleSignInButton.js';
-import { returnPathOf } from '../../components/auth/guards.js';
+import { returnPathOf } from '../../lib/returnPath.js';
 import { Input } from '../../components/ui/Input.js';
 import { Layout } from '../../components/layout/Layout.js';
 import { useAuth } from '../../contexts/AuthContext.js';

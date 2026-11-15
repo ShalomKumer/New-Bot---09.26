@@ -5,7 +5,7 @@ import { ApiError } from '../../api/authClient.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/ui/Alert.js';
 import { Button, buttonClassName } from '../../components/ui/Button.js';
-import { returnPathOf } from '../../components/auth/guards.js';
+import { returnPathOf } from '../../lib/returnPath.js';
 import { Layout } from '../../components/layout/Layout.js';
 import { TwoFactorCodeInput } from '../../components/form/TwoFactorCodeInput.js';
 import { useAuth } from '../../contexts/AuthContext.js';
