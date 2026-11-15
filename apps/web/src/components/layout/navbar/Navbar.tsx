@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, useLocation } from 'react-router';
+import { useState } from 'react';
+import { Link, NavLink } from 'react-router';
+import { useMenuDisclosure } from '../../../hooks/useMenuDisclosure.js';
+import { useProductLinks } from '../../../hooks/useProductLinks.js';
 import { Alert } from '../../ui/Alert.js';
 import { CloseIcon, MenuIcon } from '../../ui/icons.js';
 import { INLINE_FROM, MAX_LINKS_INLINE_FROM_SM, iconButton, menuLink } from './navbarStyles.js';
 import { ProductLinks } from './ProductLinks.js';
 import { SessionMenu } from './SessionMenu.js';
 import { ThemeToggle } from './ThemeToggle.js';
-import { useProductLinks } from './useProductLinks.js';
 
 /**
  * The bar at the top of every page: the name, the product links, the sign-out, the theme switch, and the
@@ -15,41 +16,13 @@ import { useProductLinks } from './useProductLinks.js';
 export const Navbar = () => {
   const links = useProductLinks();
   const inlineFrom = links !== null && links.length > MAX_LINKS_INLINE_FROM_SM ? 'lg' : 'sm';
-  const location = useLocation();
-  // The menu is open for one location only: any navigation - a link in the menu, back/forward, a
-  // redirect - closes it. Forgetting the location (not just comparing it) matters: a history
-  // entry keeps its key, so going Back to where it was opened must not reopen it.
-  const [openAt, setOpenAt] = useState<string | null>(null);
-  if (openAt !== null && openAt !== location.key) setOpenAt(null);
-  const menuOpen = openAt !== null;
-  const navRef = useRef<HTMLElement>(null);
-  const menuButton = useRef<HTMLButtonElement>(null);
+  const {
+    open: menuOpen,
+    toggle: toggleMenu,
+    barRef: navRef,
+    buttonRef: menuButton,
+  } = useMenuDisclosure();
   const [signOutFailed, setSignOutFailed] = useState(false);
-
-  // While open: Escape closes it wherever focus is (Safari does not focus a button on click),
-  // and a tap outside the bar closes it. Focus goes back to the menu button only when it was in
-  // the bar (or nowhere) - never pulled out of a form field the user moved on to.
-  useEffect(() => {
-    if (!menuOpen) return undefined;
-    const inBar = (node: Node | null) => node !== null && navRef.current?.contains(node) === true;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      const active = document.activeElement;
-      setOpenAt(null);
-      if (active === null || active === document.body || inBar(active)) {
-        menuButton.current?.focus();
-      }
-    };
-    const onPointerDown = (event: PointerEvent) => {
-      if (!inBar(event.target as Node | null)) setOpenAt(null);
-    };
-    document.addEventListener('keydown', onKeyDown);
-    document.addEventListener('pointerdown', onPointerDown);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-      document.removeEventListener('pointerdown', onPointerDown);
-    };
-  }, [menuOpen]);
 
   return (
     <header className="sticky top-0 z-10 border-b border-line bg-surface/80 backdrop-blur">
@@ -69,7 +42,7 @@ export const Navbar = () => {
               <button
                 ref={menuButton}
                 type="button"
-                onClick={() => setOpenAt(menuOpen ? null : location.key)}
+                onClick={toggleMenu}
                 aria-expanded={menuOpen}
                 aria-controls="mobile-menu"
                 aria-label="תפריט"

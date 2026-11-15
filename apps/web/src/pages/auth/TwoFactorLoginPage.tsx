@@ -3,11 +3,12 @@ import type { ChangeEvent, FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { ApiError } from '../../api/authClient.js';
 import { describeError } from '../../api/messages.js';
-import { Alert } from '../../components/ui/Alert.js';
-import { Button, buttonClassName } from '../../components/ui/Button.js';
-import { returnPathOf } from '../../components/auth/guards.js';
-import { Layout } from '../../components/layout/Layout.js';
-import { TwoFactorCodeInput } from '../../components/form/TwoFactorCodeInput.js';
+import { TwoFactorCodeInput } from '../../dna/form/TwoFactorCodeInput.js';
+import { SignInPage } from '../../dna/shell/SignInPage.js';
+import { Button } from '../../dna/ui/buttons/Button.js';
+import { buttonClassName, inlineLinkClassName } from '../../dna/ui/buttons/buttonStyles.js';
+import { Alert } from '../../dna/ui/feedback/Alert.js';
+import { returnPathOf } from '../../lib/returnPath.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import { normalizeTwoFactorCode, validateSecondFactor } from '../../lib/validation/secondFactor.js';
@@ -15,7 +16,9 @@ import { normalizeTwoFactorCode, validateSecondFactor } from '../../lib/validati
 /**
  * The second step of signing in, for an account with two-factor on: the password (or Google) was
  * right, and a cookie from the API holds the challenge. Arriving here without one is harmless - the
- * code is simply refused and the person is sent back to the start.
+ * code is simply refused and the person is sent back to the start. Or never looks at a code: it shuts
+ * its eyes at the field (docs/design/auth.md, page 2), and is sad for a wrong code, a lock or an
+ * expired sign-in.
  */
 export const TwoFactorLoginPage = () => {
   const { verifyTwoFactor } = useAuth();
@@ -27,6 +30,8 @@ export const TwoFactorLoginPage = () => {
   const [formError, setFormError] = useState<string | undefined>(undefined);
   const [expired, setExpired] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  /** How many times something went wrong: Or plays its sink again for each. */
+  const [failures, setFailures] = useState(0);
   const { formRef, focusFirstInvalid } = useFocusFirstInvalid();
 
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -48,6 +53,7 @@ export const TwoFactorLoginPage = () => {
     const problem = validateSecondFactor(code, backup);
     if (problem !== undefined) {
       setError(problem);
+      setFailures((count) => count + 1);
       focusFirstInvalid();
       return;
     }
@@ -59,6 +65,7 @@ export const TwoFactorLoginPage = () => {
       navigate(returnPathOf(location.state) ?? fallback, { replace: true });
     } catch (failure) {
       setSubmitting(false);
+      setFailures((count) => count + 1);
       if (failure instanceof ApiError && failure.code === 'SIGN_IN_EXPIRED') {
         setExpired(true);
         return;
@@ -72,8 +79,10 @@ export const TwoFactorLoginPage = () => {
     }
   };
 
+  const failed = expired || error !== undefined || formError !== undefined;
+
   return (
-    <Layout title="אימות דו-שלבי">
+    <SignInPage title="אימות דו-שלבי" mood={failed ? 'sad' : 'calm'} pulse={failures}>
       {expired ? (
         <>
           <Alert tone="error">ההתחברות פגה. יש להתחבר מחדש.</Alert>
@@ -83,13 +92,18 @@ export const TwoFactorLoginPage = () => {
         </>
       ) : (
         <>
-          <p className="text-ink-muted">
+          <p className="text-muted">
             הזינו את הקוד בן 6 הספרות שמוצג עכשיו באפליקציית האימות. הוא מתחלף כל חצי דקה.
           </p>
 
           {formError !== undefined && <Alert tone="error">{formError}</Alert>}
 
-          <form ref={formRef} noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
+          <form
+            ref={formRef}
+            noValidate
+            onSubmit={handleSubmit}
+            className="flex flex-col gap-(--sp-field)"
+          >
             <TwoFactorCodeInput
               value={code}
               onChange={handleChange}
@@ -104,17 +118,13 @@ export const TwoFactorLoginPage = () => {
             </Button>
           </form>
 
-          <p className="text-center text-sm text-ink-muted">
-            <Link
-              to="/login"
-              state={location.state}
-              className="font-medium text-accent underline-offset-4 hover:underline"
-            >
+          <p className="text-center text-small text-muted">
+            <Link to="/login" state={location.state} className={inlineLinkClassName}>
               חזרה להתחברות
             </Link>
           </p>
         </>
       )}
-    </Layout>
+    </SignInPage>
   );
 };

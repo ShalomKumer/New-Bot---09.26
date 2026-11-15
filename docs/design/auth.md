@@ -2,7 +2,7 @@
 
 The design of the pages a person meets before they are inside: registration, sign-in, the two-factor code at sign-in,
 forgot password, a new password, verifying the address, claiming an address, and "this was not me". It is built on the
-approved DNA (`docs/design.md`); nothing here is in the code until stage 4.
+approved DNA (`docs/design.md`). It was built in stage 4, branch 2 (`feature/web-design-auth`): see "What stage 4 built" at the end.
 
 ## Round 1: the layout (decided 2026-10-18)
 
@@ -213,3 +213,50 @@ Each was decided on one page and holds for every sign-in page, and for any later
 - **Deferred by the user**: naming the account on the new-password and claim pages (it needs a new API call;
   `docs/roadmap.md` keeps the item).
 - **The header of a signed-in person** (its links and the phone menu) was designed with the home page (`docs/design/home.md`).
+
+## What stage 4 built (branch 2, `feature/web-design-auth`, 2026-11-15)
+
+The eight pages above, in the new look, on a shell of their own, with Or. Nothing else changed: no API, no new stored field, no cookie, no
+third-party host.
+
+| Part         | Where                                          | What                                                                                                                                  |
+| ------------ | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| The shell    | `dna/shell/`                                   | `PageShell` (the scope, a skip link, the bar, one `main`, the foot), `SignInCard` (the card with Or), `SignInPage` (the two together) |
+| The bar      | `dna/shell/header/`                            | The full bar of `docs/design/home.md`: a visitor, someone not verified, a verified person, an admin; the menu of a narrow screen      |
+| The foot     | `dna/shell/footer/`                            | Two rows of links and the year                                                                                                        |
+| Or           | `dna/character/`                               | The drawing, the gaze, the faces, the finite motion (`docs/design.md`, "The character")                                               |
+| Form pieces  | `dna/form/`, `dna/auth/`, `dna/ui/Address.tsx` | The email field with its suggestion, the code field, the document box, the password rule, Continue with Google, the address           |
+| The pages    | `pages/auth/`                                  | The eight, each a `SignInPage`; the logic in their hooks is unchanged                                                                 |
+| Shared logic | `hooks/`, `lib/`                               | Sign-out, the menu, the title, the product links, the suggestion, the return path, the legal paths, the second-factor words           |
+
+### Decisions of mine, for the user to look at
+
+- **The full bar is built now**, not only a visitor's: three of the eight pages (the reset link, "this was not me", the claim) are open to people who are
+  signed in, and they must not lose their links there. The home branch gets it ready.
+- **The accessibility statement is not in the foot yet**: its page does not exist, and a link to it would lead to a 404 (iron rule A6 stays open; the legal branch adds both).
+- **On sign-in the email field no longer takes the focus on load** (it did after the button was pressed, because the button was gone): a person who arrives by a
+  link hears the heading, and Tab reaches the field after the Google link. On registration the first field still takes the focus once the form opens.
+- **The head of Or is 202 px above the card** and the card arrives with it, once, with the spring and no fade (rule 3).
+- **The two-factor code's digits are 18 px, spaced by 0.3 em**; a backup code is large and not spaced.
+- **Where a consequence has a note of its own** (rule 4) it is the information alert with an icon: the deletion of the unverified account (the claim page) and the
+  ending of every sign-in ("this was not me"). The request for a code on the reset pages is the same alert with a shield, a status and not an alert.
+- **The test that keeps the looks apart now tells the files by their imports** (`docs/design/foundations.md`): a page that imports the DNA is a rebuilt page.
+
+### What walking it in a browser, the QA agent and the two reviews found
+
+- **Walked in Chrome**, both themes, at 1280, 390 and 320 px, on every state that can be reached without a signed-in session (ten of them): 0 contrast failures in
+  any (the lowest 5.07:1, the orange button's label in light; 7.36:1 in dark), every target 44 px or more, no sideways scroll, the card 448 px (358 at 390, 288 at 320),
+  Or 201 px above it (167 on a narrow screen), the four font faces loaded and nothing requested from another host, no animation that never ends, and the sway and the
+  blinks over in 2.8 s.
+- **Found by the tests, fixed in the branch:** the gaze was not clamped (a field far off and a long line took a pupil past the eye); a rebuilt page was called a "mix"
+  by the old scan; Or did not shut its eyes at a field that took the focus before it listened (`autoFocus`, the code page), and the fix first looped until the state was kept
+  as it was when nothing changed; the verification page's fix, in a first version of a review fix, rendered in a loop (the QA agent caught it before it was committed).
+- **Found by the reviews:** Or's sink replayed by itself when the fix form opened again (a count that went down); the arrival blinks came back after every reaction.
+- **Left, with a reason:** a layout read per keystroke to move the pupils; the grain of Or's body is filtered inside the group that sways (to look at on a real phone);
+  the old components that no page imports now (`components/auth/GoogleSignInButton.tsx`, `components/form/EmailOption.tsx`, the old `google` tokens) go with the old look in branch 12.
+
+### Not measured here, for a person to look at
+
+The Browser pane was a background page, so **no screenshot was taken** and a focus ring cannot be seen: not verified are the focus ring on screen, Windows' forced-colours
+mode, a real screen reader (NVDA, VoiceOver), a phone, the verification page and the signed-in bar in a browser (they need a session, which needs the database; they are
+covered by tests only), and how Or's sway and its grain feel on a slow phone. To look: `pnpm dev`, then `/login`, `/register`, `/forgot-password` and the gallery at `/dev/dna`.

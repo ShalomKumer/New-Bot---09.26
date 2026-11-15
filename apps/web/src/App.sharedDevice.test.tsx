@@ -101,7 +101,6 @@ describe('two people, one device', () => {
     client.login.mockResolvedValue(moshe);
     client.me.mockResolvedValue(moshe);
     botsClient.listConnections.mockResolvedValue([botOf(moshe.id, MOSHE_PRIVATE)]);
-    await userEvent.click(await screen.findByRole('button', { name: 'המשך עם אימייל' }));
     await userEvent.type(screen.getByLabelText('אימייל'), 'moshe@example.com');
     await userEvent.type(screen.getByLabelText('סיסמה'), 'a long enough passphrase');
     await userEvent.click(screen.getByRole('button', { name: 'התחברות' }));

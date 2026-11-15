@@ -16,7 +16,8 @@ export const UndoEmailChangePage = () => {
   return (
     <NewPasswordFlow
       title="החזרת הכתובת הקודמת"
-      intro="אם מישהו החליף את כתובת האימייל של החשבון בלי ידיעתכם, כאן מחזירים את הכתובת הקודמת ובוחרים סיסמה חדשה. כל ההתחברויות לחשבון ינותקו."
+      intro="אם מישהו החליף את כתובת האימייל של החשבון בלי ידיעתכם, כאן מחזירים את הכתובת הקודמת ובוחרים סיסמה חדשה."
+      consequence="כל ההתחברויות לחשבון ינותקו."
       submitLabel="החזרת הכתובת ושמירת הסיסמה"
       redeem={undoEmailChange}
       deadCode="INVALID_EMAIL_CHANGE_UNDO_TOKEN"

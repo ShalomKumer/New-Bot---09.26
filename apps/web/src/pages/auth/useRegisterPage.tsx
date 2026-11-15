@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router';
 import { ApiError, isClaimSent } from '../../api/authClient.js';
 import { invalidFieldsOf } from '../../api/fieldErrors.js';
 import { describeError } from '../../api/messages.js';
+import { inlineLinkClassName } from '../../dna/ui/buttons/buttonStyles.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { focusPageHeading } from '../../lib/focusPageHeading.js';
@@ -43,6 +44,9 @@ export const useRegisterPage = () => {
   const [claimSentTo, setClaimSentTo] = useState<string | undefined>(undefined);
   /** The person came back from the notice to the form: it opens at once, with what was typed. */
   const [backToForm, setBackToForm] = useState(false);
+  /** How many times something went wrong, and how many times the email form was opened: Or plays its sink and its hop for them. */
+  const [failures, setFailures] = useState(0);
+  const [opened, setOpened] = useState(0);
   const { remaining, counting, start } = useCooldown();
   const { formRef, focusFirstInvalid } = useFocusFirstInvalid();
 
@@ -58,6 +62,7 @@ export const useRegisterPage = () => {
   };
 
   const showFailure = (error: unknown) => {
+    setFailures((count) => count + 1);
     const invalid = invalidFieldsOf(error);
     if (invalid.size > 0) {
       const next: Errors = {};
@@ -72,7 +77,7 @@ export const useRegisterPage = () => {
       setFormError(
         <>
           {describeError(error)}.{' '}
-          <Link to="/login" className="font-medium underline underline-offset-4">
+          <Link to="/login" className={inlineLinkClassName}>
             להתחברות
           </Link>
         </>,
@@ -91,6 +96,7 @@ export const useRegisterPage = () => {
     const nextErrors = validate(values);
     const missingLegal = !agreed;
     if (hasErrors(nextErrors) || missingLegal) {
+      setFailures((count) => count + 1);
       setErrors(nextErrors);
       setLegalError(missingLegal ? LEGAL_ERROR : undefined);
       focusFirstInvalid();
@@ -125,6 +131,7 @@ export const useRegisterPage = () => {
       setSubmitting(false);
       // A new link asked for from the notice: the form is not on the page, so only a message can say what went wrong.
       if (claimSentTo !== undefined) {
+        setFailures((count) => count + 1);
         setFormError(describeError(error));
         return;
       }
@@ -150,6 +157,9 @@ export const useRegisterPage = () => {
     setBackToForm,
     remaining,
     counting,
+    failures,
+    opened,
+    formOpened: () => setOpened((count) => count + 1),
     formRef,
     update,
     handleSubmit,

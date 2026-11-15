@@ -1,0 +1,64 @@
+/** What Or's face says. The page chooses it from what happened (docs/design.md, "The character": it responds to the event, never to money). */
+export type Mood = 'calm' | 'happy' | 'cheer' | 'sad';
+
+/** The one-time movement that goes with a mood changing: a small hop, two hops with sparks, a small sink. */
+export type Reaction = 'hop' | 'cheer' | 'droop';
+
+/** The drawing of a face, as the path data of the drawing in `docs/design/mascot.svg` (a 200 by 240 box). */
+export interface Face {
+  /** The left and the right brow. */
+  readonly brows: readonly [string, string];
+  /** The mouth, a line. */
+  readonly mouth: string;
+  /** Dots, or arcs bent upward (the eyes of a person who is smiling). */
+  readonly eyes: 'dots' | 'smiling';
+}
+
+export const FACES: Readonly<Record<Mood, Face>> = {
+  // As drawn: brows a little arched, a small smile.
+  calm: {
+    brows: ['M80 99 C85 96 90 96 94 98', 'M106 98 C110 96 115 96 120 99'],
+    mouth: 'M94 134 C98 137 103 137 107 134',
+    eyes: 'dots',
+  },
+  // A smile, the brows a little higher.
+  happy: {
+    brows: ['M80 97 C85 94 90 94 94 96', 'M106 96 C110 94 115 94 120 97'],
+    mouth: 'M90 132 C96 141 105 141 111 132',
+    eyes: 'dots',
+  },
+  // The eyes smile and the mouth is wide.
+  cheer: {
+    brows: ['M80 95 C85 92 90 92 94 94', 'M106 94 C110 92 115 92 120 95'],
+    mouth: 'M88 131 C95 145 106 145 113 131',
+    eyes: 'smiling',
+  },
+  // Brows raised in the middle, the mouth turned down.
+  sad: {
+    brows: ['M80 101 C85 100 90 97 94 93', 'M106 93 C110 97 115 100 120 101'],
+    mouth: 'M94 139 C98 134 103 134 107 139',
+    eyes: 'dots',
+  },
+};
+
+/** Where the two eyes are, as drawn. */
+export const EYE_CENTRES = [
+  [88, 113],
+  [112, 113],
+] as const;
+
+/** The eyes of a person who smiles: an arc bent upward over each eye. */
+export const SMILING_EYES: readonly [string, string] = [
+  'M82 116 C85 108 91 108 94 116',
+  'M106 116 C109 108 115 108 118 116',
+];
+
+/** The eyes shut (for a password, a code): a short curve under each eye's place, the lid. */
+export const SHUT_EYES: readonly [string, string] = [
+  'M82 113 C85 118 91 118 94 113',
+  'M106 113 C109 118 115 118 118 113',
+];
+
+/** The movement that goes with a face the moment it appears; none for the calm one. */
+export const reactionOf = (mood: Mood): Reaction | null =>
+  mood === 'happy' ? 'hop' : mood === 'cheer' ? 'cheer' : mood === 'sad' ? 'droop' : null;

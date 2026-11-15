@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { NavLink, useNavigate } from 'react-router';
+import { NavLink } from 'react-router';
 import { useAuth } from '../../../contexts/AuthContext.js';
+import { useSignOut } from '../../../hooks/useSignOut.js';
 
 export interface SessionMenuProps {
   /** Told when a sign-out starts (false) and when the API could not end it (true). */
@@ -12,27 +12,10 @@ export interface SessionMenuProps {
  * shown as done: the account is still open in this browser (iron rule S9).
  */
 export const SessionMenu = ({ onSignOutFailed }: SessionMenuProps) => {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
-  const [leaving, setLeaving] = useState(false);
+  const { user } = useAuth();
+  const { leaving, signOut } = useSignOut(onSignOutFailed);
 
   if (user === null) return null;
-
-  const handleLogout = async () => {
-    if (leaving) return;
-    setLeaving(true);
-    onSignOutFailed(false);
-    try {
-      await logout();
-    } catch {
-      // The API did not end the sign-in, so the account is still open in this browser: say so, never
-      // walk away as if it were done (iron rule S9). The button stays where it was, ready for another try.
-      setLeaving(false);
-      onSignOutFailed(true);
-      return;
-    }
-    navigate('/', { replace: true });
-  };
 
   return (
     <>
@@ -50,7 +33,7 @@ export const SessionMenu = ({ onSignOutFailed }: SessionMenuProps) => {
       )}
       <button
         type="button"
-        onClick={handleLogout}
+        onClick={signOut}
         // Not `disabled`: a button that goes disabled can drop the focus of the keyboard user who pressed it.
         aria-disabled={leaving || undefined}
         className="h-9 rounded-full px-3 text-sm font-medium tracking-tight text-ink-muted transition-colors hover:bg-surface-secondary hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-disabled:opacity-50"

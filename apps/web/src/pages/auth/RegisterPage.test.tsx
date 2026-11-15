@@ -173,9 +173,9 @@ describe('RegisterPage', () => {
       const email = screen.getByRole('button', { name: 'המשך עם אימייל' });
       expect(email).toHaveAttribute('aria-expanded', 'false');
       expect(google.compareDocumentPosition(email) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      expect(google).toHaveClass('bg-google');
-      expect(email).toHaveClass('border', 'bg-transparent');
-      expect(email).not.toHaveClass('bg-accent');
+      expect(google).toHaveClass('bg-gsi-fill');
+      expect(email).toHaveClass('border-line-strong', 'bg-transparent');
+      expect(email).not.toHaveClass('bg-cta');
       for (const label of ['שם', 'אימייל', 'סיסמה', 'אימות סיסמה']) {
         expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
       }
@@ -212,15 +212,15 @@ describe('RegisterPage', () => {
     expect(google.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('makes Google the first choice, in its own light theme, with the password form as the second choice', () => {
+  it('makes Google the first choice, in Google’s own colours, and the submit the one orange button', () => {
     renderPage();
 
     const google = screen.getByRole('link', { name: 'המשך עם Google' });
-    expect(google).toHaveClass('bg-google', 'text-on-google');
-    expect(google).toHaveClass('border', 'border-google-line');
-    const submit = fields().submit;
-    expect(submit).toHaveClass('border', 'bg-transparent');
-    expect(submit).not.toHaveClass('bg-accent');
+    expect(google).toHaveClass('bg-gsi-fill', 'text-gsi-text');
+    expect(google).toHaveClass('border', 'border-gsi-line');
+    // The submit is the one orange button of the page (rule 9 of docs/design.md); Google's is never orange.
+    expect(fields().submit).toHaveClass('bg-cta');
+    expect(google).not.toHaveClass('bg-cta');
   });
 
   it('refuses an empty submit without calling the API', async () => {
@@ -231,7 +231,7 @@ describe('RegisterPage', () => {
     const f = fields();
     expect(f.name).toHaveAccessibleDescription('נא להזין שם');
     expect(f.email).toHaveAccessibleDescription('נא להזין כתובת אימייל');
-    expect(f.password).toHaveAccessibleDescription('נא לבחור סיסמה');
+    expect(f.password).toHaveAccessibleDescription('נא לבחור סיסמה לפחות 10 תווים');
     expect(f.confirmation).toHaveAccessibleDescription('נא להזין את הסיסמה שוב');
     expect(client.register).not.toHaveBeenCalled();
   });
@@ -246,7 +246,9 @@ describe('RegisterPage', () => {
 
     await userEvent.click(f.submit);
 
-    expect(f.password).toHaveAccessibleDescription('הסיסמה לא יכולה להכיל את כתובת האימייל');
+    expect(f.password).toHaveAccessibleDescription(
+      'הסיסמה לא יכולה להכיל את כתובת האימייל לפחות 10 תווים',
+    );
     expect(f.confirmation).toHaveAccessibleDescription('הסיסמאות אינן תואמות');
     expect(client.register).not.toHaveBeenCalled();
   });
@@ -338,7 +340,7 @@ describe('RegisterPage', () => {
     await userEvent.click(f.submit);
 
     await waitFor(() =>
-      expect(f.password).toHaveAccessibleDescription('הסיסמה אינה עומדת בדרישות'),
+      expect(f.password).toHaveAccessibleDescription('הסיסמה אינה עומדת בדרישות לפחות 10 תווים'),
     );
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.queryByText('must not contain your email address')).not.toBeInTheDocument();
@@ -452,5 +454,94 @@ describe('RegisterPage - an address that an unverified account holds', () => {
     await userEvent.click(screen.getByRole('button', { name: 'הרשמה' }));
 
     expect(await screen.findByText('verify page')).toBeInTheDocument();
+  });
+});
+
+describe('RegisterPage - the card of the new look (docs/design/auth.md, rules 1 to 3 and 9)', () => {
+  const peek = () => document.querySelector('[data-or="peek"]') as HTMLElement;
+
+  it('is a page of the new look: its scope, one h1 in the card with Or over it, and a tab title', () => {
+    renderPage(undefined, { open: false });
+
+    expect(document.querySelector('[data-look="dna"]')).not.toBeNull();
+    const card = screen.getByRole('heading', { level: 1, name: 'הרשמה' })
+      .parentElement as HTMLElement;
+    expect(card).toContainElement(peek());
+    expect(document.title).toBe('הרשמה · מסחר אוטומטי');
+  });
+
+  it('has Or calm to begin with, and hop once when the email form opens', () => {
+    renderPage(undefined, { open: false });
+    expect(peek()).toHaveAttribute('data-mood', 'calm');
+    expect(peek().querySelector('[data-reaction]')).toBeNull();
+
+    openEmailForm();
+
+    expect(peek().querySelector('[data-reaction="hop"]')).not.toBeNull();
+    expect(peek()).toHaveAttribute('data-mood', 'calm');
+  });
+
+  it('does not hop for a form that was open from the start (coming back from the notice)', async () => {
+    const client = createFakeAuthClient();
+    client.register.mockResolvedValue({ claimSent: true });
+    renderPage(client);
+    await fillValidForm();
+    await userEvent.click(fields().submit);
+    await screen.findByText(/כבר רשומה בחשבון שלא אומת/);
+
+    await userEvent.click(screen.getByRole('button', { name: 'זו לא הכתובת שלי? חזרה לטופס' }));
+
+    expect(fields().submit).toBeInTheDocument();
+    expect(peek()).toHaveAttribute('data-mood', 'calm');
+  });
+
+  it('has Or sad when a field is refused, and when the server says no', async () => {
+    const client = renderPage();
+    client.register.mockRejectedValue(new NetworkError());
+
+    await userEvent.click(fields().submit);
+    expect(peek()).toHaveAttribute('data-mood', 'sad');
+
+    await fillValidForm();
+    await userEvent.click(fields().submit);
+    await screen.findByRole('alert');
+    expect(peek()).toHaveAttribute('data-mood', 'sad');
+  });
+
+  it('smiles when the link for a held address has been sent: it is not an error, and not money', async () => {
+    const client = createFakeAuthClient();
+    client.register.mockResolvedValue({ claimSent: true });
+    renderPage(client);
+    await fillValidForm();
+
+    await userEvent.click(fields().submit);
+
+    await screen.findByText(/כבר רשומה בחשבון שלא אומת/);
+    expect(peek()).toHaveAttribute('data-mood', 'happy');
+    expect(peek().querySelector('[data-reaction="hop"]')).not.toBeNull();
+  });
+
+  it('has Or shut its eyes at both passwords, look at the name and the address, and look straight at the documents box', async () => {
+    renderPage();
+
+    await userEvent.click(fields().password);
+    expect(peek()).toHaveAttribute('data-shut', 'true');
+    await userEvent.click(fields().confirmation);
+    expect(peek()).toHaveAttribute('data-shut', 'true');
+    await userEvent.click(fields().email);
+    expect(peek()).toHaveAttribute('data-shut', 'false');
+    await userEvent.click(screen.getByRole('checkbox'));
+    expect(peek()).toHaveAttribute('data-shut', 'false');
+    expect(peek().querySelector('.or-pupils')?.getAttribute('style')).toContain(
+      'translate(0px, 0px)',
+    );
+  });
+
+  it('makes the link under the card a 44 px target, and the held-address buttons the outline and the text action', async () => {
+    renderPage(undefined, { open: false });
+    expect(screen.getByRole('link', { name: 'להתחברות' })).toHaveClass(
+      'after:-inset-y-3.5',
+      'underline',
+    );
   });
 });

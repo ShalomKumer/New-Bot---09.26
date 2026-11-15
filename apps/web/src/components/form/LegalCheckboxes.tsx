@@ -1,13 +1,9 @@
 import type { AccountLegalDocument } from '@app/shared';
+import { ACCOUNT_DOCUMENT_NAMES } from '../../lib/legalPaths.js';
 import { Checkbox, type CheckboxProps } from '../ui/Checkbox.js';
 import { LegalLink } from '../layout/LegalLink.js';
 
 type BoxProps = Omit<CheckboxProps, 'label' | 'type'>;
-
-const NAMES: Readonly<Record<AccountLegalDocument, string>> = {
-  terms: 'תנאי השימוש',
-  privacy: 'מדיניות הפרטיות',
-};
 
 export interface AccountDocumentsCheckboxProps extends BoxProps {
   /** The documents this box agrees to - at registration both, later only the ones that changed. */
@@ -26,7 +22,8 @@ export const AccountDocumentsCheckbox = ({ documents, ...rest }: AccountDocument
         קראתי ואני מסכים/ה{' '}
         {documents.map((document, index) => (
           <span key={document}>
-            {index > 0 && ' וכן '}ל<LegalLink document={document}>{NAMES[document]}</LegalLink>
+            {index > 0 && ' וכן '}ל
+            <LegalLink document={document}>{ACCOUNT_DOCUMENT_NAMES[document]}</LegalLink>
           </span>
         ))}
         , ואני בן/בת 18 או יותר.

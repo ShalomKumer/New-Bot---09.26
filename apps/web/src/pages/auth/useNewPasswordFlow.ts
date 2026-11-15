@@ -23,6 +23,8 @@ export interface NewPasswordFlowProps {
   readonly title: string;
   /** A paragraph above the form: what the person is about to do. */
   readonly intro?: string;
+  /** A real consequence of the act, in a note of its own with an icon (docs/design/auth.md, rule 4). */
+  readonly consequence?: string;
   readonly submitLabel: string;
   /** Sets the password with the emailed token. Resolves when every session of the account has ended. */
   readonly redeem: (token: string, password: string, twoFactorCode?: string) => Promise<void>;
@@ -42,6 +44,7 @@ export interface NewPasswordFlowProps {
 export const useNewPasswordFlow = ({
   title,
   intro,
+  consequence,
   submitLabel,
   redeem,
   deadCode,
@@ -70,6 +73,10 @@ export const useNewPasswordFlow = ({
   const [needsCode, setNeedsCode] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | undefined>(undefined);
+  /** What the page tells the person that is no error: the account asks for its two-factor code (the person did nothing wrong). */
+  const [info, setInfo] = useState<string | undefined>(undefined);
+  /** How many times something went wrong: Or plays its sink again for each. */
+  const [failures, setFailures] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const { formRef, focusFirstInvalid } = useFocusFirstInvalid();
 
@@ -99,16 +106,18 @@ export const useNewPasswordFlow = ({
   };
 
   const showFailure = (error: unknown) => {
+    if (error instanceof ApiError && error.code === 'TWO_FACTOR_CODE_REQUIRED') {
+      // Not a failure of the person's: the account has two-factor on, and the page asks for the code.
+      setNeedsCode(true);
+      setInfo(describeError(error));
+      return;
+    }
+    setFailures((count) => count + 1);
     if (
       (error instanceof ApiError && error.code === deadCode) ||
       invalidFieldsOf(error).has('token')
     ) {
       setStage('dead');
-      return;
-    }
-    if (error instanceof ApiError && error.code === 'TWO_FACTOR_CODE_REQUIRED') {
-      setNeedsCode(true);
-      setFormError(describeError(error));
       return;
     }
     if (error instanceof ApiError && error.code === 'INVALID_TWO_FACTOR_CODE') {
@@ -130,6 +139,7 @@ export const useNewPasswordFlow = ({
     event.preventDefault();
     if (submitting || token === null) return;
     setFormError(undefined);
+    setInfo(undefined);
 
     const next: Errors = {
       password: validateNewPassword(password, ''),
@@ -138,6 +148,7 @@ export const useNewPasswordFlow = ({
     };
     if (Object.values(next).some((message) => message !== undefined)) {
       setErrors(next);
+      setFailures((count) => count + 1);
       focusFirstInvalid();
       return;
     }
@@ -164,6 +175,7 @@ export const useNewPasswordFlow = ({
   return {
     title,
     intro,
+    consequence,
     submitLabel,
     deadMessage,
     deadAction,
@@ -176,6 +188,8 @@ export const useNewPasswordFlow = ({
     needsCode,
     errors,
     formError,
+    info,
+    failures,
     submitting,
     formRef,
     changeBackup,

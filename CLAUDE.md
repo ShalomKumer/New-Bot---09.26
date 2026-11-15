@@ -9,7 +9,7 @@ pnpm monorepo, Node 22. `apps/api` (Express 5 + TS, Mongoose 9) · `apps/web` (R
 Tailwind 4 + React Router 8) · `packages/shared` (Zod schemas + domain types). Tests: Vitest +
 Supertest + mongodb-memory-server (api), Vitest + Testing Library + jsdom (web). UI: Hebrew RTL, light default + dark;
 the look is the approved DNA of `docs/design.md` (a clean product with stickers and a mascot) - the target of stage 4 - and
-`apps/web` keeps its Apple-style tokens until a page is rebuilt (the DNA is built as a scoped layer in `apps/web/src/dna/`, `docs/design/foundations.md`, and no page uses it yet).
+`apps/web` keeps its Apple-style tokens until a page is rebuilt (the DNA is built as a scoped layer in `apps/web/src/dna/`, `docs/design/foundations.md`; the eight sign-in pages use it since stage 4, branch 2, the others move one branch at a time).
 
 ## Commands
 
@@ -229,9 +229,13 @@ A row that is not _Met_ is scheduled in `docs/roadmap.md`, never just remembered
    not a sentence to type** (the user's preference, 2026-11-02): when the work is ready and both reviews are done, use
    `AskUserQuestion` - "להריץ /ship?" with the options "כן, /ship" and "רוצה לבדוק קודם". A press of "כן, /ship" is the
    user's explicit permission, as typing it is.
-5. User merges the PR and says "מוזג" → verify the merge → user runs `/compact` (or opens a new
-   session). The same with buttons: after the PR link, `AskUserQuestion` - "המיזוג בוצע?" with "מוזג" and "עוד לא"
-   (typing "מוזג" still works). "מוזג" is verified against the remote before it is believed.
+5. User merges the PR and presses "מוזג" (or types it) → verify the merge against the remote → say whether `/compact` is needed → run "מה הלאה" (the user's
+   changes of 2026-11-15). The hand-off message of `/ship` ends with the PR link as its LAST line (so the user never scrolls up for it), then the buttons:
+   `AskUserQuestion` - "המיזוג בוצע?" with "מוזג" and "עוד לא", asked only after the link is on screen. After "מוזג": verify (fetch, the merge commit on
+   `origin/dev`, the head an ancestor, nothing unmerged, `main` untouched), then read the context with `mcp__ccd_session_mgmt__get_usage` (`context.percentUsed`):
+   at 40% or less say "אין צורך ב-/compact"; above it say "כדאי /compact עכשיו" and wait for the user to run it (a built-in command only the user can trigger).
+   Then run "מה הלאה" by yourself - the stage report, "Where we stopped" of `docs/roadmap.md`, and the next step with buttons - without waiting for the user to ask
+   (after a `/compact`, in the first turn of the continued session). Never start the next feature or stage without the user's yes.
 
 Never start the next feature before the previous one is pushed, merged, and the context was
 compacted.

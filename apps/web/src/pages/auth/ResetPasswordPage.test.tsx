@@ -152,7 +152,7 @@ describe('ResetPasswordPage', () => {
 
     await userEvent.click(submit());
 
-    expect(passwordField()).toHaveAccessibleDescription('נא לבחור סיסמה');
+    expect(passwordField()).toHaveAccessibleDescription('נא לבחור סיסמה לפחות 10 תווים');
     expect(confirmationField()).toHaveAccessibleDescription('נא להזין את הסיסמה שוב');
     expect(passwordField()).toHaveFocus();
     expect(client.resetPassword).not.toHaveBeenCalled();
@@ -163,7 +163,9 @@ describe('ResetPasswordPage', () => {
 
     await fill('short', 'short');
     await userEvent.click(submit());
-    expect(passwordField()).toHaveAccessibleDescription('הסיסמה חייבת להכיל לפחות 10 תווים');
+    expect(passwordField()).toHaveAccessibleDescription(
+      'הסיסמה חייבת להכיל לפחות 10 תווים לפחות 10 תווים',
+    );
 
     await userEvent.clear(passwordField());
     await userEvent.clear(confirmationField());
@@ -267,9 +269,13 @@ describe('ResetPasswordPage - an account with two-factor on', () => {
     await fill();
     await userEvent.click(submit());
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'בחשבון הזה מופעל אימות דו-שלבי. יש להזין את הקוד מהאפליקציה',
-    );
+    // Information (a shield, a status), not an error: the person did nothing wrong.
+    expect(
+      await within(screen.getByRole('main')).findByText(
+        'בחשבון הזה מופעל אימות דו-שלבי. יש להזין את הקוד מהאפליקציה',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(codeField()).toHaveAttribute('autocomplete', 'one-time-code');
     expect(codeField()).toHaveFocus();
     // Still the form, with what was typed: the same link works once the code is there.
@@ -332,5 +338,109 @@ describe('ResetPasswordPage - an account with two-factor on', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('הקישור אינו תקין');
     expect(screen.queryByLabelText('קוד אימות')).not.toBeInTheDocument();
+  });
+});
+
+describe('ResetPasswordPage - the card of the new look (docs/design/auth.md, page 4 and rules 2, 4, 7 and 9)', () => {
+  const peek = () => document.querySelector('[data-or="peek"]') as HTMLElement;
+  const rule = () => document.querySelector('[data-met]') as HTMLElement;
+
+  it('is a page of the new look: its scope, one h1 in the card with Or over it, and a tab title', () => {
+    renderPage();
+
+    const card = heading().parentElement as HTMLElement;
+    expect(document.querySelector('[data-look="dna"]')).not.toBeNull();
+    expect(card).toContainElement(peek());
+    expect(document.title).toBe('בחירת סיסמה חדשה · מסחר אוטומטי');
+  });
+
+  it('ticks the length rule as it is met, with the same words, and tells a screen reader', async () => {
+    renderPage();
+    expect(rule()).toHaveAttribute('data-met', 'false');
+    expect(rule()).toHaveTextContent('לפחות 10 תווים');
+
+    await userEvent.type(passwordField(), 'short');
+    expect(rule()).toHaveAttribute('data-met', 'false');
+    await userEvent.type(passwordField(), ' and long enough');
+
+    expect(rule()).toHaveAttribute('data-met', 'true');
+    expect(rule()).toHaveTextContent('לפחות 10 תווים');
+    expect(rule().querySelector('svg')).toHaveClass('text-brand');
+    expect(rule()).toHaveTextContent('מתקיים');
+  });
+
+  it('describes the password field by the rule', () => {
+    renderPage();
+
+    expect(passwordField()).toHaveAccessibleDescription(/לפחות 10 תווים/);
+    expect(rule().id).not.toBe('');
+    expect(passwordField().getAttribute('aria-describedby')).toContain(rule().id);
+  });
+
+  it('shuts Or’s eyes at both passwords, and at the code', async () => {
+    const client = renderPage();
+    client.resetPassword.mockRejectedValueOnce(new ApiError(400, 'TWO_FACTOR_CODE_REQUIRED', 'x'));
+
+    await userEvent.click(passwordField());
+    expect(peek()).toHaveAttribute('data-shut', 'true');
+    await userEvent.click(confirmationField());
+    expect(peek()).toHaveAttribute('data-shut', 'true');
+    await fill();
+    await userEvent.click(submit());
+    await screen.findByLabelText('קוד אימות');
+    expect(peek()).toHaveAttribute('data-shut', 'true');
+  });
+
+  it('shows the account’s request for its code as information with a shield, never as an error, and keeps Or calm', async () => {
+    const client = renderPage();
+    client.resetPassword.mockRejectedValueOnce(new ApiError(400, 'TWO_FACTOR_CODE_REQUIRED', 'x'));
+
+    await fill();
+    await userEvent.click(submit());
+
+    const note = (await inPage().findByText(/בחשבון הזה מופעל אימות דו-שלבי/)).closest(
+      'div[class*="rounded-alert"]',
+    ) as HTMLElement;
+    expect(note).toHaveAttribute('role', 'status');
+    expect(note).toHaveClass('border-line-strong');
+    expect(note.querySelector('svg path[d*="M12 3a12"]')).not.toBeNull();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(peek()).toHaveAttribute('data-mood', 'calm');
+  });
+
+  it('has Or sad when a field is refused, and plays the sink again for the next try', async () => {
+    renderPage();
+    expect(peek()).toHaveAttribute('data-mood', 'calm');
+
+    await userEvent.click(submit());
+    expect(peek()).toHaveAttribute('data-mood', 'sad');
+    const first = peek().querySelector('[data-reaction]');
+
+    await userEvent.click(submit());
+    await waitFor(() => expect(peek().querySelector('[data-reaction]')).not.toBe(first));
+  });
+
+  it('cheers when the password is changed: two hops with sparks, and one plain ending with one orange button', async () => {
+    const client = renderPage();
+    client.resetPassword.mockResolvedValue(undefined);
+
+    await fill();
+    await userEvent.click(submit());
+
+    expect(await inPage().findByText(/הסיסמה שונתה/)).toBeInTheDocument();
+    expect(peek()).toHaveAttribute('data-mood', 'cheer');
+    expect(peek().querySelector('[data-reaction="cheer"]')).not.toBeNull();
+    expect(peek().querySelectorAll('.or-sparks path')).toHaveLength(5);
+    expect(screen.getByRole('link', { name: 'להתחברות' })).toHaveClass('bg-cta', 'w-full');
+    expect(screen.queryByLabelText('סיסמה חדשה')).not.toBeInTheDocument();
+  });
+
+  it('has Or sad for a dead link, with one alert and one orange button, nothing else', async () => {
+    renderPage({ route: '/reset-password' });
+
+    expect(await inPage().findByRole('alert')).toHaveTextContent('הקישור אינו תקין');
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'בקשת קישור חדש' })).toHaveClass('bg-cta', 'w-full');
+    expect(peek()).toHaveAttribute('data-mood', 'sad');
   });
 });

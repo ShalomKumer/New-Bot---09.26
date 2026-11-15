@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import type { ChangeEventHandler } from 'react';
+import { TWO_FACTOR_TEXT } from '../../lib/twoFactorField.js';
 import { Input } from '../ui/Input.js';
 import { TextButton } from '../ui/TextButton.js';
 
@@ -46,7 +47,7 @@ export const TwoFactorCodeInput = ({
   return (
     <div ref={wrapper} className="flex flex-col gap-1">
       <Input
-        label={backup ? 'קוד גיבוי' : (label ?? 'קוד אימות')}
+        label={backup ? TWO_FACTOR_TEXT.backupLabel : (label ?? TWO_FACTOR_TEXT.appLabel)}
         name="twoFactorCode"
         type="text"
         inputMode={backup ? 'text' : 'numeric'}
@@ -54,12 +55,12 @@ export const TwoFactorCodeInput = ({
         dir="ltr"
         spellCheck={false}
         autoCapitalize="none"
-        hint={backup ? 'אחד מעשרת הקודים ששמרתם, למשל abcde-fghjk. כל קוד טוב פעם אחת' : hint}
+        hint={backup ? TWO_FACTOR_TEXT.backupHint : hint}
         {...rest}
       />
       {onBackupChange !== undefined && (
         <TextButton onClick={toggle} className="-ms-3 self-start">
-          {backup ? 'חזרה לקוד מהאפליקציה' : 'אין לך את הטלפון? קוד גיבוי'}
+          {backup ? TWO_FACTOR_TEXT.toApp : TWO_FACTOR_TEXT.toBackup}
         </TextButton>
       )}
     </div>

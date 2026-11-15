@@ -164,3 +164,105 @@ describe('ForgotPasswordPage', () => {
     expect(await inPage().findByText(/אם יש חשבון עם הכתובת/)).toBeInTheDocument();
   });
 });
+
+describe('ForgotPasswordPage - the card of the new look (docs/design/auth.md, page 3 and rules 5, 6 and 9)', () => {
+  const peek = () => document.querySelector('[data-or="peek"]') as HTMLElement;
+
+  it('is a page of the new look: its scope, one h1 in the card with Or over it, and a tab title', () => {
+    renderPage();
+
+    const card = screen.getByRole('heading', { level: 1 }).parentElement as HTMLElement;
+    expect(document.querySelector('[data-look="dna"]')).not.toBeNull();
+    expect(card).toContainElement(peek());
+    expect(document.title).toBe('איפוס סיסמה · מסחר אוטומטי');
+  });
+
+  it('answers with a letter, not a tick: the site cannot say that there is an account, so it does not look like a success', async () => {
+    renderPage();
+
+    await sendFor();
+
+    const note = (await inPage().findByText(/אם יש חשבון עם הכתובת/)).closest(
+      'div[class*="rounded-alert"]',
+    ) as HTMLElement;
+    expect(note).toHaveClass('border-line-strong');
+    expect(note).not.toHaveClass('border-brand');
+    expect(note.querySelector('svg')).toHaveClass('text-muted');
+    expect(note.querySelector('svg path[d*="M3 7"]')).not.toBeNull();
+  });
+
+  it('keeps Or calm for that answer, because the site cannot confirm what it says', async () => {
+    renderPage();
+    expect(peek()).toHaveAttribute('data-mood', 'calm');
+
+    await sendFor();
+    await inPage().findByText(/אם יש חשבון עם הכתובת/);
+
+    expect(peek()).toHaveAttribute('data-mood', 'calm');
+    expect(peek().querySelector('[data-reaction]')).toBeNull();
+  });
+
+  it('makes the address stand out on the butter highlight, left to right', async () => {
+    renderPage();
+
+    await sendFor('dana@example.com');
+
+    const address = await inPage().findByText('dana@example.com');
+    expect(address.tagName).toBe('BDI');
+    expect(address).toHaveClass('bg-butter', 'font-semibold');
+    expect(address).toHaveAttribute('dir', 'ltr');
+  });
+
+  it('offers "the address is wrong?" after the answer, and puts the address back in the field to be fixed (approved for stage 4)', async () => {
+    renderPage();
+    await sendFor('dana@exmaple.com');
+    await inPage().findByText(/אם יש חשבון עם הכתובת/);
+
+    await userEvent.click(screen.getByRole('button', { name: 'הכתובת שגויה? חזרה לטופס' }));
+
+    expect(emailField()).toHaveValue('dana@exmaple.com');
+    expect(emailField()).toHaveFocus();
+    expect(inPage().queryByText(/אם יש חשבון עם הכתובת/)).not.toBeInTheDocument();
+    expect(submit()).toBeInTheDocument();
+  });
+
+  it('asks again with the fixed address, and the resend of the answer is the outline button, not the orange', async () => {
+    const client = renderPage();
+    await sendFor('dana@exmaple.com');
+    await inPage().findByText(/אם יש חשבון עם הכתובת/);
+    expect(resendButton()).toHaveClass('border-line-strong');
+    expect(resendButton()).not.toHaveClass('bg-cta');
+
+    await userEvent.click(screen.getByRole('button', { name: 'הכתובת שגויה? חזרה לטופס' }));
+    await userEvent.clear(emailField());
+    await userEvent.type(emailField(), 'dana@example.com');
+    await userEvent.click(submit());
+
+    await inPage().findByText('dana@example.com');
+    expect(client.requestPasswordReset).toHaveBeenLastCalledWith('dana@example.com');
+  });
+
+  it('has Or sad when the address is refused or the server cannot be reached, and the submit is the one orange button', async () => {
+    const client = renderPage();
+    client.requestPasswordReset.mockRejectedValue(new NetworkError());
+    expect(submit()).toHaveClass('bg-cta');
+
+    await userEvent.click(submit());
+    expect(peek()).toHaveAttribute('data-mood', 'sad');
+
+    await userEvent.type(emailField(), 'dana@example.com');
+    await userEvent.click(submit());
+    await screen.findByRole('alert');
+    expect(peek()).toHaveAttribute('data-mood', 'sad');
+  });
+
+  it('has Or look at the address field, and the way back a 44 px link', () => {
+    renderPage();
+
+    expect(peek()).toHaveAttribute('data-shut', 'false');
+    expect(screen.getByRole('link', { name: 'חזרה להתחברות' })).toHaveClass(
+      'after:-inset-y-3.5',
+      'underline',
+    );
+  });
+});

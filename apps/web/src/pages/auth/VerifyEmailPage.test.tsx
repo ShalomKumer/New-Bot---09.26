@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { Route, Routes, useLocation } from 'react-router';
@@ -70,7 +70,10 @@ describe('VerifyEmailPage', () => {
   it('shows the done state for an account that is already verified', async () => {
     const client = renderPage({ user: sampleUser({ emailVerified: true }) });
 
-    expect(await screen.findByText('האימייל אומת בהצלחה')).toHaveAttribute('role', 'status');
+    expect((await screen.findByText('האימייל אומת בהצלחה')).closest('[role]')).toHaveAttribute(
+      'role',
+      'status',
+    );
     expect(screen.getByRole('link', { name: 'המשך' })).toHaveAttribute('href', '/');
     expect(screen.queryByRole('button', { name: /קישור/ })).not.toBeInTheDocument();
     expect(client.verifyEmail).not.toHaveBeenCalled();
@@ -128,7 +131,10 @@ describe('VerifyEmailPage', () => {
       const client = renderPage({ route: `/verify-email?token=${TOKEN}` });
       client.verifyEmail.mockResolvedValue(sampleUser({ emailVerified: true }));
 
-      expect(await screen.findByText('האימייל אומת בהצלחה')).toHaveAttribute('role', 'status');
+      expect((await screen.findByText('האימייל אומת בהצלחה')).closest('[role]')).toHaveAttribute(
+        'role',
+        'status',
+      );
       expect(screen.getByRole('link', { name: 'המשך' })).toHaveAttribute('href', '/');
       expect(client.verifyEmail).toHaveBeenCalledTimes(1);
       expect(client.verifyEmail).toHaveBeenCalledWith(TOKEN);
@@ -153,7 +159,10 @@ describe('VerifyEmailPage', () => {
         user: sampleUser({ emailVerified: true }),
       });
 
-      expect(await screen.findByText('האימייל אומת בהצלחה')).toHaveAttribute('role', 'status');
+      expect((await screen.findByText('האימייל אומת בהצלחה')).closest('[role]')).toHaveAttribute(
+        'role',
+        'status',
+      );
       await waitFor(() => expect(screen.getByTestId('location')).not.toHaveTextContent('token'));
       expect(client.verifyEmail).not.toHaveBeenCalled();
     });
@@ -165,5 +174,149 @@ describe('VerifyEmailPage', () => {
       await waitFor(() => expect(client.verifyEmail).toHaveBeenCalledOnce());
       await waitFor(() => expect(screen.queryByRole('heading')).not.toBeInTheDocument());
     });
+  });
+});
+
+describe('VerifyEmailPage - the card of the new look (docs/design/auth.md, page 1 and rules 2, 5, 8 and 9)', () => {
+  const peek = () => document.querySelector('[data-or="peek"]') as HTMLElement;
+
+  it('is a page of the new look: its scope, one h1 in the card with Or over it, and a tab title', async () => {
+    renderPage();
+
+    const card = ((await heading()) as HTMLElement).parentElement as HTMLElement;
+    expect(document.querySelector('[data-look="dna"]')).not.toBeNull();
+    expect(card).toContainElement(peek());
+    expect(document.title).toBe('אימות אימייל · מסחר אוטומטי');
+  });
+
+  it('shows the header of someone signed in but not verified: their name as text and the way out, and no links into the product', async () => {
+    renderPage();
+    await heading();
+
+    const bar = screen.getByRole('banner');
+    expect(bar).toHaveTextContent('דנה');
+    expect(within(bar).getByRole('button', { name: 'התנתקות' })).toBeInTheDocument();
+    expect(within(bar).queryByRole('link', { name: 'אסטרטגיות' })).not.toBeInTheDocument();
+    expect(within(bar).queryByRole('link', { name: /החשבון של/ })).not.toBeInTheDocument();
+  });
+
+  it('makes the address stand out on the butter highlight, left to right, in the sentence that says where the link went', async () => {
+    renderPage();
+    await heading();
+
+    const address = screen.getByText('dana@example.com');
+    expect(address.tagName).toBe('BDI');
+    expect(address).toHaveClass('bg-butter', 'font-semibold');
+    expect(address.closest('p')).toHaveTextContent('שלחנו קישור אימות אל dana@example.com');
+  });
+
+  it('makes "שליחת קישור חדש" the outline button, not the orange: the main act happens in the inbox', async () => {
+    renderPage();
+    await heading();
+
+    expect(resendButton()).toHaveClass('border-line-strong');
+    expect(resendButton()).not.toHaveClass('bg-cta');
+    expect(screen.queryByRole('button', { name: 'המשך' })).not.toBeInTheDocument();
+  });
+
+  it('has Or calm to begin with, and smiling (a hop) when a new link has been sent', async () => {
+    renderPage();
+    await heading();
+    expect(peek()).toHaveAttribute('data-mood', 'calm');
+
+    await userEvent.click(resendButton());
+    await screen.findByText('קישור חדש נשלח. בדקו את תיבת הדואר');
+    expect(peek()).toHaveAttribute('data-mood', 'happy');
+    expect(peek().querySelector('[data-reaction="hop"]')).not.toBeNull();
+  });
+
+  it('has Or sad when the link could not be sent', async () => {
+    const client = renderPage();
+    client.resendVerification.mockRejectedValue(new NetworkError());
+    await heading();
+
+    await userEvent.click(resendButton());
+
+    await screen.findByRole('alert');
+    expect(peek()).toHaveAttribute('data-mood', 'sad');
+  });
+
+  it('cheers when the address is verified: two hops with sparks, and the one orange button to go on', async () => {
+    const client = renderPage({ route: `/verify-email?token=${TOKEN}` });
+    client.verifyEmail.mockResolvedValue(sampleUser({ emailVerified: true }));
+
+    await screen.findByText('האימייל אומת בהצלחה');
+
+    expect(peek()).toHaveAttribute('data-mood', 'cheer');
+    expect(peek().querySelector('[data-reaction="cheer"]')).not.toBeNull();
+    expect(screen.getByRole('link', { name: 'המשך' })).toHaveClass('bg-cta', 'w-full');
+  });
+
+  it('has Or sad for a link that does not work, and still offers a fresh one', async () => {
+    const client = renderPage({ route: `/verify-email?token=${TOKEN}` });
+    client.verifyEmail.mockRejectedValue(new ApiError(400, 'INVALID_VERIFICATION_TOKEN', 'x'));
+
+    await screen.findByRole('alert');
+
+    expect(peek()).toHaveAttribute('data-mood', 'sad');
+    expect(resendButton()).toBeInTheDocument();
+  });
+
+  it('hops once when the fix opens, shuts its eyes for the password in it, and is sad for an error in it', async () => {
+    renderPage();
+    await heading();
+    expect(peek().querySelector('[data-reaction]')).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: 'הכתובת שגויה?' }));
+
+    expect(peek().querySelector('[data-reaction="hop"]')).not.toBeNull();
+    const form = screen.getByRole('form', { name: 'תיקון כתובת האימייל' });
+    await userEvent.click(within(form).getByLabelText('סיסמה'));
+    expect(peek()).toHaveAttribute('data-shut', 'true');
+    await userEvent.click(within(form).getByRole('button', { name: 'עדכון הכתובת ושליחת קישור' }));
+    await waitFor(() => expect(peek()).toHaveAttribute('data-mood', 'sad'));
+  });
+
+  it('opens the fix inside the same card, under a thin line, and gives the focus back to its button when it closes', async () => {
+    renderPage();
+    await heading();
+    const card = screen.getByRole('heading', { level: 1 }).parentElement as HTMLElement;
+
+    await userEvent.click(screen.getByRole('button', { name: 'הכתובת שגויה?' }));
+    const form = screen.getByRole('form', { name: 'תיקון כתובת האימייל' });
+    expect(card).toContainElement(form);
+    expect(form).toHaveClass('border-t', 'border-line');
+
+    await userEvent.keyboard('{Escape}');
+
+    expect(screen.getByRole('button', { name: 'הכתובת שגויה?' })).toHaveFocus();
+    expect(screen.queryByRole('form', { name: 'תיקון כתובת האימייל' })).not.toBeInTheDocument();
+  });
+
+  it('makes "הכתובת שגויה?" a 44 px text action right under the resend button', async () => {
+    renderPage();
+    await heading();
+
+    expect(screen.getByRole('button', { name: 'הכתובת שגויה?' })).toHaveClass('min-h-11');
+  });
+
+  it('forgets what the fix form said when it is closed: opened again it is calm, and does not play the sink again', async () => {
+    renderPage();
+    await heading();
+    await userEvent.click(screen.getByRole('button', { name: 'הכתובת שגויה?' }));
+    const form = () => screen.getByRole('form', { name: 'תיקון כתובת האימייל' });
+    await userEvent.click(
+      within(form()).getByRole('button', { name: 'עדכון הכתובת ושליחת קישור' }),
+    );
+    await waitFor(() => expect(peek()).toHaveAttribute('data-mood', 'sad'));
+    await userEvent.click(within(form()).getByRole('button', { name: 'ביטול' }));
+    expect(peek()).toHaveAttribute('data-mood', 'calm');
+    const sunk = peek().querySelector('[data-reaction]');
+
+    await userEvent.click(screen.getByRole('button', { name: 'הכתובת שגויה?' }));
+
+    expect(peek()).toHaveAttribute('data-mood', 'calm');
+    expect(peek().querySelector('[data-reaction]')).not.toBe(sunk);
+    expect(peek().querySelector('[data-reaction="droop"]')).toBeNull();
   });
 });

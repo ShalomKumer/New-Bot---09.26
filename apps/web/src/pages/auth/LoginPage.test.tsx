@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -23,12 +23,8 @@ const routes = (
   </Routes>
 );
 
-/** The form is behind "המשך עם אימייל" until it is asked for; most tests want it open. */
-const openEmailForm = () => fireEvent.click(screen.getByRole('button', { name: 'המשך עם אימייל' }));
-
-const renderPage = ({ client = createFakeAuthClient(), route = '/login', open = true } = {}) => {
+const renderPage = ({ client = createFakeAuthClient(), route = '/login' } = {}) => {
   renderApp(routes, { route, client });
-  if (open) openEmailForm();
   return client;
 };
 
@@ -42,7 +38,6 @@ const renderPageWithReturnPath = (from: { pathname: string; search: string }) =>
       </ThemeProvider>
     </MemoryRouter>,
   );
-  openEmailForm();
   return client;
 };
 
@@ -74,46 +69,33 @@ describe('LoginPage', () => {
   });
 
   it('points whoever cannot get in at the help page, which has the way to write to us', () => {
-    renderPage({ open: false });
+    renderPage();
     expect(screen.getByRole('link', { name: 'מה אפשר לעשות' })).toHaveAttribute('href', '/help');
   });
 
-  describe('the two ways in', () => {
-    it('starts with two options and no form: Google, then "המשך עם אימייל"', () => {
-      renderPage({ open: false });
+  // The user's decision of 2026-10-18 (docs/design/auth.md): on sign-in the form is open from the start. Registration keeps its
+  // "המשך עם אימייל".
+  describe('the form is open from the start', () => {
+    it('shows Google, then the address and the password, with no button to open them', () => {
+      renderPage();
 
       const google = screen.getByRole('link', { name: 'המשך עם Google' });
-      const email = screen.getByRole('button', { name: 'המשך עם אימייל' });
-      expect(email).toHaveAttribute('aria-expanded', 'false');
-      expect(google.compareDocumentPosition(email) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      expect(google).toHaveClass('bg-google');
-      expect(email).toHaveClass('border', 'bg-transparent');
-      expect(email).not.toHaveClass('bg-accent');
-      for (const label of ['אימייל', 'סיסמה']) {
-        expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
-      }
-      expect(screen.queryByRole('link', { name: 'שכחתי סיסמה' })).not.toBeInTheDocument();
-    });
-
-    it('opens the form in its place when the email option is pressed, with the focus on its first field', async () => {
-      renderPage({ open: false });
-
-      await userEvent.click(screen.getByRole('button', { name: 'המשך עם אימייל' }));
-
       expect(screen.queryByRole('button', { name: 'המשך עם אימייל' })).not.toBeInTheDocument();
-      expect(screen.getByLabelText('אימייל')).toHaveFocus();
-      // Google stays one press away.
-      expect(screen.getByRole('link', { name: 'המשך עם Google' })).toBeInTheDocument();
+      expect(fields().email).toBeInTheDocument();
+      expect(fields().password).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'שכחתי סיסמה' })).toBeInTheDocument();
+      expect(
+        google.compareDocumentPosition(fields().email) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
     });
 
-    it('opens with the keyboard', async () => {
-      renderPage({ open: false });
+    it('is reached from the first field by the keyboard: Tab goes to the address after the Google link', async () => {
+      renderPage();
 
-      // Tab reaches it after the skip link, the bar and the Google link; the press is what matters.
-      act(() => screen.getByRole('button', { name: 'המשך עם אימייל' }).focus());
-      await userEvent.keyboard('{Enter}');
+      screen.getByRole('link', { name: 'המשך עם Google' }).focus();
+      await userEvent.tab();
 
-      expect(screen.getByLabelText('אימייל')).toHaveFocus();
+      expect(fields().email).toHaveFocus();
     });
   });
 
@@ -125,15 +107,15 @@ describe('LoginPage', () => {
     expect(google.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('makes Google the first choice, in its own light theme, with the password form as the second choice', () => {
+  it('makes Google the first choice, in Google’s own colours, and the submit the one orange button', () => {
     renderPage();
 
     const google = screen.getByRole('link', { name: 'המשך עם Google' });
-    expect(google).toHaveClass('bg-google', 'text-on-google');
-    expect(google).toHaveClass('border', 'border-google-line');
-    const submit = fields().submit;
-    expect(submit).toHaveClass('border', 'bg-transparent');
-    expect(submit).not.toHaveClass('bg-accent');
+    expect(google).toHaveClass('bg-gsi-fill', 'text-gsi-text');
+    expect(google).toHaveClass('border', 'border-gsi-line');
+    // The submit is the one orange button of the page (rule 9 of docs/design.md); Google's is never orange.
+    expect(fields().submit).toHaveClass('bg-cta');
+    expect(google).not.toHaveClass('bg-cta');
   });
 
   it('keeps a failure from Google above the Google option', () => {
@@ -382,7 +364,6 @@ describe('LoginPage - an account with two-factor on', () => {
         </ThemeProvider>
       </MemoryRouter>,
     );
-    openEmailForm();
     return client;
   };
 
@@ -403,5 +384,70 @@ describe('LoginPage - an account with two-factor on', () => {
     await userEvent.click(fields().submit);
 
     expect(await screen.findByText('code page, from=/strategies')).toBeInTheDocument();
+  });
+
+  describe('the sign-in card of the new look (docs/design/auth.md, rules 1 to 3 and 9)', () => {
+    const peek = () => document.querySelector('[data-or="peek"]') as HTMLElement;
+
+    it('is a page of the new look: its scope, one h1 in the card, Or over the card and the mark in the bar', () => {
+      renderPage();
+
+      expect(document.querySelector('[data-look="dna"]')).not.toBeNull();
+      expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+      const card = screen.getByRole('heading', { level: 1 }).parentElement as HTMLElement;
+      expect(card).toContainElement(peek());
+      expect(card).toContainElement(fields().submit);
+      expect(document.querySelector('header [data-or="mark"]')).not.toBeNull();
+      expect(document.title).toBe('התחברות · מסחר אוטומטי');
+    });
+
+    it('has Or calm to begin with, and sad when a field is refused, for as long as the message is there', async () => {
+      renderPage();
+      expect(peek()).toHaveAttribute('data-mood', 'calm');
+
+      await userEvent.click(fields().submit);
+      expect(peek()).toHaveAttribute('data-mood', 'sad');
+
+      await userEvent.type(fields().email, 'd');
+      expect(screen.queryByText('נא להזין כתובת אימייל')).not.toBeInTheDocument();
+    });
+
+    it('has Or sad when the server says no, and plays the sink again for the next try', async () => {
+      const client = renderPage();
+      client.login.mockRejectedValue(new ApiError(401, 'INVALID_CREDENTIALS', 'x'));
+      const f = await fillValidForm();
+
+      await userEvent.click(f.submit);
+      await screen.findByRole('alert');
+      expect(peek()).toHaveAttribute('data-mood', 'sad');
+      const first = peek().querySelector('[data-reaction]');
+
+      await userEvent.click(f.submit);
+      await waitFor(() => expect(client.login).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(peek().querySelector('[data-reaction]')).not.toBe(first));
+    });
+
+    it('has Or sad for a failure that came back from Google, before anything is typed', () => {
+      renderPage({ route: '/login?error=google_failed' });
+
+      expect(peek()).toHaveAttribute('data-mood', 'sad');
+    });
+
+    it('has Or shut its eyes at the password, and look at the address', async () => {
+      renderPage();
+
+      await userEvent.click(fields().password);
+      expect(peek()).toHaveAttribute('data-shut', 'true');
+      await userEvent.click(fields().email);
+      expect(peek()).toHaveAttribute('data-shut', 'false');
+    });
+
+    it('makes every link in the card a 44 px target, drawn as a link', () => {
+      renderPage();
+
+      for (const name of ['שכחתי סיסמה', 'להרשמה', 'מה אפשר לעשות']) {
+        expect(screen.getByRole('link', { name })).toHaveClass('after:-inset-y-3.5', 'underline');
+      }
+    });
   });
 });

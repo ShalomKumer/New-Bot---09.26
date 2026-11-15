@@ -1,23 +1,10 @@
 import { Navigate, Outlet, useLocation } from 'react-router';
 import type { Location } from 'react-router';
 import { useAuth } from '../../contexts/AuthContext.js';
+import { returnPathOf, type RedirectState } from '../../lib/returnPath.js';
 import { NotFoundPage } from '../../pages/NotFoundPage.js';
 import { TwoFactorNeededPage } from '../../pages/TwoFactorNeededPage.js';
 import { SpinnerIcon } from '../ui/icons.js';
-
-/** Where a sign-in should return to, carried in the router state by `RequireAuth`. */
-export interface RedirectState {
-  readonly from?: Pick<Location, 'pathname' | 'search'>;
-}
-
-// Only a path inside this app: never an absolute or protocol-relative URL.
-export const returnPathOf = (state: unknown): string | undefined => {
-  const from = (state as RedirectState | null)?.from;
-  if (from === undefined || !from.pathname.startsWith('/') || from.pathname.startsWith('//')) {
-    return undefined;
-  }
-  return `${from.pathname}${from.search}`;
-};
 
 /** Sends the person to `to`, and brings them back to where they were headed once that is done. */
 const redirectWithReturn = (to: string, location: Location) => {

@@ -1,6 +1,5 @@
-import { useId, useRef, useState } from 'react';
-import type { FocusEvent } from 'react';
-import { suggestEmail } from '../../lib/emailSuggestion.js';
+import { useRef } from 'react';
+import { useEmailSuggestion } from '../../hooks/useEmailSuggestion.js';
 import { Input, type InputProps } from '../ui/Input.js';
 import { TextButton } from '../ui/TextButton.js';
 
@@ -21,21 +20,9 @@ export const EmailInput = ({
   'aria-describedby': describedBy,
   ...rest
 }: EmailInputProps) => {
-  const suggestionId = useId();
   const box = useRef<HTMLDivElement>(null);
   const typed = typeof value === 'string' ? value : '';
-  const [checked, setChecked] = useState<{ readonly of: string; readonly suggestion: string }>();
-  const [refused, setRefused] = useState<string>();
-
-  const shown =
-    checked !== undefined && checked.of === typed && refused !== typed
-      ? checked.suggestion
-      : undefined;
-
-  const check = (_event: FocusEvent<HTMLInputElement>) => {
-    const suggestion = suggestEmail(typed);
-    setChecked(suggestion === undefined ? undefined : { of: typed, suggestion });
-  };
+  const { shown, suggestionId, check, refuse } = useEmailSuggestion(typed);
 
   /** The button that was pressed goes away with the suggestion: the focus goes back to the field. */
   const backToField = () => box.current?.querySelector('input')?.focus();
@@ -77,7 +64,7 @@ export const EmailInput = ({
               </TextButton>
               <TextButton
                 onClick={() => {
-                  setRefused(typed);
+                  refuse();
                   backToField();
                 }}
               >

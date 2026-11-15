@@ -1,9 +1,11 @@
 import { Link } from 'react-router';
-import { Alert } from '../../components/ui/Alert.js';
-import { Button, buttonClassName } from '../../components/ui/Button.js';
-import { Input } from '../../components/ui/Input.js';
-import { Layout } from '../../components/layout/Layout.js';
-import { AccountDocumentsCheckbox } from '../../components/form/LegalCheckboxes.js';
+import { AccountDocumentsCheckbox } from '../../dna/form/AccountDocumentsCheckbox.js';
+import { AlertCircleIcon } from '../../dna/icons/icons.js';
+import { SignInPage } from '../../dna/shell/SignInPage.js';
+import { Button } from '../../dna/ui/buttons/Button.js';
+import { buttonClassName } from '../../dna/ui/buttons/buttonStyles.js';
+import { Alert } from '../../dna/ui/feedback/Alert.js';
+import { Input } from '../../dna/ui/fields/Input.js';
 import { PASSWORD_MIN_LENGTH } from '../../lib/validation/password.js';
 import { MISSING_MESSAGE } from './claimForm.js';
 import { useClaimAddressPage } from './useClaimAddressPage.js';
@@ -12,7 +14,9 @@ import { useClaimAddressPage } from './useClaimAddressPage.js';
  * The page the "open an account on this address" link opens. The address it belongs to is not shown (the
  * link holds none): it is the one the mail came to. The name and the password are chosen HERE - nothing typed
  * on the registration that asked for the link is used, because that may have been someone else. Open to
- * everyone, like the reset page.
+ * everyone, like the reset page. In the new look (docs/design/auth.md, page 5): the deletion of the unverified
+ * account stands in a note of its own with an icon (rule 4), the endings are one alert and one orange button
+ * (rule 7), and Or is sad for a dead link, a refused field or an error.
  */
 export const ClaimAddressPage = () => {
   const {
@@ -25,24 +29,37 @@ export const ClaimAddressPage = () => {
     legalError,
     setLegalError,
     formError,
+    failures,
     update,
     submit,
     working,
   } = useClaimAddressPage();
 
+  const failed =
+    outcome.status === 'dead' ||
+    outcome.status === 'missing' ||
+    formError !== undefined ||
+    legalError !== undefined ||
+    Object.values(errors).some((message) => message !== undefined);
+
   return (
-    <Layout title="פתיחת חשבון בכתובת שלכם">
+    <SignInPage title="פתיחת חשבון בכתובת שלכם" mood={failed ? 'sad' : 'calm'} pulse={failures}>
       {outcome.status === 'missing' && <Alert tone="error">{MISSING_MESSAGE}</Alert>}
       {outcome.status === 'dead' && <Alert tone="error">{outcome.message}</Alert>}
       {formError !== undefined && <Alert tone="error">{formError}</Alert>}
 
       {(outcome.status === 'ready' || working) && (
         <>
-          <p className="text-ink-muted">
-            הקישור שקיבלתם באימייל פותח חשבון חדש על הכתובת שאליה הוא הגיע. בחרו שם וסיסמה. החשבון
-            שלא אומת, שנרשם קודם על הכתובת הזו, יימחק.
-          </p>
-          <form ref={formRef} noValidate onSubmit={submit} className="flex flex-col gap-5">
+          <p>הקישור שקיבלתם באימייל פותח חשבון חדש על הכתובת שאליה הוא הגיע. בחרו שם וסיסמה.</p>
+          <Alert tone="info" icon={AlertCircleIcon} silent>
+            החשבון שלא אומת, שנרשם קודם על הכתובת הזו, יימחק.
+          </Alert>
+          <form
+            ref={formRef}
+            noValidate
+            onSubmit={submit}
+            className="flex flex-col gap-(--sp-field)"
+          >
             <Input
               label="שם"
               name="displayName"
@@ -100,6 +117,6 @@ export const ClaimAddressPage = () => {
           {outcome.status === 'dead' ? outcome.next.label : 'להרשמה'}
         </Link>
       )}
-    </Layout>
+    </SignInPage>
   );
 };

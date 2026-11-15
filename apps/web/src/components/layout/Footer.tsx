@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { LEGAL_PATHS } from './LegalLink.js';
+import { LEGAL_PATHS } from '../../lib/legalPaths.js';
 
 const HELP_LINKS = [
   ['/help', 'עזרה'],

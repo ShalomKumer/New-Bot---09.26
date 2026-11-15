@@ -165,3 +165,51 @@ describe('UndoEmailChangePage', () => {
     expect(await inPage().findByText(/הכתובת הקודמת הוחזרה/)).toBeInTheDocument();
   });
 });
+
+describe('UndoEmailChangePage - the card of the new look (docs/design/auth.md, page 6 and rules 2, 4 and 9)', () => {
+  const peek = () => document.querySelector('[data-or="peek"]') as HTMLElement;
+
+  it('is a page of the new look, and Or is here too, by the user’s decision of 2026-10-18', () => {
+    renderPage();
+
+    const card = heading().parentElement as HTMLElement;
+    expect(document.querySelector('[data-look="dna"]')).not.toBeNull();
+    expect(card).toContainElement(peek());
+    expect(document.title).toBe('החזרת הכתובת הקודמת · מסחר אוטומטי');
+  });
+
+  it('puts the consequence in a note of its own with an icon, and not inside the paragraph', () => {
+    renderPage();
+
+    const paragraph = inPage().getByText(/אם מישהו החליף את כתובת האימייל/);
+    expect(paragraph).not.toHaveTextContent('ינותקו');
+    const note = inPage()
+      .getByText('כל ההתחברויות לחשבון ינותקו.')
+      .closest('div[class*="rounded-alert"]') as HTMLElement;
+    expect(note.querySelector('svg')).not.toBeNull();
+    expect(note).not.toBe(paragraph);
+  });
+
+  it('cheers when the address is put back, and has one plain ending with one orange button', async () => {
+    const client = renderPage();
+    client.undoEmailChange.mockResolvedValue(undefined);
+
+    await fill();
+    await userEvent.click(submit());
+
+    expect(await inPage().findByText(/הכתובת הקודמת הוחזרה/)).toBeInTheDocument();
+    expect(peek()).toHaveAttribute('data-mood', 'cheer');
+    expect(screen.getByRole('link', { name: 'להתחברות' })).toHaveClass('bg-cta');
+  });
+
+  it('has Or sad when the old address now belongs to another account', async () => {
+    const client = renderPage();
+    client.undoEmailChange.mockRejectedValue(new ApiError(409, 'EMAIL_TAKEN', 'x'));
+
+    await fill();
+    await userEvent.click(submit());
+
+    expect(await inPage().findByRole('alert')).toHaveTextContent('כבר שייכת לחשבון אחר');
+    expect(peek()).toHaveAttribute('data-mood', 'sad');
+  });
+});

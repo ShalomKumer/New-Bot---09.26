@@ -6,13 +6,13 @@ import { describe, expect, it } from 'vitest';
 import { createFakeAuthClient, sampleUser } from '../../test/fakeAuthClient.js';
 import { renderApp } from '../../test/render.js';
 import { useAuth } from '../../contexts/AuthContext.js';
+import { returnPathOf } from '../../lib/returnPath.js';
 import {
   RequireAccepted,
   RequireAdmin,
   RequireAuth,
   RequireGuest,
   RequireVerified,
-  returnPathOf,
 } from './guards.js';
 
 const LoginProbe = () => {
@@ -179,22 +179,6 @@ describe('RequireAdmin', () => {
     renderRoutes('/admin/bots', client);
 
     expect(await screen.findByText('admin bots page')).toBeInTheDocument();
-  });
-});
-
-describe('returnPathOf', () => {
-  it('reads the path and query saved by RequireAuth', () => {
-    expect(returnPathOf({ from: { pathname: '/verify-email', search: '?token=x' } })).toBe(
-      '/verify-email?token=x',
-    );
-  });
-
-  it('ignores missing, foreign or non-local state', () => {
-    expect(returnPathOf(null)).toBeUndefined();
-    expect(returnPathOf(undefined)).toBeUndefined();
-    expect(returnPathOf({})).toBeUndefined();
-    expect(returnPathOf({ from: { pathname: 'https://evil.test', search: '' } })).toBeUndefined();
-    expect(returnPathOf({ from: { pathname: '//evil.test', search: '' } })).toBeUndefined();
   });
 });
 

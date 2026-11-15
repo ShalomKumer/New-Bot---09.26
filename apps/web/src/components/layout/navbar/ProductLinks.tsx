@@ -1,6 +1,6 @@
 import { NavLink } from 'react-router';
 import { INLINE_FROM, navLinkBase } from './navbarStyles.js';
-import type { ProductLink } from './useProductLinks.js';
+import type { ProductLink } from '../../../hooks/useProductLinks.js';
 
 /** The links sit in the bar itself from the width `INLINE_FROM` says; below that the menu carries them. */
 export const ProductLinks = ({

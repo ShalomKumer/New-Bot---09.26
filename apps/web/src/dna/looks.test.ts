@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readTokens } from '../test/colors.js';
+import { importsTheDna, inside, oldLookFiles } from '../test/looks.js';
 import { sourceFiles } from '../test/sourceFiles.js';
 
 // The old look and the DNA are two looks in one app until the last page moves (docs/design/foundations.md, ADR-1), and a page
@@ -34,10 +35,14 @@ const usesOf = (text: string, names: readonly string[]): string[] => {
   return text.match(utility) ?? [];
 };
 
-/** Every `file: utility` of the files in `dir` (or outside it, when `outside` is set) that use one of `names`. */
-const mixes = (dir: string, names: readonly string[], outside: boolean): string[] =>
-  sourceFiles(sourceRoot)
-    .filter((file) => file.startsWith(dir) === !outside)
+const files = sourceFiles(sourceRoot);
+/** The files of the old look: those in `components/`, and what imports them. A rebuilt page imports the DNA and none of them. */
+const oldLook = oldLookFiles(files, sourceRoot);
+
+/** Every `file: utility` of the files that `chosen` picks which use one of `names`. */
+const mixes = (chosen: (file: string) => boolean, names: readonly string[]): string[] =>
+  files
+    .filter(chosen)
     .flatMap((file) =>
       usesOf(readFileSync(file, 'utf-8'), names).map(
         (utility) => `${relative(sourceRoot, file).replaceAll('\\', '/')}: ${utility}`,
@@ -53,13 +58,21 @@ describe('the two looks do not mix (docs/design/foundations.md, ADR-1)', () => {
   });
 
   it('keeps the old look out of the DNA: no file of src/dna uses a colour that only the old look has', () => {
-    expect(mixes(dnaRoot, oldOnly, false)).toEqual([]);
+    expect(mixes((file) => inside(file, [dnaRoot]), oldOnly)).toEqual([]);
   });
 
-  // A page that wants the DNA's colours is wrapped in `DnaRoot` and written with its components: a `bg-cta` in a file
-  // of the old look paints nothing.
-  it('keeps the DNA out of the old look: no file outside src/dna uses a colour that only the DNA has', () => {
-    expect(mixes(dnaRoot, dnaOnly, true)).toEqual([]);
+  // A page that wants the DNA's colours is wrapped in `DnaRoot` (the shell does it) and written with the DNA's components: a page that
+  // has been rebuilt is one that imports the DNA, and a `text-muted` or a `bg-cta` in a file of the old look paints nothing.
+  it('keeps a rebuilt page out of the old look: no file that imports the DNA uses a colour that only the old look has', () => {
+    const rebuilt = (file: string) => !inside(file, [dnaRoot]) && importsTheDna(file, dnaRoot);
+
+    expect(mixes(rebuilt, oldOnly)).toEqual([]);
+  });
+
+  it('keeps the DNA out of the old look: no file of the old look uses a colour that only the DNA has', () => {
+    const ofTheOldLook = (file: string) => !inside(file, [dnaRoot]) && oldLook.has(file);
+
+    expect(mixes(ofTheOldLook, dnaOnly)).toEqual([]);
   });
 
   describe('the scan itself', () => {
