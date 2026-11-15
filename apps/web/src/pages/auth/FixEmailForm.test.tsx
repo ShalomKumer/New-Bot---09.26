@@ -80,7 +80,7 @@ describe('"wrong address?" on the verification page', () => {
     expect(await screen.findByText(`הכתובת עודכנה. שלחנו קישור אימות אל ${RIGHT}`)).toBeVisible();
     expect(screen.queryByRole('form', { name: 'תיקון כתובת האימייל' })).not.toBeInTheDocument();
     // The page now says where the link went: the new address, not the wrong one.
-    expect(screen.getByText(RIGHT, { selector: 'strong' })).toBeInTheDocument();
+    expect(screen.getByText(RIGHT, { selector: 'bdi' })).toBeInTheDocument();
     expect(screen.queryByText(TYPO)).not.toBeInTheDocument();
     // The server just mailed a link: asking for another waits like after any send.
     expect(screen.getByRole('button', { name: /אפשר לבקש שוב בעוד/ })).toHaveAttribute(

@@ -1,13 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ChangeEvent, FormEvent, KeyboardEvent } from 'react';
 import { ApiError } from '../../api/authClient.js';
 import { invalidFieldsOf } from '../../api/fieldErrors.js';
 import { describeError } from '../../api/messages.js';
-import { Alert } from '../../components/ui/Alert.js';
-import { Button } from '../../components/ui/Button.js';
-import { EmailInput } from '../../components/form/EmailInput.js';
-import { Input } from '../../components/ui/Input.js';
-import { TextButton } from '../../components/ui/TextButton.js';
+import { EmailInput } from '../../dna/form/EmailInput.js';
+import { Button } from '../../dna/ui/buttons/Button.js';
+import { TextButton } from '../../dna/ui/buttons/TextButton.js';
+import { Alert } from '../../dna/ui/feedback/Alert.js';
+import { Input } from '../../dna/ui/fields/Input.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import { validateExistingPassword } from '../../lib/validation/password.js';
@@ -22,6 +22,11 @@ export interface FixEmailFormProps {
   /** The address moved and a link went to it. The parent closes the form: what was typed goes with it. */
   readonly onFixed: (email: string) => void;
   readonly onCancel: () => void;
+  /**
+   * Told when the form has something wrong on it and how many times something went wrong, so the page can make Or sad and play the
+   * sink again for each (docs/design/auth.md, rule 9).
+   */
+  readonly onProblem?: (problem: { readonly failed: boolean; readonly failures: number }) => void;
 }
 
 /**
@@ -29,14 +34,21 @@ export interface FixEmailFormProps {
  * gives the right one and the current password, and a fresh link goes there. The address is not
  * proved by this - only by the link - so it stays unverified until that link is opened.
  */
-export const FixEmailForm = ({ currentEmail, onFixed, onCancel }: FixEmailFormProps) => {
+export const FixEmailForm = ({ currentEmail, onFixed, onCancel, onProblem }: FixEmailFormProps) => {
   const { correctEmail } = useAuth();
   const [email, setEmail] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | undefined>(undefined);
   const [submitting, setSubmitting] = useState(false);
+  const [failures, setFailures] = useState(0);
   const { formRef, focusFirstInvalid } = useFocusFirstInvalid();
+
+  const failed =
+    formError !== undefined || Object.values(errors).some((message) => message !== undefined);
+  useEffect(() => {
+    onProblem?.({ failed, failures });
+  }, [failed, failures, onProblem]);
 
   const update = (field: Field) => (event: ChangeEvent<HTMLInputElement>) => {
     const { value } = event.target;
@@ -46,6 +58,7 @@ export const FixEmailForm = ({ currentEmail, onFixed, onCancel }: FixEmailFormPr
   };
 
   const showFailure = (error: unknown) => {
+    setFailures((count) => count + 1);
     if (error instanceof ApiError && error.code === 'INCORRECT_PASSWORD') {
       setErrors({ currentPassword: 'הסיסמה הנוכחית שגויה' });
       focusFirstInvalid();
@@ -75,6 +88,7 @@ export const FixEmailForm = ({ currentEmail, onFixed, onCancel }: FixEmailFormPr
     };
     if (Object.values(next).some((message) => message !== undefined)) {
       setErrors(next);
+      setFailures((count) => count + 1);
       focusFirstInvalid();
       return;
     }
@@ -103,7 +117,7 @@ export const FixEmailForm = ({ currentEmail, onFixed, onCancel }: FixEmailFormPr
       noValidate
       onSubmit={submit}
       onKeyDown={onKeyDown}
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-(--sp-stack) border-t border-line pt-(--sp-stack)"
     >
       {formError !== undefined && <Alert tone="error">{formError}</Alert>}
       {/* So a password manager knows which saved entry the password below belongs to, and does not
@@ -148,14 +162,14 @@ export const FixEmailForm = ({ currentEmail, onFixed, onCancel }: FixEmailFormPr
         hint="הסיסמה שבחרתם בהרשמה"
         readOnly={submitting}
       />
-      <p className="text-sm text-ink-muted">
+      <p className="text-small text-muted">
         נשלח קישור אימות לכתובת הנכונה. עד שתפתחו אותו הכתובת נשארת לא מאומתת.
       </p>
       <div className="flex flex-col items-center gap-1">
         <Button type="submit" loading={submitting} className="w-full">
           עדכון הכתובת ושליחת קישור
         </Button>
-        <TextButton disabled={submitting} onClick={onCancel}>
+        <TextButton aria-disabled={submitting || undefined} onClick={onCancel}>
           ביטול
         </TextButton>
       </div>
