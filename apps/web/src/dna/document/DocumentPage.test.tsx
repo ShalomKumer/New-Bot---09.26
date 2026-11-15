@@ -126,7 +126,7 @@ describe('DocumentPage: the text', () => {
     renderDocument();
 
     const headings = screen.getAllByRole('heading', { level: 2 });
-    expect(headings.map((h) => h.textContent)).toEqual(['1מי אנחנו', '2מה אסור', '3לשאלות']);
+    expect(headings.map((h) => h.textContent)).toEqual(['1 מי אנחנו', '2 מה אסור', '3 לשאלות']);
     expect(screen.getByText('פסקה שנייה.')).toBeInTheDocument();
     expect(screen.getByText('כתבו לנו.')).toBeInTheDocument();
     const lists = screen.getAllByRole('list');
@@ -178,7 +178,7 @@ describe('DocumentPage: the index', () => {
       '#section-2',
       '#section-3',
     ]);
-    expect(links.map((link) => link.textContent)).toEqual(['1מי אנחנו', '2מה אסור', '3לשאלות']);
+    expect(links.map((link) => link.textContent)).toEqual(['1 מי אנחנו', '2 מה אסור', '3 לשאלות']);
   });
 
   it('marks the first section as the one being read, with aria-current, and only that one', () => {

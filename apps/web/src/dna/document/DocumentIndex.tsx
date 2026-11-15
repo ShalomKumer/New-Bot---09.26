@@ -95,8 +95,7 @@ export const DocumentIndex = ({ headings, active, onChoose }: DocumentIndexProps
               aria-current={index === active ? 'true' : undefined}
               className={link}
             >
-              <Num>{index + 1}</Num>
-              <span>{heading}</span>
+              <Num>{index + 1}</Num> <span>{heading}</span>
             </a>
           </li>
         ))}

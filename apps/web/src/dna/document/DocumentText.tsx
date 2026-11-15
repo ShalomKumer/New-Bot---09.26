@@ -31,7 +31,7 @@ export const DocumentText = ({ sections, markBlanks }: DocumentTextProps) => (
         >
           <Num>
             <span className="text-brand">{index + 1}</span>
-          </Num>
+          </Num>{' '}
           <span>
             <DraftText text={section.heading} marked={markBlanks} />
           </span>
