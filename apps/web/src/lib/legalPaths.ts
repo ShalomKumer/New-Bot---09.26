@@ -12,3 +12,6 @@ export const ACCOUNT_DOCUMENT_NAMES: Readonly<Record<AccountLegalDocument, strin
   terms: 'תנאי השימוש',
   privacy: 'מדיניות הפרטיות',
 };
+
+/** The accessibility statement (iron rule A6): a page of the site's own, in the layout of the documents, linked from every foot. */
+export const ACCESSIBILITY_PATH = '/accessibility';

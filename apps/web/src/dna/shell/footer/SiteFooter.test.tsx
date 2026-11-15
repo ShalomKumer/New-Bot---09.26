@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { LEGAL_PATHS } from '../../../lib/legalPaths.js';
+import { ACCESSIBILITY_PATH, LEGAL_PATHS } from '../../../lib/legalPaths.js';
 import { renderApp } from '../../../test/render.js';
 import { SiteFooter } from './SiteFooter.js';
 
@@ -26,6 +26,7 @@ describe('SiteFooter', () => {
       ['תנאי שימוש', LEGAL_PATHS.terms],
       ['מדיניות פרטיות', LEGAL_PATHS.privacy],
       ['גילוי סיכונים', LEGAL_PATHS.risk],
+      ['הצהרת נגישות', ACCESSIBILITY_PATH],
     ]);
   });
 
@@ -53,9 +54,13 @@ describe('SiteFooter', () => {
     expect(container.querySelector('p .num')).toHaveTextContent(String(new Date().getFullYear()));
   });
 
-  it('leaves out the accessibility statement until its page exists: a link to it would lead to a 404', () => {
+  it('links to the accessibility statement in the row of the documents: its page exists (iron rule A6)', () => {
     renderApp(<SiteFooter />);
 
-    expect(screen.queryByRole('link', { name: /נגישות/ })).not.toBeInTheDocument();
+    const legal = screen.getByRole('navigation', { name: 'מסמכים משפטיים' });
+    expect(within(legal).getByRole('link', { name: 'הצהרת נגישות' })).toHaveAttribute(
+      'href',
+      '/accessibility',
+    );
   });
 });

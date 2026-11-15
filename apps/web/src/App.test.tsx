@@ -693,12 +693,38 @@ describe('App routing - the legal documents', () => {
     expect(await screen.findByRole('heading', { level: 1, name: title })).toBeVisible();
   });
 
-  it('links the three documents from the footer of every page', async () => {
+  it('links the three documents and the accessibility statement from the footer of every page', async () => {
     renderAt('/login');
     await screen.findByRole('heading', { level: 1, name: 'התחברות' });
 
     const nav = screen.getByRole('navigation', { name: 'מסמכים משפטיים' });
-    expect(nav.querySelectorAll('a')).toHaveLength(3);
+    expect(nav.querySelectorAll('a')).toHaveLength(4);
+  });
+
+  it('serves the accessibility statement to a visitor who is not signed in (iron rule A6)', async () => {
+    renderAt('/accessibility');
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'הצהרת נגישות' })).toBeVisible();
+  });
+
+  it('serves the accessibility statement to an account with documents to accept: it is not a product page', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(
+      sampleUser({ emailVerified: true, legalPending: ['terms', 'privacy'] }),
+    );
+
+    renderAt('/accessibility', client);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'הצהרת נגישות' })).toBeVisible();
+  });
+
+  it('reaches the statement from the footer link', async () => {
+    renderAt('/login');
+    await screen.findByRole('heading', { level: 1, name: 'התחברות' });
+
+    await userEvent.click(screen.getByRole('link', { name: 'הצהרת נגישות' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'הצהרת נגישות' })).toBeVisible();
   });
 
   it('keeps the product closed to an account with documents to accept, then opens it where the person was going', async () => {

@@ -16,6 +16,7 @@ import {
 } from './components/auth/guards.js';
 import { RouteFocus } from './components/layout/RouteFocus.js';
 import type { SessionSync } from './lib/sessionSync.js';
+import { ACCESSIBILITY_PATH } from './lib/legalPaths.js';
 import { AnnouncerProvider } from './contexts/AnnouncerContext.js';
 import { AdminAuditClientProvider } from './contexts/AdminAuditClientContext.js';
 import { AdminConsentsClientProvider } from './contexts/AdminConsentsClientContext.js';
@@ -48,6 +49,7 @@ import { ContactPage } from './pages/contact/ContactPage.js';
 import { HelpPage } from './pages/help/HelpPage.js';
 import { HomePage } from './pages/HomePage.js';
 import { AcceptLegalPage } from './pages/legal/AcceptLegalPage.js';
+import { AccessibilityPage } from './pages/legal/AccessibilityPage.js';
 import { LegalDocumentPage } from './pages/legal/LegalDocumentPage.js';
 import { MyBotsPage } from './pages/my-bots/MyBotsPage.js';
 import { SwitchAccountPage } from './pages/my-bots/SwitchAccountPage.js';
@@ -121,6 +123,8 @@ export const App = ({
                         element={<LegalDocumentPage document="privacy" />}
                       />
                       <Route path="/legal/risk" element={<LegalDocumentPage document="risk" />} />
+                      {/* Open to everyone, signed in or not: iron rule A6, linked from every foot. */}
+                      <Route path={ACCESSIBILITY_PATH} element={<AccessibilityPage />} />
                       {/* The one signed-in page that is open to an account with documents still to accept. */}
                       <Route element={<RequireAuth />}>
                         <Route path="/legal/accept" element={<AcceptLegalPage />} />

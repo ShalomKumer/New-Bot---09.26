@@ -27,6 +27,20 @@ describe('Footer', () => {
     expect(screen.getByText(/מסחר אוטומטי/)).toBeInTheDocument();
   });
 
+  it('links to the accessibility statement, for everyone (iron rule A6)', () => {
+    render(
+      <MemoryRouter>
+        <Footer />
+      </MemoryRouter>,
+    );
+
+    expect(
+      within(screen.getByRole('navigation', { name: 'מסמכים משפטיים' })).getByRole('link', {
+        name: 'הצהרת נגישות',
+      }),
+    ).toHaveAttribute('href', '/accessibility');
+  });
+
   it('links to the help page and to writing to the operator, for everyone', () => {
     render(
       <MemoryRouter>
