@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { CircleCheckIcon, MailIcon } from '../../icons/icons.js';
 import { Alert } from './Alert.js';
 
 describe('Alert (the DNA)', () => {
@@ -53,5 +54,28 @@ describe('Alert (the DNA)', () => {
     const { container } = render(<Alert tone="error">x</Alert>);
 
     expect(container.firstElementChild).toHaveClass('error-in');
+  });
+
+  it('takes an icon of its own for an answer the site cannot confirm, and keeps the tone’s edge and colour', () => {
+    const { container } = render(
+      <Alert tone="info" icon={MailIcon}>
+        אם יש חשבון, שלחנו קישור
+      </Alert>,
+    );
+
+    const box = container.firstElementChild;
+    expect(box).toHaveClass('border-line-strong');
+    const icon = container.querySelector('svg');
+    expect(icon).toHaveClass('text-muted');
+    expect(icon?.innerHTML).toBe(render(<MailIcon />).container.querySelector('svg')?.innerHTML);
+    expect(icon).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('draws the tone’s own icon when it is not given one', () => {
+    const { container } = render(<Alert tone="success">x</Alert>);
+
+    expect(container.querySelector('svg')?.innerHTML).toBe(
+      render(<CircleCheckIcon />).container.querySelector('svg')?.innerHTML,
+    );
   });
 });

@@ -130,4 +130,44 @@ describe('useOrGaze', () => {
 
     expect(result.current.shut).toBe(false);
   });
+
+  it('shuts its eyes for a secret that took the focus before it was listening (an autoFocus), and not for another field', async () => {
+    const code = field({ type: 'text', name: 'twoFactorCode', autocomplete: 'one-time-code' });
+    code.focus();
+
+    const { result } = renderHook(() => useOrGaze({ current: scope }, { current: orBox }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(result.current.shut).toBe(true);
+  });
+
+  it('looks straight, with its eyes open, when what had the focus on arrival is not a field to look at', async () => {
+    const button = document.createElement('button');
+    scope.append(button);
+    button.focus();
+
+    const { result } = renderHook(() => useOrGaze({ current: scope }, { current: orBox }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(result.current).toEqual({ gaze: { x: 0, y: 0 }, shut: false, blinks: 0 });
+  });
+
+  it('does not take the focus outside the card for something to look at', async () => {
+    const outside = document.createElement('input');
+    outside.type = 'password';
+    document.body.append(outside);
+    outside.focus();
+
+    const { result } = renderHook(() => useOrGaze({ current: scope }, { current: orBox }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(result.current.shut).toBe(false);
+    outside.remove();
+  });
 });

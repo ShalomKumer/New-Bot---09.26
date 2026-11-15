@@ -206,3 +206,96 @@ describe('TwoFactorLoginPage', () => {
     await waitFor(() => expect(screen.getByText('home page')).toBeInTheDocument());
   });
 });
+
+describe('TwoFactorLoginPage - the card of the new look (docs/design/auth.md, page 2 and rules 2 and 9)', () => {
+  const peek = () => document.querySelector('[data-or="peek"]') as HTMLElement;
+
+  it('is a page of the new look: its scope, one h1 in the card with Or over it, and a tab title', () => {
+    renderPage();
+
+    const card = screen.getByRole('heading', { level: 1 }).parentElement as HTMLElement;
+    expect(document.querySelector('[data-look="dna"]')).not.toBeNull();
+    expect(card).toContainElement(peek());
+    expect(document.title).toBe('אימות דו-שלבי · מסחר אוטומטי');
+  });
+
+  it('has Or shut its eyes at the code from the moment the page arrives with the field in focus, and never read it', async () => {
+    renderPage();
+
+    await waitFor(() => expect(peek()).toHaveAttribute('data-shut', 'true'));
+    expect(peek().querySelector('.or-pupils')).toBeNull();
+
+    await userEvent.type(codeField(), '123456');
+    expect(peek()).toHaveAttribute('data-shut', 'true');
+  });
+
+  it('keeps Or’s eyes shut for the backup code too, and calm to begin with', async () => {
+    renderPage();
+    expect(peek()).toHaveAttribute('data-mood', 'calm');
+
+    await userEvent.click(screen.getByRole('button', { name: 'אין לך את הטלפון? קוד גיבוי' }));
+
+    expect(peek()).toHaveAttribute('data-shut', 'true');
+  });
+
+  it('draws the digits large and spaced, and a backup code large and not spaced', async () => {
+    renderPage();
+    expect(codeField()).toHaveClass('text-lead', 'tabular-nums', 'tracking-[0.3em]');
+
+    await userEvent.click(screen.getByRole('button', { name: 'אין לך את הטלפון? קוד גיבוי' }));
+
+    expect(screen.getByLabelText('קוד גיבוי')).not.toHaveClass('tracking-[0.3em]');
+  });
+
+  it('has Or sad for a refused code, and plays the sink again for the next one', async () => {
+    const client = renderPage();
+    client.verifyTwoFactor.mockRejectedValue(new ApiError(400, 'INVALID_TWO_FACTOR_CODE', 'x'));
+
+    await userEvent.type(codeField(), '123456');
+    await userEvent.click(submit());
+    await screen.findByText(/הקוד שגוי או שכבר שומש/);
+    expect(peek()).toHaveAttribute('data-mood', 'sad');
+    const first = peek().querySelector('[data-reaction]');
+
+    await userEvent.click(submit());
+    await waitFor(() => expect(client.verifyTwoFactor).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(peek().querySelector('[data-reaction]')).not.toBe(first));
+  });
+
+  it('has Or sad for a lock, and for a code that fails its own check before it is sent', async () => {
+    const client = renderPage();
+    client.verifyTwoFactor.mockRejectedValue(new ApiError(429, 'ACCOUNT_LOCKED', 'x'));
+
+    await userEvent.click(submit());
+    expect(peek()).toHaveAttribute('data-mood', 'sad');
+
+    await userEvent.type(codeField(), '123456');
+    await userEvent.click(submit());
+    await screen.findByRole('alert');
+    expect(peek()).toHaveAttribute('data-mood', 'sad');
+  });
+
+  it('shows an expired sign-in as one alert and one orange button back to sign-in, nothing else, with Or sad', async () => {
+    const client = renderPage();
+    client.verifyTwoFactor.mockRejectedValue(new ApiError(400, 'SIGN_IN_EXPIRED', 'x'));
+
+    await userEvent.type(codeField(), '123456');
+    await userEvent.click(submit());
+
+    const back = await screen.findByRole('link', { name: 'חזרה להתחברות' });
+    expect(back).toHaveClass('bg-cta', 'w-full');
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'אימות' })).not.toBeInTheDocument();
+    expect(peek()).toHaveAttribute('data-mood', 'sad');
+  });
+
+  it('makes the way back a 44 px link, and the submit the one orange button', () => {
+    renderPage();
+
+    expect(screen.getByRole('link', { name: 'חזרה להתחברות' })).toHaveClass(
+      'after:-inset-y-3.5',
+      'underline',
+    );
+    expect(submit()).toHaveClass('bg-cta');
+  });
+});

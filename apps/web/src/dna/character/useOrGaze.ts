@@ -33,15 +33,23 @@ export const useOrGaze = (
     // The place the eyes were last turned to, so that a blink goes only with a change of place.
     let last: EventTarget | null = null;
 
+    // Sets what the eyes do, and keeps the very same state when nothing changed: no render for a look that is already where it was.
+    const apply = (gaze: Gaze, shut: boolean, blink: number) =>
+      setEyes((now) =>
+        blink === 0 && now.shut === shut && now.gaze.x === gaze.x && now.gaze.y === gaze.y
+          ? now
+          : { gaze, shut, blinks: now.blinks + blink },
+      );
+
     const turnTo = (target: Element, moved: boolean) => {
       const blink = moved ? 1 : 0;
       if (isSecretField(target)) {
-        setEyes((now) => ({ gaze: STRAIGHT, shut: true, blinks: now.blinks + blink }));
+        apply(STRAIGHT, true, blink);
         return;
       }
       const orBox = or.current?.getBoundingClientRect();
       if (!isTextEntry(target) || orBox === undefined || prefersReducedMotion()) {
-        setEyes((now) => ({ gaze: STRAIGHT, shut: false, blinks: now.blinks + blink }));
+        apply(STRAIGHT, false, blink);
         return;
       }
       const typed = (target as HTMLInputElement | HTMLTextAreaElement).value.length;
@@ -51,7 +59,7 @@ export const useOrGaze = (
         typed / FULL_LINE,
         getComputedStyle(target).direction === 'rtl',
       );
-      setEyes((now) => ({ gaze, shut: false, blinks: now.blinks + blink }));
+      apply(gaze, false, blink);
     };
 
     const onFocusIn = (event: FocusEvent) => {
@@ -63,7 +71,7 @@ export const useOrGaze = (
       const next = event.relatedTarget;
       if (next instanceof Node && root.contains(next)) return;
       last = null;
-      setEyes((now) => ({ gaze: STRAIGHT, shut: false, blinks: now.blinks }));
+      apply(STRAIGHT, false, 0);
     };
     const onInput = (event: Event) => {
       if (event.target instanceof Element && !isSecretField(event.target)) {
@@ -74,6 +82,15 @@ export const useOrGaze = (
     root.addEventListener('focusin', onFocusIn);
     root.addEventListener('focusout', onFocusOut);
     root.addEventListener('input', onInput);
+
+    // A field can take the focus before there was a listener (an `autoFocus`, as on the page of the code): look at where it is now.
+    queueMicrotask(() => {
+      const active = document.activeElement;
+      if (active instanceof Element && active !== root && root.contains(active)) {
+        last = active;
+        turnTo(active, false);
+      }
+    });
     return () => {
       root.removeEventListener('focusin', onFocusIn);
       root.removeEventListener('focusout', onFocusOut);

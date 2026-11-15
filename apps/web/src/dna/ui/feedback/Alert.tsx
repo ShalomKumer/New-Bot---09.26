@@ -11,6 +11,11 @@ export interface AlertProps {
    * own, instead of announcing twice.
    */
   readonly silent?: boolean;
+  /**
+   * An icon of its own in place of the tone's: for an answer that the site cannot confirm, a letter and not a tick (rule 6 of
+   * docs/design/auth.md). The colour and the edge are still the tone's.
+   */
+  readonly icon?: ComponentType<IconProps>;
   readonly children: ReactNode;
 }
 
@@ -29,8 +34,9 @@ const tones: Record<
  * A note about what just happened: an icon and words in a bordered box. Errors interrupt (`alert`); good news and information are
  * announced politely (`status`). It appears without the spring's overshoot: an alert never bounces.
  */
-export const Alert = ({ tone, silent = false, children }: AlertProps) => {
-  const { edge, tint, Icon } = tones[tone];
+export const Alert = ({ tone, silent = false, icon, children }: AlertProps) => {
+  const { edge, tint, Icon: toneIcon } = tones[tone];
+  const Icon = icon ?? toneIcon;
 
   return (
     <div
