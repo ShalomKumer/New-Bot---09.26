@@ -1,0 +1,43 @@
+/* The page of a long document (docs/design/legal.md). What a class cannot say is here: how far a heading clears the bars that stay at
+   the top of the screen, when the page may scroll smoothly, and what is printed. */
+
+/* A section's heading clears the site's bar (65 px) and, below 900 px, the bar of the index (49 px), plus a little air. */
+[data-look='dna'] .document-heading {
+  scroll-margin-top: calc(65px + 49px + 16px);
+}
+
+@media (min-width: 900px) {
+  [data-look='dna'] .document-heading {
+    scroll-margin-top: calc(65px + 24px);
+  }
+}
+
+/* A jump to a section glides only for a person who has not asked for less motion; with the motion off it simply arrives. */
+@media (prefers-reduced-motion: no-preference) {
+  html:has([data-document]) {
+    scroll-behavior: smooth;
+  }
+}
+
+/* On paper a document is its words: no bar, no index, no foot, no card around the text. */
+@media print {
+  [data-look='dna']:has([data-document]) > header,
+  [data-look='dna']:has([data-document]) > footer,
+  [data-look='dna'] [data-document] > nav {
+    display: none;
+  }
+
+  [data-look='dna'] [data-document] {
+    display: block;
+  }
+
+  [data-look='dna'] [data-document] > article {
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+  }
+
+  [data-look='dna'] .document-heading {
+    break-after: avoid;
+  }
+}

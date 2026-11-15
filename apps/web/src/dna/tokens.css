@@ -7,6 +7,7 @@
 
 @import './fonts.css';
 @import './character/character.css';
+@import './document/document.css';
 
 @theme {
   /* Colours that no old token shares (light). Their dark values are under .dark, as the old ones are. */
