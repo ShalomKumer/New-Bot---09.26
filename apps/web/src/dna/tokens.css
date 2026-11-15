@@ -6,6 +6,7 @@
    outside it and the DNA's inside it. Components of the DNA live in this folder and use no name of the old look. */
 
 @import './fonts.css';
+@import './character/character.css';
 
 @theme {
   /* Colours that no old token shares (light). Their dark values are under .dark, as the old ones are. */
@@ -28,6 +29,12 @@
   --color-danger-hover: #9b2019;
   --color-danger-press: #7e1914;
   --color-danger-text: #b3261e;
+  /* Or's colours (docs/design.md, "The character"). The large pose sits on white in both themes, so its colours do not change with
+     the theme; the small mark in the header takes the theme's own (the outline is `fixed-ink` and `ink`). */
+  --color-or-fill: #1e9e63;
+  --color-or-shadow: #f06a2a;
+  --color-or-mark-fill: #1e9e63;
+  --color-or-mark-shadow: #f06a2a;
 
   /* Type (approved 2026-10-18, option A "צפוף": a base of 15 px, ratio 1.2). Suez One for large headings only, Rubik for the rest;
      both are self-hosted (dna/fonts) and fall back to the system's fonts until they load. */
@@ -85,6 +92,10 @@
   --color-danger-hover: #b5322a;
   --color-danger-press: #932820;
   --color-danger-text: #ff8f83;
+  --color-or-fill: #1e9e63;
+  --color-or-shadow: #f06a2a;
+  --color-or-mark-fill: #23a66b;
+  --color-or-mark-shadow: #ff8549;
 }
 
 /* Inside the scope: the six names the old look also has, in the DNA's values; then what the scope sets for everything in it. */

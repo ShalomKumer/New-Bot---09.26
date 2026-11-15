@@ -40,6 +40,7 @@ describe('DnaGallery', () => {
       'שדות',
       'הודעות וסימונים',
       'כרטיסים ומדבקות',
+      'הדמות Or',
       'אייקונים',
     ]);
     expect(screen.getByRole('main')).toBeInTheDocument();

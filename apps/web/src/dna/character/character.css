@@ -1,0 +1,112 @@
+/* Or's motion (docs/design.md, "The character"; docs/design/auth.md, rule 9). Everything here is inside the scope of the DNA, so the
+   rule that stops all motion under `prefers-reduced-motion` (tokens.css) covers it: each animation ends on its resting frame, and
+   the sparks end invisible, so with the motion off only the face is left to say what happened.
+
+   The sway is finite (the user, 2026-11-15, for WCAG 2.2.2): two swings and two blinks in the first three seconds after the page
+   arrives, then Or rests. After that it moves only for what the person does: its eyes, a blink at a new field, a hop, a sink. */
+
+@keyframes or-sway {
+  0%,
+  100% {
+    rotate: 0deg;
+  }
+  25% {
+    rotate: -2.2deg;
+  }
+  75% {
+    rotate: 2.2deg;
+  }
+}
+
+@keyframes or-blink {
+  0%,
+  100% {
+    scale: 1 1;
+  }
+  45%,
+  55% {
+    scale: 1 0.1;
+  }
+}
+
+@keyframes or-hop {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  40% {
+    translate: 0 -12px;
+  }
+}
+
+@keyframes or-droop {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 0 3px;
+  }
+}
+
+@keyframes or-spark {
+  0% {
+    opacity: 0;
+    scale: 0.4;
+  }
+  20% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+    scale: 1.25;
+  }
+}
+
+/* The candle swings about the foot it stands on. */
+[data-look='dna'] .or-arrive {
+  transform-box: view-box;
+  transform-origin: 100px 222px;
+  animation: or-sway var(--sway) var(--ease-calm) 2 both;
+}
+
+/* Two blinks while the page settles, one at a time. */
+[data-look='dna'] .or-eyes-arrive,
+[data-look='dna'] .or-eyes-blink {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+
+[data-look='dna'] .or-eyes-arrive {
+  animation:
+    or-blink 200ms var(--ease-calm) 1.1s 1 both,
+    or-blink 200ms var(--ease-calm) 2.6s 1 both;
+}
+
+/* A blink at a change of field. */
+[data-look='dna'] .or-eyes-blink {
+  animation: or-blink 200ms var(--ease-calm) 1 both;
+}
+
+/* The eyes turn, quickly and without overshoot. */
+[data-look='dna'] .or-pupils {
+  transition: transform var(--dur-fast) var(--ease-calm);
+}
+
+[data-look='dna'] .or-hop {
+  animation: or-hop var(--dur-slow) var(--ease-spring) 1 both;
+}
+
+[data-look='dna'] .or-cheer {
+  animation: or-hop var(--dur-slow) var(--ease-spring) 2 both;
+}
+
+[data-look='dna'] .or-droop {
+  animation: or-droop var(--dur-slow) var(--ease-calm) 1 forwards;
+}
+
+[data-look='dna'] .or-sparks path {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: or-spark 900ms var(--ease-calm) 1 both;
+}

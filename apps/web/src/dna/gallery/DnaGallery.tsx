@@ -3,6 +3,7 @@ import { MoonIcon, SunIcon } from '../icons/icons.js';
 import { DnaRoot } from '../DnaRoot.js';
 import { Button } from '../ui/buttons/Button.js';
 import { ButtonsSection } from './sections/ButtonsSection.js';
+import { CharacterSection } from './sections/CharacterSection.js';
 import { ColorsSection } from './sections/ColorsSection.js';
 import { FeedbackSection } from './sections/FeedbackSection.js';
 import { FieldsSection } from './sections/FieldsSection.js';
@@ -39,6 +40,7 @@ export const DnaGallery = () => {
         <FieldsSection />
         <FeedbackSection />
         <SurfacesSection />
+        <CharacterSection />
         <IconsSection />
       </main>
     </DnaRoot>
