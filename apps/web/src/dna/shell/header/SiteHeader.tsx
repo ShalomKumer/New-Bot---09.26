@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMenuDisclosure } from '../../../hooks/useMenuDisclosure.js';
 import { useProductLinks } from '../../../hooks/useProductLinks.js';
+import { SIGN_OUT_FAILED_MESSAGE } from '../../../hooks/useSignOut.js';
 import { Menu2Icon, XIcon } from '../../icons/icons.js';
 import { Alert } from '../../ui/feedback/Alert.js';
 import { AccountLink } from './AccountLink.js';
@@ -50,9 +51,7 @@ export const SiteHeader = () => {
         </div>
         {signOutFailed && (
           <div className="pb-3">
-            <Alert tone="error">
-              לא הצלחנו להתנתק, והחשבון עדיין פתוח בדפדפן הזה. בדקו את החיבור ונסו שוב.
-            </Alert>
+            <Alert tone="error">{SIGN_OUT_FAILED_MESSAGE}</Alert>
           </div>
         )}
         {links !== null && open && <HeaderMenu links={links} place={place} />}
