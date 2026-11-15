@@ -253,7 +253,6 @@ describe('App routing', () => {
     renderAt(`/account/export?token=${'a'.repeat(43)}`, client);
 
     await screen.findByRole('heading', { level: 1, name: 'התחברות' });
-    await userEvent.click(screen.getByRole('button', { name: 'המשך עם אימייל' }));
     await userEvent.type(screen.getByLabelText('אימייל'), 'dana@example.com');
     await userEvent.type(screen.getByLabelText('סיסמה'), 'correct horse battery staple');
     await userEvent.click(screen.getByRole('button', { name: 'התחברות' }));
@@ -668,7 +667,7 @@ describe('App routing - the second step of signing in', () => {
       return Promise.resolve(sampleUser({ emailVerified: true }));
     });
     renderAt('/login', client);
-    await userEvent.click(await screen.findByRole('button', { name: 'המשך עם אימייל' }));
+    await screen.findByRole('heading', { level: 1, name: 'התחברות' });
     await userEvent.type(screen.getByLabelText('אימייל'), 'dana@example.com');
     await userEvent.type(screen.getByLabelText('סיסמה'), 'a password');
     await userEvent.click(screen.getByRole('button', { name: 'התחברות' }));

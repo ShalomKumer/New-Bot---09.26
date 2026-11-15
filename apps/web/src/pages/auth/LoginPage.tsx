@@ -4,18 +4,19 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { isTwoFactorRequired } from '../../api/authClient.js';
 import { invalidFieldsOf } from '../../api/fieldErrors.js';
 import { describeError } from '../../api/messages.js';
-import { Alert } from '../../components/ui/Alert.js';
-import { Button } from '../../components/ui/Button.js';
-import { EmailOption } from '../../components/form/EmailOption.js';
-import { GoogleSignInButton, OrDivider } from '../../components/auth/GoogleSignInButton.js';
-import { returnPathOf } from '../../lib/returnPath.js';
-import { Input } from '../../components/ui/Input.js';
-import { Layout } from '../../components/layout/Layout.js';
+import { GoogleButton } from '../../dna/auth/GoogleButton.js';
+import { OrDivider } from '../../dna/auth/OrDivider.js';
+import { SignInPage } from '../../dna/shell/SignInPage.js';
+import { Button } from '../../dna/ui/buttons/Button.js';
+import { inlineLinkClassName } from '../../dna/ui/buttons/buttonStyles.js';
+import { Alert } from '../../dna/ui/feedback/Alert.js';
+import { Input } from '../../dna/ui/fields/Input.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
-import { describeGoogleError } from './googleErrors.js';
 import { validateEmail } from '../../lib/validation/email.js';
 import { validateExistingPassword } from '../../lib/validation/password.js';
+import { returnPathOf } from '../../lib/returnPath.js';
+import { describeGoogleError } from './googleErrors.js';
 
 type Field = 'email' | 'password';
 type Values = Record<Field, string>;
@@ -36,7 +37,11 @@ const validate = (values: Values): Errors => ({
 const hasErrors = (errors: Errors): boolean =>
   Object.values(errors).some((message) => message !== undefined);
 
-/** The sign-in page: the form for the address and the password. */
+/**
+ * The sign-in page (docs/design/auth.md): the card with Or, Continue with Google, and the form for the address and the password, open
+ * from the start (a person who signs in with a password should not press once more every time, and some password managers fill only
+ * the fields that are there at load). Or is sad for as long as an error is shown, and plays it again for each new one.
+ */
 export const LoginPage = () => {
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -48,6 +53,8 @@ export const LoginPage = () => {
     describeGoogleError(searchParams.get('error')),
   );
   const [submitting, setSubmitting] = useState(false);
+  /** How many times something went wrong: Or plays its sink again for each. */
+  const [failures, setFailures] = useState(0);
   const { formRef, focusFirstInvalid } = useFocusFirstInvalid();
 
   const update = (field: Field) => (event: ChangeEvent<HTMLInputElement>) => {
@@ -57,6 +64,7 @@ export const LoginPage = () => {
   };
 
   const showFailure = (error: unknown) => {
+    setFailures((count) => count + 1);
     const invalid = invalidFieldsOf(error);
     const next: Errors = {};
     for (const field of ['email', 'password'] as const) {
@@ -77,6 +85,7 @@ export const LoginPage = () => {
     const nextErrors = validate(values);
     if (hasErrors(nextErrors)) {
       setErrors(nextErrors);
+      setFailures((count) => count + 1);
       focusFirstInvalid();
       return;
     }
@@ -98,66 +107,67 @@ export const LoginPage = () => {
     }
   };
 
+  const failed = formError !== undefined || hasErrors(errors);
+
   return (
-    <Layout title="התחברות">
+    <SignInPage title="התחברות" mood={failed ? 'sad' : 'calm'} pulse={failures}>
       {formError !== undefined && <Alert tone="error">{formError}</Alert>}
 
-      <GoogleSignInButton />
+      <GoogleButton />
       <OrDivider />
 
-      <EmailOption>
-        <form ref={formRef} noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
-          <Input
-            label="אימייל"
-            type="email"
-            name="email"
-            autoComplete="email"
-            inputMode="email"
-            autoCapitalize="none"
-            spellCheck={false}
-            value={values.email}
-            onChange={update('email')}
-            error={errors.email}
-            readOnly={submitting}
-            autoFocus
-          />
-          <Input
-            label="סיסמה"
-            type="password"
-            name="password"
-            autoComplete="current-password"
-            value={values.password}
-            onChange={update('password')}
-            error={errors.password}
-            readOnly={submitting}
-          />
+      <form
+        ref={formRef}
+        noValidate
+        onSubmit={handleSubmit}
+        className="flex flex-col gap-(--sp-field)"
+      >
+        <Input
+          label="אימייל"
+          type="email"
+          name="email"
+          autoComplete="email"
+          inputMode="email"
+          autoCapitalize="none"
+          spellCheck={false}
+          value={values.email}
+          onChange={update('email')}
+          error={errors.email}
+          readOnly={submitting}
+        />
+        <Input
+          label="סיסמה"
+          type="password"
+          name="password"
+          autoComplete="current-password"
+          value={values.password}
+          onChange={update('password')}
+          error={errors.password}
+          readOnly={submitting}
+        />
 
-          <Link
-            to="/forgot-password"
-            className="-mt-2 -ms-3 inline-flex h-9 items-center self-start rounded-full px-3 text-sm font-medium text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent"
-          >
-            שכחתי סיסמה
-          </Link>
+        <Link to="/forgot-password" className={`${inlineLinkClassName} self-start text-label`}>
+          שכחתי סיסמה
+        </Link>
 
-          <Button type="submit" variant="secondary" loading={submitting} className="w-full">
-            התחברות
-          </Button>
-        </form>
-      </EmailOption>
+        <Button type="submit" loading={submitting} className="w-full">
+          התחברות
+        </Button>
+      </form>
 
-      <p className="text-center text-sm text-ink-muted">
+      <p className="text-center text-small text-muted">
         אין לך חשבון?{' '}
-        <Link to="/register" className="font-medium text-accent underline-offset-4 hover:underline">
+        <Link to="/register" className={inlineLinkClassName}>
           להרשמה
         </Link>
       </p>
       {/* The people who cannot get in are the ones who most need to find help or write to us. */}
-      <p className="text-center text-sm text-ink-muted">
+      <p className="text-center text-small text-muted">
         לא מצליחים להיכנס?{' '}
-        <Link to="/help" className="font-medium text-accent underline-offset-4 hover:underline">
+        <Link to="/help" className={inlineLinkClassName}>
           מה אפשר לעשות
         </Link>
       </p>
-    </Layout>
+    </SignInPage>
   );
 };

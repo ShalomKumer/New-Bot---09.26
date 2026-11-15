@@ -1,7 +1,8 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { importsOf, inside, oldLookFiles, oldLookOf, targetOf } from '../test/looks.js';
 import { sourceFiles } from '../test/sourceFiles.js';
 
 // The other half of "the two looks do not mix" (docs/design/foundations.md, ADR-1): names of colours are in looks.test.ts, and
@@ -18,46 +19,6 @@ const dnaRoot = __dirname;
 const OLD_LOOK = ['components', 'pages'].map((name) => join(sourceRoot, name));
 /** The one file outside the DNA that may name both: the router lazy-loads the development gallery of the DNA. */
 const ROUTER = join(sourceRoot, 'App.tsx');
-
-/** The modules a file imports (`from '...'` and `import('...')`), as written. */
-const importsOf = (text: string): string[] =>
-  [...text.matchAll(/(?:\bfrom\s+|\bimport\s*\(\s*)'([^']+)'/g)].map((match) => match[1] as string);
-
-/** Where an import of `file` points, when it is relative; otherwise nothing (a package). */
-const targetOf = (file: string, specifier: string): string | undefined =>
-  specifier.startsWith('.') ? resolve(dirname(file), specifier) : undefined;
-
-const inside = (path: string, folders: readonly string[]): boolean =>
-  folders.some(
-    (folder) => path === folder || path.startsWith(`${folder}\\`) || path.startsWith(`${folder}/`),
-  );
-
-/** The files of the old look, from the files it starts with and what each file imports: those, and every file that imports one of them. */
-export const oldLookOf = (
-  imports: ReadonlyMap<string, readonly string[]>,
-  seeds: readonly string[],
-): Set<string> => {
-  const old = new Set(seeds);
-  for (let grew = true; grew;) {
-    grew = false;
-    for (const [file, targets] of imports) {
-      if (!old.has(file) && targets.some((target) => old.has(target))) {
-        old.add(file);
-        grew = true;
-      }
-    }
-  }
-  return old;
-};
-
-/** The source files a file imports, resolved (`./x.js` is `x.ts` or `x.tsx`); a package and a file that is not source are left out. */
-const filesImportedBy = (file: string, known: ReadonlySet<string>): string[] =>
-  importsOf(readFileSync(file, 'utf-8')).flatMap((specifier) => {
-    const target = targetOf(file, specifier);
-    if (target === undefined) return [];
-    const bare = target.replace(/\.js$/, '');
-    return [`${bare}.ts`, `${bare}.tsx`].filter((candidate) => known.has(candidate));
-  });
 
 /** The imports of `file` that point into `folders`, as `file -> specifier`. */
 const importsInto = (
@@ -84,12 +45,7 @@ describe('the two looks do not share components (docs/design/foundations.md, ADR
   });
 
   it('keeps a file in one look: none that imports the DNA is of the old look, which is what imports a component of it', () => {
-    const known = new Set(files);
-    const imports = new Map(files.map((file) => [file, filesImportedBy(file, known)]));
-    const old = oldLookOf(
-      imports,
-      files.filter((file) => inside(file, [join(sourceRoot, 'components')])),
-    );
+    const old = oldLookFiles(files, sourceRoot);
     const both = files
       .filter((file) => !inside(file, [dnaRoot]) && file !== ROUTER)
       .filter((file) => importsInto(file, [dnaRoot]).length > 0 && old.has(file))

@@ -1,21 +1,24 @@
 import { Link } from 'react-router';
-import { Alert } from '../../components/ui/Alert.js';
-import { Button } from '../../components/ui/Button.js';
-import { EmailInput } from '../../components/form/EmailInput.js';
-import { EmailOption } from '../../components/form/EmailOption.js';
-import { GoogleSignInButton, OrDivider } from '../../components/auth/GoogleSignInButton.js';
-import { Input } from '../../components/ui/Input.js';
-import { AccountDocumentsCheckbox } from '../../components/form/LegalCheckboxes.js';
-import { Layout } from '../../components/layout/Layout.js';
-import { TextButton } from '../../components/ui/TextButton.js';
+import { GoogleButton } from '../../dna/auth/GoogleButton.js';
+import { OrDivider } from '../../dna/auth/OrDivider.js';
+import { AccountDocumentsCheckbox } from '../../dna/form/AccountDocumentsCheckbox.js';
+import { EmailInput } from '../../dna/form/EmailInput.js';
+import { EmailOption } from '../../dna/form/EmailOption.js';
+import { SignInPage } from '../../dna/shell/SignInPage.js';
+import { Button } from '../../dna/ui/buttons/Button.js';
+import { inlineLinkClassName } from '../../dna/ui/buttons/buttonStyles.js';
+import { TextButton } from '../../dna/ui/buttons/TextButton.js';
+import { Alert } from '../../dna/ui/feedback/Alert.js';
+import { Input } from '../../dna/ui/fields/Input.js';
 import { PASSWORD_MIN_LENGTH } from '../../lib/validation/password.js';
 import { useRegisterPage } from './useRegisterPage.js';
 
 export { ADDRESS_CLAIM_COOLDOWN_SECONDS } from './useRegisterPage.js';
 
 /**
- * The registration page: a form for a name, an address and a password, or - for a held address -
- * the notice that a link was sent.
+ * The registration page (docs/design/auth.md): Continue with Google, then "המשך עם אימייל", which opens a form for a name, an address
+ * and a password - or, for a held address, the notice that a link was sent. Or hops when the form opens, smiles when the link is
+ * sent, and is sad for as long as an error is shown.
  */
 export const RegisterPage = () => {
   const {
@@ -35,14 +38,23 @@ export const RegisterPage = () => {
     setBackToForm,
     remaining,
     counting,
+    failures,
+    opened,
+    formOpened,
     formRef,
     update,
     handleSubmit,
     send,
   } = useRegisterPage();
 
+  const failed =
+    formError !== null ||
+    legalError !== undefined ||
+    Object.values(errors).some((message) => message !== undefined);
+  const mood = failed ? 'sad' : claimSentTo !== undefined ? 'happy' : 'calm';
+
   return (
-    <Layout title="הרשמה">
+    <SignInPage title="הרשמה" mood={mood} pulse={failures} hop={opened}>
       {formError !== null && <Alert tone="error">{formError}</Alert>}
 
       {claimSentTo !== undefined ? (
@@ -54,13 +66,13 @@ export const RegisterPage = () => {
             </strong>{' '}
             כבר רשומה בחשבון שלא אומת, ולכן עוד לא פתחנו חשבון חדש. שלחנו אליה קישור.
           </Alert>
-          <p className="text-sm text-ink-muted">
+          <p className="text-small text-muted">
             אם הכתובת שלכם: פתחו את הקישור, בחרו שם וסיסמה, ונפתח לכם חשבון חדש עליה. החשבון שלא
             אומת יימחק. הקישור תקף לשעה אחת ועובד פעם אחת. לא הגיע? בדקו בתיקיית הספאם, או בקשו
             קישור חדש.
           </p>
           <Button
-            variant="secondary"
+            variant="outline"
             onClick={() => void send()}
             loading={submitting}
             disabled={counting}
@@ -70,7 +82,7 @@ export const RegisterPage = () => {
           </Button>
           <div className="flex justify-center">
             <TextButton
-              disabled={submitting}
+              aria-disabled={submitting || undefined}
               onClick={() => {
                 setBackToForm(true);
                 setClaimSentTo(undefined);
@@ -82,11 +94,16 @@ export const RegisterPage = () => {
         </>
       ) : (
         <>
-          <GoogleSignInButton />
+          <GoogleButton />
           <OrDivider />
 
-          <EmailOption defaultOpen={backToForm}>
-            <form ref={formRef} noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
+          <EmailOption defaultOpen={backToForm} onOpen={formOpened}>
+            <form
+              ref={formRef}
+              noValidate
+              onSubmit={handleSubmit}
+              className="flex flex-col gap-(--sp-field)"
+            >
               <Input
                 label="שם"
                 name="displayName"
@@ -146,12 +163,7 @@ export const RegisterPage = () => {
                 locked={submitting}
               />
 
-              <Button
-                type="submit"
-                variant="secondary"
-                loading={submitting}
-                className="mt-1 w-full"
-              >
+              <Button type="submit" loading={submitting} className="mt-1 w-full">
                 הרשמה
               </Button>
             </form>
@@ -159,12 +171,12 @@ export const RegisterPage = () => {
         </>
       )}
 
-      <p className="text-center text-sm text-ink-muted">
+      <p className="text-center text-small text-muted">
         כבר יש לך חשבון?{' '}
-        <Link to="/login" className="font-medium text-accent underline-offset-4 hover:underline">
+        <Link to="/login" className={inlineLinkClassName}>
           להתחברות
         </Link>
       </p>
-    </Layout>
+    </SignInPage>
   );
 };
