@@ -1,0 +1,112 @@
+/// <reference types="node" />
+import { existsSync, readFileSync } from 'node:fs';
+import { extname, join, relative } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { expectRecordMatches, filesUnder } from '../test/assetRecord.js';
+
+// Iron rule C1 (docs/compliance.md): a font only under an open licence, hosted by us, with its licence text kept beside it.
+// Read from disk: with `css: false` in the vitest config a `?raw` CSS import comes back empty.
+const dna = __dirname;
+const sourceRoot = join(dna, '..');
+const fontsDir = join(dna, 'fonts');
+const faces = readFileSync(join(dna, 'fonts.css'), 'utf-8');
+const tokens = readFileSync(join(dna, 'tokens.css'), 'utf-8');
+const record = readFileSync(join(fontsDir, 'SOURCE.md'), 'utf-8');
+
+interface Face {
+  readonly family: string;
+  readonly file: string;
+  readonly text: string;
+}
+
+/** The `@font-face` rules of `fonts.css`, with the file each one names. */
+const parseFaces = (css: string): Face[] =>
+  [...css.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((match) => {
+    const text = match[1] as string;
+    return {
+      family: /font-family:\s*'([^']+)'/.exec(text)?.[1] ?? '',
+      file: /src:\s*url\('([^']+)'\)/.exec(text)?.[1] ?? '',
+      text,
+    };
+  });
+
+describe('the fonts of the DNA (iron rule C1)', () => {
+  const rules = parseFaces(faces);
+
+  it('has a Hebrew and a Latin file for each of the two families, and no other face', () => {
+    expect(rules.map((rule) => `${rule.family}: ${rule.file}`)).toEqual([
+      'Rubik: ./fonts/rubik/rubik-hebrew-wght-normal.woff2',
+      'Rubik: ./fonts/rubik/rubik-latin-wght-normal.woff2',
+      'Suez One: ./fonts/suez-one/suez-one-hebrew-400-normal.woff2',
+      'Suez One: ./fonts/suez-one/suez-one-latin-400-normal.woff2',
+    ]);
+  });
+
+  it.each(rules.map((rule) => [rule.file, rule] as const))(
+    '%s is a local woff2 file',
+    (file, rule) => {
+      // Local and relative: no host, so no visitor's address goes to a font provider (iron rule L7).
+      expect(file.startsWith('./fonts/')).toBe(true);
+      expect(file).not.toMatch(/^[a-z]+:|^\/\//i);
+      const path = join(dna, file);
+      expect(existsSync(path)).toBe(true);
+      // A woff2 file starts with the four letters "wOF2".
+      expect(readFileSync(path).subarray(0, 4).toString('latin1')).toBe('wOF2');
+      // The text shows in a fallback font at once and the font replaces it when it arrives, never an invisible gap.
+      expect(rule.text).toMatch(/font-display:\s*swap/);
+    },
+  );
+
+  it('serves each script from the range of its own file', () => {
+    for (const rule of rules) {
+      const hebrew = rule.file.includes('hebrew');
+      expect(rule.text).toMatch(
+        hebrew ? /unicode-range:[^;]*U\+0590-05FF/ : /unicode-range:[^;]*U\+0000-00FF/,
+      );
+    }
+  });
+
+  it.each(['rubik', 'suez-one'])(
+    'keeps the licence of %s beside the font: the SIL Open Font License 1.1, with a copyright line',
+    (dir) => {
+      const licence = readFileSync(join(fontsDir, dir, 'OFL.txt'), 'utf-8');
+
+      expect(licence).toMatch(/^Copyright \d{4}/);
+      expect(licence).toContain('SIL OPEN FONT LICENSE Version 1.1');
+      expect(licence).toContain('PERMISSION & CONDITIONS');
+    },
+  );
+
+  // The record names every file with the hash it had when it was read; a file replaced or added without a word fails here.
+  it('has every file of the folder in SOURCE.md with the SHA-256 it has, and nothing else', () => {
+    expectRecordMatches(fontsDir, record);
+  });
+
+  it('names the fonts first in the stacks, with the system fonts behind them', () => {
+    expect(/--font-dna:\s*'Rubik',[^;]*sans-serif;/.test(tokens)).toBe(true);
+    expect(/--font-display:\s*'Suez One',[^;]*serif;/.test(tokens)).toBe(true);
+    // The fonts file is pulled in by the tokens, and in no other file.
+    expect(tokens).toContain("@import './fonts.css';");
+  });
+});
+
+describe('no font or stylesheet from another host (iron rules C1 and L7)', () => {
+  const HOSTS =
+    /fonts\.googleapis\.com|fonts\.gstatic\.com|use\.typekit\.net|fonts\.bunny\.net|cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com/;
+
+  /** The files of the app that a browser loads: the page, the styles and the code (tests excluded). */
+  const loaded = (dir: string): string[] =>
+    filesUnder(dir)
+      .filter(
+        (file) =>
+          ['.css', '.ts', '.tsx', '.html'].includes(extname(file)) && !/\.test\./.test(file),
+      )
+      .map((file) => join(dir, file));
+
+  it('names no font host in the page, the styles or the code', () => {
+    const files = [...loaded(sourceRoot), join(sourceRoot, '..', 'index.html')];
+    const found = files.filter((file) => HOSTS.test(readFileSync(file, 'utf-8')));
+
+    expect(found.map((file) => relative(sourceRoot, file).replaceAll('\\', '/'))).toEqual([]);
+  });
+});

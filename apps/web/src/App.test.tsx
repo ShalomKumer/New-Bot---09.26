@@ -320,7 +320,15 @@ describe('App routing', () => {
     await userEvent.click(await screen.findByRole('checkbox', { name: /הבנתי שהמחיקה סופית/ }));
     await userEvent.click(screen.getByRole('button', { name: 'מחיקת החשבון לצמיתות' }));
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'החשבון נמחק' })).toBeVisible();
+    // The page ends the session on arriving, and that rebuilds the whole app below `AuthProvider` (iron rule S9): a heading
+    // found before the rebuild is gone from the document when it is asserted on. So the heading is looked up again on every
+    // try, and only the one that is in the page when the check is made counts (it failed once in six runs on a busy machine
+    // and twice in a row on CI with "element is not in the document"). The wait is longer than the default second for the
+    // same machines.
+    await waitFor(
+      () => expect(screen.getByRole('heading', { level: 1, name: 'החשבון נמחק' })).toBeVisible(),
+      { timeout: 5_000 },
+    );
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: 'התנתקות' })).not.toBeInTheDocument(),
     );

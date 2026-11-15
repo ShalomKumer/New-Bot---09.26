@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+/* The approved DNA, scoped to data-look="dna" so the pages that are not rebuilt yet do not change (docs/design/foundations.md). */
+@import '../dna/tokens.css';
 
 /* Dark mode is a user choice stored by ThemeProvider, not only the OS setting. */
 @custom-variant dark (&:where(.dark, .dark *));

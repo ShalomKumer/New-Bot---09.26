@@ -9,7 +9,7 @@ pnpm monorepo, Node 22. `apps/api` (Express 5 + TS, Mongoose 9) · `apps/web` (R
 Tailwind 4 + React Router 8) · `packages/shared` (Zod schemas + domain types). Tests: Vitest +
 Supertest + mongodb-memory-server (api), Vitest + Testing Library + jsdom (web). UI: Hebrew RTL, light default + dark;
 the look is the approved DNA of `docs/design.md` (a clean product with stickers and a mascot) - the target of stage 4 - and
-`apps/web` keeps its Apple-style tokens until a page is rebuilt.
+`apps/web` keeps its Apple-style tokens until a page is rebuilt (the DNA is built as a scoped layer in `apps/web/src/dna/`, `docs/design/foundations.md`, and no page uses it yet).
 
 ## Commands
 
@@ -71,7 +71,7 @@ The user's full Git standards (2026-11-02) are `docs/git.md`; read it when a tas
   Use `apps/api/src/test/helpers.ts` (`createTestEnv`, `useMemoryMongo`).
 - Web: every `<ul>` and `<ol>` carries `role="list"` (a test fails for one without it, `docs/web.md`).
   `apps/web/src/pages/<feature>/` (the page as markup, its `use<Page>.ts` hook, its pieces, validation, tests), shared UI in `components/` by kind (`ui`, `form`, `layout`,
-  `auth`, `exchange-account`, `guide`), the field rules in `lib/validation/`, state in `contexts/` (the entries
+  `auth`, `exchange-account`, `guide`), the DNA's own components in `dna/` (the new look, scoped until stage 4 ends), the field rules in `lib/validation/`, state in `contexts/` (the entries
   `AuthContext.tsx` and `api/authClient.ts` re-export their folders `auth/`), all `fetch` calls in `api/http.ts` (typed errors, Hebrew messages in
   `api/messages.ts`; server text is never shown). Test through the DOM with
   `src/test/render.tsx` + `fakeAuthClient.ts`. See `docs/web.md`.
@@ -321,7 +321,7 @@ Check the session's skill list at the start of every session for their exact ski
 - `docs/legal.md` — terms, privacy policy and risk disclosure: versions, the recorded consent, what is gated, and what must happen before launch.
 - `docs/personal-data.md` — the map of the personal data the site holds (the base of data export and account deletion), the copy a person can download, and how an account is deleted.
 - `docs/web.md` — web app: dev proxy, routes and guards, API client, forms, test helpers.
-- `docs/design.md` — the approved DNA (palette with measured contrast, type, shape, the character, the rules; the target of stage 4) and the locked tokens `apps/web` uses today; `docs/design/mascot.svg` is the character, and `docs/design/<area>.md` records each approved area (`auth.md`: the sign-in pages and the rules they set for the pages after them).
+- `docs/design.md` — the approved DNA (palette with measured contrast, type, shape, the character, the rules; the target of stage 4) and the locked tokens `apps/web` uses today; `docs/design/mascot.svg` is the character, and `docs/design/<area>.md` records each approved area (`auth.md`: the sign-in pages and the rules they set for the pages after them; `foundations.md`: how the DNA enters the code, stage 4).
 - `docs/bots-connections.md` — strategies and users' bots (each with its own sub-account): routes, rules, the decision, error codes.
 - `docs/connection-guide.md` — start-trading flow, per-exchange guide and screenshots, adding an exchange.
 - `docs/binance-adapter.md` — the Binance testnet adapter, `BINANCE_NETWORK`, one connection per sub-account, why testnet only.

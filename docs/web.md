@@ -41,6 +41,14 @@ What more than one feature uses lives outside them:
 A piece one page lends another stays in the lender's folder and says so in its header (`pages/auth/googleErrors.ts`,
 `pages/my-bots/startedState.ts`, `pages/admin/users/display.ts`).
 
+`src/dna/` is the approved look (`docs/design.md`) as a layer of its own while stage 4 is built: its colours apply only inside an
+element with `data-look="dna"` (`DnaRoot`), so the pages that are not rebuilt yet do not change. It holds the tokens (`tokens.css`),
+the fonts and the icons with their licences and a `SOURCE.md` of hashes, the components (`ui/buttons`, `ui/fields`, `ui/feedback`,
+`ui/surfaces`) and a gallery of them at `/dev/dna`, which exists in development only (`pnpm dev`; a production build has neither the
+route nor the code). A file uses the old look or the DNA, never both: `looks.test.ts` fails for a colour name only the other look
+has, `imports.test.ts` for a DNA file that imports an old component or a file that imports both. The decision and its reasons are
+`docs/design/foundations.md`; at the end of stage 4 the old layer and the scope are deleted.
+
 ## Routes
 
 | Path                                            | Who                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Page                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |

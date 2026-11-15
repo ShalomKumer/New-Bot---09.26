@@ -1,0 +1,201 @@
+/* The approved DNA as tokens (docs/design.md, "The approved DNA"; the decision to scope it: docs/design/foundations.md, ADR-1).
+
+   Two looks live in the app until the last page moves. The DNA's colours apply only inside an element that carries
+   data-look="dna" (the DnaRoot component): the names no old token shares are ordinary tokens, and the six that collide with
+   an old one (surface, ink, line, line-strong, up, down) are redefined in the scope, so `bg-surface` paints the old colour
+   outside it and the DNA's inside it. Components of the DNA live in this folder and use no name of the old look. */
+
+@import './fonts.css';
+
+@theme {
+  /* Colours that no old token shares (light). Their dark values are under .dark, as the old ones are. */
+  --color-bg: #eef1e7;
+  --color-surface-2: #f3f4ee;
+  --color-muted: #55615a;
+  --color-brand: #1f6b45;
+  --color-on-brand: #ffffff;
+  --color-link: #1f6b45;
+  --color-cta: #f06a2a;
+  --color-on-cta: #16271d;
+  --color-cta-press: #b9481a;
+  --color-butter: #f7d774;
+  --color-sky: #a9d3ee;
+  /* The ink on butter and sky is fixed: the theme's own ink on sky is 1.8:1 in dark. The paper is the white of a sticker. */
+  --color-fixed-ink: #16271d;
+  --color-paper: #ffffff;
+  --color-danger: #b3261e;
+  --color-on-danger: #ffffff;
+  --color-danger-hover: #9b2019;
+  --color-danger-press: #7e1914;
+  --color-danger-text: #b3261e;
+
+  /* Type (approved 2026-10-18, option A "צפוף": a base of 15 px, ratio 1.2). Suez One for large headings only, Rubik for the rest;
+     both are self-hosted (dna/fonts) and fall back to the system's fonts until they load. */
+  --font-dna: 'Rubik', system-ui, 'Segoe UI', 'Noto Sans Hebrew', sans-serif;
+  --font-display: 'Suez One', Georgia, serif;
+  --text-display: 1.944rem;
+  --text-display--line-height: 1.1;
+  --text-title: 1.62rem;
+  --text-title--line-height: 1.2;
+  --text-section: 1.35rem;
+  --text-section--line-height: 1.2;
+  --text-lead: 1.125rem;
+  --text-lead--line-height: 1.35;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.55;
+  --text-label: 0.875rem;
+  --text-label--line-height: 1.5;
+  --text-small: 0.84375rem;
+  --text-small--line-height: 1.5;
+  --text-caption: 0.78125rem;
+  --text-caption--line-height: 1.5;
+  /* Text in a field is 16 px, so a phone does not zoom in on it. */
+  --text-field: 1rem;
+  --text-field--line-height: 1.5;
+
+  /* Corner radius (option A "רך"). Buttons and badges are pills in every option. */
+  --radius-field: 8px;
+  --radius-card: 14px;
+  --radius-sticker: 12px;
+  --radius-dialog: 18px;
+  --radius-alert: 10px;
+  --radius-check: 5px;
+
+  /* The springy curve of motion C, and the calm one for what must not bounce: an error or an alert never overshoots. */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-calm: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.dark {
+  --color-bg: #121a15;
+  --color-surface-2: #232e26;
+  --color-muted: #a9b3a8;
+  --color-brand: #6ccb94;
+  --color-on-brand: #121a15;
+  --color-link: #7fd6a3;
+  --color-cta: #ff8549;
+  --color-on-cta: #1a0c04;
+  --color-cta-press: #a8461c;
+  --color-butter: #e8c65a;
+  --color-sky: #7fb8de;
+  --color-fixed-ink: #16271d;
+  --color-paper: #ffffff;
+  --color-danger: #cc3a2f;
+  --color-on-danger: #ffffff;
+  --color-danger-hover: #b5322a;
+  --color-danger-press: #932820;
+  --color-danger-text: #ff8f83;
+}
+
+/* Inside the scope: the six names the old look also has, in the DNA's values; then what the scope sets for everything in it. */
+[data-look='dna'] {
+  /* The site's theme is a class, not the operating system's choice, so the browser is told which scheme its own parts follow
+     (a select's list, scrollbars, a date picker): without it a dark page on a light system would get light ones. */
+  color-scheme: light;
+
+  --color-surface: #ffffff;
+  --color-ink: #16271d;
+  --color-line: #dce0d3;
+  --color-line-strong: #7b8579;
+  --color-up: #17804a;
+  --color-down: #c2392e;
+
+  /* Shadow (option B "רך"): low and soft on a clean card and a sticker, wider under a dialog. */
+  --sh-weak: rgb(22 39 29 / 0.07);
+  --sh-strong: rgb(22 39 29 / 0.45);
+  --sh-card: 0 1px 2px var(--sh-weak), 0 16px 34px -22px var(--sh-strong);
+  --sh-sticker: 0 2px 0 var(--sh-weak), 0 16px 30px -16px var(--sh-strong);
+  --sh-dialog: 0 2px 4px var(--sh-weak), 0 30px 60px -24px var(--sh-strong);
+
+  /* Spacing (option B "מאוזן": steps of 4 px). A card has 28 px of padding and 18 px between its parts and its fields, 6 px
+     from a label to its field, 40 px between the parts of a page; a field is 50 px high and a button 2 px more. */
+  --sp-card: 28px;
+  --sp-stack: 18px;
+  --sp-field: 18px;
+  --sp-label: 6px;
+  --sp-section: 40px;
+  --h-control: 50px;
+  --h-button: 52px;
+  /* The line height of the text of a document (the user left it to my judgment, docs/design/legal.md). */
+  --lh-read: 1.7;
+
+  /* Motion (option C "חי"): 160, 260 and 420 ms, and a faster sway for the character. */
+  --dur-fast: 160ms;
+  --dur-base: 260ms;
+  --dur-slow: 420ms;
+  --sway: 1.3s;
+}
+
+.dark [data-look='dna'],
+.dark[data-look='dna'] {
+  color-scheme: dark;
+
+  --color-surface: #1b241e;
+  --color-ink: #ecefe8;
+  --color-line: #2c3830;
+  --color-line-strong: #74827a;
+  --color-up: #5ecf8e;
+  --color-down: #ff7d70;
+
+  --sh-weak: rgb(0 0 0 / 0.35);
+  --sh-strong: rgb(0 0 0 / 0.8);
+}
+
+/* What the scope sets for everything in it, in the base layer: Tailwind's utilities are in a layer above it, so a component or a
+   page can still say otherwise (a field's ring is offset by 2 px, a root can be given a background of its own). Un-layered, these
+   rules would beat every utility. */
+@layer base {
+  [data-look='dna'] {
+    background-color: var(--color-bg);
+    color: var(--color-ink);
+    font-family: var(--font-dna);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+  }
+
+  /* The focus ring is 2.5 px in ink, offset by 3 px, and never removed. */
+  [data-look='dna'] :focus-visible {
+    outline: 2.5px solid var(--color-ink);
+    outline-offset: 3px;
+  }
+}
+
+/* How a pressed thing moves (motion C): it travels and its shelf changes with the spring, its colour with the quick calm curve. */
+@utility press-motion {
+  transition:
+    translate var(--dur-base) var(--ease-spring),
+    box-shadow var(--dur-base) var(--ease-spring),
+    background-color var(--dur-fast) var(--ease-calm),
+    border-color var(--dur-fast) var(--ease-calm);
+}
+
+/* An error appears under its field without the spring's overshoot (docs/design/auth.md, "Round 2"): it never bounces. */
+@keyframes error-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+
+@utility error-in {
+  animation: error-in var(--dur-base) var(--ease-calm) both;
+}
+
+/* A number is left to right and isolated in the Hebrew text, with figures that line up (rule 17 of docs/design.md). */
+[data-look='dna'] .num {
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Under reduced motion everything stops (rule of docs/design.md, "Motion"); only the words and the faces carry the meaning. */
+@media (prefers-reduced-motion: reduce) {
+  [data-look='dna'],
+  [data-look='dna'] *,
+  [data-look='dna'] *::before,
+  [data-look='dna'] *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition: none !important;
+  }
+}
