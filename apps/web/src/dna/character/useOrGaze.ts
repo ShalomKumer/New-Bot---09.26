@@ -83,8 +83,11 @@ export const useOrGaze = (
     root.addEventListener('focusout', onFocusOut);
     root.addEventListener('input', onInput);
 
-    // A field can take the focus before there was a listener (an `autoFocus`, as on the page of the code): look at where it is now.
+    // A field can take the focus before there was a listener (an `autoFocus`, as on the page of the code): look at where it is now,
+    // unless this effect was cleaned up in the meantime.
+    let cleanedUp = false;
     queueMicrotask(() => {
+      if (cleanedUp) return;
       const active = document.activeElement;
       if (active instanceof Element && active !== root && root.contains(active)) {
         last = active;
@@ -92,6 +95,7 @@ export const useOrGaze = (
       }
     });
     return () => {
+      cleanedUp = true;
       root.removeEventListener('focusin', onFocusIn);
       root.removeEventListener('focusout', onFocusOut);
       root.removeEventListener('input', onInput);

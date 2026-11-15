@@ -299,4 +299,24 @@ describe('VerifyEmailPage - the card of the new look (docs/design/auth.md, page 
 
     expect(screen.getByRole('button', { name: 'הכתובת שגויה?' })).toHaveClass('min-h-11');
   });
+
+  it('forgets what the fix form said when it is closed: opened again it is calm, and does not play the sink again', async () => {
+    renderPage();
+    await heading();
+    await userEvent.click(screen.getByRole('button', { name: 'הכתובת שגויה?' }));
+    const form = () => screen.getByRole('form', { name: 'תיקון כתובת האימייל' });
+    await userEvent.click(
+      within(form()).getByRole('button', { name: 'עדכון הכתובת ושליחת קישור' }),
+    );
+    await waitFor(() => expect(peek()).toHaveAttribute('data-mood', 'sad'));
+    await userEvent.click(within(form()).getByRole('button', { name: 'ביטול' }));
+    expect(peek()).toHaveAttribute('data-mood', 'calm');
+    const sunk = peek().querySelector('[data-reaction]');
+
+    await userEvent.click(screen.getByRole('button', { name: 'הכתובת שגויה?' }));
+
+    expect(peek()).toHaveAttribute('data-mood', 'calm');
+    expect(peek().querySelector('[data-reaction]')).not.toBe(sunk);
+    expect(peek().querySelector('[data-reaction="droop"]')).toBeNull();
+  });
 });

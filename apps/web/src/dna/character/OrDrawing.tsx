@@ -108,7 +108,7 @@ export const OrDrawing = ({
         <path d={face.brows[1]} />
         <path d={face.mouth} />
       </g>
-      <g className={peek ? 'or-eyes-arrive' : undefined}>
+      <g className={peek && reaction.count === 0 ? 'or-eyes-arrive' : undefined}>
         <g
           key={blinks}
           className={blinks > 0 ? 'or-eyes-blink' : undefined}

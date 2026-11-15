@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { ApiError } from '../../api/authClient.js';
 import { describeError } from '../../api/messages.js';
@@ -48,7 +48,25 @@ export const VerifyEmailPage = () => {
   /** What Or is told: how many times something went wrong on this page, how many times the fix opened, and what its form says. */
   const [failures, setFailures] = useState(0);
   const [opened, setOpened] = useState(0);
-  const [fix, setFix] = useState({ failed: false, failures: 0 });
+  const [fix, setFix] = useState({ failed: false });
+  /** What went wrong inside the fix form, summed over its openings: a count that only ever goes up, so Or's sink is not replayed by a form that opens again. */
+  const [fixFailures, setFixFailures] = useState(0);
+  const seenInForm = useRef(0);
+  const handleProblem = useCallback(
+    (problem: { readonly failed: boolean; readonly failures: number }) => {
+      setFix((now) => (now.failed === problem.failed ? now : { failed: problem.failed }));
+      if (problem.failures > seenInForm.current) {
+        setFixFailures((count) => count + problem.failures - seenInForm.current);
+      }
+      seenInForm.current = problem.failures;
+    },
+    [],
+  );
+  /** The form went away (closed or fixed): what it said about itself goes with it. */
+  const forgetForm = () => {
+    seenInForm.current = 0;
+    setFix({ failed: false });
+  };
   const { remaining: cooldown, counting, start: setCooldown } = useCooldown();
 
   // "Wrong address?": closing the form removes the control that has focus, so put it back on the
@@ -99,6 +117,7 @@ export const VerifyEmailPage = () => {
   /** The address moved and a fresh link went to it: the old address's failures and cooldown are history. */
   const handleFixed = (email: string) => {
     setFixing(false);
+    forgetForm();
     setRedemption({ status: 'idle' });
     setNotice({ tone: 'success', text: `הכתובת עודכנה. שלחנו קישור אימות אל ${email}` });
     setCooldown(RESEND_COOLDOWN_SECONDS);
@@ -121,7 +140,7 @@ export const VerifyEmailPage = () => {
   }
 
   return (
-    <SignInPage title="אימות אימייל" mood={mood} pulse={failures + fix.failures} hop={opened}>
+    <SignInPage title="אימות אימייל" mood={mood} pulse={failures + fixFailures} hop={opened}>
       {redemption.status === 'verifying' && <Alert tone="info">מאמתים את הקישור…</Alert>}
       {redemption.status === 'failed' && <Alert tone="error">{redemption.message}</Alert>}
 
@@ -141,8 +160,11 @@ export const VerifyEmailPage = () => {
         <FixEmailForm
           currentEmail={user.email}
           onFixed={handleFixed}
-          onCancel={() => setFixing(false)}
-          onProblem={setFix}
+          onCancel={() => {
+            setFixing(false);
+            forgetForm();
+          }}
+          onProblem={handleProblem}
         />
       ) : (
         <div className="flex flex-col items-center gap-1">

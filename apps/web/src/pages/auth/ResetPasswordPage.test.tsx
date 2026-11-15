@@ -152,7 +152,7 @@ describe('ResetPasswordPage', () => {
 
     await userEvent.click(submit());
 
-    expect(passwordField()).toHaveAccessibleDescription(/^נא לבחור סיסמה/);
+    expect(passwordField()).toHaveAccessibleDescription('נא לבחור סיסמה לפחות 10 תווים');
     expect(confirmationField()).toHaveAccessibleDescription('נא להזין את הסיסמה שוב');
     expect(passwordField()).toHaveFocus();
     expect(client.resetPassword).not.toHaveBeenCalled();
@@ -163,7 +163,9 @@ describe('ResetPasswordPage', () => {
 
     await fill('short', 'short');
     await userEvent.click(submit());
-    expect(passwordField()).toHaveAccessibleDescription(/^הסיסמה חייבת להכיל לפחות 10 תווים/);
+    expect(passwordField()).toHaveAccessibleDescription(
+      'הסיסמה חייבת להכיל לפחות 10 תווים לפחות 10 תווים',
+    );
 
     await userEvent.clear(passwordField());
     await userEvent.clear(confirmationField());

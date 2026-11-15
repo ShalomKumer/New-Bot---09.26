@@ -239,4 +239,13 @@ describe('OrPeek', () => {
       expect(or()).toHaveAttribute('data-shut', 'true');
     });
   });
+
+  it('plays the two arrival blinks once: a later reaction does not bring them back', () => {
+    const { rerender } = render(<Card mood="calm" />);
+    expect(or().querySelector('.or-eyes-arrive')).not.toBeNull();
+
+    rerender(<Card mood="sad" />);
+
+    expect(or().querySelector('.or-eyes-arrive')).toBeNull();
+  });
 });

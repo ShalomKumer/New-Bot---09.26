@@ -231,7 +231,7 @@ describe('RegisterPage', () => {
     const f = fields();
     expect(f.name).toHaveAccessibleDescription('נא להזין שם');
     expect(f.email).toHaveAccessibleDescription('נא להזין כתובת אימייל');
-    expect(f.password).toHaveAccessibleDescription(/^נא לבחור סיסמה/);
+    expect(f.password).toHaveAccessibleDescription('נא לבחור סיסמה לפחות 10 תווים');
     expect(f.confirmation).toHaveAccessibleDescription('נא להזין את הסיסמה שוב');
     expect(client.register).not.toHaveBeenCalled();
   });
@@ -246,7 +246,9 @@ describe('RegisterPage', () => {
 
     await userEvent.click(f.submit);
 
-    expect(f.password).toHaveAccessibleDescription(/^הסיסמה לא יכולה להכיל את כתובת האימייל/);
+    expect(f.password).toHaveAccessibleDescription(
+      'הסיסמה לא יכולה להכיל את כתובת האימייל לפחות 10 תווים',
+    );
     expect(f.confirmation).toHaveAccessibleDescription('הסיסמאות אינן תואמות');
     expect(client.register).not.toHaveBeenCalled();
   });
@@ -338,7 +340,7 @@ describe('RegisterPage', () => {
     await userEvent.click(f.submit);
 
     await waitFor(() =>
-      expect(f.password).toHaveAccessibleDescription(/^הסיסמה אינה עומדת בדרישות/),
+      expect(f.password).toHaveAccessibleDescription('הסיסמה אינה עומדת בדרישות לפחות 10 תווים'),
     );
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.queryByText('must not contain your email address')).not.toBeInTheDocument();
