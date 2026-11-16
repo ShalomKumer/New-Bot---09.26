@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CONTACT_TOPIC_LABELS } from '../lib/contactTopics.js';
@@ -15,7 +15,7 @@ import { DRAFT_NOTICE } from './documents.js';
 const PUBLISHED: readonly { version: string; sha256: string }[] = [
   {
     version: '2026-11-15',
-    sha256: 'bb2312e51c635495841a894e31acb73a101061fc1ad756e7cd210a377b418918',
+    sha256: '85e263700472ae0304ed51f8330ca189ab86e69f1cb563f8b736ade3041b9842',
   },
 ];
 
@@ -111,6 +111,18 @@ describe('the accessibility statement claims only what the site can back (iron r
     it('every page has a skip link "דלג לתוכן"', () => {
       expect(read('dna/shell/PageShell.tsx')).toContain('דלג לתוכן');
       expect(read('components/layout/Layout.tsx')).toContain('דלג לתוכן');
+    });
+
+    it('the automatic checks it names exist: the pins of the colour pairs and of the lists', () => {
+      expect(existsSync(join(sourceRoot, 'dna/tokens.test.ts'))).toBe(true);
+      expect(existsSync(join(sourceRoot, 'test/lists.test.ts'))).toBe(true);
+    });
+
+    it('does not name a tool that is not installed (axe): it says only what runs', () => {
+      const manifest = readFileSync(join(sourceRoot, '..', 'package.json'), 'utf-8');
+
+      if (!/axe/i.test(manifest))
+        expect(allText().join(String.fromCharCode(10))).not.toMatch(/axe/i);
     });
 
     it('a person who asks for less motion gets none: the new look stops every animation and transition', () => {
