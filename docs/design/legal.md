@@ -2,8 +2,8 @@
 
 The design of the pages that say what the law and the site's own rules ask of a person: the terms of use, the privacy
 policy, the risk disclosure, the page that asks for a new acceptance, and the accessibility statement. It is built on the
-approved DNA (`docs/design.md`) and on the rules the sign-in pages set (`docs/design/auth.md`); nothing here is in the code
-until stage 4.
+approved DNA (`docs/design.md`) and on the rules the sign-in pages set (`docs/design/auth.md`). It was built in stage 4, branch 3
+(`feature/web-design-legal`): see "What stage 4 built" at the end.
 
 **One rule decides what is different here:** these pages are law, so the character (Or, אור) is not in them, and there is
 no sticker, tilt or tape (the user, 2026-10-19; `docs/design.md`, "The serious zone"). They are still drawn in the site's own
@@ -140,3 +140,50 @@ dark; draft and final):
 - **The operator and the lawyer:** the details of L11, the review of the four texts, the accessibility coordinator, a
   screen-reader test and an outside audit before launch.
 - **Other branches:** the signed-in header and the footer (home, done: `docs/design/home.md`), the box of the risk disclosure on starting a bot (trading).
+
+## What stage 4 built (branch 3, `feature/web-design-legal`, 2026-11-15)
+
+The four documents, the acceptance page and the route of the statement, in the new look. Nothing else changed: no API, no stored field, no cookie, no
+third-party host, and not one word of the three approved texts (their fingerprints still pass).
+
+| Part                   | Where                                                         | What                                                                                                                                         |
+| ---------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| The page of a document | `dna/document/`                                               | The head, the index (a column from 900 px, a bar below it), the text card, the butter blanks, the stylesheet (heading margins, glide, print) |
+| The blanks of a draft  | `lib/draftBlanks.ts`                                          | Cuts a text into plain parts and `[...]` blanks; the brackets stay in the words                                                              |
+| The date of a version  | `lib/versionDate.ts`                                          | "10 באוקטובר 2026", read as UTC so no time zone moves the day                                                                                |
+| The three documents    | `pages/legal/LegalDocumentPage.tsx`                           | One `DocumentPage` over `legal/documents.ts`; the risk disclosure's summary is the serious zone's note                                       |
+| The statement          | `legal/accessibility.ts`, `pages/legal/AccessibilityPage.tsx` | The text as data, pinned to a date by a fingerprint; `/accessibility` (`ACCESSIBILITY_PATH`), linked from both feet                          |
+| The acceptance page    | `dna/shell/CardPage.tsx`, `pages/legal/AcceptLegalPage.tsx`   | The sign-in card without Or; the date of each text, one orange button, the note for whoever does not agree (`DeclineNote.tsx`)               |
+
+### Decisions of mine, for the user to look at
+
+- **The statement's sentence about tests changed.** The approved draft said "we run an automatic accessibility check (axe) on every change". Nothing in the repo
+  runs axe (it is not installed) and it did not run in this branch's walk (the pane refused to load a script from another host, and the wall was not worked around),
+  so the claim could not be backed. It now says what the code does check: colour pairs and lists are pinned by tests, and contrast and keyboard are checked by hand.
+  A test keeps the text from naming a tool that is not installed. `docs/compliance.md`, A5, still says "every browser walk also runs axe": it did not in this one.
+- **The header of an account with something to accept is the full one**, not only a sign-out as the sketch of round 3 drew it: such an account may still see and
+  stop its bots and manage its account (`docs/legal.md`), and those two links are the way there.
+- **The index is one list in one `nav`**, with a bar button that shows only below 900 px, so a screen reader meets the index once; the open list on a phone closes after a
+  choice, on Escape (focus back to the bar) and when focus moves out of it.
+- **The old look's scroll padding is off on a document.** The browser walk found it added to the heading's margin, so a chosen section landed 72 px lower than meant.
+- **The old layout's skip link is 46 px high when it shows** (it was 38), like the new shell's: rule 6 above.
+- **The accessibility topic of the contact form** is added in branch 6 (help and contact), as the user decided; the statement keeps "choose אחר" until then.
+
+### What walking it in a browser found
+
+- **Walked**, both themes, at 1280, 390 and 320 px: the terms, the privacy policy, the risk disclosure and the statement. 0 contrast failures (the lowest 5.66:1 in light,
+  7.36:1 in dark; the butter blanks included), every target 44 px or more, no sideways scroll, one `h1`, one bar, one `main`, one foot, the index named once, the
+  card 680 px beside a 280 px index (358 and 288 px on a phone), the line 25.5 px on 15 px, the fonts loaded. A choice in the index puts focus on the heading, marks it, closes the bar,
+  and lands the heading 89 px from the top on a desktop and 130 px on a phone, clear of the bars.
+- **Found and fixed:** the scroll padding above; the unbacked claim of axe; the focus ring of the index links would have been cut off by the scrolling column (it has
+  8 px of room now); the open list on a phone stayed over the text when Tab left it (it closes now).
+- **Left, with a reason:** the open list does not close on a click elsewhere on the page (a close on blur breaks a mouse press in Safari, where a button does not take
+  focus); the bar assumes the site's bar is 65 px high, so it would sit under it for a moment when that bar grows (a failed sign-out, the open menu).
+
+### Not measured here, for a person to look at
+
+The Browser pane does not draw frames while it is in the background, so **no screenshot was taken, the index does not follow the reader there (an observer sends nothing),
+a glide does not move and a transition does not finish** (the contrast was measured with transitions off). Not verified: **axe** (refused, above), the follow-the-reader
+marking and the glide in a real browser (the first is unit-tested with a fake observer), the focus ring on screen, Windows' forced-colours mode, a real screen reader
+(NVDA, VoiceOver; how `<mark>` is read), a phone, the printed page, and **the acceptance page in a browser** (it needs a signed-in account, which needs the database;
+it is covered by tests). To look: `pnpm dev`, then `/legal/terms`, `/legal/risk` and `/accessibility`, and press Ctrl+P on one of them.

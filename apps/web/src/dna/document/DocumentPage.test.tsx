@@ -272,6 +272,30 @@ describe('DocumentPage: the bar of a phone', () => {
     expect(bar()).not.toHaveFocus();
   });
 
+  it('closes when focus goes to something outside the index, and not while it moves between its own links', async () => {
+    renderApp(
+      <>
+        <DocumentPage {...props()} />
+        <button type="button">מחוץ לאינדקס</button>
+      </>,
+    );
+    await userEvent.click(bar());
+    const links = within(index()).getAllByRole('link');
+    act(() => links[0]?.focus());
+    act(() => links[1]?.focus());
+    expect(bar()).toHaveAttribute('aria-expanded', 'true');
+
+    act(() => screen.getByRole('button', { name: 'מחוץ לאינדקס' }).focus());
+
+    expect(bar()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('leaves 8 px around the links of the column, so the scrolling box does not cut off their focus ring', () => {
+    renderDocument();
+
+    expect(within(index()).getByRole('list')).toHaveClass('min-[900px]:p-2');
+  });
+
   it('is a target of 44 px or more', () => {
     renderDocument();
 

@@ -161,20 +161,20 @@ ordinary screen (measured 0.8 px at 125%), finer than the number suggests; a 2 p
 
 Each branch is planned on its own and approved by the user before it starts; sizes count 1 / 2 / 3 for the stage percent.
 
-| #   | Branch                                          | Holds                                                                                       | Size |
-| --- | ----------------------------------------------- | ------------------------------------------------------------------------------------------- | ---- |
-| 1   | `feature/web-design-foundations`                | This file: tokens, fonts, icons, primitives, the gallery                                    | 3    |
-| 2   | `feature/web-design-auth` (the sign-in pages)   | The eight pages of `docs/design/auth.md`, the header and footer, the character              | 3    |
-| 3   | the legal pages and the accessibility statement | `docs/design/legal.md`; the statement waits for the operator's details (L11)                | 2    |
-| 4   | the system pages                                | `docs/design/system-pages.md`                                                               | 1    |
-| 5   | the home                                        | `docs/design/home.md`                                                                       | 2    |
-| 6   | help and contact                                | `docs/design/help-contact.md`                                                               | 2    |
-| 7   | the account, with the confirming dialog         | `docs/design/account.md`                                                                    | 3    |
-| 8   | trading, with the removals                      | `docs/design/trading.md`; `PATCH /api/connections/:id/account` and `imageUrl` go            | 3    |
-| 9   | the operator's pages                            | `docs/design/admin.md`                                                                      | 3    |
-| 10  | the conversation with the client                | `docs/design/support-thread.md`: data, API, announcements, the privacy policy's new section | 3    |
-| 11  | the frame of the emails                         | `docs/design/emails.md`                                                                     | 2    |
-| 12  | the clean-up                                    | The old layer and the attribute are deleted; the duplicates the restructure left            | 2    |
+| #   | Branch                                        | Holds                                                                                                  | Size |
+| --- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ---- |
+| 1   | `feature/web-design-foundations`              | This file: tokens, fonts, icons, primitives, the gallery                                               | 3    |
+| 2   | `feature/web-design-auth` (the sign-in pages) | The eight pages of `docs/design/auth.md`, the header and footer, the character                         | 3    |
+| 3   | `feature/web-design-legal`                    | `docs/design/legal.md`: the three documents, the statement (with its blanks, L11), the acceptance page | 2    |
+| 4   | the system pages                              | `docs/design/system-pages.md`                                                                          | 1    |
+| 5   | the home                                      | `docs/design/home.md`                                                                                  | 2    |
+| 6   | help and contact                              | `docs/design/help-contact.md`                                                                          | 2    |
+| 7   | the account, with the confirming dialog       | `docs/design/account.md`                                                                               | 3    |
+| 8   | trading, with the removals                    | `docs/design/trading.md`; `PATCH /api/connections/:id/account` and `imageUrl` go                       | 3    |
+| 9   | the operator's pages                          | `docs/design/admin.md`                                                                                 | 3    |
+| 10  | the conversation with the client              | `docs/design/support-thread.md`: data, API, announcements, the privacy policy's new section            | 3    |
+| 11  | the frame of the emails                       | `docs/design/emails.md`                                                                                | 2    |
+| 12  | the clean-up                                  | The old layer and the attribute are deleted; the duplicates the restructure left                       | 2    |
 
 That is 29 points. The pages of data (`docs/design/data-pages.md`) belong to stages 5 and 6, where real data exists; the money
 row of the home and the choice between manual and automatic trading come with them.

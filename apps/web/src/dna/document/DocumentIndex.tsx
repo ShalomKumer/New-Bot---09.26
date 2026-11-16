@@ -1,4 +1,12 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FocusEvent,
+  type KeyboardEvent,
+  type MouseEvent,
+} from 'react';
 import { ArrowDownIcon } from '../icons/icons.js';
 import { Num } from '../ui/Num.js';
 import { sectionHeadingId, sectionId } from './types.js';
@@ -21,7 +29,9 @@ const link =
  * The index of a document (docs/design/legal.md, round 1): from a 900 px frame it is a column of 280 px beside the text that stays
  * while the text scrolls, and it scrolls inside itself on a short screen; below it, one bar that stays at the top of the screen,
  * says "סעיף 5 מתוך 16" and the heading, opens to the same list and closes after a choice. It is one list in one `nav`, so a
- * screen reader meets it once. Choosing a section moves focus to its heading, and Escape closes the open bar and gives focus back.
+ * screen reader meets it once. Choosing a section moves focus to its heading, Escape closes the open bar and gives focus back, and
+ * so does a Tab out of it. The column has 8 px of room around its links: the list scrolls, and a scrolling box cuts off what is drawn
+ * outside it, which would be the focus ring (2.5 px, offset by 3 px).
  */
 export const DocumentIndex = ({ headings, active, onChoose }: DocumentIndexProps) => {
   const [open, setOpen] = useState(false);
@@ -53,6 +63,12 @@ export const DocumentIndex = ({ headings, active, onChoose }: DocumentIndexProps
     heading?.focus({ preventScroll: true });
   };
 
+  /** Focus went to something outside the index (a Tab past the last link): the open list does not stay over the text. */
+  const closeWhenFocusLeaves = (event: FocusEvent<HTMLElement>) => {
+    const next = event.relatedTarget;
+    if (open && next instanceof Node && !event.currentTarget.contains(next)) setOpen(false);
+  };
+
   const closeOnEscape = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== 'Escape' || !open) return;
     setOpen(false);
@@ -63,6 +79,7 @@ export const DocumentIndex = ({ headings, active, onChoose }: DocumentIndexProps
     <nav
       aria-label="תוכן העניינים"
       onKeyDown={closeOnEscape}
+      onBlur={closeWhenFocusLeaves}
       className="sticky top-[65px] z-[5] -mx-4 border-b border-line bg-surface/95 px-4 backdrop-blur min-[900px]:top-[89px] min-[900px]:mx-0 min-[900px]:border-b-0 min-[900px]:bg-transparent min-[900px]:px-0 min-[900px]:backdrop-blur-none"
     >
       <button
@@ -85,7 +102,7 @@ export const DocumentIndex = ({ headings, active, onChoose }: DocumentIndexProps
         ref={list}
         id={listId}
         role="list"
-        className={`${open ? 'block' : 'hidden'} absolute inset-x-0 top-full z-[5] max-h-[60dvh] overflow-y-auto border-b border-line bg-surface px-4 py-2 shadow-(--sh-card) min-[900px]:relative min-[900px]:inset-auto min-[900px]:block min-[900px]:max-h-[calc(100dvh-8rem)] min-[900px]:border-b-0 min-[900px]:bg-transparent min-[900px]:p-0 min-[900px]:shadow-none`}
+        className={`${open ? 'block' : 'hidden'} absolute inset-x-0 top-full z-[5] max-h-[60dvh] overflow-y-auto border-b border-line bg-surface px-4 py-2 shadow-(--sh-card) min-[900px]:relative min-[900px]:inset-auto min-[900px]:block min-[900px]:max-h-[calc(100dvh-8rem)] min-[900px]:border-b-0 min-[900px]:bg-transparent min-[900px]:p-2 min-[900px]:shadow-none`}
       >
         {headings.map((heading, index) => (
           <li key={heading}>
