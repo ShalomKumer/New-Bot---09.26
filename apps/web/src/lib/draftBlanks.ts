@@ -25,4 +25,5 @@ export const splitDraftBlanks = (text: string): readonly DraftPart[] => {
 };
 
 /** Whether a text has a blank in it: the line that explains the mark is shown only where the document has one. */
-export const hasDraftBlank = (text: string): boolean => new RegExp(BLANK.source).test(text);
+export const hasDraftBlank = (text: string): boolean =>
+  splitDraftBlanks(text).some((part) => part.blank);

@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
+import { useState } from 'react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderApp } from '../../test/render.js';
@@ -355,5 +356,45 @@ describe('DocumentPage: following the reader', () => {
       'aria-current',
       'true',
     );
+  });
+});
+
+describe('DocumentPage: one document replaces another (the router keeps the component mounted)', () => {
+  const Switching = () => {
+    const [other, setOther] = useState(false);
+    return (
+      <>
+        <button type="button" onClick={() => setOther(true)}>
+          למסמך אחר
+        </button>
+        <DocumentPage
+          {...props(
+            other
+              ? {
+                  title: 'מסמך אחר',
+                  sections: [
+                    { heading: 'ראשון אחר', paragraphs: ['טקסט.'] },
+                    { heading: 'שני אחר', paragraphs: ['עוד טקסט.'] },
+                  ],
+                }
+              : {},
+          )}
+        />
+      </>
+    );
+  };
+
+  it('starts the reader at the first section of the new document, not at the place the old one was left', async () => {
+    renderApp(<Switching />);
+    await userEvent.click(within(index()).getByRole('link', { name: /לשאלות/ }));
+    expect(within(index()).getByRole('button', { name: /סעיף 3 מתוך 3/ })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'למסמך אחר' }));
+
+    expect(within(index()).getByRole('button', { name: /סעיף 1 מתוך 2/ })).toHaveTextContent(
+      'ראשון אחר',
+    );
+    const links = within(index()).getAllByRole('link');
+    expect(links.map((link) => link.getAttribute('aria-current'))).toEqual(['true', null]);
   });
 });

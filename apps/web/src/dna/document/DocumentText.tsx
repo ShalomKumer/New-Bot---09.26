@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Card } from '../ui/surfaces/Card.js';
 import { Num } from '../ui/Num.js';
 import { DraftText } from './DraftText.js';
@@ -15,12 +16,12 @@ export interface DocumentTextProps {
  * read at the body size with the long line of 1.7 (rule 4 of that document). The heading is focusable, so that a choice in the
  * index lands the keyboard and a screen reader on it, and it clears the bars that stay at the top while the page is read.
  */
-export const DocumentText = ({ sections, markBlanks }: DocumentTextProps) => (
+export const DocumentText = memo(({ sections, markBlanks }: DocumentTextProps) => (
   <Card as="article" className="gap-0 py-2">
     {sections.map((section, index) => (
       // A heading per section and no landmark: a document of sixteen sections would otherwise be sixteen regions in a landmark list.
       <section
-        key={section.heading}
+        key={index}
         id={sectionId(index)}
         className="border-t border-line py-6 first:border-t-0"
       >
@@ -37,15 +38,15 @@ export const DocumentText = ({ sections, markBlanks }: DocumentTextProps) => (
           </span>
         </h2>
         <div className="flex flex-col gap-3 leading-(--lh-read)">
-          {section.paragraphs.map((text) => (
-            <p key={text}>
+          {section.paragraphs.map((text, at) => (
+            <p key={at}>
               <DraftText text={text} marked={markBlanks} />
             </p>
           ))}
           {section.bullets !== undefined && (
             <ul role="list" className="list-disc space-y-2 ps-6">
-              {section.bullets.map((text) => (
-                <li key={text}>
+              {section.bullets.map((text, at) => (
+                <li key={at}>
                   <DraftText text={text} marked={markBlanks} />
                 </li>
               ))}
@@ -55,4 +56,4 @@ export const DocumentText = ({ sections, markBlanks }: DocumentTextProps) => (
       </section>
     ))}
   </Card>
-);
+));

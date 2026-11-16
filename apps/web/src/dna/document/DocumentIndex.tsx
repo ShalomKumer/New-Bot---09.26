@@ -105,7 +105,7 @@ export const DocumentIndex = ({ headings, active, onChoose }: DocumentIndexProps
         className={`${open ? 'block' : 'hidden'} absolute inset-x-0 top-full z-[5] max-h-[60dvh] overflow-y-auto border-b border-line bg-surface px-4 py-2 shadow-(--sh-card) min-[900px]:relative min-[900px]:inset-auto min-[900px]:block min-[900px]:max-h-[calc(100dvh-8rem)] min-[900px]:border-b-0 min-[900px]:bg-transparent min-[900px]:p-2 min-[900px]:shadow-none`}
       >
         {headings.map((heading, index) => (
-          <li key={heading}>
+          <li key={index}>
             <a
               href={`#${sectionId(index)}`}
               onClick={(event) => choose(event, index)}
