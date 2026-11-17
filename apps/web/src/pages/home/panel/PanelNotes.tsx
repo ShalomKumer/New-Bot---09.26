@@ -50,7 +50,7 @@ export const PanelNotes = ({ documentsPending, connections }: PanelNotesProps) =
 
         return (
           <Alert key={connection.id} tone="error" silent icon={AlertTriangleIcon}>
-            <div className="flex flex-col items-start gap-0.5">
+            <div>
               <p>
                 <span className="font-semibold">{name}</span>. {STRATEGY_OFF_NOTE}
               </p>
@@ -67,7 +67,7 @@ export const PanelNotes = ({ documentsPending, connections }: PanelNotesProps) =
       })}
       {lostLink && (
         <Alert tone="error" silent icon={AlertTriangleIcon}>
-          <div className="flex flex-col items-start gap-0.5">
+          <div>
             <p>{LOST_LINK_SUMMARY}</p>
             <Link to="/bots" className={textActionClassName('link', '-ms-2.5')}>
               {PANEL_BOTS_HEADING}
@@ -77,7 +77,7 @@ export const PanelNotes = ({ documentsPending, connections }: PanelNotesProps) =
       )}
       {cameBack && (
         <Alert tone="info">
-          <div className="flex flex-col items-start gap-0.5">
+          <div>
             <p>{STRATEGY_BACK_SUMMARY}</p>
             <Link to="/bots" className={textActionClassName('link', '-ms-2.5')}>
               {PANEL_BOTS_HEADING}

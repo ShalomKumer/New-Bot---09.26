@@ -31,7 +31,10 @@ export const PanelBotRow = ({ connection }: { readonly connection: Connection })
           {EXCHANGE_NAMES[exchange]} · {label}
         </p>
       </div>
-      <BotStatePill state={botStateOf(connection)} />
+      {/* A grid item is stretched across its column: on a phone the pill would fill the row, so it sits in a box that shrinks to it. */}
+      <div className="justify-self-start">
+        <BotStatePill state={botStateOf(connection)} />
+      </div>
       <Link
         to="/bots"
         aria-label={manageLabel(name)}

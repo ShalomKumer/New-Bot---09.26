@@ -344,3 +344,30 @@ describe('ControlPanel - while the bots load, and when they could not be loaded'
     expect(screen.getByRole('main').textContent).not.toContain('must not be shown');
   });
 });
+
+// What the browser walk of 2026-11-17 found, pinned so that it does not come back.
+describe('ControlPanel - two things the walk found', () => {
+  it('keeps the state pill as small as its words on a phone: a grid item is stretched across its column, so the pill sits in a box that shrinks to it', async () => {
+    renderPanel([RUNNING]);
+
+    const row = (await screen.findByRole('heading', { level: 3, name: 'ETH סווינג' })).closest(
+      'li',
+    ) as HTMLElement;
+    const pill = within(row).getByText('פעיל').closest('span') as HTMLElement;
+    expect(pill.parentElement?.parentElement).toBe(row);
+    expect(pill.parentElement).toHaveClass('justify-self-start');
+  });
+
+  it('starts the link of a note at the start of the line: the base class of a text action centres itself in a flex column, so the link is not a child of one', async () => {
+    renderPanel([
+      named('c4', 'ETH סווינג', botOf('paused', 'paused', true, 'strategy_deactivated')),
+    ]);
+
+    const link = (
+      await screen.findAllByRole('link', { name: 'ניהול הבוט ETH סווינג' })
+    )[0] as HTMLElement;
+    const note = link.closest('[class*="rounded-alert"]') as HTMLElement;
+    expect(note).not.toBeNull();
+    expect(link.parentElement?.className ?? '').not.toMatch(/\bflex\b/);
+  });
+});
