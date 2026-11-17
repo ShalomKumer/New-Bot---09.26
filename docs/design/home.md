@@ -235,6 +235,12 @@ column), and the quiet link of a note sat in the middle of it (the base class of
 - `design-critique` left three decisions to the user, not changed: in dark the three white step stickers are the brightest blocks on the
   visitor's page and out-shine the risk and the register button (the DNA's sticker rule; a change belongs to the DNA); a bot's row is
   spread over the whole 1024 px on a wide screen, as drawn; and with many bots switched off each gets a full note of its own.
+- `/code-review` (high effort) found seven things, all small: five fixed (the negative margin of the empty region of notes was coupled to
+  the gap of the column in another file - both are named in `panelLayout.ts` and a test fails when their steps differ; the three notes with
+  a quiet link are one `NoteWithLink`; the section heading class is shared by the two halves of the page; the link text of a note is not the
+  section's heading; `Stat` has its comment), two left: splitting the visitor's page and the panel into chunks (one more loading state for a
+  small saving), and the two notes a bot with both problems raises (the bots page does the same). `/security-review` found nothing: no
+  `innerHTML`, no URL built from data, no server text on the page, the tab never says the name, nothing stored, no new host or request.
 - **Not measured, and said so:** axe (not installed), the motion (the stickers' straightening), the focus ring on screen, forced
   colours, a real screen reader (how the region of notes and the pill are read), a phone, and a production build.
 
