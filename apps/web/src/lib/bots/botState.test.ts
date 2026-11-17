@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Connection } from '../../api/botsClient.js';
-import { sampleConnection, sampleConnectionAccount } from '../../test/fakeBotsClient.js';
-import type { BotStatus } from '@app/shared';
+import { botOf as bot, EVERY_BOT } from '../../test/everyBot.js';
 import {
   botStateOf,
   isLinkLost,
@@ -9,38 +8,6 @@ import {
   strategyCameBack,
   type BotState,
 } from './botState.js';
-
-/** A bot of the given owner status, strategy and link; the strategy `null` is one that is gone from the catalog. */
-const bot = (
-  status: Connection['status'],
-  strategy: BotStatus | null,
-  usable: boolean,
-  pauseReason?: 'strategy_deactivated',
-): Connection => {
-  const base = sampleConnection();
-  return {
-    ...base,
-    status,
-    bot: strategy === null || base.bot === null ? null : { ...base.bot, status: strategy },
-    account: sampleConnectionAccount({ isUsable: usable }),
-    ...(pauseReason === undefined ? {} : { pauseReason }),
-  };
-};
-
-const STATUSES: readonly Connection['status'][] = ['active', 'paused', 'disabled'];
-const STRATEGIES: readonly (BotStatus | null)[] = [null, 'draft', 'active', 'paused', 'retired'];
-const LINKS: readonly boolean[] = [true, false];
-const REASONS: readonly (undefined | 'strategy_deactivated')[] = [
-  undefined,
-  'strategy_deactivated',
-];
-
-/** Every combination the API can send: the owner's status, the strategy, the link and the reason it was paused. */
-const EVERY_BOT = STATUSES.flatMap((status) =>
-  STRATEGIES.flatMap((strategy) =>
-    LINKS.flatMap((usable) => REASONS.map((reason) => bot(status, strategy, usable, reason))),
-  ),
-);
 
 describe('botStateOf', () => {
   it.each<[string, Connection, BotState]>([
