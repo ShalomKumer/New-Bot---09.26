@@ -9,7 +9,7 @@ pnpm monorepo, Node 22. `apps/api` (Express 5 + TS, Mongoose 9) · `apps/web` (R
 Tailwind 4 + React Router 8) · `packages/shared` (Zod schemas + domain types). Tests: Vitest +
 Supertest + mongodb-memory-server (api), Vitest + Testing Library + jsdom (web). UI: Hebrew RTL, light default + dark;
 the look is the approved DNA of `docs/design.md` (a clean product with stickers and a mascot) - the target of stage 4 - and
-`apps/web` keeps its Apple-style tokens until a page is rebuilt (the DNA is built as a scoped layer in `apps/web/src/dna/`, `docs/design/foundations.md`; the eight sign-in pages, the legal pages and the acceptance page use it since stage 4, branches 2 and 3, the others move one branch at a time).
+`apps/web` keeps its Apple-style tokens until a page is rebuilt (the DNA is built as a scoped layer in `apps/web/src/dna/`, `docs/design/foundations.md`; the eight sign-in pages, the legal pages, the acceptance page and the system pages (404, two-factor needed, something went wrong, the loading screens) use it since stage 4, branches 2 to 4, the others move one branch at a time).
 
 ## Commands
 

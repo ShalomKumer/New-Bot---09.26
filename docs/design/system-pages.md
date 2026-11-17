@@ -3,7 +3,7 @@
 The design of the pages the site shows when something is not where the person expected: the page that does not exist
 (404), the page an admin without two-factor sees in place of the admin tools, the page for something the site did not
 foresee, the loading screens, and the errors shown inside a page. It is built on the approved DNA (`docs/design.md`) and on
-the rules the sign-in pages set (`docs/design/auth.md`); nothing here is in the code until stage 4.
+the rules the sign-in pages set (`docs/design/auth.md`). It was built in stage 4, branch 4 (`feature/web-design-system-pages`): see "What stage 4 built" at the end.
 
 ## Round 1: the layout of a system page (decided 2026-10-19)
 
@@ -102,3 +102,67 @@ state, light and dark, desktop and 390px):
   `status` and `alert`, the same 404 for an unknown address and for the admin area.
 - **Other branches:** the signed-in header and its menu (home, done: `docs/design/home.md`), the retry on the pages of the account, trading and admin
   branches (they use the load-error component).
+
+## What stage 4 built (branch 4, `feature/web-design-system-pages`, 2026-11-17)
+
+The five pages above, in code, on the DNA. The plan was approved by the user on 2026-11-17, with one decision of theirs: **the pieces
+for the inside of a page (the loading state, the card of a page that did not load, the alert of a part) are built now, in this branch,
+not when the first page needs them.** No QA agent (UI only).
+
+**Where it lives**
+
+| Piece                        | File                                                                    | What it is                                                                                                                                                                                              |
+| ---------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The page that does not exist | `pages/system/NotFoundPage.tsx`                                         | `SignInPage` with Or `searching`, the orange "לדף הבית", `QuietLinks` (עזרה, יצירת קשר). Moved from `pages/`.                                                                                           |
+| Two-factor needed            | `pages/system/TwoFactorNeededPage.tsx`                                  | `CardPage` (no Or), an info `Alert` with the shield, one button. The inline link of `TwoFactorNotice` is not repeated.                                                                                  |
+| Something went wrong         | `pages/system/SomethingWentWrongPage.tsx`                               | Or `sad` (sinking), the orange "טעינה מחדש" (a full reload), quiet links home and contact. **Stands on its own, no header and no auth**: it is what is shown when the page around it could not be.      |
+| The error boundary           | `pages/system/RouteErrorBoundary.tsx`                                   | A class around `<Routes>` in `App.tsx`, below the providers. Keeps one bit (it failed), never the error; tries again when the location key changes.                                                     |
+| The session check            | `pages/system/SessionCheck.tsx` over `dna/system/FullWindowLoading.tsx` | Nothing for 400 ms, then Or `thinking` over a small card with the icon and the word; after 8 s the line and a secondary "רענון". `guards.tsx` still exports `SessionCheck`, so no waiting page changed. |
+| Loading inside a page        | `dna/system/LoadingState.tsx`                                           | The turning icon and the word, no character; after 8 s the line and a text "רענון". The old `components/ui/LoadingState.tsx` stays for the old pages until branch 12.                                   |
+| A page that did not load     | `dna/system/PageLoadError.tsx`                                          | The card with the plain alert and a warning; Or only when the page passes `character` (never in the operator's area, never on a page of money, law or risk).                                            |
+| A part that did not load     | `dna/system/SectionLoadError.tsx`                                       | The plain alert and a text "נסו שוב", no character.                                                                                                                                                     |
+| The words and the retry rule | `lib/loadError.ts`                                                      | Sorts what the API client threw by code and status into no connection, unavailable, rate limited, locked, refused or generic; the words come from `describeError`, never the server's text.             |
+| The two timings              | `lib/loadTiming.ts`, `hooks/useAfter.ts`                                | 400 ms and 8 s, named once.                                                                                                                                                                             |
+| Or's two new faces           | `dna/character/faces.ts`, `character.css`                               | `searching` (the sad face; the eyes look around once) and `thinking` (the eyes up at three dots that arrive one after the other). Both play a fixed number of times and end on their resting frame.     |
+
+**What I decided, for the user to know**
+
+1. **A sixth kind of failure: `refused`.** The design lists five (no connection, unavailable, too many requests, locked, generic). An
+   answer the server chose on purpose (a suspended account, a link that expired, `401`, `404`) is a decision, and a second try gets the
+   same answer, so it has the words of its code and no "נסו שוב" (rule 4: a retry only where a retry can succeed).
+2. **When the card has a retry, the retry is the one orange button and the way home is a quiet link; without a retry the way home is
+   the orange button.** One orange button on a screen (rule 1).
+3. **The crash page has no header and no footer.** It is the one system page that does not wear the shell, because the shell reads the
+   signed-in person and the theme, and any of it may be what broke. The 404 and the 2FA page wear the full shell: the sketch of the 2FA
+   page had a header with only a sign-out button, drawn before the full header existed (`docs/design/home.md`).
+4. **`character` is off by default in `PageLoadError`.** The page that may have Or says so, so a page of money cannot get her by
+   forgetting a prop.
+5. **The thinking dots sit on the white blob.** They are the dark fixed ink, and the third one first stood on the blob's edge, where in
+   the dark theme half of it would have been dark on dark. `dna/character/faces.test.ts` samples the blob's outline and fails for a dot
+   that is not wholly on it.
+6. **Not-found pages of the old look.** `StrategyDetailPage`, `StartTradingPage` and `SwitchAccountPage` (old look) still return
+   `NotFoundPage`, which is now the new page whole; each returns it instead of its own frame, so nothing is mixed on a screen.
+
+**The browser walk** (the Browser pane, computed styles and a canvas contrast audit; the pages were reached through temporary
+development routes that are not in the branch): the 404, two-factor needed, the crash page and the full-window loading screen at 1280,
+390 and 320 px in light and dark, and the gallery's new section at 390 px in both. Held: 0 contrast failures (the lowest 5.07:1 in
+light, 7.36:1 in dark), 0 targets under 44 px in the new pages, no sideways scroll, one `h1` (none on the loading screen, a status
+region), one `main`, no focusable element inside anything `aria-hidden`, the card 448 / 358 / 288 px wide, the crash page focused on its
+heading with the tab saying "משהו השתבש", the long-load note and a 52 px "רענון" after 8 s. A navigation after a crash tried the next
+page again, and a navigation without a key (a hand-made `pushState`) did not - a real link always has one.
+
+**The reviews**
+
+- `accessibility-review` found one thing to fix: pressing "נסו שוב" on the card of a page removes the button with the card, and focus
+  fell to the top of the page (iron rule A3). `PageLoadError` now moves focus to the page's own heading, which stays. The same is true
+  of a part (`SectionLoadError`) and is **a rule for the page that uses it**: put the focus on the section's heading when the retry is
+  pressed (branches 7 to 9, which use it).
+- `design-critique`: the pages are siblings (one card, one orange button, quiet links), and the moods say the event (searching,
+  sinking, thinking). Left on purpose: the 404's two quiet links repeat the two links in the footer (the user's round 1); the crash page
+  does not look like a sibling in its frame (point 3 above).
+- **Not measured, and said so:** axe (not installed), the motion (the pane draws no frames in the background: the sweep and the dots were
+  checked by their stylesheet and a test, not seen), the focus ring on screen, forced-colours, a real screen reader (how the status
+  region and the hidden duplicates are read), a phone, and the crash page of a production build.
+
+**Rule 8 for the pages after them:** a retry keeps the focus: pressing it moves focus to the page's heading (a page) or to the
+section's heading (a part), because the button that was pressed leaves with the error.
