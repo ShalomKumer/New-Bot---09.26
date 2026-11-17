@@ -167,7 +167,7 @@ Each branch is planned on its own and approved by the user before it starts; siz
 | 2   | `feature/web-design-auth` (the sign-in pages) | The eight pages of `docs/design/auth.md`, the header and footer, the character                                    | 3    |
 | 3   | `feature/web-design-legal`                    | `docs/design/legal.md`: the three documents, the statement (with its blanks, L11), the acceptance page            | 2    |
 | 4   | `feature/web-design-system-pages`             | `docs/design/system-pages.md`: 404, two-factor needed, something went wrong, the loading screens, the load errors | 1    |
-| 5   | the home                                      | `docs/design/home.md`                                                                                             | 2    |
+| 5   | `feature/web-design-home`                     | `docs/design/home.md`: the visitor's page and the control panel                                                   | 2    |
 | 6   | help and contact                              | `docs/design/help-contact.md`                                                                                     | 2    |
 | 7   | the account, with the confirming dialog       | `docs/design/account.md`                                                                                          | 3    |
 | 8   | trading, with the removals                    | `docs/design/trading.md`; `PATCH /api/connections/:id/account` and `imageUrl` go                                  | 3    |

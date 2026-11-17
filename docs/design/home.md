@@ -2,7 +2,7 @@
 
 The design of the page at `/`: what a visitor sees, what a signed-in person sees, and the signed-in header with its phone
 menu. It is built on the approved DNA (`docs/design.md`) and on the rules of the sign-in, legal and system pages
-(`docs/design/auth.md`, `legal.md`, `system-pages.md`); nothing here is in the code until stage 4.
+(`docs/design/auth.md`, `legal.md`, `system-pages.md`). It was built in stage 4, branch 5 (`feature/web-design-home`): see "What stage 4 built" at the end.
 
 ## Round 1: the layout of the visitor's page (decided 2026-10-22)
 
@@ -171,3 +171,72 @@ themes, full width and a phone) and again at 640 px (200% zoom of 1280), 375 px 
   header at its widths and the menu by keyboard; a failed sign-out is an alert; a greeting by name never reaches the tab's title.
 - **Other branches:** `design-help-contact` (done: `docs/design/help-contact.md`, with the rule for the lists, `role="list"`, for the whole site); `design-data-pages` (done, 2026-11-02: the money
   row of three cards that joins the counters, the row link "פרטים" to the bot's own page in place of "ניהול", the mode in a row, and the sign of a waiting proposal on the "בוטים" link; `docs/design/data-pages.md`).
+
+## What stage 4 built (branch 5, `feature/web-design-home`, 2026-11-17)
+
+The visitor's page and the control panel, in code, on the DNA. The plan was approved by the user on 2026-11-17; no QA agent (UI only).
+The header and the footer are the ones branch 2 built, and the signed-in header is not touched.
+
+**Where it lives**
+
+| Piece                 | File                                    | What it is                                                                                                                                                                                                                                  |
+| --------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Which page            | `pages/home/HomePage.tsx`               | The check of who is signed in (the loading screen of the system pages), the visitor's page, the way to verify, or the control panel. It only chooses.                                                                                       |
+| The visitor's page    | `pages/home/visitor/`                   | `VisitorHome` (the notice, the gate, the risk, the steps, the facts, the help), `GateCard`, `RiskNote`, `StepStickers`, `FactCards`, `HelpSection`.                                                                                         |
+| The gate              | `dna/shell/SignInCard.tsx`, prop `size` | `form` (the sign-in pages, unchanged) or `gate`: 640 px wide and the heading in display size, moved together so they cannot be set apart. A test pins the default.                                                                          |
+| The control panel     | `pages/home/panel/`                     | `ControlPanel` (the page), `useControlPanel` (the one request), `panelCounts`, `PanelNotes`, `PanelStats`, `BotsSection`, `BotList`, `PanelBotRow`, `BotStatePill`, `EmptyBots`.                                                            |
+| What a bot is         | `lib/bots/botState.ts`, `botWords.ts`   | `botStateOf` names exactly one of five states (running, off, strategy off, no link, disabled); the words and the three sentences the bots page and the panel both say. The bots page uses them too, so the two cannot disagree about a bot. |
+| The panel's own words | `home/panelContent.ts`                  | The greeting, the heading of the section, the labels of the four counts, the empty state. The notice and the pending-documents note stay in `home/content.ts`.                                                                              |
+
+**What I decided, for the user to know**
+
+1. **One stable section for the bots, with its heading in every state.** Loading, failed, empty and full all show the same `h2` "הבוטים
+   שלי" with what each state shows inside it. In the sketch the empty card replaced the whole section, heading included; then a retry that
+   finds no bots would have unmounted the heading focus had just moved to, and focus would have fallen to the top of the document (A3).
+   Found by the advisor before any code existed; checked live in the browser: focus is on the same heading node after such a retry.
+2. **What comes from the bots waits for them.** The line "N מתוך M", the notes about bots and the statistics are not shown while the bots
+   load or when they could not be loaded: never "0 of 0" and never "no problems". The note about documents does not depend on them, so it
+   shows at once. A failed load is worded by its code, with a retry only where a retry can succeed, and never with the server's text (S4).
+3. **A bot the system disabled counts as "needs attention"** and says "מושבת", as on the bots page. The design had two kinds of
+   trouble (a strategy switched off, a lost link); every bot is in exactly one of three counts, and a table over every combination of the
+   owner's status, the strategy, the link and the reason it was paused pins that the total is their sum and that a bot reads "פעיל" only
+   when its owner, its strategy and its link are all on. The reason a disabled bot gives is a server's text and stays on the bots page.
+4. **Documents waiting and no bots: only the documents' button.** The strategies are closed until the documents are accepted, so "לאסטרטגיות"
+   would lead to a shut door, and a second orange button would confuse. "ניהול" leads to `/bots`: the bot's own page does not exist yet
+   (`data-pages.md`).
+5. **The step cards are the DNA's `Sticker`**: white paper in both themes (the DNA rule: a sticker's fill never follows the theme),
+   leaning at most 1.2 degrees, alternating, with a sky tape. The sketch gave each card its own angle and used the theme's surface in
+   dark. The facts and the risk stay straight (rule 1).
+6. **The risk is the DNA's serious note** (`SeriousNote`) inside a region of its own; its link is 44 px. "בתת-החשבון" never breaks at its
+   hyphen: the span is made in the component, because `content.ts` stays plain text.
+7. **The "בוטים" statistic has no icon.** The sketch drew Tabler's robot, which is not among the DNA's 26 icons; adding it is a download
+   under iron rule C2 and waits for the user's yes (`dna/icons/tabler/SOURCE.md`). The numbers use the title size (1.62 rem), a token,
+   not the sketch's 1.85 rem.
+8. **The tab says the site's name, not the greeting** (S9), as in the design.
+
+**The browser walk** (the Browser pane; the pages were reached through a temporary harness that is not in the branch): the visitor's
+page and the panel in every state (mixed, problems, a strategy back, disabled, 12 bots with long names, empty, loading, failed, failed
+then empty, documents waiting), at 1280, 390 and 320 px, light and dark. **Dark is the `.dark` class on `html` (from the stored theme),
+not the system setting**: the first "dark" cells were light and were redone. Held: 0 contrast failures (the lowest 5.07:1 in light,
+7.36:1 in dark, 7.51:1 on the page that could not load), 0 targets under 44 px, no sideways scroll, one `h1`, one `main`, `header` and
+`footer`, every list with `role="list"`, no focusable element inside `aria-hidden`, no `disabled`, one orange button in every state, and
+a 24 px gap between the greeting and the statistics whether or not the region of notes has anything in it. The walk found two things
+that the tests could not, both fixed and pinned: the state pill filled the row on a phone (a grid item is stretched across its
+column), and the quiet link of a note sat in the middle of it (the base class of a text action centres itself in a flex column).
+
+**The reviews**
+
+- `accessibility-review` found four things, two fixed in the branch: the notes that come from the bots arrive after the page has
+  loaded, above the place a screen reader may have read past, and were silent - they are now said by one polite region that is on the
+  page from the first render (the empty region takes back the gap with a negative margin, measured); and the refresh that a long load
+  offers moved focus to the heading although its button stays - only the retry of an error does that now. Left on purpose: no "loaded"
+  announcement when the list arrives (the same on every loading state of the site; one decision for all), and two links of one name
+  to one place when a bot has a note (they name the same act).
+- `design-critique` left three decisions to the user, not changed: in dark the three white step stickers are the brightest blocks on the
+  visitor's page and out-shine the risk and the register button (the DNA's sticker rule; a change belongs to the DNA); a bot's row is
+  spread over the whole 1024 px on a wide screen, as drawn; and with many bots switched off each gets a full note of its own.
+- **Not measured, and said so:** axe (not installed), the motion (the stickers' straightening), the focus ring on screen, forced
+  colours, a real screen reader (how the region of notes and the pill are read), a phone, and a production build.
+
+**Rule 9 for the pages after them:** a page whose body changes with its state keeps, in every state, the heading that a retry moves focus
+to; and a refresh whose button stays does not move focus.
