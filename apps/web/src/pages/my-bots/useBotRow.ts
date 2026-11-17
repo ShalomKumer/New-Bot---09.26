@@ -5,6 +5,12 @@ import { describeError } from '../../api/messages.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
 import { validateLabel } from '../../components/exchange-account/accountValidation.js';
+import {
+  botStateOf,
+  isLinkLost,
+  isStrategyOff,
+  strategyCameBack,
+} from '../../lib/bots/botState.js';
 import { STRATEGY_OFF_NOTE, CONNECTIVITY_NOTE, STRATEGY_BACK_NOTE } from './botNotes.js';
 
 export interface BotRowProps {
@@ -81,15 +87,12 @@ export const useBotRow = ({
   }, [confirming]);
 
   const strategy = connection.bot;
-  const strategyOff = strategy === null || strategy.status !== 'active';
-  const connectivityLost = !account.isUsable && connection.status !== 'disabled';
+  const strategyOff = isStrategyOff(connection);
+  const connectivityLost = isLinkLost(connection);
   // What the bot is doing, not just what the user last chose: on a switched-off strategy, or
   // with no link to the sub-account, it trades nothing - so it must never read "פעיל".
-  const isOn = connection.status === 'active' && !strategyOff && !connectivityLost;
-  const strategyBack =
-    !strategyOff &&
-    connection.status === 'paused' &&
-    connection.pauseReason === 'strategy_deactivated';
+  const isOn = botStateOf(connection) === 'running';
+  const strategyBack = strategyCameBack(connection);
 
   // The one reason the switch cannot be used right now. Turning a bot OFF is otherwise free.
   const heldNote = strategyOff ? STRATEGY_OFF_NOTE : connectivityLost ? CONNECTIVITY_NOTE : null;
