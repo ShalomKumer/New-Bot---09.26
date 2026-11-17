@@ -11,7 +11,10 @@ import {
 } from './loadingWords.js';
 
 export interface LoadingStateProps {
-  /** What the refresh does once the load has taken long; the page is loaded again by default. */
+  /**
+   * What the refresh does once the load has taken long. By default the whole page is loaded again, which also drops what the person has
+   * typed elsewhere on it: a page with a form passes a reload of its own data instead.
+   */
   readonly onRefresh?: () => void;
 }
 

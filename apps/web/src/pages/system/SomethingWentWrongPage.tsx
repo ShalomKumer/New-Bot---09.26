@@ -3,6 +3,7 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { useFocusOnMount } from '../../hooks/useFocusOnMount.js';
 import { reloadPage } from '../../lib/reloadPage.js';
 import { OrPeek } from '../../dna/character/OrPeek.js';
+import { OR_ROOM } from '../../dna/character/orRoom.js';
 import { DnaRoot } from '../../dna/DnaRoot.js';
 import { Button } from '../../dna/ui/buttons/Button.js';
 import { Card } from '../../dna/ui/surfaces/Card.js';
@@ -33,7 +34,7 @@ export const SomethingWentWrongPage = () => {
   return (
     <DnaRoot className="flex min-h-dvh items-center justify-center bg-bg px-4 py-(--sp-section) text-ink">
       <main className="w-full max-w-md">
-        <div className="page-arrive mt-[168px] min-[480px]:mt-[202px]">
+        <div className={`page-arrive ${OR_ROOM}`}>
           <Card ref={card} className="relative">
             <OrPeek scope={card} mood="sad" />
             <h1 ref={heading} tabIndex={-1} className="font-display text-title outline-none">

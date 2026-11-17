@@ -3,6 +3,7 @@ import { useAfter } from '../../hooks/useAfter.js';
 import { LOADING_FLASH_MS, LOADING_LONG_MS } from '../../lib/loadTiming.js';
 import { reloadPage } from '../../lib/reloadPage.js';
 import { OrPeek } from '../character/OrPeek.js';
+import { OR_ROOM } from '../character/orRoom.js';
 import { DnaRoot } from '../DnaRoot.js';
 import { Loader2Icon } from '../icons/icons.js';
 import { Button } from '../ui/buttons/Button.js';
@@ -38,10 +39,7 @@ export const FullWindowLoading = ({ onRefresh = reloadPage }: FullWindowLoadingP
         {shown ? loadingAnnouncement(slow) : ''}
       </div>
       {shown && (
-        <Card
-          ref={card}
-          className="relative mt-[168px] w-full max-w-xs items-center text-center min-[480px]:mt-[202px]"
-        >
+        <Card ref={card} className={`relative w-full max-w-xs items-center text-center ${OR_ROOM}`}>
           <OrPeek scope={card} mood="thinking" />
           <div aria-hidden="true" className="flex items-center gap-2.5 text-muted">
             <Loader2Icon className="size-6 animate-spin" />

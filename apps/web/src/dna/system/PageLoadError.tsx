@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { focusPageHeading } from '../../lib/focusPageHeading.js';
 import { loadErrorView } from '../../lib/loadError.js';
 import { OrPeek } from '../character/OrPeek.js';
+import { OR_ROOM } from '../character/orRoom.js';
 import { AlertTriangleIcon } from '../icons/icons.js';
 import { Alert } from '../ui/feedback/Alert.js';
 import { Button } from '../ui/buttons/Button.js';
@@ -37,9 +38,7 @@ export const PageLoadError = ({ error, onRetry, character = false }: PageLoadErr
   const retry = canRetry && onRetry !== undefined ? onRetry : undefined;
 
   return (
-    <div
-      className={`mx-auto w-full max-w-md ${character ? 'mt-[168px] min-[480px]:mt-[202px]' : ''}`.trim()}
-    >
+    <div className={`mx-auto w-full max-w-md ${character ? OR_ROOM : ''}`.trim()}>
       <Card ref={card} className="relative">
         {character && <OrPeek scope={card} mood="sad" />}
         <Alert tone="error" icon={AlertTriangleIcon}>

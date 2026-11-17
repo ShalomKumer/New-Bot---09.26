@@ -10,6 +10,8 @@ interface BoundaryProps {
 
 interface BoundaryState {
   readonly failed: boolean;
+  /** The location the page failed at (null until it is known), so that another location tries the page again. */
+  readonly failedAt: string | null;
 }
 
 /**
@@ -17,17 +19,28 @@ interface BoundaryState {
  * not even in memory, so there is nothing to show, to log or to send anywhere (iron rule S4). A class, because React offers no hook for it.
  */
 class Boundary extends Component<BoundaryProps, BoundaryState> {
-  override state: BoundaryState = { failed: false };
+  override state: BoundaryState = { failed: false, failedAt: null };
 
-  static getDerivedStateFromError(): BoundaryState {
+  static getDerivedStateFromError(): Partial<BoundaryState> {
     return { failed: true };
   }
 
-  /** A navigation after a failure tries the page again: the next page may well work, and a crash is not a place to be stuck in. */
-  override componentDidUpdate(previous: BoundaryProps): void {
-    if (this.state.failed && previous.locationKey !== this.props.locationKey) {
-      this.setState({ failed: false });
-    }
+  /**
+   * A navigation after a failure tries the page again: the next page may well work, and a crash is not a place to be stuck in. It is
+   * settled while rendering, so the page that fails is rendered once and not twice (the first render, and a reset that finds it failed).
+   */
+  static getDerivedStateFromProps(
+    props: BoundaryProps,
+    state: BoundaryState,
+  ): Partial<BoundaryState> | null {
+    return state.failed && state.failedAt !== null && state.failedAt !== props.locationKey
+      ? { failed: false, failedAt: null }
+      : null;
+  }
+
+  /** Remembers where it failed. The error itself is not kept, and not looked at. */
+  override componentDidCatch(): void {
+    this.setState({ failedAt: this.props.locationKey });
   }
 
   override render(): ReactNode {
