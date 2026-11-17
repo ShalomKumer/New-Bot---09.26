@@ -23,18 +23,22 @@ export interface PanelNotesProps {
 /**
  * What needs attention, above the statistics (docs/design/home.md, "The control panel"): the documents waiting, with the one orange
  * button that has no other place; a note for each strategy an admin switched off, naming its bot; one note when a link to a
- * sub-account is lost; one when a strategy came back and its bots stay off. A problem is the plain alert with a warning icon (never
- * only a colour) and is not announced: it is part of the page, not an event. Nothing here is a switch.
+ * sub-account is lost; one when a strategy came back and its bots stay off. A problem is the plain alert with a warning icon, never
+ * only a colour. Nothing here is a switch.
+ *
+ * The notes that come from the bots arrive after the page has loaded, above the place a screen reader may already have read past, so
+ * they are said by ONE polite region that is on the page from the first render, before its words (a screen reader announces a change
+ * in a region, and often says nothing for a region that arrives with its text). The notes inside it are not regions of their own, so
+ * each is said once. The negative margin of the empty region takes back the gap the page leaves after it, so an empty region leaves no
+ * hole.
  */
 export const PanelNotes = ({ documentsPending, connections }: PanelNotesProps) => {
   const switchedOff = connections?.filter(isStrategyOff) ?? [];
   const lostLink = connections?.some(isLinkLost) ?? false;
   const cameBack = connections?.some(strategyCameBack) ?? false;
 
-  if (!documentsPending && switchedOff.length === 0 && !lostLink && !cameBack) return null;
-
   return (
-    <div className="flex flex-col gap-2.5">
+    <>
       {documentsPending && (
         <Alert tone="info">
           <div className="flex flex-col items-start gap-2">
@@ -45,46 +49,48 @@ export const PanelNotes = ({ documentsPending, connections }: PanelNotesProps) =
           </div>
         </Alert>
       )}
-      {switchedOff.map((connection) => {
-        const name = connection.bot?.name ?? UNKNOWN_STRATEGY_NAME;
+      <div role="status" className="flex flex-col gap-2.5 empty:-mb-6">
+        {switchedOff.map((connection) => {
+          const name = connection.bot?.name ?? UNKNOWN_STRATEGY_NAME;
 
-        return (
-          <Alert key={connection.id} tone="error" silent icon={AlertTriangleIcon}>
+          return (
+            <Alert key={connection.id} tone="error" silent icon={AlertTriangleIcon}>
+              <div>
+                <p>
+                  <span className="font-semibold">{name}</span>. {STRATEGY_OFF_NOTE}
+                </p>
+                <Link
+                  to="/bots"
+                  aria-label={manageLabel(name)}
+                  className={textActionClassName('link', '-ms-2.5')}
+                >
+                  {PANEL_MANAGE}
+                </Link>
+              </div>
+            </Alert>
+          );
+        })}
+        {lostLink && (
+          <Alert tone="error" silent icon={AlertTriangleIcon}>
             <div>
-              <p>
-                <span className="font-semibold">{name}</span>. {STRATEGY_OFF_NOTE}
-              </p>
-              <Link
-                to="/bots"
-                aria-label={manageLabel(name)}
-                className={textActionClassName('link', '-ms-2.5')}
-              >
-                {PANEL_MANAGE}
+              <p>{LOST_LINK_SUMMARY}</p>
+              <Link to="/bots" className={textActionClassName('link', '-ms-2.5')}>
+                {PANEL_BOTS_HEADING}
               </Link>
             </div>
           </Alert>
-        );
-      })}
-      {lostLink && (
-        <Alert tone="error" silent icon={AlertTriangleIcon}>
-          <div>
-            <p>{LOST_LINK_SUMMARY}</p>
-            <Link to="/bots" className={textActionClassName('link', '-ms-2.5')}>
-              {PANEL_BOTS_HEADING}
-            </Link>
-          </div>
-        </Alert>
-      )}
-      {cameBack && (
-        <Alert tone="info">
-          <div>
-            <p>{STRATEGY_BACK_SUMMARY}</p>
-            <Link to="/bots" className={textActionClassName('link', '-ms-2.5')}>
-              {PANEL_BOTS_HEADING}
-            </Link>
-          </div>
-        </Alert>
-      )}
-    </div>
+        )}
+        {cameBack && (
+          <Alert tone="info" silent>
+            <div>
+              <p>{STRATEGY_BACK_SUMMARY}</p>
+              <Link to="/bots" className={textActionClassName('link', '-ms-2.5')}>
+                {PANEL_BOTS_HEADING}
+              </Link>
+            </div>
+          </Alert>
+        )}
+      </div>
+    </>
   );
 };

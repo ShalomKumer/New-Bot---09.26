@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Connection } from '../../../api/botsClient.js';
 import { ApiError, NetworkError } from '../../../api/http.js';
 import { NETWORK_ERROR_MESSAGE } from '../../../api/messages.js';
@@ -369,5 +369,64 @@ describe('ControlPanel - two things the walk found', () => {
     const note = link.closest('[class*="rounded-alert"]') as HTMLElement;
     expect(note).not.toBeNull();
     expect(link.parentElement?.className ?? '').not.toMatch(/\bflex\b/);
+  });
+});
+
+// What the accessibility review of 2026-11-17 found: what a screen reader does with a page whose notes arrive after the load.
+describe('ControlPanel - what a screen reader gets', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('has the region that speaks the notes on the page BEFORE the bots arrive, so that a note that comes in above the reading place is announced, not missed', async () => {
+    const botsClient = createFakeBotsClient();
+    let deliver: (connections: Connection[]) => void = () => undefined;
+    botsClient.listConnections.mockReturnValue(
+      new Promise<Connection[]>((resolve) => {
+        deliver = resolve;
+      }),
+    );
+    renderApp(<ControlPanel displayName="נועה" documentsPending={false} />, { botsClient });
+    const before = main().getAllByRole('status');
+
+    await act(async () => {
+      deliver([named('c4', 'ETH סווינג', botOf('paused', 'paused', true, 'strategy_deactivated'))]);
+    });
+
+    const note = await screen.findByText(
+      (_c, element) =>
+        element?.tagName === 'P' && element.textContent === `ETH סווינג. ${STRATEGY_OFF_NOTE}`,
+    );
+    const region = note.closest('[role="status"]') as HTMLElement;
+    expect(region).not.toBeNull();
+    // The same element was already on the page while the bots loaded: that is what makes the screen reader speak what arrives in it.
+    expect(before).toContain(region);
+    // And the notes inside it do not speak twice: none of them is a region of its own.
+    expect(region.querySelectorAll('[role="status"], [role="alert"]')).toHaveLength(0);
+  });
+
+  it('speaks a strategy that came back the same way, in the one region, and not as a region of its own', async () => {
+    renderPanel([
+      named('c7', 'ETH סווינג', botOf('paused', 'active', true, 'strategy_deactivated')),
+    ]);
+
+    const note = await screen.findByText(STRATEGY_BACK_SUMMARY);
+    const region = note.closest('[role="status"]') as HTMLElement;
+    expect(region.querySelectorAll('[role="status"], [role="alert"]')).toHaveLength(0);
+  });
+
+  it('does not move focus when the refresh of a long load is pressed: the button stays, so there is no reason to leave it (only the retry of an error moves focus to the heading)', () => {
+    vi.useFakeTimers();
+    const botsClient = renderPanel('never');
+
+    act(() => {
+      vi.advanceTimersByTime(8000);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'רענון' }));
+
+    expect(botsClient.listConnections).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('heading', { level: 2, name: 'הבוטים שלי' })).not.toHaveFocus();
+    // The refresh is still there to press again.
+    expect(screen.getByRole('button', { name: 'רענון' })).toBeInTheDocument();
   });
 });

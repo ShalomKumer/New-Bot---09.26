@@ -58,6 +58,7 @@ export const ControlPanel = ({ displayName, documentsPending }: ControlPanelProp
           load={load}
           documentsPending={documentsPending}
           onRetry={retryAndKeepFocus}
+          onRefresh={retry}
           headingRef={botsHeading}
         />
       </div>
