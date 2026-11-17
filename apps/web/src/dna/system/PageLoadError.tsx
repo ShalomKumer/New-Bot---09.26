@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { Link } from 'react-router';
+import { focusPageHeading } from '../../lib/focusPageHeading.js';
 import { loadErrorView } from '../../lib/loadError.js';
 import { OrPeek } from '../character/OrPeek.js';
 import { AlertTriangleIcon } from '../icons/icons.js';
@@ -26,6 +27,9 @@ export interface PageLoadErrorProps {
  * the words of the error's code) and the way on (docs/design/system-pages.md, round 2, and rules 3 and 4). "נסו שוב" is offered only
  * where a second try can succeed - never after too many requests or a lock, where a try that comes at once counts and lengthens the
  * wait. It is then the one orange button and the way home is a plain link; without it the way home is the button.
+ *
+ * The button that was pressed leaves with the card when the page loads again, so the focus goes to the page's own heading, which stays
+ * (iron rule A3: focus is never lost).
  */
 export const PageLoadError = ({ error, onRetry, character = false }: PageLoadErrorProps) => {
   const card = useRef<HTMLDivElement>(null);
@@ -47,7 +51,13 @@ export const PageLoadError = ({ error, onRetry, character = false }: PageLoadErr
           </Link>
         ) : (
           <>
-            <Button className="w-full" onClick={retry}>
+            <Button
+              className="w-full"
+              onClick={() => {
+                retry();
+                focusPageHeading();
+              }}
+            >
               נסו שוב
             </Button>
             <QuietLinks links={[{ to: '/', label: 'לדף הבית' }]} />

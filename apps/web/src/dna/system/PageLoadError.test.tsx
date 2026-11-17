@@ -31,6 +31,22 @@ describe('PageLoadError (docs/design/system-pages.md, round 2 and rules 3 and 4)
     }
   });
 
+  it('moves the focus to the heading of the page when the retry is pressed, because the button leaves with the card', () => {
+    renderApp(
+      <main>
+        <h1 tabIndex={-1}>רשימת האסטרטגיות</h1>
+        <PageLoadError error={new NetworkError()} onRetry={() => undefined} />
+      </main>,
+    );
+    const button = retryButton() as HTMLElement;
+    button.focus();
+    expect(button).toHaveFocus();
+
+    fireEvent.click(button);
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+  });
+
   it('never offers it for too many requests or a lock: a try that comes at once counts and lengthens the wait', () => {
     for (const error of [
       new ApiError(429, 'TOO_MANY_REQUESTS', 'slow down'),

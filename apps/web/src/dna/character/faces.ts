@@ -60,11 +60,20 @@ export const FACES: Readonly<Record<Mood, Face>> = {
 /** Where the eyes look while Or is thinking: up and toward the dots, whatever is in focus. */
 export const THINKING_GAZE = { x: 3, y: -3 } as const;
 
-/** The three dots of a thought, over the head on the side of the thought: where each is, in the large pose's drawing. */
+/** The white blob the large pose sits on; the card hides its lower edge. */
+export const BLOB = 'M30 140 C22 100 30 52 62 30 C92 10 142 14 164 44 C186 74 182 112 176 140 Z';
+
+/** The radius of a dot of a thought. */
+export const THOUGHT_DOT_RADIUS = 3.4;
+
+/**
+ * The three dots of a thought, rising away from the head: where each is, in the large pose's drawing. They are the dark fixed ink, so
+ * they must lie on the white blob (in the dark theme the page behind it is dark too) and clear of the candle's outline.
+ */
 export const THOUGHT_DOTS = [
-  [142, 62],
-  [153, 54],
-  [165, 44],
+  [141, 64],
+  [149, 55],
+  [157, 46],
 ] as const;
 
 /** Where the two eyes are, as drawn. */
