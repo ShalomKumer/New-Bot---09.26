@@ -8,12 +8,12 @@ import {
   HOME_NOTICE,
   HOME_PENDING_NOTICE,
   HOME_STEPS,
-} from '../home/content.js';
-import { LEGAL_PATHS } from '../lib/legalPaths.js';
-import { RISK } from '../legal/risk.js';
-import { createFakeAuthClient, sampleUser } from '../test/fakeAuthClient.js';
-import { renderApp } from '../test/render.js';
-import { PRICE_WORDS, PROMISES } from '../test/words.js';
+} from '../../home/content.js';
+import { LEGAL_PATHS } from '../../lib/legalPaths.js';
+import { RISK } from '../../legal/risk.js';
+import { createFakeAuthClient, sampleUser } from '../../test/fakeAuthClient.js';
+import { renderApp } from '../../test/render.js';
+import { PRICE_WORDS, PROMISES } from '../../test/words.js';
 import { HomePage } from './HomePage.js';
 
 /** The pages a visitor may be sent to from the home page: every one of them is open to someone not signed in. */

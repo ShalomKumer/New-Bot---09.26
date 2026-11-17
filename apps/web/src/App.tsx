@@ -47,7 +47,7 @@ import { AdminUserPage } from './pages/admin/users/AdminUserPage.js';
 import { AdminUsersPage } from './pages/admin/users/AdminUsersPage.js';
 import { ContactPage } from './pages/contact/ContactPage.js';
 import { HelpPage } from './pages/help/HelpPage.js';
-import { HomePage } from './pages/HomePage.js';
+import { HomePage } from './pages/home/HomePage.js';
 import { AcceptLegalPage } from './pages/legal/AcceptLegalPage.js';
 import { AccessibilityPage } from './pages/legal/AccessibilityPage.js';
 import { LegalDocumentPage } from './pages/legal/LegalDocumentPage.js';

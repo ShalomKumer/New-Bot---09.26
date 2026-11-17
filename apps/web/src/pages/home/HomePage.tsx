@@ -1,12 +1,12 @@
 import { Link, Navigate } from 'react-router';
-import { Alert } from '../components/ui/Alert.js';
-import { buttonClassName } from '../components/ui/Button.js';
-import { Layout } from '../components/layout/Layout.js';
-import { LEGAL_PATHS } from '../lib/legalPaths.js';
-import { SITE_NAME } from '../lib/site.js';
-import { inlineLinkClassName } from '../components/ui/links.js';
-import { SessionCheck } from '../components/auth/guards.js';
-import { useAuth } from '../contexts/AuthContext.js';
+import { Alert } from '../../components/ui/Alert.js';
+import { buttonClassName } from '../../components/ui/Button.js';
+import { Layout } from '../../components/layout/Layout.js';
+import { LEGAL_PATHS } from '../../lib/legalPaths.js';
+import { SITE_NAME } from '../../lib/site.js';
+import { inlineLinkClassName } from '../../components/ui/links.js';
+import { SessionCheck } from '../../components/auth/guards.js';
+import { useAuth } from '../../contexts/AuthContext.js';
 import {
   HOME_FACTS,
   HOME_HEADINGS,
@@ -18,8 +18,8 @@ import {
   HOME_PENDING_NOTICE,
   HOME_RISK_LINK,
   HOME_STEPS,
-} from '../home/content.js';
-import { RISK } from '../legal/risk.js';
+} from '../../home/content.js';
+import { RISK } from '../../legal/risk.js';
 
 const H2 = 'text-xl font-semibold tracking-tight';
 
