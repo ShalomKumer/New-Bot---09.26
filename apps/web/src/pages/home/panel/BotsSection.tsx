@@ -2,6 +2,7 @@ import type { Ref } from 'react';
 import { LoadingState } from '../../../dna/system/LoadingState.js';
 import { SectionLoadError } from '../../../dna/system/SectionLoadError.js';
 import { PANEL_BOTS_HEADING } from '../../../home/panelContent.js';
+import { SECTION_HEADING } from '../sectionStyles.js';
 import { BotList } from './BotList.js';
 import { EmptyBots } from './EmptyBots.js';
 import type { BotsLoad } from './useControlPanel.js';
@@ -30,12 +31,7 @@ export const BotsSection = ({
   headingRef,
 }: BotsSectionProps) => (
   <section aria-labelledby="home-bots" className="flex flex-col gap-3">
-    <h2
-      id="home-bots"
-      ref={headingRef}
-      tabIndex={-1}
-      className="text-section font-semibold outline-none"
-    >
+    <h2 id="home-bots" ref={headingRef} tabIndex={-1} className={`${SECTION_HEADING} outline-none`}>
       {PANEL_BOTS_HEADING}
     </h2>
     {load.status === 'loading' && <LoadingState onRefresh={onRefresh} />}

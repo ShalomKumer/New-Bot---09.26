@@ -12,6 +12,10 @@ interface StatProps {
   readonly needsAttention?: boolean;
 }
 
+/**
+ * One small card: a label with its icon and the count under it. A count of something that needs attention gets the red edge and the
+ * warning icon only while it is above zero, so a card that says "0" is as quiet as the others.
+ */
 const Stat = ({ label, count, icon, needsAttention = false }: StatProps) => {
   const raised = needsAttention && count > 0;
 

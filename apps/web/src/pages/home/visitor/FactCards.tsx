@@ -1,5 +1,5 @@
 import { HOME_FACTS, HOME_HEADINGS } from '../../../home/content.js';
-import { CARD_HEADING, SECTION_HEADING } from './sectionStyles.js';
+import { CARD_HEADING, SECTION_HEADING } from '../sectionStyles.js';
 
 /**
  * What a person should know before they sign up, in four clean straight cards: they speak of money and loss, so nothing on them

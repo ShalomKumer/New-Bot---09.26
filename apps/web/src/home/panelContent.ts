@@ -33,3 +33,6 @@ export const PANEL_EMPTY = {
 /** The link of a row and of a note to the bots page. Its accessible name says which bot: a control repeated on every row names its row (rule 7 of docs/design/home.md). */
 export const PANEL_MANAGE = 'ניהול';
 export const manageLabel = (botName: string): string => `${PANEL_MANAGE} הבוט ${botName}`;
+
+/** The text of the link from a note to the bots page. It is its own words, not the section's heading: renaming the one must not rename the other. */
+export const PANEL_TO_BOTS = 'הבוטים שלי';

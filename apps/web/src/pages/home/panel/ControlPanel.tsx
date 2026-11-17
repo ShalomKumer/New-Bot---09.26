@@ -6,6 +6,7 @@ import { HOME_NOTICE } from '../../../home/content.js';
 import { greeting, PANEL_SUMMARY } from '../../../home/panelContent.js';
 import { SITE_NAME } from '../../../lib/site.js';
 import { BotsSection } from './BotsSection.js';
+import { PANEL_COLUMN } from './panelLayout.js';
 import { countBots } from './panelCounts.js';
 import { PanelNotes } from './PanelNotes.js';
 import { PanelStats } from './PanelStats.js';
@@ -38,7 +39,7 @@ export const ControlPanel = ({ displayName, documentsPending }: ControlPanelProp
 
   return (
     <PageShell title={greeting(displayName)} documentTitle={SITE_NAME}>
-      <div className="flex flex-col gap-6">
+      <div className={PANEL_COLUMN}>
         {HOME_NOTICE !== null && <Alert tone="info">{HOME_NOTICE}</Alert>}
         <div className="flex flex-col gap-1.5">
           {/* Focusable for `RouteFocus`, which lands here after a client-side route change. */}
