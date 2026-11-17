@@ -1,5 +1,5 @@
 import { useRef, type RefObject } from 'react';
-import type { Mood } from './faces.js';
+import { THINKING_GAZE, type Mood } from './faces.js';
 import { OrDrawing } from './OrDrawing.js';
 import { useOrGaze } from './useOrGaze.js';
 import { useOrReaction } from './useOrReaction.js';
@@ -7,7 +7,7 @@ import { useOrReaction } from './useOrReaction.js';
 export interface OrPeekProps {
   /** The card Or peeks over: the focus inside it is where Or looks. */
   readonly scope: RefObject<HTMLElement | null>;
-  /** What the page says right now: calm (the default), a smile, a cheer, or sad. */
+  /** What the page says right now: calm (the default), a smile, a cheer, sad, searching (a page that is not there) or thinking (a check that is running). */
   readonly mood?: Mood;
   /** Changes when the same thing happens again (a second failed try), so the movement plays again. */
   readonly pulse?: string | number;
@@ -39,7 +39,7 @@ export const OrPeek = ({ scope, mood = 'calm', pulse, hop }: OrPeekProps) => {
         variant="peek"
         mood={mood}
         shut={eyes.shut}
-        gaze={eyes.gaze}
+        gaze={mood === 'thinking' ? THINKING_GAZE : eyes.gaze}
         blinks={eyes.blinks}
         reaction={reaction}
       />

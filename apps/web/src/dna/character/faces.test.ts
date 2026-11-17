@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { FACES, reactionOf, SHUT_EYES, SMILING_EYES, type Mood } from './faces.js';
+import {
+  FACES,
+  reactionOf,
+  SHUT_EYES,
+  SMILING_EYES,
+  THINKING_GAZE,
+  THOUGHT_DOTS,
+  type Mood,
+} from './faces.js';
 
 const MOODS: readonly Mood[] = ['calm', 'happy', 'cheer', 'sad'];
 
@@ -49,11 +57,38 @@ describe('the faces of Or (docs/design/auth.md, rule 9)', () => {
   });
 });
 
+describe('the faces of the system pages (docs/design/system-pages.md, rule 2)', () => {
+  it('searches with the sad face: the same brows and mouth, so the movement is what tells a missing page from a failure', () => {
+    expect(FACES.searching).toEqual(FACES.sad);
+  });
+
+  it('thinks with a face of its own, a flat mouth that none of the other faces has', () => {
+    const others = (['calm', 'happy', 'cheer', 'sad', 'searching'] as const).map(
+      (mood) => FACES[mood].mouth,
+    );
+
+    expect(others).not.toContain(FACES.thinking.mouth);
+    expect(FACES.thinking.eyes).toBe('dots');
+  });
+
+  it('looks up and toward the dots while thinking, which sit over the head, higher as they go', () => {
+    expect(THINKING_GAZE.y).toBeLessThan(0);
+    expect(THOUGHT_DOTS).toHaveLength(3);
+    const heights = THOUGHT_DOTS.map(([, y]) => y);
+    expect(heights).toEqual([...heights].sort((a, b) => b - a));
+  });
+});
+
 describe('the movement that goes with a face (reactionOf)', () => {
   it('is a hop for a smile, two hops for a cheer, a sink for an error, and nothing for calm', () => {
     expect(reactionOf('happy')).toBe('hop');
     expect(reactionOf('cheer')).toBe('cheer');
     expect(reactionOf('sad')).toBe('droop');
     expect(reactionOf('calm')).toBeNull();
+  });
+
+  it('has none for searching and thinking: the eyes move there, not the body', () => {
+    expect(reactionOf('searching')).toBeNull();
+    expect(reactionOf('thinking')).toBeNull();
   });
 });

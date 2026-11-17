@@ -240,6 +240,48 @@ describe('OrPeek', () => {
     });
   });
 
+  describe('the moods of the system pages (docs/design/system-pages.md)', () => {
+    it('searches: the sad face, the eyes looking around once, and no sink', () => {
+      render(<Card mood="searching" />);
+
+      expect(or()).toHaveAttribute('data-mood', 'searching');
+      expect(or().innerHTML).toContain(FACES.searching.mouth);
+      expect(pupilsOf()).toHaveClass('or-look-around');
+      expect(or().querySelector('[data-reaction]')).toBeNull();
+    });
+
+    it('does not look around in any other mood', () => {
+      render(<Card mood="sad" />);
+
+      expect(pupilsOf()).not.toHaveClass('or-look-around');
+    });
+
+    it('thinks: three dots over the head and the eyes turned up, wherever the focus is', async () => {
+      render(<Card mood="thinking" />);
+
+      expect(or().querySelectorAll('.or-thought circle')).toHaveLength(3);
+      expect(pupilsOf()?.style.transform).toBe('translate(3px, -3px)');
+
+      await userEvent.click(screen.getByLabelText('אימייל'));
+
+      expect(pupilsOf()?.style.transform).toBe('translate(3px, -3px)');
+    });
+
+    it('has no dots in any other mood', () => {
+      render(<Card mood="calm" />);
+
+      expect(or().querySelector('.or-thought')).toBeNull();
+    });
+
+    it('is still decoration while it thinks: no text, no name, nothing to focus', () => {
+      render(<Card mood="thinking" />);
+
+      expect(or()).toHaveAttribute('aria-hidden', 'true');
+      expect(or().textContent).toBe('');
+      expect(or().querySelector('title, desc, [tabindex], a, button')).toBeNull();
+    });
+  });
+
   it('plays the two arrival blinks once: a later reaction does not bring them back', () => {
     const { rerender } = render(<Card mood="calm" />);
     expect(or().querySelector('.or-eyes-arrive')).not.toBeNull();

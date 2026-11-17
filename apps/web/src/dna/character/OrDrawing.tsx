@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { EYE_CENTRES, FACES, SHUT_EYES, SMILING_EYES, type Mood } from './faces.js';
+import { EYE_CENTRES, FACES, SHUT_EYES, SMILING_EYES, THOUGHT_DOTS, type Mood } from './faces.js';
 import { STRAIGHT, type Gaze } from './gaze.js';
 import type { OrReaction } from './useOrReaction.js';
 
@@ -116,7 +116,7 @@ export const OrDrawing = ({
         >
           {lids === null ? (
             <g
-              className="or-pupils fill-fixed-ink"
+              className={`or-pupils fill-fixed-ink${mood === 'searching' ? ' or-look-around' : ''}`}
               style={{ transform: `translate(${gaze.x}px, ${gaze.y}px)` }}
             >
               {EYE_CENTRES.map(([cx, cy]) => (
@@ -182,6 +182,13 @@ export const OrDrawing = ({
           data-reaction={reaction.kind ?? undefined}
         >
           {candle}
+          {mood === 'thinking' && (
+            <g className="or-thought fill-fixed-ink">
+              {THOUGHT_DOTS.map(([cx, cy]) => (
+                <circle key={cx} cx={cx} cy={cy} r="3.4" />
+              ))}
+            </g>
+          )}
           {reaction.kind === 'cheer' && (
             <g
               fill="none"
