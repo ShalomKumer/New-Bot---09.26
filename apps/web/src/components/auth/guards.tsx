@@ -6,10 +6,6 @@ import { NotFoundPage } from '../../pages/system/NotFoundPage.js';
 import { SessionCheck } from '../../pages/system/SessionCheck.js';
 import { TwoFactorNeededPage } from '../../pages/system/TwoFactorNeededPage.js';
 
-// What the guards and the home page show while it is still asked who is signed in (docs/design/system-pages.md): kept here under its old
-// name, so that no page that waits for the session changes.
-export { SessionCheck };
-
 /** Sends the person to `to`, and brings them back to where they were headed once that is done. */
 const redirectWithReturn = (to: string, location: Location) => {
   const state: RedirectState = { from: { pathname: location.pathname, search: location.search } };
