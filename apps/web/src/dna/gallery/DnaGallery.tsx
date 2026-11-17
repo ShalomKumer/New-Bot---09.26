@@ -9,6 +9,7 @@ import { FeedbackSection } from './sections/FeedbackSection.js';
 import { FieldsSection } from './sections/FieldsSection.js';
 import { IconsSection } from './sections/IconsSection.js';
 import { SurfacesSection } from './sections/SurfacesSection.js';
+import { SystemSection } from './sections/SystemSection.js';
 import { TypeSection } from './sections/TypeSection.js';
 
 /**
@@ -41,6 +42,7 @@ export const DnaGallery = () => {
         <FeedbackSection />
         <SurfacesSection />
         <CharacterSection />
+        <SystemSection />
         <IconsSection />
       </main>
     </DnaRoot>

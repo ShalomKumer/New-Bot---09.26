@@ -21,9 +21,11 @@ beforeEach(() => {
 describe('DnaGallery', () => {
   const renderGallery = () =>
     render(
-      <ThemeProvider>
-        <DnaGallery />
-      </ThemeProvider>,
+      <MemoryRouter>
+        <ThemeProvider>
+          <DnaGallery />
+        </ThemeProvider>
+      </MemoryRouter>,
     );
 
   it('is one page in the new look with one h1 and a section for each part of the DNA', () => {
@@ -41,6 +43,7 @@ describe('DnaGallery', () => {
       'הודעות וסימונים',
       'כרטיסים ומדבקות',
       'הדמות Or',
+      'עמודי מערכת',
       'אייקונים',
     ]);
     expect(screen.getByRole('main')).toBeInTheDocument();
