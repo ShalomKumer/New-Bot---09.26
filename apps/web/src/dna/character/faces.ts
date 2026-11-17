@@ -1,5 +1,9 @@
-/** What Or's face says. The page chooses it from what happened (docs/design.md, "The character": it responds to the event, never to money). */
-export type Mood = 'calm' | 'happy' | 'cheer' | 'sad';
+/**
+ * What Or's face says. The page chooses it from what happened (docs/design.md, "The character": it responds to the event, never to
+ * money). `searching` is the sad face of a page that is not there, the eyes looking around once; `thinking` is the face of a check
+ * that is running, the eyes up at three dots (docs/design/system-pages.md, rule 2).
+ */
+export type Mood = 'calm' | 'happy' | 'cheer' | 'sad' | 'searching' | 'thinking';
 
 /** The one-time movement that goes with a mood changing: a small hop, two hops with sparks, a small sink. */
 export type Reaction = 'hop' | 'cheer' | 'droop';
@@ -39,7 +43,38 @@ export const FACES: Readonly<Record<Mood, Face>> = {
     mouth: 'M94 139 C98 134 103 134 107 139',
     eyes: 'dots',
   },
+  // The sad face of a page that is not there: the same brows and mouth, and the eyes (not the face) are what moves.
+  searching: {
+    brows: ['M80 101 C85 100 90 97 94 93', 'M106 93 C110 97 115 100 120 101'],
+    mouth: 'M94 139 C98 134 103 134 107 139',
+    eyes: 'dots',
+  },
+  // Calm brows, one a little higher, and a flat, small mouth: it is working something out.
+  thinking: {
+    brows: ['M80 99 C85 96 90 96 94 98', 'M106 94 C110 92 115 92 120 95'],
+    mouth: 'M95 136 C99 136 103 136 107 135',
+    eyes: 'dots',
+  },
 };
+
+/** Where the eyes look while Or is thinking: up and toward the dots, whatever is in focus. */
+export const THINKING_GAZE = { x: 3, y: -3 } as const;
+
+/** The white blob the large pose sits on; the card hides its lower edge. */
+export const BLOB = 'M30 140 C22 100 30 52 62 30 C92 10 142 14 164 44 C186 74 182 112 176 140 Z';
+
+/** The radius of a dot of a thought. */
+export const THOUGHT_DOT_RADIUS = 3.4;
+
+/**
+ * The three dots of a thought, rising away from the head: where each is, in the large pose's drawing. They are the dark fixed ink, so
+ * they must lie on the white blob (in the dark theme the page behind it is dark too) and clear of the candle's outline.
+ */
+export const THOUGHT_DOTS = [
+  [141, 64],
+  [149, 55],
+  [157, 46],
+] as const;
 
 /** Where the two eyes are, as drawn. */
 export const EYE_CENTRES = [

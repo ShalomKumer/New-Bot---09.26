@@ -55,13 +55,15 @@ const renderRoutes = (route: InitialEntry, client = createFakeAuthClient()) => {
 };
 
 describe('RequireAuth', () => {
-  it('shows a spinner until the session is known', () => {
+  it('shows the loading screen until the session is known, and not the page', async () => {
     const client = createFakeAuthClient();
     client.me.mockReturnValue(new Promise(() => undefined));
 
     renderRoutes('/verify-email', client);
 
-    expect(screen.getByRole('status', { name: 'טוען' })).toBeInTheDocument();
+    // The status region is there from the first frame; the card with its word comes after 400 ms (docs/design/system-pages.md).
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(await screen.findByText('טוען', { selector: 'span' })).toBeInTheDocument();
     expect(screen.queryByText('verify page')).not.toBeInTheDocument();
   });
 
@@ -196,10 +198,8 @@ describe('RequireAdmin - an admin without two-factor', () => {
     ).toBeVisible();
     expect(screen.queryByText('admin bots page')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'לעמוד החשבון' })).toHaveAttribute('href', '/account');
-    expect(screen.getByRole('link', { name: 'להפעלה בעמוד החשבון' })).toHaveAttribute(
-      'href',
-      '/account',
-    );
+    // One way to the account page, not two (docs/design/system-pages.md, round 2).
+    expect(screen.queryByRole('link', { name: 'להפעלה בעמוד החשבון' })).not.toBeInTheDocument();
   });
 
   it('keeps a regular user out exactly as before: the page that is not found', async () => {

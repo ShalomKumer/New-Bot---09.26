@@ -1,5 +1,14 @@
 import { useId } from 'react';
-import { EYE_CENTRES, FACES, SHUT_EYES, SMILING_EYES, type Mood } from './faces.js';
+import {
+  BLOB,
+  EYE_CENTRES,
+  FACES,
+  SHUT_EYES,
+  SMILING_EYES,
+  THOUGHT_DOT_RADIUS,
+  THOUGHT_DOTS,
+  type Mood,
+} from './faces.js';
 import { STRAIGHT, type Gaze } from './gaze.js';
 import type { OrReaction } from './useOrReaction.js';
 
@@ -31,9 +40,6 @@ const PAINT = {
     line: 'stroke-ink',
   },
 } as const;
-
-/** The white blob the large pose sits on; the card hides its lower edge. */
-const BLOB = 'M30 140 C22 100 30 52 62 30 C92 10 142 14 164 44 C186 74 182 112 176 140 Z';
 
 /** What the cheer throws: five short lines around the head. */
 const SPARKS = [
@@ -116,7 +122,7 @@ export const OrDrawing = ({
         >
           {lids === null ? (
             <g
-              className="or-pupils fill-fixed-ink"
+              className={`or-pupils fill-fixed-ink${mood === 'searching' ? ' or-look-around' : ''}`}
               style={{ transform: `translate(${gaze.x}px, ${gaze.y}px)` }}
             >
               {EYE_CENTRES.map(([cx, cy]) => (
@@ -182,6 +188,13 @@ export const OrDrawing = ({
           data-reaction={reaction.kind ?? undefined}
         >
           {candle}
+          {mood === 'thinking' && (
+            <g className="or-thought fill-fixed-ink">
+              {THOUGHT_DOTS.map(([cx, cy]) => (
+                <circle key={cx} cx={cx} cy={cy} r={THOUGHT_DOT_RADIUS} />
+              ))}
+            </g>
+          )}
           {reaction.kind === 'cheer' && (
             <g
               fill="none"

@@ -152,13 +152,15 @@ describe('HomePage - a visitor', () => {
 });
 
 describe('HomePage - a signed-in person', () => {
-  it('shows the same busy mark as the guards while it is still asking who is signed in, not a blank page', () => {
+  it('shows the same loading screen as the guards while it is still asking who is signed in, and the page only after', async () => {
     const client = createFakeAuthClient();
     client.me.mockReturnValue(new Promise(() => undefined));
 
     renderApp(<HomePage />, { client });
 
-    expect(screen.getByRole('status', { name: 'טוען' })).toBeInTheDocument();
+    // The status region is there at once; its card, with the word, comes after 400 ms so that a quick check shows no screen.
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(await screen.findByText('טוען', { selector: 'span' })).toBeInTheDocument();
     expect(screen.queryByRole('main')).not.toBeInTheDocument();
   });
 

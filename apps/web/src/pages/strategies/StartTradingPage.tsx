@@ -10,7 +10,7 @@ import { Layout } from '../../components/layout/Layout.js';
 import { LoadingState } from '../../components/ui/LoadingState.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
-import { NotFoundPage } from '../NotFoundPage.js';
+import { NotFoundPage } from '../system/NotFoundPage.js';
 import { ExchangePicker } from '../../components/exchange-account/ExchangePicker.js';
 import { GuideWizard } from '../../components/exchange-account/GuideWizard.js';
 import { StartKeyStep } from './StartKeyStep.js';

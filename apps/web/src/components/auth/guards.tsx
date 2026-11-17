@@ -2,9 +2,13 @@ import { Navigate, Outlet, useLocation } from 'react-router';
 import type { Location } from 'react-router';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { returnPathOf, type RedirectState } from '../../lib/returnPath.js';
-import { NotFoundPage } from '../../pages/NotFoundPage.js';
-import { TwoFactorNeededPage } from '../../pages/TwoFactorNeededPage.js';
-import { SpinnerIcon } from '../ui/icons.js';
+import { NotFoundPage } from '../../pages/system/NotFoundPage.js';
+import { SessionCheck } from '../../pages/system/SessionCheck.js';
+import { TwoFactorNeededPage } from '../../pages/system/TwoFactorNeededPage.js';
+
+// What the guards and the home page show while it is still asked who is signed in (docs/design/system-pages.md): kept here under its old
+// name, so that no page that waits for the session changes.
+export { SessionCheck };
 
 /** Sends the person to `to`, and brings them back to where they were headed once that is done. */
 const redirectWithReturn = (to: string, location: Location) => {
@@ -26,13 +30,6 @@ const signInRedirect = (location: Location, signedOut: boolean) =>
  * The API keeps the product closed meanwhile; this only spares the person a page full of refusals.
  */
 const acceptFirstRedirect = (location: Location) => redirectWithReturn('/legal/accept', location);
-
-/** What a page shows while it is still asking who is signed in: the guards, and the home page. */
-export const SessionCheck = () => (
-  <div role="status" aria-label="טוען" className="flex min-h-dvh items-center justify-center">
-    <SpinnerIcon className="size-8 text-ink-muted" />
-  </div>
-);
 
 /** Signed-in users only. A visitor is sent to sign in and brought back afterwards. */
 export const RequireAuth = () => {

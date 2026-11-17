@@ -1,5 +1,6 @@
 import { useRef, type ReactNode } from 'react';
 import { OrPeek, type OrPeekProps } from '../character/OrPeek.js';
+import { OR_ROOM } from '../character/orRoom.js';
 import { Card } from '../ui/surfaces/Card.js';
 
 export interface SignInCardProps extends Omit<OrPeekProps, 'scope'> {
@@ -18,7 +19,7 @@ export const SignInCard = ({ title, children, ...or }: SignInCardProps) => {
   const card = useRef<HTMLDivElement>(null);
 
   return (
-    <div className="page-arrive mx-auto mt-[168px] w-full max-w-md min-[480px]:mt-[202px]">
+    <div className={`page-arrive mx-auto w-full max-w-md ${OR_ROOM}`}>
       <Card ref={card} className="relative">
         <OrPeek scope={card} {...or} />
         {/* Focusable for `RouteFocus`, which lands here after a client-side route change. */}

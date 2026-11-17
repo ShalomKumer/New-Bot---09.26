@@ -6,7 +6,7 @@ import { ApiError } from '../../api/http.js';
 import { Alert } from '../../components/ui/Alert.js';
 import { Layout } from '../../components/layout/Layout.js';
 import { LoadingState } from '../../components/ui/LoadingState.js';
-import { NotFoundPage } from '../NotFoundPage.js';
+import { NotFoundPage } from '../system/NotFoundPage.js';
 import type { AccountFormValues } from '../../components/exchange-account/AccountForm.js';
 import { ExchangePicker } from '../../components/exchange-account/ExchangePicker.js';
 import { GuideWizard, type WizardStep } from '../../components/exchange-account/GuideWizard.js';

@@ -48,6 +48,32 @@
   }
 }
 
+/* The eyes of a page that is not there look around once: to one side, to the other, and back. */
+@keyframes or-look-around {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  30% {
+    translate: -4px 0;
+  }
+  70% {
+    translate: 4px 0;
+  }
+}
+
+/* The three dots of a thought arrive one after the other, once, and stay. */
+@keyframes or-thought-in {
+  from {
+    opacity: 0;
+    scale: 0.4;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
 @keyframes or-spark {
   0% {
     opacity: 0;
@@ -103,6 +129,24 @@
 
 [data-look='dna'] .or-droop {
   animation: or-droop var(--dur-slow) var(--ease-calm) 1 forwards;
+}
+
+[data-look='dna'] .or-look-around {
+  animation: or-look-around 1800ms var(--ease-calm) 1 both;
+}
+
+[data-look='dna'] .or-thought circle {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: or-thought-in var(--dur-slow) var(--ease-calm) 1 both;
+}
+
+[data-look='dna'] .or-thought circle:nth-child(2) {
+  animation-delay: 260ms;
+}
+
+[data-look='dna'] .or-thought circle:nth-child(3) {
+  animation-delay: 520ms;
 }
 
 [data-look='dna'] .or-sparks path {

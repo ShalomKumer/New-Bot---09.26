@@ -13,6 +13,8 @@ const MOODS: readonly (readonly [Mood, label: string])[] = [
   ['happy', 'חיוך'],
   ['cheer', 'התלהבות'],
   ['sad', 'עצוב'],
+  ['searching', 'מחפש'],
+  ['thinking', 'חושב'],
 ];
 
 /**

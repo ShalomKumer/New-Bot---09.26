@@ -12,7 +12,7 @@ import { TwoFactorNotice } from '../../components/auth/TwoFactorNotice.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useAdminAccess } from '../../hooks/useAdminAccess.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
-import { NotFoundPage } from '../NotFoundPage.js';
+import { NotFoundPage } from '../system/NotFoundPage.js';
 import { StrategyAdminPanel } from './StrategyAdminPanel.js';
 
 type Strategy = CatalogBot | AdminBot;

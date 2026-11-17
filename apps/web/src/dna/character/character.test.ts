@@ -44,6 +44,27 @@ describe('Or’s motion is finite (WCAG 2.2.2; the user, 2026-11-15)', () => {
   });
 });
 
+describe('the motion of the system pages (docs/design/system-pages.md, rule 7)', () => {
+  it('looks around once: the sweep runs one time and ends where it began', () => {
+    expect(animations).toContain('or-look-around 1800ms var(--ease-calm) 1 both');
+    expect(/@keyframes or-look-around \{\s*0%,\s*100% \{\s*translate: 0 0;/.test(motion)).toBe(
+      true,
+    );
+  });
+
+  it('brings the three dots of a thought in one after the other, once, and they stay', () => {
+    expect(animations).toContain('or-thought-in var(--dur-slow) var(--ease-calm) 1 both');
+    expect(/@keyframes or-thought-in \{[\s\S]*?to \{\s*opacity: 1;/.test(motion)).toBe(true);
+    expect(motion).toMatch(/\.or-thought circle:nth-child\(3\) \{\s*animation-delay: 520ms;/);
+  });
+
+  it('is over, the last dot included, within five seconds of the page arriving', () => {
+    const delay = Number(/nth-child\(3\) \{\s*animation-delay: (\d+)ms/.exec(motion)?.[1]);
+
+    expect(delay / 1000 + 0.42).toBeLessThanOrEqual(5);
+  });
+});
+
 describe('Or’s motion under reduced motion', () => {
   it('ends every animation on its resting frame, so that with the motion cut to nothing only the face is left', () => {
     // A fill mode that holds the last frame, and that frame is the rest: the sparks end invisible, a blink and a sway end at 1 and 0.
