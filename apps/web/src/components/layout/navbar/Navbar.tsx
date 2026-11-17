@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, NavLink } from 'react-router';
 import { useMenuDisclosure } from '../../../hooks/useMenuDisclosure.js';
+import { SIGN_OUT_FAILED_MESSAGE } from '../../../hooks/useSignOut.js';
 import { useProductLinks } from '../../../hooks/useProductLinks.js';
 import { Alert } from '../../ui/Alert.js';
 import { CloseIcon, MenuIcon } from '../../ui/icons.js';
@@ -55,9 +56,7 @@ export const Navbar = () => {
         </div>
         {signOutFailed && (
           <div className="pb-3">
-            <Alert tone="error">
-              לא הצלחנו להתנתק, והחשבון עדיין פתוח בדפדפן הזה. בדקו את החיבור ונסו שוב.
-            </Alert>
+            <Alert tone="error">{SIGN_OUT_FAILED_MESSAGE}</Alert>
           </div>
         )}
         {links !== null && menuOpen && (

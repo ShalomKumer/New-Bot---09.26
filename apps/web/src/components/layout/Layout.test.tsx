@@ -81,6 +81,12 @@ describe('Layout', () => {
     expect(screen.getByRole('button', { name: 'בתוך הדף' })).toHaveFocus();
   });
 
+  it('makes the skip link a target of 44 px when it shows (rule 6 of docs/design/legal.md): 12 px above and below the line', () => {
+    renderApp(<Layout title="דף">x</Layout>);
+
+    expect(screen.getByRole('link', { name: 'דלג לתוכן' })).toHaveClass('focus:py-3');
+  });
+
   it('switches the theme from the navigation bar', async () => {
     renderApp(<Layout title="דף">x</Layout>);
 

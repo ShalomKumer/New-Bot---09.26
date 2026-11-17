@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -142,12 +142,85 @@ describe('AcceptLegalPage', () => {
     expect(await screen.findByText('destination /')).toBeInTheDocument();
   });
 
-  it("leaves the navigation bar's sign-out within reach, so declining is possible", async () => {
-    const client = renderPage();
+  it('has the page’s one heading, the one orange button, and no character: a page of law', async () => {
+    renderPage();
     await box();
 
-    await userEvent.click(screen.getByRole('button', { name: 'התנתקות' }));
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole('heading', { level: 1, name: 'אישור תנאי השימוש' })).toBeVisible();
+    const submits = screen
+      .getAllByRole('button')
+      .filter((button) => button.getAttribute('type') === 'submit');
+    expect(submits).toHaveLength(1);
+    expect(submits[0]).toHaveTextContent('אישור והמשך');
+    expect(document.querySelector('[data-mood]')).toBeNull();
+  });
 
-    await waitFor(() => expect(client.logout).toHaveBeenCalled());
+  it('names the date of each text being accepted, so the person sees which version it is', async () => {
+    renderPage();
+    await box();
+
+    expect(
+      screen.getByText(
+        (_, element) =>
+          element?.tagName === 'P' && /^נוסח תנאי השימוש מיום/.test(element.textContent ?? ''),
+      ),
+    ).toHaveTextContent(
+      'נוסח תנאי השימוש מיום 10 באוקטובר 2026 · נוסח מדיניות הפרטיות מיום 15 באוקטובר 2026',
+    );
+    const times = [...document.querySelectorAll('time')];
+    expect(times.map((time) => time.getAttribute('datetime'))).toEqual([
+      CURRENT_LEGAL_VERSIONS.terms,
+      CURRENT_LEGAL_VERSIONS.privacy,
+    ]);
+  });
+
+  it('names only the date of what is pending when one of them is already accepted', async () => {
+    renderPage(['privacy']);
+    await box();
+
+    expect(screen.queryByText(/נוסח תנאי השימוש מיום/)).not.toBeInTheDocument();
+    expect(screen.getByText(/נוסח מדיניות הפרטיות מיום/)).toBeInTheDocument();
+  });
+
+  describe('for whoever does not agree: the note with the way out (docs/design/legal.md, round 3)', () => {
+    /** The card the note is in: the header has a sign-out of its own, which is not what is tested here. */
+    const card = () => screen.getByRole('heading', { level: 1 }).parentElement as HTMLElement;
+
+    it('has a sign-out inside the card, and the way to the page where a bot is stopped', async () => {
+      renderPage();
+      await box();
+
+      expect(within(card()).getByRole('button', { name: 'התנתקות' })).toBeInTheDocument();
+      expect(within(card()).getByRole('link', { name: 'בוטים' })).toHaveAttribute('href', '/bots');
+    });
+
+    it('signs out when it is pressed, so declining is possible', async () => {
+      const client = renderPage();
+      await box();
+
+      await userEvent.click(within(card()).getByRole('button', { name: 'התנתקות' }));
+
+      await waitFor(() => expect(client.logout).toHaveBeenCalled());
+    });
+
+    it('never shows a sign-out that failed as done: it says the account is still open, and the button stays', async () => {
+      const client = renderPage();
+      client.logout.mockRejectedValue(new Error('network'));
+      await box();
+
+      await userEvent.click(within(card()).getByRole('button', { name: 'התנתקות' }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('החשבון עדיין פתוח בדפדפן הזה');
+      expect(within(card()).getByRole('button', { name: 'התנתקות' })).toBeInTheDocument();
+      expect(screen.getByRole('checkbox')).toBeInTheDocument();
+    });
+  });
+
+  it("leaves the navigation bar's sign-out within reach too", async () => {
+    renderPage();
+    await box();
+
+    expect(screen.getAllByRole('button', { name: 'התנתקות' })).toHaveLength(2);
   });
 });

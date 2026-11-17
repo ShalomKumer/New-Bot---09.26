@@ -3,8 +3,8 @@
 The text of the page `/accessibility` (iron rule A6), drafted on 2026-10-19 in `feature/design-legal` for a lawyer to review. It is
 **not legal advice** and is written to claim only what the site can back: it says the site _aims at_ the standard, never that
 it _meets_ it, because no outside audit has been done. Its design is in `docs/design/legal.md` (the fourth document, in the
-index layout). In stage 4 it becomes data like the other three (`apps/web/src/legal/accessibility.ts`), shown under the same
-draft notice, and a test pins it.
+index layout). Since stage 4, branch 3 it is data like the other three (`apps/web/src/legal/accessibility.ts`), shown under the same
+draft notice, at `/accessibility`, and `accessibility.test.ts` pins it to a date and ties the claims that code can show to that code.
 
 Everything in square brackets is for the operator or the lawyer: the coordinator's name and ways to reach them, the date, the
 days to answer, the screen readers that were really tried (and when), and three notes to the lawyer. It cannot be finished
@@ -14,19 +14,19 @@ before the operator's details exist (L11).
 
 A claim is added to the text only with its source; when the source stops being true, the claim goes.
 
-| Claim                                                                                | Source                                                                   |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
-| Contrast is checked automatically in both themes (4.5:1 text, 3:1 a field's edge)    | A1; `contrast.test.ts` (it pins the new tokens once stage 4 adopts them) |
-| Keyboard only; a skip link; focus to the page heading and to the first invalid field | A3; `docs/web.md`, "Keyboard and screen readers"                         |
-| A label on every field; the error beside the field                                   | A3; `docs/design/auth.md`, the forms                                     |
-| Buttons have names; icons beside words are hidden; silent changes are announced      | A4; `docs/web.md` (`AnnouncerContext`)                                   |
-| Every image is described; a guide's screenshot cannot be published without it        | A2; `GUIDE_LIMITS` (`alt` is `min(1)`)                                   |
-| Reduced motion: no animation, the words say the same                                 | `docs/design.md`, motion; a test pins it in stage 4                      |
-| Hebrew, right to left, the language and direction set                                | `apps/web/index.html` (`<html lang="he" dir="rtl">`)                     |
-| An automatic check (axe) and a manual one on every change to the look or the forms   | A5; the feature's browser walk                                           |
-| The QR of two-factor is an image; a typed key is on the same page                    | `docs/two-factor.md`                                                     |
-| Sign-in with Google happens on Google's pages; email and password also work          | L7; `docs/google-oauth.md`                                               |
-| The exchanges' sites are not ours                                                    | `docs/connection-guide.md`                                               |
+| Claim                                                                                                                          | Source                                                                                                                                                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Contrast is checked automatically in both themes (4.5:1 text, 3:1 a field's edge)                                              | A1; `contrast.test.ts` (the old tokens) and `dna/tokens.test.ts` (the DNA's pairs)                                                                                                                                                         |
+| Keyboard only; a skip link; focus to the page heading and to the first invalid field                                           | A3; `docs/web.md`, "Keyboard and screen readers"                                                                                                                                                                                           |
+| A label on every field; the error beside the field                                                                             | A3; `docs/design/auth.md`, the forms                                                                                                                                                                                                       |
+| Buttons have names; icons beside words are hidden; silent changes are announced                                                | A4; `docs/web.md` (`AnnouncerContext`)                                                                                                                                                                                                     |
+| Every image is described; a guide's screenshot cannot be published without it                                                  | A2; `GUIDE_LIMITS` (`alt` is `min(1)`)                                                                                                                                                                                                     |
+| Reduced motion: no animation, the words say the same                                                                           | `docs/design.md`, motion; `dna/tokens.css` (the new look), pinned by `accessibility.test.ts`. The old look's pages are covered when stage 4 ends                                                                                           |
+| Hebrew, right to left, the language and direction set                                                                          | `apps/web/index.html` (`<html lang="he" dir="rtl">`)                                                                                                                                                                                       |
+| Colour pairs and lists are pinned by tests; contrast and keyboard are checked by hand on every change to the look or the forms | A5; `dna/tokens.test.ts`, `test/lists.test.ts`; the feature's browser walk. **Not axe**: it is not installed and did not run in the legal branch's walk, so the draft's first wording of this claim (2026-10-19) was changed on 2026-11-15 |
+| The QR of two-factor is an image; a typed key is on the same page                                                              | `docs/two-factor.md`                                                                                                                                                                                                                       |
+| Sign-in with Google happens on Google's pages; email and password also work                                                    | L7; `docs/google-oauth.md`                                                                                                                                                                                                                 |
+| The exchanges' sites are not ours                                                                                              | `docs/connection-guide.md`                                                                                                                                                                                                                 |
 
 ## The text
 
