@@ -96,6 +96,36 @@ describe('SignInCard (docs/design/auth.md, round 1 and rules 1 to 3)', () => {
   });
 });
 
+describe('the gate size (the home page of a visitor, docs/design/home.md, round 1)', () => {
+  it('is the same card and the same Or, 640 px wide, with the heading as large as a page title', () => {
+    renderApp(
+      <SignInCard title="מסחר אוטומטי" size="gate">
+        גוף
+      </SignInCard>,
+    );
+
+    const heading = screen.getByRole('heading', { level: 1, name: 'מסחר אוטומטי' });
+    const card = heading.parentElement as HTMLElement;
+    expect(card.closest('.max-w-\\[640px\\]')).not.toBeNull();
+    expect(card.closest('.max-w-md')).toBeNull();
+    expect(heading).toHaveClass('font-display', 'text-display');
+    expect(heading).not.toHaveClass('text-title');
+    expect(card).toHaveClass('rounded-card', 'border', 'bg-surface');
+    expect(document.querySelectorAll('[data-or="peek"]')).toHaveLength(1);
+    // The room for the head is the same as on the sign-in pages.
+    expect(card.closest('.mt-\\[168px\\]')).not.toBeNull();
+  });
+
+  it('leaves the size of the sign-in pages as it was when no size is given', () => {
+    renderApp(<SignInCard title="כותרת">גוף</SignInCard>);
+
+    const heading = screen.getByRole('heading', { level: 1, name: 'כותרת' });
+    expect(heading.parentElement?.closest('.max-w-md')).not.toBeNull();
+    expect(heading).toHaveClass('text-title');
+    expect(heading).not.toHaveClass('text-display');
+  });
+});
+
 describe('the arrival of the page', () => {
   it('moves the card and Or together, as one element, with the spring', () => {
     renderPage();
