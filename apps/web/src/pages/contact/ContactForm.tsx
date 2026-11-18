@@ -75,90 +75,88 @@ export const ContactForm = ({
   setTopic,
   setMessage,
   clear,
-}: ContactFormProps) => {
-  return (
-    <>
-      <p>
-        {CONTACT_LEAD.before}
-        <Link to="/help" className={inlineLinkClassName}>
-          {CONTACT_LEAD.link}
-        </Link>
-        {CONTACT_LEAD.after}
-      </p>
+}: ContactFormProps) => (
+  <>
+    <p>
+      {CONTACT_LEAD.before}
+      <Link to="/help" className={inlineLinkClassName}>
+        {CONTACT_LEAD.link}
+      </Link>
+      {CONTACT_LEAD.after}
+    </p>
 
-      <Alert tone="info" silent>
-        {CONTACT_SECRET_NOTE}
-      </Alert>
+    <Alert tone="info" silent>
+      {CONTACT_SECRET_NOTE}
+    </Alert>
 
-      {formError !== undefined && <Alert tone="error">{formError}</Alert>}
+    {formError !== undefined && <Alert tone="error">{formError}</Alert>}
 
-      <form
-        ref={formRef}
-        noValidate
-        onSubmit={handleSubmit}
-        className="flex flex-col gap-(--sp-field)"
-      >
-        {user === null ? (
-          <Input
-            label={CONTACT_FIELDS.email}
-            type="email"
-            name="email"
-            autoComplete="email"
-            inputMode="email"
-            autoCapitalize="none"
-            spellCheck={false}
-            value={email}
-            onChange={(event: ChangeEvent<HTMLInputElement>) => {
-              setEmail(event.target.value);
-              clear('email');
-            }}
-            error={errors.email}
-            hint={CONTACT_FIELDS.emailNote}
-            readOnly={submitting}
-          />
-        ) : (
-          <ReplyAddress user={user} />
-        )}
-
-        <Select
-          label={CONTACT_FIELDS.topic}
-          name="topic"
-          value={topic}
-          onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-            setTopic(event.target.value);
-            clear('topic');
+    <form
+      ref={formRef}
+      noValidate
+      onSubmit={handleSubmit}
+      className="flex flex-col gap-(--sp-field)"
+    >
+      {user === null ? (
+        <Input
+          label={CONTACT_FIELDS.email}
+          type="email"
+          name="email"
+          autoComplete="email"
+          inputMode="email"
+          autoCapitalize="none"
+          spellCheck={false}
+          value={email}
+          onChange={(event: ChangeEvent<HTMLInputElement>) => {
+            setEmail(event.target.value);
+            clear('email');
           }}
-          error={errors.topic}
-          locked={submitting}
-        >
-          <option value="">{CONTACT_FIELDS.topicPrompt}</option>
-          {CONTACT_TOPICS.map((value: ContactTopic) => (
-            <option key={value} value={value}>
-              {CONTACT_TOPIC_LABELS[value]}
-            </option>
-          ))}
-        </Select>
-
-        <Textarea
-          label={CONTACT_FIELDS.message}
-          name="message"
-          rows={7}
-          value={message}
-          onChange={(event: ChangeEvent<HTMLTextAreaElement>) => {
-            setMessage(event.target.value);
-            clear('message');
-          }}
-          error={errors.message}
-          hint={CONTACT_FIELDS.messageHint}
+          error={errors.email}
+          hint={CONTACT_FIELDS.emailNote}
           readOnly={submitting}
         />
+      ) : (
+        <ReplyAddress user={user} />
+      )}
 
-        <Notice visitor={user === null} />
+      <Select
+        label={CONTACT_FIELDS.topic}
+        name="topic"
+        value={topic}
+        onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+          setTopic(event.target.value);
+          clear('topic');
+        }}
+        error={errors.topic}
+        locked={submitting}
+      >
+        <option value="">{CONTACT_FIELDS.topicPrompt}</option>
+        {CONTACT_TOPICS.map((value: ContactTopic) => (
+          <option key={value} value={value}>
+            {CONTACT_TOPIC_LABELS[value]}
+          </option>
+        ))}
+      </Select>
 
-        <Button type="submit" loading={submitting} className="w-full">
-          {CONTACT_FIELDS.submit}
-        </Button>
-      </form>
-    </>
-  );
-};
+      <Textarea
+        label={CONTACT_FIELDS.message}
+        name="message"
+        rows={7}
+        value={message}
+        onChange={(event: ChangeEvent<HTMLTextAreaElement>) => {
+          setMessage(event.target.value);
+          clear('message');
+        }}
+        error={errors.message}
+        hint={CONTACT_FIELDS.messageHint}
+        readOnly={submitting}
+      />
+
+      <Notice visitor={user === null} />
+
+      <Button type="submit" loading={submitting} className="w-full">
+        {CONTACT_FIELDS.submit}
+      </Button>
+    </form>
+  </>
+);

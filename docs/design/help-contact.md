@@ -3,7 +3,8 @@
 The design of the page that answers people's questions (`/help`) and of the page where they write to the operator
 (`/contact`), plus the one rule for the lists of the whole site. It is built on the approved DNA (`docs/design.md`) and on the
 rules of the sign-in, legal, system and home pages (`docs/design/auth.md`, `legal.md`, `system-pages.md`, `home.md`); nothing
-here is in the code until stage 4, except the lists rule, which is code and test in this branch.
+here is in the code until stage 4, except the lists rule, which is code and test in this branch. It was built in stage 4, branch 6
+(`feature/web-design-help-contact`): see "What stage 4 built" at the end.
 
 ## Round 1: the layout of the help page (decided 2026-10-25)
 
@@ -152,3 +153,70 @@ and the contact page's twelve, light and dark, full width and 390 px) and again 
   reader; the bar opens and closes by keyboard and Escape returns focus; focus moves to the group's heading; every contact
   state's text by its code; no `disabled`; the address of the answer highlighted; clearing a field's error removes its id from the field's `aria-describedby` (the artifact leaves it behind).
 - **Other branches:** the retry and the load-error component on the pages of the account, trading and admin branches.
+
+## What stage 4 built (branch 6, `feature/web-design-help-contact`, 2026-11-18)
+
+The help page and the contact page, in code, on the DNA, as approved in the two rounds above. The plan was approved by the user on
+2026-11-18; no QA agent (UI, and one value added to a closed list). The header and the footer are the ones branch 2 built.
+
+**Where it lives**
+
+| Piece            | File                                                            | What it is                                                                                                                                                                                                           |
+| ---------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The help page    | `pages/help/`                                                   | `HelpPage` (the head, the grid), `StopBox`, `HelpIndex`, `HelpGroups`, `HelpAnswer`, `HelpEndCard`, `groupIcons`.                                                                                                    |
+| Its words        | `help/content.ts`, `help/pageContent.ts`                        | The questions and answers (`HELP_STOP` is the stop answer, out of its group; `HELP_ITEMS` is all fifteen) and the title, the index's name, the end card.                                                             |
+| The index        | `dna/document/DocumentIndex.tsx`                                | The index of the legal documents with four optional props: the word before the count (`unit`), the navigation's name (`label`), a picture and a count per row (`rows`) and the grid's class. Defaults are unchanged. |
+| The contact page | `pages/contact/`                                                | `ContactPage` (loading, form or sent, in one `SignInPage`), `ContactForm`, `ReplyAddress`, `ContactSent`, `useContactPage` (adds `failed` and `failures` for Or).                                                    |
+| Its words        | `contact/content.ts`                                            | The sentences around the fields, the notice, the reply address, the ending. The checks' words stay in `validation.ts` and `api/messages.ts`.                                                                         |
+| The topic        | `packages/shared/src/domain/contact.ts`, `lib/contactTopics.ts` | `accessibility` before `other`; the form, the API and the operator's inbox read the one list.                                                                                                                        |
+| The robot        | `dna/icons/tabler/robot.svg`, `RobotIcon`                       | Tabler's robot (the user said yes to the download), for the "בוטים" statistic of the control panel. 27 icons.                                                                                                        |
+
+**What I decided, for the user to know**
+
+1. **The stop answer left its group** (rule 4): `HELP_STOP`, words unchanged, first on the page in the serious zone's note. The groups keep
+   4, 3, 6 and 1 questions, and a test pins that none of the fifteen is lost or said twice.
+2. **The index is the index of the documents, not a new one.** Four optional props, defaults unchanged (the legal pages' tests pass without a
+   line edited). The bar's name had no space between "מתוך 4" and the heading ("...מתוך 4בוטים", the bug stage 3's review fixed in the
+   sketch); it has one now, for both kinds of page.
+3. **The end card is a card of its own, not `SignInCard`.** `SignInCard` is a whole page (the page's `h1`, the spring of a page arriving);
+   at the bottom of a long page its spring would play out of sight. It is `Card` + `OrPeek` + the room Or needs.
+4. **Icons of the groups:** information circle, robot, user, shield. The sketch drew Tabler's "help" (a question mark) for the first
+   group; it is not among the icons and no icon was downloaded for it.
+5. **The contact page is one `SignInPage` for the form and for the ending**, so Or smiles inside the card that held the form and the card
+   does not arrive again. The loading state is the card without Or (`CardPage`).
+6. **A topic for accessibility**, as the user decided on 2026-11-15, and the statement sends people to it (a new version of the statement,
+   2026-11-18, with its fingerprint added). **The security log keeps the topic like any other; the user decided that on 2026-11-18**, and the
+   question - a disability named in a log that outlives the account - is on the lawyer's list (`docs/legal.md`, "Before launch"; L8).
+7. **The select is held with `aria-disabled` while the message is sent** (the sketch left it for stage 4), with the `locked` prop the DNA
+   already had; nothing on the page is `disabled`.
+
+**The browser walk** (a temporary harness with stub clients, deleted after): both pages at 1280, 390 and 320 px, light and dark; the visitor
+and the account (verified and not); every state of the form (empty, errors, sending, refused, sent, the session check that takes long). It
+found three things, fixed with tests: a select that was grey all the time (`:read-only` matches every select, so the held look of a text
+field was on it always - `controlClassName` now keeps that look for text fields only); the address on the "sent" page could leave its full
+stop alone on a line and a long address pushed the page sideways at 320 px (the stop is joined to the address, a long one breaks inside
+itself); and a link reached backwards could be focused behind the bars (below). Held: one `h1` per page, headings one level at a time, no
+sideways scroll at 390 and 320 px, every target 44 px (an inline link has its invisible area), no duplicate id, every `aria-*` reference
+points at something, text contrast 5.07:1 at the lowest in light and 7.36:1 in dark, a choice in the index puts the heading 89 px from the
+top (130 px under the bar on a phone) and focus on it, the bar opens by keyboard and Escape closes it and gives the focus back.
+
+**The reviews.** `accessibility-review`: the page set its scroll padding to 0 and let only a heading clear the bars that stay at the top,
+so a link reached with Shift+Tab could be focused behind them. The page now keeps the band clear (65 px, 114 on a phone) and a heading adds
+only its air (24 px, 16 on a phone); in Chrome a link reached backwards moved from behind the bar to its edge - the rest is the browser's own
+(WCAG 2.2's 2.4.11 is beyond the 2.1 target). `design-critique`: nothing critical; the substituted icon and the width are written above.
+`/code-review` (high effort) found five things, all small: one fixed (a block body around a single return), four left on purpose (below).
+`/security-review` found nothing: no new route, field, host, script or dependency; every text is a React text child, no `innerHTML`; the
+robot is paths only; the one value added to a closed list is validated by the same schema in the API.
+
+**Left on purpose, and what was not measured**
+
+- **The last group is marked only while the reader passes it.** The index follows the section that crosses the middle of the screen; the
+  last group (one question) is followed by the end card, so a jump to the bottom (End, a reload there) leaves group 3 marked. Choosing the
+  group, or scrolling to it, marks it.
+- **The session-check card and the form are two `h1` elements**, so a focus put on the first is lost when the check ends; that happens only
+  on a direct load, since a client-side navigation already knows the session.
+- **The legal page's test keeps its own copy of the observer fake**, so that "the legal pages' tests pass unchanged" stays visible.
+- **`ContactForm` is given the hook's state spread**, though its type names only what it reads.
+- **Not measured:** axe (not installed), the motion (Or's spring and the hop; the pane draws late frames, and the smooth scroll to a group
+  did not run in it at 1280 px - the landing was checked with an instant jump), a real screen reader (what it says for an index row and for
+  the bar), Windows high-contrast mode, a phone.
