@@ -1,20 +1,17 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import { Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import {
   HOME_FACTS,
   HOME_HEADINGS,
   HOME_LEAD,
   HOME_NOTICE,
-  HOME_PENDING_NOTICE,
   HOME_STEPS,
-} from '../home/content.js';
-import { LEGAL_PATHS } from '../lib/legalPaths.js';
-import { RISK } from '../legal/risk.js';
-import { createFakeAuthClient, sampleUser } from '../test/fakeAuthClient.js';
-import { renderApp } from '../test/render.js';
-import { PRICE_WORDS, PROMISES } from '../test/words.js';
-import { HomePage } from './HomePage.js';
+} from '../../../home/content.js';
+import { RISK } from '../../../legal/risk.js';
+import { LEGAL_PATHS } from '../../../lib/legalPaths.js';
+import { renderApp } from '../../../test/render.js';
+import { PRICE_WORDS, PROMISES } from '../../../test/words.js';
+import { VisitorHome } from './VisitorHome.js';
 
 /** The pages a visitor may be sent to from the home page: every one of them is open to someone not signed in. */
 const OPEN_TO_A_VISITOR = [
@@ -26,20 +23,43 @@ const OPEN_TO_A_VISITOR = [
 ];
 
 const renderVisitor = async () => {
-  const view = renderApp(<HomePage />);
+  const view = renderApp(<VisitorHome />);
   await screen.findByRole('heading', { level: 1, name: 'מסחר אוטומטי' });
   return view;
 };
 
-describe('HomePage - a visitor', () => {
-  it('invites a visitor to register or sign in', async () => {
+/** The lead sentence: one paragraph, though a word of it sits in a span of its own (see `LeadSentence`). */
+const lead = () =>
+  screen.getByText(
+    (_content, element) => element?.tagName === 'P' && element.textContent === HOME_LEAD,
+  );
+
+describe('VisitorHome (docs/design/home.md, round 1: "שער" with the taped step cards)', () => {
+  it('invites a visitor to register or sign in, with one orange button', async () => {
     await renderVisitor();
 
     const main = within(screen.getByRole('main'));
-    expect(main.getByRole('link', { name: 'הרשמה' })).toHaveAttribute('href', '/register');
+    const register = main.getByRole('link', { name: 'הרשמה' });
+    expect(register).toHaveAttribute('href', '/register');
     expect(main.getByRole('link', { name: 'התחברות' })).toHaveAttribute('href', '/login');
+    // One filled button on the screen (rule 9 of docs/design.md): the way in is the orange one, the other is an outline.
+    expect(register).toHaveClass('bg-cta');
+    expect(main.getByRole('link', { name: 'התחברות' })).not.toHaveClass('bg-cta');
     // The title is set in an effect, a moment after the heading is in the page.
     await waitFor(() => expect(document.title).toBe('מסחר אוטומטי'));
+  });
+
+  it('puts the site’s name in the one h1, in the card with Or over it', async () => {
+    await renderVisitor();
+
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    const heading = screen.getByRole('heading', { level: 1, name: 'מסחר אוטומטי' });
+    expect(heading).toHaveClass('font-display', 'text-display');
+    expect(document.querySelectorAll('[data-or="peek"]')).toHaveLength(1);
+    // The sentence and the way in are in the same card as the name.
+    const card = heading.parentElement as HTMLElement;
+    expect(within(card).getByRole('link', { name: 'הרשמה' })).toBeInTheDocument();
+    expect(card.textContent).toContain(HOME_LEAD);
   });
 
   it('says the service is being built, before anything else is promised', async () => {
@@ -50,23 +70,34 @@ describe('HomePage - a visitor', () => {
     expect(notice).toBeVisible();
 
     // Above the lead, the buttons and the risk: a visitor reads it before anything invites them in.
-    const lead = screen.getByText(HOME_LEAD);
     const register = screen.getByRole('link', { name: 'הרשמה' });
     const risk = screen.getByRole('region', { name: HOME_HEADINGS.risk });
-    for (const later of [lead, register, risk]) {
+    for (const later of [lead(), register, risk]) {
       expect(notice.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
   });
 
-  it('shows the risk disclosure’s own summary, linked to the whole text, between the way in and the explanation', async () => {
+  it('keeps "בתת-החשבון" whole: it never breaks at its hyphen, and the words of the lead are the content’s own', async () => {
+    await renderVisitor();
+
+    const sentence = lead();
+    const whole = within(sentence).getByText('בתת-החשבון');
+    expect(whole).toHaveClass('whitespace-nowrap');
+    expect(sentence.textContent).toBe(HOME_LEAD);
+  });
+
+  it('shows the risk disclosure’s own summary in a straight serious note, linked to the whole text, between the way in and the explanation', async () => {
     await renderVisitor();
 
     const risk = screen.getByRole('region', { name: HOME_HEADINGS.risk });
     expect(within(risk).getByText(RISK.summary)).toBeVisible();
-    expect(within(risk).getByRole('link', { name: 'לגילוי הסיכונים המלא' })).toHaveAttribute(
-      'href',
-      '/legal/risk',
-    );
+    const link = within(risk).getByRole('link', { name: 'לגילוי הסיכונים המלא' });
+    expect(link).toHaveAttribute('href', '/legal/risk');
+    // The target is at least 44 px (rule 8 of docs/design.md).
+    expect(link).toHaveClass('min-h-11');
+    // The serious zone: a note with a warning icon and no character, no sticker, no tilt, no tape.
+    const note = within(risk).getByRole('note');
+    expect(note.className).not.toMatch(/rotate|before:/);
 
     // The order a reader meets it in: the buttons, then the risk, then how it works.
     const register = screen.getByRole('link', { name: 'הרשמה' });
@@ -75,7 +106,7 @@ describe('HomePage - a visitor', () => {
     expect(risk.compareDocumentPosition(how) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('explains how it works in exactly three numbered steps', async () => {
+  it('explains how it works in exactly three numbered steps, on taped cards that lean a little', async () => {
     await renderVisitor();
 
     const how = screen.getByRole('region', { name: HOME_HEADINGS.how });
@@ -87,15 +118,30 @@ describe('HomePage - a visitor', () => {
       expect(within(step).getByText(String(index + 1))).toBeVisible();
       expect(within(step).getByRole('heading', { level: 3, name: source.title })).toBeVisible();
       expect(within(step).getByText(source.text)).toBeVisible();
+      // The one place on this page where the DNA allows a sticker (marketing and onboarding): it leans, at most 1.2 degrees (the
+      // tape's own turn and the straightening on hover are other classes).
+      const card = step.firstElementChild as HTMLElement;
+      const leans = card.className
+        .split(/\s+/)
+        .filter((name) => /^-?rotate-\[[\d.]+deg\]$/.test(name));
+      expect(leans).toHaveLength(1);
+      expect(
+        Math.abs(Number.parseFloat(leans[0]?.match(/[\d.]+/)?.[0] ?? 'NaN')),
+      ).toBeLessThanOrEqual(1.2);
     });
   });
 
-  it('lists what a person should know: the money, stopping, advice and the lack of a promise', async () => {
+  it('lists what a person should know in straight cards: the money, stopping, advice and the lack of a promise', async () => {
     await renderVisitor();
 
     const facts = screen.getByRole('region', { name: HOME_HEADINGS.facts });
     const items = within(within(facts).getByRole('list')).getAllByRole('listitem');
     expect(items).toHaveLength(HOME_FACTS.length);
+    for (const item of items) {
+      // What speaks of money and loss is never tilted and never taped (docs/design.md, rule 1).
+      expect(item.className).not.toMatch(/rotate|before:/);
+      expect(item.querySelector('[class*="rotate"], [class*="before:"]')).toBeNull();
+    }
     for (const fact of HOME_FACTS) {
       expect(within(facts).getByRole('heading', { level: 3, name: fact.title })).toBeVisible();
       expect(within(facts).getByText(fact.text)).toBeVisible();
@@ -126,7 +172,7 @@ describe('HomePage - a visitor', () => {
     for (const href of hrefs) expect(OPEN_TO_A_VISITOR, String(href)).toContain(href);
   });
 
-  it('has one h1 and four h2 sections, each labelled by its heading', async () => {
+  it('has one h1 and four h2 sections, each labelled by its heading, and every list says it is a list', async () => {
     await renderVisitor();
 
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
@@ -140,6 +186,9 @@ describe('HomePage - a visitor', () => {
     for (const name of headings) {
       expect(screen.getByRole('region', { name: name ?? '' })).toBeInTheDocument();
     }
+    for (const list of document.querySelectorAll('ul, ol')) {
+      expect(list).toHaveAttribute('role', 'list');
+    }
   });
 
   it('promises nothing and names no price anywhere on the page, wherever the words come from', async () => {
@@ -148,72 +197,5 @@ describe('HomePage - a visitor', () => {
     const text = screen.getByRole('main').textContent;
     expect(text).not.toMatch(PROMISES);
     expect(text).not.toMatch(PRICE_WORDS);
-  });
-});
-
-describe('HomePage - a signed-in person', () => {
-  it('shows the same loading screen as the guards while it is still asking who is signed in, and the page only after', async () => {
-    const client = createFakeAuthClient();
-    client.me.mockReturnValue(new Promise(() => undefined));
-
-    renderApp(<HomePage />, { client });
-
-    // The status region is there at once; its card, with the word, comes after 400 ms so that a quick check shows no screen.
-    expect(screen.getByRole('status')).toBeInTheDocument();
-    expect(await screen.findByText('טוען', { selector: 'span' })).toBeInTheDocument();
-    expect(screen.queryByRole('main')).not.toBeInTheDocument();
-  });
-
-  it('sends a signed-in but unverified user to finish verification', async () => {
-    const client = createFakeAuthClient();
-    client.me.mockResolvedValue(sampleUser({ displayName: 'דנה', emailVerified: false }));
-
-    renderApp(
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/verify-email" element={<p>verify email page</p>} />
-      </Routes>,
-      { client },
-    );
-
-    expect(await screen.findByText('verify email page')).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'שלום, דנה' })).not.toBeInTheDocument();
-  });
-
-  it('shows a verified user that the account is ready, with working links and the same notice', async () => {
-    const client = createFakeAuthClient();
-    client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
-
-    renderApp(<HomePage />, { client });
-
-    expect(await screen.findByText(/החשבון מוכן/)).toBeVisible();
-    expect(screen.queryByRole('link', { name: 'לאימות' })).not.toBeInTheDocument();
-
-    const main = within(screen.getByRole('main'));
-    expect(main.getByText(HOME_NOTICE ?? '')).toBeVisible();
-    expect(main.getByRole('link', { name: 'לאסטרטגיות' })).toHaveAttribute('href', '/strategies');
-    expect(main.getByRole('link', { name: 'הבוטים שלי' })).toHaveAttribute('href', '/bots');
-    expect(main.queryByRole('link', { name: 'חשבונות בורסה' })).not.toBeInTheDocument();
-    // The visitor's explanation is not repeated to someone who is already in.
-    expect(main.queryByText(RISK.summary)).not.toBeInTheDocument();
-    expect(main.queryByRole('link', { name: 'הרשמה' })).not.toBeInTheDocument();
-  });
-
-  it('asks a person whose documents changed to accept them, and leaves the bots open but not the strategies', async () => {
-    const client = createFakeAuthClient();
-    client.me.mockResolvedValue(sampleUser({ emailVerified: true, legalPending: ['terms'] }));
-
-    renderApp(<HomePage />, { client });
-
-    const main = within(await screen.findByRole('main'));
-    expect(main.getByText(HOME_NOTICE ?? '')).toBeVisible();
-    expect(main.getByText(HOME_PENDING_NOTICE)).toBeVisible();
-    expect(await main.findByRole('link', { name: 'לאישור המסמכים' })).toHaveAttribute(
-      'href',
-      '/legal/accept',
-    );
-    expect(main.getByRole('link', { name: 'הבוטים שלי' })).toHaveAttribute('href', '/bots');
-    expect(main.queryByRole('link', { name: 'לאסטרטגיות' })).not.toBeInTheDocument();
-    expect(main.queryByText(/החשבון מוכן/)).not.toBeInTheDocument();
   });
 });

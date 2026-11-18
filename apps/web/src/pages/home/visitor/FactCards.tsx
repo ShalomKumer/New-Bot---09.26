@@ -1,0 +1,25 @@
+import { HOME_FACTS, HOME_HEADINGS } from '../../../home/content.js';
+import { CARD_HEADING, SECTION_HEADING } from '../sectionStyles.js';
+
+/**
+ * What a person should know before they sign up, in four clean straight cards: they speak of money and loss, so nothing on them
+ * leans or is taped (docs/design.md, rule 1). Two columns from 720 px.
+ */
+export const FactCards = () => (
+  <section aria-labelledby="home-facts" className="flex flex-col gap-4">
+    <h2 id="home-facts" className={SECTION_HEADING}>
+      {HOME_HEADINGS.facts}
+    </h2>
+    <ul role="list" className="grid gap-3.5 min-[720px]:grid-cols-2">
+      {HOME_FACTS.map((fact) => (
+        <li
+          key={fact.id}
+          className="flex flex-col gap-1.5 rounded-card border border-line bg-surface p-4.5"
+        >
+          <h3 className={CARD_HEADING}>{fact.title}</h3>
+          <p className="leading-7 text-muted">{fact.text}</p>
+        </li>
+      ))}
+    </ul>
+  </section>
+);

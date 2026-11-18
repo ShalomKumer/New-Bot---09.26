@@ -1,9 +1,7 @@
 // The words the bots page says to the person, as data: one place to read them.
 
-export const UNKNOWN_STRATEGY_NAME = 'אסטרטגיה שהוסרה';
-
-export const STRATEGY_OFF_NOTE =
-  'האסטרטגיה הושבתה על ידי מנהל ואינה פעילה יותר: היא לא שולחת אותות קנייה ומכירה, ולכן הבוט שלך עליה הופסק.';
+// Said by this page and by the home page's control panel too: they live in `lib/bots/botWords.ts`.
+export { STRATEGY_OFF_NOTE, UNKNOWN_STRATEGY_NAME } from '../../lib/bots/botWords.js';
 
 export const CONNECTIVITY_NOTE =
   'האתר לא מצליח להתחבר לתת-החשבון (ייתכן שהמפתח שונה, בוטל או שההרשאות הוסרו), ולכן הבוט לא יכול לפעול. בדקו את המפתח וההרשאות אצל הבורסה, או החליפו את המפתח של הבוט.';

@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/Button.js';
 import { Input } from '../../components/ui/Input.js';
 import { Switch } from '../../components/ui/Switch.js';
 import { TextButton } from '../../components/ui/TextButton.js';
+import { BOT_STATE_WORDS } from '../../lib/bots/botWords.js';
 import { ReplaceKeyForm } from './ReplaceKeyForm.js';
 import {
   UNKNOWN_STRATEGY_NAME,
@@ -99,11 +100,11 @@ export const BotRow = (props: BotRowProps) => {
           )}
         </div>
         {strategyOff ? (
-          <span className={PROBLEM_BADGE}>האסטרטגיה הושבתה</span>
+          <span className={PROBLEM_BADGE}>{BOT_STATE_WORDS['strategy-off']}</span>
         ) : connectivityLost ? (
-          <span className={PROBLEM_BADGE}>אין קישוריות</span>
+          <span className={PROBLEM_BADGE}>{BOT_STATE_WORDS['no-link']}</span>
         ) : connection.status === 'disabled' ? (
-          <span className={PROBLEM_BADGE}>מושבת</span>
+          <span className={PROBLEM_BADGE}>{BOT_STATE_WORDS.disabled}</span>
         ) : null}
       </div>
 

@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import { Alert } from '../../components/ui/Alert.js';
 import { Layout } from '../../components/layout/Layout.js';
 import { LoadingState } from '../../components/ui/LoadingState.js';
+import { LOST_LINK_SUMMARY, STRATEGY_BACK_SUMMARY } from '../../lib/bots/botWords.js';
 import { MANAGE_YOURSELF } from './botNotes.js';
 import { useMyBotsPage } from './useMyBotsPage.js';
 import { BotRow } from './BotRow.js';
@@ -40,15 +41,11 @@ export const MyBotsPage = () => {
       )}
 
       {connections !== null && loadError === null && hasReturnedStrategy && (
-        <Alert tone="info">
-          אסטרטגיה שהושבתה חזרה לפעילות. הבוטים שלה נשארו כבויים, ורק אתם יכולים להפעיל אותם.
-        </Alert>
+        <Alert tone="info">{STRATEGY_BACK_SUMMARY}</Alert>
       )}
 
       {connections !== null && loadError === null && hasLostConnectivity && (
-        <Alert tone="info">
-          האתר לא מצליח להתחבר לתת-חשבון אחד או יותר, ולכן הבוטים שלהם לא יכולים לפעול.
-        </Alert>
+        <Alert tone="info">{LOST_LINK_SUMMARY}</Alert>
       )}
 
       {connections !== null && loadError === null && connections.length === 0 && (

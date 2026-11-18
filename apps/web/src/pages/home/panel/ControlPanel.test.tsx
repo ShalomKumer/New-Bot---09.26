@@ -1,0 +1,432 @@
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Connection } from '../../../api/botsClient.js';
+import { ApiError, NetworkError } from '../../../api/http.js';
+import { NETWORK_ERROR_MESSAGE } from '../../../api/messages.js';
+import { HOME_NOTICE, HOME_PENDING_NOTICE } from '../../../home/content.js';
+import {
+  LOST_LINK_SUMMARY,
+  STRATEGY_BACK_SUMMARY,
+  STRATEGY_OFF_NOTE,
+} from '../../../lib/bots/botWords.js';
+import { SITE_NAME } from '../../../lib/site.js';
+import { botOf } from '../../../test/everyBot.js';
+import { createFakeBotsClient } from '../../../test/fakeBotsClient.js';
+import { renderApp } from '../../../test/render.js';
+import { PRICE_WORDS, PROMISES } from '../../../test/words.js';
+import { ControlPanel, type ControlPanelProps } from './ControlPanel.js';
+
+/** A bot of the given state under a name of its own, so that a row and a note can be told apart. */
+const named = (id: string, name: string, connection: Connection): Connection => ({
+  ...connection,
+  id,
+  bot:
+    connection.bot === null
+      ? null
+      : { ...connection.bot, name, symbol: 'ETHUSDT', timeframe: '4h' },
+  account: { ...connection.account, label: `תת-חשבון ${name}` },
+});
+
+const RUNNING = named('c1', 'ETH סווינג', botOf('active', 'active', true));
+const OFF = named('c2', 'BTC מגמה', botOf('paused', 'active', true));
+const RUNNING_TOO = named('c3', 'SOL קצר', botOf('active', 'active', true));
+
+const renderPanel = (
+  bots: readonly Connection[] | 'never',
+  props: Partial<ControlPanelProps> = {},
+) => {
+  const botsClient = createFakeBotsClient();
+  if (bots === 'never') botsClient.listConnections.mockReturnValue(new Promise(() => undefined));
+  else botsClient.listConnections.mockResolvedValue([...bots]);
+  renderApp(<ControlPanel displayName="נועה" documentsPending={false} {...props} />, {
+    botsClient,
+  });
+  return botsClient;
+};
+
+const main = () => within(screen.getByRole('main'));
+
+/** The four statistics as `{label: count}`. */
+const stats = () => {
+  const list = main().getByRole('list', { name: 'סיכום הבוטים' });
+  return Object.fromEntries(
+    within(list)
+      .getAllByRole('listitem')
+      .map((item) => {
+        const [label, count] = [...item.querySelectorAll('p')].map((p) => p.textContent ?? '');
+        return [label, count];
+      }),
+  );
+};
+
+/** The line under the greeting, "N מתוך M הבוטים פעילים". */
+const summary = () =>
+  main().queryByText(
+    (_content, element) =>
+      element?.tagName === 'P' && /מתוך.*הבוטים פעילים/.test(element.textContent),
+  );
+
+describe('ControlPanel - the bots (docs/design/home.md, "The control panel", the "רשימה" layout)', () => {
+  it('greets the person in the page’s one heading and says how many of their bots are running', async () => {
+    renderPanel([RUNNING, OFF, RUNNING_TOO]);
+
+    expect(await screen.findByRole('heading', { level: 3, name: 'ETH סווינג' })).toBeVisible();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('שלום, נועה');
+    expect(summary()).toHaveTextContent('2 מתוך 3 הבוטים פעילים');
+    expect(main().getByText(HOME_NOTICE ?? '')).toBeVisible();
+  });
+
+  it('keeps the tab saying the site’s name: a greeting by name would stay in the history of a shared device (S9)', async () => {
+    renderPanel([RUNNING]);
+
+    await screen.findByRole('heading', { level: 3, name: 'ETH סווינג' });
+    await waitFor(() => expect(document.title).toBe(SITE_NAME));
+    expect(document.title).not.toContain('נועה');
+  });
+
+  it('counts the bots from their real state: how many, how many run, how many do not, how many need attention', async () => {
+    renderPanel([RUNNING, OFF, RUNNING_TOO]);
+
+    await screen.findByRole('heading', { level: 3, name: 'ETH סווינג' });
+    expect(stats()).toEqual({ בוטים: '3', פעילים: '2', 'לא פעילים': '1', 'דורשים טיפול': '0' });
+    // No problem, so no red edge and no warning on the card that counts them.
+    const list = main().getByRole('list', { name: 'סיכום הבוטים' });
+    const attention = within(list).getAllByRole('listitem')[3] as HTMLElement;
+    expect(attention.className).not.toMatch(/border-down/);
+    expect(attention.querySelector('svg')).toBeNull();
+  });
+
+  it('shows each bot as a row: the strategy, "ETHUSDT · 4h · Binance · the sub-account", its state as an icon and a word, and a link that names the bot', async () => {
+    renderPanel([RUNNING, OFF]);
+
+    const running = (await screen.findByRole('heading', { level: 3, name: 'ETH סווינג' })).closest(
+      'li',
+    ) as HTMLElement;
+    expect(running).toHaveTextContent('ETHUSDT · 4h · Binance · תת-חשבון ETH סווינג');
+    expect(within(running).getByText('פעיל')).toBeVisible();
+    // The pair and the timeframe are set apart, left to right.
+    expect(within(running).getByText('ETHUSDT')).toHaveClass('num');
+    const manage = within(running).getByRole('link', { name: 'ניהול הבוט ETH סווינג' });
+    expect(manage).toHaveAttribute('href', '/bots');
+    expect(manage).toHaveTextContent('ניהול');
+
+    const off = screen
+      .getByRole('heading', { level: 3, name: 'BTC מגמה' })
+      .closest('li') as HTMLElement;
+    expect(within(off).getByText('לא פעיל')).toBeVisible();
+    // A state is an icon and a word: both pills carry an icon.
+    expect(running.querySelector('svg')).not.toBeNull();
+    expect(off.querySelector('svg')).not.toBeNull();
+  });
+
+  it('has one h1, one h2 for the section of the bots and one h3 for each bot, and no level skipped', async () => {
+    renderPanel([RUNNING, OFF, RUNNING_TOO]);
+
+    await screen.findByRole('heading', { level: 3, name: 'ETH סווינג' });
+    const levels = within(screen.getByRole('main'))
+      .getAllByRole('heading')
+      .map((heading) => heading.tagName);
+    expect(levels).toEqual(['H1', 'H2', 'H3', 'H3', 'H3']);
+    expect(screen.getByRole('region', { name: 'הבוטים שלי' })).toBeInTheDocument();
+  });
+
+  it('has no button and nothing unavailable: the page links to a bot, it does not turn one on or off (a bot that stops leaves a position unmanaged)', async () => {
+    renderPanel([RUNNING, OFF]);
+
+    await screen.findByRole('heading', { level: 3, name: 'ETH סווינג' });
+    expect(main().queryAllByRole('button')).toEqual([]);
+    expect(main().queryByRole('switch')).not.toBeInTheDocument();
+    expect(screen.getByRole('main').querySelector('[disabled], [aria-disabled]')).toBeNull();
+    for (const list of document.querySelectorAll('ul, ol'))
+      expect(list).toHaveAttribute('role', 'list');
+  });
+
+  it('promises nothing and shows no figure of money or result, whatever the words come from', async () => {
+    renderPanel([RUNNING, OFF, RUNNING_TOO]);
+
+    await screen.findByRole('heading', { level: 3, name: 'ETH סווינג' });
+    const text = screen.getByRole('main').textContent;
+    expect(text).not.toMatch(PROMISES);
+    expect(text).not.toMatch(PRICE_WORDS);
+    expect(text).not.toMatch(/[$₪€%]/);
+  });
+});
+
+describe('ControlPanel - a bot that needs attention', () => {
+  const STRATEGY_OFF = named(
+    'c4',
+    'ETH סווינג',
+    botOf('paused', 'paused', true, 'strategy_deactivated'),
+  );
+  const NO_LINK = named('c5', 'BTC מגמה', botOf('active', 'active', false));
+
+  it('puts a note for each strategy an admin switched off, naming its bot, and one note for a lost link', async () => {
+    renderPanel([STRATEGY_OFF, NO_LINK, RUNNING_TOO]);
+
+    await screen.findByRole('heading', { level: 3, name: 'ETH סווינג' });
+    const note = main().getByText(
+      (_c, element) =>
+        element?.tagName === 'P' && element.textContent === `ETH סווינג. ${STRATEGY_OFF_NOTE}`,
+    );
+    expect(
+      within(note.parentElement as HTMLElement).getByRole('link', {
+        name: 'ניהול הבוט ETH סווינג',
+      }),
+    ).toHaveAttribute('href', '/bots');
+    expect(main().getAllByText(LOST_LINK_SUMMARY)).toHaveLength(1);
+    // The row of the bot and its note both link to it, each naming the bot.
+    expect(main().getAllByRole('link', { name: 'ניהול הבוט ETH סווינג' })).toHaveLength(2);
+  });
+
+  it('says it in the pill too, in words: "האסטרטגיה הושבתה" and "אין קישוריות", never "פעיל"', async () => {
+    renderPanel([STRATEGY_OFF, NO_LINK, RUNNING_TOO]);
+
+    const off = (await screen.findByRole('heading', { level: 3, name: 'ETH סווינג' })).closest(
+      'li',
+    ) as HTMLElement;
+    expect(within(off).getByText('האסטרטגיה הושבתה')).toBeVisible();
+    expect(within(off).queryByText('פעיל')).not.toBeInTheDocument();
+    const lost = screen
+      .getByRole('heading', { level: 3, name: 'BTC מגמה' })
+      .closest('li') as HTMLElement;
+    expect(within(lost).getByText('אין קישוריות')).toBeVisible();
+    expect(within(lost).queryByText('פעיל')).not.toBeInTheDocument();
+  });
+
+  it('counts them under "דורשים טיפול", with the red edge and the warning, and keeps the notes out of the announcements (they are the page, not an event)', async () => {
+    renderPanel([STRATEGY_OFF, NO_LINK, RUNNING_TOO]);
+
+    await screen.findByRole('heading', { level: 3, name: 'ETH סווינג' });
+    expect(stats()).toEqual({ בוטים: '3', פעילים: '1', 'לא פעילים': '0', 'דורשים טיפול': '2' });
+    const list = main().getByRole('list', { name: 'סיכום הבוטים' });
+    const attention = within(list).getAllByRole('listitem')[3] as HTMLElement;
+    expect(attention.className).toMatch(/border-down/);
+    expect(attention.querySelector('svg')).not.toBeNull();
+    expect(main().queryAllByRole('alert')).toEqual([]);
+  });
+
+  it('counts a bot the system disabled as needing attention, says "מושבת", and does not show the reason a server gave (S4)', async () => {
+    const disabled = {
+      ...named('c6', 'ETH סווינג', botOf('disabled', 'active', true)),
+      disabledReason: 'text from the exchange that must stay on the bots page',
+    };
+    renderPanel([disabled, RUNNING_TOO]);
+
+    const row = (await screen.findByRole('heading', { level: 3, name: 'ETH סווינג' })).closest(
+      'li',
+    ) as HTMLElement;
+    expect(within(row).getByText('מושבת')).toBeVisible();
+    expect(stats()['דורשים טיפול']).toBe('1');
+    expect(screen.getByRole('main').textContent).not.toContain('must stay on the bots page');
+  });
+
+  it('tells a person whose strategy came back that their bot stays off until they turn it on, and counts it as not running', async () => {
+    const back = named('c7', 'ETH סווינג', botOf('paused', 'active', true, 'strategy_deactivated'));
+    renderPanel([back, RUNNING_TOO]);
+
+    await screen.findByRole('heading', { level: 3, name: 'ETH סווינג' });
+    expect(main().getByText(STRATEGY_BACK_SUMMARY)).toBeVisible();
+    expect(stats()).toEqual({ בוטים: '2', פעילים: '1', 'לא פעילים': '1', 'דורשים טיפול': '0' });
+  });
+});
+
+describe('ControlPanel - documents waiting and no bots yet', () => {
+  it('asks a person whose documents changed to accept them, with the one orange button, and leaves the bots open but not the strategies', async () => {
+    renderPanel([RUNNING, OFF], { documentsPending: true });
+
+    await screen.findByRole('heading', { level: 3, name: 'ETH סווינג' });
+    expect(main().getByText(HOME_PENDING_NOTICE)).toBeVisible();
+    const accept = main().getByRole('link', { name: 'לאישור המסמכים' });
+    expect(accept).toHaveAttribute('href', '/legal/accept');
+    const orange = main()
+      .getAllByRole('link')
+      .filter((link) => /\bbg-cta\b/.test(link.className));
+    expect(orange).toEqual([accept]);
+    expect(main().queryByRole('link', { name: 'לאסטרטגיות' })).not.toBeInTheDocument();
+  });
+
+  it('shows the first step to a person with no bots: no statistics, no "0 of 0", and "לאסטרטגיות" as the one orange button', async () => {
+    renderPanel([]);
+
+    expect(await screen.findByText('עדיין אין לך בוטים.')).toBeVisible();
+    expect(main().getByText(/החשבון מוכן/)).toBeVisible();
+    const toStrategies = main().getByRole('link', { name: 'לאסטרטגיות' });
+    expect(toStrategies).toHaveAttribute('href', '/strategies');
+    expect(
+      main()
+        .getAllByRole('link')
+        .filter((link) => /\bbg-cta\b/.test(link.className)),
+    ).toEqual([toStrategies]);
+    expect(main().queryByRole('list', { name: 'סיכום הבוטים' })).not.toBeInTheDocument();
+    expect(summary()).toBeNull();
+    // The heading of the section is there, with the card inside the section.
+    const section = screen.getByRole('region', { name: 'הבוטים שלי' });
+    expect(within(section).getByText('עדיין אין לך בוטים.')).toBeVisible();
+  });
+
+  it('leaves out the way to a door that is shut: documents waiting and no bots shows only the documents’ button', async () => {
+    renderPanel([], { documentsPending: true });
+
+    expect(await screen.findByText('עדיין אין לך בוטים.')).toBeVisible();
+    expect(main().getByRole('link', { name: 'לאישור המסמכים' })).toBeVisible();
+    expect(main().queryByRole('link', { name: 'לאסטרטגיות' })).not.toBeInTheDocument();
+    expect(main().queryByText(/החשבון מוכן/)).not.toBeInTheDocument();
+  });
+});
+
+describe('ControlPanel - while the bots load, and when they could not be loaded', () => {
+  it('shows the heading of the section and the icon and the word while it waits, and nothing that comes from the bots', async () => {
+    renderPanel('never', { documentsPending: true });
+
+    expect(await screen.findByText('טוען', { selector: 'span' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'הבוטים שלי' })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('שלום, נועה');
+    expect(summary()).toBeNull();
+    expect(main().queryByRole('list', { name: 'סיכום הבוטים' })).not.toBeInTheDocument();
+    // What does not depend on the bots is already there.
+    expect(main().getByText(HOME_PENDING_NOTICE)).toBeVisible();
+  });
+
+  it('says in words chosen by the error’s code that they could not be loaded, and offers a retry where a retry can succeed', async () => {
+    const botsClient = createFakeBotsClient();
+    botsClient.listConnections.mockRejectedValue(new NetworkError());
+    renderApp(<ControlPanel displayName="נועה" documentsPending={false} />, { botsClient });
+
+    expect(await screen.findByText(NETWORK_ERROR_MESSAGE)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'נסו שוב' })).toBeVisible();
+  });
+
+  it('shows no summary, no statistics and no note about bots after a failure: never "0 of 0" and never "no problems"', async () => {
+    const botsClient = createFakeBotsClient();
+    botsClient.listConnections.mockRejectedValue(new NetworkError());
+    renderApp(<ControlPanel displayName="נועה" documentsPending={true} />, { botsClient });
+
+    expect(await screen.findByText(NETWORK_ERROR_MESSAGE)).toBeVisible();
+    expect(summary()).toBeNull();
+    expect(main().queryByRole('list', { name: 'סיכום הבוטים' })).not.toBeInTheDocument();
+    expect(main().queryByText(LOST_LINK_SUMMARY)).not.toBeInTheDocument();
+    expect(main().queryByText('עדיין אין לך בוטים.')).not.toBeInTheDocument();
+    // The note about documents does not depend on the bots, so it stays.
+    expect(main().getByText(HOME_PENDING_NOTICE)).toBeVisible();
+  });
+
+  it('moves focus to the heading of the section when the retry is pressed, and the heading is still there, with focus, when the retry finds no bots (A3)', async () => {
+    const user = userEvent.setup();
+    const botsClient = createFakeBotsClient();
+    botsClient.listConnections.mockRejectedValueOnce(new NetworkError());
+    botsClient.listConnections.mockResolvedValue([]);
+    renderApp(<ControlPanel displayName="נועה" documentsPending={false} />, { botsClient });
+
+    await user.click(await screen.findByRole('button', { name: 'נסו שוב' }));
+
+    const heading = screen.getByRole('heading', { level: 2, name: 'הבוטים שלי' });
+    expect(heading).toHaveFocus();
+    expect(await screen.findByText('עדיין אין לך בוטים.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'נסו שוב' })).not.toBeInTheDocument();
+    // The same heading, never replaced, so focus did not fall to the top of the document.
+    expect(screen.getByRole('heading', { level: 2, name: 'הבוטים שלי' })).toBe(heading);
+    expect(heading).toHaveFocus();
+    expect(botsClient.listConnections).toHaveBeenCalledTimes(2);
+  });
+
+  it('offers no retry for an answer a second try would not change, and never shows the server’s own words (S4)', async () => {
+    const botsClient = createFakeBotsClient();
+    botsClient.listConnections.mockRejectedValue(
+      new ApiError(429, 'TOO_MANY_REQUESTS', 'text from the server that must not be shown'),
+    );
+    renderApp(<ControlPanel displayName="נועה" documentsPending={false} />, { botsClient });
+
+    await screen.findByRole('heading', { level: 2, name: 'הבוטים שלי' });
+    await waitFor(() => expect(screen.getAllByRole('alert').length).toBeGreaterThan(0));
+    expect(screen.queryByRole('button', { name: 'נסו שוב' })).not.toBeInTheDocument();
+    expect(screen.getByRole('main').textContent).not.toContain('must not be shown');
+  });
+});
+
+// What the browser walk of 2026-11-17 found, pinned so that it does not come back.
+describe('ControlPanel - two things the walk found', () => {
+  it('keeps the state pill as small as its words on a phone: a grid item is stretched across its column, so the pill sits in a box that shrinks to it', async () => {
+    renderPanel([RUNNING]);
+
+    const row = (await screen.findByRole('heading', { level: 3, name: 'ETH סווינג' })).closest(
+      'li',
+    ) as HTMLElement;
+    const pill = within(row).getByText('פעיל').closest('span') as HTMLElement;
+    expect(pill.parentElement?.parentElement).toBe(row);
+    expect(pill.parentElement).toHaveClass('justify-self-start');
+  });
+
+  it('starts the link of a note at the start of the line: the base class of a text action centres itself in a flex column, so the link is not a child of one', async () => {
+    renderPanel([
+      named('c4', 'ETH סווינג', botOf('paused', 'paused', true, 'strategy_deactivated')),
+    ]);
+
+    const link = (
+      await screen.findAllByRole('link', { name: 'ניהול הבוט ETH סווינג' })
+    )[0] as HTMLElement;
+    const note = link.closest('[class*="rounded-alert"]') as HTMLElement;
+    expect(note).not.toBeNull();
+    expect(link.parentElement?.className ?? '').not.toMatch(/\bflex\b/);
+  });
+});
+
+// What the accessibility review of 2026-11-17 found: what a screen reader does with a page whose notes arrive after the load.
+describe('ControlPanel - what a screen reader gets', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('has the region that speaks the notes on the page BEFORE the bots arrive, so that a note that comes in above the reading place is announced, not missed', async () => {
+    const botsClient = createFakeBotsClient();
+    let deliver: (connections: Connection[]) => void = () => undefined;
+    botsClient.listConnections.mockReturnValue(
+      new Promise<Connection[]>((resolve) => {
+        deliver = resolve;
+      }),
+    );
+    renderApp(<ControlPanel displayName="נועה" documentsPending={false} />, { botsClient });
+    const before = main().getAllByRole('status');
+
+    await act(async () => {
+      deliver([named('c4', 'ETH סווינג', botOf('paused', 'paused', true, 'strategy_deactivated'))]);
+    });
+
+    const note = await screen.findByText(
+      (_c, element) =>
+        element?.tagName === 'P' && element.textContent === `ETH סווינג. ${STRATEGY_OFF_NOTE}`,
+    );
+    const region = note.closest('[role="status"]') as HTMLElement;
+    expect(region).not.toBeNull();
+    // The same element was already on the page while the bots loaded: that is what makes the screen reader speak what arrives in it.
+    expect(before).toContain(region);
+    // And the notes inside it do not speak twice: none of them is a region of its own.
+    expect(region.querySelectorAll('[role="status"], [role="alert"]')).toHaveLength(0);
+  });
+
+  it('speaks a strategy that came back the same way, in the one region, and not as a region of its own', async () => {
+    renderPanel([
+      named('c7', 'ETH סווינג', botOf('paused', 'active', true, 'strategy_deactivated')),
+    ]);
+
+    const note = await screen.findByText(STRATEGY_BACK_SUMMARY);
+    const region = note.closest('[role="status"]') as HTMLElement;
+    expect(region.querySelectorAll('[role="status"], [role="alert"]')).toHaveLength(0);
+  });
+
+  it('does not move focus when the refresh of a long load is pressed: the button stays, so there is no reason to leave it (only the retry of an error moves focus to the heading)', () => {
+    vi.useFakeTimers();
+    const botsClient = renderPanel('never');
+
+    act(() => {
+      vi.advanceTimersByTime(8000);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'רענון' }));
+
+    expect(botsClient.listConnections).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('heading', { level: 2, name: 'הבוטים שלי' })).not.toHaveFocus();
+    // The refresh is still there to press again.
+    expect(screen.getByRole('button', { name: 'רענון' })).toBeInTheDocument();
+  });
+});

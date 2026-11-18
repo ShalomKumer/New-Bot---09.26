@@ -11,7 +11,7 @@ import { createFakeBotsClient } from './test/fakeBotsClient.js';
 import { createFakeContactClient } from './test/fakeContactClient.js';
 
 // A page that crashes while it renders, in place of the home page: the router's `Routes` sit inside the error boundary of the app.
-vi.mock('./pages/HomePage.js', () => ({
+vi.mock('./pages/home/HomePage.js', () => ({
   HomePage: () => {
     throw new Error('MongoServerError: connection <10.0.0.4> refused');
   },

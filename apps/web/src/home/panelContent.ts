@@ -1,0 +1,38 @@
+// The words of the signed-in home, the control panel (docs/design/home.md, "The control panel"). What the site already said keeps its
+// place: the notice and the pending-documents note are in `content.ts`, the notes about a bot in `lib/bots/botWords.ts`. What was
+// written by that design (a proposal the user approved with the layout) is marked. No figure of money, no result, no promise
+// (H1): a count of the person's own bots is allowed, a gain or a loss is not.
+
+/** The greeting, the page's title (the tab keeps saying the site's name, so a name never stays in the history of a shared device, S9). */
+export const greeting = (displayName: string): string => `שלום, ${displayName}`;
+
+/** The heading of the section of the bots. It is on the page in every state - loading, failed, empty and full - so that a retry can put focus on it. */
+export const PANEL_BOTS_HEADING = 'הבוטים שלי';
+
+/** The line under the greeting: "2 of 3 bots are running" (written by this design). The numbers are set apart where they are shown. */
+export const PANEL_SUMMARY = { of: 'מתוך', rest: 'הבוטים פעילים' } as const;
+
+/** The label of the row of statistics, for a screen reader (the site's words from the sketch). */
+export const PANEL_STATS_LABEL = 'סיכום הבוטים';
+
+/** The four counts (written by this design). */
+export const PANEL_STAT_LABELS = {
+  total: 'בוטים',
+  running: 'פעילים',
+  idle: 'לא פעילים',
+  attention: 'דורשים טיפול',
+} as const;
+
+/** What a person with no bots yet is told, and the one button of that state. The "ready" line is not said while documents wait: the strategies are closed until they are accepted. */
+export const PANEL_EMPTY = {
+  none: 'עדיין אין לך בוטים.',
+  ready: 'החשבון מוכן. בחרו אסטרטגיה וחברו תת-חשבון בבורסה כדי להתחיל.',
+  toStrategies: 'לאסטרטגיות',
+} as const;
+
+/** The link of a row and of a note to the bots page. Its accessible name says which bot: a control repeated on every row names its row (rule 7 of docs/design/home.md). */
+export const PANEL_MANAGE = 'ניהול';
+export const manageLabel = (botName: string): string => `${PANEL_MANAGE} הבוט ${botName}`;
+
+/** The text of the link from a note to the bots page. It is its own words, not the section's heading: renaming the one must not rename the other. */
+export const PANEL_TO_BOTS = 'הבוטים שלי';

@@ -7,6 +7,7 @@ import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { focusPageHeading } from '../../lib/focusPageHeading.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
+import { isLinkLost, isStrategyOff, strategyCameBack } from '../../lib/bots/botState.js';
 import { startedConnectionIdOf } from './startedState.js';
 
 /**
@@ -100,18 +101,9 @@ export const useMyBotsPage = () => {
     announcedStart.current = true;
     announce('הבוט חובר לתת-החשבון. הצעד הבא: להעביר דולרים לתת-החשבון בבורסה.');
   }, [started, announce]);
-  const hasSwitchedOffStrategy = rows.some(
-    (connection) => connection.bot === null || connection.bot.status !== 'active',
-  );
-  const hasReturnedStrategy = rows.some(
-    (connection) =>
-      connection.bot?.status === 'active' &&
-      connection.status === 'paused' &&
-      connection.pauseReason === 'strategy_deactivated',
-  );
-  const hasLostConnectivity = rows.some(
-    (connection) => connection.status !== 'disabled' && !connection.account.isUsable,
-  );
+  const hasSwitchedOffStrategy = rows.some(isStrategyOff);
+  const hasReturnedStrategy = rows.some(strategyCameBack);
+  const hasLostConnectivity = rows.some(isLinkLost);
 
   return {
     connections,
