@@ -1,20 +1,25 @@
-/* The page of a long document (docs/design/legal.md). What a class cannot say is here: how far a heading clears the bars that stay at
-   the top of the screen, when the page may scroll smoothly, and what is printed. */
+/* The page of a long document (docs/design/legal.md; the help page is one too). What a class cannot say is here: how far the page clears
+   the bars that stay at the top of the screen, when it may scroll smoothly, and what is printed. */
 
-/* The old look keeps a scroll padding on the page for its own bar (globals.css); it would be added to the margin below, so on a
-   document it is off and the margin alone says how far a heading clears what stays at the top. */
+/* What stays at the top is the site's bar (65 px) and, below 900 px, the bar of the index (49 px). The PAGE keeps that band clear
+   (`scroll-padding-top`), so that anything the browser scrolls to - a heading chosen in the index, and a link reached with Shift+Tab,
+   which would otherwise be focused behind the bars where nobody sees it - lands below it. The old look's own padding for its own
+   bar (globals.css) is replaced here, not added to. A heading adds only a little air of its own. */
 html:has([data-document]) {
-  scroll-padding-top: 0;
+  scroll-padding-top: calc(65px + 49px);
 }
 
-/* A section's heading clears the site's bar (65 px) and, below 900 px, the bar of the index (49 px), plus a little air. */
 [data-look='dna'] .document-heading {
-  scroll-margin-top: calc(65px + 49px + 16px);
+  scroll-margin-top: 16px;
 }
 
 @media (min-width: 900px) {
+  html:has([data-document]) {
+    scroll-padding-top: 65px;
+  }
+
   [data-look='dna'] .document-heading {
-    scroll-margin-top: calc(65px + 24px);
+    scroll-margin-top: 24px;
   }
 }
 
