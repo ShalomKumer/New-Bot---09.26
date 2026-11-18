@@ -4,7 +4,7 @@ import type { LegalDocumentContent } from './content.js';
  * The day this text went on the site: what "נוסח מיום" says. The statement is not an account document (nobody accepts it), so it has
  * no version in `@app/shared`; a test pins its text to this date the way the three documents are pinned (`accessibility.test.ts`).
  */
-export const ACCESSIBILITY_VERSION = '2026-11-15';
+export const ACCESSIBILITY_VERSION = '2026-11-18';
 
 /**
  * The accessibility statement (iron rule A6), in the layout of every document of the site. It is a DRAFT for a lawyer, drafted on
@@ -74,7 +74,7 @@ export const ACCESSIBILITY: LegalDocumentContent = {
     {
       heading: 'איך כדאי לפנות',
       paragraphs: [
-        'בפנייה כדאי לכתוב באיזה דף נתקלתם בבעיה, באיזה דפדפן ומכשיר, ואם אתם משתמשים בטכנולוגיה מסייעת. אפשר לכתוב גם דרך דף יצירת הקשר, לבחור בנושא "אחר" ולציין שהפנייה בנושא נגישות.',
+        'בפנייה כדאי לכתוב באיזה דף נתקלתם בבעיה, באיזה דפדפן ומכשיר, ואם אתם משתמשים בטכנולוגיה מסייעת. אפשר לכתוב גם דרך דף יצירת הקשר ולבחור בנושא "נגישות".',
         'נשתדל להשיב תוך [מספר ימי עבודה - למילוי] ימי עבודה.',
         '[הערה לעורך הדין: לבדוק אם צריך להפנות כאן גם לנציבות שוויון זכויות לאנשים עם מוגבלות.]',
       ],

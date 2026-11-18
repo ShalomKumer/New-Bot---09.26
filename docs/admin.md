@@ -244,7 +244,7 @@ field is set (a test pins it):
   `pnpm admin:reset-2fa <email>` is run only after that). A visitor's message expires after 180 days
   (`VISITOR_MESSAGE_TTL_SECONDS`, a partial TTL index) and goes at once with a deleted account that had the address.
 
-**What is stored.** `topic` (one typed list in `@app/shared`: account, bots, exchange, privacy, other), the text (10 to
+**What is stored.** `topic` (one typed list in `@app/shared`: account, bots, exchange, privacy, accessibility, other), the text (10 to
 2,000 characters, plain text: line breaks and tabs, no other control character, and none of the characters that change the
 direction of the text around them - overrides, embeddings, isolates - or split a line (U+2028/2029); the page shows it as text with its
 line breaks, never as markup and never as a link), `state` (`open` or `handled`), when it was handled and by whom

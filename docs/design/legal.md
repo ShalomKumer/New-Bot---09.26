@@ -96,8 +96,9 @@ audit has been done; what it did, what is known not to be accessible, and how to
   the date, which screen readers were really tried (and when), and three notes to the lawyer (who is bound, which edition of
   the standard, whether to point to the Commission for Equal Rights of Persons with Disabilities). It cannot be filled
   before the operator's details (L11).
-- **The contact form** has no topic "accessibility" (a closed list that is stored), so the text says to choose "אחר" and
-  say so. Adding the topic is a decision for stage 4.
+- **The contact form** had no topic "accessibility" (a closed list that is stored), so the text said to choose "אחר" and
+  say so. The topic was added in stage 4, branch 6 (2026-11-18) and the statement now says to choose "נגישות" (a new version of
+  the statement, `ACCESSIBILITY_VERSION` 2026-11-18).
 
 ## The rules these pages set
 
@@ -167,7 +168,7 @@ third-party host, and not one word of the three approved texts (their fingerprin
   choice, on Escape (focus back to the bar) and when focus moves out of it.
 - **The old look's scroll padding is off on a document.** The browser walk found it added to the heading's margin, so a chosen section landed 72 px lower than meant.
 - **The old layout's skip link is 46 px high when it shows** (it was 38), like the new shell's: rule 6 above.
-- **The accessibility topic of the contact form** is added in branch 6 (help and contact), as the user decided; the statement keeps "choose אחר" until then.
+- **The accessibility topic of the contact form** was added in branch 6 (help and contact), as the user decided (2026-11-18); the statement says "choose נגישות" since then.
 
 ### What walking it in a browser found
 

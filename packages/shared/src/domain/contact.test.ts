@@ -9,6 +9,12 @@ import {
 } from './contact.js';
 
 describe('contactTopicSchema', () => {
+  it('has the topic accessibility, before "other" (iron rule A6: the statement sends people to it)', () => {
+    expect(contactTopicSchema.safeParse('accessibility').success).toBe(true);
+    expect(CONTACT_TOPICS.indexOf('accessibility')).toBeLessThan(CONTACT_TOPICS.indexOf('other'));
+    expect(CONTACT_TOPICS.at(-1)).toBe('other');
+  });
+
   it('accepts the listed topics and nothing else', () => {
     for (const topic of CONTACT_TOPICS)
       expect(contactTopicSchema.safeParse(topic).success).toBe(true);
