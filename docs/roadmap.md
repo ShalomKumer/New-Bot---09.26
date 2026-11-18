@@ -143,12 +143,15 @@ the document)`: the test found the heading, and the app was rebuilt below `AuthP
     does not have; the test was updated. Green: the last two, with the machine to itself (0 of 168 and 0 of 99 samples; shared 84, api 1783, web 2233 tests, licences 114 packages).
   - **Count since the CI race, `feature/web-design-home` (2026-11-17):** 1 more full `pnpm verify` run, of the branch: 86 in all since the change, 72 green and 14 red. Green on the first attempt, with the machine
     almost to itself (2 of 152 samples; shared 84, api 1783, web 2288 tests, licences 114 packages).
-  - **Count since the CI race, `feature/web-design-help-contact` (2026-11-18):** 2 more full `pnpm verify` runs, both of the branch: 88 in all since the
-    change, 73 green and 15 red. The red one had the machine to itself (0 of 135 samples), so it was real: three web tests my own
-    narrower runs had not covered (the statement's date, and two routing tests that waited for a title the contact page's waiting card
-    replaces). Fixed; the second run was green on the first attempt, again with the machine to itself (0 of 96; shared 85, api 1783,
-    web 2326 tests, licences 114 packages). Lesson kept: a change to a shared constant or a page's first render is verified with the
-    whole web suite, not with the folders it was written in.
+  - **Count since the CI race, `feature/web-design-help-contact` (2026-11-18):** 5 more full `pnpm verify` runs, all of the branch (the `/ship` ones
+    included): 91 in all since the change, 74 green and 17 red. The first was red with the machine to itself (0 of 135 samples), so
+    it was real: three web tests my own narrower runs had not covered (the statement's date, and two routing tests that waited for a
+    title the contact page's waiting card replaces); fixed, and the next run was green (0 of 96; shared 85, api 1783, web 2326 tests,
+    licences 114 packages). The `/ship` run was red with the sampler's machine to itself (0 of 131) but the symptoms were the machine's:
+    two 15 s test timeouts and workers that did not start, with the user's own `pnpm dev` (the API and `tsc` in watch mode) running and
+    3.5 of 13.9 GB free; the next attempt was red with the other project's tests present (24 of 129 samples) and the one after it
+    green (16 of 141). Lesson kept: a change to a shared constant or a page's first render is verified with the whole web suite, not
+    with the folders it was written in.
   - `apps/web` runs vitest 5 and `apps/api` with `packages/shared` run vitest 2.1.9. No one command-line worker flag fits both (2 refuses a lone `--maxWorkers`, because `minWorkers` defaults to the CPU count minus one; 5 refuses `--minWorkers`), which is why a cap for one package needs its own config. Aligning the versions is a `chore/` of its own, not scheduled.
 - **The code restructure before stage 4 (the user, 2026-10-19):** not a deletion - a pass over all the code written so far (`apps/api`, `apps/web`, `packages/shared`) that moves it to the folder and file order an experienced programmer would choose, so a newcomer sees what happens and where each thing lives, with no change in behaviour (the tests stay green throughout). It follows the architecture rule of `CLAUDE.md` ("Code conventions"): small files with one job, UI, logic and API calls apart, a short comment on each function, and the folder structure shown before any code. The read-only audit is done (2026-11-03, `docs/restructure.md`); its four branches are "Committed next", and each one's plan is approved by the user before anything moves. **Decided by the user (2026-11-03):** the removal of the route `PATCH /api/connections/:id/account` and of a strategy's `imageUrl`, which `docs/design/trading.md` had placed in the restructure, moved to stage 4 (a removal changes behaviour); the audit is written on Opus and the moves done on Sonnet.
 - **Reminders:**
