@@ -1,10 +1,11 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { invalidFieldsOf } from '../../api/fieldErrors.js';
 import { ApiError } from '../../api/http.js';
 import { describeError, SECRET_IN_MESSAGE } from '../../api/messages.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useAuth } from '../../contexts/AuthContext.js';
+import { CONTACT_SENT } from '../../contact/content.js';
 import { useContactClient } from '../../contexts/ContactClientContext.js';
 import { focusPageHeading } from '../../lib/focusPageHeading.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
@@ -21,7 +22,9 @@ interface Errors {
 
 /**
  * The state of the contact form: its values and checks, the request as a visitor or as an
- * account, and what each answer of the API means for the form.
+ * account, and what each answer of the API means for the form. `failed` and `failures` are what the
+ * page tells Or: whether something is wrong now, and how many times it went wrong (so the movement
+ * plays again for a second mistake).
  */
 export const useContactPage = () => {
   const { user, loading } = useAuth();
@@ -34,8 +37,8 @@ export const useContactPage = () => {
   const [formError, setFormError] = useState<string | undefined>(undefined);
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
+  const [failures, setFailures] = useState(0);
   const { formRef, focusFirstInvalid } = useFocusFirstInvalid();
-  const addressNoteId = useId();
 
   // The form is replaced by the confirmation: hand the focus to the page, not to nowhere.
   useEffect(() => {
@@ -54,6 +57,7 @@ export const useContactPage = () => {
     };
     if (found.email !== undefined || found.topic !== undefined || found.message !== undefined) {
       setErrors(found);
+      setFailures((count) => count + 1);
       focusFirstInvalid();
       return;
     }
@@ -65,8 +69,9 @@ export const useContactPage = () => {
       if (user === null) await client.sendAsVisitor({ email: email.trim(), topic, message: text });
       else await client.sendAsAccount({ topic, message: text });
       setSent(true);
-      announce('הפנייה נשלחה');
+      announce(CONTACT_SENT.announcement);
     } catch (error) {
+      setFailures((count) => count + 1);
       const fields = invalidFieldsOf(error);
       if (fields.size > 0) {
         setErrors({
@@ -91,6 +96,9 @@ export const useContactPage = () => {
   const clear = (field: keyof Errors) =>
     setErrors((current) => ({ ...current, [field]: undefined }));
 
+  const failed =
+    formError !== undefined || Object.values(errors).some((text) => text !== undefined);
+
   return {
     user,
     loading,
@@ -104,9 +112,13 @@ export const useContactPage = () => {
     formError,
     submitting,
     sent,
+    failed,
+    failures,
     formRef,
-    addressNoteId,
     handleSubmit,
     clear,
   };
 };
+
+/** What the form and its pieces read from the hook. */
+export type ContactPageState = ReturnType<typeof useContactPage>;
