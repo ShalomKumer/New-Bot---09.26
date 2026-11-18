@@ -24,6 +24,23 @@ export interface HelpGroup {
 export const HELP_NOTICE: string | null = SERVICE_NOTICE;
 
 /**
+ * The answer people need when everything goes wrong: how to stop all trading at once, even if this site is down. It is not in a group: the
+ * help page shows it first, in the serious zone's note, above the index (docs/design/help-contact.md, rule 4), and the index counts only
+ * the questions of the groups. Its words are the ones it always had.
+ */
+export const HELP_STOP: HelpItem = {
+  id: 'stop-now',
+  question: 'איך עוצרים הכול מיד, גם אם האתר לא זמין?',
+  answer: [
+    'היכנסו לחשבון שלכם בבורסה ומחקו או השביתו את מפתח ה-API של תת-החשבון. בלי המפתח אי אפשר לפעול בחשבון, וזה לא תלוי באתר שלנו.',
+    'סגירה של פוזיציות פתוחות נעשית בבורסה בלבד.',
+  ],
+};
+
+/** The answer that wears the serious zone's mark wherever it is shown: it is about risk and about the money (rule 5 of docs/design/help-contact.md). */
+export const HELP_SERIOUS_IDS: ReadonlySet<string> = new Set(['result']);
+
+/**
  * The questions and answers of the help page, as data, in the order they are shown. Every answer says
  * what the site does TODAY; when the product changes, the answer changes in the same change. The words
  * are a draft for a lawyer, like the three legal texts: no advice, and no promise of a result.
@@ -96,14 +113,6 @@ export const HELP_GROUPS: readonly HelpGroup[] = [
           'מחיקת בוט מוחקת מהאתר את המפתח שלו. היא אינה סוגרת פוזיציות פתוחות ואינה מבטלת פקודות שכבר נשלחו לבורסה. את זה עושים בבורסה.',
         ],
         links: [{ to: '/bots', label: 'הבוטים שלי' }],
-      },
-      {
-        id: 'stop-now',
-        question: 'איך עוצרים הכול מיד, גם אם האתר לא זמין?',
-        answer: [
-          'היכנסו לחשבון שלכם בבורסה ומחקו או השביתו את מפתח ה-API של תת-החשבון. בלי המפתח אי אפשר לפעול בחשבון, וזה לא תלוי באתר שלנו.',
-          'סגירה של פוזיציות פתוחות נעשית בבורסה בלבד.',
-        ],
       },
     ],
   },
@@ -179,4 +188,10 @@ export const HELP_GROUPS: readonly HelpGroup[] = [
       },
     ],
   },
+];
+
+/** Every question and answer of the page, the stop answer first: what its text and its tests are made of. */
+export const HELP_ITEMS: readonly HelpItem[] = [
+  HELP_STOP,
+  ...HELP_GROUPS.flatMap((group) => group.items),
 ];
