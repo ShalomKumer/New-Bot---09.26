@@ -44,6 +44,7 @@ export const Select = ({
         className={controlClassName(
           aria.hasError,
           `h-(--h-control) px-4 ${locked ? 'cursor-not-allowed bg-surface-2' : 'cursor-pointer'}`,
+          { holdable: false },
         )}
         onChange={(event) => {
           if (!locked) onChange?.(event);

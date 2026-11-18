@@ -21,9 +21,12 @@ export const ContactSent = ({ address, fromAccount }: ContactSentProps) => (
     <Alert tone="success" silent>
       {CONTACT_SENT.ok}
     </Alert>
-    <p>
+    {/* A long address breaks inside itself rather than push the page sideways, and the full stop is joined to it (U+2060): a stop alone on
+        the next line is not a sentence's end. */}
+    <p className="[overflow-wrap:anywhere]">
       {fromAccount ? CONTACT_SENT.toAccount : CONTACT_SENT.toVisitor}
-      <Address>{address}</Address>.
+      <Address>{address}</Address>
+      {'\u2060'}.
     </p>
     <p className="text-small text-muted">{CONTACT_SENT.note}</p>
     <Link to="/help" className={buttonClassName('outline', 'w-full')}>

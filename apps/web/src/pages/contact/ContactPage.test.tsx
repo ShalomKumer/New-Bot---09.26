@@ -235,6 +235,11 @@ describe('ContactPage - a visitor', () => {
     // The address is in the highlight of every address the site acts on, and left to right inside the sentence.
     expect(screen.getByText('dana@example.com')).toHaveClass('bg-butter');
     expect(screen.getByText('dana@example.com')).toHaveAttribute('dir', 'ltr');
+    // The full stop is joined to the address (U+2060), so it cannot stand alone on the next line (found in the browser walk), and a
+    // long address breaks inside itself instead of pushing the page sideways.
+    const sentence = screen.getByText('dana@example.com').parentElement as HTMLElement;
+    expect(sentence.textContent).toContain('dana@example.com⁠.');
+    expect(sentence.className).toContain('[overflow-wrap:anywhere]');
     expect(screen.queryByRole('button', { name: 'שליחה' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'יצירת קשר' })).toHaveFocus();
     const toHelp = screen.getByRole('link', { name: 'לעמוד העזרה' });
