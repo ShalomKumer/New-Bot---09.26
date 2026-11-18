@@ -171,6 +171,24 @@ export const PowerIcon = (props: IconProps) => (
   <Icon paths={['M7 6a7.75 7.75 0 1 0 10 0', 'M12 4l0 8']} {...props} />
 );
 
+/** Tabler "robot". */
+export const RobotIcon = (props: IconProps) => (
+  <Icon
+    paths={[
+      'M6 6a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2l0 -4',
+      'M12 2v2',
+      'M9 12v9',
+      'M15 12v9',
+      'M5 16l4 -2',
+      'M15 14l4 2',
+      'M9 18h6',
+      'M10 8v.01',
+      'M14 8v.01',
+    ]}
+    {...props}
+  />
+);
+
 /** Tabler "shield". */
 export const ShieldIcon = (props: IconProps) => (
   <Icon

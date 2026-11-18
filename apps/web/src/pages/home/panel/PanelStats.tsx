@@ -1,5 +1,10 @@
 import type { ReactNode } from 'react';
-import { AlertTriangleIcon, CheckIcon, PlayerPauseIcon } from '../../../dna/icons/icons.js';
+import {
+  AlertTriangleIcon,
+  CheckIcon,
+  PlayerPauseIcon,
+  RobotIcon,
+} from '../../../dna/icons/icons.js';
 import { Num } from '../../../dna/ui/Num.js';
 import { PANEL_STAT_LABELS, PANEL_STATS_LABEL } from '../../../home/panelContent.js';
 import type { PanelCounts } from './panelCounts.js';
@@ -47,7 +52,11 @@ export const PanelStats = ({ counts }: { readonly counts: PanelCounts }) => (
     aria-label={PANEL_STATS_LABEL}
     className="grid grid-cols-2 gap-3 min-[720px]:grid-cols-4"
   >
-    <Stat label={PANEL_STAT_LABELS.total} count={counts.total} />
+    <Stat
+      label={PANEL_STAT_LABELS.total}
+      count={counts.total}
+      icon={<RobotIcon className="size-[1.1em]" />}
+    />
     <Stat
       label={PANEL_STAT_LABELS.running}
       count={counts.running}

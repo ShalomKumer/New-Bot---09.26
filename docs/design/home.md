@@ -209,8 +209,8 @@ The header and the footer are the ones branch 2 built, and the signed-in header 
    dark. The facts and the risk stay straight (rule 1).
 6. **The risk is the DNA's serious note** (`SeriousNote`) inside a region of its own; its link is 44 px. "בתת-החשבון" never breaks at its
    hyphen: the span is made in the component, because `content.ts` stays plain text.
-7. **The "בוטים" statistic has no icon.** The sketch drew Tabler's robot, which is not among the DNA's 26 icons; adding it is a download
-   under iron rule C2 and waits for the user's yes (`dna/icons/tabler/SOURCE.md`). The numbers use the title size (1.62 rem), a token,
+7. **The "בוטים" statistic had no icon** in branch 5: the sketch drew Tabler's robot, which was not among the DNA's icons. Branch 6 added it
+   (the user said yes to the download, 2026-11-18: `robot.svg` in `dna/icons/tabler/`, with its SHA-256 in `SOURCE.md`, and `RobotIcon`). The numbers use the title size (1.62 rem), a token,
    not the sketch's 1.85 rem.
 8. **The tab says the site's name, not the greeting** (S9), as in the design.
 
