@@ -69,7 +69,7 @@ describe('AccessibilityPage (iron rule A6, docs/design/legal.md round 4)', () =>
   it('says which version it is, as a date a person can read', () => {
     renderApp(<AccessibilityPage />);
 
-    const time = screen.getByText('15 בנובמבר 2026');
+    const time = screen.getByText('18 בנובמבר 2026');
     expect(time.tagName).toBe('TIME');
     expect(time).toHaveAttribute('dateTime', ACCESSIBILITY_VERSION);
   });

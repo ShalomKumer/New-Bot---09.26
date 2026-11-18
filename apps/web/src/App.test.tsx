@@ -56,16 +56,17 @@ describe('App routing', () => {
 
   it('serves the contact page to a visitor, asking for an address', async () => {
     renderAt('/contact');
-    expect(await screen.findByRole('heading', { level: 1, name: 'יצירת קשר' })).toBeVisible();
-    expect(screen.getByLabelText('האימייל שלכם')).toBeVisible();
+    // The form says the session check is over: the card that waited has a title of its own, replaced by this one.
+    expect(await screen.findByLabelText('האימייל שלכם')).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1, name: 'יצירת קשר' })).toBeVisible();
   });
 
   it('serves the contact page to a signed-in account that never verified its address, with no address to type', async () => {
     const client = createFakeAuthClient();
     client.me.mockResolvedValue(sampleUser({ emailVerified: false }));
     renderAt('/contact', client);
-    expect(await screen.findByRole('heading', { level: 1, name: 'יצירת קשר' })).toBeVisible();
     await screen.findByText('dana@example.com');
+    expect(screen.getByRole('heading', { level: 1, name: 'יצירת קשר' })).toBeVisible();
     expect(screen.queryByLabelText('האימייל שלכם')).not.toBeInTheDocument();
   });
 
