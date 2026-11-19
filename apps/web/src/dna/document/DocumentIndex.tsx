@@ -107,7 +107,12 @@ export const DocumentIndex = ({
     event.preventDefault();
     onChoose(index);
     setOpen(false);
-    const heading = document.getElementById(sectionHeadingId(index, idPrefix));
+    // A heading of its own id (a document's, the help page's), or the one a card carries (`data-section-heading`).
+    const heading =
+      document.getElementById(sectionHeadingId(index, idPrefix)) ??
+      document
+        .getElementById(sectionId(index, idPrefix))
+        ?.querySelector<HTMLElement>('[data-section-heading]');
     heading?.scrollIntoView?.({ block: 'start' });
     heading?.focus({ preventScroll: true });
   };

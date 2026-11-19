@@ -3,11 +3,28 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { crossing, FakeObserver } from '../../test/fakeObserver.js';
 import { KeyIcon, UserIcon } from '../icons/icons.js';
+import { SettingsCard } from '../ui/surfaces/SettingsCard.js';
 import { IndexedSections, type IndexedSection } from './IndexedSections.js';
 
 const TWO: readonly IndexedSection[] = [
-  { key: 'profile', title: 'פרטים', icon: <UserIcon />, content: <p>השם והכתובת</p> },
-  { key: 'password', title: 'סיסמה', icon: <KeyIcon />, content: <p>שינוי סיסמה</p> },
+  {
+    key: 'profile',
+    title: 'פרטים',
+    content: (
+      <SettingsCard title="פרטים" icon={<UserIcon />}>
+        <p>השם והכתובת</p>
+      </SettingsCard>
+    ),
+  },
+  {
+    key: 'password',
+    title: 'סיסמה',
+    content: (
+      <SettingsCard title="סיסמה" icon={<KeyIcon />}>
+        <p>שינוי סיסמה</p>
+      </SettingsCard>
+    ),
+  },
 ];
 
 const renderSections = (sections = TWO, selected = true, idPrefix = 'details') =>
@@ -44,9 +61,9 @@ describe('IndexedSections (the DNA)', () => {
     renderSections(TWO, true, 'security');
 
     expect(document.getElementById('security-1')).toContainElement(
-      screen.getByRole('heading', { name: 'פרטים' }),
+      screen.getByRole('region', { name: 'פרטים' }),
     );
-    expect(document.getElementById('security-2-heading')).toHaveTextContent('סיסמה');
+    expect(document.getElementById('security-2')).toHaveTextContent('סיסמה');
     expect(screen.getByRole('link', { name: '2 סיסמה' })).toHaveAttribute('href', '#security-2');
     expect(document.getElementById('section-1')).toBeNull();
   });

@@ -1,17 +1,14 @@
 import { useState, type ReactNode } from 'react';
-import { Card } from '../ui/surfaces/Card.js';
 import { DocumentIndex } from './DocumentIndex.js';
-import { sectionHeadingId, sectionId } from './types.js';
+import { sectionId } from './types.js';
 import { useSectionInView } from './useSectionInView.js';
 
 export interface IndexedSection {
   /** Stays the same while the page lives: the card's name in the code. */
   readonly key: string;
-  /** The heading of the card, and the name of its row in the index. */
+  /** The card's name in the index (the same words as its heading). */
   readonly title: string;
-  /** The picture before the heading. */
-  readonly icon: ReactNode;
-  /** What is inside the card, under the heading. */
+  /** The card itself: a `SettingsCard`, whose heading takes focus when the card is chosen in the index. */
   readonly content: ReactNode;
 }
 
@@ -22,8 +19,6 @@ export interface IndexedSectionsProps {
   readonly label: string;
   /** The word before "N מתוך M" in the bar of a phone ("קטע"). */
   readonly unit: string;
-  /** The level of each card's heading: 2 under the page's title, 3 where another heading stands between (the gallery). */
-  readonly headingLevel?: 2 | 3;
   /** Whether the group is the one on show: the index starts again from its first card each time it is. */
   readonly selected: boolean;
   readonly sections: readonly IndexedSection[];
@@ -32,9 +27,9 @@ export interface IndexedSectionsProps {
 /**
  * The cards of one tab with the index beside them (docs/design/account.md, round 1 and rule 1): a column of 220 px from 900 px that
  * stays while the cards scroll, one bar that stays at the top of the screen below it. It follows the reader, and starts from the first
- * card when its tab is chosen. A group with a single card gets no index - it would be a link that leads nowhere. The cards are clean
- * cards with their picture and heading inside, and no landmark each (a heading and no region, as in the documents); each heading
- * takes focus when it is chosen in the index. `data-document` is what the stylesheet of the documents finds the page by.
+ * card when its tab is chosen. A group with a single card gets no index - it would be a link that leads nowhere. Each card sits in a
+ * box with the id the index and the reader's place use; the card is the caller's (`SettingsCard`), so a card that is also shown alone
+ * keeps its own region and heading. `data-document` is what the stylesheet of the documents finds the page by.
  */
 export const IndexedSections = ({
   idPrefix,
@@ -42,9 +37,7 @@ export const IndexedSections = ({
   unit,
   selected,
   sections,
-  headingLevel = 2,
 }: IndexedSectionsProps) => {
-  const Heading = headingLevel === 2 ? 'h2' : 'h3';
   const [active, setActive] = useSectionInView(sections.length, idPrefix);
   // The reader's place is of the tab that was last on show: when the tab is chosen again it starts over (set while drawing, not in an
   // effect, so the first frame is already the right one).
@@ -73,17 +66,9 @@ export const IndexedSections = ({
       )}
       <div className="flex min-w-0 flex-col gap-(--sp-section)">
         {sections.map((section, index) => (
-          <Card as="section" key={section.key} id={sectionId(index, idPrefix)}>
-            <Heading
-              id={sectionHeadingId(index, idPrefix)}
-              tabIndex={-1}
-              className="document-heading flex items-center gap-2.5 text-section font-semibold outline-none"
-            >
-              {section.icon}
-              <span>{section.title}</span>
-            </Heading>
+          <div key={section.key} id={sectionId(index, idPrefix)} className="min-w-0">
             {section.content}
-          </Card>
+          </div>
         ))}
       </div>
     </div>

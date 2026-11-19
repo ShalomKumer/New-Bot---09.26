@@ -7,6 +7,7 @@ import { KeyIcon, ShieldIcon, UserIcon } from '../../icons/icons.js';
 import { Button } from '../../ui/buttons/Button.js';
 import { CopyButton } from '../../ui/buttons/CopyButton.js';
 import { ConfirmDialog } from '../../ui/dialog/ConfirmDialog.js';
+import { SettingsCard } from '../../ui/surfaces/SettingsCard.js';
 import { TabPanel } from '../../ui/tabs/TabPanel.js';
 import { Tabs, type TabItem } from '../../ui/tabs/Tabs.js';
 import { GallerySection } from '../GallerySection.js';
@@ -21,14 +22,20 @@ const SAMPLE_CARDS: readonly IndexedSection[] = [
   {
     key: 'profile',
     title: 'פרטים',
-    icon: <UserIcon className="text-brand" />,
-    content: <p className="text-body text-muted">השם והכתובת של החשבון.</p>,
+    content: (
+      <SettingsCard title="פרטים" icon={<UserIcon className="text-brand" />} headingLevel={3}>
+        <p className="text-body text-muted">השם והכתובת של החשבון.</p>
+      </SettingsCard>
+    ),
   },
   {
     key: 'password',
     title: 'סיסמה',
-    icon: <KeyIcon className="text-brand" />,
-    content: <p className="text-body text-muted">שינוי סיסמה, עם הסיסמה הנוכחית.</p>,
+    content: (
+      <SettingsCard title="סיסמה" icon={<KeyIcon className="text-brand" />} headingLevel={3}>
+        <p className="text-body text-muted">שינוי סיסמה, עם הסיסמה הנוכחית.</p>
+      </SettingsCard>
+    ),
   },
 ];
 
@@ -74,7 +81,6 @@ export const AccountSection = () => {
               label={`קטעי ${item.label}`}
               unit="קטע"
               selected={item.id === tab}
-              headingLevel={3}
               sections={SAMPLE_CARDS}
             />
           </TabPanel>
