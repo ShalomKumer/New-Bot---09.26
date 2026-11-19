@@ -5,7 +5,7 @@ icons of **Tabler Icons**, the outline set, version **3.48.0**, under the **MIT 
 (`LICENSE` below, read after the download on 2026-11-12). The set was chosen by the user on 2026-10-18 (`docs/design.md`,
 "Icons").
 
-Downloaded on 2026-11-12 with the user's permission (`robot.svg` on 2026-11-18, with the user's yes, for the "בוטים" statistic of the control panel), from the npm package `@tabler/icons@3.48.0` through jsDelivr
+Downloaded on 2026-11-12 with the user's permission (`robot.svg` on 2026-11-18, with the user's yes, for the "בוטים" statistic of the control panel; `lock.svg` and `copy.svg` on 2026-11-19, with the user's yes, for the password card and the backup codes of the account page, each read after the download and found to hold paths only), from the npm package `@tabler/icons@3.48.0` through jsDelivr
 (`https://cdn.jsdelivr.net/npm/@tabler/icons@3.48.0/icons/outline/<name>.svg` and `.../LICENSE`), only into this folder:
 nothing is installed with npm and nothing is loaded from another host when the site runs. The files here are the originals,
 unchanged. The site draws **our own components** from their path data (`../icons.tsx`, one per file, named after the icon),
@@ -25,6 +25,7 @@ added to `../icons.tsx`.
 | `check.svg`          | `@tabler/icons@3.48.0` | 360   | `012d69548a769f4287e0af4c535b2cdf6e40457651de8078c4e588f0488952d6` |
 | `circle-check.svg`   | `@tabler/icons@3.48.0` | 417   | `321fb0a26939c8bb1674e8a62c90d0538db23cbb9c46d4c1cce25e0ea313d5bd` |
 | `circle-x.svg`       | `@tabler/icons@3.48.0` | 419   | `b335229a55cd1029a3f6b320a24f40005985c912b5924e4330107fdec3d504a4` |
+| `copy.svg`           | `@tabler/icons@3.48.0` | 612   | `01da13d33d6163f37ee81f397e567832068d836af0307118156370716357be07` |
 | `device-mobile.svg`  | `@tabler/icons@3.48.0` | 477   | `a8157b4a51e1e85f5e082ff649787273f63cd6cab58c37b97c15a5adc80c585a` |
 | `external-link.svg`  | `@tabler/icons@3.48.0` | 465   | `21623891fb11b028b31ad59e8f864592ea1fcb3900607e70366f9157dc107b7a` |
 | `eye-off.svg`        | `@tabler/icons@3.48.0` | 619   | `0b761c8c6d812f3e40068454614b49e372df1546d74f718988365b423ff9adac` |
@@ -32,6 +33,7 @@ added to `../icons.tsx`.
 | `info-circle.svg`    | `@tabler/icons@3.48.0` | 439   | `bf4377dff0aaaddf1676a4bb7292f90f1102f19daaca7021331ba6a191317c1c` |
 | `key.svg`            | `@tabler/icons@3.48.0` | 708   | `c9717fe4286187ca9a0e8f81ba966d1d4daa08cf8da95623d215fec8afe60906` |
 | `loader-2.svg`       | `@tabler/icons@3.48.0` | 366   | `334442673d4063d87ff80316a97fcf49c578600c0ac9213c84267e0a9bda9a15` |
+| `lock.svg`           | `@tabler/icons@3.48.0` | 511   | `748ef36a7e3b7a4dc2b44a16576dc60123968a6c8184155015f85cfa442ce7d7` |
 | `logout.svg`         | `@tabler/icons@3.48.0` | 481   | `8ecb5c05b9b0c7b21e43cac7a449c6c03c7c3834338944759186b6f8b79892c6` |
 | `mail.svg`           | `@tabler/icons@3.48.0` | 450   | `9a4b0aa0ebf5959b9b097a9290412c53e6327bfc953ba49a515cf31b664a48ab` |
 | `menu-2.svg`         | `@tabler/icons@3.48.0` | 406   | `a7630e8fc37c090e8d665c8739ea838566db4bcf79c7710a554ace3bf4733e04` |

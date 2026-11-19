@@ -49,6 +49,17 @@ export const CircleXIcon = (props: IconProps) => (
   <Icon paths={['M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0', 'M10 10l4 4m0 -4l-4 4']} {...props} />
 );
 
+/** Tabler "copy". */
+export const CopyIcon = (props: IconProps) => (
+  <Icon
+    paths={[
+      'M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666',
+      'M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1',
+    ]}
+    {...props}
+  />
+);
+
 /** Tabler "device-mobile". */
 export const DeviceMobileIcon = (props: IconProps) => (
   <Icon
@@ -116,6 +127,18 @@ export const KeyIcon = (props: IconProps) => (
 /** Tabler "loader-2". */
 export const Loader2Icon = (props: IconProps) => (
   <Icon paths={['M12 3a9 9 0 1 0 9 9']} {...props} />
+);
+
+/** Tabler "lock". */
+export const LockIcon = (props: IconProps) => (
+  <Icon
+    paths={[
+      'M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6',
+      'M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0',
+      'M8 11v-4a4 4 0 1 1 8 0v4',
+    ]}
+    {...props}
+  />
 );
 
 /** Tabler "logout" (mirrored in a right-to-left page). */
