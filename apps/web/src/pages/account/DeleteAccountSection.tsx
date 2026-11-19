@@ -1,15 +1,18 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { ApiError } from '../../api/authClient.js';
 import { describeError } from '../../api/messages.js';
-import { Alert } from '../../components/ui/Alert.js';
-import { Button } from '../../components/ui/Button.js';
-import { TwoFactorCodeInput } from '../../components/form/TwoFactorCodeInput.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import { normalizeTwoFactorCode, validateSecondFactor } from '../../lib/validation/secondFactor.js';
-import { sectionClassName } from './sectionStyle.js';
+import { TwoFactorCodeInput } from '../../dna/form/TwoFactorCodeInput.js';
+import { TrashIcon } from '../../dna/icons/icons.js';
+import { Button } from '../../dna/ui/buttons/Button.js';
+import { Alert } from '../../dna/ui/feedback/Alert.js';
+import { SeriousNote } from '../../dna/ui/feedback/SeriousNote.js';
+import { SettingsCard } from '../../dna/ui/surfaces/SettingsCard.js';
+import { ACTION, FIELD_WIDTH } from './accountStyles.js';
 
 /**
  * Deleting the account. The button only asks: a link goes to the account's own address, and the
@@ -19,7 +22,6 @@ import { sectionClassName } from './sectionStyle.js';
 export const DeleteAccountSection = () => {
   const { user, requestAccountDeletion } = useAuth();
   const announce = useAnnounce();
-  const headingId = useId();
 
   const [twoFactorCode, setTwoFactorCode] = useState('');
   const [backup, setBackup] = useState(false);
@@ -96,18 +98,18 @@ export const DeleteAccountSection = () => {
   };
 
   return (
-    <section aria-labelledby={headingId} className={sectionClassName}>
-      <h2 id={headingId} className="text-lg font-semibold tracking-tight">
-        מחיקת החשבון
-      </h2>
-      <p className="text-ink-muted">
+    <SettingsCard title="מחיקת החשבון" icon={<TrashIcon className="text-brand" />}>
+      <p className="text-body text-muted">
         אפשר למחוק את החשבון לצמיתות: הבוטים שלכם, מפתחות ה-API ששמרנו עבורם והמידע האישי נמחקים,
         ואי אפשר לשחזר אותם. יומן האבטחה וראיות ההסכמה נשמרים, כפי שכתוב במדיניות הפרטיות.
       </p>
-      <p className="text-ink-muted">
-        האתר לא סוגר פוזיציות פתוחות ולא מבטל מפתחות בבורסה. כדאי לסגור אותן שם ולמחוק את המפתח
-        בבורסה עצמה.
-      </p>
+      {/* What touches money is in the serious zone's mark (rule 3 of docs/design/account.md): a warning icon and a thicker edge. */}
+      <SeriousNote>
+        <p>
+          האתר לא סוגר פוזיציות פתוחות ולא מבטל מפתחות בבורסה. כדאי לסגור אותן שם ולמחוק את המפתח
+          בבורסה עצמה.
+        </p>
+      </SeriousNote>
 
       {user.role === 'admin' ? (
         <Alert tone="info">
@@ -117,7 +119,7 @@ export const DeleteAccountSection = () => {
         <>
           {sentTo !== null && (
             <Alert tone="info" silent>
-              שלחנו קישור אל <bdi className="font-medium">{sentTo}</bdi>. פתחו אותו מהדפדפן הזה,
+              שלחנו קישור אל <bdi className="font-semibold">{sentTo}</bdi>. פתחו אותו מהדפדפן הזה,
               כשאתם מחוברים לחשבון, בתוך שעה, ואשרו שם את המחיקה. החשבון לא נמחק עד אז.
             </Alert>
           )}
@@ -131,25 +133,33 @@ export const DeleteAccountSection = () => {
           >
             {formError !== undefined && <Alert tone="error">{formError}</Alert>}
             {user.twoFactorEnabled && (
-              <TwoFactorCodeInput
-                value={twoFactorCode}
-                onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                  setTwoFactorCode(event.target.value);
-                  setCodeError(undefined);
-                }}
-                error={codeError}
-                hint="הקוד שמוצג עכשיו באפליקציית האימות"
-                readOnly={submitting}
-                backup={backup}
-                onBackupChange={changeBackup}
-              />
+              <div className={FIELD_WIDTH}>
+                <TwoFactorCodeInput
+                  value={twoFactorCode}
+                  onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                    setTwoFactorCode(event.target.value);
+                    setCodeError(undefined);
+                  }}
+                  error={codeError}
+                  hint="הקוד שמוצג עכשיו באפליקציית האימות"
+                  readOnly={submitting}
+                  backup={backup}
+                  onBackupChange={changeBackup}
+                />
+              </div>
             )}
-            <Button type="submit" variant="secondary" loading={submitting} className="w-full">
+            {/* It only sends a link to the account's own address, so it is an outline, not red (docs/design/account.md, round 1). */}
+            <Button
+              type="submit"
+              variant="outline"
+              loading={submitting}
+              className={`${ACTION} self-start`}
+            >
               {sentTo === null ? 'שליחת קישור למחיקת החשבון' : 'שליחה מחדש'}
             </Button>
           </form>
         </>
       )}
-    </section>
+    </SettingsCard>
   );
 };
