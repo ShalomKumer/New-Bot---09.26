@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { buttonClassName } from '../../components/ui/Button.js';
-import { Layout } from '../../components/layout/Layout.js';
 import { useAuth } from '../../contexts/AuthContext.js';
+import { CardPage } from '../../dna/shell/CardPage.js';
+import { buttonClassName } from '../../dna/ui/buttons/buttonStyles.js';
+import { Alert } from '../../dna/ui/feedback/Alert.js';
+import { SeriousNote } from '../../dna/ui/feedback/SeriousNote.js';
 
 /**
  * Where a deleted account lands. Public: the account is gone, so there is nothing to sign in to. The page
@@ -27,17 +29,19 @@ export const AccountDeletedPage = () => {
   }, [arrivedFromDeletion, loading, user, forgetSession, navigate]);
 
   return (
-    <Layout title="החשבון נמחק">
-      <p className="text-ink-muted">
+    <CardPage title="החשבון נמחק">
+      <Alert tone="success" silent>
         החשבון שלכם נמחק, יחד עם הבוטים ומפתחות ה-API ששמרנו עבורם. נשלח אליכם אימייל אישור.
-      </p>
-      <p className="text-ink-muted">
-        האתר לא סוגר פוזיציות ולא מבטל מפתחות בבורסה. אם נשארה פוזיציה פתוחה, כדאי לסגור אותה בבורסה
-        ולמחוק שם את המפתח.
-      </p>
+      </Alert>
+      <SeriousNote>
+        <p>
+          האתר לא סוגר פוזיציות ולא מבטל מפתחות בבורסה. אם נשארה פוזיציה פתוחה, כדאי לסגור אותה
+          בבורסה ולמחוק שם את המפתח.
+        </p>
+      </SeriousNote>
       <Link to="/" className={buttonClassName('primary', 'w-full')}>
         לעמוד הראשי
       </Link>
-    </Layout>
+    </CardPage>
   );
 };

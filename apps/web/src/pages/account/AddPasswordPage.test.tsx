@@ -103,7 +103,7 @@ describe('AddPasswordPage - the form', () => {
       },
     });
 
-    expect(await screen.findByRole('status', { name: 'טוען' })).toBeInTheDocument();
+    expect(await screen.findByText('טוען', { selector: '[role="status"]' })).toBeInTheDocument();
     expect(screen.queryByLabelText('סיסמה')).not.toBeInTheDocument();
 
     answer(summaryOf());
@@ -402,5 +402,43 @@ describe('AddPasswordPage - when the account cannot be loaded', () => {
 
     expect(await screen.findByRole('button', { name: 'שמירת הסיסמה' })).toBeInTheDocument();
     expect(client.account).toHaveBeenCalledTimes(2);
+  });
+});
+
+/** What a page may carry, as the design has it (docs/design/account.md, round 4): the character, and the buttons that are filled. */
+const orOf = () => document.querySelector<HTMLElement>('[data-or="peek"]');
+const filledOnes = () =>
+  [...document.querySelectorAll<HTMLElement>('main button, main a')].filter((element) =>
+    /\bbg-(cta|danger)\b/.test(element.className),
+  );
+
+describe('AddPasswordPage - Or and the card (docs/design/account.md, round 4)', () => {
+  it('has Or over the form, calm, and the way out is a text link under the orange button', async () => {
+    await ready();
+
+    expect(orOf()).toHaveAttribute('data-mood', 'calm');
+    expect(filledOnes()).toEqual([submit()]);
+    const cancel = screen.getByRole('link', { name: 'ביטול' });
+    expect(cancel).toHaveAttribute('href', '/account');
+    expect(cancel.className).not.toContain('border-');
+  });
+
+  it('is sad when the form is refused, and cheers when the password is saved', async () => {
+    const client = await ready();
+    await userEvent.click(submit());
+    await waitFor(() => expect(orOf()).toHaveAttribute('data-mood', 'sad'));
+
+    await fill();
+    client.addPassword.mockResolvedValue(undefined);
+    await userEvent.click(submit());
+    await waitFor(() => expect(orOf()).toHaveAttribute('data-mood', 'cheer'));
+  });
+
+  it('has no character while it loads and when it cannot load', async () => {
+    renderPage({
+      configure: (c) => c.account.mockReturnValue(new Promise(() => {})),
+    });
+    await screen.findByRole('heading', { level: 1, name: 'הוספת סיסמה' });
+    expect(orOf()).toBeNull();
   });
 });

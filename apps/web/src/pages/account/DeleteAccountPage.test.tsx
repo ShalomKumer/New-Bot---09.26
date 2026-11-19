@@ -115,7 +115,10 @@ describe('DeleteAccountPage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('הקישור אינו תקין');
     expect(screen.queryByRole('button', { name: 'נסו שוב' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'לחשבון שלי' })).toHaveAttribute('href', '/account');
+    expect(screen.getByRole('link', { name: 'לחשבון שלי' })).toHaveAttribute(
+      'href',
+      '/account?tab=data',
+    );
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
   });
 
@@ -184,5 +187,47 @@ describe('DeleteAccountPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('הקישור חסר או שגוי');
     expect(screen.queryByRole('button', { name: 'מחיקת החשבון לצמיתות' })).not.toBeInTheDocument();
     expect(client.confirmAccountDeletion).not.toHaveBeenCalled();
+  });
+});
+
+/** What a page may carry, as the design has it (docs/design/account.md, round 4): the character, and the buttons that are filled. */
+const orOf = () => document.querySelector<HTMLElement>('[data-or="peek"]');
+const filledOnes = () =>
+  [...document.querySelectorAll<HTMLElement>('main button, main a')].filter((element) =>
+    /\bbg-(cta|danger)\b/.test(element.className),
+  );
+
+describe('DeleteAccountPage - the new look (docs/design/account.md, round 4)', () => {
+  it('has no character, the sentence about open positions in the serious zone, and the red button as the only filled one', async () => {
+    renderPage();
+    await heading();
+
+    expect(orOf()).toBeNull();
+    expect(screen.getByRole('note')).toHaveTextContent('לא סוגר פוזיציות פתוחות');
+    const red = await deleteButton();
+    expect(red.className).toContain('bg-danger');
+    expect(red.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(filledOnes()).toEqual([red]);
+  });
+
+  it('goes back with a text link under the red button, to the tab of its data - there is nothing to undo before the press', async () => {
+    renderPage();
+    await heading();
+
+    const cancel = screen.getByRole('link', { name: 'ביטול' });
+    expect(cancel).toHaveAttribute('href', '/account?tab=data');
+    expect(cancel.className).not.toContain('border-');
+  });
+
+  it('holds the box while it sends, with aria-disabled and not disabled', async () => {
+    renderPage(undefined, (c) =>
+      c.confirmAccountDeletion.mockReturnValue(new Promise<void>(() => {})),
+    );
+    await heading();
+    await userEvent.click(box());
+    await userEvent.click(await deleteButton());
+
+    await waitFor(() => expect(box()).toHaveAttribute('aria-disabled', 'true'));
+    expect(box()).not.toBeDisabled();
   });
 });

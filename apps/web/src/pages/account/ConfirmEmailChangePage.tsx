@@ -2,11 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { ApiError } from '../../api/authClient.js';
 import { describeError } from '../../api/messages.js';
-import { Alert } from '../../components/ui/Alert.js';
-import { Button, buttonClassName } from '../../components/ui/Button.js';
-import { Layout } from '../../components/layout/Layout.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useAuth } from '../../contexts/AuthContext.js';
+import { SignInPage } from '../../dna/shell/SignInPage.js';
+import { Button } from '../../dna/ui/buttons/Button.js';
+import { buttonClassName, textActionClassName } from '../../dna/ui/buttons/buttonStyles.js';
+import { Alert } from '../../dna/ui/feedback/Alert.js';
+import { Address } from '../../dna/ui/Address.js';
 import { focusPageHeading } from '../../lib/focusPageHeading.js';
 
 type Outcome =
@@ -93,18 +95,23 @@ export const ConfirmEmailChangePage = () => {
     if (outcome.status !== 'working' && outcome.status !== firstStatus.current) focusPageHeading();
   }, [outcome.status]);
 
+  const retryable = outcome.status === 'failed' && outcome.retryable && token !== null;
+  // Or is calm while it works, cheers for the new address, and is sad for every way it can fail.
+  const mood = outcome.status === 'done' ? 'cheer' : outcome.status === 'working' ? 'calm' : 'sad';
+
   return (
-    <Layout title="החלפת כתובת אימייל">
+    <SignInPage title="החלפת כתובת אימייל" mood={mood}>
       {outcome.status === 'working' && <Alert tone="info">מאשרים את הכתובת החדשה…</Alert>}
       {outcome.status === 'missing' && <Alert tone="error">{MISSING_MESSAGE}</Alert>}
       {outcome.status === 'failed' && <Alert tone="error">{outcome.message}</Alert>}
       {outcome.status === 'done' && (
         <Alert tone="success" silent>
-          כתובת האימייל של החשבון היא עכשיו <bdi className="font-medium">{outcome.email}</bdi>. כל
-          המכשירים האחרים נותקו, והדפדפן הזה נשאר מחובר.
+          כתובת האימייל של החשבון היא עכשיו <Address>{outcome.email}</Address>. כל המכשירים האחרים
+          נותקו, והדפדפן הזה נשאר מחובר.
         </Alert>
       )}
-      {outcome.status === 'failed' && outcome.retryable && token !== null && (
+      {/* Where a retry can work it is the orange button and the way back a text link; where it cannot, the way back is the orange one. */}
+      {retryable && (
         <Button onClick={() => redeem(token)} className="w-full">
           נסו שוב
         </Button>
@@ -112,14 +119,15 @@ export const ConfirmEmailChangePage = () => {
       {outcome.status !== 'working' && (
         <Link
           to="/account"
-          className={buttonClassName(
-            outcome.status === 'failed' && outcome.retryable ? 'secondary' : 'primary',
-            'w-full',
-          )}
+          className={
+            retryable
+              ? textActionClassName('link', 'self-center')
+              : buttonClassName('primary', 'w-full')
+          }
         >
           לחשבון שלי
         </Link>
       )}
-    </Layout>
+    </SignInPage>
   );
 };

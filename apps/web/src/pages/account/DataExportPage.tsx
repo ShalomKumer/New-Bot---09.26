@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { ApiError } from '../../api/authClient.js';
 import { describeError } from '../../api/messages.js';
-import { Alert } from '../../components/ui/Alert.js';
-import { Button, buttonClassName } from '../../components/ui/Button.js';
-import { Layout } from '../../components/layout/Layout.js';
+import { accountPath } from '../../account/tabs.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useAuth } from '../../contexts/AuthContext.js';
+import { CardPage } from '../../dna/shell/CardPage.js';
+import { Button } from '../../dna/ui/buttons/Button.js';
+import { buttonClassName, textActionClassName } from '../../dna/ui/buttons/buttonStyles.js';
+import { Alert } from '../../dna/ui/feedback/Alert.js';
 import { focusPageHeading } from '../../lib/focusPageHeading.js';
 
 type Outcome =
@@ -103,8 +105,10 @@ export const DataExportPage = () => {
       );
   };
 
+  const retryable = outcome.status === 'failed' && outcome.retryable;
+
   return (
-    <Layout title="הורדת המידע שלי">
+    <CardPage title="הורדת המידע שלי">
       {outcome.status === 'missing' && <Alert tone="error">{MISSING_MESSAGE}</Alert>}
       {outcome.status === 'failed' && <Alert tone="error">{outcome.message}</Alert>}
       {outcome.status === 'done' && (
@@ -116,32 +120,37 @@ export const DataExportPage = () => {
 
       {(outcome.status === 'ready' || outcome.status === 'working') && (
         <>
-          <p className="text-ink-muted">
+          <p>
             זה עותק של המידע האישי ששמור על החשבון שלכם באתר, כקובץ JSON. הוא לא כולל סיסמאות,
-            מפתחות API או סודות. הקישור פועל פעם אחת: הקובץ נוצר ברגע שתלחצו, ולא נשמר אצלנו.
+            מפתחות API או סודות.
           </p>
+          {/* The sentence the person must not miss has a note of its own (docs/design/account.md, round 4). */}
+          <Alert tone="info" silent>
+            הקישור פועל פעם אחת: הקובץ נוצר ברגע שתלחצו, ולא נשמר אצלנו.
+          </Alert>
           <Button onClick={download} loading={outcome.status === 'working'} className="w-full">
             הורדת הקובץ
           </Button>
         </>
       )}
 
-      {outcome.status === 'failed' && outcome.retryable && (
+      {retryable && (
         <Button onClick={download} className="w-full">
           נסו שוב
         </Button>
       )}
       {outcome.status !== 'ready' && outcome.status !== 'working' && (
         <Link
-          to="/account"
-          className={buttonClassName(
-            outcome.status === 'failed' && outcome.retryable ? 'secondary' : 'primary',
-            'w-full',
-          )}
+          to={accountPath('data')}
+          className={
+            retryable
+              ? textActionClassName('link', 'self-center')
+              : buttonClassName('primary', 'w-full')
+          }
         >
           לחשבון שלי
         </Link>
       )}
-    </Layout>
+    </CardPage>
   );
 };

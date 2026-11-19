@@ -103,7 +103,10 @@ describe('DataExportPage', () => {
     expect(clicked).toHaveLength(1);
     expect(clicked[0]!.download).toMatch(/^my-data-\d{4}-\d{2}-\d{2}\.json$/);
     expect(clicked[0]!.href).toBe('blob:test');
-    expect(screen.getByRole('link', { name: 'לחשבון שלי' })).toHaveAttribute('href', '/account');
+    expect(screen.getByRole('link', { name: 'לחשבון שלי' })).toHaveAttribute(
+      'href',
+      '/account?tab=data',
+    );
     // The button has done its work: nothing offers the same link again.
     expect(screen.queryByRole('button', { name: 'הורדת הקובץ' })).not.toBeInTheDocument();
   });
@@ -212,5 +215,37 @@ describe('DataExportPage', () => {
     expect(screen.queryByRole('button', { name: 'הורדת הקובץ' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'לחשבון שלי' })).toBeInTheDocument();
     expect(client.downloadDataExport).not.toHaveBeenCalled();
+  });
+});
+
+/** What a page may carry, as the design has it (docs/design/account.md, round 4): the character, and the buttons that are filled. */
+const orOf = () => document.querySelector<HTMLElement>('[data-or="peek"]');
+const filledOnes = () =>
+  [...document.querySelectorAll<HTMLElement>('main button, main a')].filter((element) =>
+    /\bbg-(cta|danger)\b/.test(element.className),
+  );
+
+describe('DataExportPage - the new look (docs/design/account.md, round 4)', () => {
+  it('has no character, says "the link works once" in a note of its own, and has the orange download button alone', async () => {
+    renderPage();
+    await heading();
+
+    expect(orOf()).toBeNull();
+    const button = await downloadButton();
+    expect(filledOnes()).toEqual([button]);
+    expect(
+      screen.getByText('הקישור פועל פעם אחת: הקובץ נוצר ברגע שתלחצו, ולא נשמר אצלנו.'),
+    ).toBeInTheDocument();
+  });
+
+  it('where a retry can work, "נסו שוב" is the orange button and the way back a text link', async () => {
+    renderPage(undefined, (c) => c.downloadDataExport.mockRejectedValue(new NetworkError()));
+    await userEvent.click(await downloadButton());
+
+    const retry = await screen.findByRole('button', { name: 'נסו שוב' });
+    expect(filledOnes()).toEqual([retry]);
+    const back = screen.getByRole('link', { name: 'לחשבון שלי' });
+    expect(back).toHaveAttribute('href', '/account?tab=data');
+    expect(back.className).not.toContain('bg-cta');
   });
 });
