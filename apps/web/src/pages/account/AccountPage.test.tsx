@@ -56,7 +56,7 @@ describe('AccountPage', () => {
     expect(screen.getByRole('status', { name: 'טוען' })).toBeInTheDocument();
 
     expect(await screen.findByRole('heading', { level: 2, name: 'פרטים' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'שינוי סיסמה' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'סיסמה' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'מכשירים מחוברים' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'המידע שלי' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'מחיקת החשבון' })).toBeInTheDocument();
@@ -340,7 +340,10 @@ describe('password', () => {
     await userEvent.click(submit());
 
     expect(field('סיסמה נוכחית')).toHaveAccessibleDescription('נא להזין סיסמה');
-    expect(field('סיסמה חדשה')).toHaveAccessibleDescription('נא לבחור סיסמה');
+    // The field's hint stays beside its error (the DNA's field keeps both), so the description holds the error and the hint.
+    expect(field('סיסמה חדשה')).toHaveAccessibleDescription(
+      expect.stringContaining('נא לבחור סיסמה'),
+    );
     expect(field('אימות סיסמה חדשה')).toHaveAccessibleDescription('נא להזין את הסיסמה שוב');
     expect(field('סיסמה נוכחית')).toHaveFocus();
     expect(client.changePassword).not.toHaveBeenCalled();
@@ -357,7 +360,7 @@ describe('password', () => {
     await fill(CURRENT, next);
     await userEvent.click(submit());
 
-    expect(field('סיסמה חדשה')).toHaveAccessibleDescription(message);
+    expect(field('סיסמה חדשה')).toHaveAccessibleDescription(expect.stringContaining(message));
     expect(field('סיסמה חדשה')).toHaveFocus();
     expect(client.changePassword).not.toHaveBeenCalled();
   });
@@ -424,7 +427,9 @@ describe('password', () => {
 
     await waitFor(() =>
       expect(field('סיסמה חדשה')).toHaveAccessibleDescription(
-        'הסיסמה החדשה אינה עומדת בדרישות. אסור שתכיל את כתובת האימייל של החשבון',
+        expect.stringContaining(
+          'הסיסמה החדשה אינה עומדת בדרישות. אסור שתכיל את כתובת האימייל של החשבון',
+        ),
       ),
     );
     expect(field('סיסמה חדשה')).toHaveFocus();

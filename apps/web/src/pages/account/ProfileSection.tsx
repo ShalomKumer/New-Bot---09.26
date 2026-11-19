@@ -2,15 +2,17 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { invalidFieldsOf } from '../../api/fieldErrors.js';
 import { describeError } from '../../api/messages.js';
-import { Button } from '../../components/ui/Button.js';
-import { Input } from '../../components/ui/Input.js';
-import { TextButton } from '../../components/ui/TextButton.js';
+import { UserIcon } from '../../dna/icons/icons.js';
+import { Button } from '../../dna/ui/buttons/Button.js';
+import { TextButton } from '../../dna/ui/buttons/TextButton.js';
+import { Input } from '../../dna/ui/fields/Input.js';
+import { SettingsCard } from '../../dna/ui/surfaces/SettingsCard.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import { validateDisplayName } from '../../lib/validation/displayName.js';
+import { ACTION, ACTIONS, FIELD_WIDTH } from './accountStyles.js';
 import { EmailRow } from './EmailRow.js';
-import { sectionClassName } from './sectionStyle.js';
 
 export interface ProfileSectionProps {
   /** False for an account that signs in with Google only: it cannot change its address without a password. */
@@ -23,7 +25,6 @@ export interface ProfileSectionProps {
 export const ProfileSection = ({ hasPassword, pendingEmail }: ProfileSectionProps) => {
   const { user, updateDisplayName } = useAuth();
   const announce = useAnnounce();
-  const headingId = useId();
   const valueId = useId();
 
   const [editing, setEditing] = useState(false);
@@ -78,51 +79,44 @@ export const ProfileSection = ({ hasPassword, pendingEmail }: ProfileSectionProp
   };
 
   return (
-    <section aria-labelledby={headingId} className={sectionClassName}>
-      <h2 id={headingId} className="text-lg font-semibold tracking-tight">
-        פרטים
-      </h2>
-
-      <dl className="flex flex-col gap-4">
+    <SettingsCard title="פרטים" icon={<UserIcon className="text-brand" />}>
+      <dl className="flex flex-col gap-5">
         <EmailRow hasPassword={hasPassword} pendingEmail={pendingEmail} />
 
         <div className="flex flex-col gap-1">
-          <dt className="text-sm text-ink-muted">שם</dt>
+          <dt className="text-small text-muted">שם</dt>
           <dd>
             {editing ? (
-              <form ref={formRef} noValidate onSubmit={save} className="flex flex-col gap-3">
-                <Input
-                  label="שם חדש"
-                  name="displayName"
-                  autoComplete="name"
-                  value={value}
-                  onChange={(event) => {
-                    setValue(event.target.value);
-                    setError(undefined);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key !== 'Escape' || saving) return;
-                    event.preventDefault();
-                    setEditing(false);
-                  }}
-                  error={error}
-                  readOnly={saving}
-                  autoFocus
-                />
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="submit"
-                    variant="secondary"
-                    loading={saving}
-                    className="h-9 px-4 text-sm"
-                  >
+              <form ref={formRef} noValidate onSubmit={save} className="flex flex-col gap-4">
+                <div className={FIELD_WIDTH}>
+                  <Input
+                    label="שם חדש"
+                    name="displayName"
+                    autoComplete="name"
+                    value={value}
+                    onChange={(event) => {
+                      setValue(event.target.value);
+                      setError(undefined);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key !== 'Escape' || saving) return;
+                      event.preventDefault();
+                      setEditing(false);
+                    }}
+                    error={error}
+                    readOnly={saving}
+                    autoFocus
+                  />
+                </div>
+                <div className={ACTIONS}>
+                  <Button type="submit" variant="outline" loading={saving} className={ACTION}>
                     שמירה
                   </Button>
                   <Button
-                    variant="secondary"
+                    variant="outline"
                     disabled={saving}
                     onClick={() => setEditing(false)}
-                    className="h-9 px-4 text-sm"
+                    className={ACTION}
                   >
                     ביטול
                   </Button>
@@ -130,7 +124,7 @@ export const ProfileSection = ({ hasPassword, pendingEmail }: ProfileSectionProp
               </form>
             ) : (
               <div className="flex items-center justify-between gap-4">
-                <span id={valueId} className="min-w-0 break-words">
+                <span id={valueId} className="min-w-0 break-words text-body">
                   {user.displayName}
                 </span>
                 <TextButton ref={trigger} aria-describedby={valueId} onClick={start}>
@@ -141,6 +135,6 @@ export const ProfileSection = ({ hasPassword, pendingEmail }: ProfileSectionProp
           </dd>
         </div>
       </dl>
-    </section>
+    </SettingsCard>
   );
 };

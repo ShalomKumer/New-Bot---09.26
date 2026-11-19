@@ -517,7 +517,7 @@ describe('TwoFactorSection - turning it off', () => {
 describe('the password form of an account with two-factor on', () => {
   const NEXT = 'a brand new passphrase 42';
   const protectedUser = () => sampleUser({ emailVerified: true, twoFactorEnabled: true });
-  const passwordForm = () => within(screen.getByRole('region', { name: 'שינוי סיסמה' }));
+  const passwordForm = () => within(screen.getByRole('region', { name: 'סיסמה' }));
 
   const fillPassword = async (code?: string) => {
     for (const [label, text] of [
