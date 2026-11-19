@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from 'react';
+import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { CodesGrid } from '../../dna/account/CodesGrid.js';
 import { Button } from '../../dna/ui/buttons/Button.js';
 import { CopyButton } from '../../dna/ui/buttons/CopyButton.js';
@@ -24,7 +25,18 @@ export const backupCodesFile = (codes: readonly string[]): string =>
 export const BackupCodesPanel = ({ codes, onDone }: BackupCodesPanelProps) => {
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => heading.current?.focus(), []);
+  const announce = useAnnounce();
+  useEffect(() => {
+    const element = heading.current;
+    if (element === null) return;
+    // The panel is in a tab that is not on show when the person went elsewhere while the codes were made: a hidden element cannot take
+    // the focus, so a screen reader is told that they are ready, and where.
+    if (element.closest('[hidden]') !== null) {
+      announce('קודי הגיבוי מוכנים, בלשונית "אבטחה"');
+      return;
+    }
+    element.focus();
+  }, [announce]);
 
   const download = () => {
     const url = URL.createObjectURL(
