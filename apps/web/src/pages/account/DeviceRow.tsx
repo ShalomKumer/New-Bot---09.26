@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import type { Device } from '../../api/authClient.js';
-import { TextButton } from '../../components/ui/TextButton.js';
+import { TextButton } from '../../dna/ui/buttons/TextButton.js';
 import { timeAgo } from '../../lib/relativeTime.js';
 
 /** "Chrome ב-Windows": what a person recognises. Either part may be unknown. */
@@ -28,17 +28,17 @@ export const DeviceRow = ({ device, ending, locked, onEnd }: DeviceRowProps) => 
     <li className="flex items-center justify-between gap-3 py-2">
       <div className="flex min-w-0 flex-col">
         {/* The badge is one piece: on a narrow screen it moves to its own line whole, never split in two. */}
-        <p id={nameId} className="flex flex-wrap items-center gap-x-2 font-medium">
+        <p id={nameId} className="flex flex-wrap items-center gap-x-2 text-body font-semibold">
           {nameOf(device)}
           {device.current && (
-            <span className="rounded-full border border-line px-2 py-0.5 text-xs font-normal whitespace-nowrap text-ink-muted">
+            <span className="rounded-full border border-line px-2 py-0.5 text-caption font-normal whitespace-nowrap text-muted">
               המכשיר הזה
             </span>
           )}
         </p>
         {/* An IPv6 address is up to 39 characters with no place to break: without `overflow-wrap`, on a phone it
             runs out of the row and under the button. */}
-        <p id={detailId} className="text-sm text-ink-muted [overflow-wrap:anywhere]">
+        <p id={detailId} className="text-small text-muted [overflow-wrap:anywhere]">
           {device.ip !== null && (
             <>
               <bdi dir="ltr">{device.ip}</bdi>

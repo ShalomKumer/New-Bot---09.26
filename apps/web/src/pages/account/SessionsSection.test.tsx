@@ -300,12 +300,14 @@ describe('the devices signed in to the account', () => {
       });
       const region = await screen.findByRole('region', { name: 'מכשירים מחוברים' });
 
-      expect(within(region).getByRole('status', { name: 'טוען' })).toBeInTheDocument();
+      expect(
+        await within(region).findByText('טוען', { selector: '[role="status"]' }),
+      ).toBeInTheDocument();
       expectAvailable(signOutAll());
 
       arrive?.([THIS]);
       await within(region).findByRole('list');
-      expect(within(region).queryByRole('status', { name: 'טוען' })).not.toBeInTheDocument();
+      expect(within(region).queryByRole('status')).not.toBeInTheDocument();
     });
   });
 
@@ -402,7 +404,9 @@ describe('the devices signed in to the account', () => {
       await waitFor(() => expect(client.listDevices).toHaveBeenCalledTimes(2));
       expect(within(region).queryByRole('alert')).not.toBeInTheDocument();
       expect(within(region).queryByRole('button', { name: 'נסו שוב' })).not.toBeInTheDocument();
-      expect(within(region).getByRole('status', { name: 'טוען' })).toBeInTheDocument();
+      expect(
+        await within(region).findByText('טוען', { selector: '[role="status"]' }),
+      ).toBeInTheDocument();
 
       arrive?.([THIS]);
       await within(region).findByRole('list');

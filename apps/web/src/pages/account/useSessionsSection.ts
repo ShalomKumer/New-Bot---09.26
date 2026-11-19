@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Device } from '../../api/authClient.js';
 import { describeError } from '../../api/messages.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
@@ -20,7 +20,6 @@ type Devices =
 export const useSessionsSection = () => {
   const { signOutOthers, listDevices, endDevice, sessionEpoch } = useAuth();
   const announce = useAnnounce();
-  const headingId = useId();
 
   // The context hands out new functions whenever the user changes: the list must not be fetched again
   // because of that, only on the first render, on "try again", and after "sign out all others".
@@ -112,7 +111,6 @@ export const useSessionsSection = () => {
   const others = shown.status === 'ready' ? shown.devices.filter((device) => !device.current) : [];
 
   return {
-    headingId,
     setDevices,
     setAttempt,
     endingId,
