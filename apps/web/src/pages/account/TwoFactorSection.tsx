@@ -107,7 +107,7 @@ export const TwoFactorSection = (props: TwoFactorSectionProps) => {
           ) : (
             <p className="text-body text-muted">
               ההפעלה דורשת סיסמה, והחשבון הזה נכנס עם Google בלבד. הוסיפו קודם סיסמה בכרטיס
-              &quot;סיסמה&quot;, ואז אפשר להפעיל.
+              &quot;סיסמה&quot; שבלשונית &quot;פרטים וסיסמה&quot;, ואז אפשר להפעיל.
               {user.role === 'admin' && ' עד אז פעולות הניהול יישארו חסומות.'}
             </p>
           )}

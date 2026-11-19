@@ -442,3 +442,13 @@ describe('AddPasswordPage - Or and the card (docs/design/account.md, round 4)', 
     expect(orOf()).toBeNull();
   });
 });
+
+describe('AddPasswordPage - focus (iron rule A3)', () => {
+  it('puts the focus on the heading when the answer is not a form: the waiting card went and took the keyboard with it', async () => {
+    renderPage({ configure: (c) => c.account.mockResolvedValue(summaryOf({ password: true })) });
+
+    const heading = await screen.findByRole('heading', { level: 1, name: 'הוספת סיסמה' });
+    await screen.findByText(/כבר יש סיסמה/);
+    await waitFor(() => expect(heading).toHaveFocus());
+  });
+});

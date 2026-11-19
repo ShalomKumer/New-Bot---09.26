@@ -129,10 +129,13 @@ export const DeleteAccountPage = () => {
               {!working && <TrashIcon />}
               {outcome.status === 'failed' ? 'נסו שוב' : 'מחיקת החשבון לצמיתות'}
             </Button>
-            {/* The way back is a text link: before the press there is nothing to undo, and nothing was asked. */}
-            <Link to={accountPath('data')} className={textActionClassName('link', 'self-center')}>
-              ביטול
-            </Link>
+            {/* The way back is a text link: before the press there is nothing to undo, and nothing was asked. Once the request is out it
+                cannot be taken back, so no "cancel" is offered then. */}
+            {!working && (
+              <Link to={accountPath('data')} className={textActionClassName('link', 'self-center')}>
+                ביטול
+              </Link>
+            )}
           </form>
         </>
       )}

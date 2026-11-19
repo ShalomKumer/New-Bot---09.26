@@ -27,19 +27,19 @@ export const CopyButton = ({ value, className = '' }: CopyButtonProps) => {
 
   useEffect(() => () => clearTimeout(resetTimer.current), []);
 
-  const copy = () => {
+  /** Shows and says the outcome, and goes back to the first word two seconds after the answer (a slow answer is not wiped at once). */
+  const settle = (next: Status, message: string) => {
     clearTimeout(resetTimer.current);
-    navigator.clipboard
-      .writeText(value)
-      .then(() => {
-        setStatus('copied');
-        announce('הועתק ללוח');
-      })
-      .catch(() => {
-        setStatus('failed');
-        announce('ההעתקה נכשלה');
-      });
+    setStatus(next);
+    announce(message);
     resetTimer.current = setTimeout(() => setStatus('idle'), 2000);
+  };
+
+  const copy = () => {
+    navigator.clipboard.writeText(value).then(
+      () => settle('copied', 'הועתק ללוח'),
+      () => settle('failed', 'ההעתקה נכשלה'),
+    );
   };
 
   return (

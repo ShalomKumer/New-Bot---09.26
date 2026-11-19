@@ -229,5 +229,7 @@ describe('DeleteAccountPage - the new look (docs/design/account.md, round 4)', (
 
     await waitFor(() => expect(box()).toHaveAttribute('aria-disabled', 'true'));
     expect(box()).not.toBeDisabled();
+    // A request that is out cannot be taken back: nothing on the page says "cancel" then.
+    expect(screen.queryByRole('link', { name: 'ביטול' })).not.toBeInTheDocument();
   });
 });

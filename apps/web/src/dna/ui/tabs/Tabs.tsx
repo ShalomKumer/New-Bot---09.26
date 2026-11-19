@@ -1,18 +1,18 @@
 import type { KeyboardEvent } from 'react';
 import { nextTabIndex, panelDomId, readsRightToLeft, tabDomId } from './tabKeys.js';
 
-export interface TabItem {
+export interface TabItem<Id extends string = string> {
   /** What the tab is called in the address and in the code (`details`), never shown. */
-  readonly id: string;
+  readonly id: Id;
   /** The words on the tab. */
   readonly label: string;
 }
 
-export interface TabsProps {
-  readonly tabs: readonly TabItem[];
+export interface TabsProps<Id extends string = string> {
+  readonly tabs: readonly TabItem<Id>[];
   /** The id of the chosen tab. */
-  readonly selected: string;
-  readonly onSelect: (id: string) => void;
+  readonly selected: Id;
+  readonly onSelect: (id: Id) => void;
   /** The name of the strip, for a screen reader ("חלקי החשבון"). */
   readonly label: string;
   /** The start of every id the strip and its panels use: a value of `useId`, shared with the `TabPanel`s. */
@@ -31,7 +31,14 @@ const TAB =
  * the chosen tab names its panel. The panels are the caller's (`TabPanel`): they all stay in the page, so a flow that is open in
  * one survives a visit to another.
  */
-export const Tabs = ({ tabs, selected, onSelect, label, idBase, className = '' }: TabsProps) => {
+export const Tabs = <Id extends string>({
+  tabs,
+  selected,
+  onSelect,
+  label,
+  idBase,
+  className = '',
+}: TabsProps<Id>) => {
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
     const current = tabs.findIndex((tab) => tab.id === selected);
     const target = nextTabIndex(

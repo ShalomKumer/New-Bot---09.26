@@ -70,6 +70,13 @@ export const ConfirmDialog = ({
     if (!confirming) onCancel();
   };
 
+  // A browser may close the element without asking first (a second Escape with nothing pressed in between): the caller's `open` would
+  // go on saying "open" over a closed element, and the question could never be opened again. A close the effect made itself arrives
+  // when `open` is already false, so only a close that the caller did not ask for is passed on.
+  const closedByTheBrowser = () => {
+    if (open && !confirming) onCancel();
+  };
+
   return (
     <dialog
       ref={dialog}
@@ -77,6 +84,7 @@ export const ConfirmDialog = ({
       aria-labelledby={titleId}
       aria-describedby={children !== undefined ? bodyId : undefined}
       onCancel={ask}
+      onClose={closedByTheBrowser}
       className="m-auto w-[min(30rem,calc(100%-2rem))] max-w-none rounded-dialog border border-line bg-surface p-5.5 text-ink shadow-(--sh-card) backdrop:bg-ink/55 min-[520px]:p-6.5"
     >
       <div className="flex flex-col gap-(--sp-stack)">

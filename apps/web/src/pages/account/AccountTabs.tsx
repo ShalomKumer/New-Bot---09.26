@@ -26,7 +26,7 @@ export const AccountTabs = ({ summary, tab, onSelect }: AccountTabsProps) => {
       <Tabs
         tabs={ACCOUNT_TABS}
         selected={tab}
-        onSelect={(id) => onSelect(id as AccountTabId)}
+        onSelect={onSelect}
         label={ACCOUNT_TABS_LABEL}
         idBase={idBase}
       />

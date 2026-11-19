@@ -108,7 +108,9 @@ describe('TwoFactorSection - who sees it', () => {
 
     expect(inSection().getByText(/ההפעלה דורשת סיסמה/)).toBeVisible();
     // The way out is the password card, not a dead end.
-    expect(inSection().getByText(/הוסיפו קודם סיסמה בכרטיס/)).toBeVisible();
+    expect(
+      inSection().getByText(/הוסיפו קודם סיסמה בכרטיס "סיסמה" שבלשונית "פרטים וסיסמה"/),
+    ).toBeVisible();
     expect(screen.queryByRole('button', { name: 'הפעלת אימות דו-שלבי' })).not.toBeInTheDocument();
   });
 });

@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useEffect, useId } from 'react';
 import { Link } from 'react-router';
 import { accountPath } from '../../account/tabs.js';
 import { PasswordRule } from '../../dna/form/PasswordRule.js';
@@ -9,6 +9,7 @@ import { Button } from '../../dna/ui/buttons/Button.js';
 import { buttonClassName, textActionClassName } from '../../dna/ui/buttons/buttonStyles.js';
 import { Alert } from '../../dna/ui/feedback/Alert.js';
 import { Input } from '../../dna/ui/fields/Input.js';
+import { focusPageHeading } from '../../lib/focusPageHeading.js';
 import { PASSWORD_MIN_LENGTH } from '../../lib/validation/password.js';
 import { useAddPasswordPage, DONE_MESSAGE } from './useAddPasswordPage.js';
 
@@ -26,6 +27,14 @@ const TITLE = 'הוספת סיסמה';
 export const AddPasswordPage = () => {
   const state = useAddPasswordPage();
   const ruleId = useId();
+  const stageNow = state?.stage;
+  // The waiting card and the page's own card are two shells, so the heading the keyboard stood on goes when the answer comes: the new
+  // heading takes the focus (iron rule A3). The form focuses its own first field, so it is left out.
+  useEffect(() => {
+    if (stageNow === 'has-password' || stageNow === 'reauth' || stageNow === 'done') {
+      focusPageHeading();
+    }
+  }, [stageNow]);
   if (state === null) return null;
   const {
     user,

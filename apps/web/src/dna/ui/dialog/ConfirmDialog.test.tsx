@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -86,6 +86,18 @@ describe('ConfirmDialog (the DNA)', () => {
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(opener).toHaveFocus();
+  });
+
+  it('follows a close that the browser made without asking (a second Escape): the question can be opened again', async () => {
+    render(<Page />);
+    const opener = screen.getByRole('button', { name: 'מחיקת הבוט' });
+    await userEvent.click(opener);
+
+    act(() => (dialog() as HTMLDialogElement).close());
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+
+    await userEvent.click(opener);
+    expect(dialog()).toBeInTheDocument();
   });
 
   it('does not close by itself when it is confirmed: the page decides, so a failed act keeps the question open', async () => {

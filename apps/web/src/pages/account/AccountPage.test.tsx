@@ -80,7 +80,7 @@ describe('AccountPage', () => {
     }
     // The devices load on their own, after the rest of the page: wait for them too.
     await waitFor(() =>
-      expect(screen.queryByText('טוען', { selector: '[role="status"]' })).not.toBeInTheDocument(),
+      expect(document.querySelector('[aria-label="המכשירים המחוברים"]')).not.toBeNull(),
     );
     expect(document.title).toBe('החשבון שלי · מסחר אוטומטי');
   });
