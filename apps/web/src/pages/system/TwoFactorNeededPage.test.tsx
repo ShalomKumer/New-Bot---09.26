@@ -25,7 +25,10 @@ describe('TwoFactorNeededPage (docs/design/system-pages.md, round 2)', () => {
     );
     expect(inside.getByRole('status').querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     expect(inside.getAllByRole('link')).toHaveLength(1);
-    expect(inside.getByRole('link', { name: 'לעמוד החשבון' })).toHaveAttribute('href', '/account');
+    expect(inside.getByRole('link', { name: 'לעמוד החשבון' })).toHaveAttribute(
+      'href',
+      '/account?tab=security',
+    );
     expect(inside.getByRole('link', { name: 'לעמוד החשבון' })).toHaveClass('bg-cta');
   });
 

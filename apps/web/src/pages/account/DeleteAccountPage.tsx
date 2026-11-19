@@ -3,11 +3,15 @@ import type { FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { ApiError } from '../../api/authClient.js';
 import { describeError } from '../../api/messages.js';
-import { Alert } from '../../components/ui/Alert.js';
-import { Button, buttonClassName } from '../../components/ui/Button.js';
-import { Checkbox } from '../../components/ui/Checkbox.js';
-import { Layout } from '../../components/layout/Layout.js';
+import { accountPath } from '../../account/tabs.js';
 import { useAuth } from '../../contexts/AuthContext.js';
+import { TrashIcon } from '../../dna/icons/icons.js';
+import { CardPage } from '../../dna/shell/CardPage.js';
+import { Button } from '../../dna/ui/buttons/Button.js';
+import { buttonClassName, textActionClassName } from '../../dna/ui/buttons/buttonStyles.js';
+import { Alert } from '../../dna/ui/feedback/Alert.js';
+import { SeriousNote } from '../../dna/ui/feedback/SeriousNote.js';
+import { Checkbox } from '../../dna/ui/fields/Checkbox.js';
 import { focusPageHeading } from '../../lib/focusPageHeading.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 
@@ -81,28 +85,35 @@ export const DeleteAccountPage = () => {
       );
   };
 
+  const retryable = outcome.status === 'failed' && outcome.retryable;
+  const working = outcome.status === 'working';
+
   return (
-    <Layout title="אישור מחיקת החשבון">
+    <CardPage title="אישור מחיקת החשבון">
       {outcome.status === 'missing' && <Alert tone="error">{MISSING_MESSAGE}</Alert>}
       {outcome.status === 'failed' && <Alert tone="error">{outcome.message}</Alert>}
 
-      {(outcome.status === 'ready' ||
-        outcome.status === 'working' ||
-        (outcome.status === 'failed' && outcome.retryable)) && (
+      {(outcome.status === 'ready' || working || retryable) && (
         <>
-          <p className="text-ink-muted">
-            זה הצעד האחרון. אחרי האישור החשבון נמחק, ואי אפשר לשחזר אותו:
-          </p>
-          <ul role="list" className="flex list-disc flex-col gap-2 ps-6 text-ink-muted">
+          <p>זה הצעד האחרון. אחרי האישור החשבון נמחק, ואי אפשר לשחזר אותו:</p>
+          <ul role="list" className="flex list-disc flex-col gap-2 ps-6">
             <li>הבוטים שלכם נמחקים יחד עם מפתחות ה-API ששמרנו עבורם, וההתחברות לחשבון נסגרת.</li>
             <li>הפרטים האישיים, ההתחברויות והקישורים שנשלחו אליכם נמחקים.</li>
             <li>יומן האבטחה וראיות ההסכמה נשמרים, כפי שכתוב במדיניות הפרטיות.</li>
           </ul>
-          <Alert tone="info">
-            האתר לא סוגר פוזיציות פתוחות ולא מבטל מפתחות בבורסה. אם נשארה פוזיציה, היא נשארת פתוחה,
-            והמפתח ימשיך לעבוד שם עד שתמחקו אותו בבורסה.
-          </Alert>
-          <form ref={formRef} noValidate onSubmit={submit} className="flex flex-col gap-5">
+          {/* What touches money is in the serious zone's mark (rule 3 of docs/design/account.md). */}
+          <SeriousNote>
+            <p>
+              האתר לא סוגר פוזיציות פתוחות ולא מבטל מפתחות בבורסה. אם נשארה פוזיציה, היא נשארת
+              פתוחה, והמפתח ימשיך לעבוד שם עד שתמחקו אותו בבורסה.
+            </p>
+          </SeriousNote>
+          <form
+            ref={formRef}
+            noValidate
+            onSubmit={submit}
+            className="flex flex-col gap-(--sp-field)"
+          >
             <Checkbox
               label="הבנתי שהמחיקה סופית ואי אפשר לשחזר את החשבון"
               checked={understood}
@@ -111,26 +122,29 @@ export const DeleteAccountPage = () => {
                 setBoxError(undefined);
               }}
               error={boxError}
-              locked={outcome.status === 'working'}
+              locked={working}
             />
-            <Button type="submit" loading={outcome.status === 'working'} className="w-full">
+            {/* The one filled button of the screen, and the red one: it deletes. A retry keeps its word, "נסו שוב". */}
+            <Button type="submit" variant="danger" loading={working} className="w-full">
+              {!working && <TrashIcon />}
               {outcome.status === 'failed' ? 'נסו שוב' : 'מחיקת החשבון לצמיתות'}
             </Button>
+            {/* The way back is a text link: before the press there is nothing to undo, and nothing was asked. Once the request is out it
+                cannot be taken back, so no "cancel" is offered then. */}
+            {!working && (
+              <Link to={accountPath('data')} className={textActionClassName('link', 'self-center')}>
+                ביטול
+              </Link>
+            )}
           </form>
         </>
       )}
 
-      {outcome.status !== 'ready' && outcome.status !== 'working' && (
-        <Link
-          to="/account"
-          className={buttonClassName(
-            outcome.status === 'failed' && outcome.retryable ? 'secondary' : 'primary',
-            'w-full',
-          )}
-        >
+      {outcome.status !== 'ready' && outcome.status !== 'working' && !retryable && (
+        <Link to={accountPath('data')} className={buttonClassName('primary', 'w-full')}>
           לחשבון שלי
         </Link>
       )}
-    </Layout>
+    </CardPage>
   );
 };

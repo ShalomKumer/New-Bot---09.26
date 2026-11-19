@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { ArrowDownIcon } from '../icons/icons.js';
 import { Num } from '../ui/Num.js';
-import { sectionHeadingId, sectionId, type IndexRow } from './types.js';
+import { SECTION_ID_PREFIX, sectionHeadingId, sectionId, type IndexRow } from './types.js';
 
 export interface DocumentIndexProps {
   /** The heading of each section, in order. */
@@ -24,6 +24,8 @@ export interface DocumentIndexProps {
   readonly label?: string;
   /** A picture and a count for each row, instead of the row's number (the help page); omitted for a document. */
   readonly rows?: readonly IndexRow[];
+  /** The start of the sections' ids (`section` unless the page holds several documents, each with its own). */
+  readonly idPrefix?: string;
   /** Where the page's grid puts the index (its column, its place); the page owns its own width and areas. */
   readonly className?: string;
 }
@@ -78,6 +80,7 @@ export const DocumentIndex = ({
   unit = 'סעיף',
   label = 'תוכן העניינים',
   rows,
+  idPrefix = SECTION_ID_PREFIX,
   className = '',
 }: DocumentIndexProps) => {
   const [open, setOpen] = useState(false);
@@ -104,7 +107,12 @@ export const DocumentIndex = ({
     event.preventDefault();
     onChoose(index);
     setOpen(false);
-    const heading = document.getElementById(sectionHeadingId(index));
+    // A heading of its own id (a document's, the help page's), or the one a card carries (`data-section-heading`).
+    const heading =
+      document.getElementById(sectionHeadingId(index, idPrefix)) ??
+      document
+        .getElementById(sectionId(index, idPrefix))
+        ?.querySelector<HTMLElement>('[data-section-heading]');
     heading?.scrollIntoView?.({ block: 'start' });
     heading?.focus({ preventScroll: true });
   };
@@ -154,7 +162,7 @@ export const DocumentIndex = ({
         {headings.map((heading, index) => (
           <li key={index}>
             <a
-              href={`#${sectionId(index)}`}
+              href={`#${sectionId(index, idPrefix)}`}
               onClick={(event) => choose(event, index)}
               aria-current={index === active ? 'true' : undefined}
               className={`${LINK} ${rows === undefined ? NUMBERED : PICTURED}`}

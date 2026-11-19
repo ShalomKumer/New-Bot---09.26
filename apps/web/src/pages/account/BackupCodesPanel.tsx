@@ -1,7 +1,10 @@
 import { useEffect, useId, useRef } from 'react';
-import { Alert } from '../../components/ui/Alert.js';
-import { Button } from '../../components/ui/Button.js';
-import { CopyButton } from '../../components/ui/CopyButton.js';
+import { useAnnounce } from '../../contexts/AnnouncerContext.js';
+import { CodesGrid } from '../../dna/account/CodesGrid.js';
+import { Button } from '../../dna/ui/buttons/Button.js';
+import { CopyButton } from '../../dna/ui/buttons/CopyButton.js';
+import { Alert } from '../../dna/ui/feedback/Alert.js';
+import { ACTION, ACTIONS } from './accountStyles.js';
 
 export interface BackupCodesPanelProps {
   readonly codes: readonly string[];
@@ -16,13 +19,24 @@ export const backupCodesFile = (codes: readonly string[]): string =>
   ['Automatic Trading - backup codes', 'Each code works once.', '', ...codes, ''].join('\n');
 
 /**
- * The ten backup codes, shown ONCE (the API keeps only their hashes). Copy and download are here
- * because a code nobody saved is worth nothing; the way out is one button, "I saved them".
+ * The ten backup codes, shown ONCE (the API keeps only their hashes; rule 8 of docs/design/account.md). Copy and download are here
+ * because a code nobody saved is worth nothing; the way out is one button, "I saved them", the orange one of a guided flow that is open.
  */
 export const BackupCodesPanel = ({ codes, onDone }: BackupCodesPanelProps) => {
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => heading.current?.focus(), []);
+  const announce = useAnnounce();
+  useEffect(() => {
+    const element = heading.current;
+    if (element === null) return;
+    // The panel is in a tab that is not on show when the person went elsewhere while the codes were made: a hidden element cannot take
+    // the focus, so a screen reader is told that they are ready, and where.
+    if (element.closest('[hidden]') !== null) {
+      announce('קודי הגיבוי מוכנים, בלשונית "אבטחה"');
+      return;
+    }
+    element.focus();
+  }, [announce]);
 
   const download = () => {
     const url = URL.createObjectURL(
@@ -42,7 +56,7 @@ export const BackupCodesPanel = ({ codes, onDone }: BackupCodesPanelProps) => {
         id={headingId}
         ref={heading}
         tabIndex={-1}
-        className="text-base font-semibold tracking-tight outline-none"
+        className="text-lead font-semibold outline-none"
       >
         קודי הגיבוי שלכם
       </h3>
@@ -51,29 +65,16 @@ export const BackupCodesPanel = ({ codes, onDone }: BackupCodesPanelProps) => {
         אחת. הם מחליפים את האפליקציה אם הטלפון אבד.
       </Alert>
 
-      <ul
-        role="list"
-        aria-labelledby={headingId}
-        dir="ltr"
-        className="grid grid-cols-2 gap-x-6 gap-y-2 rounded-xl border border-line px-4 py-3 font-mono text-sm"
-      >
-        {codes.map((code) => (
-          <li key={code}>{code}</li>
-        ))}
-      </ul>
+      <CodesGrid codes={codes} labelledBy={headingId} />
 
-      <div className="flex items-center gap-3">
-        <CopyButton value={codes.join('\n')} />
-        <button
-          type="button"
-          onClick={download}
-          className="h-9 shrink-0 rounded-full border border-line px-4 text-sm font-medium transition-colors hover:bg-surface-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        >
+      <div className={ACTIONS}>
+        <CopyButton value={codes.join('\n')} className={ACTION} />
+        <Button variant="outline" onClick={download} className={ACTION}>
           הורדה כקובץ
-        </button>
+        </Button>
       </div>
 
-      <Button onClick={onDone} className="w-full">
+      <Button onClick={onDone} className={`${ACTION} self-start`}>
         שמרתי אותם
       </Button>
     </div>

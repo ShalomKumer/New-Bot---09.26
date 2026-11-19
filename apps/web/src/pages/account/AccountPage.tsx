@@ -1,89 +1,31 @@
-import { useEffect, useRef, useState } from 'react';
-import type { AccountSummary } from '../../api/authClient.js';
-import { describeError } from '../../api/messages.js';
-import { Alert } from '../../components/ui/Alert.js';
-import { Button } from '../../components/ui/Button.js';
-import { Layout } from '../../components/layout/Layout.js';
-import { LoadingState } from '../../components/ui/LoadingState.js';
-import { useAuth } from '../../contexts/AuthContext.js';
-import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
-import { DeleteAccountSection } from './DeleteAccountSection.js';
-import { PasswordSection } from './PasswordSection.js';
-import { PersonalDataSection } from './PersonalDataSection.js';
-import { ProfileSection } from './ProfileSection.js';
-import { SessionsSection } from './SessionsSection.js';
-import { TwoFactorSection } from './TwoFactorSection.js';
+import { PageShell } from '../../dna/shell/PageShell.js';
+import { LoadingState } from '../../dna/system/LoadingState.js';
+import { PageLoadError } from '../../dna/system/PageLoadError.js';
+import { AccountTabs } from './AccountTabs.js';
+import { useAccountPage } from './useAccountPage.js';
 
-/** The signed-in user's own account: name, password, and the other devices signed in to it. */
+const TITLE = 'החשבון שלי';
+
+/**
+ * The signed-in user's own account (docs/design/account.md): the title, then three tabs by what a person came to do - the name, the
+ * address and the password; two-factor and the devices; the copy of one's data and the deletion - each with an index of its cards.
+ * No character on it (rule 7). The page holds none of a card's markup: it asks the account for its summary and hands it to the tabs.
+ */
 export const AccountPage = () => {
-  const { account } = useAuth();
-  const redirectOnUnverified = useRedirectOnEmailNotVerified();
-
-  // The context hands out new functions whenever the user changes (a rename does): the load must
-  // not run again because of that, only on the first render and on "try again".
-  const load = useRef(account);
-  useEffect(() => {
-    load.current = account;
-  });
-
-  const [summary, setSummary] = useState<AccountSummary | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let cancelled = false;
-    load
-      .current()
-      .then((loaded) => {
-        if (cancelled) return;
-        setSummary(loaded);
-        setLoadError(null);
-      })
-      .catch((error: unknown) => {
-        if (cancelled || redirectOnUnverified(error)) return;
-        setLoadError(describeError(error));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [attempt, redirectOnUnverified]);
+  const { summary, failed, loadError, retry, tab, selectTab } = useAccountPage();
 
   return (
-    <Layout title="החשבון שלי">
-      {summary === null && loadError === null && <LoadingState />}
+    <PageShell title={TITLE}>
+      <div className="flex w-full max-w-5xl flex-col gap-6 pb-8">
+        {/* Focusable for `RouteFocus`, which lands here after a client-side route change. */}
+        <h1 tabIndex={-1} className="font-display text-display outline-none">
+          {TITLE}
+        </h1>
 
-      {summary === null && loadError !== null && (
-        <>
-          <Alert tone="error">{loadError}</Alert>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setLoadError(null);
-              setAttempt((current) => current + 1);
-            }}
-            className="w-full"
-          >
-            נסו שוב
-          </Button>
-        </>
-      )}
-
-      {summary !== null && (
-        <>
-          <ProfileSection
-            hasPassword={summary.signIn.password}
-            pendingEmail={summary.pendingEmail}
-          />
-          <PasswordSection hasPassword={summary.signIn.password} />
-          <TwoFactorSection
-            hasPassword={summary.signIn.password}
-            backupCodesLeft={summary.backupCodesLeft}
-          />
-          <SessionsSection />
-          <PersonalDataSection />
-          <DeleteAccountSection />
-        </>
-      )}
-    </Layout>
+        {summary === null && !failed && <LoadingState onRefresh={retry} />}
+        {summary === null && failed && <PageLoadError error={loadError} onRetry={retry} />}
+        {summary !== null && <AccountTabs summary={summary} tab={tab} onSelect={selectTab} />}
+      </div>
+    </PageShell>
   );
 };

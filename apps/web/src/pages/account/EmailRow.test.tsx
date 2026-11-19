@@ -344,7 +344,9 @@ describe('changing the address', () => {
       await userEvent.click(send());
 
       expect(client.requestEmailChange).not.toHaveBeenCalled();
-      expect(field('קוד אימות')).toHaveAccessibleDescription('נא להזין את הקוד מהאפליקציה');
+      expect(field('קוד אימות')).toHaveAccessibleDescription(
+        expect.stringContaining('נא להזין את הקוד מהאפליקציה'),
+      );
     });
 
     it('takes a backup code after the switch', async () => {

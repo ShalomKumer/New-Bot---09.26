@@ -200,7 +200,7 @@ describe('App routing', () => {
     renderAt('/account', client);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'החשבון שלי' })).toBeVisible();
-    expect(await screen.findByRole('heading', { level: 2, name: 'שינוי סיסמה' })).toBeVisible();
+    expect(await screen.findByRole('heading', { level: 2, name: 'סיסמה' })).toBeVisible();
   });
 
   it('keeps the account page behind sign-in, and behind verification', async () => {

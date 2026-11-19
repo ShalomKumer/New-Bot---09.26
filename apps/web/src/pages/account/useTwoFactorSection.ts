@@ -41,7 +41,6 @@ export const useTwoFactorSection = ({ hasPassword, backupCodesLeft }: TwoFactorS
   const { user, startTwoFactorSetup, enableTwoFactor, disableTwoFactor, regenerateBackupCodes } =
     useAuth();
   const announce = useAnnounce();
-  const headingId = useId();
   const keyLabelId = useId();
 
   const [stage, setStage] = useState<Stage>('idle');
@@ -214,7 +213,6 @@ export const useTwoFactorSection = ({ hasPassword, backupCodesLeft }: TwoFactorS
   return {
     hasPassword,
     user,
-    headingId,
     keyLabelId,
     stage,
     password,

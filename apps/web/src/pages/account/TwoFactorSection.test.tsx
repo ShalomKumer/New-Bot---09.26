@@ -52,14 +52,14 @@ const renderPage = ({
     <Routes>
       <Route path="/account" element={<AccountPage />} />
     </Routes>,
-    { route: '/account', client },
+    { route: '/account?tab=security', client },
   );
   return client;
 };
 
 const ready = async (options?: Parameters<typeof renderPage>[0]) => {
   const client = renderPage(options);
-  await screen.findByRole('heading', { level: 2, name: 'פרטים' });
+  await screen.findByRole('heading', { level: 2, name: 'אימות דו-שלבי' });
   return client;
 };
 
@@ -108,7 +108,9 @@ describe('TwoFactorSection - who sees it', () => {
 
     expect(inSection().getByText(/ההפעלה דורשת סיסמה/)).toBeVisible();
     // The way out is the password card, not a dead end.
-    expect(inSection().getByText(/הוסיפו קודם סיסמה בכרטיס/)).toBeVisible();
+    expect(
+      inSection().getByText(/הוסיפו קודם סיסמה בכרטיס "סיסמה" שבלשונית "פרטים וסיסמה"/),
+    ).toBeVisible();
     expect(screen.queryByRole('button', { name: 'הפעלת אימות דו-שלבי' })).not.toBeInTheDocument();
   });
 });
@@ -517,7 +519,13 @@ describe('TwoFactorSection - turning it off', () => {
 describe('the password form of an account with two-factor on', () => {
   const NEXT = 'a brand new passphrase 42';
   const protectedUser = () => sampleUser({ emailVerified: true, twoFactorEnabled: true });
-  const passwordForm = () => within(screen.getByRole('region', { name: 'שינוי סיסמה' }));
+  // The password card is on the first tab, and the page opens on the one the address names: step over, as a person would.
+  const readyOnDetails = async (options?: Parameters<typeof ready>[0]) => {
+    const client = await ready(options);
+    await userEvent.click(screen.getByRole('tab', { name: 'פרטים וסיסמה' }));
+    return client;
+  };
+  const passwordForm = () => within(screen.getByRole('region', { name: 'סיסמה' }));
 
   const fillPassword = async (code?: string) => {
     for (const [label, text] of [
@@ -536,13 +544,13 @@ describe('the password form of an account with two-factor on', () => {
   const submit = () => passwordForm().getByRole('button', { name: 'שינוי סיסמה' });
 
   it('has no code field for an account without it', async () => {
-    await ready({ user: sampleUser({ emailVerified: true }) });
+    await readyOnDetails({ user: sampleUser({ emailVerified: true }) });
 
     expect(passwordForm().queryByLabelText('קוד אימות')).not.toBeInTheDocument();
   });
 
   it('asks for the code, and sends it with the passwords', async () => {
-    const client = await ready({ user: protectedUser() });
+    const client = await readyOnDetails({ user: protectedUser() });
     expect(passwordForm().getByLabelText('קוד אימות')).toHaveAccessibleDescription(
       'הקוד שמוצג עכשיו באפליקציית האימות',
     );
@@ -556,7 +564,7 @@ describe('the password form of an account with two-factor on', () => {
   });
 
   it('does not send without the code', async () => {
-    const client = await ready({ user: protectedUser() });
+    const client = await readyOnDetails({ user: protectedUser() });
 
     await fillPassword();
     await userEvent.click(submit());
@@ -567,7 +575,7 @@ describe('the password form of an account with two-factor on', () => {
   });
 
   it('puts a wrong code on the code field, not on the password', async () => {
-    await ready({
+    await readyOnDetails({
       user: protectedUser(),
       configure: (c) =>
         c.changePassword.mockRejectedValue(new ApiError(400, 'INVALID_TWO_FACTOR_CODE', 'x')),

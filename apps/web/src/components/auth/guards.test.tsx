@@ -197,7 +197,10 @@ describe('RequireAdmin - an admin without two-factor', () => {
       await screen.findByRole('heading', { level: 1, name: 'נדרש אימות דו-שלבי' }),
     ).toBeVisible();
     expect(screen.queryByText('admin bots page')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'לעמוד החשבון' })).toHaveAttribute('href', '/account');
+    expect(screen.getByRole('link', { name: 'לעמוד החשבון' })).toHaveAttribute(
+      'href',
+      '/account?tab=security',
+    );
     // One way to the account page, not two (docs/design/system-pages.md, round 2).
     expect(screen.queryByRole('link', { name: 'להפעלה בעמוד החשבון' })).not.toBeInTheDocument();
   });

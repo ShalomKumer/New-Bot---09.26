@@ -67,3 +67,22 @@ describe('AccountDeletedPage', () => {
     expect(await screen.findByRole('button', { name: 'התנתקות' })).toBeInTheDocument();
   });
 });
+
+/** What a page may carry, as the design has it (docs/design/account.md, round 4): the character, and the buttons that are filled. */
+const orOf = () => document.querySelector<HTMLElement>('[data-or="peek"]');
+const filledOnes = () =>
+  [...document.querySelectorAll<HTMLElement>('main button, main a')].filter((element) =>
+    /\bbg-(cta|danger)\b/.test(element.className),
+  );
+
+describe('AccountDeletedPage - the new look (docs/design/account.md, round 4)', () => {
+  it('is the card without the character: a success, the note about positions, and one orange button', async () => {
+    renderPage();
+    await screen.findByRole('heading', { level: 1, name: 'החשבון נמחק' });
+
+    expect(orOf()).toBeNull();
+    expect(screen.getByRole('note')).toHaveTextContent('לא סוגר פוזיציות ולא מבטל מפתחות בבורסה');
+    const home = screen.getByRole('link', { name: 'לעמוד הראשי' });
+    expect(filledOnes()).toEqual([home]);
+  });
+});

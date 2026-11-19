@@ -175,3 +175,44 @@ describe('ConfirmEmailChangePage', () => {
     expect(client.confirmEmailChange).not.toHaveBeenCalled();
   });
 });
+
+/** What a page may carry, as the design has it (docs/design/account.md, round 4): the character, and the buttons that are filled. */
+const orOf = () => document.querySelector<HTMLElement>('[data-or="peek"]');
+const filledOnes = () =>
+  [...document.querySelectorAll<HTMLElement>('main button, main a')].filter((element) =>
+    /\bbg-(cta|danger)\b/.test(element.className),
+  );
+
+describe('ConfirmEmailChangePage - Or and the card (docs/design/account.md, round 4)', () => {
+  it('cheers when the address is changed, and shows the new one highlighted, left to right', async () => {
+    renderPage();
+    await heading();
+
+    const address = await screen.findByText(NEW_EMAIL);
+    expect(address).toHaveAttribute('dir', 'ltr');
+    expect(address.className).toContain('bg-butter');
+    expect(orOf()).toHaveAttribute('data-mood', 'cheer');
+    expect(filledOnes()).toEqual([screen.getByRole('link', { name: 'לחשבון שלי' })]);
+  });
+
+  it('is sad for a link that cannot work, and the way back is the orange button', async () => {
+    renderPage(undefined, (c) =>
+      c.confirmEmailChange.mockRejectedValue(new ApiError(400, 'INVALID_TOKEN', 'bad')),
+    );
+    await heading();
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(orOf()).toHaveAttribute('data-mood', 'sad');
+    expect(screen.queryByRole('button', { name: 'נסו שוב' })).not.toBeInTheDocument();
+    expect(filledOnes()).toEqual([screen.getByRole('link', { name: 'לחשבון שלי' })]);
+  });
+
+  it('where a retry can work, "נסו שוב" is the orange button and the way back a text link', async () => {
+    renderPage(undefined, (c) => c.confirmEmailChange.mockRejectedValue(new NetworkError()));
+    await heading();
+
+    const retry = await screen.findByRole('button', { name: 'נסו שוב' });
+    expect(filledOnes()).toEqual([retry]);
+    expect(screen.getByRole('link', { name: 'לחשבון שלי' }).className).not.toContain('bg-cta');
+  });
+});

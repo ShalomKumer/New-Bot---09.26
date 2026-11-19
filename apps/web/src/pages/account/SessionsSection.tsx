@@ -1,8 +1,10 @@
-import { Alert } from '../../components/ui/Alert.js';
-import { Button } from '../../components/ui/Button.js';
-import { LoadingState } from '../../components/ui/LoadingState.js';
-import { TextButton } from '../../components/ui/TextButton.js';
-import { sectionClassName } from './sectionStyle.js';
+import { DeviceMobileIcon } from '../../dna/icons/icons.js';
+import { LoadingState } from '../../dna/system/LoadingState.js';
+import { Button } from '../../dna/ui/buttons/Button.js';
+import { TextButton } from '../../dna/ui/buttons/TextButton.js';
+import { Alert } from '../../dna/ui/feedback/Alert.js';
+import { SettingsCard } from '../../dna/ui/surfaces/SettingsCard.js';
+import { ACTION, NOTE } from './accountStyles.js';
 import { useSessionsSection, DONE_MESSAGE } from './useSessionsSection.js';
 import { DeviceRow } from './DeviceRow.js';
 
@@ -12,7 +14,6 @@ import { DeviceRow } from './DeviceRow.js';
  */
 export const SessionsSection = () => {
   const {
-    headingId,
     setDevices,
     setAttempt,
     endingId,
@@ -27,15 +28,20 @@ export const SessionsSection = () => {
   } = useSessionsSection();
 
   return (
-    <section aria-labelledby={headingId} className={sectionClassName}>
-      <h2 id={headingId} className="text-lg font-semibold tracking-tight">
-        מכשירים מחוברים
-      </h2>
-      <p className="text-ink-muted">
+    <SettingsCard title="מכשירים מחוברים" icon={<DeviceMobileIcon className="text-brand" />}>
+      <p className="text-body text-muted">
         אלה המכשירים שמחוברים לחשבון. מכשיר שאינכם מזהים? אפשר לנתק אותו, או את כולם בבת אחת.
       </p>
 
-      {shown.status === 'loading' && <LoadingState />}
+      {shown.status === 'loading' && (
+        <LoadingState
+          // A refresh asks for the devices again; it must not reload the page and drop what is open in the other cards.
+          onRefresh={() => {
+            setDevices({ status: 'loading' });
+            setAttempt((current) => current + 1);
+          }}
+        />
+      )}
 
       {shown.status === 'failed' && (
         <>
@@ -45,7 +51,7 @@ export const SessionsSection = () => {
               setDevices({ status: 'loading' });
               setAttempt((current) => current + 1);
             }}
-            className="-ms-3 self-start"
+            className="-ms-2.5 self-start"
           >
             נסו שוב
           </TextButton>
@@ -58,8 +64,8 @@ export const SessionsSection = () => {
             role="list"
             ref={list}
             tabIndex={-1}
-            aria-labelledby={headingId}
-            className="flex flex-col divide-y divide-line rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+            aria-label="המכשירים המחוברים"
+            className="flex flex-col divide-y divide-line rounded-alert"
           >
             {shown.devices.map((device) => (
               <DeviceRow
@@ -71,9 +77,7 @@ export const SessionsSection = () => {
               />
             ))}
           </ul>
-          {others.length === 0 && (
-            <p className="text-sm text-ink-muted">אין מכשירים אחרים מחוברים.</p>
-          )}
+          {others.length === 0 && <p className={NOTE}>אין מכשירים אחרים מחוברים.</p>}
         </>
       )}
 
@@ -84,12 +88,15 @@ export const SessionsSection = () => {
         </Alert>
       )}
 
-      <p className="text-sm text-ink-muted">
-        ניתוק נכנס לתוקף מיד: מי שהיה במכשיר שנותק יצטרך להתחבר מחדש.
-      </p>
-      <Button variant="secondary" loading={busy} onClick={handleSignOutOthers} className="w-full">
+      <p className={NOTE}>ניתוק נכנס לתוקף מיד: מי שהיה במכשיר שנותק יצטרך להתחבר מחדש.</p>
+      <Button
+        variant="outline"
+        loading={busy}
+        onClick={handleSignOutOthers}
+        className={`${ACTION} self-start`}
+      >
         ניתוק מכל המכשירים האחרים
       </Button>
-    </section>
+    </SettingsCard>
   );
 };

@@ -1,15 +1,17 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { ApiError } from '../../api/authClient.js';
 import { describeError } from '../../api/messages.js';
-import { Alert } from '../../components/ui/Alert.js';
-import { Button } from '../../components/ui/Button.js';
-import { TwoFactorCodeInput } from '../../components/form/TwoFactorCodeInput.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import { normalizeTwoFactorCode, validateSecondFactor } from '../../lib/validation/secondFactor.js';
-import { sectionClassName } from './sectionStyle.js';
+import { TwoFactorCodeInput } from '../../dna/form/TwoFactorCodeInput.js';
+import { MailIcon } from '../../dna/icons/icons.js';
+import { Button } from '../../dna/ui/buttons/Button.js';
+import { Alert } from '../../dna/ui/feedback/Alert.js';
+import { SettingsCard } from '../../dna/ui/surfaces/SettingsCard.js';
+import { ACTION, FIELD_WIDTH } from './accountStyles.js';
 
 /**
  * A copy of the data the site holds about the account. The button only asks: a link goes to the
@@ -19,7 +21,6 @@ import { sectionClassName } from './sectionStyle.js';
 export const PersonalDataSection = () => {
   const { user, requestDataExport } = useAuth();
   const announce = useAnnounce();
-  const headingId = useId();
 
   const [twoFactorCode, setTwoFactorCode] = useState('');
   const [backup, setBackup] = useState(false);
@@ -93,11 +94,8 @@ export const PersonalDataSection = () => {
   };
 
   return (
-    <section aria-labelledby={headingId} className={sectionClassName}>
-      <h2 id={headingId} className="text-lg font-semibold tracking-tight">
-        המידע שלי
-      </h2>
-      <p className="text-ink-muted">
+    <SettingsCard title="המידע שלי" icon={<MailIcon className="text-brand" />}>
+      <p className="text-body text-muted">
         אפשר לקבל עותק של המידע האישי ששמור עליכם באתר: פרטי החשבון, הבוטים, ההסכמות, המכשירים ויומן
         האבטחה. הקובץ לא כולל סיסמאות, מפתחות API או סודות. נשלח קישור חד-פעמי, בתוקף לשעה, לכתובת
         האימייל של החשבון.
@@ -105,7 +103,7 @@ export const PersonalDataSection = () => {
 
       {sentTo !== null && (
         <Alert tone="info" silent>
-          שלחנו קישור אל <bdi className="font-medium">{sentTo}</bdi>. פתחו אותו מהדפדפן הזה, כשאתם
+          שלחנו קישור אל <bdi className="font-semibold">{sentTo}</bdi>. פתחו אותו מהדפדפן הזה, כשאתם
           מחוברים לחשבון, בתוך שעה. הקישור פועל פעם אחת.
         </Alert>
       )}
@@ -119,23 +117,30 @@ export const PersonalDataSection = () => {
       >
         {formError !== undefined && <Alert tone="error">{formError}</Alert>}
         {user.twoFactorEnabled && (
-          <TwoFactorCodeInput
-            value={twoFactorCode}
-            onChange={(event: ChangeEvent<HTMLInputElement>) => {
-              setTwoFactorCode(event.target.value);
-              setCodeError(undefined);
-            }}
-            error={codeError}
-            hint="הקוד שמוצג עכשיו באפליקציית האימות"
-            readOnly={submitting}
-            backup={backup}
-            onBackupChange={changeBackup}
-          />
+          <div className={FIELD_WIDTH}>
+            <TwoFactorCodeInput
+              value={twoFactorCode}
+              onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                setTwoFactorCode(event.target.value);
+                setCodeError(undefined);
+              }}
+              error={codeError}
+              hint="הקוד שמוצג עכשיו באפליקציית האימות"
+              readOnly={submitting}
+              backup={backup}
+              onBackupChange={changeBackup}
+            />
+          </div>
         )}
-        <Button type="submit" variant="secondary" loading={submitting} className="w-full">
+        <Button
+          type="submit"
+          variant="outline"
+          loading={submitting}
+          className={`${ACTION} self-start`}
+        >
           {sentTo === null ? 'שליחת קישור להורדת המידע' : 'שליחה מחדש'}
         </Button>
       </form>
-    </section>
+    </SettingsCard>
   );
 };

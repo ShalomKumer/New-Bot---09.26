@@ -49,6 +49,13 @@ route nor the code). `dna/document/` is the page of a long document (the four le
 has, `imports.test.ts` for a DNA file that imports an old component or a file that imports both. The decision and its reasons are
 `docs/design/foundations.md`; at the end of stage 4 the old layer and the scope are deleted.
 
+The account page (`pages/account/`, `docs/design/account.md`) is three tabs: `account/tabs.ts` names them and their address (`/account`,
+`/account?tab=security`, `/account?tab=data`; anything else is the first), `dna/ui/tabs/` is the tablist and its panels, and
+`dna/document/IndexedSections.tsx` is a tab's cards with their index. All three panels stay in the page and the ones not chosen are
+`hidden`, so a flow open in one survives a visit to another. A page that sends someone to the account uses `accountPath(tab)`.
+A test of a card opens the tab that holds it (`route: '/account?tab=security'`). `dna/ui/dialog/ConfirmDialog.tsx` is the one
+confirmation of an act that cannot be undone (the native `<dialog>`); jsdom has none, so `test/dialogStandIn.ts` stands in for it.
+
 ## Routes
 
 | Path                                            | Who                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Page                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |

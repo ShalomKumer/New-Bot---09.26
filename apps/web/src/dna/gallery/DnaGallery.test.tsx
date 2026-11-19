@@ -44,17 +44,18 @@ describe('DnaGallery', () => {
       'כרטיסים ומדבקות',
       'הדמות Or',
       'עמודי מערכת',
+      'הגדרות חשבון',
       'אייקונים',
     ]);
     expect(screen.getByRole('main')).toBeInTheDocument();
   });
 
-  it('shows all 27 icons of the set, each in a list item with its name', () => {
+  it('shows all 29 icons of the set, each in a list item with its name', () => {
     renderGallery();
 
     const section = screen.getByRole('region', { name: 'אייקונים' });
-    expect(section.querySelectorAll('li')).toHaveLength(27);
-    expect(section.querySelectorAll('li svg[aria-hidden="true"]')).toHaveLength(27);
+    expect(section.querySelectorAll('li')).toHaveLength(29);
+    expect(section.querySelectorAll('li svg[aria-hidden="true"]')).toHaveLength(29);
   });
 
   it('turns the whole page to the dark theme with its own button', async () => {
@@ -96,7 +97,8 @@ describe('DnaGallery', () => {
 
       expect(
         [...container.querySelectorAll('svg')].filter(
-          (svg) => svg.getAttribute('aria-hidden') !== 'true',
+          // The QR code is a picture with a name of its own, not an icon.
+          (svg) => svg.getAttribute('aria-hidden') !== 'true' && svg.getAttribute('role') !== 'img',
         ),
       ).toEqual([]);
     });

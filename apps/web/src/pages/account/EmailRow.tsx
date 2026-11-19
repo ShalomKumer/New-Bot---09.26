@@ -1,9 +1,10 @@
-import { Alert } from '../../components/ui/Alert.js';
-import { Button } from '../../components/ui/Button.js';
-import { EmailInput } from '../../components/form/EmailInput.js';
-import { Input } from '../../components/ui/Input.js';
-import { TextButton } from '../../components/ui/TextButton.js';
-import { TwoFactorCodeInput } from '../../components/form/TwoFactorCodeInput.js';
+import { EmailInput } from '../../dna/form/EmailInput.js';
+import { TwoFactorCodeInput } from '../../dna/form/TwoFactorCodeInput.js';
+import { Button } from '../../dna/ui/buttons/Button.js';
+import { TextButton } from '../../dna/ui/buttons/TextButton.js';
+import { Alert } from '../../dna/ui/feedback/Alert.js';
+import { Input } from '../../dna/ui/fields/Input.js';
+import { ACTION, ACTIONS, FIELD_WIDTH, NOTE } from './accountStyles.js';
 import { useEmailRow, type EmailRowProps } from './useEmailRow.js';
 
 /**
@@ -42,7 +43,7 @@ export const EmailRow = (props: EmailRowProps) => {
 
   return (
     <div className="flex flex-col gap-1">
-      <dt className="text-sm text-ink-muted">אימייל</dt>
+      <dt className="text-small text-muted">אימייל</dt>
       <dd className="flex flex-col gap-3">
         {editing ? (
           <form
@@ -51,7 +52,7 @@ export const EmailRow = (props: EmailRowProps) => {
             noValidate
             onSubmit={submit}
             onKeyDown={onKeyDown}
-            className="flex flex-col gap-4"
+            className="flex flex-col gap-5"
           >
             {formError !== undefined && <Alert tone="error">{formError}</Alert>}
             {/* So a password manager knows which saved entry the password below belongs to, and does not
@@ -66,67 +67,59 @@ export const EmailRow = (props: EmailRowProps) => {
               aria-hidden="true"
               className="sr-only"
             />
-            <EmailInput
-              label="כתובת חדשה"
-              name="newEmail"
-              // Not "email": the browser would offer the address the account has now.
-              autoComplete="off"
-              inputMode="email"
-              autoCapitalize="none"
-              spellCheck={false}
-              dir="ltr"
-              value={newEmail}
-              onChange={update('newEmail')}
-              onAcceptSuggestion={(address) => {
-                setNewEmail(address);
-                setErrors((current) => ({ ...current, newEmail: undefined }));
-              }}
-              error={errors.newEmail}
-              readOnly={submitting}
-              autoFocus
-            />
-            <Input
-              label="סיסמה נוכחית"
-              type="password"
-              name="currentPassword"
-              autoComplete="current-password"
-              value={currentPassword}
-              onChange={update('currentPassword')}
-              error={errors.currentPassword}
-              readOnly={submitting}
-            />
-            {user.twoFactorEnabled && (
-              <TwoFactorCodeInput
-                value={twoFactorCode}
-                onChange={update('twoFactorCode')}
-                error={errors.twoFactorCode}
-                hint="הקוד שמוצג עכשיו באפליקציית האימות"
+            <div className={`flex flex-col gap-5 ${FIELD_WIDTH}`}>
+              <EmailInput
+                label="כתובת חדשה"
+                name="newEmail"
+                // Not "email": the browser would offer the address the account has now.
+                autoComplete="off"
+                inputMode="email"
+                autoCapitalize="none"
+                spellCheck={false}
+                dir="ltr"
+                value={newEmail}
+                onChange={update('newEmail')}
+                onAcceptSuggestion={(address) => {
+                  setNewEmail(address);
+                  setErrors((current) => ({ ...current, newEmail: undefined }));
+                }}
+                error={errors.newEmail}
                 readOnly={submitting}
-                backup={backup}
-                onBackupChange={changeBackup}
+                autoFocus
               />
-            )}
-            <p className="text-sm text-ink-muted">
+              <Input
+                label="סיסמה נוכחית"
+                type="password"
+                name="currentPassword"
+                autoComplete="current-password"
+                value={currentPassword}
+                onChange={update('currentPassword')}
+                error={errors.currentPassword}
+                readOnly={submitting}
+              />
+              {user.twoFactorEnabled && (
+                <TwoFactorCodeInput
+                  value={twoFactorCode}
+                  onChange={update('twoFactorCode')}
+                  error={errors.twoFactorCode}
+                  hint="הקוד שמוצג עכשיו באפליקציית האימות"
+                  readOnly={submitting}
+                  backup={backup}
+                  onBackupChange={changeBackup}
+                />
+              )}
+            </div>
+            <p className={NOTE}>
               נשלח קישור אישור לכתובת החדשה. הכתובת תתחלף רק אחרי שתפתחו אותו, ואז כל המכשירים
               האחרים יתנתקו. לכתובת הנוכחית יישלח אז קישור בתוקף ל־7 ימים שמחזיר אותה לחשבון, למקרה
               שההחלפה לא הייתה שלכם. אם אין לכם שליטה בתיבה הנוכחית, קחו את זה בחשבון - ושקלו להפעיל
               קודם אימות דו-שלבי, שמבקש קוד גם בקישור הזה.
             </p>
-            <div className="flex items-center gap-2">
-              <Button
-                type="submit"
-                variant="secondary"
-                loading={submitting}
-                className="h-9 px-4 text-sm"
-              >
+            <div className={ACTIONS}>
+              <Button type="submit" variant="outline" loading={submitting} className={ACTION}>
                 שליחת קישור אישור
               </Button>
-              <Button
-                variant="secondary"
-                disabled={submitting}
-                onClick={close}
-                className="h-9 px-4 text-sm"
-              >
+              <Button variant="outline" disabled={submitting} onClick={close} className={ACTION}>
                 ביטול
               </Button>
             </div>
@@ -134,7 +127,7 @@ export const EmailRow = (props: EmailRowProps) => {
         ) : (
           <>
             <div className="flex items-center justify-between gap-4">
-              <span id={valueId} dir="ltr" className="min-w-0 break-words">
+              <span id={valueId} dir="ltr" className="min-w-0 break-words text-body">
                 {user.email}
               </span>
               {hasPassword && (
@@ -144,7 +137,7 @@ export const EmailRow = (props: EmailRowProps) => {
               )}
             </div>
             {!hasPassword && (
-              <p className="text-sm text-ink-muted">
+              <p className={NOTE}>
                 החשבון הזה נכנס עם Google ואין לו סיסמה. כדי להחליף את הכתובת צריך קודם להוסיף
                 סיסמה, בכרטיס &quot;סיסמה&quot; למטה.
               </p>

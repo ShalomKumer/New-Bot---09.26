@@ -60,7 +60,7 @@ const renderPage = (
     <Routes>
       <Route path="/account" element={<AccountPage />} />
     </Routes>,
-    { route: '/account', client },
+    { route: '/account?tab=security', client },
   );
   return client;
 };
@@ -99,6 +99,8 @@ describe('a change made elsewhere on the page that ends every other sign-in', ()
       );
     });
 
+    // The password is on the first tab; the list stays in the page, hidden, while it is changed.
+    await userEvent.click(screen.getByRole('tab', { name: 'פרטים וסיסמה' }));
     await paste('סיסמה נוכחית', 'correct horse battery staple');
     await paste('סיסמה חדשה', 'a brand new passphrase 42');
     await paste('אימות סיסמה חדשה', 'a brand new passphrase 42');
@@ -106,6 +108,7 @@ describe('a change made elsewhere on the page that ends every other sign-in', ()
 
     await waitFor(() => expect(client.changePassword).toHaveBeenCalledOnce());
     await waitFor(() => expect(client.listDevices).toHaveBeenCalledTimes(2));
+    await userEvent.click(screen.getByRole('tab', { name: 'אבטחה' }));
     // The second answer has not come: the phone and the laptop are already over, and nobody is offered a button for them.
     expect(inSection().getAllByRole('listitem')).toHaveLength(1);
     expect(inSection().queryByRole('button', { name: /^ניתוק (?!מכל)/ })).not.toBeInTheDocument();
@@ -300,12 +303,14 @@ describe('the devices signed in to the account', () => {
       });
       const region = await screen.findByRole('region', { name: 'מכשירים מחוברים' });
 
-      expect(within(region).getByRole('status', { name: 'טוען' })).toBeInTheDocument();
+      expect(
+        await within(region).findByText('טוען', { selector: '[role="status"]' }),
+      ).toBeInTheDocument();
       expectAvailable(signOutAll());
 
       arrive?.([THIS]);
       await within(region).findByRole('list');
-      expect(within(region).queryByRole('status', { name: 'טוען' })).not.toBeInTheDocument();
+      expect(within(region).queryByRole('status')).not.toBeInTheDocument();
     });
   });
 
@@ -402,7 +407,9 @@ describe('the devices signed in to the account', () => {
       await waitFor(() => expect(client.listDevices).toHaveBeenCalledTimes(2));
       expect(within(region).queryByRole('alert')).not.toBeInTheDocument();
       expect(within(region).queryByRole('button', { name: 'נסו שוב' })).not.toBeInTheDocument();
-      expect(within(region).getByRole('status', { name: 'טוען' })).toBeInTheDocument();
+      expect(
+        await within(region).findByText('טוען', { selector: '[role="status"]' }),
+      ).toBeInTheDocument();
 
       arrive?.([THIS]);
       await within(region).findByRole('list');

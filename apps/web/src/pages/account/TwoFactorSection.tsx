@@ -1,11 +1,14 @@
-import { QRCodeSVG } from 'qrcode.react';
-import { Alert } from '../../components/ui/Alert.js';
-import { Button } from '../../components/ui/Button.js';
-import { CopyButton } from '../../components/ui/CopyButton.js';
-import { Input } from '../../components/ui/Input.js';
-import { TwoFactorCodeInput } from '../../components/form/TwoFactorCodeInput.js';
+import { QrCode } from '../../dna/account/QrCode.js';
+import { TwoFactorCodeInput } from '../../dna/form/TwoFactorCodeInput.js';
+import { ShieldIcon } from '../../dna/icons/icons.js';
+import { Button } from '../../dna/ui/buttons/Button.js';
+import { textActionClassName } from '../../dna/ui/buttons/buttonStyles.js';
+import { CopyButton } from '../../dna/ui/buttons/CopyButton.js';
+import { Alert } from '../../dna/ui/feedback/Alert.js';
+import { Input } from '../../dna/ui/fields/Input.js';
+import { SettingsCard } from '../../dna/ui/surfaces/SettingsCard.js';
+import { ACTION, ACTIONS, FIELD_WIDTH } from './accountStyles.js';
 import { BackupCodesPanel } from './BackupCodesPanel.js';
-import { sectionClassName } from './sectionStyle.js';
 import { useTwoFactorSection, type TwoFactorSectionProps } from './useTwoFactorSection.js';
 
 /** "ABCD EFGH ..." - easier to type from than thirty-two letters in a row. */
@@ -23,7 +26,6 @@ export const TwoFactorSection = (props: TwoFactorSectionProps) => {
   const {
     hasPassword,
     user,
-    headingId,
     keyLabelId,
     stage,
     password,
@@ -65,23 +67,20 @@ export const TwoFactorSection = (props: TwoFactorSectionProps) => {
     />
   );
 
-  const buttons = (label: string, variant: 'primary' | 'secondary' = 'primary') => (
-    <div className="flex flex-col gap-3">
-      <Button type="submit" variant={variant} loading={submitting} className="w-full">
+  // The orange is for a guided flow that is open (docs/design/account.md, round 3); turning the protection off is an outline, never red.
+  const buttons = (label: string, variant: 'primary' | 'outline' = 'primary') => (
+    <div className={ACTIONS}>
+      <Button type="submit" variant={variant} loading={submitting} className={ACTION}>
         {label}
       </Button>
-      <Button variant="secondary" disabled={submitting} onClick={reset} className="w-full">
+      <Button variant="outline" disabled={submitting} onClick={reset} className={ACTION}>
         ביטול
       </Button>
     </div>
   );
 
   return (
-    <section aria-labelledby={headingId} className={sectionClassName}>
-      <h2 id={headingId} className="text-lg font-semibold tracking-tight">
-        אימות דו-שלבי
-      </h2>
-
+    <SettingsCard title="אימות דו-שלבי" icon={<ShieldIcon className="text-brand" />}>
       {notice !== undefined && (stage === 'idle' || stage === 'codes') && (
         <Alert tone="success" silent>
           {notice}.
@@ -91,7 +90,7 @@ export const TwoFactorSection = (props: TwoFactorSectionProps) => {
 
       {stage === 'idle' && !isOn && (
         <>
-          <p className="text-ink-muted">
+          <p className="text-body text-muted">
             אימות דו-שלבי מוסיף לסיסמה קוד בן 6 ספרות שמתחלף כל חצי דקה באפליקציה בטלפון. בהפעלה
             תקבלו עשרה קודי גיבוי למקרה שהטלפון יאבד.
             {user.role === 'admin' && ' כמנהלים, אי אפשר להשתמש בפעולות ניהול בלעדיו.'}
@@ -99,16 +98,16 @@ export const TwoFactorSection = (props: TwoFactorSectionProps) => {
           {hasPassword ? (
             <Button
               ref={trigger}
-              variant="secondary"
+              variant="outline"
               onClick={() => begin('password')}
-              className="w-full"
+              className={`${ACTION} self-start`}
             >
               הפעלת אימות דו-שלבי
             </Button>
           ) : (
-            <p className="text-ink-muted">
+            <p className="text-body text-muted">
               ההפעלה דורשת סיסמה, והחשבון הזה נכנס עם Google בלבד. הוסיפו קודם סיסמה בכרטיס
-              &quot;סיסמה&quot;, ואז אפשר להפעיל.
+              &quot;סיסמה&quot; שבלשונית &quot;פרטים וסיסמה&quot;, ואז אפשר להפעיל.
               {user.role === 'admin' && ' עד אז פעולות הניהול יישארו חסומות.'}
             </p>
           )}
@@ -126,29 +125,29 @@ export const TwoFactorSection = (props: TwoFactorSectionProps) => {
 
       {stage === 'idle' && isOn && (
         <>
-          <p className="text-ink-muted">
+          <p className="text-body text-muted">
             האימות הדו-שלבי <strong className="font-semibold text-ink">פעיל</strong>. כל התחברות,
             שינוי סיסמה ואיפוס סיסמה דורשים קוד מהאפליקציה.
           </p>
-          <p className="text-ink-muted" data-testid="backup-codes-left">
+          <p className="text-body text-muted" data-testid="backup-codes-left">
             {left === null || left === 0
               ? 'לא נשארו קודי גיבוי. כדאי ליצור סט חדש.'
               : `נשארו ${left} קודי גיבוי.`}
           </p>
-          <div className="flex flex-col gap-3">
+          <div className={ACTIONS}>
             <Button
               ref={renewTrigger}
-              variant="secondary"
+              variant="outline"
               onClick={() => begin('renew')}
-              className="w-full"
+              className={ACTION}
             >
               יצירת סט קודי גיבוי חדש
             </Button>
             <Button
               ref={disableTrigger}
-              variant="secondary"
+              variant="outline"
               onClick={() => begin('disable')}
-              className="w-full"
+              className={ACTION}
             >
               כיבוי האימות הדו-שלבי
             </Button>
@@ -164,8 +163,8 @@ export const TwoFactorSection = (props: TwoFactorSectionProps) => {
           onKeyDown={cancelOnEscape}
           className="flex flex-col gap-5"
         >
-          <p className="text-ink-muted">כדי להתחיל, אשרו שוב את הסיסמה של החשבון.</p>
-          {passwordField}
+          <p className="text-body text-muted">כדי להתחיל, אשרו שוב את הסיסמה של החשבון.</p>
+          <div className={FIELD_WIDTH}>{passwordField}</div>
           {buttons('המשך')}
         </form>
       )}
@@ -182,56 +181,46 @@ export const TwoFactorSection = (props: TwoFactorSectionProps) => {
             role="list"
             ref={steps}
             tabIndex={-1}
-            className="flex list-decimal flex-col gap-2 ps-5 text-ink-muted outline-none"
+            className="flex list-decimal flex-col gap-2 ps-5 text-body text-muted outline-none"
           >
             <li>התקינו בטלפון אפליקציית אימות, למשל Google Authenticator או Authy.</li>
             <li>סרקו את הקוד שלמטה, או הזינו את המפתח ידנית.</li>
             <li>הקלידו כאן את הקוד בן 6 הספרות שהאפליקציה מציגה.</li>
           </ol>
 
-          <div className="flex justify-center">
-            <QRCodeSVG
-              value={setup.otpauthUrl}
-              size={176}
-              level="M"
-              marginSize={4}
-              // Black on white in BOTH themes, on purpose: a scanner needs that contrast, not the page's tokens.
-              bgColor="#FFFFFF"
-              fgColor="#000000"
-              title="קוד QR להוספת החשבון לאפליקציית האימות"
-              className="rounded-lg border border-line"
-            />
-          </div>
+          <QrCode value={setup.otpauthUrl} title="קוד QR להוספת החשבון לאפליקציית האימות" />
 
           <div className="flex flex-col gap-1.5">
-            <p id={keyLabelId} className="text-sm font-medium">
+            <p id={keyLabelId} className="text-label font-semibold">
               מפתח להזנה ידנית
             </p>
             {/* `code` has no name of its own (ARIA forbids naming it): the label belongs to the group. */}
             <div
               role="group"
               aria-labelledby={keyLabelId}
-              className="flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-alert border border-line px-4 py-3"
             >
-              <code dir="ltr" className="min-w-0 font-mono text-sm">
+              <code dir="ltr" className="min-w-0 font-mono text-label">
                 {grouped(setup.secret)}
               </code>
               <CopyButton value={setup.secret} />
             </div>
             <a
               href={setup.otpauthUrl}
-              className="-ms-3 inline-flex h-9 items-center self-start rounded-full px-3 text-sm font-medium text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent"
+              className={textActionClassName('link', '-ms-2.5 self-start')}
             >
               פתיחה באפליקציה במכשיר הזה
             </a>
           </div>
 
-          <TwoFactorCodeInput
-            value={code}
-            onChange={changeCode}
-            error={errors.code}
-            readOnly={submitting}
-          />
+          <div className={FIELD_WIDTH}>
+            <TwoFactorCodeInput
+              value={code}
+              onChange={changeCode}
+              error={errors.code}
+              readOnly={submitting}
+            />
+          </div>
           {buttons('הפעלה')}
         </form>
       )}
@@ -247,16 +236,18 @@ export const TwoFactorSection = (props: TwoFactorSectionProps) => {
           <Alert tone="info">
             אחרי הכיבוי פעולות ניהול ייחסמו עד שתפעילו את האימות מחדש, וכל ההתחברויות האחרות ינותקו.
           </Alert>
-          {passwordField}
-          <TwoFactorCodeInput
-            value={code}
-            onChange={changeCode}
-            error={errors.code}
-            readOnly={submitting}
-            backup={backup}
-            onBackupChange={changeBackup}
-          />
-          {buttons('כיבוי', 'secondary')}
+          <div className={`flex flex-col gap-5 ${FIELD_WIDTH}`}>
+            {passwordField}
+            <TwoFactorCodeInput
+              value={code}
+              onChange={changeCode}
+              error={errors.code}
+              readOnly={submitting}
+              backup={backup}
+              onBackupChange={changeBackup}
+            />
+          </div>
+          {buttons('כיבוי', 'outline')}
         </form>
       )}
 
@@ -271,18 +262,20 @@ export const TwoFactorSection = (props: TwoFactorSectionProps) => {
           <Alert tone="info">
             סט חדש מבטל את כל הקודים הישנים מיד. ההתחברויות הפתוחות לא ינותקו.
           </Alert>
-          {passwordField}
-          <TwoFactorCodeInput
-            value={code}
-            onChange={changeCode}
-            error={errors.code}
-            readOnly={submitting}
-            backup={backup}
-            onBackupChange={changeBackup}
-          />
+          <div className={`flex flex-col gap-5 ${FIELD_WIDTH}`}>
+            {passwordField}
+            <TwoFactorCodeInput
+              value={code}
+              onChange={changeCode}
+              error={errors.code}
+              readOnly={submitting}
+              backup={backup}
+              onBackupChange={changeBackup}
+            />
+          </div>
           {buttons('יצירת סט חדש')}
         </form>
       )}
-    </section>
+    </SettingsCard>
   );
 };

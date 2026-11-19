@@ -1,3 +1,4 @@
+import { accountPath } from '../account/tabs.js';
 import { SERVICE_NOTICE } from '../notice.js';
 
 /** A link under an answer: a page of this site that the answer talks about. */
@@ -183,7 +184,7 @@ export const HELP_GROUPS: readonly HelpGroup[] = [
         ],
         links: [
           { to: '/legal/privacy', label: 'מדיניות פרטיות' },
-          { to: '/account', label: 'החשבון שלי' },
+          { to: accountPath('data'), label: 'החשבון שלי' },
         ],
       },
     ],

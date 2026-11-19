@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { ApiError } from '../../api/authClient.js';
 import { invalidFieldsOf } from '../../api/fieldErrors.js';
@@ -28,7 +28,6 @@ export interface PasswordSectionProps {
 export const usePasswordSection = ({ hasPassword }: PasswordSectionProps) => {
   const { user, account, changePassword, googleAddPasswordUrl } = useAuth();
   const announce = useAnnounce();
-  const headingId = useId();
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -135,7 +134,6 @@ export const usePasswordSection = ({ hasPassword }: PasswordSectionProps) => {
     user,
     account,
     googleAddPasswordUrl,
-    headingId,
     currentPassword,
     newPassword,
     confirmation,
