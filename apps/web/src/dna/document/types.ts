@@ -19,8 +19,13 @@ export interface DocumentSection {
   readonly bullets?: readonly string[];
 }
 
+/** What the ids of a document's sections start with. A page that holds several documents at once (the account's tabs) gives each its own. */
+export const SECTION_ID_PREFIX = 'section';
+
 /** The id of the section `index` (from 0): the target of its link in the index and the element the reader's place is read from. */
-export const sectionId = (index: number): string => `section-${index + 1}`;
+export const sectionId = (index: number, prefix: string = SECTION_ID_PREFIX): string =>
+  `${prefix}-${index + 1}`;
 
 /** The id of the heading of section `index`: where focus lands after a choice in the index. */
-export const sectionHeadingId = (index: number): string => `${sectionId(index)}-heading`;
+export const sectionHeadingId = (index: number, prefix: string = SECTION_ID_PREFIX): string =>
+  `${sectionId(index, prefix)}-heading`;

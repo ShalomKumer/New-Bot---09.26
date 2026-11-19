@@ -2,6 +2,7 @@ import { useTheme } from '../../contexts/ThemeContext.js';
 import { MoonIcon, SunIcon } from '../icons/icons.js';
 import { DnaRoot } from '../DnaRoot.js';
 import { Button } from '../ui/buttons/Button.js';
+import { AccountSection } from './sections/AccountSection.js';
 import { ButtonsSection } from './sections/ButtonsSection.js';
 import { CharacterSection } from './sections/CharacterSection.js';
 import { ColorsSection } from './sections/ColorsSection.js';
@@ -43,6 +44,7 @@ export const DnaGallery = () => {
         <SurfacesSection />
         <CharacterSection />
         <SystemSection />
+        <AccountSection />
         <IconsSection />
       </main>
     </DnaRoot>

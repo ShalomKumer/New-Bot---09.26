@@ -1,0 +1,105 @@
+import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { AlertTriangleIcon, TrashIcon } from '../../icons/icons.js';
+import { Button } from '../buttons/Button.js';
+import { SeriousNote } from '../feedback/SeriousNote.js';
+
+export interface ConfirmDialogProps {
+  /** Whether the question is open. The caller owns this, so a refused or failed answer keeps it open. */
+  readonly open: boolean;
+  /** Names the thing: "למחוק את הבוט ETH סווינג?". */
+  readonly title: string;
+  /** The site's own sentence about what the act does. */
+  readonly children?: ReactNode;
+  /** What the act does to money or positions, in the serious zone's mark (rule 3 of docs/design/account.md). */
+  readonly consequence?: ReactNode;
+  /** A verb that names the act, never "אישור" or "כן" ("מחיקת הבוט"): colour is not the only sign (rule A4). */
+  readonly confirmLabel: string;
+  /** The way out; "ביטול" unless the page says better. */
+  readonly cancelLabel?: string;
+  readonly onConfirm: () => void;
+  /** Escape, the cancel button: the caller closes. It is not asked while the act is being sent, and nothing closes by itself. */
+  readonly onCancel: () => void;
+  /** The act is being sent: the red button shows a turning icon and stays where it is, and the question cannot be cancelled. */
+  readonly confirming?: boolean;
+}
+
+/**
+ * The one component that confirms an act that cannot be undone (docs/design/account.md, round 2 and rule 3; the shape was approved
+ * in use on the "my bots" page). It is the native `<dialog>` opened with `showModal()`, which makes the page behind it inert, keeps
+ * Tab inside and lets Escape ask to close. On top of that: focus starts on "ביטול" (the safe way out is read first and is the
+ * first in the order), goes back to the button that opened the question, and the red button is the one filled button of the screen
+ * and is named for the act. On a phone the two buttons stack, "ביטול" above, so the tab order is the visual order.
+ */
+export const ConfirmDialog = ({
+  open,
+  title,
+  children,
+  consequence,
+  confirmLabel,
+  cancelLabel = 'ביטול',
+  onConfirm,
+  onCancel,
+  confirming = false,
+}: ConfirmDialogProps) => {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const opener = useRef<Element | null>(null);
+  const titleId = useId();
+  const bodyId = useId();
+
+  // The caller's `open` is the truth: the element is opened and closed to match it.
+  useEffect(() => {
+    const element = dialog.current;
+    if (element === null) return;
+    if (open && !element.open) {
+      opener.current = document.activeElement;
+      element.showModal();
+      cancel.current?.focus();
+    } else if (!open && element.open) {
+      element.close();
+      if (opener.current instanceof HTMLElement && opener.current.isConnected) {
+        opener.current.focus();
+      }
+      opener.current = null;
+    }
+  }, [open]);
+
+  // Whatever closes the element (Escape, a browser) is the caller's to decide: the native close is refused and `open` rules.
+  const ask = (event: { preventDefault: () => void }) => {
+    event.preventDefault();
+    if (!confirming) onCancel();
+  };
+
+  return (
+    <dialog
+      ref={dialog}
+      role="alertdialog"
+      aria-labelledby={titleId}
+      aria-describedby={children !== undefined ? bodyId : undefined}
+      onCancel={ask}
+      className="m-auto w-[min(30rem,calc(100%-2rem))] max-w-none rounded-dialog border border-line bg-surface p-5.5 text-ink shadow-(--sh-card) backdrop:bg-ink/55 min-[520px]:p-6.5"
+    >
+      <div className="flex flex-col gap-(--sp-stack)">
+        <h2 id={titleId} className="flex items-start gap-2.5 text-section font-semibold">
+          <AlertTriangleIcon className="mt-1 shrink-0" />
+          <span>{title}</span>
+        </h2>
+        {children !== undefined && (
+          <div id={bodyId} className="flex flex-col gap-3 text-body">
+            {children}
+          </div>
+        )}
+        {consequence !== undefined && <SeriousNote>{consequence}</SeriousNote>}
+        <div className="flex flex-col gap-3 min-[520px]:flex-row min-[520px]:justify-start">
+          <Button ref={cancel} variant="outline" onClick={onCancel} disabled={confirming}>
+            {cancelLabel}
+          </Button>
+          <Button variant="danger" onClick={onConfirm} loading={confirming}>
+            {!confirming && <TrashIcon />}
+            {confirmLabel}
+          </Button>
+        </div>
+      </div>
+    </dialog>
+  );
+};

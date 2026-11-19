@@ -44,6 +44,7 @@ describe('DnaGallery', () => {
       'כרטיסים ומדבקות',
       'הדמות Or',
       'עמודי מערכת',
+      'הגדרות חשבון',
       'אייקונים',
     ]);
     expect(screen.getByRole('main')).toBeInTheDocument();
@@ -96,7 +97,8 @@ describe('DnaGallery', () => {
 
       expect(
         [...container.querySelectorAll('svg')].filter(
-          (svg) => svg.getAttribute('aria-hidden') !== 'true',
+          // The QR code is a picture with a name of its own, not an icon.
+          (svg) => svg.getAttribute('aria-hidden') !== 'true' && svg.getAttribute('role') !== 'img',
         ),
       ).toEqual([]);
     });
