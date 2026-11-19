@@ -169,7 +169,7 @@ Each branch is planned on its own and approved by the user before it starts; siz
 | 4   | `feature/web-design-system-pages`             | `docs/design/system-pages.md`: 404, two-factor needed, something went wrong, the loading screens, the load errors | 1    |
 | 5   | `feature/web-design-home`                     | `docs/design/home.md`: the visitor's page and the control panel                                                   | 2    |
 | 6   | `feature/web-design-help-contact`             | `docs/design/help-contact.md`: the help page, the contact page, the topic "accessibility"                         | 2    |
-| 7   | the account, with the confirming dialog       | `docs/design/account.md`                                                                                          | 3    |
+| 7   | `feature/web-design-account`                  | `docs/design/account.md`: the account page in tabs, the confirming dialog, the five pages                         | 3    |
 | 8   | trading, with the removals                    | `docs/design/trading.md`; `PATCH /api/connections/:id/account` and `imageUrl` go                                  | 3    |
 | 9   | the operator's pages                          | `docs/design/admin.md`                                                                                            | 3    |
 | 10  | the conversation with the client              | `docs/design/support-thread.md`: data, API, announcements, the privacy policy's new section                       | 3    |

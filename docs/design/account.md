@@ -183,3 +183,73 @@ tabs, dialog, one filled button) in 268 + 80 + 68 + 12 states.
   the character shuts its eyes on a password field and not on the others.
 - **Other branches:** the confirmation of turning a bot off, and the empty and error states of the strategies and bots pages
   (`design-trading`); the same dialog in the guide editor.
+
+## What stage 4 built (branch 7, `feature/web-design-account`, 2026-11-19)
+
+The account page and the five pages the account area sends to, in code, on the DNA, as approved in the four rounds above. The plan was
+approved by the user on 2026-11-19, with two more Tabler icons (a lock and a copy) and one QA agent on the finished diff. No API or
+hook logic changed: the cards keep their hooks, and what moved is markup, words' places and tests.
+
+**Where it lives**
+
+| Piece               | File                                                                                                             | What it is                                                                                                                                                                   |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The page            | `pages/account/AccountPage.tsx`, `useAccountPage.ts`                                                             | The shell: the title, then the tabs. It holds none of a card's markup; the hook loads the summary once (a retry loads it again) and reads the tab from the address.          |
+| The tabs            | `dna/ui/tabs/`, `pages/account/AccountTabs.tsx`, `tabs/`                                                         | `Tabs` (a real tablist: arrows, Home and End, wrapping, only the chosen tab in the tab order and naming its panel), `TabPanel`, and one file per tab holding its two cards.  |
+| The tabs' names     | `account/tabs.ts`                                                                                                | The three tabs, their address (`/account?tab=security`), `tabFromSearch` (anything else is the first) and `accountPath`, so another page can send a person to the right tab. |
+| The cards           | `dna/ui/surfaces/SettingsCard.tsx`, `pages/account/*Section.tsx`                                                 | `SettingsCard` is the clean card with its picture and heading, a region named by the heading; each section is its card's content.                                            |
+| The index           | `dna/document/IndexedSections.tsx`, `DocumentIndex.tsx`                                                          | The cards of a tab with an index beside them (a bar on a phone). `DocumentIndex` and `useSectionInView` got an optional id prefix, so three tabs share no id.                |
+| The dialog          | `dna/ui/dialog/ConfirmDialog.tsx`, `test/dialogStandIn.ts`                                                       | The one confirmation of an act that cannot be undone, on the native `<dialog>`. No page uses it yet (the first is "my bots", branch 8); it is in the gallery.                |
+| Two-factor's pieces | `dna/account/QrCode.tsx`, `CodesGrid.tsx`, `dna/ui/buttons/CopyButton.tsx`                                       | The QR code (black on white in both themes), the backup codes in a monospace grid, the copy button.                                                                          |
+| The five pages      | `pages/account/{AddPasswordPage,ConfirmEmailChangePage,DataExportPage,DeleteAccountPage,AccountDeletedPage}.tsx` | The first two on the sign-in card with Or, the others on the card without a character.                                                                                       |
+| The icons           | `dna/icons/tabler/lock.svg`, `copy.svg`                                                                          | The user said yes to the download; 29 icons now (`SOURCE.md`, C2).                                                                                                           |
+
+**What I decided, for the user to know**
+
+1. **All three panels stay in the page**, the ones not chosen `hidden` (rule 1 allows it): a flow open in one tab (the QR and the key, the
+   backup codes, a half-typed form) survives a visit to another, and the server is asked nothing again. The cost: the secret of a setup
+   that was left open stays in the page's memory until the page closes, as it did before when the person scrolled away.
+2. **The tab is in the address** (`?tab=`), so the two-factor-needed page and notice lead to "אבטחה" and the help page's answer about one's
+   data to "מידע ומחיקה". Choosing a tab replaces the history entry, never adds one. It is a query, not a hash: the index's links use the hash.
+3. **A card keeps its own region and heading** (the tests of every card find it by its name), so `IndexedSections` only boxes each card
+   with the id the index follows, and the index finds a heading by `data-section-heading`.
+4. **The password card's heading is "סיסמה" in both states** and its button "שינוי סיסמה" (left to my judgment on 2026-10-27).
+5. **The orange is for the steps of a guided flow that is open** (turning two-factor on, a new set, "שמרתי אותם"); turning it off, the
+   deletion's request and every idle button are outlines. The red button is on the deletion's confirmation page, the one filled button of
+   that screen, with the trash icon and the verb that names the act; its way back is a text link, shown only until the request is out.
+6. **A page of data, deletion or law has no character** (rule 7): the account page, the export, the deletion's confirmation and "the account
+   was deleted". Or is on the password page (eyes shut at a field by the card itself) and the address page (a cheer for the new address).
+7. **jsdom has no modal dialog**, so `test/dialogStandIn.ts` stands in for the `open` attribute, Escape and the focus going back. The inert
+   page behind and Tab staying inside are the browser's own and were walked in the gallery.
+
+**The browser walk**
+
+The real `App` with a fake client (a temporary page, deleted), at 1024 and 375 px, light and dark, every tab and every page: no sideways
+scroll, no id repeated, no `aria-*` pointing at nothing (but the phone menu's, which is branch 2's), one `h1`, headings in order, every
+list with `role="list"`, no `disabled`, one filled button per screen, every target 44 px (the checkbox through its 68 px label). A
+Shift+Tab from the password form to "שינוי שם" landed 187 px from the top, clear of the bars (114 px of `scroll-padding`). In the gallery,
+with the native dialog: focus starts on "ביטול", Tab stays inside, Escape closes and the focus returns to the button; while sending, Escape
+and "ביטול" do nothing and the red button is `aria-disabled`, never `disabled`.
+
+**The reviews that closed the branch**
+
+- **QA agent (once, on the finished diff):** no blocker. One major: the deletion page's new "ביטול" link stayed visible while the request
+  was out - a cancel that cannot cancel, on an irreversible act (fixed: it is gone then, and a test pins it). Minor: the dialog desynced if
+  a browser closed it without asking (fixed with `onClose`), a page test had been weakened (fixed), a note still said "בכרטיס סיסמה" without
+  the tab (fixed), and an index link opened with a modifier key (Ctrl-click) carries no `?tab=` (left, below).
+- **Accessibility review:** if the person goes to another tab while the backup codes are made, the panel is hidden and cannot take the
+  focus; it now announces that the codes are ready and in which tab (fixed, a test pins it).
+- **Code review** (high): the add-password page's two shells dropped the focus when the answer came (fixed: the heading takes it); the copy
+  button's timer started at the press (fixed); the tab id was cast (fixed: `Tabs` is typed by its ids). Left: the three tab files repeat
+  two props.
+- **Security review:** no API, package or storage change; the otpauth address and the backup codes live in component state only; `?tab=` is
+  read through a list of three names; no `innerHTML`, no new host. Nothing found.
+
+**Left on purpose, and what was not measured**
+
+- **An index link opened in a new tab** (Ctrl-click, "copy link") goes to `/account#security-1`, which shows the first tab, not the second.
+  A plain click is handled by the page.
+- **A flow left open in a hidden tab keeps its secret in memory** until the page closes (decision 1).
+- **The three tab files repeat the index's label and unit.**
+- **Not measured:** axe (not installed), a real screen reader (what it says for the tabs, the index bar and the hidden panels), Windows
+  high-contrast mode, 320 px, the motion of Or on the two pages that have it, the native dialog in Safari, and an outside audit.
