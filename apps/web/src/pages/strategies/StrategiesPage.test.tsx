@@ -190,7 +190,7 @@ describe('StrategiesPage as an admin without two-factor', () => {
     );
     expect(screen.getByRole('link', { name: 'להפעלה בעמוד החשבון' })).toHaveAttribute(
       'href',
-      '/account',
+      '/account?tab=security',
     );
     expect(screen.queryByRole('link', { name: 'אסטרטגיה חדשה' })).not.toBeInTheDocument();
     expect(client.admin.listBots).not.toHaveBeenCalled();
