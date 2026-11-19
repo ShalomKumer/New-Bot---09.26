@@ -38,7 +38,7 @@ const renderPage = ({
     <Routes>
       <Route path="/account" element={<AccountPage />} />
     </Routes>,
-    { route: '/account', client },
+    { route: '/account?tab=data', client },
   );
   return client;
 };

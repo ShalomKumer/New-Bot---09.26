@@ -60,7 +60,7 @@ const renderPage = (
     <Routes>
       <Route path="/account" element={<AccountPage />} />
     </Routes>,
-    { route: '/account', client },
+    { route: '/account?tab=security', client },
   );
   return client;
 };
@@ -99,6 +99,8 @@ describe('a change made elsewhere on the page that ends every other sign-in', ()
       );
     });
 
+    // The password is on the first tab; the list stays in the page, hidden, while it is changed.
+    await userEvent.click(screen.getByRole('tab', { name: 'פרטים וסיסמה' }));
     await paste('סיסמה נוכחית', 'correct horse battery staple');
     await paste('סיסמה חדשה', 'a brand new passphrase 42');
     await paste('אימות סיסמה חדשה', 'a brand new passphrase 42');
@@ -106,6 +108,7 @@ describe('a change made elsewhere on the page that ends every other sign-in', ()
 
     await waitFor(() => expect(client.changePassword).toHaveBeenCalledOnce());
     await waitFor(() => expect(client.listDevices).toHaveBeenCalledTimes(2));
+    await userEvent.click(screen.getByRole('tab', { name: 'אבטחה' }));
     // The second answer has not come: the phone and the laptop are already over, and nobody is offered a button for them.
     expect(inSection().getAllByRole('listitem')).toHaveLength(1);
     expect(inSection().queryByRole('button', { name: /^ניתוק (?!מכל)/ })).not.toBeInTheDocument();

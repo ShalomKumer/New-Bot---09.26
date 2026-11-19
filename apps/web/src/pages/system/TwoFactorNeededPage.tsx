@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { accountPath } from '../../account/tabs.js';
 import { ShieldIcon } from '../../dna/icons/icons.js';
 import { CardPage } from '../../dna/shell/CardPage.js';
 import { buttonClassName } from '../../dna/ui/buttons/buttonStyles.js';
@@ -14,7 +15,7 @@ export const TwoFactorNeededPage = () => (
     <Alert tone="info" icon={ShieldIcon}>
       כדי לנהל אסטרטגיות ומדריכים יש להפעיל אימות דו-שלבי בחשבון.
     </Alert>
-    <Link to="/account" className={buttonClassName('primary', 'w-full')}>
+    <Link to={accountPath('security')} className={buttonClassName('primary', 'w-full')}>
       לעמוד החשבון
     </Link>
   </CardPage>

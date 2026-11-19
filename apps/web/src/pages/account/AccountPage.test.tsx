@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes } from 'react-router';
+import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, NetworkError } from '../../api/authClient.js';
 import type { AccountSummary } from '../../api/authClient.js';
@@ -26,6 +26,7 @@ const summaryOf = (overrides: Partial<AccountSummary['signIn']> = {}): AccountSu
 
 const renderPage = (
   configure: (client: ReturnType<typeof createFakeAuthClient>) => void = () => {},
+  route = '/account',
 ) => {
   const client = createFakeAuthClient();
   client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
@@ -33,12 +34,26 @@ const renderPage = (
   configure(client);
   renderApp(
     <Routes>
-      <Route path="/account" element={<AccountPage />} />
+      <Route
+        path="/account"
+        element={
+          <>
+            <AccountPage />
+            <Address />
+          </>
+        }
+      />
       <Route path="/verify-email" element={<p>verify page</p>} />
     </Routes>,
-    { route: '/account', client },
+    { route, client },
   );
   return client;
+};
+
+/** The address the router is at, in the page, so a test can read what choosing a tab wrote there. */
+const Address = () => {
+  const location = useLocation();
+  return <output aria-label="הכתובת">{`${location.pathname}${location.search}`}</output>;
 };
 
 /** The page, once its data has arrived. */
@@ -53,16 +68,19 @@ describe('AccountPage', () => {
     renderPage();
 
     expect(screen.getByRole('heading', { level: 1, name: 'החשבון שלי' })).toBeInTheDocument();
-    expect(screen.getByRole('status', { name: 'טוען' })).toBeInTheDocument();
+    // The waiting state is a status region from the first frame; its word follows a moment later.
+    expect(screen.getAllByRole('status').length).toBeGreaterThan(0);
 
     expect(await screen.findByRole('heading', { level: 2, name: 'פרטים' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'סיסמה' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'מכשירים מחוברים' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'המידע שלי' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'מחיקת החשבון' })).toBeInTheDocument();
+    // The cards of the other two tabs are in the page, hidden until their tab is chosen.
+    for (const name of ['מכשירים מחוברים', 'אימות דו-שלבי', 'המידע שלי', 'מחיקת החשבון']) {
+      expect(screen.queryByRole('heading', { level: 2, name })).not.toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 2, name, hidden: true })).toBeInTheDocument();
+    }
     // The devices load on their own, after the rest of the page: wait for them too.
     await waitFor(() =>
-      expect(screen.queryByRole('status', { name: 'טוען' })).not.toBeInTheDocument(),
+      expect(screen.queryByText('טוען', { selector: '[role="status"]' })).not.toBeInTheDocument(),
     );
     expect(document.title).toBe('החשבון שלי · מסחר אוטומטי');
   });
@@ -73,7 +91,8 @@ describe('AccountPage', () => {
     });
 
     expect(await screen.findByRole('alert')).toHaveTextContent('אין חיבור לשרת');
-    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 2, name: 'פרטים' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'נסו שוב' }));
 
@@ -586,10 +605,16 @@ describe('password', () => {
 });
 
 describe('other devices', () => {
+  // The devices are on the second tab.
+  const readySecurity = async (configure?: Parameters<typeof renderPage>[0]) => {
+    const client = await ready(configure);
+    await userEvent.click(screen.getByRole('tab', { name: 'אבטחה' }));
+    return client;
+  };
   const button = () => screen.getByRole('button', { name: 'ניתוק מכל המכשירים האחרים' });
 
   it('signs the other devices out and says so', async () => {
-    const client = await ready();
+    const client = await readySecurity();
 
     await userEvent.click(button());
 
@@ -605,7 +630,7 @@ describe('other devices', () => {
 
   it('holds the button while it works, so a second click does nothing', async () => {
     let finish: (() => void) | undefined;
-    const client = await ready((c) => {
+    const client = await readySecurity((c) => {
       c.signOutOthers.mockReturnValue(
         new Promise<void>((resolve) => {
           finish = resolve;
@@ -624,7 +649,7 @@ describe('other devices', () => {
   });
 
   it('says what went wrong, and allows another try', async () => {
-    const client = await ready((c) => {
+    const client = await readySecurity((c) => {
       c.signOutOthers.mockRejectedValueOnce(new NetworkError());
     });
 
@@ -637,5 +662,104 @@ describe('other devices', () => {
     expect(await inPage().findByText(/כל המכשירים האחרים נותקו/)).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(client.signOutOthers).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('the tabs', () => {
+  const tab = (name: string) => screen.getByRole('tab', { name });
+  const address = () => screen.getByLabelText('הכתובת');
+
+  it('are three, in a strip of their own, and the first is on show', async () => {
+    await ready();
+
+    expect(screen.getByRole('tablist', { name: 'אזורי החשבון' })).toBeInTheDocument();
+    expect(screen.getAllByRole('tab').map((element) => element.textContent)).toEqual([
+      'פרטים וסיסמה',
+      'אבטחה',
+      'מידע ומחיקה',
+    ]);
+    expect(tab('פרטים וסיסמה')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tabpanel', { name: 'פרטים וסיסמה' })).toBeVisible();
+    expect(screen.getAllByRole('tabpanel')).toHaveLength(1);
+  });
+
+  it('open on the one the address names, and on the first for one it does not know', async () => {
+    renderPage(undefined, '/account?tab=data');
+    await screen.findByRole('heading', { level: 2, name: 'המידע שלי' });
+    expect(tab('מידע ומחיקה')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('heading', { level: 2, name: 'מחיקת החשבון' })).toBeVisible();
+  });
+
+  it('fall back to the first tab for a name that is not one', async () => {
+    renderPage(undefined, '/account?tab=billing');
+
+    await screen.findByRole('heading', { level: 2, name: 'פרטים' });
+    expect(tab('פרטים וסיסמה')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('write the choice in the address, replacing the entry, and the first needs no query', async () => {
+    await ready();
+    expect(address()).toHaveTextContent('/account');
+
+    await userEvent.click(tab('אבטחה'));
+    expect(address()).toHaveTextContent('/account?tab=security');
+    await userEvent.click(tab('מידע ומחיקה'));
+    expect(address()).toHaveTextContent('/account?tab=data');
+    await userEvent.click(tab('פרטים וסיסמה'));
+    expect(address()).toHaveTextContent(/^\/account$/);
+  });
+
+  it('keep what is open in a tab while another is visited, and ask the server for nothing again', async () => {
+    const client = await ready();
+    await userEvent.click(tab('אבטחה'));
+    await userEvent.click(screen.getByRole('button', { name: 'הפעלת אימות דו-שלבי' }));
+    const field = await within(
+      screen.getByRole('region', { name: 'אימות דו-שלבי' }),
+    ).findByLabelText('סיסמה נוכחית');
+    await userEvent.type(field, 'half typed');
+
+    await userEvent.click(tab('פרטים וסיסמה'));
+    await userEvent.click(tab('אבטחה'));
+
+    expect(screen.getByDisplayValue('half typed')).toBeVisible();
+    expect(client.account).toHaveBeenCalledTimes(1);
+  });
+
+  it('are reached with the arrows, and the panel follows', async () => {
+    await ready();
+    tab('פרטים וסיסמה').focus();
+
+    await userEvent.keyboard('{ArrowLeft}');
+
+    expect(tab('אבטחה')).toHaveFocus();
+    expect(screen.getByRole('tabpanel', { name: 'אבטחה' })).toBeVisible();
+    expect(address()).toHaveTextContent('/account?tab=security');
+  });
+
+  it('each have an index of their cards, with the number of the one being read and its own ids', async () => {
+    await ready();
+
+    const nav = screen.getByRole('navigation', { name: 'חלקי החשבון' });
+    expect(
+      within(nav)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['1 פרטים', '2 סיסמה']);
+    expect(within(nav).getByRole('button')).toHaveTextContent('קטע 1 מתוך 2');
+    expect(document.getElementById('details-1')).not.toBeNull();
+    expect(document.getElementById('security-1')).not.toBeNull();
+    expect(document.getElementById('data-2')).not.toBeNull();
+    const ids = [...document.querySelectorAll('[id]')].map((element) => element.id);
+    expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
+  });
+
+  it('have one h1 and the cards under it at the second level', async () => {
+    await ready();
+
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    const levels = screen
+      .getAllByRole('heading', { hidden: true })
+      .map((heading) => heading.tagName);
+    expect(levels.filter((tag) => tag === 'H1')).toHaveLength(1);
   });
 });

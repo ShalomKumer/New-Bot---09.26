@@ -65,7 +65,8 @@ describe('the help text', () => {
   it('links only to pages of the site', () => {
     for (const item of HELP_ITEMS) {
       for (const link of item.links ?? []) {
-        expect(PAGES, `${item.id}: ${link.to}`).toContain(link.to);
+        // The query of a link (the tab of the account page) is not part of the page it points at.
+        expect(PAGES, `${item.id}: ${link.to}`).toContain(link.to.split('?')[0]);
         expect(link.label.trim(), `${item.id}: ${link.to}`).not.toBe('');
       }
     }
