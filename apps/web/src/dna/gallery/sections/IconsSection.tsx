@@ -9,7 +9,7 @@ const ALL = Object.entries(icons as unknown as Record<string, ComponentType<Icon
 export const IconsSection = () => (
   <GallerySection
     title="אייקונים"
-    note="Tabler, הסט המתאר, 26 אייקונים. הצבע הוא צבע הטקסט שמסביבם. חץ אחורה, התנתקות וקישור שיוצא מהאתר מתהפכים בעברית."
+    note="Tabler, הסט המתאר, 27 אייקונים. הצבע הוא צבע הטקסט שמסביבם. חץ אחורה, התנתקות וקישור שיוצא מהאתר מתהפכים בעברית."
   >
     <ul role="list" className="grid grid-cols-3 gap-3 sm:grid-cols-6 lg:grid-cols-9">
       {ALL.map(([name, Icon]) => (

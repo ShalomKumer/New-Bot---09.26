@@ -1,70 +1,51 @@
-import { Link } from 'react-router';
-import { Alert } from '../../components/ui/Alert.js';
-import { buttonClassName } from '../../components/ui/Button.js';
-import { Layout } from '../../components/layout/Layout.js';
-import { inlineLinkClassName } from '../../components/ui/links.js';
-import { HELP_GROUPS, HELP_NOTICE, type HelpItem } from '../../help/content.js';
+import { useSectionInView } from '../../dna/document/useSectionInView.js';
+import { PageShell } from '../../dna/shell/PageShell.js';
+import { Alert } from '../../dna/ui/feedback/Alert.js';
+import { HELP_GROUPS, HELP_NOTICE, HELP_STOP } from '../../help/content.js';
+import { HELP_TITLE } from '../../help/pageContent.js';
+import { HelpEndCard } from './HelpEndCard.js';
+import { HelpGroups } from './HelpGroups.js';
+import { HelpIndex } from './HelpIndex.js';
+import { StopBox } from './StopBox.js';
 
-/** One question: native disclosure, so it opens with Enter and Space and is found by the browser's own search. */
-const Question = ({ item }: { readonly item: HelpItem }) => (
-  <details className="group rounded-xl border border-line">
-    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-2.5 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
-      <span>{item.question}</span>
-      <span
-        aria-hidden="true"
-        className="text-ink-muted transition-transform group-open:rotate-180"
-      >
-        ⌄
-      </span>
-    </summary>
-    <div className="flex flex-col gap-3 px-4 pb-4 leading-7">
-      {item.answer.map((paragraph) => (
-        <p key={paragraph}>{paragraph}</p>
-      ))}
-      {item.links !== undefined && (
-        <ul role="list" className="flex flex-wrap gap-x-5 gap-y-1">
-          {item.links.map((link) => (
-            <li key={link.to}>
-              <Link to={link.to} className={inlineLinkClassName}>
-                {link.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  </details>
-);
-
-/** Questions and answers, open to everyone: the people who need them most are often the ones who cannot sign in. */
+/**
+ * Questions and answers, open to everyone: the people who need them most are often the ones who cannot sign in. The page is the one
+ * approved in docs/design/help-contact.md: the title and the draft notice, the answer for when everything goes wrong in the serious
+ * zone's note, the index of the groups beside the text (a bar on a phone) with every answer open, and at the end the card that leads to
+ * the contact page, with Or. It asks the API nothing.
+ */
 export const HelpPage = () => (
-  <Layout title="עזרה" maxWidth="lg">
-    {HELP_NOTICE !== null && <Alert tone="info">{HELP_NOTICE}</Alert>}
-
-    {HELP_GROUPS.map((group) => (
-      <section key={group.id} aria-labelledby={`help-${group.id}`} className="flex flex-col gap-3">
-        <h2 id={`help-${group.id}`} className="text-xl font-semibold tracking-tight">
-          {group.heading}
-        </h2>
-        <div className="flex flex-col gap-2">
-          {group.items.map((item) => (
-            <Question key={item.id} item={item} />
-          ))}
-        </div>
-      </section>
-    ))}
-
-    <section
-      aria-labelledby="help-contact"
-      className="flex flex-col items-start gap-3 rounded-xl border border-line p-4"
-    >
-      <h2 id="help-contact" className="text-xl font-semibold tracking-tight">
-        לא מצאתם תשובה?
-      </h2>
-      <p className="text-ink-muted">כתבו לנו, וננסה לעזור. גם מי שלא מצליח להיכנס יכול לכתוב.</p>
-      <Link to="/contact" className={buttonClassName('primary')}>
-        יצירת קשר
-      </Link>
-    </section>
-  </Layout>
+  <PageShell title={HELP_TITLE}>
+    <div className="flex max-w-3xl flex-col gap-4 pb-8">
+      {/* Focusable for `RouteFocus`, which lands here after a client-side route change. */}
+      <h1 tabIndex={-1} className="font-display text-display outline-none">
+        {HELP_TITLE}
+      </h1>
+      {HELP_NOTICE !== null && <Alert tone="info">{HELP_NOTICE}</Alert>}
+    </div>
+    <HelpBody />
+    <HelpEndCard />
+  </PageShell>
 );
+
+/**
+ * The grid of the stop box, the index and the text, and the reader's place that joins the index to the text. The place changes as the
+ * reader scrolls, so it lives here and not above: only the index is drawn again for it, never the text. From 900 px the index (252 px)
+ * is a column of its own beside the stop box and the text and stays while they scroll; below it the order is the order of the page - the
+ * stop box, the bar of the index, the text - and the bar stays at the top of the screen. The grid is never a scroll container, or the
+ * index could not stay (`position: sticky`); `data-document` is what the stylesheet of the documents finds the page by.
+ */
+const HelpBody = () => {
+  const [active, setActive] = useSectionInView(HELP_GROUPS.length);
+
+  return (
+    <div
+      data-document
+      className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 min-[900px]:grid-cols-[252px_minmax(0,1fr)] min-[900px]:grid-rows-[auto_1fr] min-[900px]:gap-x-11 min-[900px]:gap-y-8 min-[900px]:[grid-template-areas:'idx_stop'_'idx_text']"
+    >
+      <StopBox item={HELP_STOP} className="min-[900px]:[grid-area:stop]" />
+      <HelpIndex active={active} onChoose={setActive} className="min-[900px]:[grid-area:idx]" />
+      <HelpGroups className="min-[900px]:[grid-area:text]" />
+    </div>
+  );
+};

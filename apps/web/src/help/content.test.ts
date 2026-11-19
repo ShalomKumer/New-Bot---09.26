@@ -1,16 +1,34 @@
 import { describe, expect, it } from 'vitest';
 import { ASKS_FOR_SECRET, PRICE_WORDS, PROMISES } from '../test/words.js';
-import { HELP_GROUPS, HELP_NOTICE } from './content.js';
+import { HELP_GROUPS, HELP_ITEMS, HELP_NOTICE, HELP_SERIOUS_IDS, HELP_STOP } from './content.js';
 
-const allText = (): string[] =>
-  HELP_GROUPS.flatMap((group) => [
-    group.heading,
-    ...group.items.flatMap((item) => [
-      item.question,
-      ...item.answer,
-      ...(item.links ?? []).map((link) => link.label),
-    ]),
-  ]);
+const allText = (): string[] => [
+  ...HELP_GROUPS.map((group) => group.heading),
+  ...HELP_ITEMS.flatMap((item) => [
+    item.question,
+    ...item.answer,
+    ...(item.links ?? []).map((link) => link.label),
+  ]),
+];
+
+/** The fifteen questions of the page as they were before the stop answer left its group: none may be lost, none may be said twice. */
+const ALL_FIFTEEN = [
+  'what',
+  'money',
+  'result',
+  'advice',
+  'connect',
+  'permission',
+  'stop',
+  'stop-now',
+  'verify-mail',
+  'forgot',
+  'two-factor-lost',
+  'locked',
+  'manage',
+  'delete',
+  'data',
+];
 
 /** The pages of this site that exist and are open to read from the help page. */
 const PAGES = [
@@ -39,20 +57,41 @@ describe('the help text', () => {
 
   it('gives every group and every question an id of its own', () => {
     const groups = HELP_GROUPS.map((group) => group.id);
-    const items = HELP_GROUPS.flatMap((group) => group.items.map((item) => item.id));
+    const items = HELP_ITEMS.map((item) => item.id);
     expect(new Set(groups).size).toBe(groups.length);
     expect(new Set(items).size).toBe(items.length);
   });
 
   it('links only to pages of the site', () => {
-    for (const group of HELP_GROUPS) {
-      for (const item of group.items) {
-        for (const link of item.links ?? []) {
-          expect(PAGES, `${item.id}: ${link.to}`).toContain(link.to);
-          expect(link.label.trim(), `${item.id}: ${link.to}`).not.toBe('');
-        }
+    for (const item of HELP_ITEMS) {
+      for (const link of item.links ?? []) {
+        expect(PAGES, `${item.id}: ${link.to}`).toContain(link.to);
+        expect(link.label.trim(), `${item.id}: ${link.to}`).not.toBe('');
       }
     }
+  });
+
+  it('has the stop answer on its own, first, and in none of the groups: none of the fifteen is lost and none is said twice', () => {
+    expect(HELP_ITEMS[0]).toBe(HELP_STOP);
+    expect(HELP_STOP.id).toBe('stop-now');
+    for (const group of HELP_GROUPS) {
+      expect(group.items.map((item) => item.id)).not.toContain('stop-now');
+    }
+    expect(HELP_ITEMS.map((item) => item.id).sort()).toEqual([...ALL_FIFTEEN].sort());
+  });
+
+  it('counts the questions of each group, without the stop answer: 4, 3, 6 and 1', () => {
+    expect(HELP_GROUPS.map((group) => [group.id, group.items.length])).toEqual([
+      ['how', 4],
+      ['bots', 3],
+      ['account', 6],
+      ['privacy', 1],
+    ]);
+  });
+
+  it('marks as serious an answer that exists, and only the one about gains and risk', () => {
+    expect([...HELP_SERIOUS_IDS]).toEqual(['result']);
+    for (const id of HELP_SERIOUS_IDS) expect(HELP_ITEMS.map((item) => item.id)).toContain(id);
   });
 
   it('promises no profit, no safety and no figure that could be taken for a result', () => {
@@ -68,13 +107,13 @@ describe('the help text', () => {
   });
 
   it('says there is no commitment to a result, and points to the risk disclosure, where it talks about gains', () => {
-    const result = HELP_GROUPS.flatMap((group) => group.items).find((item) => item.id === 'result');
+    const result = HELP_ITEMS.find((item) => item.id === 'result');
     expect(result?.answer.join(' ')).toContain('אין לנו כל התחייבות לתוצאה');
     expect(result?.links?.map((link) => link.to)).toContain('/legal/risk');
   });
 
   it('says it is not advice, and that the site does not hold the money', () => {
-    const items = HELP_GROUPS.flatMap((group) => group.items);
+    const items = HELP_ITEMS;
     expect(items.find((item) => item.id === 'advice')?.answer.join(' ')).toContain(
       'אינו נותן ייעוץ השקעות',
     );
@@ -82,7 +121,7 @@ describe('the help text', () => {
   });
 
   it('tells how to stop a bot even when the site is down, and does not claim the site closes positions', () => {
-    const items = HELP_GROUPS.flatMap((group) => group.items);
+    const items = HELP_ITEMS;
     expect(items.find((item) => item.id === 'stop-now')?.answer.join(' ')).toContain('מפתח ה-API');
     for (const id of ['stop', 'delete']) {
       expect(items.find((item) => item.id === id)?.answer.join(' ')).toMatch(/אינ[וה] (סוגר|מבטל)/);

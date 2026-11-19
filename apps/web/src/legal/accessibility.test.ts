@@ -17,6 +17,11 @@ const PUBLISHED: readonly { version: string; sha256: string }[] = [
     version: '2026-11-15',
     sha256: '85e263700472ae0304ed51f8330ca189ab86e69f1cb563f8b736ade3041b9842',
   },
+  {
+    // The way to write about accessibility is the contact form's own topic "נגישות", no longer "אחר" (stage 4, branch 6).
+    version: '2026-11-18',
+    sha256: '271bd6ecffc28b985977a83d567f0420c3602425179961815d14e974bde1be27',
+  },
 ];
 
 const fingerprint = (): string =>
@@ -89,9 +94,10 @@ describe('the accessibility statement claims only what the site can back (iron r
     expect(limit).toContain('מה שלא נכתב כאן לא נבדק');
   });
 
-  it('points to the contact form’s real topic "אחר": the topic exists under that word', () => {
-    expect(CONTACT_TOPIC_LABELS.other).toBe('אחר');
-    expect(allText().join('\n')).toContain(`לבחור בנושא "${CONTACT_TOPIC_LABELS.other}"`);
+  it('points to the contact form’s real topic "נגישות", and no longer to "אחר"', () => {
+    expect(CONTACT_TOPIC_LABELS.accessibility).toBe('נגישות');
+    expect(allText().join('\n')).toContain(`לבחור בנושא "${CONTACT_TOPIC_LABELS.accessibility}"`);
+    expect(allText().join('\n')).not.toContain(`לבחור בנושא "${CONTACT_TOPIC_LABELS.other}"`);
   });
 
   it('keeps the draft notice for as long as a blank is in its text', () => {

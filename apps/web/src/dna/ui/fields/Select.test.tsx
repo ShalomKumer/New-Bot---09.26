@@ -51,6 +51,29 @@ describe('Select (the DNA)', () => {
     expect(select).toHaveClass('border-2', 'border-down');
   });
 
+  it('does not take the look of a held text field: `:read-only` matches every select, so it would be grey always (found in the browser walk of the contact page)', () => {
+    const { rerender } = render(
+      <Select label="מצב" defaultValue="">
+        {options}
+      </Select>,
+    );
+    const free = screen.getByRole('combobox', { name: 'מצב' });
+    expect(free.className).not.toContain('read-only:');
+    expect(free.className).toContain('bg-surface');
+    expect(free.className).not.toContain('bg-surface-2');
+
+    // A select that is held says so in its own classes and with aria-disabled, not with the pseudo-class.
+    rerender(
+      <Select label="מצב" defaultValue="" locked>
+        {options}
+      </Select>,
+    );
+    const held = screen.getByRole('combobox', { name: 'מצב' });
+    expect(held.className).not.toContain('read-only:');
+    expect(held.className).toContain('bg-surface-2');
+    expect(held).toHaveAttribute('aria-disabled', 'true');
+  });
+
   it('is valid, and says nothing, without an error', () => {
     render(
       <Select label="נושא" defaultValue="" error="">

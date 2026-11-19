@@ -6,5 +6,6 @@ export const CONTACT_TOPIC_LABELS: Readonly<Record<ContactTopic, string>> = {
   bots: 'בוטים ואסטרטגיות',
   exchange: 'חיבור לבורסה ומפתחות',
   privacy: 'פרטיות ומידע אישי',
+  accessibility: 'נגישות',
   other: 'אחר',
 };

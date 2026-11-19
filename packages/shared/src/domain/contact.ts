@@ -1,7 +1,14 @@
 import { z } from 'zod';
 
 /** What a message to the operator is about. One list: the API accepts only these, the form offers them. */
-export const CONTACT_TOPICS = ['account', 'bots', 'exchange', 'privacy', 'other'] as const;
+export const CONTACT_TOPICS = [
+  'account',
+  'bots',
+  'exchange',
+  'privacy',
+  'accessibility',
+  'other',
+] as const;
 export const contactTopicSchema = z.enum(CONTACT_TOPICS);
 export type ContactTopic = z.infer<typeof contactTopicSchema>;
 

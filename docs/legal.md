@@ -208,6 +208,12 @@ real user (`docs/roadmap.md`):
   privacy contact for them. The lawyer should have the policy mention them, and decide whether the free-form `metadata`
   of the audit log belongs in the copy. The site does not close positions or cancel exchange keys when an account is
   deleted - the texts say so, and a lawyer should confirm that wording.
+- **The contact topic "נגישות"** (2026-11-18, `feature/web-design-help-contact`, the user's decision). A message about
+  accessibility is logged like every message: the security log keeps its entry (the topic, the sender's account id or a
+  visitor's IP and browser) after the account closes, with no end date - and a person who writes under that topic may be
+  telling the operator something about a disability, which the privacy law treats as sensitive. The user chose to keep the
+  topic in the log as it is; the lawyer decides whether the entry should hold the topic at all, and for how long (the policy
+  already says that the log records the topic, so no text changed).
 - **The signal worker** (not built yet) must decide whether a bot of an account that never accepts a new text keeps
   trading. Today nothing stops it: only starting, resuming and moving are closed.
 - **Running bots when the risk text changes.** A new risk version is asked only when the next bot starts. Whether a

@@ -5,7 +5,7 @@ icons of **Tabler Icons**, the outline set, version **3.48.0**, under the **MIT 
 (`LICENSE` below, read after the download on 2026-11-12). The set was chosen by the user on 2026-10-18 (`docs/design.md`,
 "Icons").
 
-Downloaded on 2026-11-12 with the user's permission, from the npm package `@tabler/icons@3.48.0` through jsDelivr
+Downloaded on 2026-11-12 with the user's permission (`robot.svg` on 2026-11-18, with the user's yes, for the "בוטים" statistic of the control panel), from the npm package `@tabler/icons@3.48.0` through jsDelivr
 (`https://cdn.jsdelivr.net/npm/@tabler/icons@3.48.0/icons/outline/<name>.svg` and `.../LICENSE`), only into this folder:
 nothing is installed with npm and nothing is loaded from another host when the site runs. The files here are the originals,
 unchanged. The site draws **our own components** from their path data (`../icons.tsx`, one per file, named after the icon),
@@ -38,6 +38,7 @@ added to `../icons.tsx`.
 | `moon.svg`           | `@tabler/icons@3.48.0` | 427   | `57372c0f83966692ec9c8dfea4c28503df2d5a260825d24a230fab86bcbb3bdb` |
 | `player-pause.svg`   | `@tabler/icons@3.48.0` | 524   | `a797446af04bd77bfbf008bab59eaa51c3a45c879247b58299f8a97efc5c137c` |
 | `power.svg`          | `@tabler/icons@3.48.0` | 394   | `9e6bb893d364a920c9a253b811898b44ea4e195308b87f22fe3da03db36bc795` |
+| `robot.svg`          | `@tabler/icons@3.48.0` | 615   | `0912894bf1fd7cd62a2da7cebac5035b1e4bab9d91a7d0b840356940c01c2c8c` |
 | `shield.svg`         | `@tabler/icons@3.48.0` | 428   | `8f144d67b902fd2084d4a8dc2f8fd1f6264180ed65fa5d1537b0b6a0019ccbb8` |
 | `sun.svg`            | `@tabler/icons@3.48.0` | 482   | `1753d34d4c09f4a0e32afbb417defeded055a88f8ac33963556570a53a76dfa9` |
 | `trash.svg`          | `@tabler/icons@3.48.0` | 523   | `94176fd47075e845088ac13745104d722daae7fa8be94ae9665c143f8e2705a7` |

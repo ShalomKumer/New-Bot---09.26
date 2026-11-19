@@ -38,13 +38,22 @@ describe('document.css', () => {
     expect(rest).not.toContain('scroll-behavior');
   });
 
-  it('puts the old look’s scroll padding off on a document, so the heading’s own margin is the whole distance', () => {
-    expect(code).toMatch(/html:has\(\[data-document\]\)\s*\{\s*scroll-padding-top:\s*0;/);
+  it('keeps the band of the bars clear for the whole page, so a link reached backwards is not focused behind them', () => {
+    // The page, not only a heading, clears the site’s bar and, on a phone, the bar of the index: a focused link is scrolled into
+    // view by the same band. The old look’s own padding (globals.css) is replaced on a document, never added to.
+    expect(code).toMatch(
+      /html:has\(\[data-document\]\)\s*\{\s*scroll-padding-top:\s*calc\(65px \+ 49px\);/,
+    );
+    expect(mediaBlock('(min-width: 900px)')).toMatch(
+      /html:has\(\[data-document\]\)\s*\{\s*scroll-padding-top:\s*65px;/,
+    );
   });
 
-  it('clears the site’s bar and, on a phone, the bar of the index, then only the site’s bar from 900 px', () => {
-    expect(code).toContain('scroll-margin-top: calc(65px + 49px + 16px)');
-    expect(mediaBlock('(min-width: 900px)')).toContain('scroll-margin-top: calc(65px + 24px)');
+  it('adds only a little air above a heading on top of that band: 16 px on a phone, 24 px from 900 px', () => {
+    expect(code).toMatch(/\.document-heading\s*\{\s*scroll-margin-top:\s*16px;/);
+    expect(mediaBlock('(min-width: 900px)')).toMatch(
+      /\.document-heading\s*\{\s*scroll-margin-top:\s*24px;/,
+    );
   });
 
   it('leaves the words alone on paper: no bar, no index, no foot, no card around the text', () => {

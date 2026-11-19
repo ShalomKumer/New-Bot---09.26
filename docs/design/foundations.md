@@ -101,7 +101,7 @@ DNA's own, and no test of an existing page changed):
 | ------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | Tokens              | `tokens.css`, `DnaRoot.tsx`           | The colours of both themes, the type scale, radii, shadows, spacing and motion of the approved options; the scope            |
 | Fonts               | `fonts.css`, `fonts/`                 | Rubik (variable) and Suez One, Hebrew and Latin files, 74 KB, each with its `OFL.txt`; `fonts/SOURCE.md` records the SHA-256 |
-| Icons               | `icons/`                              | Tabler's outline set 3.48.0 (MIT), 26 icons: the originals and the licence, and our own components drawn from them           |
+| Icons               | `icons/`                              | Tabler's outline set 3.48.0 (MIT), 27 icons: the originals and the licence, and our own components drawn from them           |
 | Buttons and actions | `ui/buttons/`                         | `Button` (primary, outline, thick outline, red), `TextButton`, and the class names a link can wear                           |
 | Fields              | `ui/fields/`                          | `Input` (with the password reveal), `Textarea`, `Select`, `Checkbox`, `Switch`; one wiring of label, hint and error          |
 | Feedback            | `ui/feedback/`                        | `Alert`, `Flag` (rule 20), `SeriousNote` (the serious zone)                                                                  |
@@ -168,7 +168,7 @@ Each branch is planned on its own and approved by the user before it starts; siz
 | 3   | `feature/web-design-legal`                    | `docs/design/legal.md`: the three documents, the statement (with its blanks, L11), the acceptance page            | 2    |
 | 4   | `feature/web-design-system-pages`             | `docs/design/system-pages.md`: 404, two-factor needed, something went wrong, the loading screens, the load errors | 1    |
 | 5   | `feature/web-design-home`                     | `docs/design/home.md`: the visitor's page and the control panel                                                   | 2    |
-| 6   | help and contact                              | `docs/design/help-contact.md`                                                                                     | 2    |
+| 6   | `feature/web-design-help-contact`             | `docs/design/help-contact.md`: the help page, the contact page, the topic "accessibility"                         | 2    |
 | 7   | the account, with the confirming dialog       | `docs/design/account.md`                                                                                          | 3    |
 | 8   | trading, with the removals                    | `docs/design/trading.md`; `PATCH /api/connections/:id/account` and `imageUrl` go                                  | 3    |
 | 9   | the operator's pages                          | `docs/design/admin.md`                                                                                            | 3    |

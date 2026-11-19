@@ -98,6 +98,19 @@ describe('ControlPanel - the bots (docs/design/home.md, "The control panel", the
     expect(attention.querySelector('svg')).toBeNull();
   });
 
+  it('draws the robot beside the count of all the bots, and every icon of the statistics is decoration', async () => {
+    renderPanel([RUNNING, OFF]);
+
+    await screen.findByRole('heading', { level: 3, name: 'ETH סווינג' });
+    const list = main().getByRole('list', { name: 'סיכום הבוטים' });
+    const cards = within(list).getAllByRole('listitem');
+    // The first card holds the robot (Tabler: a rectangle for the head, an antenna, a body and two eyes drawn as dots).
+    expect(cards[0]?.querySelectorAll('svg')).toHaveLength(1);
+    expect(cards[0]?.querySelector('svg path[d="M12 2v2"]')).not.toBeNull();
+    for (const svg of list.querySelectorAll('svg'))
+      expect(svg).toHaveAttribute('aria-hidden', 'true');
+  });
+
   it('shows each bot as a row: the strategy, "ETHUSDT · 4h · Binance · the sub-account", its state as an icon and a word, and a link that names the bot', async () => {
     renderPanel([RUNNING, OFF]);
 

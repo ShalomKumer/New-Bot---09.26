@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { ArrowDownIcon } from '../icons/icons.js';
 import { Num } from '../ui/Num.js';
-import { sectionHeadingId, sectionId } from './types.js';
+import { sectionHeadingId, sectionId, type IndexRow } from './types.js';
 
 export interface DocumentIndexProps {
   /** The heading of each section, in order. */
@@ -18,12 +18,50 @@ export interface DocumentIndexProps {
   readonly active: number;
   /** A section was chosen in the index: the page marks it at once, without waiting for the reader's place to catch up. */
   readonly onChoose: (index: number) => void;
+  /** The word before "N מתוך M" in the bar: a document has "סעיף", the help page "קבוצה". */
+  readonly unit?: string;
+  /** The name of the navigation, for a screen reader. */
+  readonly label?: string;
+  /** A picture and a count for each row, instead of the row's number (the help page); omitted for a document. */
+  readonly rows?: readonly IndexRow[];
+  /** Where the page's grid puts the index (its column, its place); the page owns its own width and areas. */
+  readonly className?: string;
 }
 
 // A target is 44 px (rule 6 of docs/design/legal.md); the one being read is told in three ways, not by colour alone: bold, a tint,
 // and a green bar at the start (and `aria-current` for a screen reader).
-const link =
-  'press-motion flex min-h-11 items-baseline gap-3 rounded-alert border-s-4 border-transparent px-3 py-2 text-label text-muted hover:bg-surface-2 hover:text-ink aria-[current=true]:border-brand aria-[current=true]:bg-surface-2 aria-[current=true]:font-semibold aria-[current=true]:text-ink';
+const LINK =
+  'press-motion flex min-h-11 gap-3 rounded-alert border-s-4 border-transparent px-3 py-2 text-label text-muted hover:bg-surface-2 hover:text-ink aria-[current=true]:border-brand aria-[current=true]:bg-surface-2 aria-[current=true]:font-semibold aria-[current=true]:text-ink';
+// A numbered row sits on the baseline of its words; a row with a picture is centred on it.
+const NUMBERED = 'items-baseline';
+const PICTURED = 'items-center';
+
+interface RowContentProps {
+  readonly heading: string;
+  readonly number: number;
+  readonly row: IndexRow | undefined;
+}
+
+/**
+ * What is inside a row's link: the number of a section and its heading, or - for a group with a picture - the picture, the heading and
+ * the count of what is in it. The count is drawn for the eye and left out of the name; its words ("4 שאלות") are said instead, with a
+ * space before them so that the name reads "איך זה עובד (4 שאלות)".
+ */
+const RowContent = ({ heading, number, row }: RowContentProps) =>
+  row === undefined ? (
+    <>
+      <Num>{number}</Num> <span>{heading}</span>
+    </>
+  ) : (
+    <>
+      {row.icon}
+      <span>{heading}</span>{' '}
+      <span aria-hidden="true" className="ms-auto text-caption text-muted">
+        <Num>{row.count}</Num>
+      </span>
+      <span className="sr-only"> ({row.countWords})</span>
+    </>
+  );
 
 /**
  * The index of a document (docs/design/legal.md, round 1): from a 900 px frame it is a column of 280 px beside the text that stays
@@ -33,7 +71,15 @@ const link =
  * so does a Tab out of it. The column has 8 px of room around its links: the list scrolls, and a scrolling box cuts off what is drawn
  * outside it, which would be the focus ring (2.5 px, offset by 3 px).
  */
-export const DocumentIndex = ({ headings, active, onChoose }: DocumentIndexProps) => {
+export const DocumentIndex = ({
+  headings,
+  active,
+  onChoose,
+  unit = 'סעיף',
+  label = 'תוכן העניינים',
+  rows,
+  className = '',
+}: DocumentIndexProps) => {
   const [open, setOpen] = useState(false);
   const listId = useId();
   const barButton = useRef<HTMLButtonElement>(null);
@@ -77,10 +123,10 @@ export const DocumentIndex = ({ headings, active, onChoose }: DocumentIndexProps
 
   return (
     <nav
-      aria-label="תוכן העניינים"
+      aria-label={label}
       onKeyDown={closeOnEscape}
       onBlur={closeWhenFocusLeaves}
-      className="sticky top-[65px] z-[5] -mx-4 border-b border-line bg-surface/95 px-4 backdrop-blur min-[900px]:top-[89px] min-[900px]:mx-0 min-[900px]:border-b-0 min-[900px]:bg-transparent min-[900px]:px-0 min-[900px]:backdrop-blur-none"
+      className={`sticky top-[65px] z-[5] -mx-4 border-b border-line bg-surface/95 px-4 backdrop-blur min-[900px]:top-[89px] min-[900px]:mx-0 min-[900px]:border-b-0 min-[900px]:bg-transparent min-[900px]:px-0 min-[900px]:backdrop-blur-none ${className}`.trim()}
     >
       <button
         ref={barButton}
@@ -91,9 +137,10 @@ export const DocumentIndex = ({ headings, active, onChoose }: DocumentIndexProps
         className="flex min-h-12 w-full cursor-pointer items-center gap-3 text-start min-[900px]:hidden"
       >
         <span className="min-w-0 flex-1">
+          {/* The space between the two blocks: they are two lines on a screen, but the name of the button is made of their text. */}
           <span className="block text-caption text-muted">
-            סעיף <Num>{active + 1}</Num> מתוך <Num>{headings.length}</Num>
-          </span>
+            {unit} <Num>{active + 1}</Num> מתוך <Num>{headings.length}</Num>
+          </span>{' '}
           <span className="block truncate text-label font-semibold">{headings[active]}</span>
         </span>
         <ArrowDownIcon className={open ? 'rotate-180' : ''} />
@@ -110,9 +157,9 @@ export const DocumentIndex = ({ headings, active, onChoose }: DocumentIndexProps
               href={`#${sectionId(index)}`}
               onClick={(event) => choose(event, index)}
               aria-current={index === active ? 'true' : undefined}
-              className={link}
+              className={`${LINK} ${rows === undefined ? NUMBERED : PICTURED}`}
             >
-              <Num>{index + 1}</Num> <span>{heading}</span>
+              <RowContent heading={heading} number={index + 1} row={rows?.[index]} />
             </a>
           </li>
         ))}

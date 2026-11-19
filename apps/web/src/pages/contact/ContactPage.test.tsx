@@ -9,6 +9,7 @@ import {
   NETWORK_ERROR_MESSAGE,
   SECRET_IN_MESSAGE,
 } from '../../api/messages.js';
+import { buttonClassName } from '../../dna/ui/buttons/buttonStyles.js';
 import { CONTACT_TOPIC_LABELS } from '../../lib/contactTopics.js';
 import { expectAvailable, expectFieldLocked, expectUnavailable } from '../../test/availability.js';
 import { createFakeAuthClient, sampleUser, unauthorized } from '../../test/fakeAuthClient.js';
@@ -59,7 +60,9 @@ const fill = async ({
 describe('ContactPage - a visitor', () => {
   it('asks for an address, a topic and a text, and says what not to write', async () => {
     renderPage();
-    expect(await screen.findByRole('heading', { level: 1, name: 'יצירת קשר' })).toBeInTheDocument();
+    // The form is what says the session check is over: the title of the card that waited is replaced by the title of this one.
+    await screen.findByLabelText('האימייל שלכם');
+    expect(screen.getByRole('heading', { level: 1, name: 'יצירת קשר' })).toBeInTheDocument();
     expect(emailField()).toHaveAttribute('autocomplete', 'email');
     expect(emailField()).toHaveAccessibleDescription(/לא נשנה דבר בחשבון/);
     expect(screen.getByText(/אל תכתבו כאן סיסמה, קוד אימות או מפתח API/)).toBeInTheDocument();
@@ -126,6 +129,26 @@ describe('ContactPage - a visitor', () => {
     ]);
   });
 
+  it('offers the topic "נגישות" before "אחר" (the accessibility statement sends people to it), and sends it as it is', async () => {
+    const client = renderPage();
+    await screen.findByRole('heading', { level: 1, name: 'יצירת קשר' });
+    const labels = within(topicField())
+      .getAllByRole('option')
+      .map((option) => option.textContent);
+    expect(labels.indexOf('נגישות')).toBeGreaterThan(0);
+    expect(labels.indexOf('נגישות')).toBeLessThan(labels.indexOf('אחר'));
+    expect(labels.at(-1)).toBe('אחר');
+
+    await fill({ topic: 'accessibility' });
+    await userEvent.click(submit());
+    await waitFor(() => expect(client.sendAsVisitor).toHaveBeenCalledTimes(1));
+    expect(client.sendAsVisitor).toHaveBeenCalledWith({
+      email: 'dana@example.com',
+      topic: 'accessibility',
+      message: MESSAGE,
+    });
+  });
+
   it('refuses an empty form without calling the API, and puts focus on the first thing to fix', async () => {
     const client = renderPage();
     await screen.findByRole('heading', { level: 1, name: 'יצירת קשר' });
@@ -164,7 +187,7 @@ describe('ContactPage - a visitor', () => {
     await userEvent.click(messageField());
     await userEvent.paste(`המפתח שלי הוא ${'aB3dE6gH9jK2mN5pQ8sT1vW4yZ7cF0hL'}`);
     await userEvent.click(submit());
-    expect(messageField()).toHaveAccessibleDescription(SECRET_IN_MESSAGE);
+    expect(messageField()).toHaveAccessibleDescription(expect.stringContaining(SECRET_IN_MESSAGE));
     expect(client.sendAsVisitor).not.toHaveBeenCalled();
   });
 
@@ -209,10 +232,20 @@ describe('ContactPage - a visitor', () => {
     await userEvent.click(submit());
 
     expect(await screen.findByText(/הפנייה נשלחה\. תודה/)).toBeInTheDocument();
-    expect(screen.getByText('dana@example.com')).toBeInTheDocument();
+    // The address is in the highlight of every address the site acts on, and left to right inside the sentence.
+    expect(screen.getByText('dana@example.com')).toHaveClass('bg-butter');
+    expect(screen.getByText('dana@example.com')).toHaveAttribute('dir', 'ltr');
+    // The full stop is joined to the address (U+2060), so it cannot stand alone on the next line (found in the browser walk), and a
+    // long address breaks inside itself instead of pushing the page sideways.
+    const sentence = screen.getByText('dana@example.com').parentElement as HTMLElement;
+    expect(sentence.textContent).toContain('dana@example.com⁠.');
+    expect(sentence.className).toContain('[overflow-wrap:anywhere]');
     expect(screen.queryByRole('button', { name: 'שליחה' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'יצירת קשר' })).toHaveFocus();
-    expect(screen.getByRole('link', { name: 'לעמוד העזרה' })).toHaveAttribute('href', '/help');
+    const toHelp = screen.getByRole('link', { name: 'לעמוד העזרה' });
+    expect(toHelp).toHaveAttribute('href', '/help');
+    // No orange: nothing else on this page is a main act.
+    expect(toHelp.className).toBe(buttonClassName('outline', 'w-full'));
     expect(announcement()).toHaveTextContent('הפנייה נשלחה');
     // It promises no time for an answer.
     expect(screen.getByText(/לא מתחייבים לזמן תשובה/)).toBeInTheDocument();
@@ -236,6 +269,12 @@ describe('ContactPage - a visitor', () => {
     expectUnavailable(submit());
     expectFieldLocked(emailField());
     expectFieldLocked(messageField());
+    // A select has no `readonly`: it says `aria-disabled`, stays focusable, and a change is not passed on.
+    expect(topicField()).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.selectOptions(topicField(), 'bots');
+    expect(topicField()).toHaveValue('account');
+    // Nothing on the page is `disabled`: a control that becomes so can lose the focus.
+    expect(document.querySelectorAll('[disabled]')).toHaveLength(0);
     expect(client.sendAsVisitor).toHaveBeenCalledTimes(1);
 
     await act(async () => {
@@ -258,7 +297,9 @@ describe('ContactPage - a visitor', () => {
     it('points at the text when the API finds a key in it, in the page’s words and not the server’s', async () => {
       await refuse(new ApiError(400, 'CONTACT_LOOKS_LIKE_SECRET', 'server text'));
       expect(await screen.findByText(SECRET_IN_MESSAGE)).toBeInTheDocument();
-      expect(messageField()).toHaveAccessibleDescription(SECRET_IN_MESSAGE);
+      expect(messageField()).toHaveAccessibleDescription(
+        expect.stringContaining(SECRET_IN_MESSAGE),
+      );
       expect(messageField()).toHaveFocus();
       expect(screen.queryByText('server text')).not.toBeInTheDocument();
       expectAvailable(submit());
@@ -342,7 +383,13 @@ describe('ContactPage - a signed-in account', () => {
   it('tells an account that never verified its address that the answer goes to an address that may be wrong, and how to fix it', async () => {
     renderPage(createFakeContactClient(), signedIn({ emailVerified: false }));
     await screen.findByText('dana@example.com');
-    expect(screen.getByText(/עוד לא אומתה/)).toBeInTheDocument();
+    // A note of its own with an icon, not a line of small grey text.
+    expect(
+      screen
+        .getByText(/עוד לא אומתה/)
+        .closest('[class*="border-"]')
+        ?.querySelector('svg'),
+    ).not.toBeNull();
     expect(screen.getByRole('link', { name: 'עמוד אימות הכתובת' })).toHaveAttribute(
       'href',
       '/verify-email',
@@ -375,8 +422,79 @@ describe('ContactPage - a signed-in account', () => {
     const client = createFakeAuthClient();
     client.me.mockReturnValue(new Promise(() => undefined));
     renderPage(createFakeContactClient(), client);
-    expect(screen.getByRole('status', { name: 'טוען' })).toBeInTheDocument();
+    expect(screen.getByText('טוען')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'יצירת קשר' })).toBeInTheDocument();
+    // No character while the session is checked.
+    expect(document.querySelector('[data-or="peek"]')).toBeNull();
     expect(screen.queryByLabelText('האימייל שלכם')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'שליחה' })).not.toBeInTheDocument();
+  });
+});
+
+describe('ContactPage - Or and the card (docs/design/help-contact.md, round 2)', () => {
+  const orOf = () => document.querySelector('[data-or="peek"]') as HTMLElement | null;
+
+  it('has Or over the card, calm while the person writes, and hidden from a screen reader', async () => {
+    renderPage();
+    await screen.findByRole('heading', { level: 1, name: 'יצירת קשר' });
+
+    expect(orOf()).not.toBeNull();
+    expect(orOf()).toHaveAttribute('data-mood', 'calm');
+    expect(orOf()).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+  });
+
+  it('is sad on a mistake, calm again once every mistake is cleared', async () => {
+    renderPage();
+    await screen.findByRole('heading', { level: 1, name: 'יצירת קשר' });
+    await userEvent.click(submit());
+    expect(orOf()).toHaveAttribute('data-mood', 'sad');
+
+    await userEvent.type(emailField(), 'dana@example.com');
+    await userEvent.selectOptions(topicField(), 'bots');
+    await userEvent.type(messageField(), MESSAGE);
+    expect(orOf()).toHaveAttribute('data-mood', 'calm');
+  });
+
+  it('is sad when the API refuses the whole form, and keeps what was typed', async () => {
+    renderPage(
+      createFakeContactClient({ sendAsVisitor: () => Promise.reject(new NetworkError()) }),
+    );
+    await screen.findByRole('heading', { level: 1, name: 'יצירת קשר' });
+    await fill();
+    await userEvent.click(submit());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(NETWORK_ERROR_MESSAGE);
+    expect(orOf()).toHaveAttribute('data-mood', 'sad');
+    expect(messageField()).toHaveValue(MESSAGE);
+  });
+
+  it('smiles when the message is sent, in the same card that held the form (it does not arrive again)', async () => {
+    renderPage();
+    await screen.findByRole('heading', { level: 1, name: 'יצירת קשר' });
+    const before = orOf();
+    const card = before?.parentElement;
+    await fill();
+    await userEvent.click(submit());
+
+    expect(await screen.findByText(/הפנייה נשלחה\. תודה/)).toBeInTheDocument();
+    expect(orOf()).toBe(before);
+    expect(orOf()?.parentElement).toBe(card);
+    expect(orOf()).toHaveAttribute('data-mood', 'happy');
+  });
+
+  it('is sad, not smiling, when the API finds a key in the text', async () => {
+    renderPage(
+      createFakeContactClient({
+        sendAsVisitor: () =>
+          Promise.reject(new ApiError(400, 'CONTACT_LOOKS_LIKE_SECRET', 'server text')),
+      }),
+    );
+    await screen.findByRole('heading', { level: 1, name: 'יצירת קשר' });
+    await fill();
+    await userEvent.click(submit());
+
+    expect(await screen.findByText(SECRET_IN_MESSAGE)).toBeInTheDocument();
+    expect(orOf()).toHaveAttribute('data-mood', 'sad');
   });
 });
