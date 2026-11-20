@@ -1,7 +1,8 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link, Route, Routes, useNavigate } from 'react-router';
 import { describe, expect, it } from 'vitest';
+import { useAuth } from '../contexts/AuthContext.js';
 import { createFakeAuthClient, sampleUser } from '../test/fakeAuthClient.js';
 import { renderApp } from '../test/render.js';
 import { useLeaveGuard } from './useLeaveGuard.js';
@@ -26,6 +27,27 @@ const Page = ({ dirty }: { readonly dirty: boolean }) => {
           </button>
         </>
       )}
+    </>
+  );
+};
+
+/** A page that is not behind a route guard, whose sign-out navigates the moment it is done, as the header's does. */
+const SignOutPage = () => {
+  const guard = useLeaveGuard(true);
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+  return (
+    <>
+      <button
+        type="button"
+        onClick={async () => {
+          await logout();
+          navigate('/elsewhere');
+        }}
+      >
+        sign out
+      </button>
+      {guard.asking && <p>asking</p>}
     </>
   );
 };
@@ -109,5 +131,26 @@ describe('useLeaveGuard (docs/design/foundations.md, ADR-2)', () => {
     await userEvent.click(screen.getByRole('link', { name: 'to another page' }));
 
     expect(await screen.findByText('another page')).toBeVisible();
+  });
+
+  it('leaves nothing of the draft or its question for the next person when a sign-out navigates in the same breath, on a page with no route guard (iron rule S9)', async () => {
+    const auth = createFakeAuthClient();
+    auth.me.mockResolvedValue(sampleUser({ emailVerified: true }));
+    renderApp(
+      <Routes>
+        <Route path="/" element={<SignOutPage />} />
+        <Route path="/elsewhere" element={<p>another page</p>} />
+      </Routes>,
+      { client: auth },
+    );
+    await screen.findByRole('button', { name: 'sign out' });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+
+    await userEvent.click(screen.getByRole('button', { name: 'sign out' }));
+
+    // The app is built again below the sign-in when the person changes: the page, its draft and any question it had are gone together.
+    await waitFor(() => expect(auth.logout).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByText('asking')).toBeNull();
   });
 });

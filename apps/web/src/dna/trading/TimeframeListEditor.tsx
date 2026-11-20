@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type { KeyboardEvent, RefObject } from 'react';
 import { Button } from '../ui/buttons/Button.js';
 import { TextButton } from '../ui/buttons/TextButton.js';
@@ -83,6 +84,9 @@ export const TimeframeListEditor = ({
   addFieldRef,
 }: TimeframeListEditorProps) => {
   const Heading = headingLevel === 2 ? 'h2' : 'h4';
+  const id = useId();
+  const removeReasonId = `${id}-remove-reason`;
+  const addReasonId = `${id}-add-reason`;
   const removeBlocked = removeBlockedReason !== null;
   const addBlocked = addBlockedReason !== null;
 
@@ -116,7 +120,7 @@ export const TimeframeListEditor = ({
               tone="danger"
               aria-label={item.removeLabel}
               aria-disabled={removeBlocked || saving || undefined}
-              aria-describedby={removeBlocked ? 'timeframe-remove-reason' : undefined}
+              aria-describedby={removeBlocked ? removeReasonId : undefined}
               data-timeframe-remove={item.value}
               onClick={() => onRemove(item.value)}
             >
@@ -126,7 +130,7 @@ export const TimeframeListEditor = ({
         ))}
       </ul>
       {removeBlocked && (
-        <p id="timeframe-remove-reason" className="text-small text-muted">
+        <p id={removeReasonId} className="text-small text-muted">
           {removeBlockedReason}
         </p>
       )}
@@ -142,7 +146,7 @@ export const TimeframeListEditor = ({
             value={addText}
             readOnly={saving}
             autoComplete="off"
-            aria-describedby={addBlocked ? 'timeframe-add-reason' : undefined}
+            aria-describedby={addBlocked ? addReasonId : undefined}
             onChange={(event) => onAddText(event.target.value)}
             onKeyDown={addOnEnter}
           />
@@ -150,7 +154,7 @@ export const TimeframeListEditor = ({
         <Button
           variant="outline"
           disabled={saving || addBlocked}
-          aria-describedby={addBlocked ? 'timeframe-add-reason' : undefined}
+          aria-describedby={addBlocked ? addReasonId : undefined}
           onClick={onAdd}
           className="sm:mt-8"
         >
@@ -158,7 +162,7 @@ export const TimeframeListEditor = ({
         </Button>
       </div>
       {addBlocked && (
-        <p id="timeframe-add-reason" className="text-small text-muted">
+        <p id={addReasonId} className="text-small text-muted">
           {addBlockedReason}
         </p>
       )}

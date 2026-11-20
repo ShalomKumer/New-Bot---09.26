@@ -5,6 +5,7 @@ import type { Guide } from '../../api/botsClient.js';
 import { ApiError } from '../../api/http.js';
 import { describeError } from '../../api/messages.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
+import { useAuth } from '../../contexts/AuthContext.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useLeaveGuard } from '../../hooks/useLeaveGuard.js';
 import { BAD_IMAGE_TYPE, IMAGE_UPLOADING_NOTE, imageTooBig } from './guideContent.js';
@@ -24,17 +25,22 @@ export interface GuideEditorProps {
 
 /**
  * The editor of one exchange's guide: the draft (`useGuideDraft`), uploading a picture, saving, and what to say after each. What is wrong
- * with the draft is shown only after a save was refused for it, field by field and in the summary, and goes as each is fixed; a refused
+ * with the draft is shown only after a save was refused for it, field by field and in the summary, and only for the fields that were refused
+ * (a step or an item added afterwards is not scolded before it is written), and goes as each is fixed; a refused
  * save takes the focus to the summary, and a link of the summary takes it to its field. Leaving with changes that are not saved is held
  * (`asking`, `stay`, `leave`; `useLeaveGuard`).
  */
 export const useGuideEditor = ({ exchange, guide, onSaved }: GuideEditorProps) => {
   const client = useBotsClient();
   const announce = useAnnounce();
+  const { refreshUser } = useAuth();
   const draft = useGuideDraft(guide.steps);
   const { rootRef, steps, addImage } = draft;
 
-  const [attempted, setAttempted] = useState(false);
+  // The fields a refused save named: only these are marked, until the next refused save.
+  const [refused, setRefused] = useState<ReadonlySet<string>>(new Set());
+  // False once the page is gone: a save that was in flight when the person left must not pull them back out of where they went.
+  const alive = useRef(true);
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -44,9 +50,24 @@ export const useGuideEditor = ({ exchange, guide, onSaved }: GuideEditorProps) =
 
   const busy = saving || uploadingStep !== null;
   const dirty = JSON.stringify(steps) !== JSON.stringify(guide.steps);
-  const problems = attempted ? validateGuide(steps) : [];
+  const problems = validateGuide(steps).filter((problem) => refused.has(problem.field));
   // Leaving with changes that are not saved is asked about; a draft that was just saved goes without it.
   const guard = useLeaveGuard(dirty);
+
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+
+  /**
+   * A 401 on the editor's own calls: the session may have ended, which no other call of this page would find out. Asking who is signed in
+   * lets the app forget a person whose sign-in is over (iron rule S9), and the draft goes with them.
+   */
+  const askIfSessionEnded = (failure: unknown) => {
+    if (failure instanceof ApiError && failure.status === 401) void refreshUser();
+  };
 
   // A save that was refused takes the focus to the summary, once it is on the page.
   useEffect(() => {
@@ -78,6 +99,7 @@ export const useGuideEditor = ({ exchange, guide, onSaved }: GuideEditorProps) =
       addImage(step.id, uploaded.id, index + 1);
     } catch (failure) {
       setError(describeError(failure));
+      askIfSessionEnded(failure);
     } finally {
       setUploadingStep(null);
     }
@@ -87,8 +109,9 @@ export const useGuideEditor = ({ exchange, guide, onSaved }: GuideEditorProps) =
     if (busy) return;
     setError(null);
     setConflict(false);
-    if (validateGuide(steps).length > 0) {
-      setAttempted(true);
+    const found = validateGuide(steps);
+    if (found.length > 0) {
+      setRefused(new Set(found.map((problem) => problem.field)));
       setRefusals((count) => count + 1);
       return;
     }
@@ -99,10 +122,11 @@ export const useGuideEditor = ({ exchange, guide, onSaved }: GuideEditorProps) =
         expectedVersion: guide.version,
         steps,
       });
-      guard.leaveFreely(() => onSaved(saved));
+      if (alive.current) guard.leaveFreely(() => onSaved(saved));
     } catch (failure) {
       setConflict(failure instanceof ApiError && failure.code === 'GUIDE_VERSION_CONFLICT');
       setError(describeError(failure));
+      askIfSessionEnded(failure);
     } finally {
       setSaving(false);
     }

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { describeError } from '../../api/messages.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import {
   ADD_BLOCKED,
   REMOVE_BLOCKED,
   SAVED_NOTE,
-  SAVE_LIST_FAILED,
   addedNote,
   removedNote,
 } from './timeframeContent.js';
@@ -145,7 +145,7 @@ export const useTimeframeListEditor = ({
       announce(extra === undefined ? SAVED_NOTE : `${SAVED_NOTE} ${extra}`);
       selectRef.current?.focus();
     } catch (failure) {
-      if (!handled(failure)) setError(SAVE_LIST_FAILED);
+      if (!handled(failure)) setError(describeError(failure));
     } finally {
       setSaving(false);
     }

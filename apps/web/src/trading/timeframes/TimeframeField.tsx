@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react';
-import { normalizeTimeframe } from '@app/shared';
+import { DEFAULT_TIMEFRAMES, normalizeTimeframe } from '@app/shared';
 import { TimeframeListEditor } from '../../dna/trading/TimeframeListEditor.js';
 import { TimeframeSelect } from '../../dna/trading/TimeframeSelect.js';
 import { TextButton } from '../../dna/ui/buttons/TextButton.js';
@@ -63,6 +63,9 @@ export const TimeframeField = ({
   const [cleared, setCleared] = useState('');
 
   const list = load.status === 'ready' ? load.list : [];
+  // A list that cannot be read must not stop a strategy from being made (the API takes any time frame of the right format): the usual four
+  // are offered until it can, and the editor is not, since what it would change is not known.
+  const offered = load.status === 'error' ? DEFAULT_TIMEFRAMES : list;
   const {
     open,
     draft,
@@ -101,9 +104,9 @@ export const TimeframeField = ({
 
   // `1d` written in lower case by an old strategy is the list's `1D`: it is the same choice, so it is not shown as one that left.
   const normalized = normalizeTimeframe(value);
-  const listed = list.includes(normalized);
+  const listed = offered.includes(normalized);
   const selectValue = listed ? normalized : value;
-  const options = list.map((item) => ({ value: item, words: timeframeWords(item) }));
+  const options = offered.map((item) => ({ value: item, words: timeframeWords(item) }));
   const held =
     value === '' || listed
       ? undefined

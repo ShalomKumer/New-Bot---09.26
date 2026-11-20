@@ -2,7 +2,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError } from '../../api/http.js';
+import { ApiError, NetworkError } from '../../api/http.js';
+import { NETWORK_ERROR_MESSAGE } from '../../api/messages.js';
 import { createFakeBotsClient, sampleTimeframes } from '../../test/fakeBotsClient.js';
 import { renderApp } from '../../test/render.js';
 import { TimeframeField, type TimeframeFieldProps } from './TimeframeField.js';
@@ -81,6 +82,16 @@ describe('TimeframeField', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'לא הצלחנו לטעון את רשימת הטווחים',
       );
+      // A list that cannot be read does not stop a strategy from being made: the usual four are offered, and the list cannot be edited.
+      expect(optionTexts()).toEqual([
+        'בחרו טווח זמן',
+        'יום · 1D',
+        '4 שעות · 4h',
+        'שעה · 1h',
+        '30 דקות · 30m',
+      ]);
+      expect(select()).not.toHaveAttribute('aria-disabled');
+      expect(screen.queryByRole('button', { name: 'עריכת הרשימה' })).toBeNull();
       await userEvent.click(screen.getByRole('button', { name: 'לנסות שוב' }));
 
       await waitFor(() => expect(optionTexts()).toContain('יום · 1D'));
@@ -356,14 +367,14 @@ describe('TimeframeField', () => {
 
     it('says in an alert inside the editor when the save failed, and keeps the draft and the editor open', async () => {
       const client = createFakeBotsClient();
-      client.admin.saveTimeframes.mockRejectedValue(new ApiError(0, 'NETWORK_ERROR', 'x'));
+      client.admin.saveTimeframes.mockRejectedValue(new NetworkError());
       renderField({}, client);
       await openEditor();
       await userEvent.click(screen.getByRole('button', { name: 'הסרה של הטווח שעה' }));
 
       await userEvent.click(screen.getByRole('button', { name: 'שמירת הרשימה' }));
 
-      expect(await screen.findByRole('alert')).toHaveTextContent('לא הצלחנו לשמור את הרשימה');
+      expect(await screen.findByRole('alert')).toHaveTextContent(NETWORK_ERROR_MESSAGE);
       expect(screen.getByRole('heading', { name: 'רשימת טווחי הזמן' })).toBeVisible();
       expect(screen.queryByRole('button', { name: 'הסרה של הטווח שעה' })).toBeNull();
       expect(optionTexts()).toContain('שעה · 1h');

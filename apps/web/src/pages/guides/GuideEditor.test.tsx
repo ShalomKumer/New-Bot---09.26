@@ -536,6 +536,45 @@ describe('GuideEditor', () => {
       expect(client.admin.saveGuide).not.toHaveBeenCalled();
     });
 
+    it('does not scold a step or a picture that was added after a refused save, before it is written', async () => {
+      const client = await renderEditor();
+      client.admin.uploadGuideImage.mockResolvedValue({
+        id: NEW_IMAGE_ID,
+        contentType: 'image/png',
+        size: 3,
+      });
+      await userEvent.clear(screen.getByLabelText('כותרת שלב 2'));
+      await save();
+      expect(screen.getAllByRole('link', { name: /חסרה כותרת/ })).toHaveLength(1);
+
+      await userEvent.click(screen.getByRole('button', { name: 'הוספת שלב' }));
+      await userEvent.upload(pickerOf(1), png());
+      await screen.findByLabelText('תיאור התמונה, לקוראי מסך (פריט 3 בשלב 1)');
+
+      expect(screen.getByLabelText('כותרת שלב 3')).toBeValid();
+      expect(screen.getByLabelText('תיאור התמונה, לקוראי מסך (פריט 3 בשלב 1)')).toBeValid();
+      expect(screen.getAllByRole('link', { name: /חסרה כותרת|חסר תיאור/ })).toHaveLength(1);
+    });
+
+    it('does not pull a person back out of where they went when a save that was in flight when they left comes back', async () => {
+      const client = await renderEditor();
+      let resolveSave!: (guide: ReturnType<typeof sampleGuide>) => void;
+      client.admin.saveGuide.mockReturnValue(
+        new Promise((resolve) => {
+          resolveSave = resolve;
+        }),
+      );
+      await userEvent.type(screen.getByLabelText('כותרת שלב 1'), ' (ערוך)');
+      await save();
+      await userEvent.click(screen.getByRole('link', { name: 'בוטים' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'ביטול השינויים' }));
+      expect(await screen.findByTestId('where')).toHaveTextContent('/bots');
+
+      await act(async () => resolveSave(sampleGuide({ version: 2 })));
+
+      expect(screen.getByTestId('where')).toHaveTextContent('/bots');
+    });
+
     it('tells the admin someone else saved first, and offers the current version', async () => {
       const client = await openFromGuide();
       client.admin.saveGuide.mockRejectedValue(new ApiError(409, 'GUIDE_VERSION_CONFLICT', 'x'));
@@ -622,7 +661,11 @@ describe('GuideEditor', () => {
 
       expect(await screen.findByRole('link', { name: 'עריכת המדריך' })).toBeInTheDocument();
       expect(screen.queryByRole('heading', TITLE)).toBeNull();
-      await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+      const guideHeading = await screen.findByRole('heading', {
+        level: 2,
+        name: 'פתיחת תת-חשבון',
+      });
+      await waitFor(() => expect(guideHeading).toHaveFocus());
     });
 
     it('asks before throwing away changes, and can go back to them', async () => {
@@ -714,7 +757,7 @@ describe('GuideEditor', () => {
       await settled();
       await userEvent.type(title, ` ${DRAFT}`);
       expect(shown()).toContain(DRAFT);
-      return { bus, auth };
+      return { bus, auth, botsClient };
     };
 
     it('a sign-out from the header is not held: no question, and no draft left on the screen', async () => {
@@ -734,6 +777,29 @@ describe('GuideEditor', () => {
 
       expect(await screen.findByRole('heading', { level: 1, name: 'התחברות' })).toBeVisible();
       expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(shown()).not.toContain(DRAFT);
+    });
+
+    it('a save that the API answers with 401 asks who is signed in, and a session that ended takes the draft with it', async () => {
+      const { auth, botsClient } = await openDirtyEditor();
+      botsClient.admin.saveGuide.mockRejectedValue(new ApiError(401, 'UNAUTHORIZED', 'x'));
+      auth.me.mockRejectedValue(new ApiError(401, 'UNAUTHORIZED', 'x'));
+
+      await save();
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'התחברות' })).toBeVisible();
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(shown()).not.toContain(DRAFT);
+    });
+
+    it('a picture that the API answers with 401 does the same', async () => {
+      const { auth, botsClient } = await openDirtyEditor();
+      botsClient.admin.uploadGuideImage.mockRejectedValue(new ApiError(401, 'UNAUTHORIZED', 'x'));
+      auth.me.mockRejectedValue(new ApiError(401, 'UNAUTHORIZED', 'x'));
+
+      await userEvent.upload(pickerOf(1), png());
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'התחברות' })).toBeVisible();
       expect(shown()).not.toContain(DRAFT);
     });
 

@@ -26,9 +26,9 @@ export const SAVING_LIST = 'שומרים…';
 export const CANCEL_EDIT = 'ביטול';
 
 export const LOADING_LIST = 'טוענים את רשימת הטווחים…';
-export const LOAD_LIST_FAILED = 'לא הצלחנו לטעון את רשימת הטווחים.';
+export const LOAD_LIST_FAILED =
+  'לא הצלחנו לטעון את רשימת הטווחים, והבורר מציג את הטווחים הרגילים. אפשר לבחור מהם או לנסות שוב.';
 export const RETRY_LOAD = 'לנסות שוב';
-export const SAVE_LIST_FAILED = 'לא הצלחנו לשמור את הרשימה. הקשר נפל או שהשרת לא ענה, נסו שוב.';
 export const SAVED_NOTE = 'הרשימה נשמרה.';
 
 export const REMOVE_BLOCKED = `חייב להישאר לפחות ${
