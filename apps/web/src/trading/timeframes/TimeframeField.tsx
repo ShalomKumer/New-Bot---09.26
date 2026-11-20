@@ -92,7 +92,10 @@ export const TimeframeField = ({
       if (value !== '' && !stored.includes(normalizeTimeframe(value)) && !keepsUnlisted) {
         onChange('');
         setCleared(clearedNote(value));
+        // A status line that arrives with its words is often not read: the editor's announcement says it after "saved".
+        return clearedNote(value);
       }
+      return undefined;
     },
   });
 

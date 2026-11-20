@@ -14,7 +14,7 @@ const OPTIONS = [
 
 const ROWS = OPTIONS.map((option) => ({
   ...option,
-  removeLabel: `הסרת הטווח ${option.words}`,
+  removeLabel: `הסרה של הטווח ${option.words}`,
 }));
 
 // Refs the editor asks for; the gallery moves no focus.

@@ -100,7 +100,7 @@ describe('the words of the editor', () => {
   it('name the thing that changed, so that the sentence agrees in gender', () => {
     expect(removedNote('1h')).toBe('הטווח שעה הוסר מהטיוטה. הרשימה תתעדכן רק אחרי השמירה.');
     expect(addedNote('4h')).toBe('הטווח 4 שעות נוסף לטיוטה. הרשימה תתעדכן רק אחרי השמירה.');
-    expect(removeLabel('30m')).toBe('הסרת הטווח 30 דקות');
+    expect(removeLabel('30m')).toBe('הסרה של הטווח 30 דקות');
     expect(clearedNote('1D')).toBe(
       'הטווח יום הוסר מהרשימה, ולכן הבחירה בטופס התנקתה. בחרו טווח אחר.',
     );

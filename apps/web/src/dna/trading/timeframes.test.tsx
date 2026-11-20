@@ -86,8 +86,8 @@ describe('TimeframeSelect (the DNA, docs/design/trading.md round 4)', () => {
 });
 
 const ITEMS = [
-  { value: '1D', words: 'יום', removeLabel: 'הסרת הטווח יום' },
-  { value: '4h', words: '4 שעות', removeLabel: 'הסרת הטווח 4 שעות' },
+  { value: '1D', words: 'יום', removeLabel: 'הסרה של הטווח יום' },
+  { value: '4h', words: '4 שעות', removeLabel: 'הסרה של הטווח 4 שעות' },
 ];
 
 const renderEditor = (overrides: Partial<TimeframeListEditorProps> = {}) => {
@@ -174,14 +174,14 @@ describe('TimeframeListEditor (the DNA, docs/design/trading.md round 4)', () => 
     expect(rows).toHaveLength(2);
     expect(rows[1]).toHaveTextContent('4 שעות');
     expect(rows[1]).toHaveTextContent('4h');
-    expect(screen.getByRole('button', { name: 'הסרת הטווח 4 שעות' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'הסרה של הטווח 4 שעות' })).toBeVisible();
   });
 
   it('reports the value to remove', async () => {
     const onRemove = vi.fn();
     renderEditor({ onRemove });
 
-    await userEvent.click(screen.getByRole('button', { name: 'הסרת הטווח יום' }));
+    await userEvent.click(screen.getByRole('button', { name: 'הסרה של הטווח יום' }));
 
     expect(onRemove).toHaveBeenCalledWith('1D');
   });
@@ -194,7 +194,7 @@ describe('TimeframeListEditor (the DNA, docs/design/trading.md round 4)', () => 
       onRemove,
     });
 
-    const button = screen.getByRole('button', { name: 'הסרת הטווח יום' });
+    const button = screen.getByRole('button', { name: 'הסרה של הטווח יום' });
     await userEvent.click(button);
 
     expect(button).toHaveAttribute('aria-disabled', 'true');
@@ -251,7 +251,7 @@ describe('TimeframeListEditor (the DNA, docs/design/trading.md round 4)', () => 
 
     const save = screen.getByRole('button', { name: 'שומרים…' });
     await userEvent.click(save);
-    await userEvent.click(screen.getByRole('button', { name: 'הסרת הטווח יום' }));
+    await userEvent.click(screen.getByRole('button', { name: 'הסרה של הטווח יום' }));
 
     expect(screen.getByLabelText('טווח חדש')).toHaveAttribute('readonly');
     expect(save).toHaveAttribute('aria-disabled', 'true');

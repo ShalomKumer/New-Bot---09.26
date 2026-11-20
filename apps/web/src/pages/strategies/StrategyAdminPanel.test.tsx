@@ -543,7 +543,7 @@ describe('the admin panel - the time frame (docs/design/trading.md, round 4: "Th
     await screen.findByRole('option', { name: 'שעה · 1h' });
 
     await userEvent.click(screen.getByRole('button', { name: 'עריכת הרשימה' }));
-    await userEvent.click(screen.getByRole('button', { name: 'הסרת הטווח שעה' }));
+    await userEvent.click(screen.getByRole('button', { name: 'הסרה של הטווח שעה' }));
     await userEvent.click(screen.getByRole('button', { name: 'שמירת הרשימה' }));
 
     expect(await screen.findByRole('option', { name: 'שעה · 1h · לא ברשימה' })).toBeVisible();

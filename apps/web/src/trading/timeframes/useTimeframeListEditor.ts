@@ -21,8 +21,11 @@ interface UseTimeframeListEditorInput {
   readonly list: readonly string[];
   /** Saves a draft and gives back the list the server stored; throws when it could not. */
   readonly save: (draft: readonly string[]) => Promise<readonly string[]>;
-  /** Called with the stored list after a save, so the form can react (a value that left the list). */
-  readonly onSaved: (stored: readonly string[]) => void;
+  /**
+   * Called with the stored list after a save, so the form can react (a value that left the list). What it returns is said after "saved", in
+   * the same announcement: the page has one polite region, and a second announcement would replace the first.
+   */
+  readonly onSaved: (stored: readonly string[]) => string | undefined;
   /** Handles an error the editor cannot say itself (an unverified address); true when it did. */
   readonly handled: (error: unknown) => boolean;
   /** The select, where the focus goes after the list was saved. */
@@ -100,11 +103,14 @@ export const useTimeframeListEditor = ({
     if (saving) return;
     if (!canAddTimeframe(draft)) {
       setAddError(ADD_BLOCKED);
+      announce(ADD_BLOCKED);
       return;
     }
     const checked = checkNewTimeframe(addText, draft);
     if (!checked.ok) {
       setAddError(checked.error);
+      // The focus is in the box already, so its description would not be read again: the sentence is said.
+      announce(checked.error);
       addFieldRef.current?.focus();
       return;
     }
@@ -135,8 +141,8 @@ export const useTimeframeListEditor = ({
     try {
       const stored = await save(draft);
       setOpen(false);
-      onSaved(stored);
-      announce(SAVED_NOTE);
+      const extra = onSaved(stored);
+      announce(extra === undefined ? SAVED_NOTE : `${SAVED_NOTE} ${extra}`);
       selectRef.current?.focus();
     } catch (failure) {
       if (!handled(failure)) setError(SAVE_LIST_FAILED);

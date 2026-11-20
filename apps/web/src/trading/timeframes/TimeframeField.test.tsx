@@ -168,7 +168,7 @@ describe('TimeframeField', () => {
 
       await userEvent.type(screen.getByLabelText('טווח חדש'), '15m');
       await userEvent.click(screen.getByRole('button', { name: 'הוספה' }));
-      await userEvent.click(screen.getByRole('button', { name: 'הסרת הטווח שעה' }));
+      await userEvent.click(screen.getByRole('button', { name: 'הסרה של הטווח שעה' }));
 
       expect(client.admin.saveTimeframes).not.toHaveBeenCalled();
       expect(optionTexts()).not.toContain('15 דקות · 15m');
@@ -241,26 +241,47 @@ describe('TimeframeField', () => {
       ).toHaveLength(4);
     });
 
+    it('says what is wrong with a typed value aloud too, since the focus is in the box already and its description would not be read again', async () => {
+      renderField();
+      await openEditor();
+
+      await userEvent.type(screen.getByLabelText('טווח חדש'), '4H');
+      await userEvent.click(screen.getByRole('button', { name: 'הוספה' }));
+
+      expect(announcement()).toContain(FORMAT_ERROR);
+    });
+
+    it('names every button so that the name contains the word that is seen on it (label in name, WCAG 2.5.3)', async () => {
+      renderField();
+      await openEditor();
+
+      for (const button of screen.getAllByRole('button')) {
+        const seen = button.textContent?.trim() ?? '';
+        const name = button.getAttribute('aria-label');
+        if (name !== null && seen !== '') expect(name, seen).toContain(seen);
+      }
+    });
+
     it('removes a value, says so politely, and puts the focus on the button of the row that took its place', async () => {
       renderField();
       await openEditor();
 
-      await userEvent.click(screen.getByRole('button', { name: 'הסרת הטווח 4 שעות' }));
+      await userEvent.click(screen.getByRole('button', { name: 'הסרה של הטווח 4 שעות' }));
 
       expect(
         screen.getByText('הטווח 4 שעות הוסר מהטיוטה. הרשימה תתעדכן רק אחרי השמירה.'),
       ).toBeVisible();
-      expect(screen.queryByRole('button', { name: 'הסרת הטווח 4 שעות' })).toBeNull();
-      expect(screen.getByRole('button', { name: 'הסרת הטווח שעה' })).toHaveFocus();
+      expect(screen.queryByRole('button', { name: 'הסרה של הטווח 4 שעות' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'הסרה של הטווח שעה' })).toHaveFocus();
     });
 
     it('puts the focus on the row before it when the last row is removed', async () => {
       renderField();
       await openEditor();
 
-      await userEvent.click(screen.getByRole('button', { name: 'הסרת הטווח 30 דקות' }));
+      await userEvent.click(screen.getByRole('button', { name: 'הסרה של הטווח 30 דקות' }));
 
-      expect(screen.getByRole('button', { name: 'הסרת הטווח שעה' })).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'הסרה של הטווח שעה' })).toHaveFocus();
     });
 
     it('keeps at least one: the last value cannot leave, and the button says why', async () => {
@@ -268,14 +289,14 @@ describe('TimeframeField', () => {
       client.admin.getTimeframes.mockResolvedValue(sampleTimeframes({ timeframes: ['1D', '4h'] }));
       renderField({}, client);
       await openEditor();
-      await userEvent.click(screen.getByRole('button', { name: 'הסרת הטווח 4 שעות' }));
+      await userEvent.click(screen.getByRole('button', { name: 'הסרה של הטווח 4 שעות' }));
 
-      const last = screen.getByRole('button', { name: 'הסרת הטווח יום' });
+      const last = screen.getByRole('button', { name: 'הסרה של הטווח יום' });
       await userEvent.click(last);
 
       expect(last).toHaveAttribute('aria-disabled', 'true');
       expect(last).toHaveAccessibleDescription('חייב להישאר לפחות טווח אחד ברשימה');
-      expect(screen.getByRole('button', { name: 'הסרת הטווח יום' })).toBeVisible();
+      expect(screen.getByRole('button', { name: 'הסרה של הטווח יום' })).toBeVisible();
     });
 
     it('has room for twelve: the thirteenth cannot be added, and the button says why', async () => {
@@ -338,20 +359,20 @@ describe('TimeframeField', () => {
       client.admin.saveTimeframes.mockRejectedValue(new ApiError(0, 'NETWORK_ERROR', 'x'));
       renderField({}, client);
       await openEditor();
-      await userEvent.click(screen.getByRole('button', { name: 'הסרת הטווח שעה' }));
+      await userEvent.click(screen.getByRole('button', { name: 'הסרה של הטווח שעה' }));
 
       await userEvent.click(screen.getByRole('button', { name: 'שמירת הרשימה' }));
 
       expect(await screen.findByRole('alert')).toHaveTextContent('לא הצלחנו לשמור את הרשימה');
       expect(screen.getByRole('heading', { name: 'רשימת טווחי הזמן' })).toBeVisible();
-      expect(screen.queryByRole('button', { name: 'הסרת הטווח שעה' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'הסרה של הטווח שעה' })).toBeNull();
       expect(optionTexts()).toContain('שעה · 1h');
     });
 
     it('drops the draft on "ביטול" without asking, gives the focus back to the button that opened it, and opens clean next time', async () => {
       const client = renderField();
       await openEditor();
-      await userEvent.click(screen.getByRole('button', { name: 'הסרת הטווח שעה' }));
+      await userEvent.click(screen.getByRole('button', { name: 'הסרה של הטווח שעה' }));
 
       await userEvent.click(screen.getByRole('button', { name: 'ביטול' }));
 
@@ -360,7 +381,7 @@ describe('TimeframeField', () => {
       expect(toggle).toHaveFocus();
       expect(client.admin.saveTimeframes).not.toHaveBeenCalled();
       await userEvent.click(toggle);
-      expect(screen.getByRole('button', { name: 'הסרת הטווח שעה' })).toBeVisible();
+      expect(screen.getByRole('button', { name: 'הסרה של הטווח שעה' })).toBeVisible();
     });
   });
 
@@ -370,7 +391,7 @@ describe('TimeframeField', () => {
       renderField({ initial: '1h', keepsUnlisted: false, onValue });
       await waitFor(() => expect(select()).toHaveValue('1h'));
       await openEditor();
-      await userEvent.click(screen.getByRole('button', { name: 'הסרת הטווח שעה' }));
+      await userEvent.click(screen.getByRole('button', { name: 'הסרה של הטווח שעה' }));
 
       await userEvent.click(screen.getByRole('button', { name: 'שמירת הרשימה' }));
 
@@ -379,8 +400,10 @@ describe('TimeframeField', () => {
       expect(
         screen.getByText('הטווח שעה הוסר מהרשימה, ולכן הבחירה בטופס התנקתה. בחרו טווח אחר.'),
       ).toBeVisible();
+      expect(announcement()).toContain('הבחירה בטופס התנקתה');
       await userEvent.selectOptions(select(), '4h');
-      expect(screen.queryByText(/הבחירה בטופס התנקתה/)).toBeNull();
+      // The line in the page goes; the announcer, which says it once to a screen reader, is outside the page's own words.
+      expect(screen.queryByRole('status')).toBeNull();
     });
 
     it('does not touch a strategy that exists: its value stays selected and is marked "לא ברשימה"', async () => {
@@ -388,7 +411,7 @@ describe('TimeframeField', () => {
       renderField({ initial: '1h', keepsUnlisted: true, onValue });
       await waitFor(() => expect(select()).toHaveValue('1h'));
       await openEditor();
-      await userEvent.click(screen.getByRole('button', { name: 'הסרת הטווח שעה' }));
+      await userEvent.click(screen.getByRole('button', { name: 'הסרה של הטווח שעה' }));
 
       await userEvent.click(screen.getByRole('button', { name: 'שמירת הרשימה' }));
 
@@ -402,7 +425,7 @@ describe('TimeframeField', () => {
       renderField({ initial: '1D', onValue });
       await waitFor(() => expect(select()).toHaveValue('1D'));
       await openEditor();
-      await userEvent.click(screen.getByRole('button', { name: 'הסרת הטווח שעה' }));
+      await userEvent.click(screen.getByRole('button', { name: 'הסרה של הטווח שעה' }));
 
       await userEvent.click(screen.getByRole('button', { name: 'שמירת הרשימה' }));
 

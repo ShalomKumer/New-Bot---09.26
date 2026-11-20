@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
@@ -219,11 +219,11 @@ describe('StrategyCreatePage (docs/design/trading.md, round 4: "A new strategy")
       const f = await fillValidForm();
       await userEvent.selectOptions(f.timeframe, '1h');
       await userEvent.click(screen.getByRole('button', { name: 'עריכת הרשימה' }));
-      await userEvent.click(screen.getByRole('button', { name: 'הסרת הטווח שעה' }));
+      await userEvent.click(screen.getByRole('button', { name: 'הסרה של הטווח שעה' }));
       await userEvent.click(screen.getByRole('button', { name: 'שמירת הרשימה' }));
 
       await waitFor(() => expect(fields().timeframe).toHaveValue(''));
-      expect(screen.getByText(/הבחירה בטופס התנקתה/)).toBeVisible();
+      expect(within(screen.getByRole('main')).getByText(/הבחירה בטופס התנקתה/)).toBeVisible();
       await userEvent.click(fields().submit);
 
       expect(fields().timeframe).toHaveAccessibleDescription('נא לבחור טווח זמן');

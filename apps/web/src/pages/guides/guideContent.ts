@@ -19,7 +19,7 @@ export const MOVE_DOWN = 'למטה';
 export const DELETE_STEP = 'מחיקת השלב';
 export const moveStepLabel = (stepNumber: number, up: boolean): string =>
   `הזזת שלב ${stepNumber} ${up ? MOVE_UP : MOVE_DOWN}`;
-export const deleteStepLabel = (stepNumber: number): string => `מחיקת שלב ${stepNumber}`;
+export const deleteStepLabel = (stepNumber: number): string => `${DELETE_STEP} (שלב ${stepNumber})`;
 export const moveItemLabel = (where: string, up: boolean): string =>
   `הזזת ${where} ${up ? MOVE_UP : MOVE_DOWN}`;
 

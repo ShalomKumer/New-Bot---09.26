@@ -85,7 +85,7 @@ export const GuideStepCard = ({
   const reasonId = `step-full-${step.id}`;
 
   return (
-    <Card as="section" aria-labelledby={`step-heading-${step.id}`}>
+    <Card role="group" aria-labelledby={`step-heading-${step.id}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2
           id={`step-heading-${step.id}`}

@@ -114,7 +114,7 @@ const png = () => new File([new Uint8Array([1, 2, 3])], 'shot.png', { type: 'ima
 
 /** The hidden picker of a step: the button reaches it, and the tests give it a file the way a dragged-in file would. */
 const pickerOf = (stepNumber: number): HTMLInputElement => {
-  const card = screen.getByRole('region', { name: `שלב ${stepNumber}` });
+  const card = screen.getByRole('group', { name: `שלב ${stepNumber}` });
   return card.querySelector('input[type="file"]') as HTMLInputElement;
 };
 
@@ -161,13 +161,30 @@ describe('GuideEditor', () => {
       );
     });
 
+    it('makes a group of each step and not a landmark: a guide of thirty steps is not thirty regions to walk past', async () => {
+      await renderEditor();
+
+      expect(within(screen.getByRole('main')).queryAllByRole('region')).toHaveLength(0);
+      expect(screen.getByRole('group', { name: 'שלב 1' })).toBeVisible();
+    });
+
+    it('names every button so that the name contains the word that is seen on it (label in name, WCAG 2.5.3)', async () => {
+      await renderEditor();
+
+      for (const button of within(screen.getByRole('main')).getAllByRole('button')) {
+        const seen = button.textContent?.trim() ?? '';
+        const name = button.getAttribute('aria-label');
+        if (name !== null && seen !== '') expect(name, seen).toContain(seen);
+      }
+    });
+
     it('is a page with one h1, a card for each step, and the steps and the items as lists', async () => {
       await renderEditor();
 
       expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-      expect(screen.getByRole('region', { name: 'שלב 1' })).toBeVisible();
-      expect(screen.getByRole('region', { name: 'שלב 2' })).toBeVisible();
-      const items = within(screen.getByRole('region', { name: 'שלב 1' })).getAllByRole('listitem');
+      expect(screen.getByRole('group', { name: 'שלב 1' })).toBeVisible();
+      expect(screen.getByRole('group', { name: 'שלב 2' })).toBeVisible();
+      const items = within(screen.getByRole('group', { name: 'שלב 1' })).getAllByRole('listitem');
       expect(items).toHaveLength(2);
     });
 
@@ -242,7 +259,7 @@ describe('GuideEditor', () => {
 
       await userEvent.click(screen.getByRole('button', { name: 'מחיקת הפסקה (פריט 1 בשלב 2)' }));
 
-      const card = screen.getByRole('region', { name: 'שלב 2' });
+      const card = screen.getByRole('group', { name: 'שלב 2' });
       expect(within(card).getByRole('button', { name: 'הוספת פסקה' })).toHaveFocus();
     });
 
@@ -288,7 +305,7 @@ describe('GuideEditor', () => {
       const client = await renderEditor();
       client.admin.saveGuide.mockResolvedValue(sampleGuide({ version: 2 }));
 
-      await userEvent.click(screen.getByRole('button', { name: 'מחיקת שלב 1' }));
+      await userEvent.click(screen.getByRole('button', { name: 'מחיקת השלב (שלב 1)' }));
 
       expect(screen.queryByRole('alertdialog')).toBeNull();
       expect(noteInPage('שלב 1 הוסר מהטיוטה. השינוי יישמר רק עם שמירת המדריך.')).toBeVisible();
@@ -301,7 +318,7 @@ describe('GuideEditor', () => {
     it('puts the focus on the button that adds a step when the last step is deleted', async () => {
       await renderEditor(setup([steps()[0]!]));
 
-      await userEvent.click(screen.getByRole('button', { name: 'מחיקת שלב 1' }));
+      await userEvent.click(screen.getByRole('button', { name: 'מחיקת השלב (שלב 1)' }));
 
       expect(screen.getByRole('button', { name: 'הוספת שלב' })).toHaveFocus();
       expect(noteInPage('שלב 1 הוסר מהטיוטה. השינוי יישמר רק עם שמירת המדריך.')).toBeVisible();
@@ -575,7 +592,7 @@ describe('GuideEditor', () => {
       expect(screen.getByLabelText('פסקה (פריט 1 בשלב 1)')).toHaveAttribute('readonly');
       expectUnavailable(screen.getByRole('button', { name: 'שמירת המדריך' }));
       expectUnavailable(screen.getByRole('button', { name: 'הוספת שלב' }));
-      expectUnavailable(screen.getByRole('button', { name: 'מחיקת שלב 1' }));
+      expectUnavailable(screen.getByRole('button', { name: 'מחיקת השלב (שלב 1)' }));
       expect(document.querySelector('main [disabled]')).toBeNull();
     });
   });

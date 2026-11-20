@@ -47,7 +47,7 @@ export const addedNote = (value: string): string =>
 export const removedNote = (value: string): string =>
   `הטווח ${timeframeWords(value)} הוסר מהטיוטה. הרשימה תתעדכן רק אחרי השמירה.`;
 /** The button that removes a value, named in full for a screen reader. */
-export const removeLabel = (value: string): string => `הסרת הטווח ${timeframeWords(value)}`;
+export const removeLabel = (value: string): string => `הסרה של הטווח ${timeframeWords(value)}`;
 
 /** What the create page says when the value the form held was removed from the list. */
 export const clearedNote = (value: string): string =>
