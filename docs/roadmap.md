@@ -174,6 +174,8 @@ the document)`: the test found the heading, and the app was rebuilt below `AuthP
     97 in all since the change, 77 green and 20 red. The first was red with one real failure: the test that classifies every route of the connections router
     for the legal gate still listed the removed rename route (found only by the whole api suite, which this branch's own loop had not run); the second was
     green (shared 85, api 1781, web 2465 tests, licences 114 packages). The lesson: a branch that removes a route runs the whole api suite when it removes it.
+  - **Count since the CI race, `feature/web-design-admin` (2026-11-20):** one full `pnpm verify` run of the finished branch, green on the first try with the
+    machine to itself (0 of 142 samples had another project's tests): shared 101, api 1811, web 2665 tests (+75 on 8b), licences ok.
   - **Count since the CI race, `feature/web-design-trading-tools` (2026-11-20):** one full `pnpm verify` run of the finished branch (before the `/ship` one),
     green on the first try with the machine to itself (0 of 131 samples had another project's tests): shared 101, api 1811, web 2590 tests, licences 114 packages.
     The whole web suite was also run three times on the way (the router change, the create page, the editor): the only red was one test that asked for the
