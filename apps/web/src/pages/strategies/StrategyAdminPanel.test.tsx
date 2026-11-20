@@ -1,4 +1,4 @@
-import { screen, waitFor, waitForElementToBeRemoved } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useNavigate } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
@@ -27,8 +27,15 @@ const renderAsAdmin = (botsClient = createFakeBotsClient(), route = '/strategies
   return botsClient;
 };
 
-const waitForLoaded = async () =>
-  waitForElementToBeRemoved(() => screen.queryByRole('status', { name: 'טוען' }));
+// The status of the DNA's loading state arrives a tick after the page: see it first, then wait for it to go.
+const loadingStatus = () => screen.queryByText('טוען', { selector: '[role="status"]' });
+const waitForLoaded = async () => {
+  await screen.findByText('טוען', { selector: '[role="status"]' });
+  await waitFor(() => expect(loadingStatus()).not.toBeInTheDocument());
+};
+
+/** The question that a press opened: the shared dialog, named for the act. */
+const dialogOf = (name: RegExp | string) => screen.getByRole('alertdialog', { name });
 
 const deferredBot = () => {
   let resolve!: (bot: AdminBot) => void;
@@ -78,16 +85,24 @@ describe('the admin panel on a strategy page', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'השבתה' }));
     expect(client.admin.changeBotStatus).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'ביטול' })).toHaveFocus();
-    expect(screen.getByText(/יופסקו אוטומטית/)).toBeInTheDocument();
-    expect(screen.getByText(/רק המשתמשים יוכלו להפעיל/)).toBeInTheDocument();
+    const dialog = dialogOf(/להשבית את האסטרטגיה/);
+    expect(within(dialog).getByRole('button', { name: 'ביטול' })).toHaveFocus();
+    expect(dialog).toHaveTextContent('יופסקו אוטומטית');
+    expect(dialog).toHaveTextContent('רק המשתמשים יוכלו להפעיל');
+    // What happens to open positions is the serious zone's sentence, and the button is the thick outline, never red.
+    expect(within(dialog).getByRole('note')).toHaveTextContent('פוזיציות פתוחות');
+    const confirm = within(dialog).getByRole('button', { name: 'השבתת האסטרטגיה' });
+    expect(confirm.className).not.toContain('bg-danger');
 
-    await userEvent.click(screen.getByRole('button', { name: 'כן, להשבית' }));
+    await userEvent.click(confirm);
 
     expect(client.admin.changeBotStatus).toHaveBeenCalledWith('bot-1', 'paused');
     expect(await screen.findByRole('button', { name: 'הפעלה' })).toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'להתחיל לסחור' })).not.toBeInTheDocument();
     expect(screen.getAllByText('לא פעילה').length).toBeGreaterThan(0);
+    // The button that opened the question has gone ("השבתה" became "הפעלה"): the focus is on the heading of the section, not lost.
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'סטטוס' })).toHaveFocus());
   });
 
   it('backs out of switching off without touching the strategy', async () => {
@@ -97,10 +112,28 @@ describe('the admin panel on a strategy page', () => {
     await waitForLoaded();
 
     await userEvent.click(screen.getByRole('button', { name: 'השבתה' }));
-    await userEvent.click(screen.getByRole('button', { name: 'ביטול' }));
+    await userEvent.click(within(dialogOf(/להשבית/)).getByRole('button', { name: 'ביטול' }));
 
     expect(client.admin.changeBotStatus).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'השבתה' })).toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    // The question closed on the button that opened it: the focus goes back there.
+    expect(screen.getByRole('button', { name: 'השבתה' })).toHaveFocus();
+  });
+
+  it('keeps the question open and says why when switching off is refused, and drops the message when the question is closed', async () => {
+    const client = createFakeBotsClient();
+    client.admin.getBot.mockResolvedValue(sampleAdminBot({ id: 'bot-1', status: 'active' }));
+    client.admin.changeBotStatus.mockRejectedValue(new ApiError(500, 'INTERNAL_ERROR', 'x'));
+    renderAsAdmin(client);
+    await waitForLoaded();
+
+    await userEvent.click(screen.getByRole('button', { name: 'השבתה' }));
+    const dialog = dialogOf(/להשבית/);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'השבתת האסטרטגיה' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('משהו השתבש');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'ביטול' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('switches an inactive strategy back on without a confirmation', async () => {
@@ -135,9 +168,13 @@ describe('the admin panel on a strategy page', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'מחיקת הטיוטה' }));
     expect(client.admin.deleteBot).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'ביטול' })).toHaveFocus();
+    const dialog = dialogOf(/למחוק את הטיוטה/);
+    expect(within(dialog).getByRole('button', { name: 'ביטול' })).toHaveFocus();
+    // Red is for deleting: the confirming button is the filled red one, with the trash.
+    const red = within(dialog).getByRole('button', { name: 'מחיקת הטיוטה' });
+    expect(red.className).toContain('bg-danger');
 
-    await userEvent.click(screen.getByRole('button', { name: 'כן, למחוק' }));
+    await userEvent.click(red);
 
     expect(client.admin.deleteBot).toHaveBeenCalledWith('bot-1');
     expect(await screen.findByText('strategies list page')).toBeInTheDocument();
@@ -150,10 +187,12 @@ describe('the admin panel on a strategy page', () => {
     await waitForLoaded();
 
     await userEvent.click(screen.getByRole('button', { name: 'מחיקת הטיוטה' }));
-    await userEvent.click(screen.getByRole('button', { name: 'ביטול' }));
+    await userEvent.click(
+      within(dialogOf(/למחוק את הטיוטה/)).getByRole('button', { name: 'ביטול' }),
+    );
 
     expect(client.admin.deleteBot).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'מחיקת הטיוטה' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'מחיקת הטיוטה' })).toHaveFocus();
   });
 
   it('shows why deleting failed and stays on the strategy', async () => {
@@ -164,9 +203,10 @@ describe('the admin panel on a strategy page', () => {
     await waitForLoaded();
 
     await userEvent.click(screen.getByRole('button', { name: 'מחיקת הטיוטה' }));
-    await userEvent.click(screen.getByRole('button', { name: 'כן, למחוק' }));
+    const dialog = dialogOf(/למחוק את הטיוטה/);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'מחיקת הטיוטה' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
       'אפשר למחוק רק אסטרטגיה שעדיין בטיוטה',
     );
     expect(screen.queryByText('strategies list page')).not.toBeInTheDocument();
@@ -253,11 +293,19 @@ describe('the admin panel on a strategy page', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'החלפת הסוד' }));
     expect(client.admin.rotateBotSecret).not.toHaveBeenCalled();
+    const dialog = dialogOf('להחליף את סוד ה-webhook?');
+    expect(dialog).toHaveTextContent('הסוד הקודם יפסיק לעבוד מיד.');
+    // Replacing is not deleting: the thick outline, and no trash.
+    const confirm = within(dialog).getByRole('button', { name: 'החלפת הסוד' });
+    expect(confirm.className).not.toContain('bg-danger');
 
-    await userEvent.click(screen.getByRole('button', { name: 'כן, להחליף' }));
+    await userEvent.click(confirm);
 
     expect(client.admin.rotateBotSecret).toHaveBeenCalledWith('bot-1');
     expect(await screen.findByText('n3w-s3cr3t')).toBeInTheDocument();
+    // The secret is shown once: the focus goes to the notice that says so, and the copy button is beside it.
+    await waitFor(() => expect(screen.getByText(/מוצג פעם אחת בלבד/)).toHaveFocus());
+    expect(screen.getByRole('button', { name: 'העתקה' })).toBeInTheDocument();
   });
 
   it('blocks the switch-off confirmation while a save is in flight', async () => {
@@ -371,5 +419,61 @@ describe('the admin panel across strategies', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'שתיים' })).toBeInTheDocument();
     expect(screen.getByLabelText('שם')).toHaveValue('שתיים');
     expect(client.admin.updateBot).not.toHaveBeenCalled();
+  });
+});
+
+/** What a page may carry, as the design has it (docs/design/trading.md, round 4): the filled buttons of the panel. */
+const filledInPanel = () => {
+  const panel = screen.getByRole('region', { name: 'ניהול' });
+  return [...panel.querySelectorAll<HTMLElement>('button, a')].filter(
+    (element) =>
+      /\bbg-(cta|danger)\b/.test(element.className) &&
+      element.closest('dialog:not([open])') === null,
+  );
+};
+
+describe('the admin panel - the new look (docs/design/trading.md, round 4)', () => {
+  it('has no filled button in it, on any state: publish, switch on, save and rotate are outlines', async () => {
+    for (const status of ['draft', 'active', 'paused'] as const) {
+      const client = createFakeBotsClient();
+      client.admin.getBot.mockResolvedValue(sampleAdminBot({ id: 'bot-1', status }));
+      const view = renderAsAdmin(client);
+      expect(view).toBe(client);
+      await waitForLoaded();
+
+      expect(filledInPanel()).toEqual([]);
+      for (const name of ['שמירה', 'החלפת הסוד']) {
+        expect(screen.getByRole('button', { name }).className).toContain('border-line-strong');
+      }
+      cleanup();
+    }
+  });
+
+  it('is one card with four sections on a draft and three on the others, each named by its heading', async () => {
+    const client = createFakeBotsClient();
+    client.admin.getBot.mockResolvedValue(sampleAdminBot({ id: 'bot-1', status: 'draft' }));
+    renderAsAdmin(client);
+    await waitForLoaded();
+
+    const panel = screen.getByRole('region', { name: 'ניהול' });
+    for (const name of ['סטטוס', 'עריכת פרטים', 'סוד ה-webhook', 'מחיקת טיוטה']) {
+      expect(within(panel).getByRole('region', { name })).toBeInTheDocument();
+    }
+  });
+
+  it('holds the form with aria-disabled and read-only fields while it saves, never disabled', async () => {
+    const client = createFakeBotsClient();
+    const save = deferredBot();
+    client.admin.getBot.mockResolvedValue(sampleAdminBot({ id: 'bot-1', status: 'draft' }));
+    client.admin.updateBot.mockReturnValue(save.promise);
+    renderAsAdmin(client);
+    await waitForLoaded();
+
+    await userEvent.click(screen.getByRole('button', { name: 'שמירה' }));
+
+    expect(screen.getByLabelText('שם')).toHaveAttribute('readonly');
+    expect(screen.getByRole('button', { name: 'שמירה' })).toHaveAttribute('aria-disabled', 'true');
+    expect(document.querySelector('main [disabled]')).toBeNull();
+    save.resolve(sampleAdminBot({ id: 'bot-1', status: 'draft' }));
   });
 });

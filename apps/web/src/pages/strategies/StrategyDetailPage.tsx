@@ -1,113 +1,95 @@
-import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router';
-import type { AdminBot, CatalogBot } from '../../api/botsClient.js';
-import { ApiError } from '../../api/http.js';
-import { describeError } from '../../api/messages.js';
-import { Alert } from '../../components/ui/Alert.js';
-import { buttonClassName } from '../../components/ui/Button.js';
-import { Layout } from '../../components/layout/Layout.js';
-import { LoadingState } from '../../components/ui/LoadingState.js';
-import { useAuth } from '../../contexts/AuthContext.js';
-import { TwoFactorNotice } from '../../components/auth/TwoFactorNotice.js';
-import { useBotsClient } from '../../contexts/BotsClientContext.js';
-import { useAdminAccess } from '../../hooks/useAdminAccess.js';
-import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
+import { Link } from 'react-router';
+import { ArrowLeftIcon } from '../../dna/icons/icons.js';
+import { PageShell } from '../../dna/shell/PageShell.js';
+import { LoadingState } from '../../dna/system/LoadingState.js';
+import { PageLoadError } from '../../dna/system/PageLoadError.js';
+import { PairChips } from '../../dna/trading/PairChips.js';
+import { buttonClassName, textActionClassName } from '../../dna/ui/buttons/buttonStyles.js';
+import { START_TRADING, STRATEGIES_TITLE, STRATEGY_FACTS_LABEL } from '../../trading/content.js';
+import { RiskNote } from '../../trading/RiskNote.js';
+import { TwoFactorNote } from '../../trading/TwoFactorNote.js';
 import { NotFoundPage } from '../system/NotFoundPage.js';
 import { StrategyAdminPanel } from './StrategyAdminPanel.js';
+import { StrategyStatusFlag } from './StrategyStatusFlag.js';
+import { BOT_STATUS_NOTES } from './statusDisplay.js';
+import { WhatHappens } from './WhatHappens.js';
+import { isAdminBot, useStrategyPage } from './useStrategyPage.js';
 
-type Strategy = CatalogBot | AdminBot;
+const GENERIC_TITLE = 'אסטרטגיה';
 
-type Load =
-  | { readonly status: 'loading' }
-  | { readonly status: 'not-found' }
-  | { readonly status: 'error'; readonly message: string }
-  | { readonly status: 'ready'; readonly strategy: Strategy };
-
-/** Whether a strategy came with the operator's fields (only an admin's answer carries its key). */
-const isAdminBot = (strategy: Strategy): strategy is AdminBot => 'key' in strategy;
-
-/** One strategy's page: what it is and the way to start a bot on it, and for an operator the management panel. */
+/**
+ * One strategy (docs/design/trading.md, round 1): its name, what it trades, for an operator its state, the description, what happens
+ * when the button is pressed, the risk, and the one orange button "להתחיל לסחור" - which is only on an active strategy. For an
+ * operator with two-factor, the management panel closes the page. The heading is one element in every state, so the focus a route
+ * change gives it is not lost when the strategy arrives.
+ */
 export const StrategyDetailPage = () => {
-  const { id } = useParams<{ id: string }>();
-  const client = useBotsClient();
-  const { loading: authLoading } = useAuth();
-  const redirectOnUnverified = useRedirectOnEmailNotVerified();
-  const { isAdmin, needsTwoFactor } = useAdminAccess();
-
-  const [load, setLoad] = useState<Load>({ status: 'loading' });
-
-  useEffect(() => {
-    if (id === undefined || authLoading) return;
-    let cancelled = false;
-
-    // An admin also sees drafts and switched-off strategies, which the catalog hides.
-    const request: Promise<Strategy> = isAdmin ? client.admin.getBot(id) : client.getBot(id);
-    request
-      .then((strategy) => {
-        if (!cancelled) setLoad({ status: 'ready', strategy });
-      })
-      .catch((error: unknown) => {
-        if (cancelled || redirectOnUnverified(error)) return;
-        if (error instanceof ApiError && error.status === 404) {
-          setLoad({ status: 'not-found' });
-          return;
-        }
-        setLoad({ status: 'error', message: describeError(error) });
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [id, client, isAdmin, authLoading, redirectOnUnverified]);
+  const { id, load, retry, replace, isAdmin, needsTwoFactor } = useStrategyPage();
 
   if (id === undefined || load.status === 'not-found') return <NotFoundPage />;
-  if (load.status === 'loading') {
-    return (
-      <Layout title="אסטרטגיה">
-        <LoadingState />
-      </Layout>
-    );
-  }
-  if (load.status === 'error') {
-    return (
-      <Layout title="אסטרטגיה">
-        <Alert tone="error">{load.message}</Alert>
-      </Layout>
-    );
-  }
 
-  const { strategy } = load;
+  const strategy = load.status === 'ready' ? load.strategy : null;
+  const title = strategy?.name ?? GENERIC_TITLE;
 
   return (
-    <Layout title={strategy.name}>
-      <div className="flex flex-col gap-2">
-        <p className="text-sm text-ink-muted">
-          {strategy.symbol} · {strategy.timeframe}
-        </p>
-        {strategy.description !== undefined && (
-          <p className="whitespace-pre-line text-ink">{strategy.description}</p>
+    <PageShell title={title}>
+      <div className="flex w-full max-w-3xl flex-col gap-6 pb-8">
+        <Link to="/strategies" className={textActionClassName('link', '-ms-2.5 self-start')}>
+          <ArrowLeftIcon className="me-1.5" />
+          {STRATEGIES_TITLE}
+        </Link>
+        {/* Focusable for `RouteFocus`, which lands here after a client-side route change. */}
+        <h1 tabIndex={-1} className="font-display text-display outline-none">
+          {title}
+        </h1>
+
+        {load.status === 'loading' && <LoadingState onRefresh={retry} />}
+        {load.status === 'error' && <PageLoadError error={load.error} onRetry={retry} />}
+
+        {strategy !== null && (
+          <>
+            <PairChips
+              symbol={strategy.symbol}
+              timeframe={strategy.timeframe}
+              exchanges={strategy.supportedExchanges}
+              label={STRATEGY_FACTS_LABEL}
+            />
+            {isAdmin && (
+              <div className="flex flex-wrap items-center gap-3">
+                <StrategyStatusFlag status={strategy.status} />
+                <p className="text-small text-muted">{BOT_STATUS_NOTES[strategy.status]}</p>
+              </div>
+            )}
+            {strategy.description !== undefined && (
+              <p className="whitespace-pre-line text-body">{strategy.description}</p>
+            )}
+
+            {strategy.status === 'active' && (
+              <>
+                <WhatHappens />
+                <RiskNote withAllIn />
+                <Link
+                  to={`/strategies/${strategy.id}/start`}
+                  className={buttonClassName('primary', 'w-full')}
+                >
+                  {START_TRADING}
+                </Link>
+              </>
+            )}
+
+            {needsTwoFactor && <TwoFactorNote />}
+
+            {isAdmin && isAdminBot(strategy) && (
+              <StrategyAdminPanel
+                // Keyed by strategy: unsaved edits must never be carried over and saved onto another one.
+                key={strategy.id}
+                bot={strategy}
+                onBotChange={replace}
+              />
+            )}
+          </>
         )}
       </div>
-
-      {strategy.status === 'active' && (
-        <Link
-          to={`/strategies/${strategy.id}/start`}
-          className={buttonClassName('primary', 'w-full')}
-        >
-          להתחיל לסחור
-        </Link>
-      )}
-
-      {needsTwoFactor && <TwoFactorNotice />}
-
-      {isAdmin && isAdminBot(strategy) && (
-        <StrategyAdminPanel
-          // Keyed by strategy: unsaved edits must never be carried over and saved onto another one.
-          key={strategy.id}
-          bot={strategy}
-          onBotChange={(updated) => setLoad({ status: 'ready', strategy: updated })}
-        />
-      )}
-    </Layout>
+    </PageShell>
   );
 };

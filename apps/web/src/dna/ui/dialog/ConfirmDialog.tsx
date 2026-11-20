@@ -14,6 +14,12 @@ export interface ConfirmDialogProps {
   readonly consequence?: ReactNode;
   /** A verb that names the act, never "אישור" or "כן" ("מחיקת הבוט"): colour is not the only sign (rule A4). */
   readonly confirmLabel: string;
+  /**
+   * The weight of the act. `danger` (the default) is a deletion: the red button with the trash. `careful` is an act that turns something
+   * off or replaces it ("השבתת הבוט", "החלפת הסוד"): the thick outline, not red - red is for deleting only (rule 9 of docs/design.md,
+   * rule 3 of docs/design/trading.md).
+   */
+  readonly tone?: 'danger' | 'careful';
   /** The way out; "ביטול" unless the page says better. */
   readonly cancelLabel?: string;
   readonly onConfirm: () => void;
@@ -36,6 +42,7 @@ export const ConfirmDialog = ({
   children,
   consequence,
   confirmLabel,
+  tone = 'danger',
   cancelLabel = 'ביטול',
   onConfirm,
   onCancel,
@@ -102,8 +109,12 @@ export const ConfirmDialog = ({
           <Button ref={cancel} variant="outline" onClick={onCancel} disabled={confirming}>
             {cancelLabel}
           </Button>
-          <Button variant="danger" onClick={onConfirm} loading={confirming}>
-            {!confirming && <TrashIcon />}
+          <Button
+            variant={tone === 'danger' ? 'danger' : 'outline-thick'}
+            onClick={onConfirm}
+            loading={confirming}
+          >
+            {tone === 'danger' && !confirming && <TrashIcon />}
             {confirmLabel}
           </Button>
         </div>

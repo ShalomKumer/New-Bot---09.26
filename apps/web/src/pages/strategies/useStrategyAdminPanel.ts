@@ -128,6 +128,20 @@ export const useStrategyAdminPanel = ({ bot, onBotChange }: StrategyAdminPanelPr
     }
   };
 
+  // Closing a question drops the error of the try that was refused, so it is not left on the page when the person has gone back.
+  const closeSwitchOff = () => {
+    setConfirmingSwitchOff(false);
+    setStatusError(null);
+  };
+  const closeRotate = () => {
+    setConfirmingRotate(false);
+    setRotateError(null);
+  };
+  const closeDelete = () => {
+    setConfirmingDelete(false);
+    setDeleteError(null);
+  };
+
   const handleDelete = async () => {
     setDeleting(true);
     setDeleteError(null);
@@ -166,15 +180,18 @@ export const useStrategyAdminPanel = ({ bot, onBotChange }: StrategyAdminPanelPr
     changingStatus,
     confirmingSwitchOff,
     setConfirmingSwitchOff,
+    closeSwitchOff,
     rotating,
     rotateError,
     rotatedSecret,
     confirmingRotate,
     setConfirmingRotate,
+    closeRotate,
     deleting,
     deleteError,
     confirmingDelete,
     setConfirmingDelete,
+    closeDelete,
     currentValues,
     nextStatuses,
     mutating,
