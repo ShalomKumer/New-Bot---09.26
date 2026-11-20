@@ -8,6 +8,12 @@ write marks a message handled ([the inbox](#the-inbox)). The people come first; 
 the report [after it](#the-consents-report) and the inbox [after that](#the-inbox). (Suspending a person is a
 separate feature, see [roadmap](roadmap.md), "Deferred, not scheduled".)
 
+**The look (stage 4, branch 9).** The five screens are in the new look (`apps/web/src/pages/admin/`, the pieces in `apps/web/src/dna/admin/`):
+the design is `docs/design/admin.md`, and "What stage 4 built (branch 9)" there says what the walk and the reviews found. Nothing
+in this file about the answers, the recording or the limits changed: the page of one person now draws **the bots before the consents** (what
+the operator is asked most comes first), and the people's panel beside the list shows only what the list already holds, so choosing a row asks the
+server for nothing and is not a recorded look.
+
 ## Who may use it
 
 An admin **with two-factor on** who has accepted the documents in force. Nothing in the product makes an admin
@@ -21,7 +27,7 @@ routes.
 | Route                                  | What                                                                                                                                                                                                         |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `GET /api/admin/users`                 | A page of 50 people, newest first. `?q=` (start of an address, or a whole id), `?status=`, `?legal=` (`pending`: the product is closed to them until they accept; `current`: nothing to accept), `?cursor=`. |
-| `GET /api/admin/users/:id`             | One person: the account, the consents, the bots and the 50 latest security events. `404 NOT_FOUND` otherwise.                                                                                                |
+| `GET /api/admin/users/:id`             | One person: the account, the consents, the bots and the 50 latest security events (the page draws the bots before the consents). `404 NOT_FOUND` otherwise.                                                  |
 | `/admin/users` (web)                   | The list: a search (submit, not as you type), a status filter, a documents filter, "load more". The two filters are in the address; the search is not.                                                       |
 | `/admin/users/:id` (web)               | The person's page.                                                                                                                                                                                           |
 | `GET /api/admin/audit`                 | The whole security log: 50 entries a page, newest first, filters (see [below](#the-security-log)).                                                                                                           |
