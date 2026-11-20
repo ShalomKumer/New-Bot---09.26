@@ -68,6 +68,8 @@ export const createContactService = ({
       ...sender,
       topic: input.topic,
       message: input.message,
+      // The first message is the last one of its conversation, until a reply comes.
+      activityAt: now(),
     });
 
     // The write may have raced the deletion of the account (`account-erasure.ts` sweeps what exists when it runs):
