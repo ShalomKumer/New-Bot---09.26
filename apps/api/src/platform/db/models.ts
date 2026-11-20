@@ -9,6 +9,10 @@ export { BotModel, type Bot } from '../../modules/bots/bot.model.js';
 export { ConnectionModel, type Connection } from '../../modules/connections/connection.model.js';
 export { GuideModel, type Guide } from '../../modules/guides/guide.model.js';
 export { GuideImageModel, type GuideImage } from '../../modules/guides/guide-image.model.js';
+export {
+  TimeframeListModel,
+  type TimeframeList,
+} from '../../modules/timeframes/timeframe-list.model.js';
 export { SignalModel, type Signal } from '../../modules/signals/signal.model.js';
 export { OrderModel, type Order } from '../../modules/orders/order.model.js';
 export { AuditLogModel, type AuditLog } from '../../modules/audit/audit-log.model.js';

@@ -425,6 +425,11 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
     why: "a picture in the operator's connection guide",
     authoredBy: ['createdBy'],
   },
+  TimeframeList: {
+    kind: 'operator',
+    why: "the operator's list of time frames that a strategy's select offers",
+    authoredBy: ['updatedBy'],
+  },
   Signal: {
     kind: 'operator',
     why: "a strategy's signal, the same for every subscriber; what it did for a person is in their orders",

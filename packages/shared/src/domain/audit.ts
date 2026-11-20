@@ -54,6 +54,7 @@ export const AUDIT_ACTIONS = [
   'bot.delete',
   'bot.rotate_secret',
   'bot.status_change',
+  'bot.timeframes_saved',
   'bot.update',
   'connection.account_check',
   'connection.account_rename',

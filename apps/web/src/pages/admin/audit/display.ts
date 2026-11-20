@@ -54,6 +54,7 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<AuditAction, string>> = {
   'bot.delete': 'מחיקת אסטרטגיה',
   'bot.rotate_secret': 'החלפת הסוד של אסטרטגיה',
   'bot.status_change': 'שינוי מצב אסטרטגיה',
+  'bot.timeframes_saved': 'שמירת רשימת טווחי הזמן',
   'bot.update': 'עדכון אסטרטגיה',
   'connection.account_check': 'בדיקת חשבון בבורסה',
   'connection.account_rename': 'שינוי שם של חשבון בבורסה',
@@ -124,6 +125,7 @@ const TARGET_LABELS: Readonly<Record<string, string>> = {
   bot: 'אסטרטגיה',
   connection: 'בוט',
   guide: 'מדריך',
+  timeframes: 'רשימת טווחי הזמן',
   contact_message: 'פנייה',
 };
 /** The kind of thing an entry was about, in words. */
