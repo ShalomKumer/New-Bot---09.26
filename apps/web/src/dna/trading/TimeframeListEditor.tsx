@@ -96,7 +96,7 @@ export const TimeframeListEditor = ({
   return (
     <div
       ref={containerRef}
-      className="flex flex-col gap-4 rounded-card border border-line bg-surface-2 p-4"
+      className="flex max-w-lg flex-col gap-4 rounded-card border border-line bg-surface-2 p-4"
     >
       <div className="flex flex-col gap-1">
         <Heading className="text-field font-semibold">{title}</Heading>
@@ -164,7 +164,7 @@ export const TimeframeListEditor = ({
       )}
 
       {/* Always in the page, so that what is put in it is read. */}
-      <p aria-live="polite" className="min-h-5 text-small text-muted">
+      <p aria-live="polite" className={note === '' ? 'sr-only' : 'text-small text-muted'}>
         {note}
       </p>
       {error !== null && <Alert tone="error">{error}</Alert>}
