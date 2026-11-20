@@ -1,3 +1,4 @@
+import type { RefObject } from 'react';
 import { Select } from '../ui/fields/Select.js';
 
 export interface TimeframeOption {
@@ -27,6 +28,8 @@ export interface TimeframeSelectProps {
   /** Holds the choice while the form is being sent or the list saved (`aria-disabled`, never `disabled`). */
   readonly locked?: boolean | undefined;
   readonly 'aria-describedby'?: string | undefined;
+  /** The select itself, so that the focus can go back to it after the list was saved. */
+  readonly selectRef?: RefObject<HTMLSelectElement | null> | undefined;
 }
 
 /** The words of an option: the words and the value beside them, which TradingView is given ("4 שעות · 4h"). */
@@ -50,8 +53,10 @@ export const TimeframeSelect = ({
   hint,
   locked = false,
   'aria-describedby': describedBy,
+  selectRef,
 }: TimeframeSelectProps) => (
   <Select
+    ref={selectRef}
     label={label}
     name={name}
     value={value}
