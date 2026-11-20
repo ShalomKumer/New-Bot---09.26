@@ -36,6 +36,12 @@ export const useStrategyCreatePage = () => {
     setErrors((current) => ({ ...current, [field]: undefined }));
   };
 
+  /** The select hands over the value itself, not an event. */
+  const setTimeframe = (value: string) => {
+    setValues((current) => ({ ...current, timeframe: value }));
+    setErrors((current) => ({ ...current, timeframe: undefined }));
+  };
+
   const showFailure = (error: unknown) => {
     const invalid = invalidFieldsOf(error);
     if (invalid.size > 0) {
@@ -83,5 +89,15 @@ export const useStrategyCreatePage = () => {
     }
   };
 
-  return { formRef, values, errors, formError, submitting, created, update, handleSubmit };
+  return {
+    formRef,
+    values,
+    errors,
+    formError,
+    submitting,
+    created,
+    update,
+    setTimeframe,
+    handleSubmit,
+  };
 };

@@ -55,10 +55,10 @@ export const validateBotSymbol = (value: string): string | undefined => {
   return undefined;
 };
 
-/** The message for a time frame that is empty or is not like 1m, 15m, 4h, 1D or 1W; nothing for a valid one. */
+/** The message for a time frame that is not chosen or is not like 1m, 15m, 4h, 1D or 1W; nothing for a valid one. */
 export const validateBotTimeframe = (value: string): string | undefined => {
   const trimmed = value.trim();
-  if (trimmed === '') return 'נא להזין טווח זמן';
+  if (trimmed === '') return 'נא לבחור טווח זמן';
   if (trimmed.length < 2 || trimmed.length > 10 || !TIMEFRAME_PATTERN.test(trimmed)) {
     return 'הפורמט חייב להיות כמו 1m, 15m, 4h, 1D או 1W';
   }
