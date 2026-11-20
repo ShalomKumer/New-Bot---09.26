@@ -6,6 +6,7 @@ import { useAdminMessagesClient } from '../../../contexts/AdminMessagesClientCon
 import { useAnnounce } from '../../../contexts/AnnouncerContext.js';
 import { focusPageHeading } from '../../../lib/focusPageHeading.js';
 import { useRedirectOnEmailNotVerified } from '../../../hooks/useRedirectOnEmailNotVerified.js';
+import { INBOX_READER_ID } from './messageDisplay.js';
 import { stateOf, queryOf, type Search } from './messageSearch.js';
 
 interface Loaded {
@@ -15,6 +16,15 @@ interface Loaded {
   readonly nextCursor: string | null;
   readonly error: string | null;
 }
+/** Whether the focus is where the press was - in the message, its row, its card or the reader - or nowhere (the press took it away). */
+const focusIsHere = (id: string): boolean => {
+  const active = document.activeElement;
+  if (active === null || active === document.body) return true;
+  return [document.getElementById(`message-${id}`), document.getElementById(INBOX_READER_ID)].some(
+    (element) => element?.contains(active) === true,
+  );
+};
+
 interface More {
   readonly search: Search;
   readonly busy: boolean;
@@ -53,6 +63,8 @@ export const useAdminMessagesPage = () => {
   useEffect(() => {
     latestSearch.current = search;
   });
+  // The messages on screen NOW: a press is answered later, and the list may have grown or the person may have moved on by then.
+  const latestMessages = useRef<readonly AdminMessage[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -86,6 +98,9 @@ export const useAdminMessagesPage = () => {
 
   // An answer for a search that is no longer the one on screen is not shown (the spinner is).
   const current = loaded !== null && loaded.search === search ? loaded : null;
+  useEffect(() => {
+    latestMessages.current = current?.messages ?? [];
+  });
   const moreNow = more !== null && more.search === search ? more : null;
   const loadingMore = moreNow?.busy === true;
   const moreError = moreNow?.error ?? null;
@@ -115,7 +130,10 @@ export const useAdminMessagesPage = () => {
     }
   };
 
-  const markHandled = async (id: string) => {
+  /**
+   * Marks a message handled. `onMoved` is told which message took its place (or the one before it), so the page can choose it.
+   */
+  const markHandled = async (id: string, onMoved?: (nextId: string | null) => void) => {
     if (current === null || handling !== null) return;
     const asked = current.search;
     setHandling(id);
@@ -123,10 +141,16 @@ export const useAdminMessagesPage = () => {
     try {
       await client.markHandled(id);
       if (latestSearch.current !== asked) return;
-      // The focus goes to the message that took its place, or the one before it, or the heading.
-      const index = current.messages.findIndex((message) => message.id === id);
-      const rest = current.messages.filter((message) => message.id !== id);
-      focusAfter.current = { id: (rest[index] ?? rest[index - 1])?.id ?? null };
+      // The focus goes to the message that took its place, or the one before it, or the heading - in the list as it is now, and only
+      // if it was still in the handled message (or nowhere): a person who has gone on to another message is not pulled back.
+      const list = latestMessages.current;
+      const index = list.findIndex((message) => message.id === id);
+      if (index !== -1 && focusIsHere(id)) {
+        const rest = list.filter((message) => message.id !== id);
+        const nextId = (rest[index] ?? rest[index - 1])?.id ?? null;
+        focusAfter.current = { id: nextId };
+        onMoved?.(nextId);
+      }
       setLoaded((now) =>
         now !== null && now.search === asked
           ? { ...now, messages: now.messages.filter((message) => message.id !== id) }

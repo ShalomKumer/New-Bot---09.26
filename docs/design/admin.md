@@ -172,3 +172,61 @@ audit (landmarks, headings, ids and every `aria-*` reference, names, lists, the 
   reader of this inbox gets the thread and the reply box there, and on a phone the cards become a list page and a thread page, and the reader's panel is no longer sticky (design.md, rule 22).
 - **Carried over:** the field `imageUrl` of a strategy (`trading.md`), Or's idle sway (WCAG 2.2.2), the site's name and logo, and the
   identifier, the secret and the alert message (stage 5).
+
+## What stage 4 built (branch 9, `feature/web-design-admin`, 2026-11-20)
+
+The five screens above, in code, on the DNA: `apps/web/src/pages/admin/{users,audit,consents,messages}` and the pieces they share in
+`apps/web/src/dna/admin/` (`RowsCard`, `PickRow`, `SplitView` and `SidePanel`, `NumberTile` and `ShareBar`, `SectionCard`, `RecordNote`, `PlainText`,
+`AdminPage`), `dna/ui/Facts.tsx` and `Moment.tsx`, and three hooks (`useWideScreen`, `useListSelection`, `useKeepFocusAcrossSwitch`). No API, route,
+field or text of the old pages changed; the card order of one person's page did (the bots before the consents, as approved), and `docs/admin.md` says
+so. A section of the development gallery (`/dev/dna`, "מסכי המפעיל") shows the pieces.
+
+**Decisions of mine, for the user to look at**
+
+- **One tree, switched by the width, not two renderings hidden by CSS.** The list of people and the inbox are rows of buttons beside a panel from 900 px,
+  and links (people) or whole cards (messages) below it. The 900 is written once (`hooks/useWideScreen.ts`, read before the first paint, so there is no
+  frame of the wrong layout), a hidden duplicate would have put every address and every id in the page twice, and the focus is kept on the same person
+  or message when the window crosses the width (`useKeepFocusAcrossSwitch`, tested both ways).
+- **The panel of the people list asks the server for nothing.** It draws what `AdminUserSummary` already holds and says so; choosing a row is announced
+  once ("נבחר: ..."), and the first row chosen when the page opens is not (it would replace "נמצאו N משתמשים", the page has one polite region).
+- **The inbox reader keeps to the height of the window and scrolls inside** (`max-h` of the window under the bar, a stop of the Tab key of its own). The
+  sketch drew a short reader that is sticky; a message may be 2000 characters, and a sticky panel taller than the screen hides its action. Rule 22 makes
+  it a panel that is not sticky when the reply box of the conversation arrives (the next branch); until then it holds no form.
+- **Marking a message handled chooses the next message** and puts the focus on its row; the one thing said aloud is that it was handled (a second
+  announcement replaces the first, a test pins it).
+- **A search longer than 254 characters is an error under the field** ("החיפוש ארוך מדי: עד 254 תווים") and is never cut: the DNA's text box has no
+  `maxLength` (rule 24), and the old box's cut was the only guard against asking the API for it.
+- **The cards use the DNA's 28 px padding** (`--sp-card`); the sketches drew 22 px for the dense cards of the operator. A spacing token is shown and
+  approved on its own, so none was added: **for the user to say** if the operator's cards should be denser.
+- **A log row's markup says what happened first**, then who, then when and from where; on a wide screen the columns are when, what, who, as designed.
+  Nothing in the "when" column takes the focus, so the focus order is the reading order.
+- **A share is written after its number without brackets** ("8 80%") in a tile, as the sketch draws it; a bar is decoration and hidden from assistive
+  technology.
+
+**The walk** (the Browser pane, the real pages with fake clients, a temporary harness that is deleted; 1024, 900, 899 and 390 px, light and true dark):
+no sideways scroll; every target 44 px or more (a row's link covers the row); no repeated id and no broken `aria-controls` but the phone menu's
+(pre-existing); one `h1`, headings in order (the report's tile groups are `h3` under their card's `h2`); no `disabled`; the lowest text contrast 5.07:1
+in light and 6.51:1 in dark; the panel is 380 px, sticky under the bar, and the inbox reader of a 40-line message scrolls inside it down to "סימון
+כטופלה"; marking handled moved the choice and the focus and said one thing; the layout switches exactly at 900 and not at 899. The walk found one bug
+the tests could not: the address and the browser of a log entry sat at the left of a right-to-left column (flex items with their own direction);
+fixed. Not seen in the walk: the native date picker and select popups in right-to-left in Safari and Firefox.
+
+**The reviews that closed the branch**
+
+- **Accessibility review:** no critical finding; two fixed. A panel that scrolls is a stop of the Tab key of its own, so a keyboard user can read its
+  text with the arrows before the action at its end; and a transparent border is drawn like any other in forced colours, so the rows that are not chosen
+  give their edge up there and only the chosen one keeps it (pinned by a test, not yet seen in a real high-contrast window).
+- **Design critique:** no critical finding; fixed: the search button was lined up with a fixed offset from the label (now level with the bottom of the
+  fields). Left on purpose: a "·" can end a line of the phone's meta sentence; the account card of one person's page does not stay in view while the lists
+  beside it are read.
+- **QA agent (once, on the finished diff):** no blocker and no major. It ran the focus keeper in a real browser (the focus came back on the same id both
+  ways; the browser fires no blur for a removed element that React passes on), and checked the security of the text shown to the operator (no
+  `innerHTML`, `PlainText` is text nodes, the panel draws only what the list holds and asks for nothing), the old behaviour (ids, queries, guards,
+  announcements) and the rules of lists, headings and ids. Five minor, all fixed, each with a test that fails without the fix: the focus kept across the
+  switch did not cover a control in the people's panel; the mistake of a too-long search stayed when Back moved the address under the field; **a late
+  answer to "mark handled" pulled a person who had gone on to another message back to the next one** (and picked the next from the list as it was at the
+  press, not as it was when the answer came); the inbox reader kept its scroll from one message to the next (it is made again for each message now); and
+  one selection test passed for the wrong reason.
+  **Not measured:** axe, a real screen reader (above all what is said when a row is chosen or a message is handled), a real high-contrast window, 320 px, the
+  native pickers in Safari and Firefox, and the window crossing 900 px with the focus in a row in a real browser (the tests do it with a stubbed width, the
+  walk measured both sides).

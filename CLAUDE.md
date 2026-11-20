@@ -9,7 +9,7 @@ pnpm monorepo, Node 22. `apps/api` (Express 5 + TS, Mongoose 9) · `apps/web` (R
 Tailwind 4 + React Router 8) · `packages/shared` (Zod schemas + domain types). Tests: Vitest +
 Supertest + mongodb-memory-server (api), Vitest + Testing Library + jsdom (web). UI: Hebrew RTL, light default + dark;
 the look is the approved DNA of `docs/design.md` (a clean product with stickers and a mascot) - the target of stage 4 - and
-`apps/web` keeps its Apple-style tokens until a page is rebuilt (the DNA is built as a scoped layer in `apps/web/src/dna/`, `docs/design/foundations.md`; the eight sign-in pages, the legal pages, the acceptance page, the system pages (404, two-factor needed, something went wrong, the loading screens) and the home page (the visitor's page and the control panel) and the help, contact, account and trading pages (with the operator's tools: the create page, the time-frame list and the guide editor) use it since stage 4, branches 2 to 8b, the others move one branch at a time).
+`apps/web` keeps its Apple-style tokens until a page is rebuilt (the DNA is built as a scoped layer in `apps/web/src/dna/`, `docs/design/foundations.md`; the eight sign-in pages, the legal pages, the acceptance page, the system pages (404, two-factor needed, something went wrong, the loading screens) and the home page (the visitor's page and the control panel) and the help, contact, account and trading pages (with the operator's tools: the create page, the time-frame list and the guide editor) and the operator's five screens (the people, the log, the report, the inbox) use it since stage 4, branches 2 to 9, the others move one branch at a time).
 
 ## Commands
 
@@ -248,6 +248,10 @@ their confirmation** before proceeding. Both directions matter, not just switchi
 - Planning, architecture, security review, money/exchange logic, system design → **Opus**.
 - Regular coding, CRUD, forms, bug fixes, tests, running skills, mechanical refactors → **Sonnet**.
 - Trivial edits, phrasing, file organizing, simple factual questions → **Haiku**.
+- **The advisor** (the user's rule, 2026-11-20, after a trial on branches 5, 8a and 8b): with `/advisor opus` on, ONE early call per
+  branch - after the plan is approved and before the first chunk - and one more only when a failure survives one fix; none before
+  `/ship` (the most expensive point, and the reviews run there). It replaces none of the QA agent, the two reviews or the "מאשר".
+  A Fable advisor only for a money, auth or unique-index branch, and only on the user's say-so.
 
 ## Plugins (the user installed these on purpose — use them, every time they apply)
 

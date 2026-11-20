@@ -8,6 +8,7 @@ import {
   createFakeAdminAuditClient,
   sampleAuditEntry,
 } from '../../../test/fakeAdminAuditClient.js';
+import { loadingStatus } from '../../../test/loading.js';
 import { renderApp } from '../../../test/render.js';
 import { useTimeZone } from '../../../test/timeZone.js';
 import { AdminAuditPage } from './AdminAuditPage.js';
@@ -112,6 +113,59 @@ describe('AdminAuditPage', () => {
       `/admin/users/${PERSON}`,
     );
     expect(within(view).getByText(/על משתמש/)).toBeVisible();
+  });
+
+  describe('the design of the log (docs/design/admin.md, "The security log")', () => {
+    const twoEntries = () =>
+      renderPage(
+        createFakeAdminAuditClient({
+          listAudit: () =>
+            Promise.resolve(
+              page(
+                sampleAuditEntry({ id: 'a'.repeat(24), action: 'auth.login', outcome: 'failure' }),
+                sampleAuditEntry({ id: 'b'.repeat(24), action: 'admin.user_view' }),
+              ),
+            ),
+        }),
+      );
+
+    it('is rows in one named list and has no panel: an entry has no page of its own (rule 19)', async () => {
+      twoEntries();
+
+      const list = await screen.findByRole('list', { name: 'אירועי האבטחה' });
+      expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+      expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+    });
+
+    it('says what happened first in a row, so a screen reader hears it before who and when', async () => {
+      twoEntries();
+
+      await screen.findByText('מוצגים 2 אירועים');
+      const row = document.getElementById(`entry-${'a'.repeat(24)}`)!;
+      const parts = [...row.children].map((part) => part.textContent ?? '');
+      expect(parts[0]).toContain('כניסה');
+      expect(parts[0]).toContain('נכשל');
+      expect(parts[1]).toContain('dana@example.com');
+    });
+
+    it('marks a failure with words, an icon and an edge, never with colour alone (rule 20)', async () => {
+      twoEntries();
+
+      await screen.findByText('מוצגים 2 אירועים');
+      const row = document.getElementById(`entry-${'a'.repeat(24)}`)!;
+      const flag = within(row).getByText('נכשל');
+      expect(flag.querySelector('svg')).not.toBeNull();
+      expect(flag).toHaveClass('border-down');
+    });
+
+    it('has one filled button, the one that filters', async () => {
+      twoEntries();
+      await screen.findByText('מוצגים 2 אירועים');
+
+      const filled = [...document.querySelectorAll('main .bg-cta')];
+      expect(filled).toHaveLength(1);
+      expect(filled[0]).toHaveTextContent('סינון');
+    });
   });
 
   it('shows an entry nobody made, one whose account is gone, and one it has no words for', async () => {
@@ -442,7 +496,7 @@ describe('AdminAuditPage', () => {
     await userEvent.selectOptions(screen.getByLabelText('תוצאה'), 'failure');
     await userEvent.click(screen.getByRole('button', { name: 'סינון' }));
 
-    expect(await screen.findByRole('status', { name: 'טוען' })).toBeVisible();
+    await waitFor(() => expect(loadingStatus()).toBeInTheDocument());
     expect(screen.queryByRole('link', { name: 'old@example.com' })).not.toBeInTheDocument();
     release(page());
     expect(await screen.findByText('לא נמצאו אירועים.')).toBeVisible();
