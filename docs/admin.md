@@ -3,8 +3,9 @@
 Where the operator looks at the people who have an account, to answer "I got no email" or "my bot does not
 work" without opening the database - the whole security log, to answer "who did what, and when" - and the consents
 report, to answer "how many accepted the new text, and who has not" - and the inbox, where the messages people
-wrote from the contact page are read. **Read only, with one exception**: nothing here changes anyone, and the one
-write marks a message handled ([the inbox](#the-inbox)). The people come first; the log is [below](#the-security-log),
+wrote from the contact page are read and, for a message of an account, answered. **Read only, with two exceptions**:
+nothing here changes anyone, and the two writes are in the inbox - the support's answer in a conversation
+([the conversation](#the-conversation)) and marking a message handled ([the inbox](#the-inbox)). The people come first; the log is [below](#the-security-log),
 the report [after it](#the-consents-report) and the inbox [after that](#the-inbox). (Suspending a person is a
 separate feature, see [roadmap](roadmap.md), "Deferred, not scheduled".)
 
@@ -34,8 +35,11 @@ routes.
 | `/admin/audit` (web)                   | The log, with its filters.                                                                                                                                                                                   |
 | `GET /api/admin/consents`              | The consents report: counts of who accepted the documents in force (see [below](#the-consents-report)).                                                                                                      |
 | `/admin/consents` (web)                | The report (nav "הסכמות"), with a link to the people who have not accepted.                                                                                                                                  |
-| `GET /api/admin/messages`              | The inbox: the open messages (or `?state=handled`), 50 a page, newest first (see [below](#the-inbox)).                                                                                                       |
-| `POST /api/admin/messages/:id/handled` | Marks one message handled. The only write in the operator's window, and it changes the message alone.                                                                                                        |
+| `GET /api/admin/messages`              | The inbox: the open messages (or `?state=handled`), 50 a page, the latest message of each conversation first (see [below](#the-inbox)).                                                                      |
+| `GET /api/admin/messages/waiting`      | `{ count }`: the open messages whose last word is not the support's, for the sign on the "פניות" link. Not recorded (it names nobody).                                                                       |
+| `GET /api/admin/messages/:id`          | One message with its whole conversation (see [below](#the-conversation)); recorded as `admin.message_view` before it is answered.                                                                            |
+| `POST /api/admin/messages/:id/replies` | The support's answer in the conversation of an account's message; recorded as `admin.message_replied` BEFORE it is stored.                                                                                   |
+| `POST /api/admin/messages/:id/handled` | Marks one message handled. One of the two writes in the operator's window, and it changes the message alone.                                                                                                 |
 | `/admin/messages` (web)                | The inbox (nav "פניות"): open and handled, who wrote each and whether that address is proven, "mark handled", "reply by mail".                                                                               |
 
 The list answers `{ users, nextCursor }`; the cursor is the id of the last person, and the next page is what is
@@ -232,9 +236,10 @@ The answer is `{ current, accounts, documents, bots, evidence }`:
 ## The inbox
 
 What people wrote from the contact page (`/contact`, open to everyone - the people who most need to write are the
-ones who cannot sign in). The operator reads it here; there is **no mail to the operator** per message and no reply from
-the site (both need a real mail provider, stage 7): the reply is the operator's own mail program (`mailto:`), to the
-address shown.
+ones who cannot sign in). The operator reads it here; there is **no mail to the operator** per message (it needs a real mail
+provider, stage 7). A **visitor** is answered from the operator's own mail program (`mailto:`), to the address shown; an
+**account** is answered inside the site, in the conversation of its message ([below](#the-conversation)), and the site sends
+no mail about it either (the notice by mail of a new answer waits for stage 7).
 
 **Who wrote it, and what that proves.** A message is from exactly one of two senders, told apart in the database by which
 field is set (a test pins it):
@@ -275,21 +280,104 @@ looks like one: a UUID, a transaction id, a long link. The page says why and the
 guarantee: the page asks people not to write a password, a code or a key, and the operator should not assume none arrived.
 
 **The inbox answer** is an allowlist, like the other operator pages: the fields read from the database are named
-(`MESSAGE_PROJECTION`; not `handledBy`), the fields read from the sender's account are `email emailVerified` (tied to the
-personal-data map by a test), and a test pins every key of the answer. The page of 50 is an index walk in the order of the
-inbox - `{ state, createdAt, _id }`, the cursor being (time, id) so messages that share a millisecond are neither skipped
-nor repeated - pinned by an `explain` test.
+(`MESSAGE_PROJECTION`; not `handledBy`, and not `readAt` - when the person read an answer is theirs, the inbox needs whose turn
+it is), the fields read from the sender's account are `email emailVerified` (tied to the personal-data map by a test), and a
+test pins every key of the answer. Each row also says when its last message was written (`lastAt`), who wrote the last reply
+(`lastReplyBy`, `null` while the first message is the only one) and when the person opened it again (`reopenedAt`) - the facts
+of the flags, read in words by `supportThreadFlag` in `@app/shared`. The page of 50 is an index walk in the order of the
+inbox - `{ state, activityAt, _id }`, the conversation with the latest message first (so a handled one the person wrote into
+comes back to the top), the cursor being (time, id) so messages that share a millisecond are neither skipped nor repeated -
+pinned by an `explain` test. It took the place of the index on `createdAt` (`db:indexes` drops the old one). **A known
+limit:** the time is the last message's, so a conversation that gets a new message while the operator reads further down
+moves above the cursor, and "load more" does not show it again until the inbox is opened anew.
 
 **Marking handled** is the first write in the operator's window and changes only the message. It is **recorded before it
 happens and awaited** (`recordStrict`): if the log cannot be written the request fails and the message stays open; the
 reverse (a change that was not recorded) cannot happen. The entry says that the operator **pressed** it, as `success`: if the
 change itself then fails (a database error) the log holds an attempt and the message stays open, and every further press on a
 message that is handled already writes another entry. The change is one atomic write that only an open message passes,
-so pressing twice, or two operators pressing together, changes it once and the second sees the same answer. There is no
-"reopen": a message marked by mistake is still readable under "handled".
+so pressing twice, or two operators pressing together, changes it once and the second sees the same answer. The operator
+has no "reopen": a message marked by mistake is still readable under "handled". The person's next message in the conversation
+of an account's message opens it again ([below](#the-conversation)). Marking handled does not move the time of the last
+message.
 
 The web page keeps the state (`?state=handled`) in the address, says on the page that a typed address proves nothing, and
 gives each "mark handled" button a name of its own (the topic and who wrote), so a screen reader can tell them apart.
+
+## The conversation
+
+A message of an **account** goes on as a conversation (`docs/design/support-thread.md`, the plan the user approved on 2026-11-02;
+the API in `feature/support-thread-api`, the pages in `feature/web-design-support-thread`). Asynchronous, text only both ways, never
+edited or deleted once sent, and signed "התמיכה" - never the name of an operator. A **visitor's** message has no conversation (the
+answer goes by mail), and neither has one whose account is closing.
+
+| Route                                          | Who, and what                                                                                                                                                          |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/contact/me/threads`                  | The person: their own conversations, 50 a page, the latest message first, each with its last message in full and who wrote it (`?cursor=` as in the inbox).            |
+| `GET /api/contact/me/threads/new-count`        | The person: `{ count }` of conversations whose last message is the support's and came after they last opened it - the sign on "הפניות שלי".                            |
+| `GET /api/contact/me/threads/:id`              | The person: one conversation in the order it was written, each message `{ by: 'person' \| 'support', text, at }`.                                                      |
+| `POST /api/contact/me/threads/:id/replies`     | The person's next line: `{ text }` (1 to 2,000 characters, plain text). A handled conversation is opened again.                                                        |
+| `POST /api/contact/me/threads/:id/read`        | `{ lastAt }`, the time of the last message the page showed: the support's answers up to it are no longer new (an answer that came after the page was drawn stays new). |
+| `GET`/`POST /api/admin/messages/:id[/replies]` | The operator: the conversation, and the support's answer (the table [above](#routes)).                                                                                 |
+
+**Who may use the person's side.** Like writing the first message: a session and nothing else. An address not verified, or the
+documents not accepted in their current version, is no reason to be unable to read the support's answer - the privacy policy's
+version moved with this feature, so everyone is asked to accept it again, and the answer is still there meanwhile. A suspended or
+closing account is refused (`requireAuth`). The router is mounted **outside** the documents gate, as `/api/contact` is, and a test
+pins it (an account on an older privacy version lists, reads and replies).
+
+**Another person's conversation is not there.** Every query of the person's side names the id **and** the owner, so another
+account's conversation answers `404` exactly like one that does not exist or an id that is not one, and nothing is written into it
+(view, reply and read are each tested).
+
+**What is stored** (`docs/personal-data.md`): the replies in a collection of their own (`ContactReply`: the conversation's message,
+the account that owns it - on the support's answers too -, who wrote it in words, the text, when; and for a support answer the
+operator, for the log only), and on the message the time of its last message (`activityAt`: set when the message is written,
+moved by each reply and by nothing else), who wrote the last reply, when the person last opened it (`readAt`), and when a message of
+the person opened it again (`reopenedAt`). Rows written before the conversation existed get their `activityAt` from `createdAt`
+(`backfillMessageActivity`, run by `db:indexes` on every deploy; a second run changes nothing).
+
+**What never leaves.** No answer, to either side, names the operator who wrote or who marked (`operatorId`, `handledBy`); the person's
+answers hold no address; the operator's hold no `readAt`. Both sides' answers are named field lists in two layers (a `.select` and a
+mapper), every key pinned by a test that seeds what must not appear, and `Cache-Control: no-store`.
+
+**The person's reply.** A key-shaped text is refused with the contact form's `400 CONTACT_LOOKS_LIKE_SECRET` before anything is read;
+then the owner and the limit; the reply is stored, and ONE atomic write moves the message (the time of its last message is the
+reply's, the last word is the person's, and a handled message is open again **without** `handledAt`/`handledBy`, which an open
+message never carries). If the message went between the two writes, or the account stopped being active (its deletion started), the
+reply is taken back - no free text is left for an account that is gone. Recorded as `contact.reply_sent` (the conversation and
+whether it opened it again, never the text), fire and forget like `contact.message_sent`.
+
+**The support's answer** is recorded **before it exists** (`recordStrict`, `admin.message_replied`): if the log cannot be written,
+nothing is stored and the answer is `503 REPLY_NOT_RECORDED` - a code of its own, so the page says "not sent, because it could not
+be recorded" and keeps the text in the box. It is refused before the record for a key-shaped text (`400`), a visitor's message
+(`409 CONTACT_NO_THREAD`) and a handled one (`409 CONTACT_THREAD_CLOSED`: the person's next message opens it again, and the list of
+handled ones stays an archive). After the record the reply is stored and one atomic write that only an **open** message of an
+**account** passes moves the message: a "handled" pressed in between, or a message gone with its account, takes the reply back
+(`409` or `404`), and so does an account that is closing (`409 CONTACT_NO_THREAD`). The log then holds an attempt - never a reply
+that was not recorded.
+
+**Looks.** Opening one conversation is a look at what a person wrote and is recorded before it is answered (`admin.message_view`).
+The count for the sign (`/waiting`) names nobody and is **not** recorded: read on every page of the operator, it would bury the log.
+It counts every open message whose last word is not the support's, a visitor's too (it waits for an answer by mail).
+
+**Limits.** An account writes at most **50 replies a day** in its conversations (the user's number, 2026-11-20), apart from the
+five new messages a day, counted in the database and not atomic (a burst may leave a few above it); the reply route is also held
+per IP (20 in 10 minutes), and "read" too (120 in 10 minutes). The operator has no daily limit: an admin with two-factor, every answer in the log, under the server's
+own limit.
+
+**The time of the last message only moves forward.** Both writers move it with `$max`, and decide who wrote last against the
+time as it was: when two replies are written at once and their writes land in the reverse order of their times, the later one
+stays the last. "Read" is the time the page **showed** (`lastAt`), never later than now and never moved back, so an answer that
+came after the page was drawn is never marked read. **Known limits:** a reply is stored first and its message moved after it,
+with no transaction - if the process dies between the two, the reply is in the conversation but the message's time and its
+"who wrote last" are one message behind (a flag is stale until the next message; deleting the account sweeps both). The daily
+limit is counted, not claimed, so a burst may pass it by a few. The two writes of the person's side are held per IP beside the
+server's own limit (replies 20 and "read" 120 in 10 minutes); its reads have the server's limit alone.
+
+**The words of the state** are one pair of functions in `@app/shared` (`contact-thread.ts`, with their truth table): for the person
+"תשובה חדשה" (an answer not read yet - said even when the conversation was closed after it), "ממתינה לתשובה", "נענתה", "נסגרה"; for
+the operator "ממתינה לתשובה שלכם", "נפתחה מחדש" (while the message that opened it again is the last one), "ממתינה ללקוח", "טופלה".
 
 ## Other rules
 
