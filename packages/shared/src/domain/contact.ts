@@ -62,3 +62,22 @@ export const contactMessageSchema = z
   .min(CONTACT_MESSAGE_MIN_LENGTH)
   .max(CONTACT_MESSAGE_MAX_LENGTH)
   .refine(isPlainText, 'must be text');
+
+/**
+ * A message inside a conversation that already exists (`docs/design/support-thread.md`), from either side: the person's next line or the
+ * support's answer. The same text rules as a first message - trimmed, plain text, at most `CONTACT_MESSAGE_MAX_LENGTH` - but no minimum
+ * beyond one character: "תודה" is a whole reply. The secret check is NOT here, for the reason given above.
+ */
+export const contactReplySchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(CONTACT_MESSAGE_MAX_LENGTH)
+  .refine(isPlainText, 'must be text');
+
+/**
+ * Who wrote a message of a conversation: the person who owns it, or the support. Never which operator - the person sees "התמיכה", and the
+ * operator who answered is known to the security log alone.
+ */
+export const THREAD_AUTHORS = ['person', 'support'] as const;
+export type ThreadAuthor = (typeof THREAD_AUTHORS)[number];

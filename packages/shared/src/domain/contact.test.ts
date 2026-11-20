@@ -4,8 +4,10 @@ import {
   CONTACT_MESSAGE_MIN_LENGTH,
   CONTACT_TOPICS,
   contactMessageSchema,
+  contactReplySchema,
   contactTopicSchema,
   looksLikeSecret,
+  THREAD_AUTHORS,
 } from './contact.js';
 
 describe('contactTopicSchema', () => {
@@ -122,5 +124,41 @@ describe('looksLikeSecret', () => {
 
   it('looks at every run, not only the first', () => {
     expect(looksLikeSecret('-'.repeat(40) + ' ' + 'k9'.repeat(20))).toBe(true);
+  });
+});
+
+describe('contactReplySchema', () => {
+  it('takes a reply of one word, which a first message could not be', () => {
+    expect(contactReplySchema.parse('  תודה  ')).toBe('תודה');
+    expect(contactReplySchema.parse('כן')).toBe('כן');
+    expect(contactMessageSchema.safeParse('תודה').success).toBe(false);
+  });
+
+  it('refuses an empty reply and one of spaces, and holds the longest length of a message', () => {
+    expect(contactReplySchema.safeParse('').success).toBe(false);
+    expect(contactReplySchema.safeParse(' \n\t ').success).toBe(false);
+    expect(contactReplySchema.safeParse('א'.repeat(CONTACT_MESSAGE_MAX_LENGTH)).success).toBe(true);
+    expect(contactReplySchema.safeParse('א'.repeat(CONTACT_MESSAGE_MAX_LENGTH + 1)).success).toBe(
+      false,
+    );
+  });
+
+  it('keeps the text rules of a message: line breaks yes, controls and direction changes no', () => {
+    expect(contactReplySchema.safeParse('שורה\nשורה').success).toBe(true);
+    for (const bad of ['\u0000', '\u001b', '\u202e', '\u2066', '\u2028', '\u0085']) {
+      expect(contactReplySchema.safeParse(`תודה ${bad} רבה`).success).toBe(false);
+    }
+  });
+
+  it('is a string: anything else fails, not coerced', () => {
+    for (const wrong of [undefined, null, 7, ['תודה'], { $ne: 'x' }]) {
+      expect(contactReplySchema.safeParse(wrong).success).toBe(false);
+    }
+  });
+});
+
+describe('THREAD_AUTHORS', () => {
+  it('is the person and the support - never an operator by name', () => {
+    expect([...THREAD_AUTHORS]).toEqual(['person', 'support']);
   });
 });
