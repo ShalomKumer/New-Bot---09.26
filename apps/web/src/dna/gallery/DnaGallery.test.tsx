@@ -50,12 +50,12 @@ describe('DnaGallery', () => {
     expect(screen.getByRole('main')).toBeInTheDocument();
   });
 
-  it('shows all 29 icons of the set, each in a list item with its name', () => {
+  it('shows all 34 icons of the set, each in a list item with its name', () => {
     renderGallery();
 
     const section = screen.getByRole('region', { name: 'אייקונים' });
-    expect(section.querySelectorAll('li')).toHaveLength(29);
-    expect(section.querySelectorAll('li svg[aria-hidden="true"]')).toHaveLength(29);
+    expect(section.querySelectorAll('li')).toHaveLength(34);
+    expect(section.querySelectorAll('li svg[aria-hidden="true"]')).toHaveLength(34);
   });
 
   it('turns the whole page to the dark theme with its own button', async () => {
