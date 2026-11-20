@@ -9,7 +9,7 @@ pnpm monorepo, Node 22. `apps/api` (Express 5 + TS, Mongoose 9) · `apps/web` (R
 Tailwind 4 + React Router 8) · `packages/shared` (Zod schemas + domain types). Tests: Vitest +
 Supertest + mongodb-memory-server (api), Vitest + Testing Library + jsdom (web). UI: Hebrew RTL, light default + dark;
 the look is the approved DNA of `docs/design.md` (a clean product with stickers and a mascot) - the target of stage 4 - and
-`apps/web` keeps its Apple-style tokens until a page is rebuilt (the DNA is built as a scoped layer in `apps/web/src/dna/`, `docs/design/foundations.md`; the eight sign-in pages, the legal pages, the acceptance page, the system pages (404, two-factor needed, something went wrong, the loading screens) and the home page (the visitor's page and the control panel) and the help, contact and account pages use it since stage 4, branches 2 to 7, the others move one branch at a time).
+`apps/web` keeps its Apple-style tokens until a page is rebuilt (the DNA is built as a scoped layer in `apps/web/src/dna/`, `docs/design/foundations.md`; the eight sign-in pages, the legal pages, the acceptance page, the system pages (404, two-factor needed, something went wrong, the loading screens) and the home page (the visitor's page and the control panel) and the help, contact, account and trading pages use it since stage 4, branches 2 to 8a, the others move one branch at a time).
 
 ## Commands
 
@@ -71,7 +71,7 @@ The user's full Git standards (2026-11-02) are `docs/git.md`; read it when a tas
   Use `apps/api/src/test/helpers.ts` (`createTestEnv`, `useMemoryMongo`).
 - Web: every `<ul>` and `<ol>` carries `role="list"` (a test fails for one without it, `docs/web.md`).
   `apps/web/src/pages/<feature>/` (the page as markup, its `use<Page>.ts` hook, its pieces, validation, tests), shared UI in `components/` by kind (`ui`, `form`, `layout`,
-  `auth`, `exchange-account`, `guide`), the DNA's own components in `dna/` (the new look, scoped until stage 4 ends), the field rules in `lib/validation/`, state in `contexts/` (the entries
+  `auth`, `guide`), the DNA's own components in `dna/` (the new look, scoped until stage 4 ends), the field rules in `lib/validation/`, state in `contexts/` (the entries
   `AuthContext.tsx` and `api/authClient.ts` re-export their folders `auth/`), all `fetch` calls in `api/http.ts` (typed errors, Hebrew messages in
   `api/messages.ts`; server text is never shown). Test through the DOM with
   `src/test/render.tsx` + `fakeAuthClient.ts`. See `docs/web.md`.
