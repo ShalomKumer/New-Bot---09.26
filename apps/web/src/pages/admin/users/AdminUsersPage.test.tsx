@@ -7,7 +7,7 @@ import { ApiError, NetworkError } from '../../../api/http.js';
 import { RequireAdmin } from '../../../components/auth/guards.js';
 import { createFakeAdminUsersClient, sampleAdminUser } from '../../../test/fakeAdminUsersClient.js';
 import { createFakeAuthClient, sampleUser } from '../../../test/fakeAuthClient.js';
-import { waitForLoadingWord } from '../../../test/loadingWord.js';
+import { loadingStatus } from '../../../test/loading.js';
 import { renderApp } from '../../../test/render.js';
 import { AdminUsersPage } from './AdminUsersPage.js';
 
@@ -164,7 +164,7 @@ describe('AdminUsersPage', () => {
     await userEvent.type(screen.getByLabelText('חיפוש לפי תחילת אימייל או מזהה'), 'second');
     await userEvent.click(screen.getByRole('button', { name: 'חיפוש' }));
 
-    await waitForLoadingWord();
+    await waitFor(() => expect(loadingStatus()).toBeInTheDocument());
     expect(screen.queryByRole('link', { name: 'first@example.com' })).not.toBeInTheDocument();
 
     answer(page(sampleAdminUser({ email: 'second@example.com' })));

@@ -8,7 +8,7 @@ import {
   createFakeAdminAuditClient,
   sampleAuditEntry,
 } from '../../../test/fakeAdminAuditClient.js';
-import { waitForLoadingWord } from '../../../test/loadingWord.js';
+import { loadingStatus } from '../../../test/loading.js';
 import { renderApp } from '../../../test/render.js';
 import { useTimeZone } from '../../../test/timeZone.js';
 import { AdminAuditPage } from './AdminAuditPage.js';
@@ -496,7 +496,7 @@ describe('AdminAuditPage', () => {
     await userEvent.selectOptions(screen.getByLabelText('תוצאה'), 'failure');
     await userEvent.click(screen.getByRole('button', { name: 'סינון' }));
 
-    await waitForLoadingWord();
+    await waitFor(() => expect(loadingStatus()).toBeInTheDocument());
     expect(screen.queryByRole('link', { name: 'old@example.com' })).not.toBeInTheDocument();
     release(page());
     expect(await screen.findByText('לא נמצאו אירועים.')).toBeVisible();

@@ -10,7 +10,7 @@ import {
   sampleAdminUser,
   sampleAdminUserDetail,
 } from '../../../test/fakeAdminUsersClient.js';
-import { waitForLoadingWord } from '../../../test/loadingWord.js';
+import { loadingStatus } from '../../../test/loading.js';
 import { renderApp } from '../../../test/render.js';
 import { stubScreenWidth } from '../../../test/stubScreenWidth.js';
 import { AdminUserPage } from './AdminUserPage.js';
@@ -349,7 +349,7 @@ describe('AdminUserPage', () => {
     it('says that the look was recorded only once the page has loaded, never while it loads or when it did not', async () => {
       const waiting = createFakeAdminUsersClient({ getUser: () => new Promise(() => undefined) });
       renderPage(waiting);
-      await waitForLoadingWord();
+      await waitFor(() => expect(loadingStatus()).toBeInTheDocument());
       expect(screen.queryByText('הצפייה בדף הזה נרשמה ביומן האבטחה.')).not.toBeInTheDocument();
     });
 

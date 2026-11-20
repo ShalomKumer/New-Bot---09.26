@@ -9,7 +9,7 @@ import {
   emptyBots,
   sampleConsentsReport,
 } from '../../../test/fakeAdminConsentsClient.js';
-import { waitForLoadingWord } from '../../../test/loadingWord.js';
+import { loadingStatus } from '../../../test/loading.js';
 import { renderApp } from '../../../test/render.js';
 import { AdminConsentsPage } from './AdminConsentsPage.js';
 
@@ -205,7 +205,7 @@ describe('AdminConsentsPage', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'רענון' }));
 
-    await waitForLoadingWord();
+    await waitFor(() => expect(loadingStatus()).toBeInTheDocument());
     expect(screen.queryByRole('heading', { level: 2, name: 'חשבונות' })).not.toBeInTheDocument();
     // The button that was pressed is still there, busy, and the keyboard did not lose it.
     const pressed = screen.getByRole('button', { name: 'רענון' });
