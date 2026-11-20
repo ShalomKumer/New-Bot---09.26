@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { AdminPage } from '../../../dna/admin/AdminPage.js';
 import { RowsCard } from '../../../dna/admin/RowsCard.js';
 import { SplitView } from '../../../dna/admin/SplitView.js';
@@ -8,11 +9,11 @@ import { useAnnounce } from '../../../contexts/AnnouncerContext.js';
 import { useKeepFocusAcrossSwitch } from '../../../hooks/useKeepFocusAcrossSwitch.js';
 import { useListSelection } from '../../../hooks/useListSelection.js';
 import { useWideScreen } from '../../../hooks/useWideScreen.js';
-import { INBOX_READER_ID, MessageReader } from './MessageReader.js';
+import { MessageReader } from './MessageReader.js';
 import { MessageCard } from './MessageCard.js';
 import { MessageRow } from './MessageRow.js';
 import { StateTabs } from './StateTabs.js';
-import { topicLabel, whoOf } from './messageDisplay.js';
+import { INBOX_READER_ID, topicLabel, whoOf } from './messageDisplay.js';
 import { useAdminMessagesPage } from './useAdminMessagesPage.js';
 
 /**
@@ -35,6 +36,11 @@ export const AdminMessagesPage = () => {
       : (element.closest<HTMLElement>('[id^="message-"]')?.id ?? null),
   );
   const selected = messages.find((message) => message.id === selectedId);
+  // What is chosen NOW, for an answer that arrives later: a message marked handled gives its place to the next only if it was still the one shown.
+  const chosenNow = useRef(selectedId);
+  useEffect(() => {
+    chosenNow.current = selectedId;
+  });
 
   const bodyOf = (message: (typeof messages)[number]) => ({
     message,
@@ -43,7 +49,7 @@ export const AdminMessagesPage = () => {
     // Once it is handled the next one is chosen (the focus goes to it), and the one thing said aloud is that it was handled.
     onHandled: (id: string) =>
       void markHandled(id, (nextId) => {
-        if (nextId !== null) select(nextId);
+        if (nextId !== null && chosenNow.current === id) select(nextId);
       }),
   });
 
@@ -99,7 +105,12 @@ export const AdminMessagesPage = () => {
                   </ul>
                 )
               }
-              panel={selected === undefined ? null : <MessageReader {...bodyOf(selected)} />}
+              // Keyed by the message: a long one that was read to its end does not leave the next one opening at its end.
+              panel={
+                selected === undefined ? null : (
+                  <MessageReader key={selected.id} {...bodyOf(selected)} />
+                )
+              }
             />
           </div>
         </>

@@ -9,6 +9,9 @@ export const topicLabel = (topic: string): string =>
 
 export const REPLY_SUBJECT = 'בנוגע לפנייה שלך';
 
+/** The id of the reader beside the list on a wide screen, which the rows control and which stands for the message it shows. */
+export const INBOX_READER_ID = 'inbox-reader';
+
 /** The words a screen reader needs to tell two identical buttons apart. */
 export const whoOf = (from: AdminMessageSender): string =>
   from.kind === 'visitor' ? from.email : (from.email ?? 'חשבון שנמחק');

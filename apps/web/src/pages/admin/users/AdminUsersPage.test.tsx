@@ -393,6 +393,26 @@ describe('AdminUsersPage', () => {
     expect(screen.queryByText('החיפוש ארוך מדי: עד 254 תווים')).not.toBeInTheDocument();
   });
 
+  it('takes the mistake of a search that was too long away when the address moves under the field (Back)', async () => {
+    renderPage();
+    await screen.findByText('לא נמצאו משתמשים.');
+    const field = screen.getByLabelText('חיפוש לפי תחילת אימייל או מזהה');
+    await userEvent.type(field, 'a');
+    await userEvent.click(screen.getByRole('button', { name: 'חיפוש' }));
+    await userEvent.clear(field);
+    await userEvent.click(field);
+    await userEvent.paste('x'.repeat(300));
+    await userEvent.click(screen.getByRole('button', { name: 'חיפוש' }));
+    expect(await screen.findByText('החיפוש ארוך מדי: עד 254 תווים')).toBeVisible();
+
+    await userEvent.click(screen.getByRole('button', { name: 'חזרה בהיסטוריה' }));
+
+    // Back is the page as it was before the first search: the field follows the address, and the mistake of the long text goes with it.
+    await waitFor(() => expect(field).toHaveValue(''));
+    expect(screen.queryByText('החיפוש ארוך מדי: עד 254 תווים')).not.toBeInTheDocument();
+    expect(field).not.toHaveAttribute('aria-invalid');
+  });
+
   it('has one filled button, the search, and no character: the operator screens are clean cards (rules 2 and 14)', async () => {
     renderPage();
     await screen.findByText('לא נמצאו משתמשים.');

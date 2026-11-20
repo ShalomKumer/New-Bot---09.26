@@ -1,10 +1,8 @@
 import { SidePanel } from '../../../dna/admin/SplitView.js';
 import { Flag } from '../../../dna/ui/feedback/Flag.js';
 import { MessageBody, type MessageBodyProps } from './MessageBody.js';
-import { topicLabel } from './messageDisplay.js';
+import { INBOX_READER_ID, topicLabel } from './messageDisplay.js';
 
-/** The id of the reader, which the rows of the list control. */
-export const INBOX_READER_ID = 'inbox-reader';
 const HEADING_ID = 'inbox-reader-heading';
 
 /**

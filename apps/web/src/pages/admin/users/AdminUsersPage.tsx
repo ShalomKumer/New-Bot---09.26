@@ -10,7 +10,7 @@ import { useKeepFocusAcrossSwitch } from '../../../hooks/useKeepFocusAcrossSwitc
 import { useListSelection } from '../../../hooks/useListSelection.js';
 import { useWideScreen } from '../../../hooks/useWideScreen.js';
 import { UserPanel } from './UserPanel.js';
-import { UserPickRow } from './UserPickRow.js';
+import { PEOPLE_PANEL_ID, UserPickRow } from './UserPickRow.js';
 import { UserRow } from './UserRow.js';
 import { UsersSearchCard } from './UsersSearchCard.js';
 import { useAdminUsersPage } from './useAdminUsersPage.js';
@@ -27,9 +27,12 @@ export const AdminUsersPage = () => {
   const announce = useAnnounce();
   const users = current?.users ?? [];
   const { selectedId, select } = useListSelection(users.map((user) => user.id));
-  const keepFocus = useKeepFocusAcrossSwitch(
-    wide,
-    (element) => element.closest<HTMLElement>('[id^="user-"]')?.id ?? null,
+  // The same person has a row (a button) on a wide screen and a link on a phone, with the same id; the panel holds no id of its own, so a
+  // control in it stands for the person it shows.
+  const keepFocus = useKeepFocusAcrossSwitch(wide, (element) =>
+    element.closest('#' + PEOPLE_PANEL_ID) !== null && selectedId !== null
+      ? `user-${selectedId}`
+      : (element.closest<HTMLElement>('[id^="user-"]')?.id ?? null),
   );
   const selected = users.find((user) => user.id === selectedId);
 

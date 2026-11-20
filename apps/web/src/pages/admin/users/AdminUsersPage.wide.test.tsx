@@ -216,6 +216,17 @@ describe('AdminUsersPage on a wide screen', () => {
       expect(panel()).toBeVisible();
     });
 
+    it('keeps the keyboard on the person whose panel it was in, when the window crosses the width', async () => {
+      const { browser } = renderWide();
+      await screen.findByRole('button', { name: /dana@example.com/ });
+      await userEvent.click(row('ron@example.com'));
+      within(panel()).getByRole('link', { name: 'לדף המלא' }).focus();
+
+      browser.resize(600);
+
+      expect(await screen.findByRole('link', { name: 'ron@example.com' })).toHaveFocus();
+    });
+
     it('keeps the keyboard on the same person when the window crosses the width, both ways', async () => {
       const { browser } = renderWide();
       await screen.findByRole('button', { name: /dana@example.com/ });

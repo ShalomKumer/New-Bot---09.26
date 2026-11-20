@@ -29,17 +29,23 @@ describe('useListSelection', () => {
     expect(result.current.selectedId).toBeNull();
   });
 
-  it('keeps a chosen record that a new list still holds, and picks it up again if it comes back', () => {
+  it('keeps a chosen record that a new list still holds - even when it is not the first - and picks it up again if it comes back', () => {
     const { result, rerender } = renderHook(({ ids }) => useListSelection(ids), {
       initialProps: { ids: ['a', 'b', 'c'] },
     });
     act(() => result.current.select('c'));
 
-    rerender({ ids: ['c', 'd'] });
+    rerender({ ids: ['a', 'c', 'd'] });
+    expect(result.current.selectedId).toBe('c');
+
+    rerender({ ids: ['a', 'd'] });
+    expect(result.current.selectedId).toBe('a');
+
+    rerender({ ids: ['a', 'd', 'c'] });
     expect(result.current.selectedId).toBe('c');
   });
 
-  it('can be told to choose the record after a removed one', () => {
+  it('can be told to choose the record that took the place of a removed one', () => {
     const { result, rerender } = renderHook(({ ids }) => useListSelection(ids), {
       initialProps: { ids: ['a', 'b', 'c'] },
     });
@@ -48,6 +54,7 @@ describe('useListSelection', () => {
     act(() => result.current.select('c'));
     rerender({ ids: ['a', 'c'] });
 
+    // 'c' is the one chosen, and not 'a', which the removal alone would have fallen back to.
     expect(result.current.selectedId).toBe('c');
   });
 });

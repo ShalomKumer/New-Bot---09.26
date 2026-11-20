@@ -2,8 +2,7 @@ import type { AdminMessage } from '../../../api/adminMessagesClient.js';
 import { PickRow } from '../../../dna/admin/PickRow.js';
 import { Flag } from '../../../dna/ui/feedback/Flag.js';
 import { Moment } from '../../../dna/ui/Moment.js';
-import { INBOX_READER_ID } from './MessageReader.js';
-import { firstLineOf, topicLabel } from './messageDisplay.js';
+import { INBOX_READER_ID, firstLineOf, topicLabel } from './messageDisplay.js';
 import { Sender } from './Sender.js';
 
 /**

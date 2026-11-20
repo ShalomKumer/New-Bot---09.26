@@ -63,6 +63,8 @@ export const useAdminUsersPage = () => {
   if (draftOf !== search) {
     setDraftOf(search);
     setDraftNow(search.filters);
+    // The mistake belonged to the text that is no longer in the field.
+    setQError(undefined);
   }
 
   const [loaded, setLoaded] = useState<Loaded | null>(null);

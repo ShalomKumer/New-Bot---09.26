@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -192,6 +192,87 @@ describe('AdminMessagesPage on a wide screen', () => {
       expect(row(ID_A)).toBeInTheDocument();
       expect(row(ID_A)).toHaveAttribute('aria-current', 'true');
     });
+  });
+
+  describe('an answer to "mark handled" that comes late', () => {
+    /** A client whose first "mark handled" waits until the test lets it go. */
+    const slowClient = (more = false) => {
+      let release: () => void = () => undefined;
+      const client = createFakeAdminMessagesClient({
+        listMessages: (query) =>
+          Promise.resolve(
+            query.cursor === undefined
+              ? sampleMessagesPage(more ? THREE.slice(0, 2) : THREE, more ? 'next' : null)
+              : sampleMessagesPage([THREE[2]!], null),
+          ),
+        markHandled: (id) =>
+          new Promise((resolve) => {
+            release = () =>
+              resolve({ id, state: 'handled', handledAt: '2026-10-14T12:00:00.000Z' });
+          }),
+      });
+      stubScreenWidth(1200);
+      renderApp(<AdminMessagesPage />, { route: '/admin/messages', adminMessagesClient: client });
+      return { client, release: () => act(release) };
+    };
+
+    it('does not pull a person who went on to another message back to the next one', async () => {
+      const { release } = slowClient();
+      await screen.findByRole('list', { name: 'הפניות' });
+      await userEvent.click(within(reader()).getByRole('button', { name: /סימון כטופלה/ }));
+      // The person goes to the THIRD message; the one that takes the place of the first is the second.
+      await userEvent.click(row(ID_C));
+      expect(row(ID_C)).toHaveFocus();
+
+      await release();
+
+      await waitFor(() => expect(document.getElementById(`message-${ID_A}`)).toBeNull());
+      expect(row(ID_C)).toHaveAttribute('aria-current', 'true');
+      expect(row(ID_C)).toHaveFocus();
+      expect(within(reader()).getByText('הטקסט של השלישית')).toBeVisible();
+    });
+
+    it('does not move the choice either when the focus is nowhere (a click on the page) but another message is the one shown', async () => {
+      const { release } = slowClient();
+      await screen.findByRole('list', { name: 'הפניות' });
+      await userEvent.click(within(reader()).getByRole('button', { name: /סימון כטופלה/ }));
+      await userEvent.click(row(ID_C));
+      act(() => row(ID_C).blur());
+      expect(document.body).toHaveFocus();
+
+      await release();
+
+      await waitFor(() => expect(document.getElementById(`message-${ID_A}`)).toBeNull());
+      expect(row(ID_C)).toHaveAttribute('aria-current', 'true');
+      expect(within(reader()).getByText('הטקסט של השלישית')).toBeVisible();
+    });
+
+    it('chooses the message that took its place in the list as it is when the answer comes, not as it was at the press', async () => {
+      const { release } = slowClient(true);
+      await screen.findByRole('list', { name: 'הפניות' });
+      await userEvent.click(row(ID_B));
+      await userEvent.click(within(reader()).getByRole('button', { name: /סימון כטופלה/ }));
+      // While the press is out, the next page is added below: the handled message is no longer the last.
+      await userEvent.click(screen.getByRole('button', { name: 'טעינת עוד פניות' }));
+      await waitFor(() => expect(row(ID_C)).toBeInTheDocument());
+      row(ID_B).focus();
+
+      await release();
+
+      await waitFor(() => expect(row(ID_C)).toHaveAttribute('aria-current', 'true'));
+      await waitFor(() => expect(row(ID_C)).toHaveFocus());
+    });
+  });
+
+  it('opens each message at its top: the reader is made again for the next one, so a long one read to its end does not leave it scrolled', async () => {
+    renderWide();
+    await screen.findByRole('list', { name: 'הפניות' });
+    const first = reader();
+
+    await userEvent.click(row(ID_B));
+
+    expect(reader()).not.toBe(first);
+    expect(within(reader()).getByRole('heading', { level: 2 })).toHaveTextContent('אחר');
   });
 
   it('shows the handled ones with the flag and without the button, and keeps the reader', async () => {
