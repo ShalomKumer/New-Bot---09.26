@@ -42,8 +42,8 @@ describe('AdminConsentsPage', () => {
 
     const accounts = section('חשבונות');
     expect(valueOf(accounts, 'סך הכול')).toBe('10');
-    expect(valueOf(accounts, 'פתוחים לשימוש')).toBe('8 (80%)');
-    expect(valueOf(accounts, 'סגורים עד שיאשרו')).toBe('2 (20%)');
+    expect(valueOf(accounts, 'פתוחים לשימוש')).toBe('8 80%');
+    expect(valueOf(accounts, 'סגורים עד שיאשרו')).toBe('2 20%');
   });
 
   it('links from the closed accounts to the people who have not accepted', async () => {
@@ -73,9 +73,9 @@ describe('AdminConsentsPage', () => {
 
     const terms = section('תנאי שימוש');
     expect(within(terms).getByText(/הגרסה בתוקף:/)).toHaveTextContent('הגרסה בתוקף: 2026-10-10');
-    expect(valueOf(terms, 'אישרו את הגרסה בתוקף')).toBe('8 (80%)');
-    expect(valueOf(terms, 'אישרו גרסה אחרת')).toBe('1 (10%)');
-    expect(valueOf(terms, 'לא אישרו אף פעם')).toBe('1 (10%)');
+    expect(valueOf(terms, 'אישרו את הגרסה בתוקף')).toBe('8 80%');
+    expect(valueOf(terms, 'אישרו גרסה אחרת')).toBe('1 10%');
+    expect(valueOf(terms, 'לא אישרו אף פעם')).toBe('1 10%');
     const rows = within(terms).getAllByRole('listitem');
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent('גרסה 2026-10-108 חשבונותבתוקף');
@@ -83,8 +83,8 @@ describe('AdminConsentsPage', () => {
     expect(within(rows[1]!).queryByText('בתוקף')).not.toBeInTheDocument();
 
     const privacy = section('מדיניות פרטיות');
-    expect(valueOf(privacy, 'אישרו את הגרסה בתוקף')).toBe('9 (90%)');
-    expect(valueOf(privacy, 'אישרו גרסה אחרת')).toBe('0 (0%)');
+    expect(valueOf(privacy, 'אישרו את הגרסה בתוקף')).toBe('9 90%');
+    expect(valueOf(privacy, 'אישרו גרסה אחרת')).toBe('0 0%');
   });
 
   it('never rounds a share up to 100% when someone is missing', async () => {
@@ -104,9 +104,9 @@ describe('AdminConsentsPage', () => {
     );
     await screen.findByRole('heading', { level: 2, name: 'חשבונות' });
 
-    expect(valueOf(section('חשבונות'), 'פתוחים לשימוש')).toBe('999 (99%)');
-    expect(valueOf(section('תנאי שימוש'), 'אישרו את הגרסה בתוקף')).toBe('999 (99%)');
-    expect(valueOf(section('מדיניות פרטיות'), 'אישרו את הגרסה בתוקף')).toBe('1000 (100%)');
+    expect(valueOf(section('חשבונות'), 'פתוחים לשימוש')).toBe('999 99%');
+    expect(valueOf(section('תנאי שימוש'), 'אישרו את הגרסה בתוקף')).toBe('999 99%');
+    expect(valueOf(section('מדיניות פרטיות'), 'אישרו את הגרסה בתוקף')).toBe('1000 100%');
   });
 
   it('shows dashes, not NaN, when there is nobody', async () => {
@@ -127,7 +127,7 @@ describe('AdminConsentsPage', () => {
     );
     await screen.findByRole('heading', { level: 2, name: 'חשבונות' });
 
-    expect(valueOf(section('חשבונות'), 'פתוחים לשימוש')).toBe('0 (—)');
+    expect(valueOf(section('חשבונות'), 'פתוחים לשימוש')).toBe('0 —');
     expect(document.body).not.toHaveTextContent('NaN');
     // No versions to list, so no list and no heading for it.
     expect(screen.queryByRole('heading', { level: 3, name: 'לפי גרסה' })).not.toBeInTheDocument();
@@ -204,7 +204,12 @@ describe('AdminConsentsPage', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'רענון' }));
 
-    expect(await screen.findByRole('status', { name: 'טוען' })).toBeVisible();
+    // The loading screen tells a screen reader the one word, in a status region of its own.
+    await waitFor(() =>
+      expect(screen.getAllByRole('status').some((region) => region.textContent === 'טוען')).toBe(
+        true,
+      ),
+    );
     expect(screen.queryByRole('heading', { level: 2, name: 'חשבונות' })).not.toBeInTheDocument();
     // The button that was pressed is still there, busy, and the keyboard did not lose it.
     const pressed = screen.getByRole('button', { name: 'רענון' });
@@ -244,6 +249,38 @@ describe('AdminConsentsPage', () => {
     await waitFor(() =>
       expect(document.querySelector('.sr-only[aria-live]')?.textContent).toContain('הדוח נטען'),
     );
+  });
+
+  describe('the design of the report (docs/design/admin.md, "The consents report")', () => {
+    it('writes every count as a number of its own, left to right, in a tile of a list of terms and values', async () => {
+      renderPage();
+      const accounts = await screen.findByRole('heading', { level: 2, name: 'חשבונות' });
+
+      const values = within(accounts.closest('section')!).getAllByRole('definition');
+      expect(values).toHaveLength(3);
+      for (const value of values) {
+        expect(value.querySelector('bdi.num')).not.toBeNull();
+      }
+    });
+
+    it('draws the bar as decoration only: hidden from a screen reader, and the tiles say the same in words', async () => {
+      renderPage();
+      await screen.findByRole('heading', { level: 2, name: 'חשבונות' });
+
+      const terms = section('תנאי שימוש');
+      const bar = terms.querySelector('i')?.parentElement;
+      expect(bar).toHaveAttribute('aria-hidden', 'true');
+      expect(within(bar!).queryByText(/./)).not.toBeInTheDocument();
+      expect(valueOf(terms, 'אישרו את הגרסה בתוקף')).toBe('8 80%');
+    });
+
+    it('has no filled button and no character: the page only reads (rules 2 and 14)', async () => {
+      renderPage();
+      await screen.findByRole('heading', { level: 2, name: 'חשבונות' });
+
+      expect(document.querySelector('main .bg-cta')).toBeNull();
+      expect(document.querySelector('main [data-or]')).toBeNull();
+    });
   });
 
   it('says that looking is recorded', async () => {

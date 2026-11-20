@@ -1,81 +1,93 @@
-import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ACCOUNT_LEGAL_DOCUMENTS } from '@app/shared';
 import type { AdminConsentsReport } from '../../../api/adminConsentsClient.js';
-import { Alert } from '../../../components/ui/Alert.js';
-import { Badge } from '../../../components/ui/Badge.js';
-import { Fact } from '../../../components/ui/Fact.js';
-import { Section } from '../../../components/ui/Section.js';
-import { documentLabel } from '../users/display.js';
-import { Version, Count } from './ReportBits.js';
-import { DocumentSection } from './DocumentSection.js';
-import { BotCounts } from './BotCounts.js';
-
-// The one action of the card: a 44px target, like the text buttons.
-const LINK =
-  'inline-flex min-h-11 items-center rounded-full text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent';
+import { NumberTile, Tiles } from '../../../dna/admin/NumberTile.js';
+import { ReportCard } from '../../../dna/admin/ReportCard.js';
+import { CircleCheckIcon } from '../../../dna/icons/icons.js';
+import { buttonClassName } from '../../../dna/ui/buttons/buttonStyles.js';
+import { Alert } from '../../../dna/ui/feedback/Alert.js';
+import { Flag } from '../../../dna/ui/feedback/Flag.js';
+import { documentLabel } from '../labels.js';
+import { share } from './display.js';
+import { Version } from './ReportBits.js';
+import { DocumentCard } from './DocumentCard.js';
+import { BotTiles } from './BotTiles.js';
 
 /**
- * The whole report: the accounts, a section for each document, the bots by the risk disclosure
- * and the evidence check.
+ * The whole report: the accounts, a card for each document, the bots by the risk disclosure and the evidence check
+ * (docs/design/admin.md, "The consents report").
  */
 export const Report = ({ report }: { readonly report: AdminConsentsReport }) => {
   const { accounts, current, documents, bots, evidence } = report;
-  const heading = (text: string): ReactNode => <h3 className="text-sm font-medium">{text}</h3>;
   return (
     <>
-      <Section title="חשבונות">
-        <dl className="flex flex-col gap-3">
-          <Fact term="סך הכול">{accounts.total}</Fact>
-          <Fact term="פתוחים לשימוש">
-            <Count part={accounts.open} total={accounts.total} />
-          </Fact>
-          <Fact term="סגורים עד שיאשרו">
-            <Count part={accounts.closed} total={accounts.total} />
-          </Fact>
-        </dl>
+      <ReportCard title="חשבונות">
+        <Tiles>
+          <NumberTile label="סך הכול" value={accounts.total} />
+          <NumberTile
+            label="פתוחים לשימוש"
+            value={accounts.open}
+            share={share(accounts.open, accounts.total)}
+          />
+          <NumberTile
+            label="סגורים עד שיאשרו"
+            value={accounts.closed}
+            share={share(accounts.closed, accounts.total)}
+          />
+        </Tiles>
         {accounts.closed > 0 ? (
-          <p className="text-sm font-medium">
-            <Link to="/admin/users?legal=pending" className={LINK}>
-              מי לא אישר
-            </Link>
-          </p>
+          <Link
+            to="/admin/users?legal=pending"
+            className={buttonClassName('outline', 'self-start')}
+          >
+            מי לא אישר
+          </Link>
         ) : (
-          <p className="text-sm text-ink-muted">כל החשבונות אישרו את המסמכים בתוקף.</p>
+          <p className="text-small text-muted">כל החשבונות אישרו את המסמכים בתוקף.</p>
         )}
-        <p className="text-sm text-ink-muted">
+        <p className="text-small text-muted">
           חשבון שנמצא באמצע מחיקה לא נספר. חשבון שלא אימת את האימייל נספר, כי המוצר סגור גם בפניו.
         </p>
-      </Section>
+      </ReportCard>
 
-      {ACCOUNT_LEGAL_DOCUMENTS.map((document) => (
-        <DocumentSection
-          key={document}
-          document={document}
-          version={current[document]}
-          counts={documents[document]}
-          total={accounts.total}
-        />
-      ))}
+      <div className="grid grid-cols-1 gap-5 min-[900px]:grid-cols-2 min-[900px]:items-start">
+        {ACCOUNT_LEGAL_DOCUMENTS.map((document) => (
+          <DocumentCard
+            key={document}
+            document={document}
+            version={current[document]}
+            counts={documents[document]}
+            total={accounts.total}
+          />
+        ))}
+      </div>
 
-      <Section title={documentLabel('risk')}>
-        <p className="text-sm text-ink-muted">
+      <ReportCard title={documentLabel('risk')}>
+        <p className="text-small text-muted">
           הגרסה בתוקף: <Version version={current.risk} />. הגילוי נשאל בכל הפעלת בוט.
         </p>
-        {heading('כל הבוטים')}
-        <BotCounts counts={bots.all} />
-        {heading('מתוכם פעילים עכשיו')}
-        <BotCounts counts={bots.running} />
-        <p className="text-sm text-ink-muted">
+        <div className="grid grid-cols-1 gap-5.5 min-[720px]:grid-cols-2">
+          <div className="flex min-w-0 flex-col gap-3">
+            <h3 className="text-label font-semibold">כל הבוטים</h3>
+            <BotTiles counts={bots.all} />
+          </div>
+          <div className="flex min-w-0 flex-col gap-3">
+            <h3 className="text-label font-semibold">מתוכם פעילים עכשיו</h3>
+            <BotTiles counts={bots.running} />
+          </div>
+        </div>
+        <p className="text-small text-muted">
           הדוח רק סופר. בוט שכבר רץ לא נעצר ולא נשאל שוב כשהנוסח משתנה; מה לעשות בו היא שאלה לעורך
           הדין.
         </p>
-      </Section>
+      </ReportCard>
 
-      <Section title="בדיקת ראיות">
+      <ReportCard title="בדיקת ראיות">
         {evidence.accountsWithoutProof === 0 ? (
           <p className="flex flex-wrap items-center gap-2">
-            <Badge tone="good">תקין</Badge>
+            <Flag kind="ok" icon={<CircleCheckIcon />}>
+              תקין
+            </Flag>
             <span>לכל חשבון שמסומן כמי שאישר יש שורת הסכמה תואמת.</span>
           </p>
         ) : (
@@ -86,7 +98,7 @@ export const Report = ({ report }: { readonly report: AdminConsentsReport }) => 
             זה לא אמור לקרות, ויש לבדוק. הבדיקה מתוארת ב-<bdi dir="ltr">docs/legal.md</bdi>.
           </Alert>
         )}
-      </Section>
+      </ReportCard>
     </>
   );
 };
