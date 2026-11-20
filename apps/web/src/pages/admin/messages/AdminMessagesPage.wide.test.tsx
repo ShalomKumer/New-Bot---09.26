@@ -219,6 +219,8 @@ describe('AdminMessagesPage on a wide screen', () => {
     await screen.findByRole('list', { name: 'הפניות' });
 
     expect(reader()).toHaveClass('sticky', 'top-24', 'overflow-y-auto');
+    // A stop of the Tab key of its own, named by its heading: the text is read with the arrows before the action at its end.
+    expect(reader()).toHaveAttribute('tabindex', '0');
     expect(reader().className).toContain('max-h-[calc(100dvh-7rem)]');
   });
 

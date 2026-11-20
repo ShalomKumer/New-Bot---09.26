@@ -80,8 +80,8 @@ export const UsersSearchCard = ({
             ))}
           </Select>
         </div>
-        {/* The label's height above the select is about 28 px: the button lines up with the fields, not with their labels. */}
-        <Button type="submit" className="w-full sm:mt-7 sm:w-auto sm:min-w-35">
+        {/* Level with the bottom of the fields, not with their labels, whatever the labels do. */}
+        <Button type="submit" className="w-full sm:w-auto sm:min-w-35 sm:self-end">
           חיפוש
         </Button>
       </div>

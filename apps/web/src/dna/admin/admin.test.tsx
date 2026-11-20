@@ -67,6 +67,12 @@ describe('PickRow', () => {
     // A row is at least 64 px high: one target for a finger.
     expect(rowClassName(false)).toContain('min-h-16');
   });
+
+  it('keeps the edge for the chosen row alone in forced colours, where a transparent border is drawn like any other', () => {
+    expect(rowClassName(false)).toContain('forced-colors:border-s-0');
+    expect(rowClassName(false)).toContain('forced-colors:ps-6');
+    expect(rowClassName(true)).not.toContain('forced-colors');
+  });
 });
 
 describe('SplitView', () => {
@@ -112,6 +118,23 @@ describe('SplitView', () => {
       </SidePanel>,
     );
     expect(screen.getByRole('complementary')).not.toHaveClass('sticky');
+  });
+
+  it('is a stop of the Tab key of its own only when it scrolls, so its text can be read with the arrows', () => {
+    const { rerender } = render(
+      <SidePanel id="p" labelledBy="h">
+        <h2 id="h">x</h2>
+      </SidePanel>,
+    );
+    expect(screen.getByRole('complementary')).not.toHaveAttribute('tabindex');
+
+    rerender(
+      <SidePanel id="p" labelledBy="h" scrolls>
+        <h2 id="h">x</h2>
+      </SidePanel>,
+    );
+    expect(screen.getByRole('complementary')).toHaveAttribute('tabindex', '0');
+    expect(screen.getByRole('complementary')).toHaveClass('overflow-y-auto');
   });
 });
 

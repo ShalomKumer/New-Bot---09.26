@@ -30,7 +30,8 @@ export interface SidePanelProps {
   readonly sticky?: boolean;
   /**
    * A sticky panel that can still be taller than the screen (a long message) keeps to the height of the window and scrolls inside, so
-   * its heading and its last action are always in reach. It holds buttons and links, so the keyboard reaches its scroll too.
+   * its heading and its last action are always in reach. It is a stop of the Tab key of its own, so a keyboard user can read its text
+   * with the arrows before they reach the action at its end.
    */
   readonly scrolls?: boolean;
   readonly children: ReactNode;
@@ -47,6 +48,7 @@ export const SidePanel = ({
   <aside
     id={id}
     aria-labelledby={labelledBy}
+    tabIndex={scrolls ? 0 : undefined}
     className={`flex min-w-0 flex-col gap-4 rounded-card border border-line bg-surface p-(--sp-card) shadow-(--sh-card) ${
       sticky ? 'sticky top-24' : ''
     } ${scrolls ? 'max-h-[calc(100dvh-7rem)] overflow-y-auto' : ''}`.trim()}
