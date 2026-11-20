@@ -1,11 +1,11 @@
 import { EXCHANGE_NAMES } from '@app/shared';
 import type { ExchangeId } from '@app/shared';
 import type { CatalogBot } from '../../api/botsClient.js';
-import { Alert } from '../../components/ui/Alert.js';
-import { Button } from '../../components/ui/Button.js';
+import { Button } from '../../dna/ui/buttons/Button.js';
+import { Alert } from '../../dna/ui/feedback/Alert.js';
+import type { KeyStepProps } from '../../trading/GuideFlow.js';
 import { StartBotForm } from './StartBotForm.js';
 import { StartNotice } from './StartNotice.js';
-import type { KeyStepProps } from '../../components/exchange-account/GuideWizard.js';
 
 export interface StartKeyStepProps extends KeyStepProps {
   readonly bot: CatalogBot;
@@ -13,21 +13,28 @@ export interface StartKeyStepProps extends KeyStepProps {
 }
 
 /**
- * The last screen of starting a bot: the sub-account and its key go in, and the bot is started on
- * it - one request, so it either starts or nothing is saved. A failure leaves the form as it was,
- * ready for another try.
+ * The last screen of starting a bot (docs/design/trading.md, round 2): the sub-account and its key go in, and the bot is started on it -
+ * one request, so it either starts or nothing is saved. No character and no sticker (money and risk): the three sentences, the box that
+ * confirms the risk, and the orange "חיבור והתחלת מסחר". A failure leaves the form as it was, ready for another try.
  */
-export const StartKeyStep = ({ bot, exchange, guideIsEmpty, onBack }: StartKeyStepProps) => (
-  <div className="flex max-w-md flex-col gap-5">
+export const StartKeyStep = ({
+  bot,
+  exchange,
+  guideIsEmpty,
+  onBack,
+  busy,
+  onBusyChange,
+}: StartKeyStepProps) => (
+  <div className="flex max-w-lg flex-col gap-(--sp-stack)">
     {guideIsEmpty && <Alert tone="info">המדריך לבורסה הזו עדיין לא נכתב.</Alert>}
-    <p className="text-ink-muted">
+    <p className="text-muted">
       הזינו את פרטי תת-החשבון ב-{EXCHANGE_NAMES[exchange]} ואת המפתח שיצרתם. המפתח חייב להיות עם
       הרשאת מסחר בלבד. מפתח שמאפשר משיכת כספים יידחה.
     </p>
     <StartNotice />
-    <StartBotForm botId={bot.id} exchange={exchange} />
+    <StartBotForm botId={bot.id} exchange={exchange} onBusyChange={onBusyChange} />
     <div>
-      <Button variant="secondary" onClick={onBack}>
+      <Button variant="outline" disabled={busy} onClick={onBack}>
         הקודם
       </Button>
     </div>

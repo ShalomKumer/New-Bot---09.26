@@ -103,15 +103,6 @@ export const StrategyCreatePage = () => {
           error={errors.description}
           readOnly={submitting}
         />
-        <Input
-          label="קישור לתמונה"
-          name="imageUrl"
-          dir="ltr"
-          value={values.imageUrl}
-          onChange={update('imageUrl')}
-          error={errors.imageUrl}
-          readOnly={submitting}
-        />
 
         <Button type="submit" loading={submitting} className="mt-1 w-full">
           יצירת אסטרטגיה

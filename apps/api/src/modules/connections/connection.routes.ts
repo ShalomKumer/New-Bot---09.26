@@ -6,13 +6,11 @@ import {
   changeConnectionStatusSchema,
   checkConnectionAccountSchema,
   createConnectionSchema,
-  renameConnectionAccountSchema,
   replaceConnectionKeySchema,
   switchConnectionAccountSchema,
   type ChangeConnectionStatusInput,
   type CheckConnectionAccountInput,
   type CreateConnectionInput,
-  type RenameConnectionAccountInput,
   type ReplaceConnectionKeyInput,
   type SwitchConnectionAccountInput,
 } from './connection.schemas.js';
@@ -23,7 +21,7 @@ export interface ConnectionRouterDependencies {
   readonly requireAuth: RequestHandler;
   /**
    * The gate for what STARTS a bot or changes where it trades - the documents accepted in their
-   * current versions. Seeing a bot, renaming it, pausing it and deleting it stay open to an account
+   * current versions. Seeing a bot, pausing it and deleting it stay open to an account
    * that has not accepted: whoever declines new terms must still be able to stop what runs for them.
    */
   readonly requireLegal: RequestHandler;
@@ -32,7 +30,7 @@ export interface ConnectionRouterDependencies {
 /**
  * Mounted at `/api/connections`. Every route is scoped to the caller's own connections.
  *
- * Open without the legal documents: list, get, rename the account, pause, delete.
+ * Open without the legal documents: list, get, pause, delete.
  * Closed: start, resume, check/move to another account, replace the key (`docs/legal.md`).
  */
 export const createConnectionsRouter = ({
@@ -76,22 +74,6 @@ export const createConnectionsRouter = ({
     const connection = await service.get(idParam(req), user.id);
     res.json({ connection });
   });
-
-  router.patch(
-    '/:id/account',
-    requireJsonBody,
-    validateBody(renameConnectionAccountSchema),
-    async (req, res) => {
-      const user = currentUser(req);
-      const connection = await service.renameAccount(
-        idParam(req),
-        req.body as RenameConnectionAccountInput,
-        user.id,
-        metaOf(req),
-      );
-      res.json({ connection });
-    },
-  );
 
   router.put(
     '/:id/account/key',

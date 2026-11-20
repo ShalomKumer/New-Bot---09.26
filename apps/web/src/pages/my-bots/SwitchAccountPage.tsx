@@ -1,27 +1,32 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { EXCHANGE_NAMES, exchangeIdSchema, isSupportedExchange } from '@app/shared';
 import type { ExchangeId } from '@app/shared';
 import type { Connection } from '../../api/botsClient.js';
 import { ApiError } from '../../api/http.js';
-import { Alert } from '../../components/ui/Alert.js';
-import { Layout } from '../../components/layout/Layout.js';
-import { LoadingState } from '../../components/ui/LoadingState.js';
+import { PageShell } from '../../dna/shell/PageShell.js';
+import { LoadingState } from '../../dna/system/LoadingState.js';
+import { PageLoadError } from '../../dna/system/PageLoadError.js';
+import { Num } from '../../dna/ui/Num.js';
+import { inlineLinkClassName, textActionClassName } from '../../dna/ui/buttons/buttonStyles.js';
+import { Alert } from '../../dna/ui/feedback/Alert.js';
+import { Card } from '../../dna/ui/surfaces/Card.js';
+import type { AccountFormValues } from '../../trading/AccountKeyForm.js';
+import { ExchangeChoice } from '../../trading/ExchangeChoice.js';
+import { GuideFlow, type FlowScreen } from '../../trading/GuideFlow.js';
 import { NotFoundPage } from '../system/NotFoundPage.js';
-import type { AccountFormValues } from '../../components/exchange-account/AccountForm.js';
-import { ExchangePicker } from '../../components/exchange-account/ExchangePicker.js';
-import { GuideWizard, type WizardStep } from '../../components/exchange-account/GuideWizard.js';
 import { SwitchConfirm, SwitchDone } from './SwitchConfirm.js';
-import { type Checked, type Screen, parseStep, failureOf } from './switchFlow.js';
+import { type Checked, parseStep, failureOf } from './switchFlow.js';
 import { useSwitchAccountPage } from './useSwitchAccountPage.js';
 import { SwitchKeyStep } from './SwitchKeyStep.js';
 
 const TITLE = 'החלפת חשבון מסחר';
 
 /**
- * Moving a bot to another sub-account, on this exchange or another: the same guide and key form as
- * starting a bot, then a confirmation. The key is checked with the exchange first and kept only in
- * this page's memory; the server checks it again and writes the move in one step, so leaving at any
- * point leaves the bot exactly where it was.
+ * Moving a bot to another sub-account, on this exchange or another (docs/design/trading.md, round 3): the same timeline, guide and key form
+ * as starting a bot, then a last step, "אישור ההחלפה", which says what will change - and only there is anything saved. The key is checked
+ * with the exchange first and kept only in this page's memory; the server checks it again and writes the move in one step, so leaving at
+ * any point leaves the bot exactly where it was. The key screen has no risk box: the bot was started already.
  */
 export const SwitchAccountPage = () => {
   const {
@@ -32,6 +37,7 @@ export const SwitchAccountPage = () => {
     redirectOnUnverified,
     load,
     setLoad,
+    retry,
     checked,
     setChecked,
     submitting,
@@ -44,33 +50,35 @@ export const SwitchAccountPage = () => {
   } = useSwitchAccountPage();
 
   if (id === undefined || load.status === 'not-found') return <NotFoundPage />;
-  if (load.status === 'loading') {
-    return (
-      <Layout title={TITLE}>
-        <LoadingState />
-      </Layout>
-    );
-  }
-  if (load.status === 'error') {
-    return (
-      <Layout title={TITLE}>
-        <Alert tone="error">{load.message}</Alert>
-      </Layout>
-    );
-  }
+
+  /** The page's frame - the shell, the title and its heading - round whatever state the load is in. */
+  const frame = (children: ReactNode) => (
+    <PageShell title={TITLE}>
+      <div className="flex w-full max-w-3xl flex-col gap-6 pb-8">
+        {/* Focusable for `RouteFocus`, which lands here after a client-side route change. */}
+        <h1 tabIndex={-1} className="font-display text-display outline-none">
+          {TITLE}
+        </h1>
+        {children}
+      </div>
+    </PageShell>
+  );
+
+  if (load.status === 'loading') return frame(<LoadingState onRefresh={retry} />);
+  if (load.status === 'error') return frame(<PageLoadError error={load.error} onRetry={retry} />);
 
   if (moved !== null) {
-    return (
-      <Layout title={TITLE} maxWidth="lg">
+    return frame(
+      <Card as="section" aria-label={TITLE}>
         <SwitchDone account={moved.account} />
-      </Layout>
+      </Card>,
     );
   }
 
   const { connection, bot } = load;
 
-  // The URL is the flow's place: `?exchange=binance&step=connect`. Anything it names that the
-  // strategy or the platform does not offer is ignored, and the user is back at the exchange choice.
+  // The URL is the flow's place: `?exchange=binance&step=connect`. Anything it names that the strategy or the platform does not offer is
+  // ignored, and the person is back at the exchange choice.
   const requested = exchangeIdSchema.safeParse(searchParams.get('exchange'));
   const exchange: ExchangeId | null =
     requested.success &&
@@ -80,14 +88,13 @@ export const SwitchAccountPage = () => {
       : null;
   const step = parseStep(searchParams.get('step'));
 
-  // The confirmation exists only for a key this page checked: after a refresh there is none, and
-  // the user is back at the key form.
+  // The confirmation exists only for a key this page checked: after a refresh there is none, and the person is back at the key form.
   const confirming =
     exchange !== null && step === 'confirm' && checked !== null && checked.exchange === exchange;
-  const wizardStep: WizardStep = step === 'confirm' ? 'connect' : (step ?? 1);
+  const screen: FlowScreen = confirming ? 'confirm' : step === 'confirm' ? 'connect' : (step ?? 1);
 
-  const goTo = (screen: Screen) => {
-    if (exchange !== null) setSearchParams({ exchange, step: String(screen) });
+  const goTo = (next: FlowScreen) => {
+    if (exchange !== null) setSearchParams({ exchange, step: String(next) });
   };
 
   const leaveExchange = () => {
@@ -104,18 +111,17 @@ export const SwitchAccountPage = () => {
   };
 
   /**
-   * The bot is on another account than the one this page showed. Show what is connected now, so
-   * the next confirmation is of what the user can see. And if that is the very account this page
-   * was moving the bot to - an earlier try whose answer got lost, or another tab - the move is
-   * done, not failed.
+   * The bot is on another account than the one this page showed. Show what is connected now, so the next confirmation is of what the
+   * person can see. And if that is the very account this page was moving the bot to - an earlier try whose answer got lost, or another
+   * tab - the move is done, not failed.
    */
   const showWhatIsConnected = async (sent: Checked) => {
     let fresh: Connection;
     try {
       fresh = await client.getConnection(connection.id);
     } catch (error) {
-      // Not able to look: if the bot is gone there is nothing left to move, and if the email is
-      // not verified the user is sent to do that; anything else leaves the failure on screen.
+      // Not able to look: if the bot is gone there is nothing left to move, and if the email is not verified the person is sent to do
+      // that; anything else leaves the failure on screen.
       if (redirectOnUnverified(error)) return;
       if (error instanceof ApiError && error.status === 404) setLoad({ status: 'not-found' });
       return;
@@ -141,7 +147,7 @@ export const SwitchAccountPage = () => {
       const updated = await client.switchConnectionAccount(connection.id, {
         exchange: checked.exchange,
         ...checked.values,
-        // Which account the user was shown: the move is refused if the bot is elsewhere by now.
+        // Which account the person was shown: the move is refused if the bot is elsewhere by now.
         expectedAccount: connection.account.token,
       });
       // Moved. The secret is no longer needed on this page: drop it.
@@ -158,61 +164,46 @@ export const SwitchAccountPage = () => {
     }
   };
 
-  return (
-    <Layout title={TITLE} maxWidth="lg">
-      <div className="flex flex-col gap-1 text-ink-muted">
+  return frame(
+    <>
+      <div className="flex flex-col gap-1 text-muted">
         <p>
           בוט: {/* A strategy that was switched off has no page to go to. */}
           {bot.status === 'active' ? (
-            <Link
-              to={`/strategies/${bot.id}`}
-              className="font-medium text-ink underline underline-offset-4"
-            >
+            <Link to={`/strategies/${bot.id}`} className={inlineLinkClassName}>
               {bot.name}
             </Link>
           ) : (
-            <span className="font-medium text-ink">{bot.name}</span>
+            <span className="font-semibold text-ink">{bot.name}</span>
           )}{' '}
-          · {bot.symbol} · {bot.timeframe}
+          · <Num>{bot.symbol}</Num> · <Num>{bot.timeframe}</Num>
         </p>
         <p>
           מחובר כרגע ל-{EXCHANGE_NAMES[connection.account.exchange]} · {connection.account.label}
         </p>
       </div>
 
-      <section className="flex flex-col gap-4 border-t border-line pt-8">
+      <Card as="section" aria-label={TITLE}>
         {!confirming && (
           <Alert tone="info" silent>
             שום דבר לא נשמר עד שתאשרו בסוף. אם תעזבו באמצע, הבוט ימשיך כמו שהוא על החשבון הנוכחי.{' '}
-            <Link to="/bots" className="font-medium underline underline-offset-4">
+            <Link to="/bots" className={textActionClassName('link', 'underline')}>
               ביטול וחזרה לבוטים
             </Link>
           </Alert>
         )}
 
         {exchange === null ? (
-          <ExchangePicker
+          <ExchangeChoice
             supportedExchanges={bot.supportedExchanges}
             onPick={(picked) => setSearchParams({ exchange: picked })}
           />
-        ) : confirming ? (
-          <SwitchConfirm
-            from={connection.account}
-            to={{ exchange: checked.exchange, label: checked.values.label }}
-            submitting={submitting}
-            failure={failure}
-            onConfirm={() => void handleConfirm()}
-            onBack={() => {
-              setFailure(null);
-              goTo('connect');
-            }}
-          />
         ) : (
-          <GuideWizard
+          <GuideFlow
             key={exchange}
             exchange={exchange}
-            step={wizardStep}
-            onStep={goTo}
+            screen={screen}
+            onScreen={goTo}
             onLeave={leaveExchange}
             keyStep={(props) => (
               <SwitchKeyStep
@@ -223,9 +214,27 @@ export const SwitchAccountPage = () => {
                 onChecked={(values) => handleChecked(exchange, values)}
               />
             )}
+            confirmStep={{
+              ready: checked !== null && checked.exchange === exchange,
+              busy: submitting,
+              render: () =>
+                checked === null ? null : (
+                  <SwitchConfirm
+                    from={connection.account}
+                    to={{ exchange: checked.exchange, label: checked.values.label }}
+                    submitting={submitting}
+                    failure={failure}
+                    onConfirm={() => void handleConfirm()}
+                    onBack={() => {
+                      setFailure(null);
+                      goTo('connect');
+                    }}
+                  />
+                ),
+            }}
           />
         )}
-      </section>
-    </Layout>
+      </Card>
+    </>,
   );
 };

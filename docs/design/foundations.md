@@ -101,7 +101,7 @@ DNA's own, and no test of an existing page changed):
 | ------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | Tokens              | `tokens.css`, `DnaRoot.tsx`           | The colours of both themes, the type scale, radii, shadows, spacing and motion of the approved options; the scope            |
 | Fonts               | `fonts.css`, `fonts/`                 | Rubik (variable) and Suez One, Hebrew and Latin files, 74 KB, each with its `OFL.txt`; `fonts/SOURCE.md` records the SHA-256 |
-| Icons               | `icons/`                              | Tabler's outline set 3.48.0 (MIT), 29 icons: the originals and the licence, and our own components drawn from them           |
+| Icons               | `icons/`                              | Tabler's outline set 3.48.0 (MIT), 34 icons: the originals and the licence, and our own components drawn from them           |
 | Buttons and actions | `ui/buttons/`                         | `Button` (primary, outline, thick outline, red), `TextButton`, and the class names a link can wear                           |
 | Fields              | `ui/fields/`                          | `Input` (with the password reveal), `Textarea`, `Select`, `Checkbox`, `Switch`; one wiring of label, hint and error          |
 | Feedback            | `ui/feedback/`                        | `Alert`, `Flag` (rule 20), `SeriousNote` (the serious zone)                                                                  |
@@ -161,22 +161,23 @@ ordinary screen (measured 0.8 px at 125%), finer than the number suggests; a 2 p
 
 Each branch is planned on its own and approved by the user before it starts; sizes count 1 / 2 / 3 for the stage percent.
 
-| #   | Branch                                        | Holds                                                                                                             | Size |
-| --- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ---- |
-| 1   | `feature/web-design-foundations`              | This file: tokens, fonts, icons, primitives, the gallery                                                          | 3    |
-| 2   | `feature/web-design-auth` (the sign-in pages) | The eight pages of `docs/design/auth.md`, the header and footer, the character                                    | 3    |
-| 3   | `feature/web-design-legal`                    | `docs/design/legal.md`: the three documents, the statement (with its blanks, L11), the acceptance page            | 2    |
-| 4   | `feature/web-design-system-pages`             | `docs/design/system-pages.md`: 404, two-factor needed, something went wrong, the loading screens, the load errors | 1    |
-| 5   | `feature/web-design-home`                     | `docs/design/home.md`: the visitor's page and the control panel                                                   | 2    |
-| 6   | `feature/web-design-help-contact`             | `docs/design/help-contact.md`: the help page, the contact page, the topic "accessibility"                         | 2    |
-| 7   | `feature/web-design-account`                  | `docs/design/account.md`: the account page in tabs, the confirming dialog, the five pages                         | 3    |
-| 8   | trading, with the removals                    | `docs/design/trading.md`; `PATCH /api/connections/:id/account` and `imageUrl` go                                  | 3    |
-| 9   | the operator's pages                          | `docs/design/admin.md`                                                                                            | 3    |
-| 10  | the conversation with the client              | `docs/design/support-thread.md`: data, API, announcements, the privacy policy's new section                       | 3    |
-| 11  | the frame of the emails                       | `docs/design/emails.md`                                                                                           | 2    |
-| 12  | the clean-up                                  | The old layer and the attribute are deleted; the duplicates the restructure left                                  | 2    |
+| #   | Branch                                        | Holds                                                                                                                   | Size |
+| --- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ---- |
+| 1   | `feature/web-design-foundations`              | This file: tokens, fonts, icons, primitives, the gallery                                                                | 3    |
+| 2   | `feature/web-design-auth` (the sign-in pages) | The eight pages of `docs/design/auth.md`, the header and footer, the character                                          | 3    |
+| 3   | `feature/web-design-legal`                    | `docs/design/legal.md`: the three documents, the statement (with its blanks, L11), the acceptance page                  | 2    |
+| 4   | `feature/web-design-system-pages`             | `docs/design/system-pages.md`: 404, two-factor needed, something went wrong, the loading screens, the load errors       | 1    |
+| 5   | `feature/web-design-home`                     | `docs/design/home.md`: the visitor's page and the control panel                                                         | 2    |
+| 6   | `feature/web-design-help-contact`             | `docs/design/help-contact.md`: the help page, the contact page, the topic "accessibility"                               | 2    |
+| 7   | `feature/web-design-account`                  | `docs/design/account.md`: the account page in tabs, the confirming dialog, the five pages                               | 3    |
+| 8a  | `feature/web-design-trading`                  | `docs/design/trading.md`: the user's path, the operator's panel; `PATCH /api/connections/:id/account` and `imageUrl` go | 3    |
+| 8b  | `feature/web-design-trading-tools`            | `docs/design/trading.md`: the create page, the time-frame select and its server list, the guide editor                  | 2    |
+| 9   | the operator's pages                          | `docs/design/admin.md`                                                                                                  | 3    |
+| 10  | the conversation with the client              | `docs/design/support-thread.md`: data, API, announcements, the privacy policy's new section                             | 3    |
+| 11  | the frame of the emails                       | `docs/design/emails.md`                                                                                                 | 2    |
+| 12  | the clean-up                                  | The old layer and the attribute are deleted; the duplicates the restructure left                                        | 2    |
 
-That is 29 points. The pages of data (`docs/design/data-pages.md`) belong to stages 5 and 6, where real data exists; the money
+That is 31 points (branch 8 was split in two on 2026-11-20: it held the user's trading path and the operator's tools, twice the size of branch 7). The pages of data (`docs/design/data-pages.md`) belong to stages 5 and 6, where real data exists; the money
 row of the home and the choice between manual and automatic trading come with them.
 
 ### What branch 2 changed in the rules above

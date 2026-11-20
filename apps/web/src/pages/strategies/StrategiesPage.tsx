@@ -1,122 +1,94 @@
-import { useEffect, useState } from 'react';
+import { useRef } from 'react';
 import { Link } from 'react-router';
-import type { AdminBot, CatalogBot } from '../../api/botsClient.js';
-import { describeError } from '../../api/messages.js';
-import { Alert } from '../../components/ui/Alert.js';
-import { buttonClassName } from '../../components/ui/Button.js';
-import { Layout } from '../../components/layout/Layout.js';
-import { LoadingState } from '../../components/ui/LoadingState.js';
-import { useAuth } from '../../contexts/AuthContext.js';
-import { TwoFactorNotice } from '../../components/auth/TwoFactorNotice.js';
-import { useBotsClient } from '../../contexts/BotsClientContext.js';
-import { useAdminAccess } from '../../hooks/useAdminAccess.js';
-import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
-import { BOT_STATUS_LABELS, BOT_STATUS_TONES } from './statusDisplay.js';
+import { OrPeek } from '../../dna/character/OrPeek.js';
+import { OR_ROOM } from '../../dna/character/orRoom.js';
+import { PlusIcon } from '../../dna/icons/icons.js';
+import { PageShell } from '../../dna/shell/PageShell.js';
+import { LoadingState } from '../../dna/system/LoadingState.js';
+import { PageLoadError } from '../../dna/system/PageLoadError.js';
+import { buttonClassName } from '../../dna/ui/buttons/buttonStyles.js';
+import { Card } from '../../dna/ui/surfaces/Card.js';
+import {
+  NEW_STRATEGY,
+  STRATEGIES_ADMIN_NOTE,
+  STRATEGIES_NONE,
+  STRATEGIES_NONE_ADMIN,
+  STRATEGIES_TITLE,
+} from '../../trading/content.js';
+import { RiskNote } from '../../trading/RiskNote.js';
+import { TwoFactorNote } from '../../trading/TwoFactorNote.js';
+import { StrategyRow } from './StrategyRow.js';
+import { useStrategiesPage } from './useStrategiesPage.js';
 
-/** The list of strategies, each with its state and the way to its page. */
+/** Nobody has made a strategy that this person can see: Or peeks over a plain card for a user, an operator sees a dashed note (no character in the operator's area). */
+const NoStrategies = ({ isAdmin }: { readonly isAdmin: boolean }) => {
+  const card = useRef<HTMLDivElement>(null);
+  if (isAdmin) {
+    return (
+      <div
+        role="note"
+        className="rounded-card border border-dashed border-line-strong p-6 text-center text-muted"
+      >
+        {STRATEGIES_NONE_ADMIN}
+      </div>
+    );
+  }
+  return (
+    <div className={`mx-auto w-full max-w-[560px] ${OR_ROOM}`}>
+      <Card as="section" ref={card} aria-label={STRATEGIES_TITLE} className="relative">
+        <OrPeek scope={card} />
+        <p className="text-lead">{STRATEGIES_NONE}</p>
+      </Card>
+    </div>
+  );
+};
+
+/**
+ * The strategies (docs/design/trading.md, round 1): the title, for an operator the note and the one orange button "אסטרטגיה חדשה", the
+ * risk box above the list, and the list as the rows of one card. Each row has its own outline button; no row is orange.
+ */
 export const StrategiesPage = () => {
-  const client = useBotsClient();
-  const { loading: authLoading } = useAuth();
-  const redirectOnUnverified = useRedirectOnEmailNotVerified();
-  const { isAdmin, needsTwoFactor } = useAdminAccess();
-
-  const [strategies, setStrategies] = useState<readonly (CatalogBot | AdminBot)[] | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (authLoading) return;
-    let cancelled = false;
-
-    // An admin also sees drafts and switched-off strategies, which the catalog hides.
-    const request: Promise<readonly (CatalogBot | AdminBot)[]> = isAdmin
-      ? client.admin.listBots()
-      : client.listBots();
-    request
-      .then((list) => {
-        if (!cancelled) setStrategies(list);
-      })
-      .catch((error: unknown) => {
-        if (cancelled || redirectOnUnverified(error)) return;
-        setLoadError(describeError(error));
-        setStrategies([]);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [client, isAdmin, authLoading, redirectOnUnverified]);
+  const { strategies, failure, retry, isAdmin, needsTwoFactor } = useStrategiesPage();
 
   return (
-    <Layout title="אסטרטגיות" maxWidth="lg">
-      {needsTwoFactor && <TwoFactorNotice />}
-      {isAdmin && (
-        <div className="flex items-center justify-between gap-4">
-          <p className="text-ink-muted">
-            כמנהלים אתם רואים את כל האסטרטגיות, כולל טיוטות ואסטרטגיות לא פעילות.
-          </p>
-          <Link to="/strategies/new" className={buttonClassName('primary', 'shrink-0')}>
-            אסטרטגיה חדשה
-          </Link>
+    <PageShell title={STRATEGIES_TITLE}>
+      <div className="flex w-full max-w-5xl flex-col gap-6 pb-8">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          {/* Focusable for `RouteFocus`, which lands here after a client-side route change. */}
+          <h1 tabIndex={-1} className="font-display text-display outline-none">
+            {STRATEGIES_TITLE}
+          </h1>
+          {isAdmin && (
+            <Link to="/strategies/new" className={buttonClassName('primary')}>
+              <PlusIcon />
+              {NEW_STRATEGY}
+            </Link>
+          )}
         </div>
-      )}
+        {isAdmin && <p className="text-muted">{STRATEGIES_ADMIN_NOTE}</p>}
+        {needsTwoFactor && <TwoFactorNote />}
 
-      {strategies === null && <LoadingState />}
-
-      {strategies !== null && loadError !== null && <Alert tone="error">{loadError}</Alert>}
-
-      {strategies !== null && loadError === null && strategies.length === 0 && (
-        <p className="text-ink-muted">
-          {isAdmin ? 'עדיין לא נוצרו אסטרטגיות.' : 'אין עדיין אסטרטגיות זמינות.'}
-        </p>
-      )}
-
-      {strategies !== null && strategies.length > 0 && (
-        <ul role="list" className="flex flex-col gap-3">
-          {strategies.map((strategy) => (
-            // One link covers the whole card (the heading link's ::after); the start button sits
-            // above it, so a card is never a link nested inside a link.
-            <li
-              key={strategy.id}
-              className="relative flex flex-col gap-3 rounded-xl border border-line p-4 transition-colors hover:bg-surface-secondary sm:flex-row sm:items-center sm:justify-between"
+        {failure !== null ? (
+          <PageLoadError error={failure.error} onRetry={retry} />
+        ) : strategies === null ? (
+          <LoadingState onRefresh={retry} />
+        ) : strategies.length === 0 ? (
+          <NoStrategies isAdmin={isAdmin} />
+        ) : (
+          <>
+            <RiskNote />
+            <ul
+              role="list"
+              aria-label={STRATEGIES_TITLE}
+              className="overflow-hidden rounded-card border border-line bg-surface shadow-(--sh-card)"
             >
-              <div className="min-w-0">
-                <h2 className="font-medium">
-                  <Link
-                    to={`/strategies/${strategy.id}`}
-                    className="outline-hidden after:absolute after:inset-0 after:rounded-xl focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-accent"
-                  >
-                    {strategy.name}
-                  </Link>
-                </h2>
-                {strategy.shortDescription !== undefined && (
-                  <p className="text-sm text-ink-muted">{strategy.shortDescription}</p>
-                )}
-                <p className="text-sm text-ink-muted">
-                  {strategy.symbol} · {strategy.timeframe}
-                </p>
-              </div>
-              <div className="flex shrink-0 items-center gap-3">
-                {isAdmin && (
-                  <span
-                    className={`rounded-full px-2.5 py-1 text-xs font-medium ${BOT_STATUS_TONES[strategy.status]}`}
-                  >
-                    {BOT_STATUS_LABELS[strategy.status]}
-                  </span>
-                )}
-                {strategy.status === 'active' && (
-                  <Link
-                    to={`/strategies/${strategy.id}/start`}
-                    aria-label={`להתחיל לסחור באסטרטגיה ${strategy.name}`}
-                    className={buttonClassName('primary', 'relative z-10 h-9 px-4 text-sm')}
-                  >
-                    להתחיל לסחור
-                  </Link>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Layout>
+              {strategies.map((strategy) => (
+                <StrategyRow key={strategy.id} strategy={strategy} showStatus={isAdmin} />
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+    </PageShell>
   );
 };

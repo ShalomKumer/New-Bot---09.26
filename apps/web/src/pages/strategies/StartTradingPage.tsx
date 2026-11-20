@@ -1,133 +1,87 @@
-import { useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
-import { exchangeIdSchema, isSupportedExchange } from '@app/shared';
-import type { ExchangeId } from '@app/shared';
-import type { CatalogBot, Connection } from '../../api/botsClient.js';
-import { ApiError } from '../../api/http.js';
-import { describeError } from '../../api/messages.js';
-import { Alert } from '../../components/ui/Alert.js';
-import { Layout } from '../../components/layout/Layout.js';
-import { LoadingState } from '../../components/ui/LoadingState.js';
-import { useBotsClient } from '../../contexts/BotsClientContext.js';
-import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
+import { Link } from 'react-router';
+import { PageShell } from '../../dna/shell/PageShell.js';
+import { LoadingState } from '../../dna/system/LoadingState.js';
+import { PageLoadError } from '../../dna/system/PageLoadError.js';
+import { Num } from '../../dna/ui/Num.js';
+import { inlineLinkClassName, textActionClassName } from '../../dna/ui/buttons/buttonStyles.js';
+import { Alert } from '../../dna/ui/feedback/Alert.js';
+import { Card } from '../../dna/ui/surfaces/Card.js';
+import { ExchangeChoice } from '../../trading/ExchangeChoice.js';
+import { GuideFlow } from '../../trading/GuideFlow.js';
 import { NotFoundPage } from '../system/NotFoundPage.js';
-import { ExchangePicker } from '../../components/exchange-account/ExchangePicker.js';
-import { GuideWizard } from '../../components/exchange-account/GuideWizard.js';
 import { StartKeyStep } from './StartKeyStep.js';
-import { parseWizardStep } from '../../components/exchange-account/wizardStep.js';
+import { useStartTradingPage } from './useStartTradingPage.js';
 
-type Load =
-  | { readonly status: 'loading' }
-  | { readonly status: 'not-found' }
-  | { readonly status: 'error'; readonly message: string }
-  | {
-      readonly status: 'ready';
-      readonly bot: CatalogBot;
-      readonly connections: readonly Connection[];
-    };
+const TITLE = 'התחלת מסחר';
 
-/** The path that starts a bot on a strategy: the exchange, its guide, the sub-account with its key, and the confirmation. */
+/**
+ * The path that starts a bot on a strategy (docs/design/trading.md, round 2): the exchange, its guide, the sub-account with its key and,
+ * in the same request, the risk disclosure. A timeline of dots leads it; no character on it (money and risk). A strategy that is not
+ * active, or that the person already runs, gets a sentence and no flow. The heading is one element in every state.
+ */
 export const StartTradingPage = () => {
-  const { id } = useParams<{ id: string }>();
-  const client = useBotsClient();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const redirectOnUnverified = useRedirectOnEmailNotVerified();
-
-  const [load, setLoad] = useState<Load>({ status: 'loading' });
-
-  useEffect(() => {
-    if (id === undefined) return;
-    let cancelled = false;
-
-    Promise.all([client.getBot(id), client.listConnections()])
-      .then(([bot, connections]) => {
-        if (cancelled) return;
-        setLoad({ status: 'ready', bot, connections });
-      })
-      .catch((error: unknown) => {
-        if (cancelled || redirectOnUnverified(error)) return;
-        if (error instanceof ApiError && error.status === 404) {
-          setLoad({ status: 'not-found' });
-          return;
-        }
-        setLoad({ status: 'error', message: describeError(error) });
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [id, client, redirectOnUnverified]);
+  const { id, load, retry, exchange, step, pickExchange, chooseExchange, goToStep } =
+    useStartTradingPage();
 
   if (id === undefined || load.status === 'not-found') return <NotFoundPage />;
-  if (load.status === 'loading') {
-    return (
-      <Layout title="התחלת מסחר">
-        <LoadingState />
-      </Layout>
-    );
-  }
-  if (load.status === 'error') {
-    return (
-      <Layout title="התחלת מסחר">
-        <Alert tone="error">{load.message}</Alert>
-      </Layout>
-    );
-  }
 
-  const { bot, connections } = load;
-  // A user runs a strategy once: do not offer the flow at all when they already have a bot on it.
-  const alreadyRunning = connections.some((connection) => connection.botId === bot.id);
-
-  // The URL is the flow's state: `?exchange=binance&step=3`. Anything it names that the strategy
-  // or the platform does not offer is ignored, and the user is back at the exchange choice.
-  const requested = exchangeIdSchema.safeParse(searchParams.get('exchange'));
-  const exchange: ExchangeId | null =
-    requested.success &&
-    isSupportedExchange(requested.data) &&
-    bot.supportedExchanges.includes(requested.data)
-      ? requested.data
-      : null;
-  const step = parseWizardStep(searchParams.get('step'));
-
-  const pickExchange = (id: ExchangeId) => setSearchParams({ exchange: id });
-  const chooseExchange = () => setSearchParams({});
+  const ready = load.status === 'ready' ? load : null;
+  // A person runs a strategy once: do not offer the flow at all when they already have a bot on it.
+  const alreadyRunning =
+    ready !== null && ready.connections.some((connection) => connection.botId === ready.bot.id);
 
   return (
-    <Layout title="התחלת מסחר" maxWidth="lg">
-      <p className="text-ink-muted">
-        אסטרטגיה:{' '}
-        <Link
-          to={`/strategies/${bot.id}`}
-          className="font-medium text-ink underline underline-offset-4"
-        >
-          {bot.name}
-        </Link>{' '}
-        · {bot.symbol} · {bot.timeframe}
-      </p>
+    <PageShell title={TITLE}>
+      <div className="flex w-full max-w-3xl flex-col gap-6 pb-8">
+        {/* Focusable for `RouteFocus`, which lands here after a client-side route change. */}
+        <h1 tabIndex={-1} className="font-display text-display outline-none">
+          {TITLE}
+        </h1>
 
-      <section className="flex flex-col gap-4 border-t border-line pt-8">
-        {bot.status !== 'active' ? (
-          <Alert tone="info">האסטרטגיה אינה פעילה כרגע, ולכן אי אפשר להתחיל לסחור בה.</Alert>
-        ) : alreadyRunning ? (
-          <Alert tone="info">
-            כבר יש לך בוט על האסטרטגיה הזו.{' '}
-            <Link to="/bots" className="font-medium underline underline-offset-4">
-              לבוטים שלי
-            </Link>
-          </Alert>
-        ) : exchange === null ? (
-          <ExchangePicker supportedExchanges={bot.supportedExchanges} onPick={pickExchange} />
-        ) : (
-          <GuideWizard
-            key={exchange}
-            exchange={exchange}
-            step={step ?? 1}
-            onStep={(next) => setSearchParams({ exchange, step: String(next) })}
-            onLeave={chooseExchange}
-            keyStep={(props) => <StartKeyStep bot={bot} exchange={exchange} {...props} />}
-          />
+        {load.status === 'loading' && <LoadingState onRefresh={retry} />}
+        {load.status === 'error' && <PageLoadError error={load.error} onRetry={retry} />}
+
+        {ready !== null && (
+          <>
+            <p className="text-muted">
+              אסטרטגיה:{' '}
+              <Link to={`/strategies/${ready.bot.id}`} className={inlineLinkClassName}>
+                {ready.bot.name}
+              </Link>{' '}
+              · <Num>{ready.bot.symbol}</Num> · <Num>{ready.bot.timeframe}</Num>
+            </p>
+
+            <Card as="section" aria-label={TITLE}>
+              {ready.bot.status !== 'active' ? (
+                <Alert tone="info">האסטרטגיה אינה פעילה כרגע, ולכן אי אפשר להתחיל לסחור בה.</Alert>
+              ) : alreadyRunning ? (
+                <Alert tone="info">
+                  כבר יש לך בוט על האסטרטגיה הזו.{' '}
+                  <Link to="/bots" className={textActionClassName('link', 'underline')}>
+                    לבוטים שלי
+                  </Link>
+                </Alert>
+              ) : exchange === null ? (
+                <ExchangeChoice
+                  supportedExchanges={ready.bot.supportedExchanges}
+                  onPick={pickExchange}
+                />
+              ) : (
+                <GuideFlow
+                  key={exchange}
+                  exchange={exchange}
+                  screen={step}
+                  onScreen={goToStep}
+                  onLeave={chooseExchange}
+                  keyStep={(props) => (
+                    <StartKeyStep bot={ready.bot} exchange={exchange} {...props} />
+                  )}
+                />
+              )}
+            </Card>
+          </>
         )}
-      </section>
-    </Layout>
+      </div>
+    </PageShell>
   );
 };

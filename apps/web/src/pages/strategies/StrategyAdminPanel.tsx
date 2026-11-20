@@ -1,21 +1,46 @@
-import type { BotStatus } from '@app/shared';
-import { Alert } from '../../components/ui/Alert.js';
-import { Button } from '../../components/ui/Button.js';
-import { CopyButton } from '../../components/ui/CopyButton.js';
-import { Input } from '../../components/ui/Input.js';
-import { Textarea } from '../../components/ui/Textarea.js';
-import { TextButton } from '../../components/ui/TextButton.js';
-import { BOT_STATUS_LABELS, BOT_STATUS_NOTES, BOT_STATUS_TONES } from './statusDisplay.js';
+import { useEffect, useRef } from 'react';
+import { Button } from '../../dna/ui/buttons/Button.js';
+import { CopyButton } from '../../dna/ui/buttons/CopyButton.js';
+import { TextButton } from '../../dna/ui/buttons/TextButton.js';
+import { ConfirmDialog } from '../../dna/ui/dialog/ConfirmDialog.js';
+import { Alert } from '../../dna/ui/feedback/Alert.js';
+import { Input } from '../../dna/ui/fields/Input.js';
+import { Textarea } from '../../dna/ui/fields/Textarea.js';
+import { Card } from '../../dna/ui/surfaces/Card.js';
+import { BOT_STATUS_NOTES } from './statusDisplay.js';
+import {
+  DELETE_BODY,
+  DELETE_CONFIRM,
+  PANEL_DELETE,
+  PANEL_DETAILS,
+  PANEL_SECRET,
+  PANEL_STATUS,
+  PANEL_TITLE,
+  RETIRED_NOTE,
+  ROTATE_BODY,
+  ROTATE_BUTTON,
+  ROTATE_CONFIRM,
+  ROTATE_TITLE,
+  SECRET_ONCE,
+  SWITCH_OFF_BODY,
+  SWITCH_OFF_CONFIRM,
+  SWITCH_OFF_CONSEQUENCE,
+  deleteTitle,
+  statusActionLabel,
+  switchOffTitle,
+} from './panelContent.js';
+import { StrategyStatusFlag } from './StrategyStatusFlag.js';
 import { useStrategyAdminPanel, type StrategyAdminPanelProps } from './useStrategyAdminPanel.js';
 
-/** The admin only ever publishes, switches off, or switches back on - retiring stays an API-only act. */
-const actionLabel = (from: BotStatus, to: BotStatus): string =>
-  to === 'paused' ? 'השבתה' : from === 'draft' ? 'פרסום' : 'הפעלה';
+/** A section of the panel: a line above it (but the first) and its own heading, which can take the focus when the section changes under the person. */
+const SECTION = 'flex flex-col gap-3 border-t border-line pt-6';
 
 /**
- * The admin's controls, shown on the strategy's own page: publish / switch off / switch on, edit
- * the details, replace the webhook secret. Hiding this from non-admins is only a convenience -
- * the API's `requireRole('admin')` is the real boundary.
+ * The operator's management panel on the page of one strategy (docs/design/trading.md, round 4): one clean card, no character, four
+ * sections - the status, the details, the webhook secret and, on a draft, its deletion. No filled button in it (the orange is "להתחיל
+ * לסחור" on the page): publish, switch on, save and rotate are outlines; red appears only on deleting the draft. Switching off,
+ * rotating the secret and deleting a draft ask first, in the shared dialog; publishing and switching on are not asked. Hiding it from
+ * a person who is not an operator is a convenience - the API's `requireRole('admin')` is the boundary.
  */
 export const StrategyAdminPanel = (props: StrategyAdminPanelProps) => {
   const {
@@ -28,15 +53,18 @@ export const StrategyAdminPanel = (props: StrategyAdminPanelProps) => {
     changingStatus,
     confirmingSwitchOff,
     setConfirmingSwitchOff,
+    closeSwitchOff,
     rotating,
     rotateError,
     rotatedSecret,
     confirmingRotate,
     setConfirmingRotate,
+    closeRotate,
     deleting,
     deleteError,
     confirmingDelete,
     setConfirmingDelete,
+    closeDelete,
     currentValues,
     nextStatuses,
     mutating,
@@ -47,96 +75,78 @@ export const StrategyAdminPanel = (props: StrategyAdminPanelProps) => {
     handleRotateSecret,
   } = useStrategyAdminPanel(props);
 
+  // The button that was pressed leaves when the state changes ("השבתה" becomes "הפעלה"), so the focus goes to the heading of the
+  // section that changed (iron rule A3), and to the one-time notice when the new secret arrives. They run after the dialog's own
+  // close (a child's effect runs first), so the page is not inert any more.
+  const statusHeading = useRef<HTMLHeadingElement>(null);
+  const lastStatus = useRef(bot.status);
+  useEffect(() => {
+    if (lastStatus.current !== bot.status) statusHeading.current?.focus();
+    lastStatus.current = bot.status;
+  }, [bot.status]);
+  const secretNote = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (rotatedSecret !== null) secretNote.current?.focus();
+  }, [rotatedSecret]);
+
   return (
-    <>
-      <div className="flex items-center justify-between gap-4 border-t border-line pt-6">
-        <h2 className="text-lg font-semibold tracking-tight">ניהול</h2>
-        <div className="flex items-center gap-3">
-          <p dir="ltr" className="text-sm text-ink-muted">
+    <Card as="section" aria-labelledby="admin-panel">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="admin-panel" className="text-section font-semibold">
+          {PANEL_TITLE}
+        </h2>
+        <div className="flex flex-wrap items-center gap-3">
+          <bdi dir="ltr" className="text-small text-muted">
             {bot.key}
-          </p>
-          <span
-            className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${BOT_STATUS_TONES[bot.status]}`}
-          >
-            {BOT_STATUS_LABELS[bot.status]}
-          </span>
+          </bdi>
+          <StrategyStatusFlag status={bot.status} />
         </div>
       </div>
 
-      <section className="flex flex-col gap-3">
-        <h3 className="font-semibold tracking-tight">סטטוס</h3>
-        <p className="text-sm text-ink-muted">{BOT_STATUS_NOTES[bot.status]}</p>
-
-        {statusError !== null && <Alert tone="error">{statusError}</Alert>}
-
+      <section aria-labelledby="panel-status" className="flex flex-col gap-3">
+        <h3
+          id="panel-status"
+          ref={statusHeading}
+          tabIndex={-1}
+          className="text-field font-semibold outline-none"
+        >
+          {PANEL_STATUS}
+        </h3>
+        <p className="text-small text-muted">{BOT_STATUS_NOTES[bot.status]}</p>
+        {statusError !== null && !confirmingSwitchOff && <Alert tone="error">{statusError}</Alert>}
         {nextStatuses.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
-            {nextStatuses.map((next) =>
-              next === 'paused' ? (
-                <div key={next} className="flex flex-wrap items-center gap-2">
-                  {confirmingSwitchOff ? (
-                    <>
-                      <span className="text-sm text-ink-muted">
-                        להשבית? הבוטים של כל המשתמשים על האסטרטגיה יופסקו אוטומטית והם יקבלו על כך
-                        מייל. כשתחזירו אותה לפעילות הבוטים יישארו כבויים, ורק המשתמשים יוכלו להפעיל
-                        אותם.
-                      </span>
-                      <Button
-                        variant="secondary"
-                        loading={changingStatus}
-                        disabled={mutating}
-                        onClick={() => handleChangeStatus(next)}
-                        className="h-9 px-4 text-sm"
-                      >
-                        כן, להשבית
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        disabled={changingStatus}
-                        onClick={() => setConfirmingSwitchOff(false)}
-                        autoFocus
-                        className="h-9 px-4 text-sm"
-                      >
-                        ביטול
-                      </Button>
-                    </>
-                  ) : (
-                    <Button
-                      variant="secondary"
-                      disabled={mutating}
-                      onClick={() => setConfirmingSwitchOff(true)}
-                      className="h-9 px-4 text-sm"
-                    >
-                      {actionLabel(bot.status, next)}
-                    </Button>
-                  )}
-                </div>
-              ) : (
-                <Button
-                  key={next}
-                  variant="secondary"
-                  loading={changingStatus}
-                  disabled={mutating}
-                  onClick={() => handleChangeStatus(next)}
-                  className="h-9 px-4 text-sm"
-                >
-                  {actionLabel(bot.status, next)}
-                </Button>
-              ),
-            )}
+          <div className="flex flex-wrap items-center gap-3">
+            {nextStatuses.map((next) => (
+              <Button
+                key={next}
+                variant="outline"
+                loading={next !== 'paused' && changingStatus}
+                disabled={mutating}
+                onClick={() =>
+                  next === 'paused' ? setConfirmingSwitchOff(true) : handleChangeStatus(next)
+                }
+              >
+                {statusActionLabel(bot.status, next)}
+              </Button>
+            ))}
           </div>
         )}
       </section>
 
-      <section className="flex flex-col gap-4 border-t border-line pt-6">
-        <h3 className="font-semibold tracking-tight">עריכת פרטים</h3>
-
+      <section aria-labelledby="panel-details" className={SECTION}>
+        <h3 id="panel-details" className="text-field font-semibold">
+          {PANEL_DETAILS}
+        </h3>
         {bot.status === 'retired' ? (
-          <p className="text-sm text-ink-muted">אסטרטגיה שהוצאה משימוש אינה ניתנת לעריכה.</p>
+          <p className="text-small text-muted">{RETIRED_NOTE}</p>
         ) : (
-          <form ref={formRef} noValidate onSubmit={handleSave} className="flex flex-col gap-5">
+          <form
+            ref={formRef}
+            noValidate
+            onSubmit={handleSave}
+            className="flex flex-col gap-(--sp-field)"
+          >
             {formError !== null && <Alert tone="error">{formError}</Alert>}
-
             <Input
               label="שם"
               name="name"
@@ -179,116 +189,103 @@ export const StrategyAdminPanel = (props: StrategyAdminPanelProps) => {
               error={errors.description}
               readOnly={saving}
             />
-            <Input
-              label="קישור לתמונה"
-              name="imageUrl"
-              dir="ltr"
-              value={currentValues.imageUrl}
-              onChange={update('imageUrl')}
-              error={errors.imageUrl}
-              readOnly={saving}
-            />
-
-            <Button type="submit" loading={saving} disabled={mutating} className="mt-1 w-full">
+            <Button
+              type="submit"
+              variant="outline"
+              loading={saving}
+              disabled={mutating}
+              className="self-start"
+            >
               שמירה
             </Button>
           </form>
         )}
       </section>
 
-      <section className="flex flex-col gap-3 border-t border-line pt-6">
-        <h3 className="font-semibold tracking-tight">סוד ה-webhook</h3>
-
-        {rotateError !== null && <Alert tone="error">{rotateError}</Alert>}
-
-        {rotatedSecret !== null ? (
-          <div className="flex flex-col gap-1.5">
-            <p className="text-sm text-down">
-              מוצג פעם אחת בלבד ולא ניתן לשחזר אותו - שמרו אותו עכשיו.
+      <section aria-labelledby="panel-secret" className={SECTION}>
+        <h3 id="panel-secret" className="text-field font-semibold">
+          {PANEL_SECRET}
+        </h3>
+        {rotateError !== null && !confirmingRotate && <Alert tone="error">{rotateError}</Alert>}
+        {rotatedSecret !== null && (
+          <div className="flex flex-col gap-2">
+            <p ref={secretNote} tabIndex={-1} className="text-small font-medium outline-none">
+              {SECRET_ONCE}
             </p>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-3">
               <code
                 dir="ltr"
-                className="min-w-0 flex-1 select-all break-all rounded-xl border border-line bg-surface-secondary px-4 py-2.5 text-sm"
+                className="min-w-0 flex-1 select-all break-all rounded-alert border border-line bg-surface-2 px-4 py-2.5 font-mono text-label"
               >
                 {rotatedSecret}
               </code>
               <CopyButton value={rotatedSecret} />
             </div>
           </div>
-        ) : confirmingRotate ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm text-ink-muted">הסוד הקודם יפסיק לעבוד מיד. להחליף?</span>
-            <Button
-              variant="secondary"
-              loading={rotating}
-              onClick={handleRotateSecret}
-              className="h-9 px-4 text-sm"
-            >
-              כן, להחליף
-            </Button>
-            <Button
-              variant="secondary"
-              disabled={rotating}
-              onClick={() => setConfirmingRotate(false)}
-              autoFocus
-              className="h-9 px-4 text-sm"
-            >
-              ביטול
-            </Button>
-          </div>
-        ) : (
-          <Button
-            variant="secondary"
-            onClick={() => setConfirmingRotate(true)}
-            className="self-start"
-          >
-            החלפת הסוד
-          </Button>
         )}
+        <Button
+          variant="outline"
+          disabled={mutating || rotating}
+          onClick={() => setConfirmingRotate(true)}
+          className="self-start"
+        >
+          {ROTATE_BUTTON}
+        </Button>
       </section>
 
       {bot.status === 'draft' && (
-        <section className="flex flex-col gap-3 border-t border-line pt-6">
-          <h3 className="font-semibold tracking-tight">מחיקת טיוטה</h3>
-
-          {deleteError !== null && <Alert tone="error">{deleteError}</Alert>}
-
-          {confirmingDelete ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm text-ink-muted">
-                למחוק את הטיוטה לצמיתות? המזהה שלה ישתחרר.
-              </span>
-              <Button
-                variant="secondary"
-                loading={deleting}
-                onClick={handleDelete}
-                className="h-9 px-4 text-sm"
-              >
-                כן, למחוק
-              </Button>
-              <Button
-                variant="secondary"
-                disabled={deleting}
-                onClick={() => setConfirmingDelete(false)}
-                autoFocus
-                className="h-9 px-4 text-sm"
-              >
-                ביטול
-              </Button>
-            </div>
-          ) : (
-            <TextButton
-              tone="danger"
-              disabled={mutating}
-              onClick={() => setConfirmingDelete(true)}
-              className="-ms-3 self-start"
-            >
-              מחיקת הטיוטה
-            </TextButton>
-          )}
+        <section aria-labelledby="panel-delete" className={SECTION}>
+          <h3 id="panel-delete" className="text-field font-semibold">
+            {PANEL_DELETE}
+          </h3>
+          {deleteError !== null && !confirmingDelete && <Alert tone="error">{deleteError}</Alert>}
+          <TextButton
+            tone="danger"
+            aria-disabled={mutating || undefined}
+            onClick={() => setConfirmingDelete(true)}
+            className="-ms-2.5 self-start"
+          >
+            {DELETE_CONFIRM}
+          </TextButton>
         </section>
       )}
-    </>
+
+      <ConfirmDialog
+        open={confirmingSwitchOff}
+        title={switchOffTitle(bot.name)}
+        tone="careful"
+        confirmLabel={SWITCH_OFF_CONFIRM}
+        consequence={SWITCH_OFF_CONSEQUENCE}
+        confirming={changingStatus}
+        onConfirm={() => handleChangeStatus('paused')}
+        onCancel={closeSwitchOff}
+      >
+        <p>{SWITCH_OFF_BODY}</p>
+        {statusError !== null && <Alert tone="error">{statusError}</Alert>}
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={confirmingRotate}
+        title={ROTATE_TITLE}
+        tone="careful"
+        confirmLabel={ROTATE_CONFIRM}
+        confirming={rotating}
+        onConfirm={handleRotateSecret}
+        onCancel={closeRotate}
+      >
+        <p>{ROTATE_BODY}</p>
+        {rotateError !== null && <Alert tone="error">{rotateError}</Alert>}
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={confirmingDelete}
+        title={deleteTitle(bot.name)}
+        confirmLabel={DELETE_CONFIRM}
+        confirming={deleting}
+        onConfirm={handleDelete}
+        onCancel={closeDelete}
+      >
+        <p>{DELETE_BODY}</p>
+        {deleteError !== null && <Alert tone="error">{deleteError}</Alert>}
+      </ConfirmDialog>
+    </Card>
   );
 };

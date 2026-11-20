@@ -72,7 +72,6 @@ export const useStrategyCreatePage = () => {
           ? { shortDescription: values.shortDescription.trim() }
           : {}),
         ...(values.description.trim() !== '' ? { description: values.description.trim() } : {}),
-        ...(values.imageUrl.trim() !== '' ? { imageUrl: values.imageUrl.trim() } : {}),
       });
       setCreated({ id: bot.id, webhookSecret });
     } catch (error) {

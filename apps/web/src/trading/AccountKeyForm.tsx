@@ -1,13 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
-import { invalidFieldsOf } from '../../api/fieldErrors.js';
-import { describeError } from '../../api/messages.js';
-import { Alert } from '../ui/Alert.js';
-import { Button } from '../ui/Button.js';
-import { Input } from '../ui/Input.js';
-import { RiskCheckbox } from '../form/LegalCheckboxes.js';
-import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
-import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
+import { invalidFieldsOf } from '../api/fieldErrors.js';
+import { describeError } from '../api/messages.js';
+import { RiskCheckbox } from '../dna/form/RiskCheckbox.js';
+import { Button } from '../dna/ui/buttons/Button.js';
+import { Alert } from '../dna/ui/feedback/Alert.js';
+import { Input } from '../dna/ui/fields/Input.js';
+import { useFocusFirstInvalid } from '../hooks/useFocusFirstInvalid.js';
+import { useRedirectOnEmailNotVerified } from '../hooks/useRedirectOnEmailNotVerified.js';
 import {
   validateApiKey,
   validateApiSecret,
@@ -43,35 +43,39 @@ const validate = (values: AccountFormValues): Errors => ({
 const hasErrors = (errors: Errors): boolean =>
   Object.values(errors).some((message) => message !== undefined);
 
-export interface AccountFormProps {
+export interface AccountKeyFormProps {
   /** What the one button says, because it is the caller that knows what pressing it does. */
   readonly submitLabel: string;
-  /** Values to start from, e.g. when the user comes back to change what they typed. */
+  /** Values to start from, e.g. when the person comes back to change what they typed. */
   readonly initial?: AccountFormValues;
   /**
-   * Adds the box for the risk disclosure above the button, and keeps the form from being sent until
-   * it is ticked. For starting a bot - a bot that moves to another account has been started already.
+   * Adds the box for the risk disclosure above the button, and keeps the form from being sent until it is ticked. For starting a bot - a
+   * bot that moves to another account has been started already.
    */
   readonly requireRisk?: boolean;
   /**
-   * Does what the form is for with the typed values. Resolves when it worked; rejects with the
-   * API's error otherwise, and the form then keeps what was typed for another try.
+   * Does what the form is for with the typed values. Resolves when it worked; rejects with the API's error otherwise, and the form then
+   * keeps what was typed for another try.
    */
   readonly onSubmit: (values: AccountFormValues) => Promise<void>;
+  /** Says when the form starts sending and when it is done - and `false` when it goes away - so the page can hold what would leave it. */
+  readonly onBusyChange?: ((busy: boolean) => void) | undefined;
 }
 
 /**
- * The sub-account and its key: four fields, checked here for the obvious mistakes and by the API
- * for everything else. Starting a bot and moving one to another account both end in this form -
- * what they do with it differs, and that is the caller's. The secret is dropped from memory once
- * the caller has it.
+ * The sub-account and its key (docs/design/trading.md, round 2): four fields, checked here for the obvious mistakes and by the API for
+ * everything else. Starting a bot and moving one to another account both end in this form - what they do with it differs, and that is
+ * the caller's. The key screen has no character and no sticker (money and risk): a mistake is under its field (an icon, words and a
+ * thick edge) and the focus goes to the first bad field. While it sends the fields are read-only and the button `aria-disabled`, never
+ * `disabled`. The secret is dropped from memory once the caller has it.
  */
-export const AccountForm = ({
+export const AccountKeyForm = ({
   submitLabel,
   initial = EMPTY,
   requireRisk = false,
   onSubmit,
-}: AccountFormProps) => {
+  onBusyChange,
+}: AccountKeyFormProps) => {
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
   const { formRef, focusFirstInvalid } = useFocusFirstInvalid();
 
@@ -81,6 +85,11 @@ export const AccountForm = ({
   const [riskError, setRiskError] = useState<string | undefined>(undefined);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    onBusyChange?.(submitting);
+    return () => onBusyChange?.(false);
+  }, [submitting, onBusyChange]);
 
   const update = (field: Field) => (event: ChangeEvent<HTMLInputElement>) => {
     const { value } = event.target;
@@ -138,7 +147,12 @@ export const AccountForm = ({
   };
 
   return (
-    <form ref={formRef} noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
+    <form
+      ref={formRef}
+      noValidate
+      onSubmit={handleSubmit}
+      className="flex flex-col gap-(--sp-field)"
+    >
       {formError !== null && <Alert tone="error">{formError}</Alert>}
 
       <Input
@@ -194,7 +208,7 @@ export const AccountForm = ({
         />
       )}
 
-      <Button type="submit" loading={submitting} className="mt-1 w-full">
+      <Button type="submit" loading={submitting} className="w-full">
         {submitLabel}
       </Button>
     </form>

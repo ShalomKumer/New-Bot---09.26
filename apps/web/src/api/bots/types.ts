@@ -13,7 +13,6 @@ export interface CatalogBot {
   readonly name: string;
   readonly shortDescription?: string;
   readonly description?: string;
-  readonly imageUrl?: string;
   readonly symbol: string;
   readonly timeframe: string;
   readonly supportedExchanges: readonly ExchangeId[];
@@ -37,7 +36,6 @@ export interface CreateBotInput {
   readonly name: string;
   readonly shortDescription?: string;
   readonly description?: string;
-  readonly imageUrl?: string;
   readonly symbol: string;
   readonly timeframe: string;
   readonly supportedExchanges?: readonly ExchangeId[];
@@ -47,7 +45,6 @@ export interface UpdateBotInput {
   readonly name?: string;
   readonly shortDescription?: string;
   readonly description?: string;
-  readonly imageUrl?: string;
   readonly symbol?: string;
   readonly timeframe?: string;
   readonly supportedExchanges?: readonly ExchangeId[];

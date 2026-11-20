@@ -14,6 +14,12 @@ export interface ConfirmDialogProps {
   readonly consequence?: ReactNode;
   /** A verb that names the act, never "אישור" or "כן" ("מחיקת הבוט"): colour is not the only sign (rule A4). */
   readonly confirmLabel: string;
+  /**
+   * The weight of the act. `danger` (the default) is a deletion: the red button with the trash. `careful` is an act that turns something
+   * off or replaces it ("השבתת הבוט", "החלפת הסוד"): the thick outline, not red - red is for deleting only (rule 9 of docs/design.md,
+   * rule 3 of docs/design/trading.md).
+   */
+  readonly tone?: 'danger' | 'careful';
   /** The way out; "ביטול" unless the page says better. */
   readonly cancelLabel?: string;
   readonly onConfirm: () => void;
@@ -36,6 +42,7 @@ export const ConfirmDialog = ({
   children,
   consequence,
   confirmLabel,
+  tone = 'danger',
   cancelLabel = 'ביטול',
   onConfirm,
   onCancel,
@@ -46,6 +53,13 @@ export const ConfirmDialog = ({
   const opener = useRef<Element | null>(null);
   const titleId = useId();
   const bodyId = useId();
+  const consequenceId = useId();
+  // What a screen reader reads on opening: the sentence and, when there is one, what the act does to money or positions - the one thing
+  // a person must not miss on a question that cannot be undone, so it is part of the dialog's description and not only on the page.
+  const describedBy =
+    [children !== undefined ? bodyId : null, consequence !== undefined ? consequenceId : null]
+      .filter((id) => id !== null)
+      .join(' ') || undefined;
 
   // The caller's `open` is the truth: the element is opened and closed to match it.
   useEffect(() => {
@@ -82,7 +96,7 @@ export const ConfirmDialog = ({
       ref={dialog}
       role="alertdialog"
       aria-labelledby={titleId}
-      aria-describedby={children !== undefined ? bodyId : undefined}
+      aria-describedby={describedBy}
       onCancel={ask}
       onClose={closedByTheBrowser}
       className="m-auto w-[min(30rem,calc(100%-2rem))] max-w-none rounded-dialog border border-line bg-surface p-5.5 text-ink shadow-(--sh-card) backdrop:bg-ink/55 min-[520px]:p-6.5"
@@ -97,13 +111,21 @@ export const ConfirmDialog = ({
             {children}
           </div>
         )}
-        {consequence !== undefined && <SeriousNote>{consequence}</SeriousNote>}
+        {consequence !== undefined && (
+          <div id={consequenceId}>
+            <SeriousNote>{consequence}</SeriousNote>
+          </div>
+        )}
         <div className="flex flex-col gap-3 min-[520px]:flex-row min-[520px]:justify-start">
           <Button ref={cancel} variant="outline" onClick={onCancel} disabled={confirming}>
             {cancelLabel}
           </Button>
-          <Button variant="danger" onClick={onConfirm} loading={confirming}>
-            {!confirming && <TrashIcon />}
+          <Button
+            variant={tone === 'danger' ? 'danger' : 'outline-thick'}
+            onClick={onConfirm}
+            loading={confirming}
+          >
+            {tone === 'danger' && !confirming && <TrashIcon />}
             {confirmLabel}
           </Button>
         </div>

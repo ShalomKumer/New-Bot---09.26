@@ -6,7 +6,7 @@ import { Num } from '../../../dna/ui/Num.js';
 import { botStateOf } from '../../../lib/bots/botState.js';
 import { UNKNOWN_STRATEGY_NAME } from '../../../lib/bots/botWords.js';
 import { manageLabel, PANEL_MANAGE } from '../../../home/panelContent.js';
-import { BotStatePill } from './BotStatePill.js';
+import { BotStatePill } from '../../../trading/BotStatePill.js';
 
 /**
  * One bot as a row (docs/design/home.md, the "רשימה" layout): the strategy's name (`h3`), "ETHUSDT · 4h · Binance · <the sub-account's

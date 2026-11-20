@@ -245,6 +245,91 @@ headings, ids and every `aria-*` reference, names, lists, dialog, one filled but
   that host (rules L7 and C3). No page shows it, and the design draws no field. **Recommended:** remove it from the form and from the
   API together in stage 4 (the user moved the API's part from the restructure to stage 4 on 2026-11-03: a removal changes
   behaviour); the alternative is an upload of our own, like the guide's pictures. Removing or uploading is not answered
-  yet; the design assumes the removal.
+  yet; the design assumes the removal. **Done in branch 8a (2026-11-20): removed from the form and from the API together.**
 - **Postponed by the user:** the identifier's type, the secret and the alert message (above).
 - **Carried over:** Or's idle sway loops for ever on the pages that show it (WCAG 2.2.2), the site's name and logo.
+
+## What stage 4 built (branch 8a, `feature/web-design-trading`, 2026-11-20)
+
+The user's trading path, in code, on the DNA, as approved in the rounds above - and the two removals the user decided. The plan was
+approved by the user on 2026-11-20, together with a **split of branch 8 in two** (this file holds both the user's path and the operator's
+tools, about twice the size of branch 7): **8a** is this one (3 points); **8b**, `feature/web-design-trading-tools` (2 points), is the
+create page, the time-frame select with its list kept on the server, and the guide editor on the DNA. The stage is now 31 points. The user
+also said yes to five more Tabler icons and to one QA agent.
+
+**Where it lives**
+
+| Piece                 | File                                                                                    | What it is                                                                                                                                                                                      |
+| --------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The strategies        | `pages/strategies/StrategiesPage.tsx`, `StrategyRow.tsx`, `useStrategiesPage.ts`        | The rows of one card: tile, name as a link that covers the row, chips, an outline button. The risk in the serious zone above; Or over the empty card for a user, a dashed note for an operator. |
+| One strategy          | `StrategyDetailPage.tsx`, `WhatHappens.tsx`, `useStrategyPage.ts`                       | The chips, for an operator the state, the description, the three steps, the risk with what the bot trades with, the one orange button. The heading is one element in every state.               |
+| The operator's panel  | `StrategyAdminPanel.tsx`, `useStrategyAdminPanel.ts`, `panelContent.ts`                 | One clean card, four sections, no filled button; switching off and replacing the secret ask in the dialog (the careful weight), deleting a draft is the red one.                                |
+| The line of dots      | `dna/flow/StepTimeline.tsx`                                                             | A dot for each step (a check on what is done, `aria-current="step"`, 44 x 44 px, every dot a jump); a bar that opens above eight steps, and on a phone from six.                                |
+| The path              | `trading/GuideFlow.tsx`, `ExchangeChoice.tsx`, `AccountKeyForm.tsx`, `useGuide.ts`      | The exchange, the guide, the key (and on the path that moves a bot, the confirmation as the last dot, locked until a key was checked). The URL is the place: `?exchange=&step=`.                |
+| The two paths         | `pages/strategies/StartTradingPage.tsx`, `pages/my-bots/SwitchAccountPage.tsx`          | The page of each: starting a bot, and moving one to another account (two lines, one under the other, and the three points in the serious zone).                                                 |
+| My bots               | `pages/my-bots/MyBotsPage.tsx`, `BotRow.tsx`, `useBotRow.ts`, `ReplaceKeyForm.tsx`      | A clean card for each bot; the switch holds itself; turning off and deleting in the dialog; the new key in a grey area inside the card.                                                         |
+| The guide editor      | `pages/guides/GuideEditPage.tsx`, `trading/guideEdit.ts`                                | The old editor on a page of its own (`/guides/:exchange/edit`, behind the admin guard); 8b rebuilds it. `?return=` brings the operator back to the very screen they left.                       |
+| The dialog's weights  | `dna/ui/dialog/ConfirmDialog.tsx`                                                       | `tone`: `danger` (the red button with the trash, for deleting) or `careful` (the thick outline, for turning off and replacing).                                                                 |
+| The strategy's pieces | `dna/trading/` (`StrategyTile`, `PairChips`, `GuideBlocks`), `trading/BotStatePill.tsx` | The tile, the chips of the pair, the time frame and the exchange, the guide's paragraphs and screenshots, the state of a bot as a flag.                                                         |
+| The words             | `trading/content.ts`, `pages/strategies/panelContent.ts`, `pages/my-bots/botNotes.ts`   | One place to read them; the risk sentence is pinned to the disclosure's own by a test.                                                                                                          |
+
+**The two removals** (the user's decisions, 2026-10-27 and 2026-11-03, `docs/restructure.md`): `PATCH /api/connections/:id/account` and the
+card's "שינוי שם התת-חשבון" are gone from the API, the web client and the page (a call to the old address is a 404 and writes nothing, pinned
+by a test; the audit action `connection.account_rename` stays so old entries of the security log keep their words). A strategy's
+`imageUrl` is gone from the model, the schemas, the answers, the types and both forms in one commit (a body that names it is a 400, because
+the schemas are `.strict()`; stored values stay in the database unused, no real user had one). Iron rule L7 says so.
+
+**What I decided, for the user to know**
+
+1. **Branch 8 was split** (above): the stage went from 29 to 31 points, 16 of them finished.
+2. **The guide editor is a page of its own**, `/guides/:exchange/edit`: ADR-1 does not let a page of the new look import the editor of the old
+   one, and a link is not an import. It is still the old look until 8b. The way back is `?return=`, and only the two flow screens of the app
+   (`/strategies/:id/start`, `/bots/:id/switch-account`, with a query of plain characters) are ever followed.
+3. **The time frame stays a text field** in the panel; the select with its list on the server is 8b.
+4. **The panel's switching off and replacing the secret are the careful weight** (the thick outline); only deleting a draft is red (rule 3 of
+   "The rules these pages set").
+5. **The line of dots counts the choice of the exchange as step 1**, so a guide of two steps is a line of four; the URL's `?step=` keeps its
+   meaning (a guide step by its number, or `connect`).
+6. **No banner over the bots** ("a strategy was switched off", "a strategy is back", "no connectivity"): each card says it, as the design has it.
+   The control panel of the home page keeps its own notes.
+7. **A phone gets a bar from six steps**, not nine: five dots of 44 px fit the card, six do not.
+8. **"מצב המסחר" and `/bots/:id`** (the mode and a bot's own page) are not here: they belong to the pages of data, stages 5 and 6.
+
+A text of mine, not the site's: the sentence about open positions in the question that switches a strategy off ("פוזיציות פתוחות של
+המשתמשים נשארות פתוחות..."), the body of the question that turns a bot off ("הבוט יפסיק לבצע עבורכם עסקאות..."), the question's titles, and "המתג
+נעול עד שתסגרו את הטופס".
+
+**The browser walk** (real `App`, a fake client, a temporary page that was deleted; 1024 and 375 px, light and dark): the strategies, the
+page of one strategy, the panel and its three questions (focus starts on "ביטול", Escape closes and the focus goes back to the button; after a
+status change the focus goes to the heading "סטטוס"), the path at step 3 of 5, the key screen, a guide of eleven steps as a bar, the bots page
+and its two questions, the grey area, a held switch and the key step of the switch path. No sideways scroll, no id repeated, no `aria-*`
+pointing at nothing (but the phone menu's, branch 2's), one `h1`, every list with `role="list"`, no `disabled`, one filled button per screen,
+every target 44 px (a stretched link and an inline link through the invisible area). The first screenshot of a page can catch an alert in
+the middle of its entrance (`error-in`), which looks like a hole: the second one shows it.
+
+**The reviews that closed the branch**
+
+- **Accessibility review:** the dialog read the sentence about money and positions only on the page, not when it opened (fixed: it is part of
+  the dialog's description; a test pins it); the dots of the line were 32 px wide (fixed: the button is 44 x 44 px, and a phone gets the bar from six
+  steps); switching account was a link that preventDefault-ed its own navigation (fixed: a plain link); the strategy in a sentence had a target of 18 px
+  (fixed: the inline link).
+- **QA agent (once, on the finished diff):** no blocker. Three major, all fixed: the line of dots stayed live while a request was in flight (a
+  refusal would have been lost with the form that was unmounted: now every dot and the way back wait for the answer, on both paths, with
+  tests); a stale error (a refused switch-on) was read out inside the delete question (now a question opens clean and not while a request is
+  in flight); and the test that a key replaced on a bot with no link brings it back without turning it on had been lost (restored). Minor, fixed: an
+  admin saw "כתיבת המדריך" when the guide failed to load (the link is for a guide that loaded); no guard test for the editor's route (four added);
+  a picture address stored before the field was removed was still answered in the admin's JSON (the model strips it now, and a test seeds one);
+  the editor's page had no retry and no way back on a failed load, and left with a push (now a retry, a way back and a replace); two old tests
+  of focus and of the switch-account link were restored; `CLAUDE.md` still named the deleted folder.
+- **Design critique:** no critical finding. Fixed: the orange button of a strategy's page stretched across 770 px on a wide screen. Left, as the
+  design has it: the state of a bot is a flag at the top and a word beside the switch, and the sentence about positions is in every stopped
+  bot's card.
+
+**Left on purpose, and what was not measured**
+
+- **The editor of the guide is the old look** until 8b; an operator moves from the new look to it and back.
+- **The three weights of one thing:** "החלפת הסוד" is the opener and the confirming button of its question (the same words), and so is
+  "מחיקת הטיוטה"; the dialog's own buttons are inside it.
+- **Not measured:** axe (not installed), a real screen reader (what it says for the line of dots, the held switch and the two questions), Windows
+  high-contrast mode, 320 px, the native dialog in Safari, the confirmation screen of the switch path in the browser (covered by tests), an
+  outside audit.

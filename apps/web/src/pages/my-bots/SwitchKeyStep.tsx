@@ -1,13 +1,10 @@
 import { EXCHANGE_NAMES } from '@app/shared';
 import type { ExchangeId } from '@app/shared';
-import { Alert } from '../../components/ui/Alert.js';
-import { Button } from '../../components/ui/Button.js';
+import { Button } from '../../dna/ui/buttons/Button.js';
+import { Alert } from '../../dna/ui/feedback/Alert.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
-import {
-  AccountForm,
-  type AccountFormValues,
-} from '../../components/exchange-account/AccountForm.js';
-import type { KeyStepProps } from '../../components/exchange-account/GuideWizard.js';
+import { AccountKeyForm, type AccountFormValues } from '../../trading/AccountKeyForm.js';
+import type { KeyStepProps } from '../../trading/GuideFlow.js';
 
 export interface SwitchKeyStepProps extends KeyStepProps {
   readonly connectionId: string;
@@ -17,8 +14,9 @@ export interface SwitchKeyStepProps extends KeyStepProps {
 }
 
 /**
- * The last guide screen when moving a bot: the new sub-account and its key. Pressing the button
- * only asks the exchange whether the key can be used - nothing is saved until the user confirms.
+ * The key's screen when moving a bot (docs/design/trading.md, round 3): the new sub-account and its key. Pressing the button only asks
+ * the exchange whether the key can be used - nothing is saved until the person confirms at the end, and there is no risk box here (the
+ * bot was started already).
  */
 export const SwitchKeyStep = ({
   connectionId,
@@ -26,19 +24,22 @@ export const SwitchKeyStep = ({
   initial,
   guideIsEmpty,
   onBack,
+  busy,
+  onBusyChange,
   onChecked,
 }: SwitchKeyStepProps) => {
   const client = useBotsClient();
 
   return (
-    <div className="flex max-w-md flex-col gap-5">
+    <div className="flex max-w-lg flex-col gap-(--sp-stack)">
       {guideIsEmpty && <Alert tone="info">המדריך לבורסה הזו עדיין לא נכתב.</Alert>}
-      <p className="text-ink-muted">
+      <p className="text-muted">
         הזינו את פרטי תת-החשבון החדש ב-{EXCHANGE_NAMES[exchange]} ואת המפתח שיצרתם. המפתח חייב להיות
         עם הרשאת מסחר בלבד. מפתח שמאפשר משיכת כספים יידחה.
       </p>
-      <AccountForm
+      <AccountKeyForm
         submitLabel="בדיקת המפתח והמשך"
+        onBusyChange={onBusyChange}
         {...(initial !== undefined ? { initial } : {})}
         onSubmit={async (values) => {
           await client.checkConnectionAccount(connectionId, {
@@ -50,7 +51,7 @@ export const SwitchKeyStep = ({
         }}
       />
       <div>
-        <Button variant="secondary" onClick={onBack}>
+        <Button variant="outline" disabled={busy} onClick={onBack}>
           הקודם
         </Button>
       </div>

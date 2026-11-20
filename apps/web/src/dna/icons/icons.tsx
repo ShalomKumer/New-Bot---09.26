@@ -36,6 +36,41 @@ export const ArrowUpIcon = (props: IconProps) => (
   <Icon paths={['M12 5l0 14', 'M18 11l-6 -6', 'M6 11l6 -6']} {...props} />
 );
 
+/** Tabler "building-bank". */
+export const BuildingBankIcon = (props: IconProps) => (
+  <Icon
+    paths={[
+      'M3 21l18 0',
+      'M3 10l18 0',
+      'M5 6l7 -3l7 3',
+      'M4 10l0 11',
+      'M20 10l0 11',
+      'M8 14l0 3',
+      'M12 14l0 3',
+      'M16 14l0 3',
+    ]}
+    {...props}
+  />
+);
+
+/** Tabler "chart-candle". */
+export const ChartCandleIcon = (props: IconProps) => (
+  <Icon
+    paths={[
+      'M4 7a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v3a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -3',
+      'M6 4l0 2',
+      'M6 11l0 9',
+      'M10 15a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v3a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -3',
+      'M12 4l0 10',
+      'M12 19l0 1',
+      'M16 6a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -4',
+      'M18 4l0 1',
+      'M18 11l0 9',
+    ]}
+    {...props}
+  />
+);
+
 /** Tabler "check". */
 export const CheckIcon = (props: IconProps) => <Icon paths={['M5 12l5 5l10 -10']} {...props} />;
 
@@ -47,6 +82,11 @@ export const CircleCheckIcon = (props: IconProps) => (
 /** Tabler "circle-x". */
 export const CircleXIcon = (props: IconProps) => (
   <Icon paths={['M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0', 'M10 10l4 4m0 -4l-4 4']} {...props} />
+);
+
+/** Tabler "clock". */
+export const ClockIcon = (props: IconProps) => (
+  <Icon paths={['M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0', 'M12 7v5l3 3']} {...props} />
 );
 
 /** Tabler "copy". */
@@ -178,6 +218,14 @@ export const MoonIcon = (props: IconProps) => (
   />
 );
 
+/** Tabler "pencil". */
+export const PencilIcon = (props: IconProps) => (
+  <Icon
+    paths={['M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4', 'M13.5 6.5l4 4']}
+    {...props}
+  />
+);
+
 /** Tabler "player-pause". */
 export const PlayerPauseIcon = (props: IconProps) => (
   <Icon
@@ -187,6 +235,11 @@ export const PlayerPauseIcon = (props: IconProps) => (
     ]}
     {...props}
   />
+);
+
+/** Tabler "plus". */
+export const PlusIcon = (props: IconProps) => (
+  <Icon paths={['M12 5l0 14', 'M5 12l14 0']} {...props} />
 );
 
 /** Tabler "power". */

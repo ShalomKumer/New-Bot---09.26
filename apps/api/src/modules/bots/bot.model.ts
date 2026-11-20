@@ -28,7 +28,6 @@ const botSchema = new Schema(
     name: { type: String, required: true, trim: true, maxlength: 120 },
     shortDescription: { type: String, trim: true, maxlength: 200 },
     description: { type: String, maxlength: 5000 },
-    imageUrl: { type: String, maxlength: 500 },
 
     /**
      * The pair this bot trades, as the exchange names it, e.g. BTCUSDT.
@@ -90,6 +89,8 @@ const botSchema = new Schema(
       virtuals: true,
       transform: (_doc, ret: Record<string, unknown>) => {
         delete ret['webhookSecretEncrypted'];
+        // The field of a picture address was removed (iron rule L7); a value that an earlier version stored is never answered.
+        delete ret['imageUrl'];
         delete ret['__v'];
         return ret;
       },

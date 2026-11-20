@@ -1,4 +1,4 @@
-import { screen, waitFor, waitForElementToBeRemoved, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -14,6 +14,7 @@ import {
 } from '../../test/fakeBotsClient.js';
 import { renderApp } from '../../test/render.js';
 import { SwitchAccountPage } from './SwitchAccountPage.js';
+import { waitForLoaded } from '../../test/loading.js';
 
 const ROUTE = '/bots/conn-1/switch-account';
 
@@ -48,9 +49,6 @@ const renderPage = (botsClient = createFakeBotsClient(), route = ROUTE) => {
   );
   return botsClient;
 };
-
-const waitForLoaded = async () =>
-  waitForElementToBeRemoved(() => screen.queryByRole('status', { name: 'טוען' }));
 
 const oneStep: GuideStep[] = [
   {
@@ -124,7 +122,7 @@ describe('SwitchAccountPage', () => {
     it('shows a spinner, then which bot is being moved and where it is now', async () => {
       renderPage(setup());
 
-      expect(screen.getByRole('status', { name: 'טוען' })).toBeInTheDocument();
+      expect(screen.getByRole('status')).toBeInTheDocument();
       await waitForLoaded();
 
       expect(
@@ -170,7 +168,10 @@ describe('SwitchAccountPage', () => {
       await waitForLoaded();
 
       expect(screen.getByRole('button', { name: 'Binance' })).toBeEnabled();
-      expect(screen.getByRole('button', { name: /Bybit/ })).toBeDisabled();
+      expect(screen.getByRole('button', { name: /Bybit/ })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
     });
 
     it.each(['?exchange=bybit&step=connect', '?exchange=kraken', '?exchange='])(
@@ -346,7 +347,7 @@ describe('SwitchAccountPage', () => {
       expect(current).toHaveTextContent('Binance · חשבון ישן');
       expect(next).toHaveTextContent('Binance · חשבון חדש');
       // Each point leads with a short bold sentence, so the screen can be read in three beats.
-      const facts = screen.getByRole('list');
+      const facts = within(screen.getByRole('note')).getByRole('list');
       expect(within(facts).getByText('הבוט עובר לחשבון החדש.')).toBeInTheDocument();
       expect(within(facts).getByText(/מרגע האישור הוא שולח\s+פקודות רק אליו/)).toBeInTheDocument();
       expect(within(facts).getByText('הכסף והפוזיציה לא עוברים לבד.')).toBeInTheDocument();
@@ -655,5 +656,85 @@ describe('SwitchAccountPage', () => {
     await waitFor(() => expect(screen.getByText('my bots page')).toBeInTheDocument());
     expect(client.checkConnectionAccount).not.toHaveBeenCalled();
     expect(client.switchConnectionAccount).not.toHaveBeenCalled();
+  });
+});
+
+/** What a page may carry, as the design has it (docs/design/trading.md, round 3): the character, and the buttons that are filled. */
+const orOf = () => document.querySelector<HTMLElement>('[data-or="peek"]');
+const filledOnes = () =>
+  [...document.querySelectorAll<HTMLElement>('main button, main a')].filter((element) =>
+    /\bbg-(cta|danger)\b/.test(element.className),
+  );
+
+describe('SwitchAccountPage - the new look (docs/design/trading.md, round 3)', () => {
+  it('has the confirmation as the last dot of the line, locked (aria-disabled) until a key was checked', async () => {
+    renderPage(setup(), KEY_ROUTE);
+    await waitForLoaded();
+
+    const confirmDot = screen.getByRole('button', { name: /אישור ההחלפה/ });
+    expect(confirmDot).toHaveAttribute('aria-disabled', 'true');
+    expect(confirmDot).not.toBeDisabled();
+    await userEvent.click(confirmDot);
+    expect(screen.queryByRole('heading', { name: 'אישור החלפת חשבון' })).not.toBeInTheDocument();
+  });
+
+  it('has no risk box on the key screen (the bot was started already), and the orange is "בדיקת המפתח והמשך"', async () => {
+    renderPage(setup(), KEY_ROUTE);
+    await waitForLoaded();
+
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(filledOnes()).toEqual([screen.getByRole('button', { name: 'בדיקת המפתח והמשך' })]);
+    expect(orOf()).toBeNull();
+  });
+
+  it('on the confirmation: the orange is "אישור והחלפה", "חזרה לעריכה" is an outline, the three points are in the serious zone', async () => {
+    await reachConfirmation();
+
+    expect(filledOnes()).toEqual([screen.getByRole('button', { name: 'אישור והחלפה' })]);
+    expect(screen.getByRole('button', { name: 'חזרה לעריכה' }).className).toContain(
+      'border-line-strong',
+    );
+    expect(within(screen.getByRole('note')).getAllByRole('listitem')).toHaveLength(3);
+    // The confirmation is the current dot and its place in the line is the last.
+    expect(screen.getByRole('button', { name: /אישור ההחלפה/ })).toHaveAttribute(
+      'aria-current',
+      'step',
+    );
+  });
+
+  it('holds the line of dots while the move is being written, so a refusal is not lost with the confirmation', async () => {
+    const client = await reachConfirmation();
+    let refuse!: (error: unknown) => void;
+    client.switchConnectionAccount.mockReturnValue(
+      new Promise((_resolve, reject) => {
+        refuse = reject;
+      }),
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'אישור והחלפה' }));
+
+    const dots = screen
+      .getAllByRole('button')
+      .filter((button) => /^שלב [0-9]+ מתוך/.test(button.getAttribute('aria-label') ?? ''));
+    expect(dots.length).toBeGreaterThan(2);
+    for (const dot of dots) expect(dot).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(dots[0]!);
+    expect(screen.getByRole('heading', { name: 'אישור החלפת חשבון' })).toBeInTheDocument();
+    refuse(new ApiError(409, 'SIGNAL_IN_PROGRESS', 'x'));
+
+    expect(await screen.findByText('הבוט באמצע פעולה')).toBeVisible();
+  });
+
+  it('after the move: one orange button back to the bots, and the old key in the serious zone', async () => {
+    const client = await reachConfirmation();
+    client.switchConnectionAccount.mockResolvedValue(
+      sampleConnection({ account: sampleConnectionAccount({ label: 'חשבון חדש' }) }),
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'אישור והחלפה' }));
+
+    expect(await screen.findByRole('heading', { name: 'החשבון הוחלף' })).toBeVisible();
+    expect(filledOnes()).toEqual([screen.getByRole('link', { name: 'חזרה לבוטים' })]);
+    expect(screen.getByRole('note')).toHaveTextContent('עדיין תקף בבורסה');
   });
 });

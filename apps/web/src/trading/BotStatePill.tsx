@@ -1,7 +1,7 @@
-import { Flag } from '../../../dna/ui/feedback/Flag.js';
-import { AlertTriangleIcon, PlayerPauseIcon } from '../../../dna/icons/icons.js';
-import { BOT_STATE_WORDS } from '../../../lib/bots/botWords.js';
-import type { BotState } from '../../../lib/bots/botState.js';
+import { Flag } from '../dna/ui/feedback/Flag.js';
+import { AlertTriangleIcon, PlayerPauseIcon } from '../dna/icons/icons.js';
+import { BOT_STATE_WORDS } from '../lib/bots/botWords.js';
+import type { BotState } from '../lib/bots/botState.js';
 
 /**
  * The state of a bot as a pill: an icon and a word, never colour alone (rule 8 of docs/design/home.md). Running is in order (the brand

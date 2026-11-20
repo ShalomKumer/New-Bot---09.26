@@ -12,7 +12,6 @@ const NAME_MIN_LENGTH = 2;
 const NAME_MAX_LENGTH = 120;
 const SHORT_DESCRIPTION_MAX_LENGTH = 200;
 const DESCRIPTION_MAX_LENGTH = 5000;
-const IMAGE_URL_MAX_LENGTH = 500;
 
 /** Immutable once created - only the create form validates it. */
 export const validateBotKey = (value: string): string | undefined => {
@@ -45,22 +44,6 @@ export const validateDescription = (value: string): string | undefined =>
   value.trim().length > DESCRIPTION_MAX_LENGTH
     ? `התיאור יכול להכיל עד ${DESCRIPTION_MAX_LENGTH} תווים`
     : undefined;
-
-/** The message for an image link that is too long or cannot be used; an empty one is fine. */
-export const validateImageUrl = (value: string): string | undefined => {
-  const trimmed = value.trim();
-  if (trimmed === '') return undefined;
-  if (trimmed.length > IMAGE_URL_MAX_LENGTH) {
-    return `הקישור יכול להכיל עד ${IMAGE_URL_MAX_LENGTH} תווים`;
-  }
-  try {
-    const url = new URL(trimmed);
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('bad protocol');
-  } catch {
-    return 'נא להזין קישור תקין (http:// או https://)';
-  }
-  return undefined;
-};
 
 /** The message for a symbol that is empty or is not letters and digits; nothing for a valid one. */
 export const validateBotSymbol = (value: string): string | undefined => {

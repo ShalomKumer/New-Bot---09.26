@@ -44,7 +44,6 @@ export interface BotsClient {
   listConnections(): Promise<readonly Connection[]>;
   getConnection(id: string): Promise<Connection>;
   createConnection(input: CreateConnectionInput): Promise<Connection>;
-  renameConnectionAccount(id: string, label: string): Promise<Connection>;
   replaceConnectionKey(id: string, input: ReplaceConnectionKeyInput): Promise<Connection>;
   /** Asks the exchange about a key for a new account. Saves nothing; rejects if it cannot be used. */
   checkConnectionAccount(id: string, input: CheckConnectionAccountInput): Promise<void>;

@@ -42,6 +42,23 @@ describe('ConfirmDialog (the DNA)', () => {
     expect(dialog()).toHaveAccessibleDescription('הבוט והמפתח שלו יימחקו מהאתר.');
   });
 
+  it('reads what the act does to money or positions with the sentence, when the dialog opens: it is part of its description', () => {
+    render(<Page startOpen consequence="האתר אינו סוגר פוזיציות פתוחות בבורסה." />);
+
+    expect(dialog()).toHaveAccessibleDescription(
+      'הבוט והמפתח שלו יימחקו מהאתר. האתר אינו סוגר פוזיציות פתוחות בבורסה.',
+    );
+  });
+
+  it('a careful act (turning off, replacing) is the thick outline and has no trash: red is for deleting only', () => {
+    render(<Page startOpen tone="careful" confirmLabel="השבתת הבוט" />);
+
+    const button = screen.getByRole('button', { name: 'השבתת הבוט' });
+    expect(button.className).toContain('border-ink');
+    expect(button.className).not.toContain('bg-danger');
+    expect(button.querySelector('svg')).toBeNull();
+  });
+
   it('starts with the focus on the way out, which is the first button and is read first', async () => {
     render(<Page />);
 

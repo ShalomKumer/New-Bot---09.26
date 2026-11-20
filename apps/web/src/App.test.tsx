@@ -407,6 +407,46 @@ describe('App routing', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'הדף לא נמצא' })).toBeVisible();
   });
 
+  it('keeps the guide editor behind sign-in', async () => {
+    renderAt('/guides/binance/edit');
+    expect(await screen.findByRole('heading', { level: 1, name: 'התחברות' })).toBeVisible();
+  });
+
+  it('shows a verified non-admin the not-found page for the guide editor', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ role: 'user', emailVerified: true }));
+
+    renderAt('/guides/binance/edit', client);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'הדף לא נמצא' })).toBeVisible();
+  });
+
+  it('closes the guide editor to an admin without two-factor, and says why', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(
+      sampleUser({ role: 'admin', emailVerified: true, twoFactorEnabled: false }),
+    );
+
+    renderAt('/guides/binance/edit', client);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'נדרש אימות דו-שלבי' }),
+    ).toBeVisible();
+  });
+
+  it('serves the guide editor to a verified admin with two-factor', async () => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(
+      sampleUser({ role: 'admin', emailVerified: true, twoFactorEnabled: true }),
+    );
+
+    renderAt('/guides/binance/edit', client);
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'עריכת המדריך ל-Binance' }),
+    ).toBeVisible();
+  });
+
   it('keeps the people list behind sign-in', async () => {
     renderAt('/admin/users');
     expect(await screen.findByRole('heading', { level: 1, name: 'התחברות' })).toBeVisible();

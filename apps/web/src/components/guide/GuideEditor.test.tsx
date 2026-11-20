@@ -8,6 +8,7 @@ import { expectUnavailable } from '../../test/availability.js';
 import { sampleUser, createFakeAuthClient } from '../../test/fakeAuthClient.js';
 import { createFakeBotsClient, sampleCatalogBot, sampleGuide } from '../../test/fakeBotsClient.js';
 import { renderApp } from '../../test/render.js';
+import { GuideEditPage } from '../../pages/guides/GuideEditPage.js';
 import { StartTradingPage } from '../../pages/strategies/StartTradingPage.js';
 
 const IMAGE_ID = 'a'.repeat(24);
@@ -48,16 +49,17 @@ const renderFlow = (client: ReturnType<typeof setup>, role: 'admin' | 'user') =>
   renderApp(
     <Routes>
       <Route path="/strategies/:id/start" element={<StartTradingPage />} />
+      <Route path="/guides/:exchange/edit" element={<GuideEditPage />} />
       <Route path="/verify-email" element={<p>verify page</p>} />
     </Routes>,
     { route: '/strategies/bot-1/start?exchange=binance&step=1', botsClient: client, client: auth },
   );
 };
 
-/** Opens the editor the way an admin does: from the guide itself. */
+/** Opens the editor the way an admin does: from the guide itself, by the link to the editor's own page. */
 const openEditor = async (client = setup()) => {
   renderFlow(client, 'admin');
-  await userEvent.click(await screen.findByRole('button', { name: /עריכת המדריך|כתיבת המדריך/ }));
+  await userEvent.click(await screen.findByRole('link', { name: /עריכת המדריך|כתיבת המדריך/ }));
   await screen.findByRole('heading', { level: 2, name: 'עריכת המדריך ל-Binance' });
   return client;
 };
@@ -70,7 +72,7 @@ describe('GuideEditor', () => {
   describe('who sees it', () => {
     it('is offered to an admin, on the guide', async () => {
       renderFlow(setup(), 'admin');
-      expect(await screen.findByRole('button', { name: 'עריכת המדריך' })).toBeInTheDocument();
+      expect(await screen.findByRole('link', { name: 'עריכת המדריך' })).toBeInTheDocument();
     });
 
     it('is never offered to a regular user, who never reaches the admin API', async () => {
@@ -79,7 +81,7 @@ describe('GuideEditor', () => {
 
       await screen.findByRole('heading', { level: 2, name: 'פתיחת תת-חשבון' });
       expect(
-        screen.queryByRole('button', { name: /עריכת המדריך|כתיבת המדריך/ }),
+        screen.queryByRole('link', { name: /עריכת המדריך|כתיבת המדריך/ }),
       ).not.toBeInTheDocument();
       expect(client.admin.saveGuide).not.toHaveBeenCalled();
       expect(client.admin.uploadGuideImage).not.toHaveBeenCalled();
@@ -87,7 +89,7 @@ describe('GuideEditor', () => {
 
     it('invites an admin to write a guide that does not exist yet', async () => {
       renderFlow(setup([]), 'admin');
-      expect(await screen.findByRole('button', { name: 'כתיבת המדריך' })).toBeInTheDocument();
+      expect(await screen.findByRole('link', { name: 'כתיבת המדריך' })).toBeInTheDocument();
     });
   });
 
@@ -118,6 +120,7 @@ describe('GuideEditor', () => {
       saved[0]!.title = 'פתיחת תת-חשבון חדש';
       saved[0]!.blocks[0] = { id: 'b1', type: 'paragraph', text: 'נכנסים להגדרות החשבון.' };
       client.admin.saveGuide.mockResolvedValue(sampleGuide({ version: 2, steps: saved }));
+      client.getGuide.mockResolvedValue(sampleGuide({ version: 2, steps: saved }));
 
       await userEvent.clear(screen.getByLabelText('כותרת שלב 1'));
       await userEvent.type(screen.getByLabelText('כותרת שלב 1'), 'פתיחת תת-חשבון חדש');
@@ -317,10 +320,10 @@ describe('GuideEditor', () => {
       );
       await userEvent.click(screen.getByRole('button', { name: 'טעינת הגרסה העדכנית' }));
 
-      expect(
-        await screen.findByRole('heading', { level: 2, name: 'גרסה של מישהו אחר' }),
-      ).toBeInTheDocument();
-      expect(client.getGuide).toHaveBeenCalledTimes(2);
+      // The editor opens again on what is saved now: the guide was read for the flow, for the editor, and again here.
+      expect(await screen.findByDisplayValue('גרסה של מישהו אחר')).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(client.getGuide).toHaveBeenCalledTimes(3);
     });
 
     it('keeps the draft and says so when the save fails for any other reason', async () => {
@@ -337,7 +340,7 @@ describe('GuideEditor', () => {
     it('writes a first guide against version 0', async () => {
       const client = setup([]);
       renderFlow(client, 'admin');
-      await userEvent.click(await screen.findByRole('button', { name: 'כתיבת המדריך' }));
+      await userEvent.click(await screen.findByRole('link', { name: 'כתיבת המדריך' }));
       client.admin.saveGuide.mockResolvedValue(sampleGuide({ version: 1 }));
 
       await userEvent.click(await screen.findByRole('button', { name: 'הוספת שלב' }));
@@ -353,12 +356,12 @@ describe('GuideEditor', () => {
     it('closes straight away when nothing was changed', async () => {
       await openEditor();
       await userEvent.click(screen.getByRole('button', { name: 'ביטול' }));
-      expect(await screen.findByRole('button', { name: 'עריכת המדריך' })).toBeInTheDocument();
+      expect(await screen.findByRole('link', { name: 'עריכת המדריך' })).toBeInTheDocument();
     });
 
     it('puts focus on the editor when it opens, and back on the guide when it closes', async () => {
       renderFlow(setup(), 'admin');
-      await userEvent.click(await screen.findByRole('button', { name: 'עריכת המדריך' }));
+      await userEvent.click(await screen.findByRole('link', { name: 'עריכת המדריך' }));
 
       const editorHeading = await screen.findByRole('heading', {
         level: 2,
@@ -430,6 +433,7 @@ describe('GuideEditor', () => {
 
     const alert = await screen.findByRole('alert');
     expect(within(alert).queryByRole('button')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /עריכת המדריך/ })).not.toBeInTheDocument();
+    // No editor to offer where there is no guide to edit: the link is for a guide that loaded ("כתיבת המדריך" says there is none).
+    expect(screen.queryByRole('link', { name: /המדריך/ })).not.toBeInTheDocument();
   });
 });

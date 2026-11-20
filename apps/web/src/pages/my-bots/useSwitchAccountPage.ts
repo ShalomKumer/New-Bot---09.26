@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import type { Connection } from '../../api/botsClient.js';
 import { ApiError } from '../../api/http.js';
-import { describeError } from '../../api/messages.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
 import type { SwitchFailure } from './SwitchConfirm.js';
@@ -23,6 +22,7 @@ export const useSwitchAccountPage = () => {
   const [submitting, setSubmitting] = useState(false);
   const [failure, setFailure] = useState<SwitchFailure | null>(null);
   const [moved, setMoved] = useState<Connection | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   // A check that was in flight when the user left must not carry them back into the flow.
   const alive = useRef(true);
@@ -53,13 +53,19 @@ export const useSwitchAccountPage = () => {
           setLoad({ status: 'not-found' });
           return;
         }
-        setLoad({ status: 'error', message: describeError(error) });
+        setLoad({ status: 'error', error });
       });
 
     return () => {
       cancelled = true;
     };
-  }, [id, client, redirectOnUnverified]);
+  }, [id, client, redirectOnUnverified, attempt]);
+
+  /** Loads again, from the loading state. */
+  const retry = () => {
+    setLoad({ status: 'loading' });
+    setAttempt((count) => count + 1);
+  };
 
   return {
     id,
@@ -69,6 +75,7 @@ export const useSwitchAccountPage = () => {
     redirectOnUnverified,
     load,
     setLoad,
+    retry,
     checked,
     setChecked,
     submitting,

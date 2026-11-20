@@ -51,6 +51,7 @@ import { HomePage } from './pages/home/HomePage.js';
 import { AcceptLegalPage } from './pages/legal/AcceptLegalPage.js';
 import { AccessibilityPage } from './pages/legal/AccessibilityPage.js';
 import { LegalDocumentPage } from './pages/legal/LegalDocumentPage.js';
+import { GuideEditPage } from './pages/guides/GuideEditPage.js';
 import { MyBotsPage } from './pages/my-bots/MyBotsPage.js';
 import { SwitchAccountPage } from './pages/my-bots/SwitchAccountPage.js';
 import { NotFoundPage } from './pages/system/NotFoundPage.js';
@@ -160,6 +161,7 @@ export const App = ({
                         </Route>
                         <Route element={<RequireAdmin />}>
                           <Route path="/strategies/new" element={<StrategyCreatePage />} />
+                          <Route path="/guides/:exchange/edit" element={<GuideEditPage />} />
                           <Route path="/admin/users" element={<AdminUsersPage />} />
                           <Route path="/admin/users/:id" element={<AdminUserPage />} />
                           <Route path="/admin/audit" element={<AdminAuditPage />} />

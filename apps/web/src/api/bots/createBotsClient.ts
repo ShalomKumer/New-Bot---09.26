@@ -74,11 +74,6 @@ export const createBotsClient = ({ http }: BotsClientOptions): BotsClient => {
       request<{ connection: Connection }>('/api/connections', { method: 'POST', body: input }).then(
         (p) => p.connection,
       ),
-    renameConnectionAccount: (id, label) =>
-      request<{ connection: Connection }>(`/api/connections/${id}/account`, {
-        method: 'PATCH',
-        body: { label },
-      }).then((p) => p.connection),
     replaceConnectionKey: (id, input) =>
       request<{ connection: Connection }>(`/api/connections/${id}/account/key`, {
         method: 'PUT',

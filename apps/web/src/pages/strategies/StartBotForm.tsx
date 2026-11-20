@@ -3,12 +3,14 @@ import type { ExchangeId } from '@app/shared';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { LEGAL_DOCUMENTS } from '../../legal/documents.js';
 import { startedState } from '../my-bots/startedState.js';
-import { AccountForm } from '../../components/exchange-account/AccountForm.js';
+import { AccountKeyForm } from '../../trading/AccountKeyForm.js';
 
 export interface StartBotFormProps {
   readonly botId: string;
   /** The exchange the sub-account is on: the guided flow has already chosen it. */
   readonly exchange: ExchangeId;
+  /** Passed on to the form: it says when it is sending. */
+  readonly onBusyChange?: ((busy: boolean) => void) | undefined;
 }
 
 /**
@@ -18,14 +20,15 @@ export interface StartBotFormProps {
  * form keeps what was typed for another try. It collects the four values and the tick on the risk
  * disclosure, which the API checks again and records for the bot that is started.
  */
-export const StartBotForm = ({ botId, exchange }: StartBotFormProps) => {
+export const StartBotForm = ({ botId, exchange, onBusyChange }: StartBotFormProps) => {
   const client = useBotsClient();
   const navigate = useNavigate();
 
   return (
-    <AccountForm
+    <AccountKeyForm
       submitLabel="חיבור והתחלת מסחר"
       requireRisk
+      onBusyChange={onBusyChange}
       onSubmit={async (values) => {
         const connection = await client.createConnection({
           botId,

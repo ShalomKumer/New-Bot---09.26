@@ -18,7 +18,6 @@ export const toCatalogBot = (bot: HydratedDocument<Bot>): CatalogBot => ({
   name: bot.name,
   shortDescription: bot.shortDescription ?? undefined,
   description: bot.description ?? undefined,
-  imageUrl: bot.imageUrl ?? undefined,
   symbol: bot.symbol,
   timeframe: bot.timeframe,
   supportedExchanges: bot.supportedExchanges as readonly ExchangeId[],
@@ -31,7 +30,6 @@ export const definedFieldsOf = (input: UpdateBotInput): Partial<Bot> => ({
   ...(input.name !== undefined ? { name: input.name } : {}),
   ...(input.shortDescription !== undefined ? { shortDescription: input.shortDescription } : {}),
   ...(input.description !== undefined ? { description: input.description } : {}),
-  ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl } : {}),
   ...(input.symbol !== undefined ? { symbol: input.symbol } : {}),
   ...(input.timeframe !== undefined ? { timeframe: input.timeframe } : {}),
   ...(input.supportedExchanges !== undefined

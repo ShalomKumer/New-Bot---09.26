@@ -14,7 +14,7 @@ import type {
 
 /**
  * An opaque tag of WHICH sub-account a bot runs on. It changes when the bot is moved and not when a
- * key is replaced or the account renamed. A page hands it back to say "this is the account I showed
+ * key is replaced. A page hands it back to say "this is the account I showed
  * the user", so a move confirmed on a stale screen is refused instead of leaving funds behind on an
  * account the user never saw. The exchange's own id is never sent; the tag is a plain hash of it
  * (with the bot's id and the exchange), so it is not secret from whoever holds the bot's id - an

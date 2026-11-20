@@ -769,10 +769,6 @@ describe('the summaries inside a connection', () => {
       .patch(`/api/connections/${id}/status`)
       .set('Cookie', user)
       .send({ status: 'paused' });
-    const renamed = await request(app)
-      .patch(`/api/connections/${id}/account`)
-      .set('Cookie', user)
-      .send({ label: 'My account' });
     return {
       bot,
       connections: [
@@ -780,7 +776,6 @@ describe('the summaries inside a connection', () => {
         fetched.body.connection,
         listed.body.connections[0],
         toggled.body.connection,
-        renamed.body.connection,
       ],
     };
   };
@@ -873,59 +868,21 @@ describe('the summaries inside a connection', () => {
   });
 });
 
-describe('PATCH /api/connections/:id/account', () => {
-  const rename = (cookie: string, id: string, body: Record<string, unknown>) =>
-    request(app).patch(`/api/connections/${id}/account`).set('Cookie', cookie).send(body);
+describe('the sub-account name', () => {
+  // The route that renamed a bot's sub-account was removed in stage 4: the name is a label set when
+  // the bot is made and when its account is switched (`docs/design/trading.md`).
+  it('can no longer be changed on its own: there is no such route, and nothing is written', async () => {
+    const { user, connection } = await setupRunningBot();
 
-  it('renames the sub-account, and records it', async () => {
-    const { user, userId, connection } = await setupRunningBot();
-
-    const res = await rename(user, connection.id, { label: '  Renamed  ' });
-
-    expect(res.status).toBe(200);
-    expect(res.body.connection.account.label).toBe('Renamed');
-    expect((await ConnectionModel.findById(connection.id))?.account.label).toBe('Renamed');
-    await waitForAuditCount(
-      { action: 'connection.account_rename', actorUserId: userId, targetId: connection.id },
-      1,
-    );
-  });
-
-  it("404s renaming another user's sub-account, and leaves it as it was", async () => {
-    const { connection } = await setupRunningBot();
-    const { cookie: bob } = await registerUser('bob@example.com', 'Bob');
-
-    const res = await rename(bob, connection.id, { label: 'Hijacked' });
+    const res = await request(app)
+      .patch(`/api/connections/${connection.id}/account`)
+      .set('Cookie', user)
+      .send({ label: 'Renamed' });
 
     expect(res.status).toBe(404);
     expect((await ConnectionModel.findById(connection.id))?.account.label).toBe(
       'BTC bot sub-account',
     );
-  });
-
-  it('404s for a malformed id', async () => {
-    const { user } = await setupRunningBot();
-
-    expect((await rename(user, 'not-an-id', { label: 'Renamed' })).status).toBe(404);
-  });
-
-  it('changes nothing but the label', async () => {
-    const { user, connection } = await setupRunningBot();
-    const bodies = [
-      { label: '' },
-      { label: 'x'.repeat(81) },
-      { label: 'Renamed', exchange: 'bybit' },
-      { label: 'Renamed', subAccountRef: 'another-ref' },
-      { label: 'Renamed', isUsable: true },
-      { label: 'Renamed', apiKey: 'a-replacement-key' },
-    ];
-    for (const body of bodies) {
-      expect((await rename(user, connection.id, body)).status, JSON.stringify(body)).toBe(400);
-    }
-    expect((await ConnectionModel.findById(connection.id))?.account).toMatchObject({
-      exchange: 'binance',
-      label: 'BTC bot sub-account',
-    });
   });
 });
 
@@ -2171,17 +2128,13 @@ describe('moving a bot to another sub-account - POST .../account/check and PUT .
         expect(JSON.stringify([one.body, all.body])).not.toContain(OLD_UID);
       });
 
-      it('keeps the tag when a key is replaced or the account renamed, and changes it when the bot moves', async () => {
+      it('keeps the tag when a key is replaced, and changes it when the bot moves', async () => {
         const { user, connection } = await setupBotOnOldAccount();
         const tag = connection.account.token as string;
         await request(app)
           .put(`/api/connections/${connection.id}/account/key`)
           .set('Cookie', user)
           .send({ apiKey: 'old-account-key-rotated', apiSecret: 'a-rotated-secret' });
-        await request(app)
-          .patch(`/api/connections/${connection.id}/account`)
-          .set('Cookie', user)
-          .send({ label: 'Renamed' });
         expect(await shownTag(user, connection.id)).toBe(tag);
 
         const moved = await switchTo(user, connection.id);
@@ -2654,23 +2607,17 @@ describe('an account that has not accepted the documents in force', () => {
       .set('Cookie', cookie)
       .send({ status: next });
 
-  it('can still see its bots, rename the account, pause and delete - whoever declines new terms can stop what runs', async () => {
+  it('can still see its bots, pause and delete - whoever declines new terms can stop what runs', async () => {
     const { user, connection } = await setupUnaccepted();
 
     const list = await request(app).get('/api/connections').set('Cookie', user);
     const one = await request(app).get(`/api/connections/${connection.id}`).set('Cookie', user);
-    const renamed = await request(app)
-      .patch(`/api/connections/${connection.id}/account`)
-      .set('Cookie', user)
-      .send({ label: 'Renamed' });
     const paused = await status(user, connection.id, 'paused');
     const deleted = await request(app)
       .delete(`/api/connections/${connection.id}`)
       .set('Cookie', user);
 
-    expect([list.status, one.status, renamed.status, paused.status, deleted.status]).toEqual([
-      200, 200, 200, 200, 204,
-    ]);
+    expect([list.status, one.status, paused.status, deleted.status]).toEqual([200, 200, 200, 204]);
     expect(await ConnectionModel.countDocuments()).toBe(0);
   });
 
