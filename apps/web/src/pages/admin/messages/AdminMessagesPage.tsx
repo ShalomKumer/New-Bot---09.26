@@ -1,43 +1,55 @@
-import { Link } from 'react-router';
-import { Alert } from '../../../components/ui/Alert.js';
-import { Button } from '../../../components/ui/Button.js';
-import { Layout } from '../../../components/layout/Layout.js';
-import { LoadingState } from '../../../components/ui/LoadingState.js';
+import { AdminPage } from '../../../dna/admin/AdminPage.js';
+import { RowsCard } from '../../../dna/admin/RowsCard.js';
+import { SplitView } from '../../../dna/admin/SplitView.js';
+import { LoadingState } from '../../../dna/system/LoadingState.js';
+import { Button } from '../../../dna/ui/buttons/Button.js';
+import { Alert } from '../../../dna/ui/feedback/Alert.js';
+import { useAnnounce } from '../../../contexts/AnnouncerContext.js';
+import { useKeepFocusAcrossSwitch } from '../../../hooks/useKeepFocusAcrossSwitch.js';
+import { useListSelection } from '../../../hooks/useListSelection.js';
+import { useWideScreen } from '../../../hooks/useWideScreen.js';
+import { INBOX_READER_ID, MessageReader } from './MessageReader.js';
+import { MessageCard } from './MessageCard.js';
+import { MessageRow } from './MessageRow.js';
+import { StateTabs } from './StateTabs.js';
+import { topicLabel, whoOf } from './messageDisplay.js';
 import { useAdminMessagesPage } from './useAdminMessagesPage.js';
-import { Message } from './Message.js';
 
 /**
- * The operator's inbox: what people wrote from the contact page, the open ones first. The filter lives in
- * the address; the one action marks a message handled and changes nothing else.
+ * The operator's inbox (docs/design/admin.md, round 3, "The inbox"): what people wrote from the contact page, the open ones first. On a
+ * wide screen it is the list of people turned into a reader - rows beside the open message; on a phone each message is a whole card. The
+ * filter lives in the address; the one action marks a message handled and changes nothing else, and is not asked (rule 21).
  */
 export const AdminMessagesPage = () => {
   const { handling, rowError, current, loadingMore, moreError, loadMore, markHandled, showing } =
     useAdminMessagesPage();
+  const wide = useWideScreen();
+  const announce = useAnnounce();
+  const messages = current?.messages ?? [];
+  const { selectedId, select } = useListSelection(messages.map((message) => message.id));
+  // The same message has a row on a wide screen and a card on a phone, with the same id; the reader holds no id of its own, so a control
+  // in it stands for the message it shows.
+  const keepFocus = useKeepFocusAcrossSwitch(wide, (element) =>
+    element.closest('#' + INBOX_READER_ID) !== null && selectedId !== null
+      ? `message-${selectedId}`
+      : (element.closest<HTMLElement>('[id^="message-"]')?.id ?? null),
+  );
+  const selected = messages.find((message) => message.id === selectedId);
+
+  const bodyOf = (message: (typeof messages)[number]) => ({
+    message,
+    busy: handling === message.id,
+    error: rowError?.id === message.id ? rowError.text : null,
+    // Once it is handled the next one is chosen (the focus goes to it), and the one thing said aloud is that it was handled.
+    onHandled: (id: string) =>
+      void markHandled(id, (nextId) => {
+        if (nextId !== null) select(nextId);
+      }),
+  });
 
   return (
-    <Layout title="פניות" maxWidth="lg">
-      <nav aria-label="סינון פניות" className="flex flex-wrap gap-2">
-        {(
-          [
-            ['open', 'פתוחות', '/admin/messages'],
-            ['handled', 'שטופלו', '/admin/messages?state=handled'],
-          ] as const
-        ).map(([state, label, to]) => (
-          <Link
-            key={state}
-            to={to}
-            aria-current={showing === state ? 'page' : undefined}
-            className={
-              'inline-flex h-11 items-center rounded-full border px-5 text-sm font-medium tracking-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +
-              (showing === state
-                ? 'border-accent bg-accent/10 text-ink'
-                : 'border-line text-ink-muted hover:bg-surface-secondary hover:text-ink')
-            }
-          >
-            {label}
-          </Link>
-        ))}
-      </nav>
+    <AdminPage title="פניות">
+      <StateTabs showing={showing} />
 
       <Alert tone="info" silent>
         כתובת של מי שכתב בלי להתחבר לא אומתה. אל תשנו דבר בחשבון על סמך פנייה כזו: השיבו לכתובת
@@ -48,28 +60,48 @@ export const AdminMessagesPage = () => {
 
       {current !== null && current.error !== null && <Alert tone="error">{current.error}</Alert>}
 
-      {current !== null && current.error === null && current.messages.length === 0 && (
-        <p className="text-ink-muted">
+      {current !== null && current.error === null && messages.length === 0 && (
+        <p className="text-muted">
           {showing === 'open' ? 'אין פניות פתוחות.' : 'אין פניות שטופלו.'}
         </p>
       )}
 
-      {current !== null && current.messages.length > 0 && (
+      {current !== null && messages.length > 0 && (
         <>
-          <p className="text-sm text-ink-muted">
-            מוצגות {current.messages.length} פניות{current.nextCursor === null ? '' : ' · יש עוד'}
+          <p className="text-small text-muted">
+            מוצגות {messages.length} פניות{current.nextCursor === null ? '' : ' · יש עוד'}
           </p>
-          <ul role="list" className="flex flex-col gap-3">
-            {current.messages.map((message) => (
-              <Message
-                key={message.id}
-                message={message}
-                busy={handling === message.id}
-                error={rowError?.id === message.id ? rowError.text : null}
-                onHandled={(id) => void markHandled(id)}
-              />
-            ))}
-          </ul>
+          <div {...keepFocus}>
+            <SplitView
+              wide={wide}
+              list={
+                wide ? (
+                  <RowsCard label="הפניות">
+                    {messages.map((message) => (
+                      <MessageRow
+                        key={message.id}
+                        message={message}
+                        selected={message.id === selectedId}
+                        onPick={() => {
+                          select(message.id);
+                          announce(
+                            `הפנייה נפתחה: ${topicLabel(message.topic)} מאת ${whoOf(message.from)}`,
+                          );
+                        }}
+                      />
+                    ))}
+                  </RowsCard>
+                ) : (
+                  <ul role="list" aria-label="הפניות" className="flex flex-col gap-3">
+                    {messages.map((message) => (
+                      <MessageCard key={message.id} {...bodyOf(message)} />
+                    ))}
+                  </ul>
+                )
+              }
+              panel={selected === undefined ? null : <MessageReader {...bodyOf(selected)} />}
+            />
+          </div>
         </>
       )}
 
@@ -77,11 +109,11 @@ export const AdminMessagesPage = () => {
 
       {current !== null && current.nextCursor !== null && (
         <div className="flex justify-center">
-          <Button variant="secondary" loading={loadingMore} onClick={() => void loadMore()}>
+          <Button variant="outline" loading={loadingMore} onClick={() => void loadMore()}>
             טעינת עוד פניות
           </Button>
         </div>
       )}
-    </Layout>
+    </AdminPage>
   );
 };

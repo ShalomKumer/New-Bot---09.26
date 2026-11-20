@@ -28,17 +28,28 @@ export interface SidePanelProps {
    * reach, and a panel that holds a form is never sticky (rule 22 of docs/design.md).
    */
   readonly sticky?: boolean;
+  /**
+   * A sticky panel that can still be taller than the screen (a long message) keeps to the height of the window and scrolls inside, so
+   * its heading and its last action are always in reach. It holds buttons and links, so the keyboard reaches its scroll too.
+   */
+  readonly scrolls?: boolean;
   readonly children: ReactNode;
 }
 
 /** The panel beside a list: a clean card under the bar, which is about 73 px high, so it stays clear of it. */
-export const SidePanel = ({ id, labelledBy, sticky = true, children }: SidePanelProps) => (
+export const SidePanel = ({
+  id,
+  labelledBy,
+  sticky = true,
+  scrolls = false,
+  children,
+}: SidePanelProps) => (
   <aside
     id={id}
     aria-labelledby={labelledBy}
     className={`flex min-w-0 flex-col gap-4 rounded-card border border-line bg-surface p-(--sp-card) shadow-(--sh-card) ${
       sticky ? 'sticky top-24' : ''
-    }`.trim()}
+    } ${scrolls ? 'max-h-[calc(100dvh-7rem)] overflow-y-auto' : ''}`.trim()}
   >
     {children}
   </aside>

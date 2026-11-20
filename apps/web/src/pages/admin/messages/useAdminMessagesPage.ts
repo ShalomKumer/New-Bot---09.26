@@ -115,7 +115,10 @@ export const useAdminMessagesPage = () => {
     }
   };
 
-  const markHandled = async (id: string) => {
+  /**
+   * Marks a message handled. `onMoved` is told which message took its place (or the one before it), so the page can choose it.
+   */
+  const markHandled = async (id: string, onMoved?: (nextId: string | null) => void) => {
     if (current === null || handling !== null) return;
     const asked = current.search;
     setHandling(id);
@@ -126,7 +129,9 @@ export const useAdminMessagesPage = () => {
       // The focus goes to the message that took its place, or the one before it, or the heading.
       const index = current.messages.findIndex((message) => message.id === id);
       const rest = current.messages.filter((message) => message.id !== id);
-      focusAfter.current = { id: (rest[index] ?? rest[index - 1])?.id ?? null };
+      const nextId = (rest[index] ?? rest[index - 1])?.id ?? null;
+      focusAfter.current = { id: nextId };
+      onMoved?.(nextId);
       setLoaded((now) =>
         now !== null && now.search === asked
           ? { ...now, messages: now.messages.filter((message) => message.id !== id) }
