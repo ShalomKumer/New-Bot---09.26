@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import { DEFAULT_TIMEFRAMES, sortTimeframesLongestFirst } from '@app/shared';
 import type {
   AdminBot,
   BotsClient,
@@ -6,6 +7,7 @@ import type {
   Connection,
   ConnectionAccount,
   Guide,
+  TimeframeList,
 } from '../api/botsClient.js';
 
 export const sampleCatalogBot = (overrides: Partial<CatalogBot> = {}): CatalogBot => ({
@@ -47,6 +49,14 @@ export const sampleGuide = (overrides: Partial<Guide> = {}): Guide => ({
   ...overrides,
 });
 
+/** The list the operator's select offers: the default four, unless a test names its own. */
+export const sampleTimeframes = (overrides: Partial<TimeframeList> = {}): TimeframeList => ({
+  timeframes: [...DEFAULT_TIMEFRAMES],
+  updatedAt: null,
+  isDefault: true,
+  ...overrides,
+});
+
 export const sampleConnection = (overrides: Partial<Connection> = {}): Connection => ({
   id: 'conn-1',
   userId: 'user-1',
@@ -79,6 +89,8 @@ export interface FakeBotsClient extends BotsClient {
     readonly deleteBot: ReturnType<typeof vi.fn<BotsClient['admin']['deleteBot']>>;
     readonly saveGuide: ReturnType<typeof vi.fn<BotsClient['admin']['saveGuide']>>;
     readonly uploadGuideImage: ReturnType<typeof vi.fn<BotsClient['admin']['uploadGuideImage']>>;
+    readonly getTimeframes: ReturnType<typeof vi.fn<BotsClient['admin']['getTimeframes']>>;
+    readonly saveTimeframes: ReturnType<typeof vi.fn<BotsClient['admin']['saveTimeframes']>>;
   };
   readonly getGuide: ReturnType<typeof vi.fn<BotsClient['getGuide']>>;
   readonly guideImageUrl: ReturnType<typeof vi.fn<BotsClient['guideImageUrl']>>;
@@ -107,6 +119,21 @@ export const createFakeBotsClient = (): FakeBotsClient => ({
     deleteBot: vi.fn<BotsClient['admin']['deleteBot']>().mockResolvedValue(undefined),
     saveGuide: vi.fn<BotsClient['admin']['saveGuide']>(),
     uploadGuideImage: vi.fn<BotsClient['admin']['uploadGuideImage']>(),
+    getTimeframes: vi
+      .fn<BotsClient['admin']['getTimeframes']>()
+      .mockImplementation(() => Promise.resolve(sampleTimeframes())),
+    // Answers as the server does: what was sent, longest first, now a saved list.
+    saveTimeframes: vi
+      .fn<BotsClient['admin']['saveTimeframes']>()
+      .mockImplementation((timeframes) =>
+        Promise.resolve(
+          sampleTimeframes({
+            timeframes: sortTimeframesLongestFirst(timeframes),
+            updatedAt: '2026-11-20T10:00:00.000Z',
+            isDefault: false,
+          }),
+        ),
+      ),
   },
 
   getGuide: vi

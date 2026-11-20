@@ -149,3 +149,10 @@ export interface UploadedGuideImage {
   readonly contentType: GuideImageContentType;
   readonly size: number;
 }
+
+/** The time frames the operator's select offers, longest first. `isDefault` is true while nobody has saved a list. */
+export interface TimeframeList {
+  readonly timeframes: readonly string[];
+  readonly updatedAt: string | null;
+  readonly isDefault: boolean;
+}

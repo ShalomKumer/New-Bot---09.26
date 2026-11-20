@@ -11,6 +11,7 @@ import type {
   SwitchConnectionAccountInput,
   Guide,
   UploadedGuideImage,
+  TimeframeList,
 } from './types.js';
 
 /** Everything the app asks of the API about strategies, the guides and the signed-in person's own bots. */
@@ -33,6 +34,10 @@ export interface BotsClient {
       input: { readonly expectedVersion: number; readonly steps: readonly GuideStep[] },
     ): Promise<Guide>;
     uploadGuideImage(exchange: ExchangeId, file: Blob): Promise<UploadedGuideImage>;
+    /** The time frames the select of a strategy offers: the saved list, or the default one. */
+    getTimeframes(): Promise<TimeframeList>;
+    /** Replaces the whole list; the answer is what is stored (sorted, longest first). */
+    saveTimeframes(timeframes: readonly string[]): Promise<TimeframeList>;
   };
 
   // The sub-account connection guide, read by any signed-in user.

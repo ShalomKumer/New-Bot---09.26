@@ -17,6 +17,7 @@ export type {
   SwitchConnectionAccountInput,
   Guide,
   UploadedGuideImage,
+  TimeframeList,
 } from './bots/types.js';
 export type { BotsClient } from './bots/contract.js';
 export { createBotsClient } from './bots/createBotsClient.js';

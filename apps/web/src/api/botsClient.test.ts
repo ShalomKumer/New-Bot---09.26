@@ -297,6 +297,31 @@ describe('createBotsClient - connections', () => {
     expect(fetchImpl.mock.calls[2]?.[1]?.headers).toMatchObject({ 'Content-Type': 'image/png' });
   });
 
+  it('reads and saves the list of time frames with a GET and a PUT that carries only the list', async () => {
+    const list = { timeframes: ['1D', '4h'], updatedAt: null, isDefault: true };
+    const saved = {
+      timeframes: ['1D', '1h'],
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      isDefault: false,
+    };
+    const { client, fetchImpl } = setup(json(200, { list }), json(200, { list: saved }));
+
+    await expect(client.admin.getTimeframes()).resolves.toEqual(list);
+    expect(callOf(fetchImpl, 0)).toEqual({
+      url: 'https://api.test/api/admin/timeframes',
+      method: 'GET',
+    });
+
+    await expect(client.admin.saveTimeframes(['1h', '1D'])).resolves.toEqual(saved);
+    expect(callOf(fetchImpl, 1)).toEqual({
+      url: 'https://api.test/api/admin/timeframes',
+      method: 'PUT',
+    });
+    expect(JSON.parse(String(fetchImpl.mock.calls[1]?.[1]?.body))).toEqual({
+      timeframes: ['1h', '1D'],
+    });
+  });
+
   it('builds a screenshot address on the API origin from the shared route', () => {
     const { client } = setup();
     expect(client.guideImageUrl('a'.repeat(24))).toBe(
