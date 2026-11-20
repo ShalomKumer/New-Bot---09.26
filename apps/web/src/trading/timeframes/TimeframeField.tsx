@@ -63,7 +63,26 @@ export const TimeframeField = ({
   const [cleared, setCleared] = useState('');
 
   const list = load.status === 'ready' ? load.list : [];
-  const editor = useTimeframeListEditor({
+  const {
+    open,
+    draft,
+    addText,
+    addError,
+    note,
+    error: editorError,
+    saving,
+    containerRef,
+    addFieldRef,
+    toggleRef,
+    removeBlockedReason,
+    addBlockedReason,
+    openEditor,
+    cancel,
+    changeAddText,
+    add,
+    remove,
+    saveDraft,
+  } = useTimeframeListEditor({
     list,
     save,
     handled: redirectOnUnverified,
@@ -102,7 +121,7 @@ export const TimeframeField = ({
         placeholder={TIMEFRAME_PLACEHOLDER}
         held={held}
         error={error}
-        locked={locked || editor.saving || load.status === 'loading'}
+        locked={locked || saving || load.status === 'loading'}
         selectRef={selectRef}
         onChange={(next) => {
           setCleared('');
@@ -130,48 +149,48 @@ export const TimeframeField = ({
       {load.status === 'ready' && (
         <>
           <TextButton
-            ref={editor.toggleRef}
-            aria-expanded={editor.open}
+            ref={toggleRef}
+            aria-expanded={open}
             aria-controls={editorId}
             aria-disabled={locked || undefined}
-            onClick={editor.open ? editor.cancel : editor.openEditor}
+            onClick={open ? cancel : openEditor}
             className="-ms-2.5 self-start"
           >
             {EDIT_LIST}
           </TextButton>
           {/* In the page even when closed, hidden, so that the button's `aria-controls` points at something that exists. */}
-          <div id={editorId} hidden={!editor.open}>
-            {editor.open && (
+          <div id={editorId} hidden={!open}>
+            {open && (
               <TimeframeListEditor
                 headingLevel={editorHeading}
                 title={EDITOR_TITLE}
                 intro={EDITOR_INTRO}
-                items={editor.draft.map((item) => ({
+                items={draft.map((item) => ({
                   value: item,
                   words: timeframeWords(item),
                   removeLabel: removeLabel(item),
                 }))}
-                removeBlockedReason={editor.removeBlockedReason}
+                removeBlockedReason={removeBlockedReason}
                 removeButton={REMOVE_BUTTON}
                 addLabel={ADD_FIELD_LABEL}
                 addHint={ADD_FIELD_HINT}
                 addButton={ADD_BUTTON}
-                addText={editor.addText}
-                addError={editor.addError}
-                addBlockedReason={editor.addBlockedReason}
-                onAddText={editor.changeAddText}
-                onAdd={editor.add}
-                onRemove={editor.remove}
+                addText={addText}
+                addError={addError}
+                addBlockedReason={addBlockedReason}
+                onAddText={changeAddText}
+                onAdd={add}
+                onRemove={remove}
                 saveButton={SAVE_LIST}
                 savingButton={SAVING_LIST}
                 cancelButton={CANCEL_EDIT}
-                onSave={() => void editor.saveDraft()}
-                onCancel={editor.cancel}
-                saving={editor.saving}
-                note={editor.note}
-                error={editor.error}
-                containerRef={editor.containerRef}
-                addFieldRef={editor.addFieldRef}
+                onSave={() => void saveDraft()}
+                onCancel={cancel}
+                saving={saving}
+                note={note}
+                error={editorError}
+                containerRef={containerRef}
+                addFieldRef={addFieldRef}
               />
             )}
           </div>
