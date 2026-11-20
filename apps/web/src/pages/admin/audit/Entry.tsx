@@ -72,7 +72,7 @@ export const Entry = ({ entry }: { readonly entry: AdminAuditEntry }) => (
     {/* Separate items, not one line of text: a Hebrew date, an address and a browser each keep their own
         direction and wrap between them, never inside one. */}
     <p
-      className={`${COLUMN} text-small text-muted min-[720px]:col-start-1 min-[720px]:row-start-1`}
+      className={`${COLUMN} items-start text-small text-muted min-[720px]:col-start-1 min-[720px]:row-start-1`}
     >
       <Moment iso={entry.at} />
       {entry.ip !== null && <bdi dir="ltr">{entry.ip}</bdi>}
