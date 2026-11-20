@@ -179,15 +179,6 @@ export const StrategyAdminPanel = (props: StrategyAdminPanelProps) => {
               error={errors.description}
               readOnly={saving}
             />
-            <Input
-              label="קישור לתמונה"
-              name="imageUrl"
-              dir="ltr"
-              value={currentValues.imageUrl}
-              onChange={update('imageUrl')}
-              error={errors.imageUrl}
-              readOnly={saving}
-            />
 
             <Button type="submit" loading={saving} disabled={mutating} className="mt-1 w-full">
               שמירה

@@ -160,9 +160,7 @@ describe('POST /api/admin/bots', () => {
       validBot({ timeframe: 'daily' }),
       validBot({ timeframe: '0m' }),
       validBot({ name: 'x' }),
-      validBot({ imageUrl: 'javascript:alert(document.cookie)' }),
-      validBot({ imageUrl: 'data:text/html,<script>alert(1)</script>' }),
-      validBot({ imageUrl: 'ftp://example.com/pic.png' }),
+      validBot({ imageUrl: 'https://example.com/pic.png' }), // a strategy has no picture of its own
       validBot({ supportedExchanges: [] }),
       validBot({ supportedExchanges: ['dogecoin-exchange'] }),
       validBot({ status: 'active' }), // not settable on create
@@ -233,15 +231,14 @@ describe('PATCH /api/admin/bots/:id', () => {
     const res = await request(app).patch(`/api/admin/bots/${bot.id}`).set('Cookie', cookie).send({
       name: 'New name',
       shortDescription: 'Short and sweet',
-      imageUrl: 'https://example.com/pic.png',
     });
 
     expect(res.status).toBe(200);
     expect(res.body.bot).toMatchObject({
       name: 'New name',
       shortDescription: 'Short and sweet',
-      imageUrl: 'https://example.com/pic.png',
     });
+    expect(res.body.bot).not.toHaveProperty('imageUrl');
   });
 
   it('cannot change the key or status through this route', async () => {
@@ -252,6 +249,19 @@ describe('PATCH /api/admin/bots/:id', () => {
       .patch(`/api/admin/bots/${bot.id}`)
       .set('Cookie', cookie)
       .send({ key: 'a-new-key', status: 'active' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('does not take a picture address (a strategy has none, and one would send the visitor to another host)', async () => {
+    const { cookie } = await registerAdmin();
+    const bot = (await createBot(cookie)).body.bot;
+
+    const res = await request(app)
+      .patch(`/api/admin/bots/${bot.id}`)
+      .set('Cookie', cookie)
+      .send({ imageUrl: 'https://example.com/pic.png' });
 
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('VALIDATION_ERROR');

@@ -13,7 +13,6 @@ export interface CatalogBot {
   readonly name: string;
   readonly shortDescription: string | undefined;
   readonly description: string | undefined;
-  readonly imageUrl: string | undefined;
   readonly symbol: string;
   readonly timeframe: string;
   readonly supportedExchanges: readonly ExchangeId[];

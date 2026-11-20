@@ -4,12 +4,10 @@ import {
   validateBotSymbol,
   validateBotTimeframe,
   validateDescription,
-  validateImageUrl,
   validateShortDescription,
 } from './validation.js';
 
-export type Field =
-  'key' | 'name' | 'symbol' | 'timeframe' | 'shortDescription' | 'description' | 'imageUrl';
+export type Field = 'key' | 'name' | 'symbol' | 'timeframe' | 'shortDescription' | 'description';
 
 export type Values = Record<Field, string>;
 
@@ -22,7 +20,6 @@ export const EMPTY: Values = {
   timeframe: '',
   shortDescription: '',
   description: '',
-  imageUrl: '',
 };
 
 export const SERVER_FIELD_MESSAGES: Readonly<Record<Field, string>> = {
@@ -32,7 +29,6 @@ export const SERVER_FIELD_MESSAGES: Readonly<Record<Field, string>> = {
   timeframe: 'טווח הזמן אינו תקין',
   shortDescription: 'התיאור הקצר אינו תקין',
   description: 'התיאור אינו תקין',
-  imageUrl: 'קישור התמונה אינו תקין',
 };
 
 /** The message of each field of the form that fails its rule; a field that passes has none. */
@@ -43,7 +39,6 @@ export const validate = (values: Values): Errors => ({
   timeframe: validateBotTimeframe(values.timeframe),
   shortDescription: validateShortDescription(values.shortDescription),
   description: validateDescription(values.description),
-  imageUrl: validateImageUrl(values.imageUrl),
 });
 
 /** Whether any field of the form has a message. */

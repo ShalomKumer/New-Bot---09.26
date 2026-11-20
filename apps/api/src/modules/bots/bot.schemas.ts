@@ -10,15 +10,6 @@ import {
 const nameSchema = z.string().trim().min(2).max(120);
 const shortDescriptionSchema = z.string().trim().max(200);
 const descriptionSchema = z.string().trim().max(5000);
-/** http(s) only - never `javascript:`/`data:`, whatever eventually renders this. */
-const imageUrlSchema = z
-  .string()
-  .trim()
-  .url()
-  .max(500)
-  .refine((value) => /^https:\/\//i.test(value) || /^http:\/\//i.test(value), {
-    message: 'must be an http(s) URL',
-  });
 const supportedExchangesSchema = z.array(exchangeIdSchema).min(1);
 
 export const createBotSchema = z
@@ -27,7 +18,6 @@ export const createBotSchema = z
     name: nameSchema,
     shortDescription: shortDescriptionSchema.optional(),
     description: descriptionSchema.optional(),
-    imageUrl: imageUrlSchema.optional(),
     symbol: botSymbolSchema,
     timeframe: botTimeframeSchema,
     supportedExchanges: supportedExchangesSchema.optional(),
@@ -40,7 +30,6 @@ export const updateBotSchema = z
     name: nameSchema.optional(),
     shortDescription: shortDescriptionSchema.optional(),
     description: descriptionSchema.optional(),
-    imageUrl: imageUrlSchema.optional(),
     symbol: botSymbolSchema.optional(),
     timeframe: botTimeframeSchema.optional(),
     supportedExchanges: supportedExchangesSchema.optional(),

@@ -28,7 +28,6 @@ const botSchema = new Schema(
     name: { type: String, required: true, trim: true, maxlength: 120 },
     shortDescription: { type: String, trim: true, maxlength: 200 },
     description: { type: String, maxlength: 5000 },
-    imageUrl: { type: String, maxlength: 500 },
 
     /**
      * The pair this bot trades, as the exchange names it, e.g. BTCUSDT.

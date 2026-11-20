@@ -98,13 +98,9 @@ export const useStrategyAdminPanel = ({ bot, onBotChange }: StrategyAdminPanelPr
         name: currentValues.name.trim(),
         symbol: currentValues.symbol.trim(),
         timeframe: currentValues.timeframe.trim(),
-        // Sent even when empty: the API accepts '' for these two, so this is how an admin clears
-        // one. imageUrl must be omitted when blank - the API validates a non-empty one as a URL.
+        // Sent even when empty: the API accepts '' for these two, so this is how an admin clears one.
         shortDescription: currentValues.shortDescription.trim(),
         description: currentValues.description.trim(),
-        ...(currentValues.imageUrl.trim() !== ''
-          ? { imageUrl: currentValues.imageUrl.trim() }
-          : {}),
       });
       onBotChange(updated);
       setValues(valuesOf(updated));
