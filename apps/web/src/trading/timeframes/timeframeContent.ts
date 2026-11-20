@@ -5,6 +5,10 @@
 import { TIMEFRAME_LIMITS } from '@app/shared';
 import { timeframeWords } from './timeframeWords.js';
 
+/** A Latin example in an isolate: beside Hebrew words, a comma between two examples would otherwise be reordered ("15m ,4h"). */
+const ltr = (text: string): string => `⁦${text}⁩`;
+const examples = (values: readonly string[]): string => values.map(ltr).join(', ');
+
 export const TIMEFRAME_LABEL = 'טווח זמן';
 export const TIMEFRAME_PLACEHOLDER = 'בחרו טווח זמן';
 /** A value the strategy holds that is no longer in the list: it stays, and is marked. */
@@ -14,7 +18,7 @@ export const EDIT_LIST = 'עריכת הרשימה';
 export const EDITOR_TITLE = 'רשימת טווחי הזמן';
 export const EDITOR_INTRO = 'הרשימה אחת לכל האתר. שינוי בה לא משנה אסטרטגיות שכבר קיימות.';
 export const ADD_FIELD_LABEL = 'טווח חדש';
-export const ADD_FIELD_HINT = 'בפורמט של TradingView, לדוגמה 15m, 4h, 1D, 1W או 1M.';
+export const ADD_FIELD_HINT = `בפורמט של TradingView, לדוגמה ${examples(['15m', '4h', '1D', '1W'])} או ${ltr('1M')}.`;
 export const ADD_BUTTON = 'הוספה';
 export const REMOVE_BUTTON = 'הסרה';
 export const SAVE_LIST = 'שמירת הרשימה';
@@ -33,8 +37,8 @@ export const REMOVE_BLOCKED = `חייב להישאר לפחות ${
 export const ADD_BLOCKED = `ברשימה כבר ${TIMEFRAME_LIMITS.max} טווחים`;
 
 export const EMPTY_ERROR = 'נא להזין טווח זמן';
-export const FORMAT_ERROR = 'הפורמט חייב להיות כמו 1m, 15m, 4h, 1D או 1W';
-export const DIGITS_ERROR = `אפשר עד ${TIMEFRAME_LIMITS.maxDigits} ספרות, לדוגמה 999m`;
+export const FORMAT_ERROR = `הפורמט חייב להיות כמו ${examples(['1m', '15m', '4h', '1D'])} או ${ltr('1W')}`;
+export const DIGITS_ERROR = `אפשר עד ${TIMEFRAME_LIMITS.maxDigits} ספרות, לדוגמה ${ltr('999m')}`;
 export const DUPLICATE_ERROR = 'הטווח הזה כבר ברשימה';
 
 /** The state of the draft said aloud (a polite line; the page redraws nothing the person could miss). */

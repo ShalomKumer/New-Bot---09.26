@@ -6,6 +6,7 @@ import { ApiError } from '../../api/http.js';
 import { createFakeBotsClient, sampleTimeframes } from '../../test/fakeBotsClient.js';
 import { renderApp } from '../../test/render.js';
 import { TimeframeField, type TimeframeFieldProps } from './TimeframeField.js';
+import { DIGITS_ERROR, FORMAT_ERROR } from './timeframeContent.js';
 
 /** The form around the field: it holds the value, as the create page and the panel do. */
 const Host = ({
@@ -222,8 +223,8 @@ describe('TimeframeField', () => {
 
       for (const [typed, message] of [
         ['', 'נא להזין טווח זמן'],
-        ['4H', 'הפורמט חייב להיות כמו 1m, 15m, 4h, 1D או 1W'],
-        ['1000m', 'אפשר עד 3 ספרות, לדוגמה 999m'],
+        ['4H', FORMAT_ERROR],
+        ['1000m', DIGITS_ERROR],
         ['4h', 'הטווח הזה כבר ברשימה'],
         ['60m', 'הטווח הזה כבר ברשימה'],
       ] as const) {
