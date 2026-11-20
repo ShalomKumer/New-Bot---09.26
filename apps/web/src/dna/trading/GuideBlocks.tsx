@@ -7,7 +7,7 @@ const GuideImage = ({ src, alt }: { readonly src: string; readonly alt: string }
 
   if (failed) {
     return (
-      <p className="rounded-xl border border-line px-4 py-3 text-sm text-ink-muted">
+      <p className="rounded-alert border border-line px-4 py-3 text-small text-muted">
         לא ניתן לטעון את התמונה: {alt}
       </p>
     );
@@ -19,7 +19,7 @@ const GuideImage = ({ src, alt }: { readonly src: string; readonly alt: string }
       loading="lazy"
       decoding="async"
       onError={() => setFailed(true)}
-      className="w-full rounded-xl border border-line"
+      className="w-full rounded-alert border border-line"
     />
   );
 };
@@ -37,7 +37,7 @@ export const GuideBlocks = ({ blocks, imageUrl }: GuideBlocksProps) => (
   <div className="flex flex-col gap-4">
     {blocks.map((block) =>
       block.type === 'paragraph' ? (
-        <p key={block.id} className="whitespace-pre-wrap leading-relaxed">
+        <p key={block.id} className="whitespace-pre-wrap">
           {block.text}
         </p>
       ) : (

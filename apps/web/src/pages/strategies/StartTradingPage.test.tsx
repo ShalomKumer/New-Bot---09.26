@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, waitForElementToBeRemoved } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router';
 import { CURRENT_LEGAL_VERSIONS } from '@app/shared';
@@ -13,6 +13,7 @@ import {
 } from '../../test/fakeBotsClient.js';
 import { renderApp } from '../../test/render.js';
 import { StartTradingPage } from './StartTradingPage.js';
+import { waitForLoaded } from '../../test/loading.js';
 
 const START = '/strategies/bot-1/start';
 const IMAGE_ID = 'a'.repeat(24);
@@ -44,9 +45,6 @@ const renderPage = (botsClient = createFakeBotsClient(), route = START) => {
   );
   return botsClient;
 };
-
-const waitForLoaded = async () =>
-  waitForElementToBeRemoved(() => screen.queryByRole('status', { name: 'טוען' }));
 
 const twoSteps: GuideStep[] = [
   {
@@ -104,7 +102,7 @@ describe('StartTradingPage', () => {
       const client = setup();
       renderPage(client);
 
-      expect(screen.getByRole('status', { name: 'טוען' })).toBeInTheDocument();
+      expect(screen.getByRole('status')).toBeInTheDocument();
       await waitForLoaded();
 
       expect(screen.getByRole('heading', { level: 1, name: 'התחלת מסחר' })).toBeInTheDocument();
@@ -182,7 +180,7 @@ describe('StartTradingPage', () => {
       expect(screen.getByRole('button', { name: 'Binance' })).toBeEnabled();
       // Modelled, but the site has no connection to it yet.
       const bybit = screen.getByRole('button', { name: /Bybit/ });
-      expect(bybit).toBeDisabled();
+      expect(bybit).toHaveAttribute('aria-disabled', 'true');
       expect(bybit).toHaveTextContent('בקרוב');
 
       await userEvent.click(screen.getByRole('button', { name: 'Binance' }));
@@ -218,7 +216,7 @@ describe('StartTradingPage', () => {
       await waitForLoaded();
 
       const binance = screen.getByRole('button', { name: /Binance/ });
-      expect(binance).toBeDisabled();
+      expect(binance).toHaveAttribute('aria-disabled', 'true');
       expect(binance).toHaveTextContent('האסטרטגיה הזו אינה נתמכת בבורסה הזו');
     });
 
@@ -241,7 +239,7 @@ describe('StartTradingPage', () => {
       renderPage(client, `${START}?exchange=binance&step=connect`);
       await screen.findByLabelText('מפתח API');
 
-      const notice = screen.getByRole('status');
+      const notice = screen.getByRole('note');
       expect(notice).toHaveTextContent('הבוט פועל רק כל עוד האתר מחובר לתת-החשבון');
       expect(notice).toHaveTextContent('אם מנהל ישבית את האסטרטגיה, הבוט יופסק');
       expect(notice).toHaveTextContent('האתר לא מבצע עבורכם כניסות ויציאות מפוזיציות');
@@ -257,7 +255,12 @@ describe('StartTradingPage', () => {
       expect(
         await screen.findByRole('heading', { level: 2, name: 'פתיחת תת-חשבון' }),
       ).toBeInTheDocument();
-      expect(screen.getByText('שלב 1 מתוך 3')).toBeInTheDocument();
+      // The line of dots counts the choice of the exchange as the first step: the guide's first screen is the second of four.
+      expect(screen.getByText('שלב 2 מתוך 4 · פתיחת תת-חשבון')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /שלב 2 מתוך 4/ })).toHaveAttribute(
+        'aria-current',
+        'step',
+      );
       expect(screen.getByText('נכנסים להגדרות.')).toBeInTheDocument();
       expect(screen.queryByText('לוחצים על יצירה.')).not.toBeInTheDocument();
       expect(client.getGuide).toHaveBeenCalledWith('binance');
@@ -316,7 +319,7 @@ describe('StartTradingPage', () => {
 
       const second = await screen.findByRole('heading', { level: 2, name: 'יצירת מפתח' });
       expect(where()).toBe('?exchange=binance&step=2');
-      expect(screen.getByText('שלב 2 מתוך 3')).toBeInTheDocument();
+      expect(screen.getByText('שלב 3 מתוך 4 · יצירת מפתח')).toBeInTheDocument();
       await waitFor(() => expect(second).toHaveFocus());
 
       await userEvent.click(screen.getByRole('button', { name: 'הקודם' }));
@@ -345,7 +348,7 @@ describe('StartTradingPage', () => {
 
       expect(where()).toBe('?exchange=binance&step=connect');
       expect(await screen.findByLabelText('מפתח API')).toBeInTheDocument();
-      expect(screen.getByText('שלב 3 מתוך 3')).toBeInTheDocument();
+      expect(screen.getByText('שלב 4 מתוך 4 · חיבור המפתח')).toBeInTheDocument();
     });
 
     it('lets someone who already has a key skip to entering it', async () => {
@@ -353,9 +356,12 @@ describe('StartTradingPage', () => {
       renderPage(client, `${START}?exchange=binance&step=1`);
       await screen.findByRole('heading', { level: 2, name: 'פתיחת תת-חשבון' });
 
-      await userEvent.click(screen.getByRole('button', { name: /יש לי כבר מפתח/ }));
+      // "I already have a key" is a press on the last dot: the link that said so is gone.
+      expect(screen.queryByText(/יש לי כבר מפתח/)).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: /שלב 4 מתוך 4/ }));
 
       expect(await screen.findByLabelText('מפתח API')).toBeInTheDocument();
+      expect(where()).toBe('?exchange=binance&step=connect');
     });
 
     it('treats a step past the end as the last screen', async () => {
@@ -412,13 +418,13 @@ describe('StartTradingPage', () => {
     });
 
     describe('when nobody has written it yet', () => {
-      it('says so and goes straight to entering the key, with no progress to show', async () => {
+      it('says so and goes straight to entering the key, with a line of two dots: the exchange and the key', async () => {
         const client = setup({ steps: [] });
         renderPage(client, `${START}?exchange=binance&step=1`);
 
         expect(await screen.findByText('המדריך לבורסה הזו עדיין לא נכתב.')).toBeInTheDocument();
         expect(screen.getByLabelText('מפתח API')).toBeInTheDocument();
-        expect(screen.queryByText(/שלב \d+ מתוך/)).not.toBeInTheDocument();
+        expect(screen.getByText('שלב 2 מתוך 2 · חיבור המפתח')).toBeInTheDocument();
       });
     });
   });
@@ -460,7 +466,7 @@ describe('StartTradingPage', () => {
       const client = setup();
       await gotoKey(client);
 
-      expect(screen.getByRole('status')).toHaveTextContent('באחריותכם');
+      expect(screen.getByRole('note')).toHaveTextContent('באחריותכם');
       expect(screen.getByText(/מפתח שמאפשר משיכת כספים יידחה/)).toBeInTheDocument();
     });
 
@@ -507,5 +513,83 @@ describe('StartTradingPage', () => {
       ).toBeInTheDocument();
       expect(where()).toBe('?exchange=binance&step=2');
     });
+  });
+});
+
+/** What a page may carry, as the design has it (docs/design/trading.md, round 2): the character, and the buttons that are filled. */
+const orOf = () => document.querySelector<HTMLElement>('[data-or="peek"]');
+const filledOnes = () =>
+  [...document.querySelectorAll<HTMLElement>('main button, main a')].filter((element) =>
+    /\bbg-(cta|danger)\b/.test(element.className),
+  );
+
+describe('StartTradingPage - the new look (docs/design/trading.md, round 2)', () => {
+  it('has a line of dots above the guide: the exchange, each step of the guide and the key, with a check on what is done', async () => {
+    renderPage(setup(), `${START}?exchange=binance&step=2`);
+    await screen.findByRole('heading', { level: 2, name: 'יצירת מפתח' });
+
+    const line = screen.getByRole('navigation', { name: 'שלבי הדרך לתת-חשבון מחובר' });
+    const dots = [...line.querySelectorAll('button')];
+    expect(dots.map((dot) => dot.getAttribute('aria-label'))).toEqual([
+      'שלב 1 מתוך 4: בחירת בורסה',
+      'שלב 2 מתוך 4: פתיחת תת-חשבון',
+      'שלב 3 מתוך 4: יצירת מפתח',
+      'שלב 4 מתוך 4: חיבור המפתח',
+    ]);
+    expect(dots[2]).toHaveAttribute('aria-current', 'step');
+    // Done: the exchange and the first step; each has a check and not its number.
+    expect(dots[0]?.querySelector('svg')).not.toBeNull();
+    expect(dots[1]?.querySelector('svg')).not.toBeNull();
+    expect(dots[3]?.querySelector('svg')).toBeNull();
+  });
+
+  it('jumps from a dot, to the choice of the exchange as well, and keeps the address as the place', async () => {
+    renderPage(setup(), `${START}?exchange=binance&step=2`);
+    await screen.findByRole('heading', { level: 2, name: 'יצירת מפתח' });
+
+    await userEvent.click(screen.getByRole('button', { name: /שלב 2 מתוך 4/ }));
+    expect(await screen.findByRole('heading', { level: 2, name: 'פתיחת תת-חשבון' })).toBeVisible();
+    expect(where()).toBe('?exchange=binance&step=1');
+
+    await userEvent.click(screen.getByRole('button', { name: /שלב 1 מתוך 4/ }));
+    expect(await screen.findByRole('heading', { level: 2, name: 'בחירת בורסה' })).toBeVisible();
+    expect(where()).toBe('');
+  });
+
+  it('has the orange "הבא" on a step of the guide and the orange "חיבור והתחלת מסחר" on the key screen, one filled button each, and no character', async () => {
+    renderPage(setup(), `${START}?exchange=binance&step=1`);
+    await screen.findByRole('heading', { level: 2, name: 'פתיחת תת-חשבון' });
+
+    expect(filledOnes()).toEqual([screen.getByRole('button', { name: 'הבא' })]);
+    expect(orOf()).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: /שלב 4 מתוך 4/ }));
+    await screen.findByLabelText('מפתח API');
+
+    expect(filledOnes()).toEqual([screen.getByRole('button', { name: 'חיבור והתחלת מסחר' })]);
+    expect(orOf()).toBeNull();
+  });
+
+  it('holds the key form while it sends with aria-disabled and read-only fields, never disabled', async () => {
+    const client = setup();
+    let finish!: () => void;
+    client.createConnection.mockReturnValue(
+      new Promise((resolve) => {
+        finish = () => resolve(sampleConnection());
+      }),
+    );
+    renderPage(client, `${START}?exchange=binance&step=connect`);
+    await screen.findByLabelText('מפתח API');
+    await fillKeyForm();
+
+    await userEvent.click(screen.getByRole('button', { name: 'חיבור והתחלת מסחר' }));
+
+    expect(screen.getByLabelText('מפתח API')).toHaveAttribute('readonly');
+    expect(screen.getByRole('button', { name: 'חיבור והתחלת מסחר' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(document.querySelector('main [disabled]')).toBeNull();
+    finish();
   });
 });

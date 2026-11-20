@@ -3,7 +3,7 @@ import type { ExchangeId } from '@app/shared';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { LEGAL_DOCUMENTS } from '../../legal/documents.js';
 import { startedState } from '../my-bots/startedState.js';
-import { AccountForm } from '../../components/exchange-account/AccountForm.js';
+import { AccountKeyForm } from '../../trading/AccountKeyForm.js';
 
 export interface StartBotFormProps {
   readonly botId: string;
@@ -23,7 +23,7 @@ export const StartBotForm = ({ botId, exchange }: StartBotFormProps) => {
   const navigate = useNavigate();
 
   return (
-    <AccountForm
+    <AccountKeyForm
       submitLabel="חיבור והתחלת מסחר"
       requireRisk
       onSubmit={async (values) => {

@@ -2,15 +2,14 @@ import type { ExchangeId } from '@app/shared';
 import type { Connection, ConnectionBot } from '../../api/botsClient.js';
 import { ApiError } from '../../api/http.js';
 import { describeError } from '../../api/messages.js';
-import type { AccountFormValues } from '../../components/exchange-account/AccountForm.js';
-import type { WizardStep } from '../../components/exchange-account/GuideWizard.js';
-import { parseWizardStep } from '../../components/exchange-account/wizardStep.js';
+import type { AccountFormValues } from '../../trading/AccountKeyForm.js';
+import { parseWizardStep, type WizardStep } from '../../trading/wizardStep.js';
 import type { SwitchFailure } from './SwitchConfirm.js';
 
 export type Load =
   | { readonly status: 'loading' }
   | { readonly status: 'not-found' }
-  | { readonly status: 'error'; readonly message: string }
+  | { readonly status: 'error'; readonly error: unknown }
   | { readonly status: 'ready'; readonly connection: Connection; readonly bot: ConnectionBot };
 
 /** A key the exchange accepted, waiting for the user's confirmation. Held in memory only. */
