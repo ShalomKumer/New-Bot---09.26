@@ -33,7 +33,6 @@ What more than one feature uses lives outside them:
 | `components/form/`            | the fields that know the site: EmailInput, EmailOption, TwoFactorCodeInput, LegalCheckboxes                                                                                                                                                                                                                             |
 | `components/layout/`          | the frame of a page of the old look: Layout, Footer, RouteFocus, LegalLink, and `navbar/` (the bar, cut in five); the new look's frame is `dna/shell/` (PageShell, SignInPage, the bar and the foot) and `hooks/` and `lib/` hold what both share (the menu, the sign-out, the title, the return path, the legal paths) |
 | `components/auth/`            | the route guards, the Google button, the two-factor notice                                                                                                                                                                                                                                                              |
-| `components/guide/`           | the guide editor and the blocks it shows                                                                                                                                                                                                                                                                                |
 | `lib/validation/`             | the field rules: email, displayName, password, secondFactor                                                                                                                                                                                                                                                             |
 | `api/`, `contexts/`, `hooks/` | the clients (`authClient.ts` and `botsClient.ts` are entries of `api/auth/` and `api/bots/`), the contexts, the hooks                                                                                                                                                                                                   |
 
@@ -52,7 +51,7 @@ The trading pages (`docs/design/trading.md`) keep what is not a page in `trading
 the path that moves one (`GuideFlow`, `ExchangeChoice`, `AccountKeyForm`, `useGuide`), the key's rules (`accountValidation.ts`), the state of a bot
 as a flag (`BotStatePill`) and the way to the guide's editor and back (`guideEdit.ts`: `?return=` follows only the two flow screens). The line
 of dots is `dna/flow/StepTimeline.tsx`; the tile and the chips are `dna/trading/`. The guide's editor is its own page, `/guides/:exchange/edit`,
-behind the admin guard. A test that waits for a page to load uses `test/loading.ts` (the DNA's loading state has no name of its own).
+behind the admin guard, and is in the new look (`pages/guides/`: the editor, a card for each step and each item, the draft and the save in two hooks, `guideProblems.ts` for what is missing field by field); leaving it with unsaved changes is held by `hooks/useLeaveGuard.ts`, which needs the data router (ADR-2) and never holds a signed-out person. The time frame of a strategy is a select of a list the operator keeps on the server (`trading/timeframes/`: the field, its two hooks, the words and the draft logic; the select and the editor of the list are `dna/trading/`), on the create page and in the operator's panel. `dna/form/ErrorSummary.tsx` is the list of links that ends a long form. A test that waits for a page to load uses `test/loading.ts` (the DNA's loading state has no name of its own).
 
 The account page (`pages/account/`, `docs/design/account.md`) is three tabs: `account/tabs.ts` names them and their address (`/account`,
 `/account?tab=security`, `/account?tab=data`; anything else is the first), `dna/ui/tabs/` is the tablist and its panels, and
@@ -294,7 +293,9 @@ again - it never touches `localStorage` or a log.
 ## Tests
 
 `src/test/render.tsx` renders with every provider (auth, bots client, admin-users client, theme, announcer)
-at a given route (a path, or a location with state); `src/test/fakeAuthClient.ts`,
+at a given route (a path, or a location with state), on the router the app has in the browser: a data router with one catch-all
+route (`createMemoryRouter`; `appRouter.tsx`, `docs/design/foundations.md`, ADR-2), so `useBlocker` works and a page is met after a
+navigation with `findBy...`; `src/test/renderAppRoutes.tsx` renders the whole `App` on the same route table, with a fake of every client; `src/test/fakeAuthClient.ts`,
 `src/test/fakeBotsClient.ts` and `src/test/fakeAdminUsersClient.ts` give spy-backed clients that start signed out / empty. Pages are
 tested through the DOM (labels, roles, accessible descriptions), never through implementation
 details. `src/test/availability.ts` says what a held control looks like: `expectUnavailable` /

@@ -1,6 +1,13 @@
 import { guideImagePath } from '@app/shared';
 import type { HttpClient } from '../http.js';
-import type { CatalogBot, AdminBot, Connection, Guide, UploadedGuideImage } from './types.js';
+import type {
+  CatalogBot,
+  AdminBot,
+  Connection,
+  Guide,
+  TimeframeList,
+  UploadedGuideImage,
+} from './types.js';
 import type { BotsClient } from './contract.js';
 
 /** What the bots client is built from. */
@@ -56,6 +63,15 @@ export const createBotsClient = ({ http }: BotsClientOptions): BotsClient => {
           method: 'POST',
           rawBody: { data: file, contentType: file.type },
         }).then((p) => p.image),
+      getTimeframes: () =>
+        request<{ list: TimeframeList }>('/api/admin/timeframes', { method: 'GET' }).then(
+          (p) => p.list,
+        ),
+      saveTimeframes: (timeframes) =>
+        request<{ list: TimeframeList }>('/api/admin/timeframes', {
+          method: 'PUT',
+          body: { timeframes },
+        }).then((p) => p.list),
     },
 
     getGuide: (exchange) =>

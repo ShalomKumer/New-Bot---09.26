@@ -121,7 +121,7 @@ changes.
 
 ### Why the whole guide is saved at once, with a version
 
-The editor works on a local draft and saves once, so a half-edited guide is never shown to users.
+The editor works on a local draft and saves once, so a half-edited guide is never shown to users. It is in the new look since `feature/web-design-trading-tools`: leaving it with changes that are not saved asks first (the shared dialog), what is missing is marked field by field and listed as links, and taking a step or an item out is not asked - a note stands where it was (`docs/design/trading.md`, "The guide editor").
 Whole-document saves keep the server small (no per-step routes) and make ordering trivial. The
 version turns "two admins editing" from a silent overwrite into a message. Merging is deliberately
 not attempted: the guide has one or two authors.

@@ -63,6 +63,8 @@ import {
   createGuidesRouter,
 } from './modules/guides/guide.routes.js';
 import { createGuideService } from './modules/guides/guide.service.js';
+import { createAdminTimeframesRouter } from './modules/timeframes/timeframe.routes.js';
+import { createTimeframeService } from './modules/timeframes/timeframe.service.js';
 
 export interface AppDependencies {
   readonly env: Env;
@@ -315,6 +317,15 @@ export const createApp = ({
   app.use(
     '/api/guide-images',
     createGuideImagesRouter({ service: guideService, requireAuth: requireProductAuth }),
+  );
+
+  // The list of time frames the operator's select offers. Admin with two-factor only.
+  app.use(
+    '/api/admin/timeframes',
+    createAdminTimeframesRouter({
+      service: createTimeframeService({ logger }),
+      requireAuth: requireProductAuth,
+    }),
   );
 
   app.use(notFoundHandler);

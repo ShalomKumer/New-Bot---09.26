@@ -1,12 +1,13 @@
 import { useEffect, useRef } from 'react';
+import { SecretBox } from '../../dna/trading/SecretBox.js';
 import { Button } from '../../dna/ui/buttons/Button.js';
-import { CopyButton } from '../../dna/ui/buttons/CopyButton.js';
 import { TextButton } from '../../dna/ui/buttons/TextButton.js';
 import { ConfirmDialog } from '../../dna/ui/dialog/ConfirmDialog.js';
 import { Alert } from '../../dna/ui/feedback/Alert.js';
 import { Input } from '../../dna/ui/fields/Input.js';
 import { Textarea } from '../../dna/ui/fields/Textarea.js';
 import { Card } from '../../dna/ui/surfaces/Card.js';
+import { TimeframeField } from '../../trading/timeframes/TimeframeField.js';
 import { BOT_STATUS_NOTES } from './statusDisplay.js';
 import {
   DELETE_BODY,
@@ -69,6 +70,7 @@ export const StrategyAdminPanel = (props: StrategyAdminPanelProps) => {
     nextStatuses,
     mutating,
     update,
+    setTimeframe,
     handleSave,
     handleChangeStatus,
     handleDelete,
@@ -164,14 +166,13 @@ export const StrategyAdminPanel = (props: StrategyAdminPanelProps) => {
               error={errors.symbol}
               readOnly={saving}
             />
-            <Input
-              label="טווח זמן"
-              name="timeframe"
-              dir="ltr"
+            <TimeframeField
               value={currentValues.timeframe}
-              onChange={update('timeframe')}
+              onChange={setTimeframe}
               error={errors.timeframe}
-              readOnly={saving}
+              locked={saving}
+              editorHeading={4}
+              keepsUnlisted
             />
             <Input
               label="תיאור קצר"
@@ -212,15 +213,7 @@ export const StrategyAdminPanel = (props: StrategyAdminPanelProps) => {
             <p ref={secretNote} tabIndex={-1} className="text-small font-medium outline-none">
               {SECRET_ONCE}
             </p>
-            <div className="flex flex-wrap items-center gap-3">
-              <code
-                dir="ltr"
-                className="min-w-0 flex-1 select-all break-all rounded-alert border border-line bg-surface-2 px-4 py-2.5 font-mono text-label"
-              >
-                {rotatedSecret}
-              </code>
-              <CopyButton value={rotatedSecret} />
-            </div>
+            <SecretBox secret={rotatedSecret} />
           </div>
         )}
         <Button

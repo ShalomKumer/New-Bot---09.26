@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react';
 import type { RenderResult } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { MemoryRouter } from 'react-router';
+import { createMemoryRouter, RouterProvider } from 'react-router';
 import type { InitialEntry } from 'react-router';
 import type { AdminAuditClient } from '../api/adminAuditClient.js';
 import type { AdminConsentsClient } from '../api/adminConsentsClient.js';
@@ -41,7 +41,7 @@ export interface RenderAppOptions {
   readonly sessionSync?: SessionSync;
 }
 
-/** Renders with every provider a component may expect, at the given route. */
+/** Renders with every provider a component may expect, on the router the app has in the browser, at the given route. */
 export const renderApp = (
   ui: ReactElement,
   {
@@ -55,25 +55,29 @@ export const renderApp = (
     contactClient = createFakeContactClient(),
     sessionSync,
   }: RenderAppOptions = {},
-): RenderResult =>
-  render(
-    <MemoryRouter initialEntries={[route]}>
-      <ThemeProvider>
-        <AuthProvider client={client} sync={sessionSync}>
-          <BotsClientProvider client={botsClient}>
-            <AdminUsersClientProvider client={adminUsersClient}>
-              <AdminAuditClientProvider client={adminAuditClient}>
-                <AdminConsentsClientProvider client={adminConsentsClient}>
-                  <AdminMessagesClientProvider client={adminMessagesClient}>
-                    <ContactClientProvider client={contactClient}>
-                      <AnnouncerProvider>{ui}</AnnouncerProvider>
-                    </ContactClientProvider>
-                  </AdminMessagesClientProvider>
-                </AdminConsentsClientProvider>
-              </AdminAuditClientProvider>
-            </AdminUsersClientProvider>
-          </BotsClientProvider>
-        </AuthProvider>
-      </ThemeProvider>
-    </MemoryRouter>,
+): RenderResult => {
+  const providers = (
+    <ThemeProvider>
+      <AuthProvider client={client} sync={sessionSync}>
+        <BotsClientProvider client={botsClient}>
+          <AdminUsersClientProvider client={adminUsersClient}>
+            <AdminAuditClientProvider client={adminAuditClient}>
+              <AdminConsentsClientProvider client={adminConsentsClient}>
+                <AdminMessagesClientProvider client={adminMessagesClient}>
+                  <ContactClientProvider client={contactClient}>
+                    <AnnouncerProvider>{ui}</AnnouncerProvider>
+                  </ContactClientProvider>
+                </AdminMessagesClientProvider>
+              </AdminConsentsClientProvider>
+            </AdminAuditClientProvider>
+          </AdminUsersClientProvider>
+        </BotsClientProvider>
+      </AuthProvider>
+    </ThemeProvider>
   );
+  // The router a visitor has: a data router, one catch-all route (`useBlocker` needs it; docs/design/foundations.md, ADR-2).
+  const router = createMemoryRouter([{ path: '*', element: providers }], {
+    initialEntries: [route],
+  });
+  return render(<RouterProvider router={router} />);
+};

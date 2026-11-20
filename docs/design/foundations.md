@@ -92,6 +92,50 @@ build step and a flash of the old look while the sheet loads, for a problem an a
 5. [x] A gallery of every component in every state, for development only, and the browser walk (`gallery/`).
 6. [ ] Delete the old layer and the attribute (branch 12).
 
+## ADR-2: the app runs on a data router, so that a page can ask before the person leaves it
+
+**Status:** Accepted (2026-11-20: the user chose option A when the plan of branch 8b was shown). **Deciders:** the user.
+
+### Context
+
+The guide editor must ask before a person leaves it with changes that are not saved (`docs/design/trading.md`, "The guide editor"):
+by a link, by the header, by Back. The one tool that covers all of them is React Router's `useBlocker`. In the installed React Router
+(8.4.0) it calls `useDataRouterContext` and throws outside a data router - checked in the package, not assumed - while the app ran on
+`<BrowserRouter>` and the test helper on `<MemoryRouter>`, which are component routers.
+
+### Decision
+
+**The root of the app is `createBrowserRouter` with one catch-all route (`path: '*'`) that holds `<App>`**, whose own `<Routes>` still
+choose the page, so not one page and not one route moves. The route has an `errorElement`, the page "something went wrong" (`appRouter.tsx`):
+without it React Router draws its own screen with the error's message in it, and no message may reach a visitor (iron rule S4). There is
+no loader, no action and no `<Form>`: the router does what `<BrowserRouter>` did, and the blocker. The test helpers (`renderApp`,
+`renderAppRoutes`) use `createMemoryRouter` with the same route table (`appRoutes`), so the tests meet the router a visitor meets.
+
+### Options considered
+
+- **A. A data router with one catch-all route (chosen).** Medium cost once (the root, the two test helpers, three test files that
+  rendered `App` in a `MemoryRouter`), nothing for the pages. Every later page that holds a draft can ask before it is left.
+- **B. No blocker; only the editor's own cancel button asks.** Rejected by the user: the header and Back would still throw away an hour of
+  work without asking, which is what the design sets out to stop. It would have kept 8b at two points.
+- **C. A hand-made guard (`beforeunload` and click handlers on links).** Rejected: it cannot see Back and forward inside the app, and it
+  would copy what the router already knows.
+- **D. Every route as a route object (a full data-router app).** Rejected: the whole tree rewritten for no gain; the catch-all route is the
+  same router with no change to the pages.
+
+### Consequences
+
+- **Easier:** a page can hold a leaving with `useBlocker`, and the editor does (`hooks/useLeaveGuard.ts`).
+- **Harder:** the `errorElement` must stay (a test pins that React Router's own screen is never drawn and no message is shown); a
+  navigation is committed through the router's store, so a test waits for the next page with `findBy...` and not with a synchronous query.
+- **Not covered, and said so:** `useBlocker` does not see a reload, a closed tab or a leaving to another site, and no `beforeunload` is
+  added (the user did not ask for it). **Iron rule S9:** the guard must never hold a sign-out - from the header, from another tab, or the
+  redirect after a 401 - tests pin all three in the editor's chunk.
+
+### Action items
+
+1. [x] The router, the error element and the two test helpers (`appRouter.tsx`, `test/render.tsx`, `test/renderAppRoutes.tsx`).
+2. [ ] The guard and the editor that uses it (branch 8b, `hooks/useLeaveGuard.ts`).
+
 ## What this branch built
 
 The layer above and nothing that a visitor can reach, in `apps/web/src/dna/` (the web suite went from 1532 to 1827 tests, all of them the
@@ -171,13 +215,13 @@ Each branch is planned on its own and approved by the user before it starts; siz
 | 6   | `feature/web-design-help-contact`             | `docs/design/help-contact.md`: the help page, the contact page, the topic "accessibility"                               | 2    |
 | 7   | `feature/web-design-account`                  | `docs/design/account.md`: the account page in tabs, the confirming dialog, the five pages                               | 3    |
 | 8a  | `feature/web-design-trading`                  | `docs/design/trading.md`: the user's path, the operator's panel; `PATCH /api/connections/:id/account` and `imageUrl` go | 3    |
-| 8b  | `feature/web-design-trading-tools`            | `docs/design/trading.md`: the create page, the time-frame select and its server list, the guide editor                  | 2    |
+| 8b  | `feature/web-design-trading-tools`            | `docs/design/trading.md`: the create page, the time-frame select and its server list, the guide editor                  | 3    |
 | 9   | the operator's pages                          | `docs/design/admin.md`                                                                                                  | 3    |
 | 10  | the conversation with the client              | `docs/design/support-thread.md`: data, API, announcements, the privacy policy's new section                             | 3    |
 | 11  | the frame of the emails                       | `docs/design/emails.md`                                                                                                 | 2    |
 | 12  | the clean-up                                  | The old layer and the attribute are deleted; the duplicates the restructure left                                        | 2    |
 
-That is 31 points (branch 8 was split in two on 2026-11-20: it held the user's trading path and the operator's tools, twice the size of branch 7). The pages of data (`docs/design/data-pages.md`) belong to stages 5 and 6, where real data exists; the money
+That is 32 points (branch 8 was split in two on 2026-11-20: it held the user's trading path and the operator's tools, twice the size of branch 7; the plan of 8b, the same day, measured it as 3 and not 2, because the guard against leaving the guide editor with unsaved changes moves the root of the app to a data router). The pages of data (`docs/design/data-pages.md`) belong to stages 5 and 6, where real data exists; the money
 row of the home and the choice between manual and automatic trading come with them.
 
 ### What branch 2 changed in the rules above

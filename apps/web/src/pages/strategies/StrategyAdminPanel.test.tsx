@@ -471,3 +471,113 @@ describe('the admin panel - the new look (docs/design/trading.md, round 4)', () 
     save.resolve(sampleAdminBot({ id: 'bot-1', status: 'draft' }));
   });
 });
+
+describe('the admin panel - the time frame (docs/design/trading.md, round 4: "The time frame: a select with an editable list")', () => {
+  const timeframeSelect = () => screen.getByRole('combobox', { name: 'טווח זמן' });
+
+  it('is a select of the list the operator keeps, on the strategy’s own value', async () => {
+    const client = createFakeBotsClient();
+    client.admin.getBot.mockResolvedValue(
+      sampleAdminBot({ id: 'bot-1', status: 'draft', timeframe: '4h' }),
+    );
+    renderAsAdmin(client);
+    await waitForLoaded();
+
+    await screen.findByRole('option', { name: 'שעה · 1h' });
+    expect(timeframeSelect().tagName).toBe('SELECT');
+    expect(timeframeSelect()).toHaveValue('4h');
+  });
+
+  it('saves a time frame chosen from the list, as TradingView writes it', async () => {
+    const client = createFakeBotsClient();
+    client.admin.getBot.mockResolvedValue(
+      sampleAdminBot({ id: 'bot-1', status: 'draft', timeframe: '1D' }),
+    );
+    client.admin.updateBot.mockResolvedValue(
+      sampleAdminBot({ id: 'bot-1', status: 'draft', timeframe: '1h' }),
+    );
+    renderAsAdmin(client);
+    await waitForLoaded();
+    await screen.findByRole('option', { name: 'שעה · 1h' });
+
+    await userEvent.selectOptions(timeframeSelect(), '1h');
+    await userEvent.click(screen.getByRole('button', { name: 'שמירה' }));
+
+    await waitFor(() => expect(client.admin.updateBot).toHaveBeenCalledTimes(1));
+    expect(client.admin.updateBot).toHaveBeenCalledWith(
+      'bot-1',
+      expect.objectContaining({ timeframe: '1h' }),
+    );
+  });
+
+  it('keeps a value that the list does not offer, marked, and saves the strategy with it unchanged', async () => {
+    const client = createFakeBotsClient();
+    client.admin.getBot.mockResolvedValue(
+      sampleAdminBot({ id: 'bot-1', status: 'draft', timeframe: '2h' }),
+    );
+    client.admin.updateBot.mockResolvedValue(
+      sampleAdminBot({ id: 'bot-1', status: 'draft', timeframe: '2h', name: 'שם אחר' }),
+    );
+    renderAsAdmin(client);
+    await waitForLoaded();
+
+    expect(await screen.findByRole('option', { name: 'שעתיים · 2h · לא ברשימה' })).toBeVisible();
+    expect(timeframeSelect()).toHaveValue('2h');
+    await userEvent.type(screen.getByLabelText('שם'), ' חדש');
+    await userEvent.click(screen.getByRole('button', { name: 'שמירה' }));
+
+    await waitFor(() => expect(client.admin.updateBot).toHaveBeenCalledTimes(1));
+    expect(client.admin.updateBot).toHaveBeenCalledWith(
+      'bot-1',
+      expect.objectContaining({ timeframe: '2h' }),
+    );
+  });
+
+  it('does not change the strategy when the value it holds is removed from the list: it stays, marked', async () => {
+    const client = createFakeBotsClient();
+    client.admin.getBot.mockResolvedValue(
+      sampleAdminBot({ id: 'bot-1', status: 'draft', timeframe: '1h' }),
+    );
+    renderAsAdmin(client);
+    await waitForLoaded();
+    await screen.findByRole('option', { name: 'שעה · 1h' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'עריכת הרשימה' }));
+    await userEvent.click(screen.getByRole('button', { name: 'הסרה של הטווח שעה' }));
+    await userEvent.click(screen.getByRole('button', { name: 'שמירת הרשימה' }));
+
+    expect(await screen.findByRole('option', { name: 'שעה · 1h · לא ברשימה' })).toBeVisible();
+    expect(timeframeSelect()).toHaveValue('1h');
+    expect(client.admin.updateBot).not.toHaveBeenCalled();
+  });
+
+  it('opens the editor of the list as an h4 inside the panel, below its sections', async () => {
+    const client = createFakeBotsClient();
+    client.admin.getBot.mockResolvedValue(sampleAdminBot({ id: 'bot-1', status: 'draft' }));
+    renderAsAdmin(client);
+    await waitForLoaded();
+    await screen.findByRole('option', { name: 'שעה · 1h' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'עריכת הרשימה' }));
+
+    expect(screen.getByRole('heading', { level: 4, name: 'רשימת טווחי הזמן' })).toBeVisible();
+    expect(screen.queryByRole('heading', { level: 2, name: 'רשימת טווחי הזמן' })).toBeNull();
+  });
+
+  it('asks to choose when the choice is emptied, and does not save', async () => {
+    const client = createFakeBotsClient();
+    client.admin.getBot.mockResolvedValue(
+      sampleAdminBot({ id: 'bot-1', status: 'draft', timeframe: '1D' }),
+    );
+    renderAsAdmin(client);
+    await waitForLoaded();
+    await screen.findByRole('option', { name: 'שעה · 1h' });
+
+    await userEvent.selectOptions(timeframeSelect(), '');
+    await userEvent.click(screen.getByRole('button', { name: 'שמירה' }));
+
+    expect(timeframeSelect()).toHaveAccessibleDescription('נא לבחור טווח זמן');
+    expect(timeframeSelect()).toHaveFocus();
+    expect(client.admin.updateBot).not.toHaveBeenCalled();
+  });
+});

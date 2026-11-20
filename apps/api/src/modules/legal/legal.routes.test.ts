@@ -326,6 +326,7 @@ describe('the gate on the product routes', () => {
     '/api/guide-images/507f1f77bcf86cd799439011',
     '/api/admin/bots',
     '/api/admin/guides',
+    '/api/admin/timeframes',
   ];
 
   it.each(PRODUCT)('closes %s to an account that accepted nothing', async (path) => {

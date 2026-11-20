@@ -68,6 +68,12 @@ export const useStrategyAdminPanel = ({ bot, onBotChange }: StrategyAdminPanelPr
       setErrors((current) => ({ ...current, [field]: undefined }));
     };
 
+  /** The select hands over the value itself, not an event. */
+  const setTimeframe = (value: string) => {
+    setValues((current) => ({ ...(current ?? valuesOf(bot)), timeframe: value }));
+    setErrors((current) => ({ ...current, timeframe: undefined }));
+  };
+
   const showFailure = (error: unknown) => {
     const invalid = invalidFieldsOf(error);
     if (invalid.size > 0) {
@@ -196,6 +202,7 @@ export const useStrategyAdminPanel = ({ bot, onBotChange }: StrategyAdminPanelPr
     nextStatuses,
     mutating,
     update,
+    setTimeframe,
     handleSave,
     handleChangeStatus,
     handleDelete,

@@ -132,7 +132,7 @@ button, **"עריכת הרשימה"**, opens an editor inside the form (`aria-ex
 - **Stage 4:** a new list on the server, changed only by an operator with two-factor, each value checked by `botTimeframeSchema`
   (`packages/shared/src/domain/bot.ts`; the editor also writes `d` and `w` as `D` and `W` and takes up to three digits) with the limits
   above, and **classified in `personal-data-map.ts`** as the operator's setting, not personal data (a test fails for a model that is not
-  in the map). Whether a strategy's `timeframe` must then be a value of the list, or stays a format check, is decided in stage 4.
+  in the map). **Decided in branch 8b (the user, 2026-11-20): a strategy's `timeframe` stays a format check**; the list is only the select's offer.
 
 ### The guide editor
 
@@ -147,7 +147,7 @@ reader) that can be moved, edited and removed; nothing is saved until "שמיר�
 - **Errors before saving:** each bad field is marked in place (icon, words, thick edge); a list of links at the bottom jumps to the field and
   takes the focus. A full step (20 items) locks its adding and the reason is written beside the button, tied to it. A new picture comes
   in with no description, announced, and the focus goes to its description field.
-- Leaving through the header or the browser leaves without asking (as today); a router blocker is stage 4 work.
+- Leaving through the header or Back asks as well, through a router blocker (**built in branch 8b**, `docs/design/foundations.md`, ADR-2); a reload or a closed tab leaves without asking, because the router cannot see them.
 
 ### The management panel of a strategy
 
@@ -333,3 +333,87 @@ the middle of its entrance (`error-in`), which looks like a hole: the second one
 - **Not measured:** axe (not installed), a real screen reader (what it says for the line of dots, the held switch and the two questions), Windows
   high-contrast mode, 320 px, the native dialog in Safari, the confirmation screen of the switch path in the browser (covered by tests), an
   outside audit.
+
+## What stage 4 built (branch 8b, `feature/web-design-trading-tools`, 2026-11-20)
+
+The operator's tools, in code, on the DNA, as approved in round 4: the page that creates a strategy, the time-frame select with its list kept on
+the server, and the guide editor - and, under the last, the router of the app. The plan was approved by the user on 2026-11-20 after four questions,
+all answered with my recommendation: the app moves to a **data router** (so the guard against leaving the editor with unsaved changes can exist),
+a strategy's time frame **stays a format check**, the identifier is **a plain field** (its type is still postponed), and **one QA agent**. The router
+made the branch **3 points and not 2**, so the stage is now 32 points.
+
+**Where it lives**
+
+| Piece                   | File                                                                                                                                                                             | What it is                                                                                                                                                                                                                                                                    |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The router              | `appRouter.tsx`, `main.tsx`, `test/render.tsx`, `test/renderAppRoutes.tsx`                                                                                                       | One catch-all route that holds `App`, with an error element that is the page "something went wrong" (ADR-2 in `foundations.md`); the tests use the same table in memory.                                                                                                      |
+| The list, on the server | `packages/shared/src/domain/timeframes.ts`, `apps/api/src/modules/timeframes/`                                                                                                   | One document with a fixed `_id`; `GET` and `PUT /api/admin/timeframes` for an admin with two-factor; 1 to 12 values, `d` and `w` written `D` and `W`, three digits, the same length refused, longest first; audited as `bot.timeframes_saved` with the list before and after. |
+| The field               | `trading/timeframes/` (`TimeframeField`, `useTimeframeList`, `useTimeframeListEditor`, the words, the draft logic), `dna/trading/TimeframeSelect.tsx`, `TimeframeListEditor.tsx` | A select of the list in words with the value beside them; "עריכת הרשימה" opens the editor inside the form on a draft that nothing saves until "שמירת הרשימה".                                                                                                                 |
+| The create page         | `pages/strategies/StrategyCreatePage.tsx`, `StrategyCreated.tsx`, `createContent.ts`, `dna/trading/SecretBox.tsx`                                                                | One clean card in the design's order; after the creation, the secret once in the serious zone's mark with a copy button, and the one orange button to the strategy.                                                                                                           |
+| The panel               | `StrategyAdminPanel.tsx`, `useStrategyAdminPanel.ts`                                                                                                                             | The same field in "עריכת פרטים" (the editor is an `h4`); a value the list does not offer stays, marked "לא ברשימה".                                                                                                                                                           |
+| The guide editor        | `pages/guides/` (`GuideEditPage`, `GuideEditor`, `GuideStepCard`, `GuideBlockCard`, `useGuideDraft`, `useGuideEditor`, `guideProblems`, `guideContent`)                          | A card for each step, a box for each item, every action a word with its full name; what is missing is marked field by field and listed as links.                                                                                                                              |
+| The guard and the list  | `hooks/useLeaveGuard.ts`, `dna/form/ErrorSummary.tsx`                                                                                                                            | The question of leaving with unsaved changes (the shared dialog); the summary of links that ends a long form.                                                                                                                                                                 |
+| The gallery             | `dna/gallery/sections/ToolsSection.tsx`                                                                                                                                          | "כלי המפעיל": the select, the editor, the summary and the secret box.                                                                                                                                                                                                         |
+
+**What I decided, for the user to know**
+
+1. **A strategy's time frame is a format check, and the list is the select's offer** (the user's answer). Removing a value from the list changes no
+   strategy: on a strategy that exists the value stays in the select, marked "לא ברשימה"; on the create page, where nothing exists yet, the choice is
+   cleared and the page says so. An old lower-case `1d` is read as the list's `1D`.
+2. **Two values of the same length are refused whatever they are called** (`1h` and `60m`, `1D` and `24h`): the select never offers a range twice, and the
+   list has a total order to keep (longest first; the same length keeps the alphabetical order).
+3. **The list is last-write-wins**, not versioned like the guide: it is a few short values, there are one or two operators, and the log entry holds the
+   list before and after, so a lost value can be put back. A version and a conflict screen would have been more than the list is worth.
+4. **No message for TradingView's alert on the creation page.** The design draws it, but its contract (the webhook URL and the body) is stage 5's and the
+   user postponed the identifier and the secret; showing it now would invent a contract the site does not keep. The secret is shown once, with a copy button.
+5. **Taking a step or an item out is not asked, and a dashed note stands where it was** (as the design has it), said once to a screen reader; the focus goes to
+   the thing that took its place (the next step's heading, the next item's field, or the button that adds when none is left).
+6. **Every move button is `aria-disabled` at the end of its list, never `disabled`**: the one exception rule 6 allows is not needed, because the
+   focus follows the moved button to its new place (a node that is moved loses it) and stays on it even at the end.
+7. **A text that is too long is a problem and not a cut** (the DNA's fields never cut what is pasted): a title over 120, a paragraph over 2000 and a
+   description over 200 characters are marked, and listed in the summary, before the API is asked.
+8. **The page's own "ביטול" asks only when the draft changed**; a draft changed and changed back is not a change. A saved draft leaves without being
+   asked, and a person who is no longer signed in is never held (iron rule S9).
+9. **A reload and a closed tab are not covered** and the site adds no `beforeunload`: the router cannot see them, and the user did not ask for it.
+10. **The identifier is a plain field**; the suggestion from the name, the pair and the time frame waits for the decision on its type.
+
+A text of mine, not the site's (the user can change any): the intro of the list editor ("הרשימה אחת לכל האתר. שינוי בה לא משנה אסטרטגיות שכבר
+קיימות."), the hint under the box that adds, the sentences that say a value was added, removed, or that the choice was cleared, the sentences of a move
+and a removal in the guide editor, "לא חובה" under the two descriptions, "טוענים את רשימת הטווחים…", and the question of leaving ("לבטל את השינויים?").
+
+**The browser walk** (real `App`, in-memory clients and a signed-in operator, a temporary page that was deleted; 1024 and 375 px, and dark on the
+panel): the create page, the editor of the list opened (a bad value, the hint, the focus in the box), the creation and the page that shows the secret
+(the focus on its heading), the panel with the select and the editor as an `h4`, and the guide editor on a phone: a step removed (the note, the focus on
+the next step's heading), a save refused (the focus on the summary, the field marked and described by its message), the question of leaving (the focus on
+"להמשיך לערוך"; Escape closes it and the focus goes back to the link that was pressed). No sideways scroll, no id repeated, no `aria-*` pointing at nothing
+(but the phone menu's), one `h1`, headings in order (`h2`, `h3`, `h4`), no `disabled`, every target 44 px; the text on the editor's fill is 4.85:1 at the
+lowest (red on `surface-2`, light) and 5.65:1 in dark.
+
+**The reviews that closed the branch**
+
+- **Walk:** the commas between the Latin examples in the hint moved to the wrong side inside the Hebrew sentence ("15m ,4h"): each example is now in a
+  left-to-right isolate (fixed, with the two error sentences that have examples).
+- **Accessibility review:** three things, all fixed. The remove buttons ("הסרה") and the step's delete ("מחיקת השלב") had names that did not contain the word
+  seen on them (WCAG 2.5.3; a test now pins it for every button of both editors); the error of the box that adds was not said aloud while the focus was
+  already in the box (now announced), and the cleared choice is said in the same announcement as "saved" (the page has one polite region, and a second
+  announcement replaces the first: the test that pinned it found the bug); a step was a landmark, thirty of them in a long guide (now a group).
+- **Design critique:** no critical finding. Fixed: an empty row above the editor's buttons (the polite line is out of the flow while it has nothing to say)
+  and a list editor as wide as the page, which put "הסרה" far from the words it removes (it is at most 512 px). Left, as the design has it: the red delete
+  of a step and of an item beside the two quiet move words, and a dashed note in place of what was taken out.
+  - **QA agent (once, on the finished diff):** no blocker. It checked the API (the gate, the schema fuzzed with thirty odd inputs, the model's second door
+    run through Mongoose's update validators, the race of two first saves, what the audit holds), the router (the error element covers the providers), the
+    money and exchange modules (not touched) and compared every test of the old guide editor with the new one. Two major, both fixed: a **401 on the editor's own
+    save or upload** left the draft held (the editor now asks who is signed in, so a session that ended takes the draft with it; two tests), and the leave guard
+    reads who is signed in from the render before it - **real, but harmless**: behind the route guard the page is gone before it matters, and without one the app
+    is built again below the sign-in, which drops the held navigation, the question and the draft together (a test says so). Minor, fixed: a save in flight
+    when the person left pulled them back (now it does not), a step or a picture added after a refused save was scolded before it was written (only the fields a
+    save named are marked), a test of focus had lost strength (restored), a list that cannot be read stopped a strategy from being made (the usual four are offered,
+    as the free text field of before allowed anything), a failed save of the list was worded as a lost connection for every failure (worded by its code), and the
+    reason ids of the list editor were fixed names (its own now). Left: digits in Hebrew text outside `<Num>` in "שלב N" and the words of the list's rows.
+
+**Left on purpose, and what was not measured**
+
+- **Not covered by the guard:** a reload, a closed tab and a navigation to another site (the router cannot see them).
+- **Not measured:** axe (not installed), a real screen reader (what it says for the select's options, the dashed notes and the summary), Windows
+  high-contrast mode, 320 px, the native select's popup in right-to-left in Safari and Firefox, the native dialog in Safari, the Back button with the guard
+  in a real browser (covered by tests; the link and the header were tried by hand), a real picture through the file picker, an outside audit.
