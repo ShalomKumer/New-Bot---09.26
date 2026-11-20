@@ -217,11 +217,12 @@ Each branch is planned on its own and approved by the user before it starts; siz
 | 8a  | `feature/web-design-trading`                  | `docs/design/trading.md`: the user's path, the operator's panel; `PATCH /api/connections/:id/account` and `imageUrl` go    | 3    |
 | 8b  | `feature/web-design-trading-tools`            | `docs/design/trading.md`: the create page, the time-frame select and its server list, the guide editor                     | 3    |
 | 9   | `feature/web-design-admin`                    | `docs/design/admin.md`: the five screens of the operator (people with a panel, one person, the log, the report, the inbox) | 3    |
-| 10  | the conversation with the client              | `docs/design/support-thread.md`: data, API, announcements, the privacy policy's new section                                | 3    |
+| 10a | `feature/support-thread-api`                  | `docs/design/support-thread.md`: the data, the API, the personal-data map, the privacy policy's new section                | 2    |
+| 10b | `feature/web-design-support-thread`           | `docs/design/support-thread.md`: "הפניות שלי", the inbox's thread and box, the sign in the bar, the announcements          | 2    |
 | 11  | the frame of the emails                       | `docs/design/emails.md`                                                                                                    | 2    |
 | 12  | the clean-up                                  | The old layer and the attribute are deleted; the duplicates the restructure left                                           | 2    |
 
-That is 32 points (branch 8 was split in two on 2026-11-20: it held the user's trading path and the operator's tools, twice the size of branch 7; the plan of 8b, the same day, measured it as 3 and not 2, because the guard against leaving the guide editor with unsaved changes moves the root of the app to a data router). The pages of data (`docs/design/data-pages.md`) belong to stages 5 and 6, where real data exists; the money
+That is 33 points (the conversation with the client was split in two on 2026-11-20, 2 + 2: the data, the API and the privacy policy first, then the pages; branch 8 was split in two the same day: it held the user's trading path and the operator's tools, twice the size of branch 7; the plan of 8b, the same day, measured it as 3 and not 2, because the guard against leaving the guide editor with unsaved changes moves the root of the app to a data router). The pages of data (`docs/design/data-pages.md`) belong to stages 5 and 6, where real data exists; the money
 row of the home and the choice between manual and automatic trading come with them.
 
 ### What branch 2 changed in the rules above
