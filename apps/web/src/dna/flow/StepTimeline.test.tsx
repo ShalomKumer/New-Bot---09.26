@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { MAX_DOTS, StepTimeline, stepCaption } from './StepTimeline.js';
+import { MAX_DOTS, PHONE_DOTS, StepTimeline, stepCaption } from './StepTimeline.js';
 
 const NAMES = ['בחירת בורסה', 'יצירת תת-חשבון', 'יצירת מפתח', 'חיבור המפתח'];
 
@@ -103,5 +103,38 @@ describe('StepTimeline with more than eight steps', () => {
     await userEvent.click(screen.getByRole('button', { name: /שלב 9 מתוך 11/ }));
     expect(onJump).toHaveBeenCalledWith(8);
     expect(bar).toHaveAttribute('aria-expanded', 'false');
+  });
+});
+
+describe('StepTimeline - the targets of a phone', () => {
+  it('makes every dot a target of 44 x 44 px: its button is as wide as it is high, the 32 px dot drawn inside it', () => {
+    renderTimeline();
+
+    for (const dot of screen.getAllByRole('button')) {
+      expect(dot.className).toContain('min-h-11');
+      expect(dot.className).toContain('min-w-11');
+    }
+  });
+
+  it('is the dots alone up to five steps, and for six to eight the dots with a bar for a phone, so no dot is under 44 px there', () => {
+    const { rerender } = render(
+      <StepTimeline label="שלבים" steps={['א', 'ב', 'ג', 'ד', 'ה']} current={0} onJump={vi.fn()} />,
+    );
+    expect(screen.queryByRole('button', { expanded: false })).not.toBeInTheDocument();
+    expect(PHONE_DOTS).toBe(5);
+
+    rerender(
+      <StepTimeline
+        label="שלבים"
+        steps={['א', 'ב', 'ג', 'ד', 'ה', 'ו']}
+        current={0}
+        onJump={vi.fn()}
+      />,
+    );
+    // The phone's bar and the wider screen's dots are both there; which one is on show is a matter of the width.
+    const bar = screen.getByRole('button', { expanded: false });
+    expect(bar.parentElement?.className).toContain('min-[640px]:hidden');
+    const lists = screen.getByRole('navigation').querySelectorAll('ol');
+    expect(lists[1]?.parentElement?.className).toContain('max-[639px]:hidden');
   });
 });

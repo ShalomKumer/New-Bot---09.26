@@ -37,7 +37,6 @@ export const BotRow = (props: BotRowProps) => {
     connection,
     onToggleStatus,
     onDelete,
-    navigate,
     announce,
     nameId,
     noteId,
@@ -164,10 +163,6 @@ export const BotRow = (props: BotRowProps) => {
                 to={`/bots/${connection.id}/switch-account`}
                 aria-describedby={nameId}
                 className={textActionClassName('link')}
-                onClick={(event) => {
-                  event.preventDefault();
-                  navigate(`/bots/${connection.id}/switch-account`);
-                }}
               >
                 החלפת חשבון מסחר
               </Link>

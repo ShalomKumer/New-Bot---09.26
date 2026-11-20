@@ -1,5 +1,4 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
 import type { Connection, ReplaceConnectionKeyInput } from '../../api/botsClient.js';
 import { describeError } from '../../api/messages.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
@@ -26,7 +25,6 @@ export interface BotRowProps {
  */
 export const useBotRow = ({ connection, onToggleStatus, onReplaceKey, onDelete }: BotRowProps) => {
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
-  const navigate = useNavigate();
   const announce = useAnnounce();
   const nameId = useId();
   const noteId = useId();
@@ -100,7 +98,6 @@ export const useBotRow = ({ connection, onToggleStatus, onReplaceKey, onDelete }
     connection,
     onToggleStatus,
     onDelete,
-    navigate,
     announce,
     nameId,
     noteId,

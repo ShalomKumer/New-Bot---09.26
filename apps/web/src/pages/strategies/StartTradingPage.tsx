@@ -3,7 +3,7 @@ import { PageShell } from '../../dna/shell/PageShell.js';
 import { LoadingState } from '../../dna/system/LoadingState.js';
 import { PageLoadError } from '../../dna/system/PageLoadError.js';
 import { Num } from '../../dna/ui/Num.js';
-import { textActionClassName } from '../../dna/ui/buttons/buttonStyles.js';
+import { inlineLinkClassName, textActionClassName } from '../../dna/ui/buttons/buttonStyles.js';
 import { Alert } from '../../dna/ui/feedback/Alert.js';
 import { Card } from '../../dna/ui/surfaces/Card.js';
 import { ExchangeChoice } from '../../trading/ExchangeChoice.js';
@@ -45,10 +45,7 @@ export const StartTradingPage = () => {
           <>
             <p className="text-muted">
               אסטרטגיה:{' '}
-              <Link
-                to={`/strategies/${ready.bot.id}`}
-                className="font-semibold text-link underline underline-offset-4"
-              >
+              <Link to={`/strategies/${ready.bot.id}`} className={inlineLinkClassName}>
                 {ready.bot.name}
               </Link>{' '}
               · <Num>{ready.bot.symbol}</Num> · <Num>{ready.bot.timeframe}</Num>

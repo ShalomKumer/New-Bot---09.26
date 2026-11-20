@@ -70,7 +70,7 @@ export const StrategyDetailPage = () => {
                 <RiskNote withAllIn />
                 <Link
                   to={`/strategies/${strategy.id}/start`}
-                  className={buttonClassName('primary', 'w-full')}
+                  className={buttonClassName('primary', 'w-full sm:w-auto sm:self-start sm:px-12')}
                 >
                   {START_TRADING}
                 </Link>
