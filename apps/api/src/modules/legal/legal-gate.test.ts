@@ -91,7 +91,6 @@ const CONNECTION_ROUTES: Readonly<Record<string, 'open' | 'closed' | 'resume-onl
   'POST /': 'closed',
   'GET /': 'open',
   'GET /:id': 'open',
-  'PATCH /:id/account': 'open',
   'PUT /:id/account/key': 'closed',
   'POST /:id/account/check': 'closed',
   'PUT /:id/account': 'closed',
