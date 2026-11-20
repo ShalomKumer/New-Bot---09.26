@@ -11,6 +11,7 @@ import { FieldsSection } from './sections/FieldsSection.js';
 import { IconsSection } from './sections/IconsSection.js';
 import { SurfacesSection } from './sections/SurfacesSection.js';
 import { SystemSection } from './sections/SystemSection.js';
+import { ToolsSection } from './sections/ToolsSection.js';
 import { TradingSection } from './sections/TradingSection.js';
 import { TypeSection } from './sections/TypeSection.js';
 
@@ -47,6 +48,7 @@ export const DnaGallery = () => {
         <SystemSection />
         <AccountSection />
         <TradingSection />
+        <ToolsSection />
         <IconsSection />
       </main>
     </DnaRoot>

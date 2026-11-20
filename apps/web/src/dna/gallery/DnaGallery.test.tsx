@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../../App.js';
+import { AnnouncerProvider } from '../../contexts/AnnouncerContext.js';
 import { ThemeProvider } from '../../contexts/ThemeContext.js';
 import { createFakeAdminAuditClient } from '../../test/fakeAdminAuditClient.js';
 import { createFakeAdminConsentsClient } from '../../test/fakeAdminConsentsClient.js';
@@ -23,7 +24,9 @@ describe('DnaGallery', () => {
     render(
       <MemoryRouter>
         <ThemeProvider>
-          <DnaGallery />
+          <AnnouncerProvider>
+            <DnaGallery />
+          </AnnouncerProvider>
         </ThemeProvider>
       </MemoryRouter>,
     );
@@ -46,6 +49,7 @@ describe('DnaGallery', () => {
       'עמודי מערכת',
       'הגדרות חשבון',
       'דפי המסחר',
+      'כלי המפעיל',
       'אייקונים',
     ]);
     expect(screen.getByRole('main')).toBeInTheDocument();

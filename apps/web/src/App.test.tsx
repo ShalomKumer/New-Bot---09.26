@@ -438,7 +438,7 @@ describe('App routing', () => {
     renderAt('/guides/binance/edit', client);
 
     expect(
-      await screen.findByRole('heading', { level: 2, name: 'עריכת המדריך ל-Binance' }),
+      await screen.findByRole('heading', { level: 1, name: 'עריכת המדריך ל-Binance' }),
     ).toBeVisible();
   });
 

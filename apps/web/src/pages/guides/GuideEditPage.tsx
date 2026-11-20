@@ -1,29 +1,29 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { EXCHANGE_NAMES } from '@app/shared';
 import type { Guide } from '../../api/botsClient.js';
-import { describeError } from '../../api/messages.js';
-import { Alert } from '../../components/ui/Alert.js';
-import { Button } from '../../components/ui/Button.js';
-import { Layout } from '../../components/layout/Layout.js';
-import { LoadingState } from '../../components/ui/LoadingState.js';
-import { TextButton } from '../../components/ui/TextButton.js';
-import { GuideEditor } from '../../components/guide/GuideEditor.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
+import { ArrowLeftIcon } from '../../dna/icons/icons.js';
+import { PageShell } from '../../dna/shell/PageShell.js';
+import { LoadingState } from '../../dna/system/LoadingState.js';
+import { PageLoadError } from '../../dna/system/PageLoadError.js';
+import { textActionClassName } from '../../dna/ui/buttons/buttonStyles.js';
 import { exchangeOfEditPath, safeGuideReturn } from '../../trading/guideEdit.js';
 import { NotFoundPage } from '../system/NotFoundPage.js';
+import { GuideEditor } from './GuideEditor.js';
+import { BACK } from './guideContent.js';
 
 type Load =
   | { readonly status: 'loading' }
-  | { readonly status: 'error'; readonly message: string }
+  | { readonly status: 'error'; readonly error: unknown }
   | { readonly status: 'ready'; readonly guide: Guide };
 
 /**
- * The editor of one exchange's connection guide, on a page of its own (docs/design/trading.md, round 4; the new look of the editor itself is
- * the next branch's). The operator comes here from the guide of the path that starts a bot or moves one, and goes back to the very screen they
- * left: `?return=` names it, and only one of those two screens is ever followed. Only an operator with two-factor reaches it (the route is
- * behind the admin guard, and the API refuses a write from anyone else).
+ * The editor of one exchange's connection guide, on a page of its own (docs/design/trading.md, round 4). The operator comes here from the
+ * guide of the path that starts a bot or moves one, and goes back to the very screen they left: `?return=` names it, and only one of those
+ * two screens is ever followed. Only an operator with two-factor reaches it (the route is behind the admin guard, and the API refuses a
+ * write from anyone else). It is a clean page of the operator's area: no character, no sticker.
  */
 export const GuideEditPage = () => {
   const { exchange: raw } = useParams<{ exchange: string }>();
@@ -46,7 +46,7 @@ export const GuideEditPage = () => {
       })
       .catch((error: unknown) => {
         if (cancelled || redirectOnUnverified(error)) return;
-        setLoad({ status: 'error', message: describeError(error) });
+        setLoad({ status: 'error', error });
       });
 
     return () => {
@@ -57,9 +57,9 @@ export const GuideEditPage = () => {
   if (exchange === null) return <NotFoundPage />;
 
   // Leaving replaces the editor's entry: Back from the screen the operator returns to must not land on the editor again.
-  /** Back to the screen the operator left (or the strategies). */
-  const leave = () =>
-    navigate(safeGuideReturn(searchParams.get('return')) ?? '/strategies', { replace: true });
+  /** The screen the operator left (or the strategies). */
+  const backTo = safeGuideReturn(searchParams.get('return')) ?? '/strategies';
+  const leave = () => navigate(backTo, { replace: true });
   /** Reads the guide again. */
   const retry = () => {
     setLoad({ status: 'loading' });
@@ -68,28 +68,31 @@ export const GuideEditPage = () => {
   const title = `עריכת המדריך ל-${EXCHANGE_NAMES[exchange]}`;
 
   return (
-    <Layout title={title} maxWidth="lg">
-      {load.status === 'loading' && <LoadingState />}
-      {load.status === 'error' && (
-        <div className="flex flex-col gap-4">
-          <Alert tone="error">{load.message}</Alert>
-          <div className="flex flex-wrap items-center gap-3">
-            <Button variant="secondary" onClick={retry}>
-              נסו שוב
-            </Button>
-            <TextButton onClick={leave}>חזרה</TextButton>
-          </div>
-        </div>
-      )}
-      {load.status === 'ready' && (
-        <GuideEditor
-          exchange={exchange}
-          guide={load.guide}
-          onSaved={leave}
-          onCancel={leave}
-          onReload={retry}
-        />
-      )}
-    </Layout>
+    <PageShell title={title}>
+      <div className="flex w-full max-w-3xl flex-col gap-6 pb-8">
+        <Link to={backTo} replace className={textActionClassName('link', '-ms-2.5 self-start')}>
+          <ArrowLeftIcon className="me-1.5" />
+          {BACK}
+        </Link>
+        {/* Focusable for `RouteFocus`, which lands here after a client-side route change. */}
+        <h1 tabIndex={-1} className="font-display text-display outline-none">
+          {title}
+        </h1>
+
+        {load.status === 'loading' && <LoadingState onRefresh={retry} />}
+        {load.status === 'error' && <PageLoadError error={load.error} onRetry={retry} />}
+        {load.status === 'ready' && (
+          <GuideEditor
+            // Keyed by the version it was opened at: after a reload the draft is the saved guide, never the old draft.
+            key={`${exchange}-${load.guide.version}-${reloads}`}
+            exchange={exchange}
+            guide={load.guide}
+            onSaved={leave}
+            onCancel={leave}
+            onReload={retry}
+          />
+        )}
+      </div>
+    </PageShell>
   );
 };

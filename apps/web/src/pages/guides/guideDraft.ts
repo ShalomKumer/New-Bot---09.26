@@ -39,24 +39,3 @@ export const removeAt = <T>(list: readonly T[], index: number): T[] =>
 /** A copy of `list` with the item at `index` replaced by `item`. */
 export const replaceAt = <T>(list: readonly T[], index: number, item: T): T[] =>
   list.map((existing, i) => (i === index ? item : existing));
-
-/**
- * What must be fixed before the guide can be saved, in words an admin can act on. The API checks
- * all of this again; this only spares a round trip and says which step the problem is in.
- */
-export const validateGuide = (steps: readonly GuideStep[]): string[] => {
-  const problems: string[] = [];
-  steps.forEach((step, i) => {
-    const where = `שלב ${i + 1}`;
-    if (step.title.trim() === '') problems.push(`${where}: חסרה כותרת`);
-    step.blocks.forEach((block, j) => {
-      if (block.type === 'paragraph' && block.text.trim() === '') {
-        problems.push(`${where}, פריט ${j + 1}: הפסקה ריקה`);
-      }
-      if (block.type === 'image' && block.alt.trim() === '') {
-        problems.push(`${where}, פריט ${j + 1}: חסר תיאור לתמונה`);
-      }
-    });
-  });
-  return problems;
-};

@@ -34,7 +34,7 @@ describe('GuideEditPage', () => {
     renderPage(client);
 
     expect(
-      await screen.findByRole('heading', { level: 2, name: 'עריכת המדריך ל-Binance' }),
+      await screen.findByRole('heading', { level: 1, name: 'עריכת המדריך ל-Binance' }),
     ).toBeInTheDocument();
     expect(client.getGuide).toHaveBeenCalledWith('binance');
   });
@@ -49,7 +49,7 @@ describe('GuideEditPage', () => {
     const client = createFakeBotsClient();
     client.getGuide.mockResolvedValue(sampleGuide());
     renderPage(client, `/guides/binance/edit?return=${RETURN}`);
-    await screen.findByRole('heading', { level: 2, name: 'עריכת המדריך ל-Binance' });
+    await screen.findByRole('heading', { level: 1, name: 'עריכת המדריך ל-Binance' });
 
     await userEvent.click(screen.getByRole('button', { name: /ביטול|חזרה/ }));
 
@@ -67,7 +67,7 @@ describe('GuideEditPage', () => {
     const client = createFakeBotsClient();
     client.getGuide.mockResolvedValue(sampleGuide());
     renderPage(client, `/guides/binance/edit${query}`);
-    await screen.findByRole('heading', { level: 2, name: 'עריכת המדריך ל-Binance' });
+    await screen.findByRole('heading', { level: 1, name: 'עריכת המדריך ל-Binance' });
 
     await userEvent.click(screen.getByRole('button', { name: /ביטול|חזרה/ }));
 
@@ -94,7 +94,7 @@ describe('GuideEditPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'נסו שוב' }));
 
     expect(
-      await screen.findByRole('heading', { level: 2, name: 'עריכת המדריך ל-Binance' }),
+      await screen.findByRole('heading', { level: 1, name: 'עריכת המדריך ל-Binance' }),
     ).toBeInTheDocument();
     expect(client.getGuide).toHaveBeenCalledTimes(2);
   });
@@ -105,7 +105,7 @@ describe('GuideEditPage', () => {
     renderPage(client, `/guides/binance/edit?return=${RETURN}`);
     await screen.findByRole('alert');
 
-    await userEvent.click(screen.getByRole('button', { name: 'חזרה' }));
+    await userEvent.click(screen.getByRole('link', { name: 'חזרה' }));
 
     expect(where()).toBe('/strategies/bot-1/start?exchange=binance&step=3');
   });
