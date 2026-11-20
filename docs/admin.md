@@ -361,7 +361,8 @@ that was not recorded.
 The count for the sign (`/waiting`) names nobody and is **not** recorded: read on every page of the operator, it would bury the log.
 It counts every open message whose last word is not the support's, a visitor's too (it waits for an answer by mail).
 
-**Limits.** An account writes at most **50 replies a day** in its conversations (the user's number, 2026-11-20), apart from the
+**Limits.** An account writes at most **50 replies a day** in its conversations (the user's number, 2026-11-20; over it the answer is
+`429 CONTACT_DAILY_LIMIT`, a code of its own, so the box can say "the limit of today" - the limit per IP answers `TOO_MANY_REQUESTS`), apart from the
 five new messages a day, counted in the database and not atomic (a burst may leave a few above it); the reply route is also held
 per IP (20 in 10 minutes), and "read" too (120 in 10 minutes). The operator has no daily limit: an admin with two-factor, every answer in the log, under the server's
 own limit.
@@ -372,7 +373,9 @@ stays the last. "Read" is the time the page **showed** (`lastAt`), never later t
 came after the page was drawn is never marked read. **Known limits:** a reply is stored first and its message moved after it,
 with no transaction - if the process dies between the two, the reply is in the conversation but the message's time and its
 "who wrote last" are one message behind (a flag is stale until the next message; deleting the account sweeps both). The daily
-limit is counted, not claimed, so a burst may pass it by a few. The two writes of the person's side are held per IP beside the
+limit is counted, not claimed, so a burst may pass it by a few. A conversation is read whole, with no cap on its replies (at 50 a
+day a very long one makes each open of the reader slower; a cap with a `truncated` flag, like the person page's sections, is the fix
+if it matters). The two writes of the person's side are held per IP beside the
 server's own limit (replies 20 and "read" 120 in 10 minutes); its reads have the server's limit alone.
 
 **The words of the state** are one pair of functions in `@app/shared` (`contact-thread.ts`, with their truth table): for the person

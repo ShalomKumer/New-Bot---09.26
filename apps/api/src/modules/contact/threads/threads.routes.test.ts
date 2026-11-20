@@ -438,6 +438,8 @@ describe('POST /api/contact/me/threads/:id/replies - the person writes', () => {
 
     const refused = await post(cookie, `/${id}/replies`, { text: 'עוד אחת' });
     expect(refused.status).toBe(429);
+    // Its own code: the box says "the limit of today", which the limit per IP must not make it say.
+    expect(refused.body.error.code).toBe('CONTACT_DAILY_LIMIT');
     expect(await ContactReplyModel.countDocuments({ author: 'person' })).toBe(MAX_REPLIES_PER_DAY);
 
     // Yesterday's lines no longer count. (The driver: Mongoose keeps `createdAt` as it was.)

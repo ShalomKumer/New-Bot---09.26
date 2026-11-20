@@ -1,10 +1,6 @@
 import { Types } from 'mongoose';
 import { looksLikeSecret } from '@app/shared';
-import {
-  NotFoundError,
-  TooManyRequestsError,
-  UnauthorizedError,
-} from '../../../platform/http/errors.js';
+import { AppError, NotFoundError, UnauthorizedError } from '../../../platform/http/errors.js';
 import type { AuditService } from '../../audit/audit.service.js';
 import type { RequestMeta } from '../../auth/auth.service.js';
 import { UserModel } from '../../users/user.model.js';
@@ -20,6 +16,16 @@ import type { ThreadEntry } from './threads.service.js';
  */
 export const MAX_REPLIES_PER_DAY = 50;
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The account wrote its replies of the day. A code of its own, apart from the limit per IP (`TOO_MANY_REQUESTS`): the reply box says
+ * "the limit of today" and turns read-only, which a burst of requests on a shared address must not do.
+ */
+export class DailyReplyLimitError extends AppError {
+  constructor() {
+    super('Too many replies today - try again tomorrow', 429, 'CONTACT_DAILY_LIMIT');
+  }
+}
 
 /** What the person is told after their reply is stored: the line as it is now in the conversation, and whether it opened it again. */
 export interface PersonReplyResult {
@@ -55,7 +61,7 @@ export const writePersonReply = async (
     createdAt: { $gte: since },
   });
   if (today >= MAX_REPLIES_PER_DAY) {
-    throw new TooManyRequestsError('Too many replies today - try again tomorrow');
+    throw new DailyReplyLimitError();
   }
 
   const created = await ContactReplyModel.create({

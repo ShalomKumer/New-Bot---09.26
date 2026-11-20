@@ -10,8 +10,8 @@ export interface LastReply {
 
 /**
  * The last reply of each of the conversations named, in one query, keyed by the message's id. A conversation with no reply is not in
- * the map: its last message is the first one. The sort is the exact reverse of the index `messageId, createdAt, _id`, so the database
- * walks the index backwards instead of sorting in memory.
+ * the map: its last message is the first one. The sort is the exact reverse of the index `messageId, createdAt, _id`, which lets the
+ * database read it from the index; with `$in` over 50 conversations it may still sort in memory, which is bounded by their replies.
  */
 export const lastRepliesOf = async (
   messageIds: readonly Types.ObjectId[],

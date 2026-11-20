@@ -6,6 +6,7 @@ import { createAuditService } from '../audit/audit.service.js';
 import type { RequestMeta } from '../auth/auth.service.js';
 import {
   ContactMessageModel,
+  lastMessageAtOf,
   type ContactMessage,
   type MessageState,
 } from '../contact/contact-message.model.js';
@@ -122,10 +123,6 @@ type SenderOfDb = {
   readonly emailVerified: boolean;
 };
 
-/** The time of the last message; a row from before the conversation existed has its own. */
-export const lastAtOf = (row: Pick<MessageRowOfDb, 'activityAt' | 'createdAt'>): Date =>
-  row.activityAt ?? row.createdAt;
-
 /** The address of each account the rows were written from: one query, the two fields alone, keyed by the account's id. */
 export const sendersOf = async (
   rows: readonly Pick<MessageRowOfDb, 'userId'>[],
@@ -152,7 +149,7 @@ export const adminRowOf = (
     message: row.message,
     state: row.state,
     handledAt: row.handledAt?.toISOString() ?? null,
-    lastAt: lastAtOf(row).toISOString(),
+    lastAt: lastMessageAtOf(row).toISOString(),
     lastReplyBy: row.lastReplyBy ?? null,
     reopenedAt: row.reopenedAt?.toISOString() ?? null,
     from:
@@ -205,7 +202,7 @@ export const createAdminMessagesService = ({
         messages: page.map((row) => adminRowOf(row, senderOf)),
         nextCursor:
           found.length > MESSAGES_PAGE_SIZE && last !== undefined
-            ? `${String(lastAtOf(last).getTime())}_${last._id.toString()}`
+            ? `${String(lastMessageAtOf(last).getTime())}_${last._id.toString()}`
             : null,
       };
     },

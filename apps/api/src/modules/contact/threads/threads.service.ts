@@ -7,6 +7,7 @@ import { createAuditService } from '../../audit/audit.service.js';
 import type { RequestMeta } from '../../auth/auth.service.js';
 import {
   ContactMessageModel,
+  lastMessageAtOf,
   type ContactMessage,
   type MessageState,
 } from '../contact-message.model.js';
@@ -99,14 +100,11 @@ export const threadsFilterOf = (
   };
 };
 
-/** The time of the last message; a row from before the conversation existed has its own. */
-const lastAtOf = (row: ThreadRow): Date => row.activityAt ?? row.createdAt;
-
 /** Whether the support's last answer is new to the person, from the row's own facts. */
 const newToPersonOf = (row: ThreadRow): boolean =>
   isNewToPerson({
     lastReplyBy: row.lastReplyBy ?? null,
-    activityAt: lastAtOf(row),
+    activityAt: lastMessageAtOf(row),
     readAt: row.readAt ?? null,
   });
 
@@ -138,7 +136,7 @@ export const createThreadsService = ({
             id: row._id.toString(),
             topic: row.topic,
             at: row.createdAt.toISOString(),
-            lastAt: lastAtOf(row).toISOString(),
+            lastAt: lastMessageAtOf(row).toISOString(),
             lastBy: reply?.author ?? 'person',
             last: reply?.text ?? row.message,
             state: row.state,
@@ -147,7 +145,7 @@ export const createThreadsService = ({
         }),
         nextCursor:
           found.length > THREADS_PAGE_SIZE && last !== undefined
-            ? `${String(lastAtOf(last).getTime())}_${last._id.toString()}`
+            ? `${String(lastMessageAtOf(last).getTime())}_${last._id.toString()}`
             : null,
       };
     },
@@ -170,7 +168,7 @@ export const createThreadsService = ({
         id: row._id.toString(),
         topic: row.topic,
         at: row.createdAt.toISOString(),
-        lastAt: lastAtOf(row).toISOString(),
+        lastAt: lastMessageAtOf(row).toISOString(),
         state: row.state,
         newToPerson: newToPersonOf(row),
         messages: [

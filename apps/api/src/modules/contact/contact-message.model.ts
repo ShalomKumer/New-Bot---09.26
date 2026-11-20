@@ -93,3 +93,9 @@ export const ContactMessageModel: Model<ContactMessage> = model<ContactMessage>(
   'ContactMessage',
   contactMessageSchema,
 );
+
+/** The time of the last message of a conversation; a row written before the conversation existed has its own (`createdAt`). */
+export const lastMessageAtOf = (row: {
+  readonly activityAt?: Date | null;
+  readonly createdAt: Date;
+}): Date => row.activityAt ?? row.createdAt;
