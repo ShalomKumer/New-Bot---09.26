@@ -1,7 +1,7 @@
 import type { ACCOUNT_LEGAL_DOCUMENTS } from '@app/shared';
 import type { AdminDocumentCounts } from '../../../api/adminConsentsClient.js';
 import { NumberTile, Tiles } from '../../../dna/admin/NumberTile.js';
-import { ReportCard } from '../../../dna/admin/ReportCard.js';
+import { SectionCard } from '../../../dna/admin/SectionCard.js';
 import { ShareBar } from '../../../dna/admin/ShareBar.js';
 import { CircleCheckIcon } from '../../../dna/icons/icons.js';
 import { Flag } from '../../../dna/ui/feedback/Flag.js';
@@ -24,7 +24,7 @@ export const DocumentCard = ({
   readonly counts: AdminDocumentCounts;
   readonly total: number;
 }) => (
-  <ReportCard title={documentLabel(document)}>
+  <SectionCard title={documentLabel(document)}>
     <p className="text-small text-muted">
       הגרסה בתוקף: <Version version={version} />
     </p>
@@ -58,5 +58,5 @@ export const DocumentCard = ({
         </ul>
       </>
     )}
-  </ReportCard>
+  </SectionCard>
 );

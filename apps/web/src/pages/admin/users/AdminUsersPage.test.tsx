@@ -7,6 +7,7 @@ import { ApiError, NetworkError } from '../../../api/http.js';
 import { RequireAdmin } from '../../../components/auth/guards.js';
 import { createFakeAdminUsersClient, sampleAdminUser } from '../../../test/fakeAdminUsersClient.js';
 import { createFakeAuthClient, sampleUser } from '../../../test/fakeAuthClient.js';
+import { waitForLoadingWord } from '../../../test/loadingWord.js';
 import { renderApp } from '../../../test/render.js';
 import { AdminUsersPage } from './AdminUsersPage.js';
 
@@ -121,7 +122,7 @@ describe('AdminUsersPage', () => {
     renderPage();
 
     expect(await screen.findByText('לא נמצאו משתמשים.')).toBeVisible();
-    expect(screen.queryByRole('list')).not.toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'המשתמשים' })).not.toBeInTheDocument();
   });
 
   it('searches on submit with what was typed (trimmed) and the chosen status, and not before', async () => {
@@ -163,7 +164,7 @@ describe('AdminUsersPage', () => {
     await userEvent.type(screen.getByLabelText('חיפוש לפי תחילת אימייל או מזהה'), 'second');
     await userEvent.click(screen.getByRole('button', { name: 'חיפוש' }));
 
-    expect(await screen.findByRole('status', { name: 'טוען' })).toBeVisible();
+    await waitForLoadingWord();
     expect(screen.queryByRole('link', { name: 'first@example.com' })).not.toBeInTheDocument();
 
     answer(page(sampleAdminUser({ email: 'second@example.com' })));
@@ -370,6 +371,36 @@ describe('AdminUsersPage', () => {
 
     expect(await screen.findByText('<img src=x onerror=alert(1)>')).toBeVisible();
     expect(document.querySelector('img')).toBeNull();
+  });
+
+  it('does not search for a text longer than the API takes, says so under the field, and keeps what was pasted', async () => {
+    const client = renderPage();
+    await screen.findByText('לא נמצאו משתמשים.');
+    const field = screen.getByLabelText('חיפוש לפי תחילת אימייל או מזהה');
+
+    await userEvent.click(field);
+    await userEvent.paste('x'.repeat(255));
+    await userEvent.click(screen.getByRole('button', { name: 'חיפוש' }));
+
+    expect(await screen.findByText('החיפוש ארוך מדי: עד 254 תווים')).toBeVisible();
+    expect(field).toHaveAttribute('aria-invalid', 'true');
+    expect(field).toHaveFocus();
+    expect(field).toHaveValue('x'.repeat(255));
+    expect(client.listUsers).toHaveBeenCalledTimes(1);
+
+    // Changing the field takes the mistake of the last try away.
+    await userEvent.type(field, 'y');
+    expect(screen.queryByText('החיפוש ארוך מדי: עד 254 תווים')).not.toBeInTheDocument();
+  });
+
+  it('has one filled button, the search, and no character: the operator screens are clean cards (rules 2 and 14)', async () => {
+    renderPage();
+    await screen.findByText('לא נמצאו משתמשים.');
+
+    const filled = [...document.querySelectorAll('main .bg-cta')];
+    expect(filled).toHaveLength(1);
+    expect(filled[0]).toHaveTextContent('חיפוש');
+    expect(document.querySelector('main [data-or]')).toBeNull();
   });
 
   it('names the search, so a screen reader can jump to it', async () => {

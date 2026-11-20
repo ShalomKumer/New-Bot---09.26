@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { ACCOUNT_LEGAL_DOCUMENTS } from '@app/shared';
 import type { AdminConsentsReport } from '../../../api/adminConsentsClient.js';
 import { NumberTile, Tiles } from '../../../dna/admin/NumberTile.js';
-import { ReportCard } from '../../../dna/admin/ReportCard.js';
+import { SectionCard } from '../../../dna/admin/SectionCard.js';
 import { CircleCheckIcon } from '../../../dna/icons/icons.js';
 import { buttonClassName } from '../../../dna/ui/buttons/buttonStyles.js';
 import { Alert } from '../../../dna/ui/feedback/Alert.js';
@@ -21,7 +21,7 @@ export const Report = ({ report }: { readonly report: AdminConsentsReport }) => 
   const { accounts, current, documents, bots, evidence } = report;
   return (
     <>
-      <ReportCard title="חשבונות">
+      <SectionCard title="חשבונות">
         <Tiles>
           <NumberTile label="סך הכול" value={accounts.total} />
           <NumberTile
@@ -48,7 +48,7 @@ export const Report = ({ report }: { readonly report: AdminConsentsReport }) => 
         <p className="text-small text-muted">
           חשבון שנמצא באמצע מחיקה לא נספר. חשבון שלא אימת את האימייל נספר, כי המוצר סגור גם בפניו.
         </p>
-      </ReportCard>
+      </SectionCard>
 
       <div className="grid grid-cols-1 gap-5 min-[900px]:grid-cols-2 min-[900px]:items-start">
         {ACCOUNT_LEGAL_DOCUMENTS.map((document) => (
@@ -62,7 +62,7 @@ export const Report = ({ report }: { readonly report: AdminConsentsReport }) => 
         ))}
       </div>
 
-      <ReportCard title={documentLabel('risk')}>
+      <SectionCard title={documentLabel('risk')}>
         <p className="text-small text-muted">
           הגרסה בתוקף: <Version version={current.risk} />. הגילוי נשאל בכל הפעלת בוט.
         </p>
@@ -80,9 +80,9 @@ export const Report = ({ report }: { readonly report: AdminConsentsReport }) => 
           הדוח רק סופר. בוט שכבר רץ לא נעצר ולא נשאל שוב כשהנוסח משתנה; מה לעשות בו היא שאלה לעורך
           הדין.
         </p>
-      </ReportCard>
+      </SectionCard>
 
-      <ReportCard title="בדיקת ראיות">
+      <SectionCard title="בדיקת ראיות">
         {evidence.accountsWithoutProof === 0 ? (
           <p className="flex flex-wrap items-center gap-2">
             <Flag kind="ok" icon={<CircleCheckIcon />}>
@@ -98,7 +98,7 @@ export const Report = ({ report }: { readonly report: AdminConsentsReport }) => 
             זה לא אמור לקרות, ויש לבדוק. הבדיקה מתוארת ב-<bdi dir="ltr">docs/legal.md</bdi>.
           </Alert>
         )}
-      </ReportCard>
+      </SectionCard>
     </>
   );
 };

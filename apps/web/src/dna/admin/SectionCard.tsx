@@ -1,8 +1,8 @@
 import { useId, type ReactNode } from 'react';
 import { Card } from '../ui/surfaces/Card.js';
 
-/** One card of a report: a clean card that is a region named by its own heading (a heading of level 2, under the page's title). */
-export const ReportCard = ({
+/** One card of an operator's screen (a report, a person's page): a clean card that is a region named by its own heading (a heading of level 2, under the page's title). */
+export const SectionCard = ({
   title,
   children,
 }: {

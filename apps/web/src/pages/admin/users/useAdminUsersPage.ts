@@ -6,8 +6,9 @@ import { describeError } from '../../../api/messages.js';
 import { useAnnounce } from '../../../contexts/AnnouncerContext.js';
 import { useAdminUsersClient } from '../../../contexts/AdminUsersClientContext.js';
 import { useAuth } from '../../../contexts/AuthContext.js';
+import { useFocusFirstInvalid } from '../../../hooks/useFocusFirstInvalid.js';
 import { useRedirectOnEmailNotVerified } from '../../../hooks/useRedirectOnEmailNotVerified.js';
-import { filtersOf, paramsOf, queryOf, type Filters } from './userFilters.js';
+import { Q_MAX, filtersOf, paramsOf, queryOf, type Filters } from './userFilters.js';
 
 /** One look at the address: a new object for every navigation, so asking again with the same filters looks again. */
 interface Search {
@@ -49,11 +50,19 @@ export const useAdminUsersPage = () => {
   // The fields hold a draft until "חיפוש" is pressed. They follow the address when it moves under them
   // (back, forward, a link from the consents report) - set while rendering, not in an effect, so the form
   // is never one frame behind.
-  const [draft, setDraft] = useState<Filters>(search.filters);
+  const [draft, setDraftNow] = useState<Filters>(search.filters);
+  // What is wrong with the typed search (too long); the field says it and never cuts what was pasted (rule 24 of docs/design.md).
+  const [qError, setQError] = useState<string | undefined>(undefined);
+  const { formRef, focusFirstInvalid } = useFocusFirstInvalid();
+  /** Changing a field takes the mistake of the last try away: it is about what was typed then. */
+  const setDraft = (next: Filters) => {
+    setQError(undefined);
+    setDraftNow(next);
+  };
   const [draftOf, setDraftOf] = useState<Search>(search);
   if (draftOf !== search) {
     setDraftOf(search);
-    setDraft(search.filters);
+    setDraftNow(search.filters);
   }
 
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -110,6 +119,11 @@ export const useAdminUsersPage = () => {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const filters = { ...draft, q: draft.q.trim() };
+    if (filters.q.length > Q_MAX) {
+      setQError(`החיפוש ארוך מדי: עד ${String(Q_MAX)} תווים`);
+      focusFirstInvalid();
+      return;
+    }
     setSearchParams(
       paramsOf(filters),
       filters.q === '' ? undefined : { state: { q: filters.q, by: user?.id } },
@@ -141,5 +155,5 @@ export const useAdminUsersPage = () => {
     }
   };
 
-  return { draft, setDraft, current, loadingMore, moreError, submit, loadMore };
+  return { formRef, draft, setDraft, qError, current, loadingMore, moreError, submit, loadMore };
 };

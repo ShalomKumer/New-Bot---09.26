@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { Route, Routes } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../../api/http.js';
 import {
   createFakeAdminUsersClient,
@@ -10,7 +10,9 @@ import {
   sampleAdminUser,
   sampleAdminUserDetail,
 } from '../../../test/fakeAdminUsersClient.js';
+import { waitForLoadingWord } from '../../../test/loadingWord.js';
 import { renderApp } from '../../../test/render.js';
+import { stubScreenWidth } from '../../../test/stubScreenWidth.js';
 import { AdminUserPage } from './AdminUserPage.js';
 
 const ID = '507f1f77bcf86cd799439011';
@@ -310,6 +312,100 @@ describe('AdminUserPage', () => {
     expect(screen.getByText('<script>alert(2)</script>')).toBeVisible();
     expect(screen.getByText('<b>bold</b>')).toBeVisible();
     expect(document.querySelector('img, script, b')).toBeNull();
+  });
+
+  describe('the design of the page (docs/design/admin.md, round 2)', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    const rich = () =>
+      createFakeAdminUsersClient({
+        getUser: () =>
+          Promise.resolve(
+            sampleAdminUserDetail({
+              user: sampleAdminUser({ id: ID, legalCurrent: false, termsVersion: '2020-01-01' }),
+              bots: [
+                sampleAdminBot({
+                  status: 'paused',
+                  pauseReason: 'strategy_deactivated',
+                  accountUsable: false,
+                }),
+              ],
+              consents: [sampleAdminConsent()],
+              events: [sampleAdminEvent({ outcome: 'failure', reason: 'wrong_password' })],
+            }),
+          ),
+      });
+
+    it('puts the bots before the consents: what the operator is asked most comes first', async () => {
+      renderPage(rich());
+      await waitFor(() => section('חשבון'));
+
+      const names = screen
+        .getAllByRole('heading', { level: 2 })
+        .map((heading) => heading.textContent);
+      expect(names).toEqual(['חשבון', 'בוטים', 'הסכמות', 'אירועי אבטחה אחרונים']);
+    });
+
+    it('says that the look was recorded only once the page has loaded, never while it loads or when it did not', async () => {
+      const waiting = createFakeAdminUsersClient({ getUser: () => new Promise(() => undefined) });
+      renderPage(waiting);
+      await waitForLoadingWord();
+      expect(screen.queryByText('הצפייה בדף הזה נרשמה ביומן האבטחה.')).not.toBeInTheDocument();
+    });
+
+    it('says why the product is closed in a bordered note across the whole row, with the versions under it', async () => {
+      renderPage(rich());
+      const account = await waitFor(() => section('חשבון'));
+
+      const term = within(account).getByText('מסמכים', { selector: 'dt' });
+      // The note is not in a narrow column beside its term: the term is above it at every width.
+      expect(term.parentElement).not.toHaveClass('sm:flex-row');
+      const note = within(account)
+        .getByText(/והמוצר סגור בפניו/)
+        .closest('span.flex-col')!;
+      expect(note).toHaveClass('border-ink');
+      expect(note.querySelector('svg')).not.toBeNull();
+      expect(within(note as HTMLElement).getByText(/תנאים: 2020-01-01/)).toBeVisible();
+    });
+
+    it('marks each state of a bot with words, and a missing connection as a problem', async () => {
+      renderPage(rich());
+      const bots = await waitFor(() => section('בוטים'));
+
+      expect(within(bots).getByText('מושהה')).toBeVisible();
+      expect(within(bots).getByText('האסטרטגיה כובתה')).toBeVisible();
+      const problem = within(bots).getByText('אין קישוריות');
+      expect(problem).toHaveClass('border-down');
+      expect(problem.querySelector('svg')).not.toBeNull();
+    });
+
+    it('writes an action as a code, left to right, and a failure with a flag', async () => {
+      renderPage(rich());
+      const events = await waitFor(() => section('אירועי אבטחה אחרונים'));
+
+      expect(within(events).getByText('auth.login')).toHaveAttribute('dir', 'ltr');
+      expect(within(events).getByText('auth.login')).toHaveClass('font-mono');
+      expect(within(events).getByText('נכשל')).toHaveClass('border-down');
+    });
+
+    it('has no filled button: the page only reads', async () => {
+      renderPage(rich());
+      await waitFor(() => section('חשבון'));
+
+      expect(document.querySelector('main .bg-cta')).toBeNull();
+    });
+
+    it('has the account at the end and the lists at the start on a wide screen, and the account first in the markup at every width', async () => {
+      stubScreenWidth(1200);
+      renderPage(rich());
+      const account = await waitFor(() => section('חשבון'));
+      const bots = section('בוטים');
+
+      expect(account.parentElement).toHaveClass('col-start-2');
+      expect(bots.closest('.col-start-1')).not.toBeNull();
+      // The account is first in the markup: a reader meets it first, wide or narrow.
+      expect(account.compareDocumentPosition(bots) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
   });
 
   it('says the person is not found on a 404, with the way back, and no server text', async () => {
