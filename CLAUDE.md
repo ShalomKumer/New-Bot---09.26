@@ -248,6 +248,10 @@ their confirmation** before proceeding. Both directions matter, not just switchi
 - Planning, architecture, security review, money/exchange logic, system design → **Opus**.
 - Regular coding, CRUD, forms, bug fixes, tests, running skills, mechanical refactors → **Sonnet**.
 - Trivial edits, phrasing, file organizing, simple factual questions → **Haiku**.
+- **The advisor** (the user's rule, 2026-11-20, after a trial on branches 5, 8a and 8b): with `/advisor opus` on, ONE early call per
+  branch - after the plan is approved and before the first chunk - and one more only when a failure survives one fix; none before
+  `/ship` (the most expensive point, and the reviews run there). It replaces none of the QA agent, the two reviews or the "מאשר".
+  A Fable advisor only for a money, auth or unique-index branch, and only on the user's say-so.
 
 ## Plugins (the user installed these on purpose — use them, every time they apply)
 
