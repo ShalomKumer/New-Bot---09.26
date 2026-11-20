@@ -56,6 +56,7 @@ export const useMyBotsPage = () => {
     };
   }, [client, redirectOnUnverified, attempt]);
 
+  /** Loads again, from the loading state. */
   const retry = () => {
     setFailure(null);
     setConnections(null);

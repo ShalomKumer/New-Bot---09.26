@@ -46,6 +46,7 @@ export const useStrategiesPage = () => {
     };
   }, [client, isAdmin, authLoading, redirectOnUnverified, attempt]);
 
+  /** Loads again, from the loading state. */
   const retry = () => {
     setFailure(null);
     setStrategies(null);

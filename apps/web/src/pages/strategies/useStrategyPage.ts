@@ -54,6 +54,7 @@ export const useStrategyPage = () => {
     };
   }, [id, client, isAdmin, authLoading, redirectOnUnverified, attempt]);
 
+  /** Loads again, from the loading state. */
   const retry = () => {
     setLoad({ status: 'loading' });
     setAttempt((count) => count + 1);

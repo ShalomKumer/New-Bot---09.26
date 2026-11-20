@@ -51,6 +51,7 @@ export const SwitchAccountPage = () => {
 
   if (id === undefined || load.status === 'not-found') return <NotFoundPage />;
 
+  /** The page's frame - the shell, the title and its heading - round whatever state the load is in. */
   const frame = (children: ReactNode) => (
     <PageShell title={TITLE}>
       <div className="flex w-full max-w-3xl flex-col gap-6 pb-8">

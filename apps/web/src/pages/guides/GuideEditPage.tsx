@@ -57,8 +57,10 @@ export const GuideEditPage = () => {
   if (exchange === null) return <NotFoundPage />;
 
   // Leaving replaces the editor's entry: Back from the screen the operator returns to must not land on the editor again.
+  /** Back to the screen the operator left (or the strategies). */
   const leave = () =>
     navigate(safeGuideReturn(searchParams.get('return')) ?? '/strategies', { replace: true });
+  /** Reads the guide again. */
   const retry = () => {
     setLoad({ status: 'loading' });
     setReloads((count) => count + 1);
