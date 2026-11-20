@@ -21,7 +21,7 @@ export interface ConnectionRouterDependencies {
   readonly requireAuth: RequestHandler;
   /**
    * The gate for what STARTS a bot or changes where it trades - the documents accepted in their
-   * current versions. Seeing a bot, renaming it, pausing it and deleting it stay open to an account
+   * current versions. Seeing a bot, pausing it and deleting it stay open to an account
    * that has not accepted: whoever declines new terms must still be able to stop what runs for them.
    */
   readonly requireLegal: RequestHandler;

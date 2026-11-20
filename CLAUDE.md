@@ -123,7 +123,7 @@ The user's full Git standards (2026-11-02) are `docs/git.md`; read it when a tas
   version in force is `409 LEGAL_VERSION_OUTDATED`); starting a bot needs `riskAccepted`, checked before the key
   leaves for the exchange. The evidence (`consents`, append-only) is written BEFORE the account's flags, and
   `requireLegalConsent` closes every product route without them (`403 LEGAL_CONSENT_REQUIRED`) - except
-  seeing, renaming, pausing and deleting a bot, which stay open (whoever declines new terms can still stop it). The texts are
+  seeing, pausing and deleting a bot, which stay open (whoever declines new terms can still stop it). The texts are
   drafts for a lawyer, pinned to their version by a test (see `docs/legal.md`, "Before launch").
 - Personal data: every collection and every field of the database is classified in one map
   (`modules/account/data-export/personal-data-map.ts`) - given back to the person in their copy, or kept out with
