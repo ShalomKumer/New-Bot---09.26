@@ -50,6 +50,7 @@ describe('DnaGallery', () => {
       'הגדרות חשבון',
       'דפי המסחר',
       'כלי המפעיל',
+      'מסכי המפעיל',
       'אייקונים',
     ]);
     expect(screen.getByRole('main')).toBeInTheDocument();
