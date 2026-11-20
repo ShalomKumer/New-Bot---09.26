@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
-import { TextButton } from '../../../components/ui/TextButton.js';
-import { LINK } from './auditStyles.js';
+import { inlineLinkClassName } from '../../../dna/ui/buttons/buttonStyles.js';
+import { TextButton } from '../../../dna/ui/buttons/TextButton.js';
 
 /** A filter that came from a person's page and has no field of its own: shown, and removable. */
 export const PersonFilter = ({
@@ -12,10 +12,10 @@ export const PersonFilter = ({
   readonly id: string;
   readonly onRemove: () => void;
 }) => (
-  <li className="flex flex-wrap items-center gap-x-2 rounded-xl border border-line px-4 py-1">
-    <span className="text-sm">
+  <li className="flex flex-wrap items-center gap-x-2 rounded-xl border border-line bg-surface px-4 py-1">
+    <span className="text-small">
       {prefix}{' '}
-      <Link to={`/admin/users/${id}`} dir="ltr" className={`${LINK} break-all`}>
+      <Link to={`/admin/users/${id}`} dir="ltr" className={`${inlineLinkClassName} break-all`}>
         {id}
       </Link>
     </span>

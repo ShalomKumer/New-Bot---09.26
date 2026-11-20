@@ -9,6 +9,7 @@ import {
   emptyBots,
   sampleConsentsReport,
 } from '../../../test/fakeAdminConsentsClient.js';
+import { waitForLoadingWord } from '../../../test/loadingWord.js';
 import { renderApp } from '../../../test/render.js';
 import { AdminConsentsPage } from './AdminConsentsPage.js';
 
@@ -204,12 +205,7 @@ describe('AdminConsentsPage', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'רענון' }));
 
-    // The loading screen tells a screen reader the one word, in a status region of its own.
-    await waitFor(() =>
-      expect(screen.getAllByRole('status').some((region) => region.textContent === 'טוען')).toBe(
-        true,
-      ),
-    );
+    await waitForLoadingWord();
     expect(screen.queryByRole('heading', { level: 2, name: 'חשבונות' })).not.toBeInTheDocument();
     // The button that was pressed is still there, busy, and the keyboard did not lose it.
     const pressed = screen.getByRole('button', { name: 'רענון' });
