@@ -47,6 +47,7 @@ import { createAdminConsentsRouter } from './modules/admin-consents/admin-consen
 import { createAdminConsentsService } from './modules/admin-consents/admin-consents.service.js';
 import { createAdminMessagesRouter } from './modules/admin-messages/admin-messages.routes.js';
 import { createAdminMessagesService } from './modules/admin-messages/admin-messages.service.js';
+import { createAdminThreadService } from './modules/admin-messages/admin-thread.service.js';
 import { createContactRouter } from './modules/contact/contact.routes.js';
 import { createContactService } from './modules/contact/contact.service.js';
 import { createThreadsRouter } from './modules/contact/threads/threads.routes.js';
@@ -273,11 +274,13 @@ export const createApp = ({
     }),
   );
 
-  // The inbox of what people wrote to the operator. The same gate; the one write marks a message handled.
+  // The inbox of what people wrote to the operator. The same gate; the two writes are the support's reply in a conversation
+  // and marking a message handled.
   app.use(
     '/api/admin/messages',
     createAdminMessagesRouter({
       service: createAdminMessagesService({ logger }),
+      threads: createAdminThreadService({ logger }),
       requireAuth: requireProductAuth,
     }),
   );

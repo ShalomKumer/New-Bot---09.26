@@ -64,8 +64,9 @@ contactMessageSchema.pre('validate', function preValidate() {
   }
 });
 
-// The operator's inbox: one state, newest first, the id breaking a tie (the cursor is (time, id)).
-contactMessageSchema.index({ state: 1, createdAt: -1, _id: -1 });
+// The operator's inbox: one state, the latest message first, the id breaking a tie (the cursor is (time, id)). It took the place
+// of the same index on `createdAt`, which `db:indexes` drops (the inbox no longer reads by the time a message was first written).
+contactMessageSchema.index({ state: 1, activityAt: -1, _id: -1 });
 // A person's own messages: their copy, the erasure with the account, and the limit of messages per day.
 contactMessageSchema.index({ userId: 1, createdAt: -1 });
 // A person's conversations, the one with the latest message first, the id breaking a tie (the cursor is (time, id)).
