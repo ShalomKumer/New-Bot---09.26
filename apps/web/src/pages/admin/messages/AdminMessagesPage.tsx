@@ -42,6 +42,7 @@ export const AdminMessagesPage = () => {
     chosenNow.current = selectedId;
   });
 
+  /** What a reader or a card shows for one message: the message, whether it is being marked, its error, and the way to mark it. */
   const bodyOf = (message: (typeof messages)[number]) => ({
     message,
     busy: handling === message.id,

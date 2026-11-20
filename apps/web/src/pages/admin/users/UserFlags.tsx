@@ -9,6 +9,7 @@ const ICONS: Record<NonNullable<UserFlagSpec['icon']>, ReactNode> = {
   shield: <ShieldIcon />,
 };
 
+/** One flag of a person: words, the icon of its kind (or its own, for a quiet fact) and the edge of its kind. */
 const flagOf = (spec: UserFlagSpec): ReactNode => (
   <Flag kind={spec.kind} icon={spec.icon === undefined ? undefined : ICONS[spec.icon]}>
     {spec.text}

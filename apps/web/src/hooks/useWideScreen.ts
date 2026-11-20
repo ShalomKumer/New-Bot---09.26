@@ -11,6 +11,7 @@ const QUERY = `(min-width: ${String(WIDE_SCREEN_MIN_PX)}px)`;
 const canMatch = (): boolean =>
   typeof window !== 'undefined' && typeof window.matchMedia === 'function';
 
+/** Tells `notify` when the window crosses the width, and returns the way to stop; nothing to listen to where the browser cannot tell the width. */
 const subscribe = (notify: () => void): (() => void) => {
   if (!canMatch()) return () => undefined;
   const media = window.matchMedia(QUERY);
@@ -18,6 +19,7 @@ const subscribe = (notify: () => void): (() => void) => {
   return () => media.removeEventListener('change', notify);
 };
 
+/** Whether the window is wide enough now. */
 const snapshot = (): boolean => canMatch() && window.matchMedia(QUERY).matches;
 
 /**

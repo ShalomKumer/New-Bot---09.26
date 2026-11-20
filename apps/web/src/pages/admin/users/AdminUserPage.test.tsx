@@ -421,6 +421,8 @@ describe('AdminUserPage', () => {
     expect(screen.queryByText(/SERVER WORDS/)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'לכל המשתמשים' })).toBeVisible();
     expect(screen.queryByRole('heading', { level: 2, name: 'חשבון' })).not.toBeInTheDocument();
+    // A page that did not load was not looked at, so it does not say that the look was recorded.
+    expect(screen.queryByText('הצפייה בדף הזה נרשמה ביומן האבטחה.')).not.toBeInTheDocument();
   });
 
   it('sends a person whose email is not verified to verify it', async () => {

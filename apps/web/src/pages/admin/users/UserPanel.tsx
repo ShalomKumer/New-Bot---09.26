@@ -12,6 +12,7 @@ import { UserFlags } from './UserFlags.js';
 
 const HEADING_ID = 'people-panel-heading';
 
+/** One term and its value in the panel's grid: the term in muted small words, the value in medium weight. */
 const PanelFact = ({ term, children }: { readonly term: string; readonly children: ReactNode }) => (
   <>
     <dt className="pt-0.5 text-small text-muted">{term}</dt>

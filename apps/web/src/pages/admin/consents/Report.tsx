@@ -7,6 +7,7 @@ import { CircleCheckIcon } from '../../../dna/icons/icons.js';
 import { buttonClassName } from '../../../dna/ui/buttons/buttonStyles.js';
 import { Alert } from '../../../dna/ui/feedback/Alert.js';
 import { Flag } from '../../../dna/ui/feedback/Flag.js';
+import { useWideScreen } from '../../../hooks/useWideScreen.js';
 import { documentLabel } from '../labels.js';
 import { share } from './display.js';
 import { Version } from './ReportBits.js';
@@ -19,6 +20,9 @@ import { BotTiles } from './BotTiles.js';
  */
 export const Report = ({ report }: { readonly report: AdminConsentsReport }) => {
   const { accounts, current, documents, bots, evidence } = report;
+  // The two documents side by side from the width that a list has its panel (the one place that knows it); the 720 px of the bots below is a
+  // layout of its own, two groups of tiles, and no panel.
+  const wide = useWideScreen();
   return (
     <>
       <SectionCard title="חשבונות">
@@ -50,7 +54,7 @@ export const Report = ({ report }: { readonly report: AdminConsentsReport }) => 
         </p>
       </SectionCard>
 
-      <div className="grid grid-cols-1 gap-5 min-[900px]:grid-cols-2 min-[900px]:items-start">
+      <div className={`grid gap-5 ${wide ? 'grid-cols-2 items-start' : 'grid-cols-1'}`}>
         {ACCOUNT_LEGAL_DOCUMENTS.map((document) => (
           <DocumentCard
             key={document}

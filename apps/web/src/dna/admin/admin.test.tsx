@@ -104,6 +104,7 @@ describe('SplitView', () => {
     expect(screen.queryByText('the panel')).not.toBeInTheDocument();
   });
 
+  // The classes ARE the contract here (jsdom has no layout): the walk of the branch measured the sticky panel under the 73 px bar at 1024 px.
   it('keeps the panel in view under the bar, unless it is a panel that can be taller than the screen', () => {
     const { rerender } = render(
       <SidePanel id="p" labelledBy="h">

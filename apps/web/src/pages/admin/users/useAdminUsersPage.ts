@@ -54,9 +54,9 @@ export const useAdminUsersPage = () => {
   // What is wrong with the typed search (too long); the field says it and never cuts what was pasted (rule 24 of docs/design.md).
   const [qError, setQError] = useState<string | undefined>(undefined);
   const { formRef, focusFirstInvalid } = useFocusFirstInvalid();
-  /** Changing a field takes the mistake of the last try away: it is about what was typed then. */
+  /** Changing the search text takes the mistake of the last try away: it is about the text that was typed then, not about the selects. */
   const setDraft = (next: Filters) => {
-    setQError(undefined);
+    if (next.q !== draft.q) setQError(undefined);
     setDraftNow(next);
   };
   const [draftOf, setDraftOf] = useState<Search>(search);
