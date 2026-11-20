@@ -2,17 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import type { Connection, ReplaceConnectionKeyInput } from '../../api/botsClient.js';
 import { ApiError } from '../../api/http.js';
-import { describeError } from '../../api/messages.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { focusPageHeading } from '../../lib/focusPageHeading.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
-import { isLinkLost, isStrategyOff, strategyCameBack } from '../../lib/bots/botState.js';
 import { startedConnectionIdOf } from './startedState.js';
 
 /**
- * The data and the actions of the bots page: the person's bots, the note after one was started,
- * and what each card can do.
+ * The data and the actions of the bots page: the person's bots, the note after one was started, and what each card can do. What stops a
+ * bot (its strategy was switched off, the site cannot reach its account) is said by that bot's own card and not by a banner over the page
+ * (docs/design/trading.md, round 3).
  */
 export const useMyBotsPage = () => {
   const client = useBotsClient();
@@ -22,10 +21,10 @@ export const useMyBotsPage = () => {
   const announce = useAnnounce();
 
   const [connections, setConnections] = useState<readonly Connection[] | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  // Which bot the user has just started (from the start flow), read once. The note is for this
-  // visit only: it is taken out of the history entry, since a reload keeps an entry's state and
-  // coming Back to it would say it again.
+  const [failure, setFailure] = useState<{ readonly error: unknown } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  // Which bot the person has just started (from the start flow), read once. The note is for this visit only: it is taken out of the
+  // history entry, since a reload keeps an entry's state and coming Back to it would say it again.
   const [startedId] = useState(() => startedConnectionIdOf(location.state));
   useEffect(() => {
     if (startedConnectionIdOf(location.state) === null) return;
@@ -43,18 +42,25 @@ export const useMyBotsPage = () => {
     client
       .listConnections()
       .then((connectionList) => {
-        if (!cancelled) setConnections(connectionList);
+        if (cancelled) return;
+        setFailure(null);
+        setConnections(connectionList);
       })
       .catch((error: unknown) => {
         if (cancelled || redirectOnUnverified(error)) return;
-        setLoadError(describeError(error));
-        setConnections([]);
+        setFailure({ error });
       });
 
     return () => {
       cancelled = true;
     };
-  }, [client, redirectOnUnverified]);
+  }, [client, redirectOnUnverified, attempt]);
+
+  const retry = () => {
+    setFailure(null);
+    setConnections(null);
+    setAttempt((count) => count + 1);
+  };
 
   /** Puts the connection the API just returned in place of the one on screen. */
   const show = (updated: Connection) =>
@@ -97,19 +103,14 @@ export const useMyBotsPage = () => {
     announcedStart.current = true;
     announce('הבוט חובר לתת-החשבון. הצעד הבא: להעביר דולרים לתת-החשבון בבורסה.');
   }, [started, announce]);
-  const hasSwitchedOffStrategy = rows.some(isStrategyOff);
-  const hasReturnedStrategy = rows.some(strategyCameBack);
-  const hasLostConnectivity = rows.some(isLinkLost);
 
   return {
     connections,
-    loadError,
+    failure,
+    retry,
     handleToggleStatus,
     handleReplaceKey,
     handleDelete,
     started,
-    hasSwitchedOffStrategy,
-    hasReturnedStrategy,
-    hasLostConnectivity,
   };
 };

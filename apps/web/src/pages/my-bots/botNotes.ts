@@ -6,9 +6,18 @@ export { STRATEGY_OFF_NOTE, UNKNOWN_STRATEGY_NAME } from '../../lib/bots/botWord
 export const CONNECTIVITY_NOTE =
   'האתר לא מצליח להתחבר לתת-החשבון (ייתכן שהמפתח שונה, בוטל או שההרשאות הוסרו), ולכן הבוט לא יכול לפעול. בדקו את המפתח וההרשאות אצל הבורסה, או החליפו את המפתח של הבוט.';
 
-/** Said before a delete: the key goes from the site, but only the exchange can cancel it there. */
-export const DELETE_NOTE =
-  'למחוק את הבוט? תת-החשבון והמפתח שלו יימחקו מהאתר. מומלץ למחוק את המפתח גם בבורסה.';
+/** The question before a delete (docs/design/trading.md, round 3): the title names the bot; the sentence about positions is the serious zone's. */
+export const deleteTitle = (name: string): string => `למחוק את הבוט ${name}?`;
+export const DELETE_BODY = 'תת-החשבון והמפתח שלו יימחקו מהאתר. מומלץ למחוק את המפתח גם בבורסה.';
+export const DELETE_CONFIRM = 'מחיקת הבוט';
+
+/** The question before turning a bot off: a thick outline and not red (red is for deleting only). */
+export const switchOffTitle = (name: string): string => `להשבית את הבוט ${name}?`;
+export const SWITCH_OFF_BODY = 'הבוט יפסיק לבצע עבורכם עסקאות עד שתפעילו אותו שוב.';
+export const SWITCH_OFF_CONFIRM = 'השבתת הבוט';
+
+/** Said beside a switch that is held because a form is open in the card. */
+export const SWITCH_LOCKED_BY_FORM = 'המתג נעול עד שתסגרו את הטופס.';
 
 /** Said after a key was replaced: the new one is stored, but only the exchange can cancel the old. */
 export const KEY_REPLACED_NOTE = 'המפתח הוחלף. המפתח הישן עדיין תקף בבורסה - מחקו אותו שם.';

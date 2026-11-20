@@ -20,8 +20,9 @@ export interface BotRowProps {
 }
 
 /**
- * The state and the actions of one bot's card: switching it on and off, replacing the key and
- * deleting, each asking first.
+ * The state and the actions of one bot's card: switching it on and off, replacing the key and deleting. Turning it off and deleting it
+ * each ask first, in the shared dialog; the dialog returns the focus to the button that opened it, and a deleted bot's card is gone, so
+ * the page puts the focus on its heading. Replacing the key opens a form inside the card, never a dialog.
  */
 export const useBotRow = ({ connection, onToggleStatus, onReplaceKey, onDelete }: BotRowProps) => {
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
@@ -29,15 +30,13 @@ export const useBotRow = ({ connection, onToggleStatus, onReplaceKey, onDelete }
   const announce = useAnnounce();
   const nameId = useId();
   const noteId = useId();
-  const offNoteId = useId();
-  const deleteNoteId = useId();
-  const manageId = useId();
   const [confirming, setConfirming] = useState(false);
   const [confirmingOff, setConfirmingOff] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const { account } = connection;
+
   const [replacingKey, setReplacingKey] = useState(false);
   // Said after a key was replaced, until the owner opens the form again.
   const [keyReplaced, setKeyReplaced] = useState(false);
@@ -50,27 +49,13 @@ export const useBotRow = ({ connection, onToggleStatus, onReplaceKey, onDelete }
   // One form at a time inside a card: the switch is held and the other actions are hidden.
   const editing = replacingKey;
 
-  // A confirmation takes the button that had focus with it when it closes: put focus back on what
-  // opened it (the switch, or "מחיקה"), instead of letting it fall to the top of the page.
-  const switchRef = useRef<HTMLButtonElement>(null);
-  const deleteTrigger = useRef<HTMLButtonElement>(null);
-  const wasConfirmingOff = useRef(false);
-  const wasConfirming = useRef(false);
-  useEffect(() => {
-    if (wasConfirmingOff.current && !confirmingOff) switchRef.current?.focus();
-    wasConfirmingOff.current = confirmingOff;
-  }, [confirmingOff]);
-  useEffect(() => {
-    if (wasConfirming.current && !confirming) deleteTrigger.current?.focus();
-    wasConfirming.current = confirming;
-  }, [confirming]);
-
   const strategy = connection.bot;
   const strategyOff = isStrategyOff(connection);
   const connectivityLost = isLinkLost(connection);
-  // What the bot is doing, not just what the user last chose: on a switched-off strategy, or
-  // with no link to the sub-account, it trades nothing - so it must never read "פעיל".
-  const isOn = botStateOf(connection) === 'running';
+  // What the bot is doing, not just what the user last chose: on a switched-off strategy, or with no link to the sub-account, it trades
+  // nothing - so it must never read "פעיל".
+  const state = botStateOf(connection);
+  const isOn = state === 'running';
   const strategyBack = strategyCameBack(connection);
 
   // The one reason the switch cannot be used right now. Turning a bot OFF is otherwise free.
@@ -88,6 +73,16 @@ export const useBotRow = ({ connection, onToggleStatus, onReplaceKey, onDelete }
     } finally {
       setBusy(false);
     }
+  };
+
+  // Closing a question drops the error of the try that was refused, so it is not left on the card when the person has gone back.
+  const closeOff = () => {
+    setConfirmingOff(false);
+    setError(null);
+  };
+  const closeDelete = () => {
+    setConfirming(false);
+    setError(null);
   };
 
   const startReplaceKey = () => {
@@ -109,13 +104,12 @@ export const useBotRow = ({ connection, onToggleStatus, onReplaceKey, onDelete }
     announce,
     nameId,
     noteId,
-    offNoteId,
-    deleteNoteId,
-    manageId,
     confirming,
     setConfirming,
+    closeDelete,
     confirmingOff,
     setConfirmingOff,
+    closeOff,
     busy,
     error,
     account,
@@ -124,11 +118,8 @@ export const useBotRow = ({ connection, onToggleStatus, onReplaceKey, onDelete }
     keyReplaced,
     replaceTrigger,
     editing,
-    switchRef,
-    deleteTrigger,
     strategy,
-    strategyOff,
-    connectivityLost,
+    state,
     isOn,
     heldNote,
     infoNote,

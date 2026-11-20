@@ -45,6 +45,7 @@ describe('DnaGallery', () => {
       'הדמות Or',
       'עמודי מערכת',
       'הגדרות חשבון',
+      'דפי המסחר',
       'אייקונים',
     ]);
     expect(screen.getByRole('main')).toBeInTheDocument();
