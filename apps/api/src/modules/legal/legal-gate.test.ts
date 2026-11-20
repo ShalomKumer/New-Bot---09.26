@@ -26,6 +26,8 @@ const MOUNTS: Readonly<Record<string, Gate>> = {
   '/api/account': 'open',
   '/api/legal': 'open',
   '/api/contact': 'open',
+  // The person's conversations with the support: the answer must be readable while a new privacy policy waits to be accepted.
+  '/api/contact/me/threads': 'open',
   '/api/connections': 'per-route',
   '/api/admin/bots': 'closed',
   '/api/admin/users': 'closed',

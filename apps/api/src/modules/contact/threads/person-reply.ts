@@ -66,13 +66,20 @@ export const writePersonReply = async (
   });
   const at = created.createdAt;
 
-  // One atomic write: the time of the last message is this reply's, it is the person's turn no more, and a handled conversation is
-  // open again - without the operator's mark, which an open message never carries. `before` tells whether it was handled.
+  // One atomic write: the time of the last message is this reply's, the last word is the person's, and a handled conversation is
+  // open again - without the operator's mark, which an open message never carries. `before` tells whether it was handled. The time
+  // only moves forward: when a later reply was applied first (two writers at once), this one changes neither the time nor who wrote
+  // last. The author is decided in its own stage, against the time as it was.
   const before = await ContactMessageModel.findOneAndUpdate(
     { _id: messageId, userId: owner },
     [
-      { $set: { reopenedAt: { $cond: [{ $eq: ['$state', 'handled'] }, at, '$reopenedAt'] } } },
-      { $set: { state: 'open', activityAt: at, lastReplyBy: 'person' } },
+      {
+        $set: {
+          reopenedAt: { $cond: [{ $eq: ['$state', 'handled'] }, at, '$reopenedAt'] },
+          lastReplyBy: { $cond: [{ $gte: [at, '$activityAt'] }, 'person', '$lastReplyBy'] },
+        },
+      },
+      { $set: { state: 'open', activityAt: { $max: ['$activityAt', at] } } },
       { $unset: ['handledAt', 'handledBy'] },
     ],
     { updatePipeline: true, returnDocument: 'before' },

@@ -130,9 +130,19 @@ export const createAdminThreadService = ({
       });
       const at = created.createdAt;
 
+      // The time only moves forward: when a later message of the person was applied first, this answer changes neither the time nor
+      // who wrote last (the author is decided in its own stage, against the time as it was).
       const moved = await ContactMessageModel.findOneAndUpdate(
         { _id: messageId, userId: owner, state: 'open' },
-        { $set: { activityAt: at, lastReplyBy: 'support' } },
+        [
+          {
+            $set: {
+              lastReplyBy: { $cond: [{ $gte: [at, '$activityAt'] }, 'support', '$lastReplyBy'] },
+            },
+          },
+          { $set: { activityAt: { $max: ['$activityAt', at] } } },
+        ],
+        { updatePipeline: true },
       )
         .select('_id')
         .lean();

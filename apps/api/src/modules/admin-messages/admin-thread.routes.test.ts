@@ -195,8 +195,11 @@ describe('GET /api/admin/messages/:id - one conversation', () => {
     const id = await seedThread(person.userId);
     vi.spyOn(AuditLogModel, 'create').mockRejectedValueOnce(new Error('the log is down'));
 
+    // A look that fails to be recorded is a plain failure, by its code and never the database's text: the page says it could not load.
     const res = await thread(cookie, id);
     expect(res.status).toBe(500);
+    expect(res.body.error.code).toBe('INTERNAL_ERROR');
+    expect(res.text).not.toContain('the log is down');
     expect(res.text).not.toContain('הבוט נעצר');
   });
 
@@ -296,6 +299,24 @@ describe('POST /api/admin/messages/:id/replies - the support answers', () => {
 
     expect(await ContactReplyModel.countDocuments()).toBe(0);
     expect(await AuditLogModel.countDocuments({ action: 'admin.message_replied' })).toBe(0);
+  });
+
+  it('leaves a later message of the person as the last one when the two writes land in the reverse order', async () => {
+    const { cookie } = await registerAdmin();
+    const person = await registerUser('person@example.com');
+    const id = await seedThread(person.userId);
+    // The person's line, written a moment after this answer, was applied first.
+    const later = new Date(Date.now() + 60 * 60 * 1000);
+    await ContactMessageModel.updateOne(
+      { _id: id },
+      { $set: { activityAt: later, lastReplyBy: 'person' } },
+    );
+
+    expect((await reply(cookie, id, { text: 'תשובה שנכתבה קודם' })).status).toBe(201);
+    const message = await ContactMessageModel.findById(id).lean();
+    expect(message?.activityAt.toISOString()).toBe(later.toISOString());
+    expect(message?.lastReplyBy).toBe('person');
+    expect(await ContactReplyModel.countDocuments({ messageId: id })).toBe(1);
   });
 
   it('leaves no answer behind when the message was marked handled in the meantime', async () => {

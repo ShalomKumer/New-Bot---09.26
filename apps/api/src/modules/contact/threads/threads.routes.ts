@@ -10,6 +10,7 @@ import {
   listThreadsQuerySchema,
   markReadBodySchema,
   personReplyBodySchema,
+  type MarkReadBody,
   type PersonReplyBody,
 } from './threads.schemas.js';
 import type { ThreadsService } from './threads.service.js';
@@ -74,10 +75,17 @@ export const createThreadsRouter = ({
     },
   );
 
-  router.post('/:id/read', requireJsonBody, validateBody(markReadBodySchema), async (req, res) => {
-    await service.markRead(currentUser(req).id, threadIdOf(req));
-    res.json({ read: true });
-  });
+  router.post(
+    '/:id/read',
+    limiter(env, 120, 10),
+    requireJsonBody,
+    validateBody(markReadBodySchema),
+    async (req, res) => {
+      const { lastAt } = req.body as MarkReadBody;
+      await service.markRead(currentUser(req).id, threadIdOf(req), new Date(lastAt));
+      res.json({ read: true });
+    },
+  );
 
   return router;
 };

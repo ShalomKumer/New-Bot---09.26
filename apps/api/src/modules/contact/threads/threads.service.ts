@@ -64,8 +64,8 @@ export interface ThreadsService {
   /** One of the person's own conversations; another's is "not found", like one that does not exist. */
   one(userId: string, id: string): Promise<PersonThread>;
   reply(userId: string, id: string, text: string, meta: RequestMeta): Promise<PersonReplyResult>;
-  /** The person opened the conversation: the support's answers in it are no longer new to them. */
-  markRead(userId: string, id: string): Promise<void>;
+  /** The person saw the conversation up to `shownUpTo` (the time of its last message on their page): no answer until then is new. */
+  markRead(userId: string, id: string, shownUpTo: Date): Promise<void>;
   /** How many conversations have an answer the person has not opened yet: the sign on the link in the bar. */
   newCount(userId: string): Promise<number>;
 }
@@ -187,11 +187,16 @@ export const createThreadsService = ({
     /** The person's next line: `person-reply.ts`. */
     reply: (userId, id, text, meta) => writePersonReply({ audit, now }, userId, id, text, meta),
 
-    /** Opened: what the support wrote until now is read. Someone else's conversation is "not found". */
-    async markRead(userId, id) {
+    /**
+     * Read up to what the page showed - never later than now, so a time in the future cannot hide the answers still to come. It never
+     * moves back either: a page drawn earlier, read later, leaves what a newer one marked. Someone else's conversation is "not found".
+     */
+    async markRead(userId, id, shownUpTo) {
+      const upTo = new Date(Math.min(shownUpTo.getTime(), now().getTime()));
       const result = await ContactMessageModel.updateOne(
         { _id: new Types.ObjectId(id), userId: new Types.ObjectId(userId) },
-        { $set: { readAt: now() } },
+        [{ $set: { readAt: { $max: ['$readAt', upTo] } } }],
+        { updatePipeline: true },
       );
       if (result.matchedCount === 0) throw new NotFoundError();
     },

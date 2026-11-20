@@ -147,7 +147,9 @@ describe('the person’s conversations need a session', () => {
 
     expect((await get(cookie)).status).toBe(200);
     expect((await get(cookie, `/${id}`)).status).toBe(200);
-    expect((await post(cookie, `/${id}/read`, {})).status).toBe(200);
+    expect((await post(cookie, `/${id}/read`, { lastAt: '2026-11-02T08:00:00.000Z' })).status).toBe(
+      200,
+    );
     expect((await post(cookie, `/${id}/replies`, { text: 'עובד, תודה' })).status).toBe(201);
   });
 });
@@ -356,6 +358,22 @@ describe('POST /api/contact/me/threads/:id/replies - the person writes', () => {
     expect(message?.activityAt.getTime()).toBeGreaterThan(message!.reopenedAt!.getTime());
   });
 
+  it('leaves a later message as the last one when the two writes land in the reverse order', async () => {
+    const { cookie, userId } = await registerUser();
+    const id = await seedThread(userId);
+    // The support's answer, written a moment after this reply, was applied first.
+    const later = new Date(Date.now() + 60 * 60 * 1000);
+    await ContactMessageModel.updateOne(
+      { _id: id },
+      { $set: { activityAt: later, lastReplyBy: 'support' } },
+    );
+
+    expect((await post(cookie, `/${id}/replies`, { text: 'שורה שנכתבה קודם' })).status).toBe(201);
+    const message = await ContactMessageModel.findById(id).lean();
+    expect(message?.activityAt.toISOString()).toBe(later.toISOString());
+    expect(message?.lastReplyBy).toBe('support');
+  });
+
   it('writes nothing into another account’s conversation, and says it is not there', async () => {
     const { cookie } = await registerUser();
     const stranger = await registerUser('stranger@example.com');
@@ -437,9 +455,12 @@ describe('POST /api/contact/me/threads/:id/replies - the person writes', () => {
     const original = UserModel.exists.bind(UserModel);
     vi.spyOn(UserModel, 'exists').mockImplementation(((filter: Record<string, unknown>) =>
       'status' in filter ? Promise.resolve(null) : original(filter)) as typeof UserModel.exists);
+    const stored = vi.spyOn(ContactReplyModel, 'create');
 
     const res = await post(cookie, `/${id}/replies`, { text: 'שלום' });
     expect(res.status).toBe(401);
+    // It was stored, and then taken back: the look comes after the write, not before it.
+    expect(stored).toHaveBeenCalledTimes(1);
     expect(await ContactReplyModel.countDocuments()).toBe(0);
   });
 
@@ -484,7 +505,9 @@ describe('reading a conversation, and the sign of new answers', () => {
     expect(before.headers['cache-control']).toBe('no-store');
     expect(before.body).toEqual({ count: 2 });
 
-    expect((await post(cookie, `/${unread}/read`, {})).body).toEqual({ read: true });
+    expect(
+      (await post(cookie, `/${unread}/read`, { lastAt: '2026-11-05T08:00:00.000Z' })).body,
+    ).toEqual({ read: true });
     expect((await get(cookie, '/new-count')).body).toEqual({ count: 1 });
     expect((await get(cookie, `/${unread}`)).body.newToPerson).toBe(false);
   });
@@ -496,9 +519,52 @@ describe('reading a conversation, and the sign of new answers', () => {
       replies: [{ author: 'support', text: 'תשובה', at: '2026-11-05T08:00:00.000Z' }],
     });
 
-    expect((await post(cookie, `/${theirs}/read`, {})).status).toBe(404);
+    expect(
+      (await post(cookie, `/${theirs}/read`, { lastAt: '2026-11-05T08:00:00.000Z' })).status,
+    ).toBe(404);
     expect((await ContactMessageModel.findById(theirs).lean())?.readAt).toBeUndefined();
     expect((await post(cookie, `/${theirs}/read`, { readAt: 'now' })).status).toBe(400);
+  });
+
+  it('marks read only what the page showed: an answer that came after it stays new', async () => {
+    const { cookie, userId } = await registerUser();
+    const id = await seedThread(userId, {
+      replies: [
+        { author: 'support', text: 'התשובה שהדף הראה', at: '2026-11-05T08:00:00.000Z' },
+        { author: 'support', text: 'תשובה שהגיעה אחרי שהדף צויר', at: '2026-11-05T09:00:00.000Z' },
+      ],
+    });
+
+    expect((await post(cookie, `/${id}/read`, { lastAt: '2026-11-05T08:00:00.000Z' })).status).toBe(
+      200,
+    );
+    expect((await get(cookie, '/new-count')).body).toEqual({ count: 1 });
+    expect((await get(cookie, `/${id}`)).body.newToPerson).toBe(true);
+  });
+
+  it('never marks a time later than now, and never moves what was read back', async () => {
+    const { cookie, userId } = await registerUser();
+    const id = await seedThread(userId, {
+      replies: [{ author: 'support', text: 'תשובה', at: '2026-11-05T08:00:00.000Z' }],
+    });
+
+    await post(cookie, `/${id}/read`, { lastAt: '2999-01-01T00:00:00.000Z' });
+    const capped = (await ContactMessageModel.findById(id).lean())?.readAt;
+    expect(capped!.getTime()).toBeLessThanOrEqual(Date.now());
+
+    await post(cookie, `/${id}/read`, { lastAt: '2026-11-05T08:00:00.000Z' });
+    expect((await ContactMessageModel.findById(id).lean())?.readAt?.getTime()).toBe(
+      capped!.getTime(),
+    );
+  });
+
+  it('refuses a "read" that does not say what the page showed', async () => {
+    const { cookie, userId } = await registerUser();
+    const id = await seedThread(userId);
+    for (const body of [{}, { lastAt: 'yesterday' }, { lastAt: 5 }]) {
+      expect((await post(cookie, `/${id}/read`, body)).status, JSON.stringify(body)).toBe(400);
+    }
+    expect((await ContactMessageModel.findById(id).lean())?.readAt).toBeUndefined();
   });
 
   it('does not count another account’s answers', async () => {

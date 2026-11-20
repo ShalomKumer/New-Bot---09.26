@@ -18,5 +18,9 @@ export type ListThreadsQuery = z.infer<typeof listThreadsQuerySchema>;
 export const personReplyBodySchema = z.object({ text: contactReplySchema }).strict();
 export type PersonReplyBody = z.infer<typeof personReplyBodySchema>;
 
-/** `POST /api/contact/me/threads/:id/read` takes nothing: opening the conversation is the whole request. */
-export const markReadBodySchema = z.object({}).strict();
+/**
+ * `POST /api/contact/me/threads/:id/read`: the time of the last message the page SHOWED (the `lastAt` it was given). An answer that
+ * came after the page was drawn stays new, so a reply nobody saw is never marked read.
+ */
+export const markReadBodySchema = z.object({ lastAt: z.string().datetime() }).strict();
+export type MarkReadBody = z.infer<typeof markReadBodySchema>;
