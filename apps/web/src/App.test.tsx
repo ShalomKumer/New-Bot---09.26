@@ -1,8 +1,6 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import { App } from './App.js';
 import { createFakeAdminAuditClient } from './test/fakeAdminAuditClient.js';
 import { createFakeAdminConsentsClient } from './test/fakeAdminConsentsClient.js';
 import { createFakeAdminMessagesClient } from './test/fakeAdminMessagesClient.js';
@@ -10,6 +8,7 @@ import { createFakeAdminUsersClient } from './test/fakeAdminUsersClient.js';
 import { createFakeAuthClient, sampleUser } from './test/fakeAuthClient.js';
 import { createFakeBotsClient, sampleCatalogBot, sampleConnection } from './test/fakeBotsClient.js';
 import { createFakeContactClient } from './test/fakeContactClient.js';
+import { renderAppRoutes } from './test/renderAppRoutes.js';
 
 const renderAt = (
   route: string,
@@ -21,19 +20,15 @@ const renderAt = (
   contactClient = createFakeContactClient(),
   adminMessagesClient = createFakeAdminMessagesClient(),
 ) => {
-  render(
-    <MemoryRouter initialEntries={[route]}>
-      <App
-        client={client}
-        botsClient={botsClient}
-        adminUsersClient={adminUsersClient}
-        adminAuditClient={adminAuditClient}
-        adminConsentsClient={adminConsentsClient}
-        contactClient={contactClient}
-        adminMessagesClient={adminMessagesClient}
-      />
-    </MemoryRouter>,
-  );
+  renderAppRoutes(route, {
+    client,
+    botsClient,
+    adminUsersClient,
+    adminAuditClient,
+    adminConsentsClient,
+    contactClient,
+    adminMessagesClient,
+  });
   return client;
 };
 

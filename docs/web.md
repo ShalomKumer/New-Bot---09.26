@@ -294,7 +294,9 @@ again - it never touches `localStorage` or a log.
 ## Tests
 
 `src/test/render.tsx` renders with every provider (auth, bots client, admin-users client, theme, announcer)
-at a given route (a path, or a location with state); `src/test/fakeAuthClient.ts`,
+at a given route (a path, or a location with state), on the router the app has in the browser: a data router with one catch-all
+route (`createMemoryRouter`; `appRouter.tsx`, `docs/design/foundations.md`, ADR-2), so `useBlocker` works and a page is met after a
+navigation with `findBy...`; `src/test/renderAppRoutes.tsx` renders the whole `App` on the same route table, with a fake of every client; `src/test/fakeAuthClient.ts`,
 `src/test/fakeBotsClient.ts` and `src/test/fakeAdminUsersClient.ts` give spy-backed clients that start signed out / empty. Pages are
 tested through the DOM (labels, roles, accessible descriptions), never through implementation
 details. `src/test/availability.ts` says what a held control looks like: `expectUnavailable` /

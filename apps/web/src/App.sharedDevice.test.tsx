@@ -1,16 +1,10 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import { App } from './App.js';
 import type { SessionSync } from './lib/sessionSync.js';
-import { createFakeAdminAuditClient } from './test/fakeAdminAuditClient.js';
-import { createFakeAdminConsentsClient } from './test/fakeAdminConsentsClient.js';
-import { createFakeAdminMessagesClient } from './test/fakeAdminMessagesClient.js';
-import { createFakeAdminUsersClient } from './test/fakeAdminUsersClient.js';
 import { createFakeAuthClient, sampleUser } from './test/fakeAuthClient.js';
 import { createFakeBotsClient, sampleConnection } from './test/fakeBotsClient.js';
-import { createFakeContactClient } from './test/fakeContactClient.js';
+import { renderAppRoutes } from './test/renderAppRoutes.js';
 import { createSessionBus } from './test/sessionBus.js';
 
 // Iron rule S9, end to end: two people use one device, one after the other, and the second never meets
@@ -49,21 +43,7 @@ const botOf = (userId: string, name: string) =>
 const setUp = (route: string, sync?: SessionSync) => {
   const client = createFakeAuthClient();
   const botsClient = createFakeBotsClient();
-  const view = () =>
-    render(
-      <MemoryRouter initialEntries={[route]}>
-        <App
-          client={client}
-          botsClient={botsClient}
-          adminUsersClient={createFakeAdminUsersClient()}
-          adminAuditClient={createFakeAdminAuditClient()}
-          adminConsentsClient={createFakeAdminConsentsClient()}
-          adminMessagesClient={createFakeAdminMessagesClient()}
-          contactClient={createFakeContactClient()}
-          sessionSync={sync}
-        />
-      </MemoryRouter>,
-    );
+  const view = () => renderAppRoutes(route, { client, botsClient, sessionSync: sync });
   return { client, botsClient, view };
 };
 
