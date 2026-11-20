@@ -84,6 +84,32 @@ describe('GuideEditPage', () => {
     expect(alert).not.toHaveTextContent('a secret detail');
   });
 
+  it('offers a retry and a way back when the guide cannot be read, and the retry reads it again', async () => {
+    const client = createFakeBotsClient();
+    client.getGuide.mockRejectedValueOnce(new ApiError(500, 'INTERNAL_ERROR', 'x'));
+    client.getGuide.mockResolvedValueOnce(sampleGuide());
+    renderPage(client, `/guides/binance/edit?return=${RETURN}`);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('משהו השתבש');
+    await userEvent.click(screen.getByRole('button', { name: 'נסו שוב' }));
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'עריכת המדריך ל-Binance' }),
+    ).toBeInTheDocument();
+    expect(client.getGuide).toHaveBeenCalledTimes(2);
+  });
+
+  it('goes back from the failed load to the screen the operator left', async () => {
+    const client = createFakeBotsClient();
+    client.getGuide.mockRejectedValue(new ApiError(500, 'INTERNAL_ERROR', 'x'));
+    renderPage(client, `/guides/binance/edit?return=${RETURN}`);
+    await screen.findByRole('alert');
+
+    await userEvent.click(screen.getByRole('button', { name: 'חזרה' }));
+
+    expect(where()).toBe('/strategies/bot-1/start?exchange=binance&step=3');
+  });
+
   it('sends a person whose email is not verified to verify it', async () => {
     const client = createFakeBotsClient();
     client.getGuide.mockRejectedValue(new ApiError(403, 'EMAIL_NOT_VERIFIED', 'x'));

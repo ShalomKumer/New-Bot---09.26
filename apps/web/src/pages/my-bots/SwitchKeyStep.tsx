@@ -24,6 +24,8 @@ export const SwitchKeyStep = ({
   initial,
   guideIsEmpty,
   onBack,
+  busy,
+  onBusyChange,
   onChecked,
 }: SwitchKeyStepProps) => {
   const client = useBotsClient();
@@ -37,6 +39,7 @@ export const SwitchKeyStep = ({
       </p>
       <AccountKeyForm
         submitLabel="בדיקת המפתח והמשך"
+        onBusyChange={onBusyChange}
         {...(initial !== undefined ? { initial } : {})}
         onSubmit={async (values) => {
           await client.checkConnectionAccount(connectionId, {
@@ -48,7 +51,7 @@ export const SwitchKeyStep = ({
         }}
       />
       <div>
-        <Button variant="outline" onClick={onBack}>
+        <Button variant="outline" disabled={busy} onClick={onBack}>
           הקודם
         </Button>
       </div>

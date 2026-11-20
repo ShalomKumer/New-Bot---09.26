@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { invalidFieldsOf } from '../api/fieldErrors.js';
 import { describeError } from '../api/messages.js';
@@ -58,6 +58,8 @@ export interface AccountKeyFormProps {
    * keeps what was typed for another try.
    */
   readonly onSubmit: (values: AccountFormValues) => Promise<void>;
+  /** Says when the form starts sending and when it is done - and `false` when it goes away - so the page can hold what would leave it. */
+  readonly onBusyChange?: ((busy: boolean) => void) | undefined;
 }
 
 /**
@@ -72,6 +74,7 @@ export const AccountKeyForm = ({
   initial = EMPTY,
   requireRisk = false,
   onSubmit,
+  onBusyChange,
 }: AccountKeyFormProps) => {
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
   const { formRef, focusFirstInvalid } = useFocusFirstInvalid();
@@ -82,6 +85,11 @@ export const AccountKeyForm = ({
   const [riskError, setRiskError] = useState<string | undefined>(undefined);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    onBusyChange?.(submitting);
+    return () => onBusyChange?.(false);
+  }, [submitting, onBusyChange]);
 
   const update = (field: Field) => (event: ChangeEvent<HTMLInputElement>) => {
     const { value } = event.target;

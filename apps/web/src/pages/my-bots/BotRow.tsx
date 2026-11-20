@@ -41,10 +41,11 @@ export const BotRow = (props: BotRowProps) => {
     nameId,
     noteId,
     confirming,
-    setConfirming,
+    openDelete,
     closeDelete,
     confirmingOff,
     setConfirmingOff,
+    openOff,
     closeOff,
     busy,
     error,
@@ -132,7 +133,7 @@ export const BotRow = (props: BotRowProps) => {
                 onCheckedChange={(next) => {
                   // Turning a bot off leaves any open position unmanaged: say so first.
                   if (!next) {
-                    setConfirmingOff(true);
+                    openOff();
                     return;
                   }
                   void runAction(async () => {
@@ -169,7 +170,8 @@ export const BotRow = (props: BotRowProps) => {
               <TextButton
                 tone="danger"
                 aria-describedby={nameId}
-                onClick={() => setConfirming(true)}
+                aria-disabled={busy || undefined}
+                onClick={openDelete}
               >
                 מחיקה
               </TextButton>

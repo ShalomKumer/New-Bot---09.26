@@ -4,8 +4,10 @@ import { EXCHANGE_NAMES } from '@app/shared';
 import type { Guide } from '../../api/botsClient.js';
 import { describeError } from '../../api/messages.js';
 import { Alert } from '../../components/ui/Alert.js';
+import { Button } from '../../components/ui/Button.js';
 import { Layout } from '../../components/layout/Layout.js';
 import { LoadingState } from '../../components/ui/LoadingState.js';
+import { TextButton } from '../../components/ui/TextButton.js';
 import { GuideEditor } from '../../components/guide/GuideEditor.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
@@ -54,23 +56,36 @@ export const GuideEditPage = () => {
 
   if (exchange === null) return <NotFoundPage />;
 
-  const leave = () => navigate(safeGuideReturn(searchParams.get('return')) ?? '/strategies');
+  // Leaving replaces the editor's entry: Back from the screen the operator returns to must not land on the editor again.
+  const leave = () =>
+    navigate(safeGuideReturn(searchParams.get('return')) ?? '/strategies', { replace: true });
+  const retry = () => {
+    setLoad({ status: 'loading' });
+    setReloads((count) => count + 1);
+  };
   const title = `עריכת המדריך ל-${EXCHANGE_NAMES[exchange]}`;
 
   return (
     <Layout title={title} maxWidth="lg">
       {load.status === 'loading' && <LoadingState />}
-      {load.status === 'error' && <Alert tone="error">{load.message}</Alert>}
+      {load.status === 'error' && (
+        <div className="flex flex-col gap-4">
+          <Alert tone="error">{load.message}</Alert>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button variant="secondary" onClick={retry}>
+              נסו שוב
+            </Button>
+            <TextButton onClick={leave}>חזרה</TextButton>
+          </div>
+        </div>
+      )}
       {load.status === 'ready' && (
         <GuideEditor
           exchange={exchange}
           guide={load.guide}
           onSaved={leave}
           onCancel={leave}
-          onReload={() => {
-            setLoad({ status: 'loading' });
-            setReloads((count) => count + 1);
-          }}
+          onReload={retry}
         />
       )}
     </Layout>

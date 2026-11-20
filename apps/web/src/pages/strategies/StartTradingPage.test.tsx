@@ -570,6 +570,34 @@ describe('StartTradingPage - the new look (docs/design/trading.md, round 2)', ()
     expect(orOf()).toBeNull();
   });
 
+  it('holds the line of dots and the way back while the bot is being started, so a refusal is not lost with the form', async () => {
+    const client = setup();
+    let refuse!: (error: unknown) => void;
+    client.createConnection.mockReturnValue(
+      new Promise((_resolve, reject) => {
+        refuse = reject;
+      }),
+    );
+    renderPage(client, `${START}?exchange=binance&step=connect`);
+    await screen.findByLabelText('מפתח API');
+    await fillKeyForm();
+    await userEvent.click(screen.getByRole('button', { name: 'חיבור והתחלת מסחר' }));
+
+    const dot = screen.getByRole('button', { name: /שלב 2 מתוך 4/ });
+    expect(dot).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: 'הקודם' })).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(dot);
+    expect(where()).toBe('?exchange=binance&step=connect');
+    refuse(new ApiError(500, 'INTERNAL_ERROR', 'x'));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('משהו השתבש');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /שלב 2 מתוך 4/ })).not.toHaveAttribute(
+        'aria-disabled',
+      ),
+    );
+  });
+
   it('holds the key form while it sends with aria-disabled and read-only fields, never disabled', async () => {
     const client = setup();
     let finish!: () => void;

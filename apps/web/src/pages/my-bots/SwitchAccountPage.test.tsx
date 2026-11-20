@@ -702,6 +702,29 @@ describe('SwitchAccountPage - the new look (docs/design/trading.md, round 3)', (
     );
   });
 
+  it('holds the line of dots while the move is being written, so a refusal is not lost with the confirmation', async () => {
+    const client = await reachConfirmation();
+    let refuse!: (error: unknown) => void;
+    client.switchConnectionAccount.mockReturnValue(
+      new Promise((_resolve, reject) => {
+        refuse = reject;
+      }),
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'אישור והחלפה' }));
+
+    const dots = screen
+      .getAllByRole('button')
+      .filter((button) => /^שלב [0-9]+ מתוך/.test(button.getAttribute('aria-label') ?? ''));
+    expect(dots.length).toBeGreaterThan(2);
+    for (const dot of dots) expect(dot).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(dots[0]!);
+    expect(screen.getByRole('heading', { name: 'אישור החלפת חשבון' })).toBeInTheDocument();
+    refuse(new ApiError(409, 'SIGNAL_IN_PROGRESS', 'x'));
+
+    expect(await screen.findByText('הבוט באמצע פעולה')).toBeVisible();
+  });
+
   it('after the move: one orange button back to the bots, and the old key in the serious zone', async () => {
     const client = await reachConfirmation();
     client.switchConnectionAccount.mockResolvedValue(

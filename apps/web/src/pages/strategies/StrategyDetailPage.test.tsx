@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../api/http.js';
@@ -6,6 +6,7 @@ import { createFakeAuthClient, sampleUser } from '../../test/fakeAuthClient.js';
 import { createFakeBotsClient, sampleCatalogBot } from '../../test/fakeBotsClient.js';
 import { renderApp } from '../../test/render.js';
 import { StrategyDetailPage } from './StrategyDetailPage.js';
+import { waitForLoaded } from '../../test/loading.js';
 
 const renderPage = (botsClient = createFakeBotsClient(), route = '/strategies/bot-1') => {
   renderApp(
@@ -17,13 +18,6 @@ const renderPage = (botsClient = createFakeBotsClient(), route = '/strategies/bo
     { route, botsClient },
   );
   return botsClient;
-};
-
-// The status of the DNA's loading state arrives a tick after the page: see it first, then wait for it to go.
-const loadingStatus = () => screen.queryByText('טוען', { selector: '[role="status"]' });
-const waitForLoaded = async () => {
-  await screen.findByText('טוען', { selector: '[role="status"]' });
-  await waitFor(() => expect(loadingStatus()).not.toBeInTheDocument());
 };
 
 describe('StrategyDetailPage', () => {

@@ -815,6 +815,117 @@ describe('MyBotsPage', () => {
     });
   });
 
+  describe('a question opens clean, and the money paths keep their guarantees', () => {
+    it('does not read an error of another try as the answer to the question that opens next: a refused switch-on is not the delete error', async () => {
+      const client = oneBot(strategy(), { status: 'paused' });
+      client.changeConnectionStatus.mockRejectedValue(
+        new ApiError(403, 'LEGAL_CONSENT_REQUIRED', 'x'),
+      );
+      renderPage(client);
+      await waitForLoaded();
+      await userEvent.click(switchOf('BTC 1D'));
+      expect(await within(cardOf('BTC 1D')).findByRole('alert')).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('button', { name: 'מחיקה' }));
+
+      const dialog = dialogOf('למחוק את הבוט BTC 1D?');
+      expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('brings back a bot that had lost its connection once the API says it is usable - and does not turn it on', async () => {
+      const client = oneBot(strategy(), {
+        status: 'paused',
+        account: sampleConnectionAccount({ isUsable: false }),
+      });
+      client.replaceConnectionKey.mockResolvedValue(
+        withStrategy(strategy(), {
+          status: 'paused',
+          account: sampleConnectionAccount({ isUsable: true }),
+        }),
+      );
+      renderPage(client);
+      await waitForLoaded();
+      expect(within(cardOf('BTC 1D')).getByText('אין קישוריות')).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('button', { name: 'החלפת מפתח' }));
+      await userEvent.type(screen.getByLabelText('מפתח API חדש'), 'a-brand-new-key');
+      await userEvent.type(screen.getByLabelText('סוד API חדש'), 'a-brand-new-secret');
+      await userEvent.click(
+        within(screen.getByRole('form', { name: /החלפת מפתח/ })).getByRole('button', {
+          name: 'החלפת מפתח',
+        }),
+      );
+
+      await waitFor(() =>
+        expect(within(cardOf('BTC 1D')).queryByText('אין קישוריות')).not.toBeInTheDocument(),
+      );
+      expect(screen.queryByText(CONNECTIVITY_NOTE)).not.toBeInTheDocument();
+      expect(switchOf('BTC 1D')).toHaveAttribute('aria-checked', 'false');
+      expect(switchOf('BTC 1D')).not.toHaveAttribute('aria-disabled', 'true');
+      expect(client.changeConnectionStatus).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['a bot the system disabled', strategy(), { status: 'disabled' as const }],
+      [
+        'a bot whose strategy was switched off',
+        strategy({ status: 'paused' }),
+        { status: 'paused' as const },
+      ],
+    ])('still offers moving to another account for %s', async (_name, bot, overrides) => {
+      renderPage(oneBot(bot, overrides));
+      await waitForLoaded();
+
+      expect(screen.getByRole('link', { name: 'החלפת חשבון מסחר' })).toHaveAttribute(
+        'href',
+        '/bots/conn-1/switch-account',
+      );
+    });
+
+    it('keeps the focus inside the question while a delete is sent, and after a refusal', async () => {
+      const client = oneBot();
+      let refuse!: (error: unknown) => void;
+      client.deleteConnection.mockReturnValue(
+        new Promise((_resolve, reject) => {
+          refuse = reject;
+        }),
+      );
+      renderPage(client);
+      await waitForLoaded();
+
+      await userEvent.click(screen.getByRole('button', { name: 'מחיקה' }));
+      const dialog = dialogOf('למחוק את הבוט BTC 1D?');
+      const confirm = within(dialog).getByRole('button', { name: 'מחיקת הבוט' });
+      await userEvent.click(confirm);
+      expect(confirm).toHaveAttribute('aria-disabled', 'true');
+      expect(within(dialog).getByRole('button', { name: 'ביטול' })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+      refuse(new ApiError(500, 'INTERNAL_ERROR', 'x'));
+
+      expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+      expect(confirm).not.toHaveAttribute('aria-disabled', 'true');
+      expect(dialog.contains(document.activeElement)).toBe(true);
+    });
+
+    it('does not open the delete question while a request of the card is in flight', async () => {
+      const client = oneBot(strategy(), { status: 'paused' });
+      client.changeConnectionStatus.mockReturnValue(new Promise(() => undefined));
+      renderPage(client);
+      await waitForLoaded();
+
+      await userEvent.click(switchOf('BTC 1D'));
+      await userEvent.click(screen.getByRole('button', { name: 'מחיקה' }));
+
+      expect(screen.getByRole('button', { name: 'מחיקה' })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    });
+  });
+
   describe('the new look (docs/design/trading.md, round 3)', () => {
     const filledOnes = () =>
       [...document.querySelectorAll<HTMLElement>('main button, main a')].filter(

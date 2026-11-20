@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import type { ExchangeId } from '@app/shared';
@@ -21,6 +21,10 @@ export interface KeyStepProps {
   readonly guideIsEmpty: boolean;
   /** Back to the last guide screen, or out of the flow when there is none. */
   readonly onBack: () => void;
+  /** A request is being sent from the key screen: the line of dots and the way back wait for its answer (see `GuideFlow`). */
+  readonly busy: boolean;
+  /** The key screen says when it starts sending and when it is done, and `false` when it goes away. */
+  readonly onBusyChange: (busy: boolean) => void;
 }
 
 /** A screen of the path: a guide step, the key, or (only on the path that moves a bot) the last look before anything is saved. */
@@ -36,9 +40,13 @@ export interface GuideFlowProps {
   readonly keyStep: (props: KeyStepProps) => ReactNode;
   /**
    * The step after the key, for the path that moves a bot ("אישור ההחלפה"): its dot is in the line from the start and cannot be used
-   * until a key was checked. Without it the key is the last step.
+   * until a key was checked. `busy` is true while the move is being written. Without it the key is the last step.
    */
-  readonly confirmStep?: { readonly ready: boolean; readonly render: () => ReactNode };
+  readonly confirmStep?: {
+    readonly ready: boolean;
+    readonly busy: boolean;
+    readonly render: () => ReactNode;
+  };
 }
 
 const EXCHANGE_STEP = 'בחירת בורסה';
@@ -53,7 +61,8 @@ const CONFIRM_HEADING = 'אישור החלפת חשבון';
  * and on the path that moves a bot the confirmation is the last - and every dot jumps, so "I already have a key" is a press on the key's
  * dot. Each screen is a place in the URL (the caller keeps it), so back and refresh land where the person was. Arriving on a screen moves
  * the focus to its heading. An operator with two-factor gets a link to the guide's editor, which is a page of its own and sends them back
- * to this very screen.
+ * to this very screen. While a request is being sent - the key being checked or started, the move being written - every dot and the way back
+ * wait for its answer: leaving in the middle of a write would unmount the form that shows the result, so a refusal would be lost.
  */
 export const GuideFlow = ({
   exchange,
@@ -66,6 +75,8 @@ export const GuideFlow = ({
   const client = useBotsClient();
   const location = useLocation();
   const load = useGuide(exchange);
+  const [keyBusy, setKeyBusy] = useState(false);
+  const busy = keyBusy || confirmStep?.busy === true;
   // Presentation only: the API refuses a guide write from anyone who is not an admin with two-factor on.
   const { isAdmin } = useAdminAccess();
 
@@ -118,10 +129,10 @@ export const GuideFlow = ({
         steps={names}
         current={current}
         onJump={jump}
-        isLocked={(index) => index === confirmIndex && confirmStep?.ready === false}
+        isLocked={(index) => busy || (index === confirmIndex && confirmStep?.ready === false)}
       />
 
-      {isAdmin && (
+      {isAdmin && load.status === 'ready' && (
         <Link
           to={guideEditPath(exchange, `${location.pathname}${location.search}`)}
           className={textActionClassName('link', '-ms-2.5 self-start')}
@@ -151,6 +162,8 @@ export const GuideFlow = ({
         keyStep({
           guideIsEmpty: load.status === 'ready' && guideSteps.length === 0,
           onBack: goBack,
+          busy,
+          onBusyChange: setKeyBusy,
         })
       )}
 

@@ -73,6 +73,18 @@ export const useBotRow = ({ connection, onToggleStatus, onReplaceKey, onDelete }
     }
   };
 
+  // Opening a question starts it clean (an error of another try - a refused switch-on - is not read out as the answer to a question it has
+  // nothing to do with), and a question is not opened while a request of the card is in flight.
+  const openOff = () => {
+    if (busy) return;
+    setError(null);
+    setConfirmingOff(true);
+  };
+  const openDelete = () => {
+    if (busy) return;
+    setError(null);
+    setConfirming(true);
+  };
   // Closing a question drops the error of the try that was refused, so it is not left on the card when the person has gone back.
   const closeOff = () => {
     setConfirmingOff(false);
@@ -103,9 +115,11 @@ export const useBotRow = ({ connection, onToggleStatus, onReplaceKey, onDelete }
     noteId,
     confirming,
     setConfirming,
+    openDelete,
     closeDelete,
     confirmingOff,
     setConfirmingOff,
+    openOff,
     closeOff,
     busy,
     error,

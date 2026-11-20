@@ -205,6 +205,27 @@ describe('GET /api/admin/bots and /:id', () => {
     expect(res.body.bots[0].webhookSecretEncrypted).toBeUndefined();
   });
 
+  it('never answers with a picture address, even one that was stored before the field was removed (iron rule L7)', async () => {
+    const { cookie } = await registerAdmin();
+    const bot = (await createBot(cookie)).body.bot;
+    expect((await activate(cookie, bot.id)).status).toBe(200);
+    // A value that an earlier version stored: the model no longer knows the field, the database may still hold it.
+    await BotModel.collection.updateOne(
+      { name: bot.name },
+      { $set: { imageUrl: 'https://tracker.example/pic.png' } },
+    );
+    expect(await BotModel.collection.countDocuments({ imageUrl: { $exists: true } })).toBe(1);
+
+    const one = await request(app).get(`/api/admin/bots/${bot.id}`).set('Cookie', cookie);
+    const list = await request(app).get('/api/admin/bots').set('Cookie', cookie);
+    const catalog = await request(app).get(`/api/bots/${bot.id}`).set('Cookie', cookie);
+
+    for (const body of [one.body, list.body, catalog.body]) {
+      expect(JSON.stringify(body)).not.toContain('imageUrl');
+      expect(JSON.stringify(body)).not.toContain('tracker.example');
+    }
+  });
+
   it('gets one bot by id, and 404s for an unknown or malformed id', async () => {
     const { cookie } = await registerAdmin();
     const bot = (await createBot(cookie)).body.bot;

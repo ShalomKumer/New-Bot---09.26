@@ -215,6 +215,7 @@ export const SwitchAccountPage = () => {
             )}
             confirmStep={{
               ready: checked !== null && checked.exchange === exchange,
+              busy: submitting,
               render: () =>
                 checked === null ? null : (
                   <SwitchConfirm

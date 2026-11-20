@@ -89,6 +89,8 @@ const botSchema = new Schema(
       virtuals: true,
       transform: (_doc, ret: Record<string, unknown>) => {
         delete ret['webhookSecretEncrypted'];
+        // The field of a picture address was removed (iron rule L7); a value that an earlier version stored is never answered.
+        delete ret['imageUrl'];
         delete ret['__v'];
         return ret;
       },

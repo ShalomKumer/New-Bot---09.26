@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../api/http.js';
@@ -10,6 +10,7 @@ import {
 } from '../../test/fakeBotsClient.js';
 import { renderApp } from '../../test/render.js';
 import { StrategiesPage } from './StrategiesPage.js';
+import { waitForLoaded } from '../../test/loading.js';
 
 const renderPage = (botsClient = createFakeBotsClient(), client = createFakeAuthClient()) => {
   renderApp(
@@ -23,13 +24,6 @@ const renderPage = (botsClient = createFakeBotsClient(), client = createFakeAuth
 };
 
 // The loading state of the DNA is a status with no name of its own: its word is its text.
-const loadingStatus = () => screen.queryByText('טוען', { selector: '[role="status"]' });
-// The status arrives a tick after the page does: see it first, then wait for it to go.
-const waitForLoaded = async () => {
-  await screen.findByText('טוען', { selector: '[role="status"]' });
-  await waitFor(() => expect(loadingStatus()).not.toBeInTheDocument());
-};
-
 const listOf = () => screen.getByRole('list', { name: 'אסטרטגיות' });
 /** The rows of the list: its own items, not the chips inside them. */
 const rowsOf = () => [...listOf().children] as HTMLElement[];

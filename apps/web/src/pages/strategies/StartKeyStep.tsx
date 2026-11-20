@@ -17,7 +17,14 @@ export interface StartKeyStepProps extends KeyStepProps {
  * one request, so it either starts or nothing is saved. No character and no sticker (money and risk): the three sentences, the box that
  * confirms the risk, and the orange "חיבור והתחלת מסחר". A failure leaves the form as it was, ready for another try.
  */
-export const StartKeyStep = ({ bot, exchange, guideIsEmpty, onBack }: StartKeyStepProps) => (
+export const StartKeyStep = ({
+  bot,
+  exchange,
+  guideIsEmpty,
+  onBack,
+  busy,
+  onBusyChange,
+}: StartKeyStepProps) => (
   <div className="flex max-w-lg flex-col gap-(--sp-stack)">
     {guideIsEmpty && <Alert tone="info">המדריך לבורסה הזו עדיין לא נכתב.</Alert>}
     <p className="text-muted">
@@ -25,9 +32,9 @@ export const StartKeyStep = ({ bot, exchange, guideIsEmpty, onBack }: StartKeySt
       הרשאת מסחר בלבד. מפתח שמאפשר משיכת כספים יידחה.
     </p>
     <StartNotice />
-    <StartBotForm botId={bot.id} exchange={exchange} />
+    <StartBotForm botId={bot.id} exchange={exchange} onBusyChange={onBusyChange} />
     <div>
-      <Button variant="outline" onClick={onBack}>
+      <Button variant="outline" disabled={busy} onClick={onBack}>
         הקודם
       </Button>
     </div>

@@ -433,6 +433,7 @@ describe('GuideEditor', () => {
 
     const alert = await screen.findByRole('alert');
     expect(within(alert).queryByRole('button')).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /עריכת המדריך/ })).not.toBeInTheDocument();
+    // No editor to offer where there is no guide to edit: the link is for a guide that loaded ("כתיבת המדריך" says there is none).
+    expect(screen.queryByRole('link', { name: /המדריך/ })).not.toBeInTheDocument();
   });
 });

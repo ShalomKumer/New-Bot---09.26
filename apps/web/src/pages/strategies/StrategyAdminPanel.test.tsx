@@ -9,6 +9,7 @@ import { createFakeAuthClient, sampleUser } from '../../test/fakeAuthClient.js';
 import { createFakeBotsClient, sampleAdminBot } from '../../test/fakeBotsClient.js';
 import { renderApp } from '../../test/render.js';
 import { StrategyDetailPage } from './StrategyDetailPage.js';
+import { waitForLoaded } from '../../test/loading.js';
 
 // The panel lives on the strategy's own page, so it is exercised the way an admin meets it.
 const renderAsAdmin = (botsClient = createFakeBotsClient(), route = '/strategies/bot-1') => {
@@ -25,13 +26,6 @@ const renderAsAdmin = (botsClient = createFakeBotsClient(), route = '/strategies
     { route, botsClient, client },
   );
   return botsClient;
-};
-
-// The status of the DNA's loading state arrives a tick after the page: see it first, then wait for it to go.
-const loadingStatus = () => screen.queryByText('טוען', { selector: '[role="status"]' });
-const waitForLoaded = async () => {
-  await screen.findByText('טוען', { selector: '[role="status"]' });
-  await waitFor(() => expect(loadingStatus()).not.toBeInTheDocument());
 };
 
 /** The question that a press opened: the shared dialog, named for the act. */
