@@ -4,7 +4,6 @@ import type { Connection, ReplaceConnectionKeyInput } from '../../api/botsClient
 import { describeError } from '../../api/messages.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
-import { validateLabel } from '../../components/exchange-account/accountValidation.js';
 import {
   botStateOf,
   isLinkLost,
@@ -16,22 +15,15 @@ import { STRATEGY_OFF_NOTE, CONNECTIVITY_NOTE, STRATEGY_BACK_NOTE } from './botN
 export interface BotRowProps {
   readonly connection: Connection;
   readonly onToggleStatus: (id: string, next: 'active' | 'paused') => Promise<void>;
-  readonly onRenameAccount: (id: string, label: string) => Promise<void>;
   readonly onReplaceKey: (id: string, input: ReplaceConnectionKeyInput) => Promise<void>;
   readonly onDelete: (id: string) => Promise<void>;
 }
 
 /**
- * The state and the actions of one bot's card: switching it on and off, renaming the
- * sub-account, replacing the key and deleting, each asking first.
+ * The state and the actions of one bot's card: switching it on and off, replacing the key and
+ * deleting, each asking first.
  */
-export const useBotRow = ({
-  connection,
-  onToggleStatus,
-  onRenameAccount,
-  onReplaceKey,
-  onDelete,
-}: BotRowProps) => {
+export const useBotRow = ({ connection, onToggleStatus, onReplaceKey, onDelete }: BotRowProps) => {
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
   const navigate = useNavigate();
   const announce = useAnnounce();
@@ -46,19 +38,6 @@ export const useBotRow = ({
   const [error, setError] = useState<string | null>(null);
 
   const { account } = connection;
-  const [renaming, setRenaming] = useState(false);
-  const [labelValue, setLabelValue] = useState(account.label);
-  const [labelError, setLabelError] = useState<string | undefined>(undefined);
-  const [saving, setSaving] = useState(false);
-  // Closing the rename field removes the control that has focus: put it back on the button that
-  // opened it, instead of letting it fall to the top of the page.
-  const renameTrigger = useRef<HTMLButtonElement>(null);
-  const wasRenaming = useRef(false);
-  useEffect(() => {
-    if (wasRenaming.current && !renaming) renameTrigger.current?.focus();
-    wasRenaming.current = renaming;
-  }, [renaming]);
-
   const [replacingKey, setReplacingKey] = useState(false);
   // Said after a key was replaced, until the owner opens the form again.
   const [keyReplaced, setKeyReplaced] = useState(false);
@@ -69,7 +48,7 @@ export const useBotRow = ({
     wasReplacingKey.current = replacingKey;
   }, [replacingKey]);
   // One form at a time inside a card: the switch is held and the other actions are hidden.
-  const editing = renaming || replacingKey;
+  const editing = replacingKey;
 
   // A confirmation takes the button that had focus with it when it closes: put focus back on what
   // opened it (the switch, or "מחיקה"), instead of letting it fall to the top of the page.
@@ -111,12 +90,6 @@ export const useBotRow = ({
     }
   };
 
-  const startRename = () => {
-    setLabelValue(account.label);
-    setLabelError(undefined);
-    setRenaming(true);
-  };
-
   const startReplaceKey = () => {
     setKeyReplaced(false);
     setReplacingKey(true);
@@ -126,25 +99,6 @@ export const useBotRow = ({
     await onReplaceKey(connection.id, input);
     setReplacingKey(false);
     setKeyReplaced(true);
-  };
-
-  const handleRename = async () => {
-    const validationError = validateLabel(labelValue);
-    if (validationError !== undefined) {
-      setLabelError(validationError);
-      return;
-    }
-    setSaving(true);
-    try {
-      await onRenameAccount(connection.id, labelValue.trim());
-      setRenaming(false);
-      announce('השם נשמר');
-    } catch (err) {
-      if (redirectOnUnverified(err)) return;
-      setLabelError(describeError(err));
-    } finally {
-      setSaving(false);
-    }
   };
 
   return {
@@ -165,14 +119,6 @@ export const useBotRow = ({
     busy,
     error,
     account,
-    renaming,
-    setRenaming,
-    labelValue,
-    setLabelValue,
-    labelError,
-    setLabelError,
-    saving,
-    renameTrigger,
     replacingKey,
     setReplacingKey,
     keyReplaced,
@@ -187,9 +133,7 @@ export const useBotRow = ({
     heldNote,
     infoNote,
     runAction,
-    startRename,
     startReplaceKey,
     handleReplaceKey,
-    handleRename,
   };
 };

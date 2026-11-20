@@ -11,7 +11,6 @@ import { createCheckAccount } from './use-cases/check-account.js';
 import { createCreateConnection } from './use-cases/create.js';
 import { createGetConnection, createListConnections } from './use-cases/read.js';
 import { createRemoveConnection } from './use-cases/remove.js';
-import { createRenameAccount } from './use-cases/rename-account.js';
 import { createReplaceKey } from './use-cases/replace-key.js';
 import { createSwitchAccount } from './use-cases/switch-account.js';
 import { createVerifyNewAccount } from './use-cases/verify-new-account.js';
@@ -60,7 +59,6 @@ export const createConnectionService = ({
     create: createCreateConnection({ adapters, logger, audit, legal, encryptionKey }),
     list: createListConnections(),
     get: createGetConnection(),
-    renameAccount: createRenameAccount({ audit }),
     replaceKey: createReplaceKey({ adapters, logger, audit, encryptionKey, failureRecorder }),
     checkAccount: createCheckAccount({ verifyNewAccount, failureRecorder }),
     switchAccount: createSwitchAccount({ audit, encryptionKey, verifyNewAccount, failureRecorder }),

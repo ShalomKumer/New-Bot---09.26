@@ -17,7 +17,6 @@ export const MyBotsPage = () => {
     connections,
     loadError,
     handleToggleStatus,
-    handleRenameAccount,
     handleReplaceKey,
     handleDelete,
     started,
@@ -68,7 +67,6 @@ export const MyBotsPage = () => {
               key={connection.id}
               connection={connection}
               onToggleStatus={handleToggleStatus}
-              onRenameAccount={handleRenameAccount}
               onReplaceKey={handleReplaceKey}
               onDelete={handleDelete}
             />

@@ -447,164 +447,6 @@ describe('MyBotsPage', () => {
     expect(screen.queryByText(/לכבות את הבוט\?/)).not.toBeInTheDocument();
   });
 
-  describe('renaming the sub-account', () => {
-    const oneBot = (label = 'שם ישן') => {
-      const client = createFakeBotsClient();
-      client.listConnections.mockResolvedValue([
-        withStrategy(strategy(), { account: sampleConnectionAccount({ label }) }),
-      ]);
-      return client;
-    };
-
-    it('opens a field with the current name, focused, and touches nothing until saved', async () => {
-      const client = oneBot();
-      renderPage(client);
-      await waitForLoaded();
-
-      await userEvent.click(screen.getByRole('button', { name: 'שינוי שם התת-חשבון' }));
-
-      const input = screen.getByLabelText('שם חדש לתת-החשבון');
-      expect(input).toHaveValue('שם ישן');
-      expect(input).toHaveFocus();
-      expect(client.renameConnectionAccount).not.toHaveBeenCalled();
-      // No way to delete from inside the rename.
-      expect(screen.queryByRole('button', { name: 'מחיקה' })).not.toBeInTheDocument();
-    });
-
-    it('saves the trimmed name, shows it, and puts focus back on the button that opened it', async () => {
-      const client = oneBot();
-      client.renameConnectionAccount.mockResolvedValue(
-        withStrategy(strategy(), { account: sampleConnectionAccount({ label: 'שם חדש' }) }),
-      );
-      renderPage(client);
-      await waitForLoaded();
-
-      await userEvent.click(screen.getByRole('button', { name: 'שינוי שם התת-חשבון' }));
-      const input = screen.getByLabelText('שם חדש לתת-החשבון');
-      await userEvent.clear(input);
-      await userEvent.type(input, '  שם חדש  ');
-      await userEvent.click(screen.getByRole('button', { name: 'שמירה' }));
-
-      expect(client.renameConnectionAccount).toHaveBeenCalledWith('conn-1', 'שם חדש');
-      expect(await screen.findByText('Binance · שם חדש')).toBeInTheDocument();
-      const trigger = screen.getByRole('button', { name: 'שינוי שם התת-חשבון' });
-      await waitFor(() => expect(trigger).toHaveFocus());
-    });
-
-    it('backs out without calling the API, and puts focus back too', async () => {
-      const client = oneBot();
-      renderPage(client);
-      await waitForLoaded();
-
-      await userEvent.click(screen.getByRole('button', { name: 'שינוי שם התת-חשבון' }));
-      await userEvent.type(screen.getByLabelText('שם חדש לתת-החשבון'), ' בדיקה');
-      await userEvent.click(screen.getByRole('button', { name: 'ביטול' }));
-
-      expect(client.renameConnectionAccount).not.toHaveBeenCalled();
-      expect(screen.getByText('Binance · שם ישן')).toBeInTheDocument();
-      await waitFor(() =>
-        expect(screen.getByRole('button', { name: 'שינוי שם התת-חשבון' })).toHaveFocus(),
-      );
-    });
-
-    it('starts again from the current name after a cancelled edit', async () => {
-      const client = oneBot();
-      renderPage(client);
-      await waitForLoaded();
-
-      await userEvent.click(screen.getByRole('button', { name: 'שינוי שם התת-חשבון' }));
-      await userEvent.type(screen.getByLabelText('שם חדש לתת-החשבון'), ' בדיקה');
-      await userEvent.click(screen.getByRole('button', { name: 'ביטול' }));
-      await userEvent.click(screen.getByRole('button', { name: 'שינוי שם התת-חשבון' }));
-
-      expect(screen.getByLabelText('שם חדש לתת-החשבון')).toHaveValue('שם ישן');
-    });
-
-    it('rejects an empty name without calling the API', async () => {
-      const client = oneBot();
-      renderPage(client);
-      await waitForLoaded();
-
-      await userEvent.click(screen.getByRole('button', { name: 'שינוי שם התת-חשבון' }));
-      await userEvent.clear(screen.getByLabelText('שם חדש לתת-החשבון'));
-      await userEvent.click(screen.getByRole('button', { name: 'שמירה' }));
-
-      expect(screen.getByLabelText('שם חדש לתת-החשבון')).toHaveAccessibleDescription(
-        'נא להזין שם לתת-החשבון',
-      );
-      expect(client.renameConnectionAccount).not.toHaveBeenCalled();
-    });
-
-    it('cancels on Escape, without calling the API, and puts focus back on the button', async () => {
-      const client = oneBot();
-      renderPage(client);
-      await waitForLoaded();
-
-      await userEvent.click(screen.getByRole('button', { name: 'שינוי שם התת-חשבון' }));
-      await userEvent.type(screen.getByLabelText('שם חדש לתת-החשבון'), ' בדיקה');
-      await userEvent.keyboard('{Escape}');
-
-      expect(client.renameConnectionAccount).not.toHaveBeenCalled();
-      expect(screen.getByText('Binance · שם ישן')).toBeInTheDocument();
-      await waitFor(() =>
-        expect(screen.getByRole('button', { name: 'שינוי שם התת-חשבון' })).toHaveFocus(),
-      );
-    });
-
-    it('holds the on/off switch while the name is being edited, so two forms never stack', async () => {
-      const client = oneBot();
-      renderPage(client);
-      await waitForLoaded();
-
-      await userEvent.click(screen.getByRole('button', { name: 'שינוי שם התת-חשבון' }));
-      await userEvent.click(switchOf('BTC 1D'));
-
-      expect(switchOf('BTC 1D')).toHaveAttribute('aria-disabled', 'true');
-      expect(screen.queryByText(/לכבות את הבוט\?/)).not.toBeInTheDocument();
-      expect(client.changeConnectionStatus).not.toHaveBeenCalled();
-    });
-
-    it('keeps the field open, with the reason, when saving fails', async () => {
-      const client = oneBot();
-      client.renameConnectionAccount.mockRejectedValue(new ApiError(500, 'INTERNAL_ERROR', 'x'));
-      renderPage(client);
-      await waitForLoaded();
-
-      await userEvent.click(screen.getByRole('button', { name: 'שינוי שם התת-חשבון' }));
-      await userEvent.type(screen.getByLabelText('שם חדש לתת-החשבון'), ' חדש');
-      await userEvent.click(screen.getByRole('button', { name: 'שמירה' }));
-
-      expect(await screen.findByLabelText('שם חדש לתת-החשבון')).toHaveAccessibleDescription(
-        'משהו השתבש. נסו שוב',
-      );
-      expect(screen.getByLabelText('שם חדש לתת-החשבון')).toHaveValue('שם ישן חדש');
-    });
-
-    it('is still possible for a bot the system disabled', async () => {
-      const client = createFakeBotsClient();
-      client.listConnections.mockResolvedValue([withStrategy(strategy(), { status: 'disabled' })]);
-      renderPage(client);
-      await waitForLoaded();
-
-      expect(screen.getByRole('button', { name: 'שינוי שם התת-חשבון' })).toBeInTheDocument();
-    });
-
-    it('redirects to /verify-email when saving reports an unverified email', async () => {
-      const client = oneBot();
-      client.renameConnectionAccount.mockRejectedValue(
-        new ApiError(403, 'EMAIL_NOT_VERIFIED', 'x'),
-      );
-      renderPage(client);
-      await waitForLoaded();
-
-      await userEvent.click(screen.getByRole('button', { name: 'שינוי שם התת-חשבון' }));
-      await userEvent.type(screen.getByLabelText('שם חדש לתת-החשבון'), ' חדש');
-      await userEvent.click(screen.getByRole('button', { name: 'שמירה' }));
-
-      expect(await screen.findByText('verify page')).toBeInTheDocument();
-    });
-  });
-
   describe('replacing the key', () => {
     const keyOf = () => screen.getByLabelText('מפתח API חדש');
     const secretOf = () => screen.getByLabelText('סוד API חדש');
@@ -649,7 +491,6 @@ describe('MyBotsPage', () => {
 
       await openForm();
 
-      expect(screen.queryByRole('button', { name: 'שינוי שם התת-חשבון' })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'מחיקה' })).not.toBeInTheDocument();
       await userEvent.click(switchOf('BTC 1D'));
       expect(switchOf('BTC 1D')).toHaveAttribute('aria-disabled', 'true');
@@ -881,7 +722,7 @@ describe('MyBotsPage', () => {
     });
   });
 
-  it('says which bot each rename, replace-key, switch-account and delete button belongs to, as every card has the same four', async () => {
+  it('says which bot each replace-key, switch-account and delete button belongs to, as every card has the same three', async () => {
     const client = createFakeBotsClient();
     client.listConnections.mockResolvedValue([
       withStrategy(strategy({ id: 'bot-1', name: 'BTC 1D' }), { id: 'conn-1', botId: 'bot-1' }),
@@ -890,17 +731,13 @@ describe('MyBotsPage', () => {
     renderPage(client);
     await waitForLoaded();
 
-    const renames = screen.getAllByRole('button', { name: 'שינוי שם התת-חשבון' });
     const deletes = screen.getAllByRole('button', { name: 'מחיקה' });
     const replaces = screen.getAllByRole('button', { name: 'החלפת מפתח' });
     const switches = screen.getAllByRole('button', { name: 'החלפת חשבון מסחר' });
-    expect(renames.map((b) => b.getAttribute('aria-describedby'))).toHaveLength(2);
     expect(replaces[0]).toHaveAccessibleDescription('BTC 1D');
     expect(replaces[1]).toHaveAccessibleDescription('ETH 4H');
     expect(switches[0]).toHaveAccessibleDescription('BTC 1D');
     expect(switches[1]).toHaveAccessibleDescription('ETH 4H');
-    expect(renames[0]).toHaveAccessibleDescription('BTC 1D');
-    expect(renames[1]).toHaveAccessibleDescription('ETH 4H');
     expect(deletes[0]).toHaveAccessibleDescription('BTC 1D');
     expect(deletes[1]).toHaveAccessibleDescription('ETH 4H');
   });
@@ -955,20 +792,6 @@ describe('MyBotsPage', () => {
       client.listConnections.mockResolvedValue([withStrategy(strategy(), overrides)]);
       return client;
     };
-
-    it('says the name was saved', async () => {
-      const client = oneBot();
-      client.renameConnectionAccount.mockResolvedValue(
-        withStrategy(strategy(), { account: sampleConnectionAccount({ label: 'שם חדש' }) }),
-      );
-      renderPage(client);
-      await waitForLoaded();
-
-      await userEvent.click(screen.getByRole('button', { name: 'שינוי שם התת-חשבון' }));
-      await userEvent.click(screen.getByRole('button', { name: 'שמירה' }));
-
-      await waitFor(() => expect(announcement()).toHaveTextContent('השם נשמר'));
-    });
 
     it('says the bot was switched on', async () => {
       const client = oneBot({ status: 'paused' });

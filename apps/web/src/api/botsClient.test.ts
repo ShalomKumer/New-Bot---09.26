@@ -147,9 +147,6 @@ describe('createBotsClient - connections', () => {
       json(201, { connection }),
       json(200, { connections: [connection] }),
       json(200, { connection }),
-      json(200, {
-        connection: { ...connection, account: { ...connection.account, label: 'Renamed' } },
-      }),
       json(200, { connection: { ...connection, status: 'paused' } }),
       json(204, undefined),
     );
@@ -186,26 +183,17 @@ describe('createBotsClient - connections', () => {
       method: 'GET',
     });
 
-    await expect(client.renameConnectionAccount('conn-1', 'Renamed')).resolves.toEqual({
-      ...connection,
-      account: { ...connection.account, label: 'Renamed' },
-    });
-    expect(callOf(fetchImpl, 3)).toEqual({
-      url: 'https://api.test/api/connections/conn-1/account',
-      method: 'PATCH',
-    });
-
     await expect(client.changeConnectionStatus('conn-1', 'paused')).resolves.toEqual({
       ...connection,
       status: 'paused',
     });
-    expect(callOf(fetchImpl, 4)).toEqual({
+    expect(callOf(fetchImpl, 3)).toEqual({
       url: 'https://api.test/api/connections/conn-1/status',
       method: 'PATCH',
     });
 
     await expect(client.deleteConnection('conn-1')).resolves.toBeUndefined();
-    expect(callOf(fetchImpl, 5)).toEqual({
+    expect(callOf(fetchImpl, 4)).toEqual({
       url: 'https://api.test/api/connections/conn-1',
       method: 'DELETE',
     });

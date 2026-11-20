@@ -6,7 +6,6 @@ import type {
   ChangeConnectionStatusInput,
   CheckConnectionAccountInput,
   CreateConnectionInput,
-  RenameConnectionAccountInput,
   ReplaceConnectionKeyInput,
   SwitchConnectionAccountInput,
 } from './connection.schemas.js';
@@ -54,13 +53,6 @@ export interface ConnectionService {
   list(userId: string): Promise<ConnectionView[]>;
   /** One of the user's bots; someone else's reads exactly like one that does not exist. */
   get(id: string, userId: string): Promise<ConnectionView>;
-  /** Changes the label of the bot's account. */
-  renameAccount(
-    id: string,
-    input: RenameConnectionAccountInput,
-    userId: string,
-    meta: RequestMeta,
-  ): Promise<ConnectionView>;
   /** Replaces the key of the account the bot already runs on; a key of another sub-account is refused. */
   replaceKey(
     id: string,

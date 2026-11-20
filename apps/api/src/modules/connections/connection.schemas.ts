@@ -55,10 +55,6 @@ export const checkConnectionAccountSchema = z
   .strict();
 export type CheckConnectionAccountInput = z.infer<typeof checkConnectionAccountSchema>;
 
-/** Renaming the sub-account behind a bot. Only the label: nothing else about it can change here. */
-export const renameConnectionAccountSchema = z.object({ label: labelSchema }).strict();
-export type RenameConnectionAccountInput = z.infer<typeof renameConnectionAccountSchema>;
-
 /**
  * Replacing the key behind a bot: a new key and secret for the SAME sub-account. Nothing else about
  * the account can arrive here - the exchange is the bot's own, and the sub-account's identity is

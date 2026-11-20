@@ -1,7 +1,6 @@
 import { EXCHANGE_NAMES } from '@app/shared';
 import { Alert } from '../../components/ui/Alert.js';
 import { Button } from '../../components/ui/Button.js';
-import { Input } from '../../components/ui/Input.js';
 import { Switch } from '../../components/ui/Switch.js';
 import { TextButton } from '../../components/ui/TextButton.js';
 import { BOT_STATE_WORDS } from '../../lib/bots/botWords.js';
@@ -18,8 +17,8 @@ import { useBotRow, type BotRowProps } from './useBotRow.js';
 const PROBLEM_BADGE = 'shrink-0 rounded-full bg-down/10 px-2.5 py-1 text-xs font-medium text-ink';
 
 /**
- * One bot's card: its strategy, its state, and the buttons to switch it, rename its sub-account,
- * replace its key, move it to another account or delete it.
+ * One bot's card: its strategy, its state, and the buttons to switch it, replace its key, move it
+ * to another account or delete it.
  */
 export const BotRow = (props: BotRowProps) => {
   const {
@@ -40,14 +39,6 @@ export const BotRow = (props: BotRowProps) => {
     busy,
     error,
     account,
-    renaming,
-    setRenaming,
-    labelValue,
-    setLabelValue,
-    labelError,
-    setLabelError,
-    saving,
-    renameTrigger,
     replacingKey,
     setReplacingKey,
     keyReplaced,
@@ -62,42 +53,20 @@ export const BotRow = (props: BotRowProps) => {
     heldNote,
     infoNote,
     runAction,
-    startRename,
     startReplaceKey,
     handleReplaceKey,
-    handleRename,
   } = useBotRow(props);
 
   return (
     <li className="flex flex-col gap-3 rounded-xl border border-line p-4">
       <div className="flex items-start justify-between gap-4">
-        <div className={renaming ? 'flex flex-1 flex-col gap-3' : undefined}>
+        <div>
           <p id={nameId} className="font-medium">
             {strategy?.name ?? UNKNOWN_STRATEGY_NAME}
           </p>
-          {renaming ? (
-            <Input
-              label="שם חדש לתת-החשבון"
-              name={`label-${connection.id}`}
-              value={labelValue}
-              onChange={(event) => {
-                setLabelValue(event.target.value);
-                setLabelError(undefined);
-              }}
-              error={labelError}
-              readOnly={saving}
-              onKeyDown={(event) => {
-                if (event.key !== 'Escape' || saving) return;
-                event.preventDefault();
-                setRenaming(false);
-              }}
-              autoFocus
-            />
-          ) : (
-            <p className="text-sm text-ink-muted">
-              {EXCHANGE_NAMES[account.exchange]} · {account.label}
-            </p>
-          )}
+          <p className="text-sm text-ink-muted">
+            {EXCHANGE_NAMES[account.exchange]} · {account.label}
+          </p>
         </div>
         {strategyOff ? (
           <span className={PROBLEM_BADGE}>{BOT_STATE_WORDS['strategy-off']}</span>
@@ -131,27 +100,6 @@ export const BotRow = (props: BotRowProps) => {
       )}
 
       {!isOn && <p className="text-sm font-medium">{MANAGE_YOURSELF}</p>}
-
-      {renaming && (
-        <div className="flex items-center gap-2">
-          <Button
-            variant="secondary"
-            onClick={handleRename}
-            loading={saving}
-            className="h-9 px-4 text-sm"
-          >
-            שמירה
-          </Button>
-          <Button
-            variant="secondary"
-            disabled={saving}
-            onClick={() => setRenaming(false)}
-            className="h-9 px-4 text-sm"
-          >
-            ביטול
-          </Button>
-        </div>
-      )}
 
       {replacingKey && (
         <ReplaceKeyForm
@@ -260,10 +208,7 @@ export const BotRow = (props: BotRowProps) => {
             </>
           ) : editing ? null : (
             <>
-              {/* Every card has these four: the strategy's name says which bot they act on. */}
-              <TextButton ref={renameTrigger} aria-describedby={nameId} onClick={startRename}>
-                שינוי שם התת-חשבון
-              </TextButton>
+              {/* Every card has these three: the strategy's name says which bot they act on. */}
               <TextButton ref={replaceTrigger} aria-describedby={nameId} onClick={startReplaceKey}>
                 החלפת מפתח
               </TextButton>

@@ -66,10 +66,6 @@ export const useMyBotsPage = () => {
     show(await client.changeConnectionStatus(id, next));
   };
 
-  const handleRenameAccount = async (id: string, label: string) => {
-    show(await client.renameConnectionAccount(id, label));
-  };
-
   const handleReplaceKey = async (id: string, input: ReplaceConnectionKeyInput) => {
     try {
       show(await client.replaceConnectionKey(id, input));
@@ -109,7 +105,6 @@ export const useMyBotsPage = () => {
     connections,
     loadError,
     handleToggleStatus,
-    handleRenameAccount,
     handleReplaceKey,
     handleDelete,
     started,
