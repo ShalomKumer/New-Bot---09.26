@@ -32,7 +32,12 @@ export const useLeaveGuard = (dirty: boolean) => {
   /** Goes where the page itself decided to go, without asking: `go` is the navigation. */
   const leaveFreely = (go: () => void) => {
     released.current = true;
-    go();
+    try {
+      go();
+    } finally {
+      // The router asks the blocker while it starts the navigation, so the guard can be on again as soon as `go` returns.
+      released.current = false;
+    }
   };
 
   return { asking: blocker.state === 'blocked', stay, leave, leaveFreely };

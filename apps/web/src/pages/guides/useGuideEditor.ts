@@ -78,6 +78,7 @@ export const useGuideEditor = ({ exchange, guide, onSaved }: GuideEditorProps) =
   const jumpTo = (field: string) =>
     rootRef.current?.querySelector<HTMLElement>(`[data-guide-field="${field}"]`)?.focus();
 
+  /** Sends a picture for a step after checking its type and size here; it joins the draft with no description. */
   const handleUpload = async (index: number, file: File | undefined) => {
     const step = steps[index];
     if (file === undefined || step === undefined) return;
@@ -105,6 +106,7 @@ export const useGuideEditor = ({ exchange, guide, onSaved }: GuideEditorProps) =
     }
   };
 
+  /** Saves the draft against the version it was opened at, or marks what is missing; a saved draft leaves without being asked. */
   const handleSave = async () => {
     if (busy) return;
     setError(null);

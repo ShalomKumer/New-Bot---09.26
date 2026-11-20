@@ -49,7 +49,6 @@ export const sortTimeframesLongestFirst = (values: readonly string[]): string[] 
 /** One value of the list: the operator's text, normalised, then the format of every time frame, then at most three digits. */
 const timeframeItemSchema = z
   .string()
-  .max(20)
   .transform(normalizeTimeframe)
   .pipe(
     botTimeframeSchema.refine((value) => value.length - 1 <= TIMEFRAME_LIMITS.maxDigits, {

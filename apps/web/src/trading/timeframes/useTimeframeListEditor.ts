@@ -78,6 +78,7 @@ export const useTimeframeListEditor = ({
   }, [draft]);
 
   /** Opens the editor on the list as it is now. */
+  /** Opens the editor on a draft that starts as the list is now. */
   const openEditor = () => {
     setDraft(list);
     setAddText('');
@@ -94,11 +95,13 @@ export const useTimeframeListEditor = ({
     toggleRef.current?.focus();
   };
 
+  /** Types in the box that adds; what was said about the last try goes. */
   const changeAddText = (text: string) => {
     setAddText(text);
     setAddError(undefined);
   };
 
+  /** Adds the typed value to the draft (longest first), or says what is wrong with it, aloud too. */
   const add = () => {
     if (saving) return;
     if (!canAddTimeframe(draft)) {
@@ -121,6 +124,7 @@ export const useTimeframeListEditor = ({
     pendingFocus.current = { kind: 'add' };
   };
 
+  /** Takes a value out of the draft, keeping at least one, and puts the focus on the row that took its place. */
   const remove = (value: string) => {
     if (saving || !canRemoveTimeframe(draft)) return;
     const index = draft.indexOf(value);

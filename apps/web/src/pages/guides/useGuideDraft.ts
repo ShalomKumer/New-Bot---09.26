@@ -59,20 +59,24 @@ export const useGuideDraft = (initial: readonly GuideStep[]) => {
     if (text !== null) announce(text);
   };
 
+  /** Puts a step in place of the one at `index`. */
   const replaceStep = (index: number, step: GuideStep) =>
     setSteps((current) => replaceAt(current, index, step));
 
+  /** Types a title for a step; nothing is said, the person is writing. */
   const setTitle = (index: number, title: string) => {
     const step = steps[index];
     if (step !== undefined) replaceStep(index, { ...step, title });
   };
 
+  /** Puts a changed item in place, in its step; nothing is said while the person writes. */
   const setBlock = (index: number, blockIndex: number, block: GuideBlock) => {
     const step = steps[index];
     if (step !== undefined)
       replaceStep(index, { ...step, blocks: replaceAt(step.blocks, blockIndex, block) });
   };
 
+  /** Adds an empty step at the end, and puts the focus on its title. */
   const addStep = () => {
     if (steps.length >= GUIDE_LIMITS.maxSteps) return;
     const step = emptyStep();
@@ -80,6 +84,7 @@ export const useGuideDraft = (initial: readonly GuideStep[]) => {
     settle(stepAddedNote(steps.length + 1), `title:${step.id}`);
   };
 
+  /** Takes a step out of the draft (without asking), leaves a note where it was, and puts the focus on the step that took its place. */
   const removeStep = (index: number) => {
     const rest = removeAt(steps, index);
     setSteps(rest);
@@ -93,6 +98,7 @@ export const useGuideDraft = (initial: readonly GuideStep[]) => {
     });
   };
 
+  /** Moves a step one place, and keeps the focus on the button that was pressed, where the step is now. */
   const moveStep = (index: number, delta: -1 | 1) => {
     const step = steps[index];
     if (step === undefined || steps[index + delta] === undefined) return;
@@ -103,6 +109,7 @@ export const useGuideDraft = (initial: readonly GuideStep[]) => {
     );
   };
 
+  /** Adds an empty paragraph to a step, and puts the focus on its text. */
   const addParagraph = (index: number) => {
     const step = steps[index];
     if (step === undefined || step.blocks.length >= GUIDE_LIMITS.maxBlocksPerStep) return;
@@ -122,6 +129,7 @@ export const useGuideDraft = (initial: readonly GuideStep[]) => {
     settle(imageAddedNote(stepNumber), `block:${block.id}`);
   };
 
+  /** Takes an item out of a step (without asking), leaves a note where it was, and puts the focus on the item that took its place. */
   const removeBlock = (index: number, blockIndex: number) => {
     const step = steps[index];
     if (step === undefined) return;
@@ -136,6 +144,7 @@ export const useGuideDraft = (initial: readonly GuideStep[]) => {
     });
   };
 
+  /** Moves an item one place inside its step, and keeps the focus on the button that was pressed. */
   const moveBlock = (index: number, blockIndex: number, delta: -1 | 1) => {
     const step = steps[index];
     const block = step?.blocks[blockIndex];
