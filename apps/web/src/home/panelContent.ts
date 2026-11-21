@@ -36,3 +36,16 @@ export const manageLabel = (botName: string): string => `${PANEL_MANAGE} הבו�
 
 /** The text of the link from a note to the bots page. It is its own words, not the section's heading: renaming the one must not rename the other. */
 export const PANEL_TO_BOTS = 'הבוטים שלי';
+
+/**
+ * The one note for several bots whose strategy was switched off (the user approved the wording on 2026-11-22): "5 בוטים הופסקו, כי ...:
+ * A, B, C ועוד 2 בוטים." The count and the names are set apart where they are shown, and the one bot that is left over has its own words.
+ */
+export const GROUPED_OFF = {
+  stopped: 'בוטים הופסקו',
+  because: ', כי האסטרטגיה שלהם הושבתה על ידי מנהל ואינה שולחת יותר אותות קנייה ומכירה: ',
+  comma: ', ',
+  and: ' ו-',
+  andMore: (more: number): string => (more === 1 ? ' ועוד בוט אחד' : ` ועוד ${more} בוטים`),
+  end: '.',
+} as const;
