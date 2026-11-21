@@ -216,7 +216,9 @@ the document)`: the test found the heading, and the app was rebuilt below `AuthP
     another project's tests: format, lint, typecheck, shared 120 and api 2100 (+238 on the branch) green; the web step failed with no change in
     `apps/web` - workers that could not start ("Failed to start forks worker") and tests that timed out, in other files on a second run of the web
     alone - and the web alone with two workers (`vitest run --maxWorkers=2`) was green, 2872 of 2872, the count of the branch before. The machine was
-    under load (about 3.5 GB of 14 free); `/ship`'s run says whether it was the machine.
+    under load (about 3.5 GB of 14 free). It was the machine: `/ship`'s first run failed the same way (93 web tests, 76 of them timeouts, with
+    about 2 GB free), and after the user closed other programs the second was green on the first attempt with the full parallelism - shared 120,
+    api 2101, web 2872, licences 114 packages (2.7 GB free at its start). A full run needs about 3 GB free on this machine.
   - **Count since the CI race, `feature/web-design-support-thread` (2026-11-21):** one full `pnpm verify` run of the finished branch (before the `/ship` one),
     green on the first try with the machine to itself (0 of 151 samples had another project's tests): shared 120, api 1862, web 2872 tests (+206 on the API's
     branch), licences 114 packages. The `/ship` run: the first was cut by the machine going to sleep (the clock jumped by 12 hours, so tests "took" 11 hours and failed; stopped
