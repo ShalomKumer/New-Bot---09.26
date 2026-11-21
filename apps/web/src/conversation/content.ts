@@ -63,6 +63,15 @@ export const SUPPORT_THREAD = {
   back: 'לכל הפניות',
 } as const;
 
+/**
+ * The sentence at the end of the contact form, for a signed-in person only (a visitor has no conversation): where the message goes on.
+ * The link is `MESSAGES_LINK`. It promises no answer and no time.
+ */
+export const CONTACT_SENT_CONVERSATION = {
+  before: 'את הפנייה, ואת התשובות של התמיכה אם יהיו, אפשר לראות ולהמשיך ב',
+  after: '.',
+} as const;
+
 /** What the flags of a conversation say, as the person reads them. */
 export const PERSON_FLAGS = {
   new_reply: 'תשובה חדשה',

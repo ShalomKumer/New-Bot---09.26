@@ -46,6 +46,8 @@ import { DeleteAccountPage } from './pages/account/DeleteAccountPage.js';
 import { AdminAuditPage } from './pages/admin/audit/AdminAuditPage.js';
 import { AdminConsentsPage } from './pages/admin/consents/AdminConsentsPage.js';
 import { AdminMessagesPage } from './pages/admin/messages/AdminMessagesPage.js';
+import { MessagesPage } from './pages/messages/MessagesPage.js';
+import { ThreadPage } from './pages/messages/ThreadPage.js';
 import { AdminUserPage } from './pages/admin/users/AdminUserPage.js';
 import { AdminUsersPage } from './pages/admin/users/AdminUsersPage.js';
 import { ContactPage } from './pages/contact/ContactPage.js';
@@ -141,9 +143,13 @@ export const App = ({
                             />
                             {/* Open to everyone, signed in or not: iron rule A6, linked from every foot. */}
                             <Route path={ACCESSIBILITY_PATH} element={<AccessibilityPage />} />
-                            {/* The one signed-in page that is open to an account with documents still to accept. */}
+                            {/* Signed in is all these ask: the page that collects the answer to new documents, and the person's own
+                                conversations with the support. The API asks for a session and nothing else for the conversations, so a
+                                person who has not verified the address or accepted the new policy can still read an answer and write back. */}
                             <Route element={<RequireAuth />}>
                               <Route path="/legal/accept" element={<AcceptLegalPage />} />
+                              <Route path="/messages" element={<MessagesPage />} />
+                              <Route path="/messages/:id" element={<ThreadPage />} />
                             </Route>
                             <Route element={<RequireAccepted />}>
                               <Route path="/verify-email" element={<VerifyEmailPage />} />

@@ -1,8 +1,9 @@
 import { Link } from 'react-router';
-import { buttonClassName } from '../../dna/ui/buttons/buttonStyles.js';
+import { buttonClassName, inlineLinkClassName } from '../../dna/ui/buttons/buttonStyles.js';
 import { Alert } from '../../dna/ui/feedback/Alert.js';
 import { Address } from '../../dna/ui/Address.js';
 import { CONTACT_SENT } from '../../contact/content.js';
+import { CONTACT_SENT_CONVERSATION, MESSAGES_LINK } from '../../conversation/content.js';
 
 export interface ContactSentProps {
   /** The address the answer, if there is one, will go to: the one typed (as the API keeps it) or the account's. */
@@ -28,6 +29,15 @@ export const ContactSent = ({ address, fromAccount }: ContactSentProps) => (
       <Address>{address}</Address>
       {'\u2060'}.
     </p>
+    {fromAccount && (
+      <p>
+        {CONTACT_SENT_CONVERSATION.before}
+        <Link to="/messages" className={inlineLinkClassName}>
+          {MESSAGES_LINK}
+        </Link>
+        {CONTACT_SENT_CONVERSATION.after}
+      </p>
+    )}
     <p className="text-small text-muted">{CONTACT_SENT.note}</p>
     <Link to="/help" className={buttonClassName('outline', 'w-full')}>
       {CONTACT_SENT.help}
