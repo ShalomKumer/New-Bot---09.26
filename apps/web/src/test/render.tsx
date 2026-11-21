@@ -22,6 +22,7 @@ import { BotsClientProvider } from '../contexts/BotsClientContext.js';
 import { ContactClientProvider } from '../contexts/ContactClientContext.js';
 import { ThemeProvider } from '../contexts/ThemeContext.js';
 import { ThreadsClientProvider } from '../contexts/ThreadsClientContext.js';
+import { UnreadCountProvider } from '../contexts/UnreadCountContext.js';
 import { createFakeAdminAuditClient } from './fakeAdminAuditClient.js';
 import { createFakeAdminConsentsClient } from './fakeAdminConsentsClient.js';
 import { createFakeAdminMessagesClient } from './fakeAdminMessagesClient.js';
@@ -71,7 +72,9 @@ export const renderApp = (
                 <AdminMessagesClientProvider client={adminMessagesClient}>
                   <ContactClientProvider client={contactClient}>
                     <ThreadsClientProvider client={threadsClient}>
-                      <AnnouncerProvider>{ui}</AnnouncerProvider>
+                      <UnreadCountProvider>
+                        <AnnouncerProvider>{ui}</AnnouncerProvider>
+                      </UnreadCountProvider>
                     </ThreadsClientProvider>
                   </ContactClientProvider>
                 </AdminMessagesClientProvider>

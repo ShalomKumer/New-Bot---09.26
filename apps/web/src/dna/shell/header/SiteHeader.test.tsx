@@ -138,16 +138,29 @@ describe('SiteHeader', () => {
   });
 
   describe('the links', () => {
-    it('are hidden from a visitor and from someone who has not verified their address', async () => {
+    it('are none for a visitor, and for someone who has not verified their address only their conversations with the support', async () => {
       renderHeader(clientOf({ emailVerified: false }));
 
-      await screen.findByText('דנה');
+      // The product is closed to them, but a person who has not verified often writes about that, and the answer stays on the site (the
+      // user, 2026-11-21): so one link, and the menu button that carries it on a narrow screen.
+      expect(await screen.findByRole('link', { name: 'הפניות שלי' })).toHaveAttribute(
+        'href',
+        '/messages',
+      );
       expect(screen.queryByRole('link', { name: 'אסטרטגיות' })).not.toBeInTheDocument();
       expect(screen.queryByRole('link', { name: 'בוטים' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'תפריט' })).toBeInTheDocument();
+    });
+
+    it('are none at all for a visitor', async () => {
+      renderHeader();
+
+      await screen.findByRole('button', { name: 'מצב כהה' });
+      expect(screen.queryByRole('link', { name: 'הפניות שלי' })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'תפריט' })).not.toBeInTheDocument();
     });
 
-    it('are the strategies and the bots for a verified person, and nothing else', async () => {
+    it('are the strategies, the bots and their own conversations for a verified person, and nothing else', async () => {
       renderHeader(clientOf({ emailVerified: true }));
 
       expect(await screen.findByRole('link', { name: 'אסטרטגיות' })).toHaveAttribute(
@@ -155,6 +168,7 @@ describe('SiteHeader', () => {
         '/strategies',
       );
       expect(screen.getByRole('link', { name: 'בוטים' })).toHaveAttribute('href', '/bots');
+      expect(screen.getByRole('link', { name: 'הפניות שלי' })).toHaveAttribute('href', '/messages');
       expect(screen.queryByRole('link', { name: 'משתמשים' })).not.toBeInTheDocument();
     });
 
@@ -184,12 +198,15 @@ describe('SiteHeader', () => {
         'href',
         '/admin/audit',
       );
+      // Seven links do not fit at 1040 px, so an admin's own conversations are not in the bar: the operator's "פניות" has the number.
+      expect(screen.queryByRole('link', { name: 'הפניות שלי' })).not.toBeInTheDocument();
       admin.unmount();
 
       // An admin without two-factor is closed out of the operator's routes by the API, so the links are not offered.
       renderHeader(clientOf({ role: 'admin', emailVerified: true }));
       await screen.findByRole('link', { name: 'אסטרטגיות' });
       expect(screen.queryByRole('link', { name: 'משתמשים' })).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'הפניות שלי' })).toBeInTheDocument();
     });
 
     it('sit in the bar from 720 px for a regular person, and from 1040 px for an admin’s six', async () => {
@@ -292,8 +309,26 @@ describe('SiteHeader', () => {
         within(menu)
           .getAllByRole('link')
           .map((link) => link.getAttribute('href')),
-      ).toEqual(['/strategies', '/bots', '/account']);
+      ).toEqual(['/strategies', '/bots', '/messages', '/account']);
       expect(within(menu).getByRole('link', { name: 'החשבון שלי' })).toBeInTheDocument();
+    });
+
+    it('holds only the conversations for someone who has not verified their address: the account page is not theirs yet', async () => {
+      renderApp(
+        <Routes>
+          <Route path="/" element={<SiteHeader />} />
+        </Routes>,
+        { route: '/', client: clientOf({ emailVerified: false }) },
+      );
+      await userEvent.click(await screen.findByRole('button', { name: 'תפריט' }));
+
+      const menu = document.getElementById('mobile-menu') as HTMLElement;
+      expect(
+        within(menu)
+          .getAllByRole('link')
+          .map((link) => link.getAttribute('href')),
+      ).toEqual(['/messages']);
+      expect(within(menu).queryByRole('link', { name: 'החשבון שלי' })).not.toBeInTheDocument();
     });
 
     it('has rows of 48 px, and a line before the account', async () => {

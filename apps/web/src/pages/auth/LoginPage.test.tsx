@@ -7,6 +7,7 @@ import { AuthProvider } from '../../contexts/AuthContext.js';
 import { ThemeProvider } from '../../contexts/ThemeContext.js';
 import { expectFieldLocked, expectFieldOpen } from '../../test/availability.js';
 import { createFakeAuthClient, sampleUser } from '../../test/fakeAuthClient.js';
+import { BarProviders } from '../../test/BarProviders.js';
 import { renderApp } from '../../test/render.js';
 import { LoginPage } from './LoginPage.js';
 
@@ -34,7 +35,9 @@ const renderPageWithReturnPath = (from: { pathname: string; search: string }) =>
   render(
     <MemoryRouter initialEntries={[{ pathname: '/login', state: { from } }]}>
       <ThemeProvider>
-        <AuthProvider client={client}>{routes}</AuthProvider>
+        <AuthProvider client={client}>
+          <BarProviders>{routes}</BarProviders>
+        </AuthProvider>
       </ThemeProvider>
     </MemoryRouter>,
   );
@@ -355,11 +358,13 @@ describe('LoginPage - an account with two-factor on', () => {
       >
         <ThemeProvider>
           <AuthProvider client={client}>
-            <Routes>
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/login/2fa" element={<StateProbe />} />
-              <Route path="/" element={<p>home page</p>} />
-            </Routes>
+            <BarProviders>
+              <Routes>
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/login/2fa" element={<StateProbe />} />
+                <Route path="/" element={<p>home page</p>} />
+              </Routes>
+            </BarProviders>
           </AuthProvider>
         </ThemeProvider>
       </MemoryRouter>,

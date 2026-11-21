@@ -7,6 +7,7 @@ import { AuthProvider } from '../../contexts/AuthContext.js';
 import { ThemeProvider } from '../../contexts/ThemeContext.js';
 import { expectFieldLocked, expectUnavailable } from '../../test/availability.js';
 import { createFakeAuthClient, sampleUser } from '../../test/fakeAuthClient.js';
+import { BarProviders } from '../../test/BarProviders.js';
 import { renderApp } from '../../test/render.js';
 import { TwoFactorLoginPage } from './TwoFactorLoginPage.js';
 
@@ -109,7 +110,9 @@ describe('TwoFactorLoginPage', () => {
         ]}
       >
         <ThemeProvider>
-          <AuthProvider client={client}>{routes}</AuthProvider>
+          <AuthProvider client={client}>
+            <BarProviders>{routes}</BarProviders>
+          </AuthProvider>
         </ThemeProvider>
       </MemoryRouter>,
     );

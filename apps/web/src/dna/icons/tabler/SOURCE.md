@@ -5,7 +5,7 @@ icons of **Tabler Icons**, the outline set, version **3.48.0**, under the **MIT 
 (`LICENSE` below, read after the download on 2026-11-12). The set was chosen by the user on 2026-10-18 (`docs/design.md`,
 "Icons").
 
-Downloaded on 2026-11-12 with the user's permission (`robot.svg` on 2026-11-18, with the user's yes, for the "בוטים" statistic of the control panel; `lock.svg` and `copy.svg` on 2026-11-19, with the user's yes, for the password card and the backup codes of the account page; `chart-candle.svg`, `clock.svg`, `building-bank.svg`, `plus.svg` and `pencil.svg` on 2026-11-20, with the user's yes, for the strategy's tile and chips and the operator's buttons of the trading pages; each read after the download and found to hold paths only), from the npm package `@tabler/icons@3.48.0` through jsDelivr
+Downloaded on 2026-11-12 with the user's permission (`robot.svg` on 2026-11-18, with the user's yes, for the "בוטים" statistic of the control panel; `lock.svg` and `copy.svg` on 2026-11-19, with the user's yes, for the password card and the backup codes of the account page; `chart-candle.svg`, `clock.svg`, `building-bank.svg`, `plus.svg` and `pencil.svg` on 2026-11-20, with the user's yes, for the strategy's tile and chips and the operator's buttons of the trading pages; `bell.svg` on 2026-11-21, with the user's yes of 2026-11-20, for the sign of a new reply in the bar; each read after the download and found to hold paths only), from the npm package `@tabler/icons@3.48.0` through jsDelivr
 (`https://cdn.jsdelivr.net/npm/@tabler/icons@3.48.0/icons/outline/<name>.svg` and `.../LICENSE`), only into this folder:
 nothing is installed with npm and nothing is loaded from another host when the site runs. The files here are the originals,
 unchanged. The site draws **our own components** from their path data (`../icons.tsx`, one per file, named after the icon),
@@ -22,6 +22,7 @@ added to `../icons.tsx`.
 | `arrow-down.svg`     | `@tabler/icons@3.48.0` | 411   | `d93ab1438f948f861b952e833662d14a34d940baff647fef1131e2f61c9babb7` |
 | `arrow-left.svg`     | `@tabler/icons@3.48.0` | 410   | `cca229008bada786cf2f052b5374047478562cb3de0ca1fe7b2a3db61882a2c0` |
 | `arrow-up.svg`       | `@tabler/icons@3.48.0` | 411   | `8df94a0c56f27d53a5126c78a4c46e87c58bf1709c8db2ab03f70660c763bb53` |
+| `bell.svg`           | `@tabler/icons@3.48.0` | 469   | `789a6c831d146674d2cd6c75623988bc57ff0f3af85e718cb01b6b963ff01c58` |
 | `building-bank.svg`  | `@tabler/icons@3.48.0` | 547   | `e1e0562364007ab878d2293bd51e7371c9a1f79cee1b3d2cc10f3114b912149b` |
 | `chart-candle.svg`   | `@tabler/icons@3.48.0` | 766   | `48ed253ed2b6314375074825d830adb1507116441188dc2967c0dd87d7431f60` |
 | `check.svg`          | `@tabler/icons@3.48.0` | 360   | `012d69548a769f4287e0af4c535b2cdf6e40457651de8078c4e588f0488952d6` |

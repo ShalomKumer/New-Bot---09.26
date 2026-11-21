@@ -1,11 +1,15 @@
 import { useState } from 'react';
+import { useAuth } from '../../../contexts/AuthContext.js';
+import { useUnreadCount } from '../../../contexts/UnreadCountContext.js';
+import { useBarLinks } from '../../../hooks/useBarLinks.js';
 import { useMenuDisclosure } from '../../../hooks/useMenuDisclosure.js';
-import { useProductLinks } from '../../../hooks/useProductLinks.js';
 import { SIGN_OUT_FAILED_MESSAGE } from '../../../hooks/useSignOut.js';
+import { signWords } from '../../../lib/signWords.js';
 import { Menu2Icon, XIcon } from '../../icons/icons.js';
 import { Alert } from '../../ui/feedback/Alert.js';
 import { AccountLink } from './AccountLink.js';
 import { BrandLink } from './BrandLink.js';
+import { CountBadge } from './CountSign.js';
 import { HeaderLinks } from './HeaderLinks.js';
 import { HeaderMenu } from './HeaderMenu.js';
 import { iconButton, MOST_LINKS_IN_A_NARROW_BAR, PLACE } from './headerStyles.js';
@@ -15,11 +19,15 @@ import { ThemeButton } from './ThemeButton.js';
 /**
  * The bar at the top of every page of the new look (docs/design/home.md): Or's mark and the site's name, the product links (only for
  * an account that can use them), the person's name, the way out, the theme button, and the menu that carries the links on a narrow
- * screen. A visitor gets the mark, the name and the theme button; someone signed in but not verified gets no links into the product.
- * A sign-out that failed is an alert under the bar, never shown as done (S9).
+ * screen. A visitor gets the mark, the name and the theme button; someone signed in but not verified gets no links into the product,
+ * only their conversations with the support. The link of the conversations carries the bar's number (`CountSign`; on a narrow screen a
+ * badge on the menu button). A sign-out that failed is an alert under the bar, never shown as done (S9).
  */
 export const SiteHeader = () => {
-  const links = useProductLinks();
+  const links = useBarLinks();
+  const { user } = useAuth();
+  const { count, kind } = useUnreadCount();
+  const sign = { count, words: signWords(kind, count) };
   const place = links !== null && links.length > MOST_LINKS_IN_A_NARROW_BAR ? 'many' : 'regular';
   const { open, toggle, barRef, buttonRef } = useMenuDisclosure();
   const [signOutFailed, setSignOutFailed] = useState(false);
@@ -30,7 +38,7 @@ export const SiteHeader = () => {
         <div className="flex min-h-16 items-center justify-between gap-2">
           <BrandLink />
           <div className="flex min-w-0 items-center gap-1">
-            {links !== null && <HeaderLinks links={links} place={place} />}
+            {links !== null && <HeaderLinks links={links} place={place} sign={sign} />}
             <AccountLink />
             <SignOutButton onFailed={setSignOutFailed} />
             <ThemeButton />
@@ -41,10 +49,11 @@ export const SiteHeader = () => {
                 onClick={toggle}
                 aria-expanded={open}
                 aria-controls="mobile-menu"
-                aria-label="תפריט"
-                className={`${iconButton} ${PLACE[place].menuButton}`}
+                aria-label={count === 0 ? 'תפריט' : `תפריט, ${sign.words}`}
+                className={`${iconButton} relative ${PLACE[place].menuButton}`}
               >
                 {open ? <XIcon /> : <Menu2Icon />}
+                <CountBadge count={count} />
               </button>
             )}
           </div>
@@ -54,7 +63,14 @@ export const SiteHeader = () => {
             <Alert tone="error">{SIGN_OUT_FAILED_MESSAGE}</Alert>
           </div>
         )}
-        {links !== null && open && <HeaderMenu links={links} place={place} />}
+        {links !== null && open && (
+          <HeaderMenu
+            links={links}
+            place={place}
+            sign={sign}
+            withAccount={user?.emailVerified === true}
+          />
+        )}
       </nav>
     </header>
   );
