@@ -22,6 +22,7 @@ export interface MailColours {
   readonly ctaShelf: string;
 }
 
+/** The letter's colours in the two themes, measured in `email-palette.test.ts`. */
 export const PALETTE: { readonly light: MailColours; readonly dark: MailColours } = {
   light: {
     card: '#FFFFFF',

@@ -12,6 +12,7 @@ export interface MailSite {
   readonly webAppUrl: string;
 }
 
+/** Thrown when a mail's button would lead anywhere but the site itself: a mistake in a mail, refused before it is sent. */
 export class LetterLinkError extends Error {
   constructor() {
     super('A mail may only link to the site itself');
