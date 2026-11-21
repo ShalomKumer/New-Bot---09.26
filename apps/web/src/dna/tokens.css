@@ -22,9 +22,12 @@
   --color-cta-press: #b9481a;
   --color-butter: #f7d774;
   --color-sky: #a9d3ee;
-  /* The ink on butter and sky is fixed: the theme's own ink on sky is 1.8:1 in dark. The paper is the white of a sticker. */
+  /* The ink on butter and sky is fixed: the theme's own ink on sky is 1.8:1 in dark. The paper is the white of Or's arch, the same in
+     both themes. The paper of a sticker is a token of its own, white in light and softer in dark, where a white block out-shone the
+     page's one button and its risk note (decided 2026-11-22, docs/design/home.md). */
   --color-fixed-ink: #16271d;
   --color-paper: #ffffff;
+  --color-sticker-paper: #ffffff;
   --color-danger: #b3261e;
   --color-on-danger: #ffffff;
   --color-danger-hover: #9b2019;
@@ -94,6 +97,7 @@
   --color-sky: #7fb8de;
   --color-fixed-ink: #16271d;
   --color-paper: #ffffff;
+  --color-sticker-paper: #d6dbcf;
   --color-danger: #cc3a2f;
   --color-on-danger: #ffffff;
   --color-danger-hover: #b5322a;

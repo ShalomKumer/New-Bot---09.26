@@ -72,8 +72,13 @@ describe('Sticker', () => {
   it.each([
     ['butter', 'bg-butter', 'before:bg-sky/80'],
     ['sky', 'bg-sky', 'before:bg-butter/80'],
-    ['paper', 'bg-paper', 'before:bg-sky/80'],
+    ['paper', 'bg-sticker-paper', 'before:bg-sky/80'],
   ] as const)('%s: the paper, and a tape that is not its own colour', (fill, paper, tape) => {
     expect(sticker({ fill })).toHaveClass(paper, tape);
+  });
+
+  // The paper of a sticker is the token of its own, not the white of Or's arch: the two differ in dark (docs/design/home.md, 2026-11-22).
+  it('paper is not the arch’s white token, so that the two can differ in a theme', () => {
+    expect(sticker({ fill: 'paper' })).not.toHaveClass('bg-paper');
   });
 });
