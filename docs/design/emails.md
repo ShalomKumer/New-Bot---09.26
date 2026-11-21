@@ -216,6 +216,12 @@ WCAG 3.1.2 excepts); the plain text says "יש ללחוץ על הכפתור" whe
 Outlook on a desktop draws the buttons square and some Gmail views drop the dark rules (the light letter stays whole) - stage 7
 tries the real clients.
 
+**The QA agent** (once, on the finished diff): no blocker and no major. Two minors, both fixed: Or's stills were read at the first
+mail that needed one, so a deploy without `apps/api/assets/mail/` would have failed the first verification - the letter mailer now
+reads both when the app is built (a test plants the missing file); and the API's build left `src/test` in `dist` - it is excluded
+now. **`/code-review`:** two nits (a comment for `LetterLinkError` and `PALETTE`, added; a bad `WEB_APP_URL` refusing every
+button, no change: the environment requires a URL at boot). **`/security-review`:** nothing.
+
 ### Decided at the build
 
 - **The privacy policy does not change, and its version does not move.** "For stage 4" above asked that the policy's text name
@@ -239,6 +245,9 @@ tries the real clients.
   to change and one PNG to draw again.
 - **The mail an undo sends to the address taken off** now carries the footer's two links, as every mail does; its test said "no
   link at all" and now says "the footer's two and no other" (still no token).
+
+**For stage 7:** the deploy ships `apps/api/assets/` beside `dist/` (the boot fails without it, on purpose), and the provider sends
+`images` as inline attachments with their `Content-ID`.
 
 **Not measured:** any real mail client (Gmail, Outlook, Apple Mail, a phone), and a real provider's handling of the inline
 picture - both stage 7. The console mailer of development logs the plain text only.
