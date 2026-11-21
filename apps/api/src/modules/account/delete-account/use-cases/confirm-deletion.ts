@@ -1,7 +1,7 @@
 import { sha256Hex } from '../../../../platform/crypto/random-token.js';
 import { UnauthorizedError } from '../../../../platform/http/errors.js';
 import type { Logger } from '../../../../platform/logger.js';
-import type { Mailer } from '../../../../platform/mail/mailer.js';
+import type { LetterMailer } from '../../../../platform/mail/letter/letter-mailer.js';
 import type { AuditService } from '../../../audit/audit.service.js';
 import type { RequestMeta } from '../../../auth/auth.types.js';
 import { UserModel } from '../../../users/user.model.js';
@@ -19,7 +19,7 @@ import { undoWindowOpen } from '../delete-account.helpers.js';
 export interface ConfirmDeletionDependencies {
   readonly audit: AuditService;
   readonly logger: Logger;
-  readonly mailer: Mailer;
+  readonly mailer: LetterMailer;
   /** The key the closed-account fingerprint of the address is made with (`account-erasure.ts`). */
   readonly encryptionKey: Buffer;
 }
@@ -145,7 +145,7 @@ export const createConfirmDeletion =
 
     // Last, and not part of the deletion: the account is gone whether or not this mail leaves.
     try {
-      await mailer.send(accountDeletedEmail(closing.email));
+      await mailer.send(accountDeletedEmail(closing.email, new Date()));
     } catch (error) {
       logger.error({ err: error, userId }, 'Failed to send the account-deleted notice');
     }

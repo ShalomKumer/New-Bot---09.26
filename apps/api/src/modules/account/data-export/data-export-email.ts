@@ -1,30 +1,34 @@
-import { escapeHtml } from '../../../platform/mail/escape-html.js';
-import type { OutgoingEmail } from '../../../platform/mail/mailer.js';
+import type { Letter } from '../../../platform/mail/letter/letter.types.js';
+import { durationWords } from '../../../platform/mail/letter/letter-words.js';
+import { line } from '../../../platform/mail/letter/runs.js';
 
 /**
- * To the account's own, verified address: the link that lets the signed-in account download a copy
- * of its data. The mail names no data and no one - the link is worth nothing to a person who is not
- * signed in to that account, and the mail itself is how the owner learns that someone asked.
+ * To the account's own, verified address: the link that lets the signed-in account download a copy of its data (row 15 of
+ * `docs/design/emails.md`). The mail names no data and no one - the link is worth nothing to a person who is not signed in to
+ * that account, and the mail itself is how the owner learns that someone asked. No Or: the page of one's data has none.
  */
-export const dataExportEmail = (to: string, url: string, minutes: number): OutgoingEmail => ({
+export const dataExportEmail = (
+  to: string,
+  url: string,
+  minutes: number,
+  expiresAt: Date,
+): Letter => ({
   to,
   subject: 'הורדת עותק של המידע האישי שלך',
-  text: [
-    'שלום,',
-    '',
-    'התקבלה בקשה להוריד עותק של המידע האישי השמור בחשבון שלך.',
-    `כדי להוריד, יש לפתוח את הקישור הבא בתוך ${String(minutes)} דקות, כשמחוברים לחשבון:`,
-    url,
-    '',
-    'הקישור חד-פעמי. אם לא ביקשת זאת, אפשר להתעלם מהודעה זו - המידע לא יימסר לאיש. כדאי אז להחליף סיסמה.',
-  ].join('\n'),
-  html: [
-    '<div dir="rtl" style="font-family:sans-serif;line-height:1.6">',
-    '<p>שלום,</p>',
-    '<p>התקבלה בקשה להוריד עותק של המידע האישי השמור בחשבון שלך.</p>',
-    `<p>כדי להוריד, יש ללחוץ על הקישור הבא בתוך ${String(minutes)} דקות, כשמחוברים לחשבון:</p>`,
-    `<p><a href="${escapeHtml(url)}">הורדת המידע שלי</a></p>`,
-    '<p>הקישור חד-פעמי. אם לא ביקשת זאת, אפשר להתעלם מהודעה זו - המידע לא יימסר לאיש. כדאי אז להחליף סיסמה.</p>',
-    '</div>',
-  ].join('\n'),
+  preheader: `הקישור חד-פעמי ותקף ${durationWords(minutes)}, וצריך להיות מחוברים לחשבון.`,
+  heading: 'הורדת עותק של המידע האישי',
+  greet: null,
+  lines: [
+    line('התקבלה בקשה להוריד עותק של המידע האישי השמור בחשבון שלך.'),
+    line(`כדי להוריד, יש ללחוץ על הכפתור בתוך ${String(minutes)} דקות, כשמחוברים לחשבון.`),
+  ],
+  action: { label: 'הורדת המידע שלי', url, kind: 'primary' },
+  after: [
+    line(
+      'הקישור חד-פעמי. אם לא ביקשת זאת, אפשר להתעלם מהודעה זו - המידע לא יימסר לאיש. כדאי אז להחליף סיסמה.',
+    ),
+  ],
+  times: [{ kind: 'until', at: expiresAt }],
+  reason: 'קיבלת את המייל כי התבקש עותק של המידע השמור בחשבון שלך.',
+  or: null,
 });

@@ -204,8 +204,8 @@ export const createApp = ({
         sessions,
         twoFactor,
       }),
-      dataExport: createDataExportService({ env, logger, mailer: appMailer, twoFactor }),
-      deleteAccount: createDeleteAccountService({ env, logger, mailer: appMailer, twoFactor }),
+      dataExport: createDataExportService({ env, logger, mailer: letters, twoFactor }),
+      deleteAccount: createDeleteAccountService({ env, logger, mailer: letters, twoFactor }),
       twoFactor: createTwoFactorSettingsService({
         logger,
         mailer: letters,
@@ -291,7 +291,7 @@ export const createApp = ({
   const botService = createBotService({
     env,
     logger,
-    notifier: createBotNotifier({ env, logger, mailer: appMailer }),
+    notifier: createBotNotifier({ env, logger, mailer: letters }),
   });
   app.use(
     '/api/admin/bots',

@@ -1,7 +1,7 @@
 import { randomUrlSafeToken, sha256Hex } from '../../../../platform/crypto/random-token.js';
 import { UnauthorizedError } from '../../../../platform/http/errors.js';
 import type { Logger } from '../../../../platform/logger.js';
-import type { Mailer } from '../../../../platform/mail/mailer.js';
+import type { LetterMailer } from '../../../../platform/mail/letter/letter-mailer.js';
 import type { AuditService } from '../../../audit/audit.service.js';
 import type { RequestMeta } from '../../../auth/auth.types.js';
 import {
@@ -29,7 +29,7 @@ import { undoWindowOpen } from '../delete-account.helpers.js';
 export interface RequestDeletionDependencies {
   readonly audit: AuditService;
   readonly logger: Logger;
-  readonly mailer: Mailer;
+  readonly mailer: LetterMailer;
   readonly twoFactor: TwoFactorService;
   /** The link into our own web app that confirms the deletion; the host is never taken from the request. */
   readonly confirmUrl: (token: string) => string;
@@ -138,13 +138,15 @@ export const createRequestDeletion =
 
     const token = randomUrlSafeToken(32);
     const tokenHash = sha256Hex(token);
+    // One moment for the row and the mail, so the time the mail shows is the one the link dies at.
+    const expiresAt = new Date(now.getTime() + DELETE_ACCOUNT_TTL_MINUTES * 60 * 1000);
     try {
       await DeleteAccountTokenModel.create({
         userId: user._id,
         tokenHash,
         email: user.email,
         sessionVersion: user.sessionVersion,
-        expiresAt: new Date(now.getTime() + DELETE_ACCOUNT_TTL_MINUTES * 60 * 1000),
+        expiresAt,
       });
     } catch (error) {
       await giveBack(tokenHash);
@@ -153,7 +155,7 @@ export const createRequestDeletion =
 
     try {
       await mailer.send(
-        deleteAccountEmail(user.email, confirmUrl(token), DELETE_ACCOUNT_TTL_MINUTES),
+        deleteAccountEmail(user.email, confirmUrl(token), DELETE_ACCOUNT_TTL_MINUTES, expiresAt),
       );
     } catch (error) {
       // A link nobody received is worth nothing, and the person should be able to ask again at once.
