@@ -222,7 +222,12 @@ real user (`docs/roadmap.md`):
 - **Messages to the operator** (the contact form, `docs/admin.md`, "The inbox"). A visitor's message expires after
   `CONTACT_VISITOR_MESSAGE_DAYS` (180) days and an account's goes with the account. The privacy policy names them since
   2026-10-15 (what a message holds, who reads it, what the log keeps, the purpose, the retention) and the form says the
-  same under the text. The lawyer confirms the wording and the legal basis (the policy brackets it), sets the retention,
+  same under the text. **Since 2026-11-21 it names the conversation** that follows a message of an account (`docs/admin.md`,
+  "The conversation"): what it keeps (the person's messages, the support's answers, when each was written and when the person
+  last opened it), that the answers are signed "התמיכה" and who of the staff wrote each is kept for security and not shown,
+  that the log keeps no text, that it is kept with the account and erased with it, and that an answer inside the site is not
+  sent by mail. That version moved the policy, so every account is asked to accept it again. The lawyer decides whether
+  keeping the name of the staff member out of the person's copy is right under the right of access. The lawyer confirms the wording and the legal basis (the policy brackets it), sets the retention,
   and decides whether the operator may reply to an address nobody verified. **When backups are turned on (stage 7)** the
   retention sentences must say how long a backup copy of an expired message lives, or the policy would promise a deletion
   the backups do not make. Deleting one visitor's message before its days run out is done by hand in the database

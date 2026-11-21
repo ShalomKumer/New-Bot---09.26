@@ -26,6 +26,7 @@ import { TwoFactorChallengeModel } from '../../auth/two-factor/challenge.model.j
 import { BotModel } from '../../bots/bot.model.js';
 import { ConnectionModel } from '../../connections/connection.model.js';
 import { ContactMessageModel } from '../../contact/contact-message.model.js';
+import { ContactReplyModel } from '../../contact/contact-reply.model.js';
 import { ConsentModel } from '../../legal/consent.model.js';
 import { OrderModel } from '../../orders/order.model.js';
 import { UserModel } from '../../users/user.model.js';
@@ -666,11 +667,19 @@ describe('what is erased, and what is kept', () => {
       sessionVersion: 0,
       expiresAt: soon(),
     });
-    await ContactMessageModel.create([
+    const [fromAccount] = await ContactMessageModel.create([
       // Written while signed in, and by a visitor who typed the address (before the account existed, say).
       { userId, topic: 'bots', message: `message from the account ${tag}` },
       { email, topic: 'account', message: `message from a visitor with the address ${tag}` },
     ]);
+    // Its conversation: the support's answer is the person's too, and goes with the account.
+    await ContactReplyModel.create({
+      messageId: fromAccount!._id,
+      userId,
+      author: 'support',
+      text: `the support's answer ${tag}`,
+      operatorId: new Types.ObjectId(),
+    });
     await ConsentModel.create([
       { userId, document: 'terms', version: '2026-10-10', via: 'register', ip: '203.0.113.7' },
       {

@@ -71,9 +71,15 @@ const seedMessage = async (
     message: 'לא קיבלתי את המייל לאימות הכתובת',
     ...extra,
   });
+  // The time of the last message is the first one's too, unless the test gave its own.
   await ContactMessageModel.collection.updateOne(
     { _id: row._id },
-    { $set: { createdAt: at(offsetMs) } },
+    {
+      $set: {
+        createdAt: at(offsetMs),
+        ...('activityAt' in extra ? {} : { activityAt: at(offsetMs) }),
+      },
+    },
   );
   return { id: row._id.toString() };
 };
@@ -230,6 +236,7 @@ describe('GET /api/admin/messages', () => {
           topic: 'other',
           message: `הודעה מספר ${String(index)} בתיבה הזאת`,
           createdAt: at(index * 1_000),
+          activityAt: at(index * 1_000),
         })),
       );
       const first = await inbox(cookie);
@@ -251,6 +258,7 @@ describe('GET /api/admin/messages', () => {
           topic: 'other',
           message: `הודעה מספר ${String(index)} בתיבה הזאת`,
           createdAt: at(0),
+          activityAt: at(0),
         })),
       );
       const first = await inbox(cookie);
@@ -268,6 +276,7 @@ describe('GET /api/admin/messages', () => {
           topic: 'other',
           message: `פתוחה מספר ${String(index)} בתיבה הזאת`,
           createdAt: at(index * 1_000),
+          activityAt: at(index * 1_000),
         })),
         {
           email: 'b@example.com',
@@ -275,6 +284,7 @@ describe('GET /api/admin/messages', () => {
           message: 'טופלה כבר בתיבה הזאת',
           state: 'handled',
           createdAt: at(1),
+          activityAt: at(1),
         },
       ]);
       const first = await inbox(cookie);
@@ -506,9 +516,12 @@ describe('what never reaches the operator', () => {
         'handledAt',
         'id',
         'kind',
+        'lastAt',
+        'lastReplyBy',
         'message',
         'messages',
         'nextCursor',
+        'reopenedAt',
         'state',
         'topic',
         'userId',
@@ -519,7 +532,18 @@ describe('what never reaches the operator', () => {
 
   it('reads only these fields from the database - a new one is a decision, not an accident', () => {
     expect(MESSAGE_PROJECTION.split(' ').sort()).toEqual(
-      ['createdAt', 'email', 'handledAt', 'message', 'state', 'topic', 'userId'].sort(),
+      [
+        'activityAt',
+        'createdAt',
+        'email',
+        'handledAt',
+        'lastReplyBy',
+        'message',
+        'reopenedAt',
+        'state',
+        'topic',
+        'userId',
+      ].sort(),
     );
     expect(SENDER_PROJECTION).toBe('email emailVerified');
   });
@@ -555,6 +579,7 @@ describe('every way to ask is an index walk, in the order of the inbox', () => {
         message: `הודעה מספר ${String(index)} בתיבה הזאת`,
         state: index % 3 === 0 ? 'handled' : 'open',
         createdAt: at(index * 1_000),
+        activityAt: at(index * 1_000),
       })),
     );
     const cursor = `${String(at(200_000).getTime())}_${new Types.ObjectId().toString()}`;
@@ -568,7 +593,7 @@ describe('every way to ask is an index walk, in the order of the inbox', () => {
       expect(stages.has('IXSCAN'), `an index walk for ${label}`).toBe(true);
       expect(stages.has('COLLSCAN'), `no scan for ${label}`).toBe(false);
       expect(stages.has('SORT'), `no sort in memory for ${label}`).toBe(false);
-      expect(indexes, label).toEqual(new Set(['state_1_createdAt_-1__id_-1']));
+      expect(indexes, label).toEqual(new Set(['state_1_activityAt_-1__id_-1']));
     }
   });
 });

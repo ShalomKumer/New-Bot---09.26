@@ -15,6 +15,7 @@ export const EXPORT_ABOUT =
   'הוא אינו כולל את התוכן הכללי של האתר (אסטרטגיות, מדריכים ואיתותים), שאינו מידע עליך. ' +
   'בשדה securityLog יש את הפעולות שנרשמו בחשבון, בלי הפירוט החופשי שלהן ובלי כתובות IP ודפדפנים, שעשויים להיות של אדם אחר שניסה את החשבון. ' +
   'כתובות ה-IP והדפדפנים שלכם עצמכם נמצאים ב-devices וב-consents. ' +
+  'בשדה replies יש את ההודעות שנכתבו בתוך הפניות שלכם, שלכם ושל התמיכה, ו-messageId מקשר כל אחת לפנייה שלה ב-messages (לשדה id שלה). מי מהתמיכה ענה אינו בקובץ. ' +
   'לשאלות על המידע, פנו לכתובת הפרטיות שבמדיניות הפרטיות.';
 
 /** The sections of the file, in order. Every one is always present, empty when there is nothing. */
@@ -26,6 +27,7 @@ const LIST_SECTIONS = [
   'securityLog',
   'emailLinks',
   'messages',
+  'replies',
 ] as const;
 
 type Row = Record<string, unknown>;

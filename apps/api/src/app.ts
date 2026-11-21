@@ -47,8 +47,11 @@ import { createAdminConsentsRouter } from './modules/admin-consents/admin-consen
 import { createAdminConsentsService } from './modules/admin-consents/admin-consents.service.js';
 import { createAdminMessagesRouter } from './modules/admin-messages/admin-messages.routes.js';
 import { createAdminMessagesService } from './modules/admin-messages/admin-messages.service.js';
+import { createAdminThreadService } from './modules/admin-messages/admin-thread.service.js';
 import { createContactRouter } from './modules/contact/contact.routes.js';
 import { createContactService } from './modules/contact/contact.service.js';
+import { createThreadsRouter } from './modules/contact/threads/threads.routes.js';
+import { createThreadsService } from './modules/contact/threads/threads.service.js';
 import { createAdminUsersRouter } from './modules/admin-users/admin-users.routes.js';
 import { createAdminUsersService } from './modules/admin-users/admin-users.service.js';
 import { createAdminBotsRouter, createBotsCatalogRouter } from './modules/bots/bot.routes.js';
@@ -235,6 +238,12 @@ export const createApp = ({
 
   // Writing to the operator. Open to a visitor too (the people who need it most cannot sign in); the signed-in
   // route needs only a session - not a verified address, not the documents.
+  // The person's own conversations with the support: like writing, only a session - so the support's answer can be read before the
+  // address is verified and while documents wait to be accepted (a new version of the privacy policy asks everyone again).
+  app.use(
+    '/api/contact/me/threads',
+    createThreadsRouter({ env, service: createThreadsService({ logger }), requireAuth }),
+  );
   app.use(
     '/api/contact',
     createContactRouter({ env, service: createContactService({ logger }), requireAuth }),
@@ -265,11 +274,13 @@ export const createApp = ({
     }),
   );
 
-  // The inbox of what people wrote to the operator. The same gate; the one write marks a message handled.
+  // The inbox of what people wrote to the operator. The same gate; the two writes are the support's reply in a conversation
+  // and marking a message handled.
   app.use(
     '/api/admin/messages',
     createAdminMessagesRouter({
       service: createAdminMessagesService({ logger }),
+      threads: createAdminThreadService({ logger }),
       requireAuth: requireProductAuth,
     }),
   );

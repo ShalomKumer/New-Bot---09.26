@@ -33,6 +33,11 @@ const PUBLISHED: Readonly<Record<LegalDocument, readonly { version: string; sha2
       version: '2026-10-15',
       sha256: '1c102b53859d29c42bfbf96404402d331774e39cf689122a4dd3a8666fdf3192',
     },
+    // The conversation with the support inside a request (what is kept, how the answers are signed, how long) - iron rule L1.
+    {
+      version: '2026-11-21',
+      sha256: '2a5393a60c199480806f22c27d159d55a59ec01e5af4fb2b7f135355ce0f5f67',
+    },
   ],
   risk: [
     {
@@ -113,9 +118,27 @@ describe('the privacy policy and the contact form (iron rules L1, L5)', () => {
     expect(kept).toContain('או מוקדם יותר אם נמחק חשבון שיש בו אותה כתובת');
   });
 
-  it('names the purpose of a message and that the site sends no reply by itself', () => {
+  it('names the purpose of a message, and that an answer inside the site is not sent by email', () => {
     expect(textOf('למה אנחנו משתמשים במידע')).toContain('לקרוא ולענות לפניות');
-    expect(textOf('למי המידע עובר')).toContain('האתר עצמו לא שולח תשובות לפניות');
+    expect(textOf('למה אנחנו משתמשים במידע')).toContain('ולנהל את השיחה בפנייה שנשלחה מחשבון');
+    expect(textOf('למי המידע עובר')).toContain('נשמרת באתר בלבד: האתר לא שולח אותה בדוא"ל');
+    expect(textOf('למי המידע עובר')).not.toContain('האתר עצמו לא שולח תשובות לפניות');
+  });
+
+  it('says what the conversation keeps - the answers as "the support", who wrote them kept for security only, no text in the log', () => {
+    const collected = textOf('איזה מידע נאסף');
+    expect(collected).toContain('השיחה בפנייה');
+    expect(collected).toContain('ההודעות שלכם, התשובות של התמיכה');
+    expect(collected).toContain('ומתי פתחתם את הפנייה בפעם האחרונה');
+    expect(collected).toContain('בשם "התמיכה", בלי שם של אדם');
+    expect(collected).toContain('מי מהצוות כתב כל תשובה נשמר אצלנו לצורכי אבטחה, ואינו מוצג לכם');
+    expect(collected).toContain('נרשם שנכתבה הודעה בפנייה, בלי הטקסט');
+    // The conversation is asynchronous: no time of reply is promised anywhere (iron rule H1).
+    const all = LEGAL_DOCUMENTS.privacy.content.sections
+      .flatMap((section) => [...section.paragraphs, ...(section.bullets ?? [])])
+      .join(' ');
+    expect(all).not.toMatch(/תוך \d+ (שעות|שעה|דקות)/);
+    expect(textOf('כמה זמן המידע נשמר')).toContain('יחד עם השיחה שבה');
   });
 });
 

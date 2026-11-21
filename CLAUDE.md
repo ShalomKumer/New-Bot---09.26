@@ -149,11 +149,16 @@ The user's full Git standards (2026-11-02) are `docs/git.md`; read it when a tas
   report (`/api/admin/consents`) is counts only, built on the gate's own rule (`legalPendingOf`; the people list's
   `?legal=` filter is tied to it by a test), and recorded before it is answered (`admin.consents_report`). The operator's
   inbox (`/api/admin/messages`, what people write from `/contact`) follows the same rules - an allowlisted answer, every
-  look and the one write (mark handled) recorded BEFORE they happen - and treats an address a visitor typed as unproven:
+  look and the two writes (the support's answer in a conversation, and mark handled) recorded BEFORE they happen (a reply that
+  cannot be recorded is not sent: `503 REPLY_NOT_RECORDED`) - and treats an address a visitor typed as unproven:
   the page says so, and no account is changed because of such a message. A message from an account holds no address (read
   from the account), a visitor's expires and goes with an account that had the address (a `person` collection with an
   `addressField` in the map), a text shaped like an exchange key is refused before it is stored, and five a day is the
-  limit per account (a visitor is held by the limit per IP; `docs/admin.md`, "The inbox"). The days a visitor's message is
+  limit per account (a visitor is held by the limit per IP; `docs/admin.md`, "The inbox"). A message of an account goes on as a
+  conversation (`/api/contact/me/threads`, `docs/admin.md`, "The conversation"): the person's own conversations only (id AND
+  owner in every query, another's is a `404` like a missing one), a session and nothing else (outside the documents gate), 50
+  replies a day, signed "התמיכה" - no answer to either side names the operator (`operatorId`, `handledBy`) - and the replies are
+  classified in the map and erased with the account. The days a visitor's message is
   kept are one constant, `CONTACT_VISITOR_MESSAGE_DAYS` in `@app/shared`: the database expiry, the notice under the
   contact form and the privacy policy all read it - moving the number changes the policy text, so its version moves too (the fingerprint test fails until it does).
 - Email links are single-use and only their SHA-256 is stored. Verification: 24h, redeemed only by

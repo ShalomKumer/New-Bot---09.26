@@ -1,11 +1,12 @@
 import { Types, type QueryFilter } from 'mongoose';
-import type { ContactTopic } from '@app/shared';
+import type { ContactTopic, ThreadAuthor } from '@app/shared';
 import { NotFoundError } from '../../platform/http/errors.js';
 import type { Logger } from '../../platform/logger.js';
 import { createAuditService } from '../audit/audit.service.js';
 import type { RequestMeta } from '../auth/auth.service.js';
 import {
   ContactMessageModel,
+  lastMessageAtOf,
   type ContactMessage,
   type MessageState,
 } from '../contact/contact-message.model.js';
@@ -13,14 +14,21 @@ import { UserModel } from '../users/user.model.js';
 import { CURSOR_PATTERN } from '../admin-audit/admin-audit.schemas.js';
 import { MESSAGES_PAGE_SIZE, type ListMessagesQuery } from './admin-messages.schemas.js';
 
-/** The order of the inbox, and of the index it is read through: newest first, the id breaking a tie. */
-export const MESSAGE_SORT = { createdAt: -1, _id: -1 } as const;
+/**
+ * The order of the inbox, and of the index it is read through: the conversation with the latest message first, the id breaking a tie
+ * - so a handled one that the person opened again comes back to the top. Paged with a keyset cursor on the same pair: a conversation
+ * that gets a new message while the operator reads further down jumps above the cursor, and "load more" does not show it again until the
+ * inbox is opened anew (`docs/admin.md`, "The inbox").
+ */
+export const MESSAGE_SORT = { activityAt: -1, _id: -1 } as const;
 
 /**
  * The ONLY fields of a message that leave the database for the operator's window. Not `handledBy` (which
- * operator marked it is nobody's business but the log's). Add a field only after reading `docs/admin.md`.
+ * operator marked it is nobody's business but the log's), and not `readAt` (when the person read the answer is
+ * theirs; the inbox needs whose turn it is, not that). Add a field only after reading `docs/admin.md`.
  */
-export const MESSAGE_PROJECTION = 'userId email topic message state handledAt createdAt';
+export const MESSAGE_PROJECTION =
+  'userId email topic message state handledAt createdAt activityAt lastReplyBy reopenedAt';
 
 /**
  * The ONLY fields of an account read for the inbox: the address the sender writes from, and whether anybody
@@ -46,6 +54,12 @@ export interface AdminMessageRow {
   readonly message: string;
   readonly state: MessageState;
   readonly handledAt: string | null;
+  /** The time of the last message of the conversation (the first one's, when there is no reply). */
+  readonly lastAt: string;
+  /** Who wrote the last reply; `null` while the first message is the only one. */
+  readonly lastReplyBy: ThreadAuthor | null;
+  /** When a message of the person opened the conversation again, if it ever did. */
+  readonly reopenedAt: string | null;
   readonly from: MessageSender;
 }
 
@@ -81,9 +95,72 @@ export const filterOf = (query: ListMessagesQuery): QueryFilter<ContactMessage> 
   return {
     state: query.state,
     $or: [
-      { createdAt: { $lt: time } },
-      { createdAt: time, _id: { $lt: new Types.ObjectId(place[2]) } },
+      { activityAt: { $lt: time } },
+      { activityAt: time, _id: { $lt: new Types.ObjectId(place[2]) } },
     ],
+  };
+};
+
+/** A message as the projection reads it. */
+export type MessageRowOfDb = Pick<
+  ContactMessage,
+  | 'userId'
+  | 'email'
+  | 'topic'
+  | 'message'
+  | 'state'
+  | 'handledAt'
+  | 'createdAt'
+  | 'activityAt'
+  | 'lastReplyBy'
+  | 'reopenedAt'
+> & { readonly _id: Types.ObjectId };
+
+/** An account a message came from, as `SENDER_PROJECTION` reads it. */
+type SenderOfDb = {
+  readonly _id: Types.ObjectId;
+  readonly email: string;
+  readonly emailVerified: boolean;
+};
+
+/** The address of each account the rows were written from: one query, the two fields alone, keyed by the account's id. */
+export const sendersOf = async (
+  rows: readonly Pick<MessageRowOfDb, 'userId'>[],
+): Promise<ReadonlyMap<string, SenderOfDb>> => {
+  const ids = [...new Set(rows.flatMap((row) => (row.userId ? [row.userId.toString()] : [])))];
+  if (ids.length === 0) return new Map();
+  const senders = (await UserModel.find({ _id: { $in: ids.map((id) => new Types.ObjectId(id)) } })
+    .select(SENDER_PROJECTION)
+    .lean()) as SenderOfDb[];
+  return new Map(senders.map((sender) => [sender._id.toString(), sender]));
+};
+
+/** The second layer of the allowlist: a row of the database turned into what the operator's window shows, field by field. */
+export const adminRowOf = (
+  row: MessageRowOfDb,
+  senderOf: ReadonlyMap<string, SenderOfDb>,
+): AdminMessageRow => {
+  const userId = row.userId?.toString();
+  const sender = userId === undefined ? undefined : senderOf.get(userId);
+  return {
+    id: row._id.toString(),
+    at: row.createdAt.toISOString(),
+    topic: row.topic,
+    message: row.message,
+    state: row.state,
+    handledAt: row.handledAt?.toISOString() ?? null,
+    lastAt: lastMessageAtOf(row).toISOString(),
+    lastReplyBy: row.lastReplyBy ?? null,
+    reopenedAt: row.reopenedAt?.toISOString() ?? null,
+    from:
+      userId === undefined
+        ? { kind: 'visitor', email: row.email ?? '' }
+        : {
+            kind: 'account',
+            userId,
+            email: sender?.email ?? null,
+            emailVerified: sender?.emailVerified ?? null,
+          },
   };
 };
 
@@ -105,21 +182,11 @@ export const createAdminMessagesService = ({
     /** One page of the inbox, newest first, with the address of the account each message came from; the look is recorded before the answer. */
     async list(adminId, query, meta) {
       // One more than a page, to know whether there is a next one.
-      const found = await pageOf(query).lean();
+      const found = (await pageOf(query).lean()) as MessageRowOfDb[];
       const page = found.slice(0, MESSAGES_PAGE_SIZE);
       const last = page.at(-1);
 
-      // The address of each account the page was written from: one query, the two fields alone.
-      const senderIds = [
-        ...new Set(page.flatMap((row) => (row.userId ? [row.userId.toString()] : []))),
-      ];
-      const senders =
-        senderIds.length === 0
-          ? []
-          : await UserModel.find({ _id: { $in: senderIds.map((id) => new Types.ObjectId(id)) } })
-              .select(SENDER_PROJECTION)
-              .lean();
-      const senderOf = new Map(senders.map((sender) => [sender._id.toString(), sender]));
+      const senderOf = await sendersOf(page);
 
       // Written BEFORE the answer, and awaited, like every look at other people's data: a look that cannot
       // be recorded does not happen. No text and no address in it - what was read is in the inbox.
@@ -132,30 +199,10 @@ export const createAdminMessagesService = ({
       });
 
       return {
-        messages: page.map((row): AdminMessageRow => {
-          const userId = row.userId?.toString();
-          const sender = userId === undefined ? undefined : senderOf.get(userId);
-          return {
-            id: row._id.toString(),
-            at: row.createdAt.toISOString(),
-            topic: row.topic,
-            message: row.message,
-            state: row.state,
-            handledAt: row.handledAt?.toISOString() ?? null,
-            from:
-              userId === undefined
-                ? { kind: 'visitor', email: row.email ?? '' }
-                : {
-                    kind: 'account',
-                    userId,
-                    email: sender?.email ?? null,
-                    emailVerified: sender?.emailVerified ?? null,
-                  },
-          };
-        }),
+        messages: page.map((row) => adminRowOf(row, senderOf)),
         nextCursor:
           found.length > MESSAGES_PAGE_SIZE && last !== undefined
-            ? `${String(last.createdAt.getTime())}_${last._id.toString()}`
+            ? `${String(lastMessageAtOf(last).getTime())}_${last._id.toString()}`
             : null,
       };
     },

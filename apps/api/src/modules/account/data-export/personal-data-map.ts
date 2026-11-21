@@ -371,7 +371,8 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
     addressField: 'email',
     onDelete: erase,
     fields: {
-      _id: INTERNAL_ID,
+      // Given back: the `messageId` of each row of `replies` is this id, so the person can tell which conversation a reply is in.
+      _id: yes,
       __v: BOOKKEEPING,
       userId: THE_PERSON,
       topic: yes,
@@ -380,10 +381,34 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
       handledAt: yes,
       createdAt: yes,
       updatedAt: BOOKKEEPING,
+      activityAt: yes,
+      lastReplyBy: yes,
+      readAt: yes,
+      reopenedAt: yes,
       email: no(
         'the address a VISITOR typed, on a row with no account: nobody proved it is theirs, so it is in no copy; a signed-in sender has none (the address is read from the account)',
       ),
       handledBy: no("the operator's own account, not the person's"),
+    },
+  },
+  // The conversation that follows a message of an account: the person's lines and the support's answers, all owned by the person.
+  ContactReply: {
+    kind: 'person',
+    section: 'replies',
+    shape: 'many',
+    ownedBy: 'userId',
+    onDelete: erase,
+    fields: {
+      _id: INTERNAL_ID,
+      __v: BOOKKEEPING,
+      userId: THE_PERSON,
+      messageId: yes,
+      author: yes,
+      text: yes,
+      createdAt: yes,
+      operatorId: no(
+        'the operator who answered: the person sees "התמיכה", and which operator it was is for the security log alone',
+      ),
     },
   },
 

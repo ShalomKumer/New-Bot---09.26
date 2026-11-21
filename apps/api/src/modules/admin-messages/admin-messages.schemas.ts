@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { contactReplySchema } from '@app/shared';
 import { CURSOR_PATTERN } from '../admin-audit/admin-audit.schemas.js';
 import { MESSAGE_STATES } from '../contact/contact-message.model.js';
 
@@ -21,3 +22,7 @@ export type ListMessagesQuery = z.infer<typeof listMessagesQuerySchema>;
 
 /** `POST /api/admin/messages/:id/handled` takes nothing: marking is the whole request. */
 export const markHandledBodySchema = z.object({}).strict();
+
+/** `POST /api/admin/messages/:id/replies`: the text alone. Who wrote it is the session, and the person sees "התמיכה". */
+export const supportReplyBodySchema = z.object({ text: contactReplySchema }).strict();
+export type SupportReplyBody = z.infer<typeof supportReplyBodySchema>;

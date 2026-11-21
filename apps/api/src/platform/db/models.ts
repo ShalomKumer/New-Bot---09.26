@@ -65,3 +65,4 @@ export {
   ContactMessageModel,
   type ContactMessage,
 } from '../../modules/contact/contact-message.model.js';
+export { ContactReplyModel, type ContactReply } from '../../modules/contact/contact-reply.model.js';

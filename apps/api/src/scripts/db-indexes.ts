@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import mongoose from 'mongoose';
+import { backfillMessageActivity } from '../modules/contact/backfill-message-activity.js';
 import { parseEnv } from '../platform/env.js';
 import { createLogger } from '../platform/logger.js';
 import {
@@ -24,6 +25,10 @@ const main = async (): Promise<void> => {
 
   console.warn('Synchronising indexes...\n');
   await syncIndexes();
+
+  // The conversation with the client orders messages by the time of their last message: rows from before it get theirs.
+  const backfilled = await backfillMessageActivity();
+  console.warn(`Messages given the time of their last message: ${String(backfilled)}\n`);
 
   for (const [name, model] of Object.entries(mongoose.models)) {
     const indexes = await model.listIndexes();
