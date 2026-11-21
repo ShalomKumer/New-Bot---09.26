@@ -1,12 +1,25 @@
 import type { Env } from '../env.js';
 import type { Logger } from '../logger.js';
 
+/**
+ * A picture carried inside the mail and shown by its `cid` (`<img src="cid:...">`): nothing in a mail is fetched from the
+ * site or anywhere else (`docs/design/emails.md`, rule 30). A real provider sends it as an inline attachment.
+ */
+export interface InlineImage {
+  readonly cid: string;
+  readonly filename: string;
+  readonly contentType: 'image/png';
+  readonly content: Uint8Array;
+}
+
 export interface OutgoingEmail {
   readonly to: string;
   readonly subject: string;
   /** Plain-text body. Every email has one; HTML is an optional extra. */
   readonly text: string;
   readonly html?: string;
+  /** The pictures the HTML shows by `cid`, and nothing else. */
+  readonly images?: readonly InlineImage[];
 }
 
 /**

@@ -1,0 +1,62 @@
+import type { OutgoingEmail } from '../mailer.js';
+import { emailFrame, type FooterLinks } from './email-frame.js';
+import type { Letter } from './letter.types.js';
+import { CONTACT_LINK, PRIVACY_LINK } from './letter-words.js';
+import { orStill } from './or-stills.js';
+import { singleLine } from './runs.js';
+import { textFrame } from './text-frame.js';
+
+/** The site a mail belongs to: its links go there and nowhere else. */
+export interface MailSite {
+  /** `WEB_APP_URL`, from the environment. */
+  readonly webAppUrl: string;
+}
+
+export class LetterLinkError extends Error {
+  constructor() {
+    super('A mail may only link to the site itself');
+    this.name = 'LetterLinkError';
+  }
+}
+
+/** The origin of an address, or null when it is not one. */
+const originOf = (url: string): string | null => {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Puts one mail in the letter: the HTML, its plain-text twin and Or's picture, if the mail has one. The subject and the name
+ * it greets are kept on one line, and a button that would lead off the site is refused (rule 30: every link goes straight to
+ * the site), so a mistake in a mail fails loudly instead of sending a stranger's link.
+ */
+export const renderLetter = (letter: Letter, site: MailSite): OutgoingEmail => {
+  const root = site.webAppUrl.replace(/\/+$/, '');
+  const siteOrigin = originOf(root);
+  if (
+    letter.action !== undefined &&
+    (siteOrigin === null || originOf(letter.action.url) !== siteOrigin)
+  ) {
+    throw new LetterLinkError();
+  }
+  const kept: Letter = {
+    ...letter,
+    subject: singleLine(letter.subject),
+    greet: letter.greet === null ? null : singleLine(letter.greet),
+  };
+  const links: FooterLinks = {
+    privacy: { label: PRIVACY_LINK.label, url: `${root}${PRIVACY_LINK.path}` },
+    contact: { label: CONTACT_LINK.label, url: `${root}${CONTACT_LINK.path}` },
+  };
+  const still = kept.or === null ? null : orStill(kept.or);
+  return {
+    to: kept.to,
+    subject: kept.subject,
+    text: textFrame(kept, links),
+    html: emailFrame(kept, links, still === null ? null : still.cid),
+    ...(still === null ? {} : { images: [still] }),
+  };
+};

@@ -1,0 +1,27 @@
+/** The words every mail shares (`docs/design/emails.md`): the letterhead, the footer and the line under a button. */
+
+/** The working name, until the site is named (the letterhead and the footer). */
+export const SITE_NAME = 'מסחר אוטומטי';
+
+/** The greeting: by name, or "שלום," alone where the mail must name no one. */
+export const greetingOf = (name: string | null): string =>
+  name === null ? 'שלום,' : `שלום ${name},`;
+
+/** Under every button: the link is also written in full. */
+export const COPY_THE_LINK = 'אם הכפתור לא נפתח, אפשר להעתיק את הקישור לדפדפן:';
+
+/** The footer's second line, in every mail. */
+export const NEVER_ASKED = 'לעולם לא נבקש ממך במייל סיסמה, קוד אימות או מפתח של הבורסה.';
+
+export const PRIVACY_LINK = { label: 'מדיניות הפרטיות', path: '/legal/privacy' } as const;
+export const CONTACT_LINK = { label: 'יצירת קשר', path: '/contact' } as const;
+
+/** The operator's details stay in brackets until they are real (iron rule L11). */
+export const OPERATOR_LINE = `${SITE_NAME} · [שם המפעיל וכתובתו - לפני ההשקה]`;
+
+/** The footer's first line of a security notice to the account's own address. */
+export const BECAUSE_ACCOUNT =
+  'קיבלת את ההודעה כי זו כתובת החשבון שלך. הודעות אבטחה על החשבון נשלחות תמיד.';
+
+/** After a request that may be a stranger's: nothing happens without the link. */
+export const IGNORE_IF_NOT_YOU = 'אם לא ביקשת זאת, אפשר להתעלם מהודעה זו - דבר לא ישתנה.';
