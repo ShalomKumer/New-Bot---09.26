@@ -36,6 +36,17 @@ export const ArrowUpIcon = (props: IconProps) => (
   <Icon paths={['M12 5l0 14', 'M18 11l-6 -6', 'M6 11l6 -6']} {...props} />
 );
 
+/** Tabler "bell". */
+export const BellIcon = (props: IconProps) => (
+  <Icon
+    paths={[
+      'M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6',
+      'M9 17v1a3 3 0 0 0 6 0v-1',
+    ]}
+    {...props}
+  />
+);
+
 /** Tabler "building-bank". */
 export const BuildingBankIcon = (props: IconProps) => (
   <Icon

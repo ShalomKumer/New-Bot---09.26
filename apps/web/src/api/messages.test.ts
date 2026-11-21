@@ -134,3 +134,25 @@ describe('describeError - two-factor', () => {
     ).not.toMatch(/Secret/);
   });
 });
+
+describe('describeError - the conversation with the support', () => {
+  it('has words of its own for each code, never the status’s', () => {
+    expect(describeError(new ApiError(429, 'CONTACT_DAILY_LIMIT', 'x'))).toMatch(/להיום/);
+    expect(describeError(new ApiError(429, 'TOO_MANY_REQUESTS', 'x'))).not.toMatch(/להיום/);
+    expect(describeError(new ApiError(503, 'REPLY_NOT_RECORDED', 'x'))).toMatch(/יומן האבטחה/);
+    expect(describeError(new ApiError(503, 'SERVICE_UNAVAILABLE', 'x'))).not.toMatch(/יומן האבטחה/);
+    expect(describeError(new ApiError(409, 'CONTACT_THREAD_CLOSED', 'x'))).toMatch(/טופלה/);
+    expect(describeError(new ApiError(409, 'CONTACT_NO_THREAD', 'x'))).toMatch(/במייל/);
+  });
+
+  it('never echoes the server’s own text for them', () => {
+    for (const code of [
+      'CONTACT_DAILY_LIMIT',
+      'REPLY_NOT_RECORDED',
+      'CONTACT_THREAD_CLOSED',
+      'CONTACT_NO_THREAD',
+    ]) {
+      expect(describeError(new ApiError(409, code, 'SERVER SECRET TEXT'))).not.toMatch(/SERVER/);
+    }
+  });
+});

@@ -4,6 +4,9 @@ import { ApiError, NetworkError } from './http.js';
 export const SECRET_IN_MESSAGE =
   'בהודעה יש רצף שנראה כמו מפתח או קוד סודי. מחקו אותו ושלחו שוב. אנחנו לא צריכים מפתחות וסיסמאות לעולם';
 
+/** A thing the person or the operator asked for is not there (a deleted message, another's id): the same words for each. */
+export const NOT_FOUND_MESSAGE = 'הפריט לא נמצא. ייתכן שנמחק בינתיים';
+
 const byCode: Readonly<Record<string, string>> = {
   INVALID_CREDENTIALS: 'האימייל או הסיסמה שגויים',
   ACCOUNT_LOCKED: 'יותר מדי ניסיונות כושלים. נסו שוב בעוד כמה דקות',
@@ -53,6 +56,14 @@ const byCode: Readonly<Record<string, string>> = {
     'המסמכים עודכנו מאז שהדף נטען. רעננו את הדף, קראו את הנוסח העדכני ונסו שוב',
   LEGAL_CONSENT_REQUIRED: 'כדי להמשיך יש לאשר את תנאי השימוש ואת מדיניות הפרטיות',
   CONTACT_LOOKS_LIKE_SECRET: SECRET_IN_MESSAGE,
+  // The conversation with the support (docs/design/support-thread.md). Each code has its own words: the two 429s and the two 503s of
+  // these routes mean different things, and the page decides what to do from the code, never from the status.
+  CONTACT_DAILY_LIMIT: 'הגעתם למגבלת ההודעות להיום. אפשר לכתוב שוב מחר',
+  REPLY_NOT_RECORDED:
+    'התשובה לא נשלחה, כי אי אפשר היה לרשום אותה ביומן האבטחה. מה שכתבתם נשאר בתיבה, אפשר לנסות שוב',
+  CONTACT_THREAD_CLOSED: 'הפנייה טופלה בינתיים, ולכן אי אפשר לכתוב בה',
+  CONTACT_NO_THREAD:
+    'לפנייה הזו אין שיחה באתר: היא נשלחה בלי חשבון, או שהחשבון כבר נמחק. אפשר להשיב רק במייל',
 
   // bots-connections
   EMAIL_NOT_VERIFIED: 'יש לאמת את כתובת האימייל כדי להמשיך',
@@ -62,7 +73,7 @@ const byCode: Readonly<Record<string, string>> = {
   BOT_NOT_ACTIVE: 'האסטרטגיה אינה פעילה כרגע, ולכן אי אפשר להפעיל עליה בוט',
   INVALID_STATUS_TRANSITION: 'לא ניתן לעבור למצב הזה מהמצב הנוכחי',
   STATUS_CHANGED_CONCURRENTLY: 'מצב הבוט השתנה בינתיים. בדקו אותו ונסו שוב',
-  NOT_FOUND: 'הפריט לא נמצא. ייתכן שנמחק בינתיים',
+  NOT_FOUND: NOT_FOUND_MESSAGE,
   SERVICE_UNAVAILABLE: 'השירות אינו זמין כרגע. נסו שוב מאוחר יותר',
   EXCHANGE_KEY_REJECTED: 'הבורסה דחתה את המפתח שסופק',
   WITHDRAWAL_PERMISSION_DETECTED:

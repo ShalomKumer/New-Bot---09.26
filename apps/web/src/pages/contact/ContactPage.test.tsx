@@ -105,6 +105,16 @@ describe('ContactPage - a visitor', () => {
     expect(submit()).toHaveFocus();
   });
 
+  it('has no "הפניות שלי" to point to for a visitor: nothing of the conversation reaches an address nobody proved', async () => {
+    renderPage();
+    await screen.findByRole('heading', { level: 1, name: 'יצירת קשר' });
+    await fill();
+    await userEvent.click(submit());
+
+    expect(await screen.findByText(/הפנייה נשלחה\. תודה/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'הפניות שלי' })).not.toBeInTheDocument();
+  });
+
   it('does not repeat the notice on the page that says it was sent', async () => {
     renderPage();
     await screen.findByRole('heading', { level: 1, name: 'יצירת קשר' });
@@ -378,6 +388,19 @@ describe('ContactPage - a signed-in account', () => {
     expect(client.sendAsVisitor).not.toHaveBeenCalled();
     expect(await inPage().findByText(/הפנייה נשלחה/)).toBeInTheDocument();
     expect(screen.getByText('dana@example.com')).toBeInTheDocument();
+  });
+
+  it('points to "הפניות שלי" once the message is sent, where the conversation goes on - and promises no answer', async () => {
+    renderPage(createFakeContactClient(), signedIn());
+    await screen.findByText('dana@example.com');
+    await fill({ email: null, topic: 'bots' });
+    await userEvent.click(submit());
+
+    // The bar has the same link for a signed-in person; this is the one in the page.
+    const link = await inPage().findByRole('link', { name: 'הפניות שלי' });
+    expect(link).toHaveAttribute('href', '/messages');
+    expect(link.closest('p')).toHaveTextContent('אם יהיו');
+    expect(link.closest('p')).not.toHaveTextContent(/תוך|שעות|ימים/);
   });
 
   it('tells an account that never verified its address that the answer goes to an address that may be wrong, and how to fix it', async () => {

@@ -12,6 +12,7 @@ import { createFakeAdminUsersClient } from '../../test/fakeAdminUsersClient.js';
 import { createFakeAuthClient } from '../../test/fakeAuthClient.js';
 import { createFakeBotsClient } from '../../test/fakeBotsClient.js';
 import { createFakeContactClient } from '../../test/fakeContactClient.js';
+import { createFakeThreadsClient } from '../../test/fakeThreadsClient.js';
 import { DnaGallery } from './DnaGallery.js';
 
 beforeEach(() => {
@@ -56,12 +57,12 @@ describe('DnaGallery', () => {
     expect(screen.getByRole('main')).toBeInTheDocument();
   });
 
-  it('shows all 34 icons of the set, each in a list item with its name', () => {
+  it('shows all 35 icons of the set, each in a list item with its name', () => {
     renderGallery();
 
     const section = screen.getByRole('region', { name: 'אייקונים' });
-    expect(section.querySelectorAll('li')).toHaveLength(34);
-    expect(section.querySelectorAll('li svg[aria-hidden="true"]')).toHaveLength(34);
+    expect(section.querySelectorAll('li')).toHaveLength(35);
+    expect(section.querySelectorAll('li svg[aria-hidden="true"]')).toHaveLength(35);
   });
 
   it('turns the whole page to the dark theme with its own button', async () => {
@@ -137,6 +138,7 @@ describe('the gallery’s route', () => {
           adminConsentsClient={createFakeAdminConsentsClient()}
           contactClient={createFakeContactClient()}
           adminMessagesClient={createFakeAdminMessagesClient()}
+          threadsClient={createFakeThreadsClient()}
         />
       </MemoryRouter>,
     );

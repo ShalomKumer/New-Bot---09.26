@@ -18,6 +18,9 @@ const renderRoutes = (route = '/') =>
             <Layout title="דף ראשון">
               <Link to="/second">לדף השני</Link>
               <Link to="/field">לדף עם שדה</Link>
+              <Link to="/second" state={{ focusThread: 'abc' }}>
+                לדף השני, והמוקד שלו
+              </Link>
             </Layout>
           }
         />
@@ -69,6 +72,14 @@ describe('RouteFocus', () => {
     await userEvent.click(screen.getByRole('link', { name: 'לדף השני' }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'דף שני' })).toHaveFocus();
+  });
+
+  it('leaves the focus to the next page when the navigation hands it over: the page puts it on its own row', async () => {
+    renderRoutes();
+
+    await userEvent.click(screen.getByRole('link', { name: 'לדף השני, והמוקד שלו' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'דף שני' })).not.toHaveFocus();
   });
 
   it('does the same for a keyboard user (Enter on the link)', async () => {

@@ -126,7 +126,7 @@ The approved values (2026-10-18, each one approved on its own in the sign-in bra
 - **One set for the whole site.** Icons are 2 px lines on a 24 px grid by default; the stroke may be tuned once, for the
   whole site, to sit with Rubik. An icon takes the colour of its text.
 - **In Hebrew an icon that points a way is mirrored:** back, sign out, and a link that leaves the site.
-- **Built as our own SVG components** (2026-11-12, `apps/web/src/dna/icons/`: 34 icons, the originals and Tabler's `LICENSE` kept
+- **Built as our own SVG components** (2026-11-12, `apps/web/src/dna/icons/`: 35 icons, the originals and Tabler's `LICENSE` kept
   unchanged beside them with their SHA-256, iron rule C2); nothing is loaded from another host. They replace the eight icons drawn in
   `components/ui/icons.tsx` as the pages move; an icon is added only with the user's yes to the download.
 - An icon is decoration next to a word (`aria-hidden`); a button with an icon and no word has an accessible name (A4).

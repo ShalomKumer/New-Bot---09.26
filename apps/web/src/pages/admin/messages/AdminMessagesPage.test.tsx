@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest';
 import type { AdminMessagesPage as MessagesPage } from '../../../api/adminMessagesClient.js';
 import { ApiError, NetworkError } from '../../../api/http.js';
 import { GENERIC_ERROR_MESSAGE, NETWORK_ERROR_MESSAGE } from '../../../api/messages.js';
-import { expectUnavailable } from '../../../test/availability.js';
 import {
   createFakeAdminMessagesClient,
   sampleMessage,
@@ -123,12 +122,10 @@ describe('AdminMessagesPage', () => {
 
     expect(within(card(ID_A)).getByText('כתובת לא מאומתת')).toBeInTheDocument();
     expect(within(card(ID_A)).queryByRole('link', { name: 'typed@example.com' })).toBeNull();
-    // An account's address is a link to the person.
+    // In a row an account's address is text: the row is one link, and holds no second one (the link to the person is in the message's page).
     expect(within(card(ID_B)).getByText('חשבון מאומת')).toBeInTheDocument();
-    expect(within(card(ID_B)).getByRole('link', { name: 'member@example.com' })).toHaveAttribute(
-      'href',
-      `/admin/users/${PERSON}`,
-    );
+    expect(within(card(ID_B)).getByText('member@example.com')).toBeInTheDocument();
+    expect(within(card(ID_B)).queryByRole('link')).toBeNull();
     expect(within(card(ID_C)).getByText('הכתובת בחשבון לא אומתה')).toBeInTheDocument();
   });
 
@@ -152,54 +149,75 @@ describe('AdminMessagesPage', () => {
     expect(within(card(ID_A)).queryByRole('link', { name: 'השב במייל' })).toBeNull();
   });
 
-  it('shows the text as text: never markup, never a link, each line with a direction of its own', async () => {
-    const lines = [
-      '<img src=x onerror=alert(1)>',
-      'שורה שנייה https://example.com/x <b>תגית</b>',
-      '',
-      'abc after an empty line',
-    ];
-    renderPage(
-      createFakeAdminMessagesClient({
-        listMessages: () =>
-          Promise.resolve(
-            sampleMessagesPage([sampleMessage({ id: ID_A, message: lines.join('\n') })]),
-          ),
-      }),
-    );
-    await screen.findByText(/שורה שנייה/);
-    const paragraph = within(card(ID_A)).getByText(/שורה שנייה/).parentElement!;
-    const spans = Array.from(paragraph.children);
-    expect(spans.map((span) => span.textContent)).toEqual(lines);
-    for (const span of spans) expect(span).toHaveAttribute('dir', 'auto');
-    expect(paragraph.querySelector('img, b, a')).toBeNull();
-    expect(paragraph).toHaveClass('whitespace-pre-wrap');
-  });
-
-  it('keeps a blank line as a gap and drops the carriage return of a Windows line break', async () => {
+  it('shows only the first line that says anything, as plain text: the whole message is on its own page', async () => {
     renderPage(
       createFakeAdminMessagesClient({
         listMessages: () =>
           Promise.resolve(
             sampleMessagesPage([
-              sampleMessage({ id: ID_A, message: 'ראשונה בתיבה\r\n\r\nשלישית בתיבה' }),
+              sampleMessage({
+                id: ID_A,
+                message: '\n  <img src=x onerror=alert(1)>\nשורה שנייה של ההודעה',
+              }),
             ]),
           ),
       }),
     );
-    await screen.findByText('ראשונה בתיבה');
-    const spans = Array.from(within(card(ID_A)).getByText('ראשונה בתיבה').parentElement!.children);
-    expect(spans.map((span) => span.textContent)).toEqual(['ראשונה בתיבה', '', 'שלישית בתיבה']);
-    expect(spans[1]).toHaveClass('min-h-7');
+
+    expect(await screen.findByText('<img src=x onerror=alert(1)>')).toBeInTheDocument();
+    expect(document.querySelector('img')).toBeNull();
+    expect(screen.queryByText('שורה שנייה של ההודעה')).not.toBeInTheDocument();
   });
 
-  it('offers a reply by mail to the address - the @ as it is, the rest escaped', async () => {
-    renderPage();
-    const reply = await screen.findByRole('link', { name: 'השב במייל' });
-    expect(reply).toHaveAttribute(
-      'href',
-      `mailto:dana@example.com?subject=${encodeURIComponent('בנוגע לפנייה שלך')}`,
+  it('makes each row a link to the page of its own message, and opens nothing: a phone records no look for a message nobody opened', async () => {
+    const client = renderPage();
+
+    const link = await screen.findByRole('link', { name: /חיבור לבורסה|החשבון וההתחברות/ });
+    expect(link).toHaveAttribute('href', `/admin/messages/${ID_A}`);
+    expect(link.tagName).toBe('A');
+    expect(client.thread).not.toHaveBeenCalled();
+  });
+
+  it('says in each row whose turn it is: waiting for the support, waiting for the person, reopened', async () => {
+    const account = (id: string, overrides = {}) =>
+      sampleMessage({
+        id,
+        from: {
+          kind: 'account',
+          userId: PERSON,
+          email: `${id.slice(0, 3)}@example.com`,
+          emailVerified: true,
+        },
+        ...overrides,
+      });
+    renderPage(
+      createFakeAdminMessagesClient({
+        listMessages: () =>
+          Promise.resolve(
+            sampleMessagesPage([
+              account(ID_A),
+              account(ID_B, { lastReplyBy: 'support' }),
+              account(ID_C, {
+                lastReplyBy: 'person',
+                lastAt: '2026-10-13T10:00:00.000Z',
+                reopenedAt: '2026-10-13T10:00:00.000Z',
+              }),
+            ]),
+          ),
+      }),
     );
+    await screen.findByText('aaa@example.com');
+
+    expect(within(card(ID_A)).getByText('ממתינה לתשובה שלכם')).toBeInTheDocument();
+    expect(within(card(ID_B)).getByText('ממתינה ללקוח')).toBeInTheDocument();
+    expect(within(card(ID_C)).getByText('נפתחה מחדש')).toBeInTheDocument();
+  });
+
+  it('says nothing of whose turn it is for a visitor’s message: it has no conversation', async () => {
+    renderPage();
+    await screen.findByText('dana@example.com');
+
+    expect(within(card(ID_A)).queryByText(/ממתינה/)).toBeNull();
   });
 
   it('says there are no open messages, and no handled ones, in words', async () => {
@@ -222,11 +240,13 @@ describe('AdminMessagesPage', () => {
     expect(screen.queryByText(/stack trace/)).not.toBeInTheDocument();
   });
 
-  it('warns that a typed address proves nothing, and that every look is recorded', async () => {
+  it('warns that a typed address proves nothing, and that every look and every reply is recorded', async () => {
     renderPage();
     await screen.findByText('dana@example.com');
     expect(inPage().getByText(/אל תשנו דבר בחשבון על סמך פנייה כזו/)).toBeInTheDocument();
-    expect(inPage().getByText(/נרשמת ביומן האבטחה/)).toBeInTheDocument();
+    expect(
+      inPage().getByText(/כל צפייה בתיבה, וכל תשובה, נרשמות ביומן האבטחה/),
+    ).toBeInTheDocument();
   });
 
   it('sends an unverified admin to verify, not to a raw error', async () => {
@@ -277,9 +297,7 @@ describe('the open and the handled', () => {
     );
     await screen.findByText('dana@example.com');
     expect(client.listMessages).toHaveBeenCalledWith({ state: 'handled' });
-    // The badge, and the moment it was handled beside the moment it was written.
-    expect(within(card(ID_A)).getAllByText(/טופלה/)).toHaveLength(2);
-    expect(card(ID_A).querySelectorAll('time')).toHaveLength(2);
+    expect(within(card(ID_A)).getByText('טופלה')).toBeInTheDocument();
     expect(within(card(ID_A)).queryByRole('button', { name: /סימון כטופלה/ })).toBeNull();
   });
 
@@ -300,104 +318,40 @@ describe('the open and the handled', () => {
   });
 });
 
-describe('marking a message handled', () => {
-  const twoMessages = () =>
-    createFakeAdminMessagesClient({
-      listMessages: () =>
-        Promise.resolve(
-          sampleMessagesPage([
-            sampleMessage({ id: ID_A, message: 'הראשונה בתיבה' }),
-            sampleMessage({ id: ID_B, message: 'השנייה בתיבה' }),
-            sampleMessage({ id: ID_C, message: 'השלישית בתיבה' }),
-          ]),
-        ),
-    });
-  const markButton = (id: string) => within(card(id)).getByRole('button', { name: /סימון כטופלה/ });
-
-  it('gives each button a name of its own: the topic and who wrote', async () => {
-    renderPage(twoMessages());
-    await screen.findByText('הראשונה בתיבה');
-    expect(markButton(ID_A)).toHaveAccessibleName(
-      'סימון כטופלה: החשבון וההתחברות מאת dana@example.com',
+describe('back from the page of one message', () => {
+  it('gives the focus to the row that was left, and not to the title: the route’s own focus yields', async () => {
+    renderApp(
+      <Routes>
+        <Route path="/admin/messages" element={<AdminMessagesPage />} />
+      </Routes>,
+      {
+        route: { pathname: '/admin/messages', state: { focusThread: ID_B } },
+        adminMessagesClient: createFakeAdminMessagesClient({
+          listMessages: () =>
+            Promise.resolve(
+              sampleMessagesPage([sampleMessage({ id: ID_A }), sampleMessage({ id: ID_B })]),
+            ),
+        }),
+      },
     );
+
+    await waitFor(() => expect(card(ID_B)).toHaveFocus());
+    expect(screen.getByRole('heading', { level: 1, name: 'פניות' })).not.toHaveFocus();
   });
 
-  it('asks the API once, takes the message out of the open list and announces it', async () => {
-    const client = renderPage(twoMessages());
-    await screen.findByText('השנייה בתיבה');
-    await userEvent.click(markButton(ID_B));
+  it('gives the focus to the title when the row is not in the list, so it is never lost', async () => {
+    renderApp(
+      <Routes>
+        <Route path="/admin/messages" element={<AdminMessagesPage />} />
+      </Routes>,
+      {
+        route: { pathname: '/admin/messages', state: { focusThread: 'f'.repeat(24) } },
+        adminMessagesClient: createFakeAdminMessagesClient(),
+      },
+    );
 
-    await waitFor(() => expect(client.markHandled).toHaveBeenCalledWith(ID_B));
-    expect(client.markHandled).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(screen.queryByText('השנייה בתיבה')).not.toBeInTheDocument());
-    expect(screen.getByText('הראשונה בתיבה')).toBeInTheDocument();
-    expect(screen.getByText('השלישית בתיבה')).toBeInTheDocument();
-    expect(inPage().getByText('מוצגות 2 פניות')).toBeInTheDocument();
-    expect(announcement()).toHaveTextContent('הפנייה סומנה כטופלה');
-  });
-
-  it('puts the focus on the message that took its place, then on the one before, then on the heading', async () => {
-    renderPage(twoMessages());
-    await screen.findByText('השנייה בתיבה');
-
-    await userEvent.click(markButton(ID_A));
-    await waitFor(() => expect(card(ID_B)).toHaveFocus());
-
-    await userEvent.click(markButton(ID_C));
-    await waitFor(() => expect(card(ID_B)).toHaveFocus());
-
-    await userEvent.click(markButton(ID_B));
     await waitFor(() =>
       expect(screen.getByRole('heading', { level: 1, name: 'פניות' })).toHaveFocus(),
-    );
-    expect(await screen.findByText('אין פניות פתוחות.')).toBeInTheDocument();
-  });
-
-  it('holds the button while it works and presses once however many clicks', async () => {
-    let finish: () => void = () => undefined;
-    const client = twoMessages();
-    client.markHandled.mockImplementation(
-      (id) =>
-        new Promise((resolve) => {
-          finish = () => resolve({ id, state: 'handled', handledAt: '2026-10-14T12:00:00.000Z' });
-        }),
-    );
-    renderPage(client);
-    await screen.findByText('הראשונה בתיבה');
-    await userEvent.click(markButton(ID_A));
-    await userEvent.click(markButton(ID_A));
-    await userEvent.click(markButton(ID_B));
-
-    expectUnavailable(markButton(ID_A));
-    expect(client.markHandled).toHaveBeenCalledTimes(1);
-    finish();
-    await waitFor(() => expect(screen.queryByText('הראשונה בתיבה')).not.toBeInTheDocument());
-  });
-
-  it('keeps the message, says why in the page’s words, and lets the press be tried again', async () => {
-    const client = twoMessages();
-    client.markHandled.mockRejectedValueOnce(new NetworkError());
-    renderPage(client);
-    await screen.findByText('השנייה בתיבה');
-    await userEvent.click(markButton(ID_B));
-
-    expect(await within(card(ID_B)).findByRole('alert')).toHaveTextContent(NETWORK_ERROR_MESSAGE);
-    expect(screen.getByText('השנייה בתיבה')).toBeInTheDocument();
-    expect(within(card(ID_A)).queryByRole('alert')).toBeNull();
-
-    await userEvent.click(markButton(ID_B));
-    await waitFor(() => expect(screen.queryByText('השנייה בתיבה')).not.toBeInTheDocument());
-    expect(client.markHandled).toHaveBeenCalledTimes(2);
-  });
-
-  it('says the message is gone when the API cannot find it', async () => {
-    const client = twoMessages();
-    client.markHandled.mockRejectedValueOnce(new ApiError(404, 'NOT_FOUND', 'x'));
-    renderPage(client);
-    await screen.findByText('הראשונה בתיבה');
-    await userEvent.click(markButton(ID_A));
-    expect(await within(card(ID_A)).findByRole('alert')).toHaveTextContent(
-      'הפריט לא נמצא. ייתכן שנמחק בינתיים',
     );
   });
 });

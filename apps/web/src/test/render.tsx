@@ -10,6 +10,7 @@ import type { AdminUsersClient } from '../api/adminUsersClient.js';
 import type { AuthClient } from '../api/authClient.js';
 import type { BotsClient } from '../api/botsClient.js';
 import type { ContactClient } from '../api/contactClient.js';
+import type { ThreadsClient } from '../api/threadsClient.js';
 import type { SessionSync } from '../lib/sessionSync.js';
 import { AdminAuditClientProvider } from '../contexts/AdminAuditClientContext.js';
 import { AdminConsentsClientProvider } from '../contexts/AdminConsentsClientContext.js';
@@ -20,6 +21,8 @@ import { AuthProvider } from '../contexts/AuthContext.js';
 import { BotsClientProvider } from '../contexts/BotsClientContext.js';
 import { ContactClientProvider } from '../contexts/ContactClientContext.js';
 import { ThemeProvider } from '../contexts/ThemeContext.js';
+import { ThreadsClientProvider } from '../contexts/ThreadsClientContext.js';
+import { UnreadCountProvider } from '../contexts/UnreadCountContext.js';
 import { createFakeAdminAuditClient } from './fakeAdminAuditClient.js';
 import { createFakeAdminConsentsClient } from './fakeAdminConsentsClient.js';
 import { createFakeAdminMessagesClient } from './fakeAdminMessagesClient.js';
@@ -27,6 +30,7 @@ import { createFakeAdminUsersClient } from './fakeAdminUsersClient.js';
 import { createFakeAuthClient } from './fakeAuthClient.js';
 import { createFakeBotsClient } from './fakeBotsClient.js';
 import { createFakeContactClient } from './fakeContactClient.js';
+import { createFakeThreadsClient } from './fakeThreadsClient.js';
 
 export interface RenderAppOptions {
   readonly route?: InitialEntry;
@@ -37,6 +41,7 @@ export interface RenderAppOptions {
   readonly adminConsentsClient?: AdminConsentsClient;
   readonly adminMessagesClient?: AdminMessagesClient;
   readonly contactClient?: ContactClient;
+  readonly threadsClient?: ThreadsClient;
   /** The line to the other tabs; nobody by default. */
   readonly sessionSync?: SessionSync;
 }
@@ -53,6 +58,7 @@ export const renderApp = (
     adminConsentsClient = createFakeAdminConsentsClient(),
     adminMessagesClient = createFakeAdminMessagesClient(),
     contactClient = createFakeContactClient(),
+    threadsClient = createFakeThreadsClient(),
     sessionSync,
   }: RenderAppOptions = {},
 ): RenderResult => {
@@ -65,7 +71,11 @@ export const renderApp = (
               <AdminConsentsClientProvider client={adminConsentsClient}>
                 <AdminMessagesClientProvider client={adminMessagesClient}>
                   <ContactClientProvider client={contactClient}>
-                    <AnnouncerProvider>{ui}</AnnouncerProvider>
+                    <ThreadsClientProvider client={threadsClient}>
+                      <UnreadCountProvider>
+                        <AnnouncerProvider>{ui}</AnnouncerProvider>
+                      </UnreadCountProvider>
+                    </ThreadsClientProvider>
                   </ContactClientProvider>
                 </AdminMessagesClientProvider>
               </AdminConsentsClientProvider>
