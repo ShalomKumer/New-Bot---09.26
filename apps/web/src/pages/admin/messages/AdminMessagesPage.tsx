@@ -1,4 +1,6 @@
 import { useEffect, useRef } from 'react';
+import { useLocation } from 'react-router';
+import type { AdminThread } from '../../../api/adminMessagesClient.js';
 import { AdminPage } from '../../../dna/admin/AdminPage.js';
 import { RowsCard } from '../../../dna/admin/RowsCard.js';
 import { SplitView } from '../../../dna/admin/SplitView.js';
@@ -9,26 +11,40 @@ import { useAnnounce } from '../../../contexts/AnnouncerContext.js';
 import { useKeepFocusAcrossSwitch } from '../../../hooks/useKeepFocusAcrossSwitch.js';
 import { useListSelection } from '../../../hooks/useListSelection.js';
 import { useWideScreen } from '../../../hooks/useWideScreen.js';
+import { handoffOf } from '../../../lib/focusHandoff.js';
 import { MessageReader } from './MessageReader.js';
-import { MessageCard } from './MessageCard.js';
-import { MessageRow } from './MessageRow.js';
+import { MessageLinkRow, MessageRow } from './MessageRow.js';
 import { StateTabs } from './StateTabs.js';
-import { INBOX_READER_ID, topicLabel, whoOf } from './messageDisplay.js';
+import { INBOX_READER_ID, isThreadable, topicLabel, whoOf } from './messageDisplay.js';
 import { useAdminMessagesPage } from './useAdminMessagesPage.js';
+import { useAdminThread } from './useAdminThread.js';
 
 /**
- * The operator's inbox (docs/design/admin.md, round 3, "The inbox"): what people wrote from the contact page, the open ones first. On a
- * wide screen it is the list of people turned into a reader - rows beside the open message; on a phone each message is a whole card. The
- * filter lives in the address; the one action marks a message handled and changes nothing else, and is not asked (rule 21).
+ * The operator's inbox (docs/design/admin.md, round 3, and docs/design/support-thread.md, round 2): what people wrote from the contact
+ * page and the conversations that follow, the open ones first, the latest message on top. On a wide screen it is a list beside a reader
+ * with the conversation and its box; on a phone each row is a link to the page of the message. The filter lives in the address. The
+ * two writes are the support's reply and "סימון כטופלה": neither changes anything in an account, and "סימון כטופלה" is not asked (rule 21).
+ * The first row is chosen when the page opens, so on a wide screen its conversation is opened - and that look is recorded in the log - at
+ * once: it is on the screen.
  */
 export const AdminMessagesPage = () => {
-  const { handling, rowError, current, loadingMore, moreError, loadMore, markHandled, showing } =
-    useAdminMessagesPage();
+  const {
+    handling,
+    rowError,
+    current,
+    loadingMore,
+    moreError,
+    loadMore,
+    markHandled,
+    patchMessage,
+    showing,
+  } = useAdminMessagesPage();
   const wide = useWideScreen();
   const announce = useAnnounce();
+  const location = useLocation();
   const messages = current?.messages ?? [];
   const { selectedId, select } = useListSelection(messages.map((message) => message.id));
-  // The same message has a row on a wide screen and a card on a phone, with the same id; the reader holds no id of its own, so a control
+  // The same message has a row on a wide screen and a row on a phone, with the same id; the reader holds no id of its own, so a control
   // in it stands for the message it shows.
   const keepFocus = useKeepFocusAcrossSwitch(wide, (element) =>
     element.closest('#' + INBOX_READER_ID) !== null && selectedId !== null
@@ -36,23 +52,28 @@ export const AdminMessagesPage = () => {
       : (element.closest<HTMLElement>('[id^="message-"]')?.id ?? null),
   );
   const selected = messages.find((message) => message.id === selectedId);
+  const conversation = selected !== undefined && isThreadable(selected);
+  // Opening a conversation is a look that is recorded before it is answered: asked for once for each message, only on a wide screen
+  // (a phone opens nothing it did not choose), and only for a message that has a conversation.
+  const reader = useAdminThread(wide && conversation ? selected.id : null, patchMessage);
   // What is chosen NOW, for an answer that arrives later: a message marked handled gives its place to the next only if it was still the one shown.
   const chosenNow = useRef(selectedId);
   useEffect(() => {
     chosenNow.current = selectedId;
   });
 
-  /** What a reader or a card shows for one message: the message, whether it is being marked, its error, and the way to mark it. */
-  const bodyOf = (message: (typeof messages)[number]) => ({
-    message,
-    busy: handling === message.id,
-    error: rowError?.id === message.id ? rowError.text : null,
-    // Once it is handled the next one is chosen (the focus goes to it), and the one thing said aloud is that it was handled.
-    onHandled: (id: string) =>
-      void markHandled(id, (nextId) => {
-        if (nextId !== null && chosenNow.current === id) select(nextId);
-      }),
-  });
+  // Back from the page of one message: the row that was left takes the focus once the list is there (RouteFocus leaves it alone). A row that
+  // is not in the list gives it to the heading, so it is never lost.
+  const handoff = handoffOf(location.state);
+  const handled = useRef<string | null>(null);
+  useEffect(() => {
+    if (handoff === null || current === null || handled.current === location.key) return;
+    handled.current = location.key;
+    (
+      document.getElementById(`message-${handoff}`) ??
+      document.querySelector<HTMLElement>('main h1')
+    )?.focus();
+  }, [handoff, current, location.key]);
 
   return (
     <AdminPage title="פניות">
@@ -60,7 +81,7 @@ export const AdminMessagesPage = () => {
 
       <Alert tone="info" silent>
         כתובת של מי שכתב בלי להתחבר לא אומתה. אל תשנו דבר בחשבון על סמך פנייה כזו: השיבו לכתובת
-        שרשומה בחשבון, ובדקו שהכותב הוא הבעלים. כל צפייה בתיבה נרשמת ביומן האבטחה.
+        שרשומה בחשבון, ובדקו שהכותב הוא הבעלים. כל צפייה בתיבה, וכל תשובה, נרשמות ביומן האבטחה.
       </Alert>
 
       {current === null && <LoadingState />}
@@ -75,16 +96,18 @@ export const AdminMessagesPage = () => {
 
       {current !== null && messages.length > 0 && (
         <>
+          {/* Plain text, not a live region: the page says how many it found once, when it loads. */}
           <p className="text-small text-muted">
             מוצגות {messages.length} פניות{current.nextCursor === null ? '' : ' · יש עוד'}
           </p>
           <div {...keepFocus}>
             <SplitView
               wide={wide}
+              layout="reader"
               list={
-                wide ? (
-                  <RowsCard label="הפניות">
-                    {messages.map((message) => (
+                <RowsCard label="הפניות">
+                  {messages.map((message) =>
+                    wide ? (
                       <MessageRow
                         key={message.id}
                         message={message}
@@ -96,20 +119,35 @@ export const AdminMessagesPage = () => {
                           );
                         }}
                       />
-                    ))}
-                  </RowsCard>
-                ) : (
-                  <ul role="list" aria-label="הפניות" className="flex flex-col gap-3">
-                    {messages.map((message) => (
-                      <MessageCard key={message.id} {...bodyOf(message)} />
-                    ))}
-                  </ul>
-                )
+                    ) : (
+                      <MessageLinkRow key={message.id} message={message} />
+                    ),
+                  )}
+                </RowsCard>
               }
-              // Keyed by the message: a long one that was read to its end does not leave the next one opening at its end.
+              // Keyed by the message: what was typed for one is never sent as the answer to the next.
               panel={
                 selected === undefined ? null : (
-                  <MessageReader key={selected.id} {...bodyOf(selected)} />
+                  <MessageReader
+                    key={selected.id}
+                    // A message with no conversation (a visitor's, a deleted account's) is whole in its row: nothing to ask for.
+                    view={
+                      conversation
+                        ? reader.view
+                        : { status: 'ready', thread: { ...selected, messages: [] } as AdminThread }
+                    }
+                    busy={handling === selected.id}
+                    error={rowError?.id === selected.id ? rowError.text : null}
+                    // Once it is handled the next one is chosen (the focus goes to it), and the one thing said aloud is that it was handled.
+                    onHandled={(id) =>
+                      void markHandled(id, (nextId) => {
+                        if (nextId !== null && chosenNow.current === id) select(nextId);
+                      })
+                    }
+                    onReplied={reader.replied}
+                    onReload={reader.reload}
+                    onRetry={reader.retry}
+                  />
                 )
               }
             />

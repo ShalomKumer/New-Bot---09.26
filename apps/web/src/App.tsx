@@ -46,6 +46,7 @@ import { DeleteAccountPage } from './pages/account/DeleteAccountPage.js';
 import { AdminAuditPage } from './pages/admin/audit/AdminAuditPage.js';
 import { AdminConsentsPage } from './pages/admin/consents/AdminConsentsPage.js';
 import { AdminMessagesPage } from './pages/admin/messages/AdminMessagesPage.js';
+import { AdminThreadPage } from './pages/admin/messages/AdminThreadPage.js';
 import { MessagesPage } from './pages/messages/MessagesPage.js';
 import { ThreadPage } from './pages/messages/ThreadPage.js';
 import { AdminUserPage } from './pages/admin/users/AdminUserPage.js';
@@ -186,6 +187,7 @@ export const App = ({
                               <Route path="/admin/audit" element={<AdminAuditPage />} />
                               <Route path="/admin/consents" element={<AdminConsentsPage />} />
                               <Route path="/admin/messages" element={<AdminMessagesPage />} />
+                              <Route path="/admin/messages/:id" element={<AdminThreadPage />} />
                             </Route>
                             {DnaGallery !== null && (
                               <Route

@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import type { AdminMessage } from '../../../api/adminMessagesClient.js';
 import { describeError } from '../../../api/messages.js';
 import { useAdminMessagesClient } from '../../../contexts/AdminMessagesClientContext.js';
 import { useAnnounce } from '../../../contexts/AnnouncerContext.js';
+import { useUnreadCount } from '../../../contexts/UnreadCountContext.js';
 import { focusPageHeading } from '../../../lib/focusPageHeading.js';
 import { useRedirectOnEmailNotVerified } from '../../../hooks/useRedirectOnEmailNotVerified.js';
 import { INBOX_READER_ID } from './messageDisplay.js';
 import { stateOf, queryOf, type Search } from './messageSearch.js';
+import type { MessagePatch } from './useAdminThread.js';
 
 interface Loaded {
   /** The search these messages answer; an answer for an older search is never shown. */
@@ -38,6 +40,7 @@ interface More {
 export const useAdminMessagesPage = () => {
   const client = useAdminMessagesClient();
   const announce = useAnnounce();
+  const { refresh } = useUnreadCount();
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
   const location = useLocation();
 
@@ -140,6 +143,8 @@ export const useAdminMessagesPage = () => {
     setRowError(null);
     try {
       await client.markHandled(id);
+      // Nobody waits for the support in it any more: the bar's number is asked again, whatever page the operator is on by now.
+      refresh();
       if (latestSearch.current !== asked) return;
       // The focus goes to the message that took its place, or the one before it, or the heading - in the list as it is now, and only
       // if it was still in the handled message (or nowhere): a person who has gone on to another message is not pulled back.
@@ -165,7 +170,31 @@ export const useAdminMessagesPage = () => {
     }
   };
 
+  /** A change in the conversation that is open reaches its row, so the list never says what the reader no longer does. */
+  const patchMessage = useCallback((id: string, patch: MessagePatch) => {
+    setLoaded((now) =>
+      now === null
+        ? now
+        : {
+            ...now,
+            messages: now.messages.map((message) =>
+              message.id === id ? { ...message, ...patch } : message,
+            ),
+          },
+    );
+  }, []);
+
   const showing = search.state;
 
-  return { handling, rowError, current, loadingMore, moreError, loadMore, markHandled, showing };
+  return {
+    handling,
+    rowError,
+    current,
+    loadingMore,
+    moreError,
+    loadMore,
+    markHandled,
+    patchMessage,
+    showing,
+  };
 };

@@ -18,6 +18,8 @@ const ID_A = 'a'.repeat(24);
 const ID_B = 'b'.repeat(24);
 const ID_C = 'c'.repeat(24);
 
+const PERSON = '507f1f77bcf86cd799439011';
+
 const THREE = [
   sampleMessage({
     id: ID_A,
@@ -46,6 +48,11 @@ const THREE = [
 const renderWide = (messages = THREE, route = '/admin/messages', width = 1200) => {
   const client = createFakeAdminMessagesClient({
     listMessages: () => Promise.resolve(sampleMessagesPage(messages)),
+    thread: (id) =>
+      Promise.resolve({
+        ...(messages.find((message) => message.id === id) ?? messages[0]!),
+        messages: [],
+      }),
   });
   const browser = stubScreenWidth(width);
   renderApp(
@@ -103,7 +110,7 @@ describe('AdminMessagesPage on a wide screen', () => {
     expect(within(row(ID_C)).getByText('חשבון שנמחק')).toBeVisible();
   });
 
-  it('shows the message that was chosen in the reader, says so aloud, and asks the server for nothing', async () => {
+  it('shows the message that was chosen in the reader, says so aloud, and asks only for its conversation, once', async () => {
     const { client } = renderWide();
     await screen.findByRole('list', { name: 'הפניות' });
 
@@ -111,7 +118,7 @@ describe('AdminMessagesPage on a wide screen', () => {
 
     expect(row(ID_B)).toHaveAttribute('aria-current', 'true');
     expect(row(ID_A)).not.toHaveAttribute('aria-current');
-    expect(within(reader()).getByText('הטקסט של השנייה')).toBeVisible();
+    expect(await within(reader()).findByText('הטקסט של השנייה')).toBeVisible();
     expect(within(reader()).getByRole('link', { name: 'acct@example.com' })).toHaveAttribute(
       'href',
       '/admin/users/507f1f77bcf86cd799439011',
@@ -119,6 +126,10 @@ describe('AdminMessagesPage on a wide screen', () => {
     await waitFor(() => expect(live()).toBe('הפנייה נפתחה: אחר מאת acct@example.com'));
     expect(client.listMessages).toHaveBeenCalledTimes(1);
     expect(client.markHandled).not.toHaveBeenCalled();
+    // A look is recorded in the log each time one is asked for: a visitor's message has no conversation to ask for, so the first message
+    // that was chosen when the page opened asked for nothing, and this one asked once.
+    expect(client.thread).toHaveBeenCalledTimes(1);
+    expect(client.thread).toHaveBeenCalledWith(ID_B);
   });
 
   it('does not announce the first message that is chosen when the list opens: only how many were found', async () => {
@@ -155,7 +166,7 @@ describe('AdminMessagesPage on a wide screen', () => {
       await waitFor(() => expect(document.getElementById(`message-${ID_A}`)).toBeNull());
       expect(row(ID_B)).toHaveAttribute('aria-current', 'true');
       await waitFor(() => expect(row(ID_B)).toHaveFocus());
-      expect(within(reader()).getByText('הטקסט של השנייה')).toBeVisible();
+      expect(await within(reader()).findByText('הטקסט של השנייה')).toBeVisible();
       // One announcement: the choice of the next message is not said on top of it (a second replaces the first).
       expect(live()).toBe('הפנייה סומנה כטופלה');
     });
@@ -264,15 +275,23 @@ describe('AdminMessagesPage on a wide screen', () => {
     });
   });
 
-  it('opens each message at its top: the reader is made again for the next one, so a long one read to its end does not leave it scrolled', async () => {
-    renderWide();
+  it('is made again for the next message: a reply that was being written for one is never sent as the answer to another', async () => {
+    const accounts = ['1', '2'].map((n) =>
+      sampleMessage({
+        id: n.repeat(24),
+        topic: n === '1' ? 'bots' : 'other',
+        message: `פנייה ${n}`,
+        from: { kind: 'account', userId: PERSON, email: `p${n}@example.com`, emailVerified: true },
+      }),
+    );
+    renderWide(accounts);
     await screen.findByRole('list', { name: 'הפניות' });
-    const first = reader();
+    await userEvent.type(await within(reader()).findByRole('textbox'), 'טיוטה לראשונה');
 
-    await userEvent.click(row(ID_B));
+    await userEvent.click(row('2'.repeat(24)));
 
-    expect(reader()).not.toBe(first);
-    expect(within(reader()).getByRole('heading', { level: 2 })).toHaveTextContent('אחר');
+    expect(await within(reader()).findByRole('heading', { level: 2, name: 'אחר' })).toBeVisible();
+    expect(await within(reader()).findByRole('textbox')).toHaveValue('');
   });
 
   it('shows the handled ones with the flag and without the button, and keeps the reader', async () => {
@@ -288,21 +307,22 @@ describe('AdminMessagesPage on a wide screen', () => {
     );
     await screen.findByRole('list', { name: 'הפניות' });
 
-    expect(within(reader()).getByRole('heading', { level: 2 })).toHaveTextContent('טופלה');
+    // The flag beside the heading, in words and an icon - and the line that says when it was handled.
+    expect(within(reader()).getAllByText('טופלה')).toHaveLength(2);
     expect(
       within(reader()).queryByRole('button', { name: /סימון כטופלה/ }),
     ).not.toBeInTheDocument();
-    expect(within(reader()).getByText('טופלה', { selector: 'p span' })).toBeVisible();
+    // The moment it was handled, beside the moment it was written.
+    expect(reader().querySelectorAll('time')).toHaveLength(2);
   });
 
-  it('keeps the reader in view under the bar, and inside the height of the window, so a long message never hides its action', async () => {
+  it('is neither sticky nor a scroll box of its own, because it holds a form: a long conversation would put the box out of reach (rule 22)', async () => {
     renderWide([sampleMessage({ id: ID_A, message: 'x\n'.repeat(500) })]);
     await screen.findByRole('list', { name: 'הפניות' });
 
-    expect(reader()).toHaveClass('sticky', 'top-24', 'overflow-y-auto');
-    // A stop of the Tab key of its own, named by its heading: the text is read with the arrows before the action at its end.
-    expect(reader()).toHaveAttribute('tabindex', '0');
-    expect(reader().className).toContain('max-h-[calc(100dvh-7rem)]');
+    expect(reader()).not.toHaveClass('sticky');
+    expect(reader().className).not.toMatch(/overflow-y-auto|max-h-/);
+    expect(reader()).not.toHaveAttribute('tabindex');
   });
 
   it('shows what a visitor wrote as text, even when it holds markup or an address', async () => {
@@ -319,16 +339,14 @@ describe('AdminMessagesPage on a wide screen', () => {
     expect(within(reader()).queryByRole('link', { name: /a@example.com/ })).not.toBeInTheDocument();
   });
 
-  it("keeps the keyboard on the same message when the window crosses the width: the reader's button and the card", async () => {
+  it("keeps the keyboard on the same message when the window crosses the width: the reader's button and the row's link", async () => {
     const { browser } = renderWide();
     await screen.findByRole('list', { name: 'הפניות' });
     await userEvent.click(row(ID_B));
-    within(reader())
-      .getByRole('button', { name: /סימון כטופלה/ })
-      .focus();
+    (await within(reader()).findByRole('button', { name: /סימון כטופלה/ })).focus();
 
     browser.resize(600);
-    await waitFor(() => expect(row(ID_B).tagName).toBe('LI'));
+    await waitFor(() => expect(row(ID_B).tagName).toBe('A'));
     expect(row(ID_B)).toHaveFocus();
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
 
@@ -338,12 +356,15 @@ describe('AdminMessagesPage on a wide screen', () => {
     expect(row(ID_B)).toHaveAttribute('aria-current', 'true');
   });
 
-  it('is cards and no reader on a phone, with the same messages', async () => {
-    renderWide(THREE, '/admin/messages', 500);
+  it('is rows that are links to a page of their own, and no reader and no card, on a phone, with the same messages', async () => {
+    const { client } = renderWide(THREE, '/admin/messages', 500);
     await screen.findByRole('list', { name: 'הפניות' });
 
-    expect(row(ID_A).tagName).toBe('LI');
+    expect(row(ID_A).tagName).toBe('A');
+    expect(row(ID_A)).toHaveAttribute('href', `/admin/messages/${ID_A}`);
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /סימון כטופלה/ })).toHaveLength(3);
+    expect(screen.queryByRole('button', { name: /סימון כטופלה/ })).not.toBeInTheDocument();
+    // A phone opens nothing it was not asked to: no look is recorded for a message nobody opened.
+    expect(client.thread).not.toHaveBeenCalled();
   });
 });

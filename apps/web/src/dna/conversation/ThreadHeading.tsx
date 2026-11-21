@@ -11,8 +11,8 @@ export interface ThreadHeadingProps {
   /** The state of the conversation, in words and an icon (`ThreadFlag`). */
   readonly flag: ReactNode;
   readonly openedAt: string;
-  /** How many messages it holds. */
-  readonly count: number;
+  /** How many messages it holds; left out for a message that is not a conversation (a visitor's), which has only a time. */
+  readonly count?: number | undefined;
 }
 
 /**
@@ -34,12 +34,18 @@ export const ThreadHeading = ({ level, id, title, flag, openedAt, count }: Threa
         {flag}
       </div>
       <p className="text-small text-muted">
-        נפתחה <Moment iso={openedAt} /> ·{' '}
-        {count === 1 ? (
-          'הודעה אחת'
-        ) : (
+        נפתחה <Moment iso={openedAt} />
+        {count !== undefined && (
           <>
-            <Num>{count}</Num> הודעות
+            {' '}
+            ·{' '}
+            {count === 1 ? (
+              'הודעה אחת'
+            ) : (
+              <>
+                <Num>{count}</Num> הודעות
+              </>
+            )}
           </>
         )}
       </p>

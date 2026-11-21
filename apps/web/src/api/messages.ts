@@ -4,6 +4,9 @@ import { ApiError, NetworkError } from './http.js';
 export const SECRET_IN_MESSAGE =
   'בהודעה יש רצף שנראה כמו מפתח או קוד סודי. מחקו אותו ושלחו שוב. אנחנו לא צריכים מפתחות וסיסמאות לעולם';
 
+/** A thing the person or the operator asked for is not there (a deleted message, another's id): the same words for each. */
+export const NOT_FOUND_MESSAGE = 'הפריט לא נמצא. ייתכן שנמחק בינתיים';
+
 const byCode: Readonly<Record<string, string>> = {
   INVALID_CREDENTIALS: 'האימייל או הסיסמה שגויים',
   ACCOUNT_LOCKED: 'יותר מדי ניסיונות כושלים. נסו שוב בעוד כמה דקות',
@@ -70,7 +73,7 @@ const byCode: Readonly<Record<string, string>> = {
   BOT_NOT_ACTIVE: 'האסטרטגיה אינה פעילה כרגע, ולכן אי אפשר להפעיל עליה בוט',
   INVALID_STATUS_TRANSITION: 'לא ניתן לעבור למצב הזה מהמצב הנוכחי',
   STATUS_CHANGED_CONCURRENTLY: 'מצב הבוט השתנה בינתיים. בדקו אותו ונסו שוב',
-  NOT_FOUND: 'הפריט לא נמצא. ייתכן שנמחק בינתיים',
+  NOT_FOUND: NOT_FOUND_MESSAGE,
   SERVICE_UNAVAILABLE: 'השירות אינו זמין כרגע. נסו שוב מאוחר יותר',
   EXCHANGE_KEY_REJECTED: 'הבורסה דחתה את המפתח שסופק',
   WITHDRAWAL_PERMISSION_DETECTED:

@@ -597,6 +597,56 @@ describe('App routing', () => {
     );
   });
 
+  describe('the page of one message of the inbox (a phone)', () => {
+    const ID = 'a'.repeat(24);
+    const clientOf = (overrides: Parameters<typeof sampleUser>[0]) => {
+      const client = createFakeAuthClient();
+      client.me.mockResolvedValue(sampleUser(overrides));
+      return client;
+    };
+
+    it('is behind sign-in', async () => {
+      renderAppRoutes(`/admin/messages/${ID}`, { client: createFakeAuthClient() });
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'התחברות' })).toBeVisible();
+    });
+
+    it('is not shown to a verified non-admin, and opening it asks the API for nothing - a look is recorded by the API, so none is asked for', async () => {
+      const adminMessagesClient = createFakeAdminMessagesClient();
+      renderAppRoutes(`/admin/messages/${ID}`, {
+        client: clientOf({ role: 'user', emailVerified: true }),
+        adminMessagesClient,
+      });
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'הדף לא נמצא' })).toBeVisible();
+      expect(adminMessagesClient.thread).not.toHaveBeenCalled();
+    });
+
+    it('sends an admin without two-factor to turn it on first, and asks the API for nothing', async () => {
+      const adminMessagesClient = createFakeAdminMessagesClient();
+      renderAppRoutes(`/admin/messages/${ID}`, {
+        client: clientOf({ role: 'admin', emailVerified: true }),
+        adminMessagesClient,
+      });
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'נדרש אימות דו-שלבי' }),
+      ).toBeVisible();
+      expect(adminMessagesClient.thread).not.toHaveBeenCalled();
+    });
+
+    it('serves it to an admin with two-factor on, and asks for that message once', async () => {
+      const adminMessagesClient = createFakeAdminMessagesClient();
+      renderAppRoutes(`/admin/messages/${ID}`, {
+        client: clientOf({ role: 'admin', emailVerified: true, twoFactorEnabled: true }),
+        adminMessagesClient,
+      });
+
+      await waitFor(() => expect(adminMessagesClient.thread).toHaveBeenCalledWith(ID));
+      expect(adminMessagesClient.thread).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('keeps the consents report behind sign-in', async () => {
     renderAt('/admin/consents');
     expect(await screen.findByRole('heading', { level: 1, name: 'התחברות' })).toBeVisible();

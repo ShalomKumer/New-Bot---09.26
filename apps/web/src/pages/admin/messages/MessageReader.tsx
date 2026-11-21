@@ -1,21 +1,53 @@
+import type { AdminThread } from '../../../api/adminMessagesClient.js';
+import { describeError, NOT_FOUND_MESSAGE } from '../../../api/messages.js';
 import { SidePanel } from '../../../dna/admin/SplitView.js';
-import { Flag } from '../../../dna/ui/feedback/Flag.js';
-import { MessageBody, type MessageBodyProps } from './MessageBody.js';
-import { INBOX_READER_ID, topicLabel } from './messageDisplay.js';
+import { LoadingState } from '../../../dna/system/LoadingState.js';
+import { TextButton } from '../../../dna/ui/buttons/TextButton.js';
+import { Alert } from '../../../dna/ui/feedback/Alert.js';
+import { INBOX_READER_ID } from './messageDisplay.js';
+import { SupportReader, type SupportReaderProps } from './SupportReader.js';
+import type { AdminThreadView } from './useAdminThread.js';
 
-const HEADING_ID = 'inbox-reader-heading';
+export const READER_HEADING_ID = 'inbox-reader-heading';
+
+export interface MessageReaderProps extends Omit<
+  SupportReaderProps,
+  'thread' | 'level' | 'headingId'
+> {
+  /** What the conversation of the chosen message is: a message with none is `ready` at once. */
+  readonly view: AdminThreadView;
+  /** For a reader that could not load: asks again. */
+  readonly onRetry: () => void;
+}
 
 /**
- * The open message beside the list, on a wide screen (docs/design/admin.md, round 3): the topic as its heading, and then what the card
- * of the phone shows. It keeps to the height of the window and scrolls inside, so a long message never takes "סימון כטופלה" out of reach.
- * It holds no form (rule 22 of docs/design.md); the reply box of the conversation, in the next branch, will make it a panel that is not sticky.
+ * The open message beside the list, on a wide screen (docs/design/support-thread.md, round 2): the conversation and its box. **A panel that
+ * holds a form is never sticky and never scrolls inside itself** (rule 22 of docs/design.md): a conversation taller than the screen would
+ * hide the box, so the panel grows with it and the page scrolls. It is named by its heading, which is there in every state.
  */
-export const MessageReader = (props: MessageBodyProps) => (
-  <SidePanel id={INBOX_READER_ID} labelledBy={HEADING_ID} scrolls>
-    <h2 id={HEADING_ID} className="flex flex-wrap items-center gap-2 text-lead font-semibold">
-      {topicLabel(props.message.topic)}
-      {props.message.state === 'handled' && <Flag kind="ok">טופלה</Flag>}
-    </h2>
-    <MessageBody {...props} />
+export const MessageReader = ({ view, onRetry, ...reader }: MessageReaderProps) => (
+  <SidePanel id={INBOX_READER_ID} labelledBy={READER_HEADING_ID} sticky={false}>
+    {view.status === 'ready' ? (
+      <SupportReader
+        thread={view.thread as AdminThread}
+        level={2}
+        headingId={READER_HEADING_ID}
+        {...reader}
+      />
+    ) : (
+      <>
+        <h2 id={READER_HEADING_ID} className="sr-only">
+          הפנייה הנבחרת
+        </h2>
+        {view.status === 'loading' && <LoadingState onRefresh={onRetry} />}
+        {view.status === 'notFound' && <Alert tone="error">{NOT_FOUND_MESSAGE}</Alert>}
+        {view.status === 'error' && (
+          <>
+            <Alert tone="error">{describeError(view.error)}</Alert>
+            <TextButton onClick={onRetry}>נסו שוב</TextButton>
+          </>
+        )}
+      </>
+    )}
   </SidePanel>
 );
