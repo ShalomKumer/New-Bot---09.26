@@ -203,7 +203,8 @@ the document)`: the test found the heading, and the app was rebuilt below `AuthP
     1862, web 2666 tests, licences 114 packages.
   - **Count since the CI race, `feature/web-design-support-thread` (2026-11-21):** one full `pnpm verify` run of the finished branch (before the `/ship` one),
     green on the first try with the machine to itself (0 of 151 samples had another project's tests): shared 120, api 1862, web 2872 tests (+206 on the API's
-    branch), licences 114 packages.
+    branch), licences 114 packages. The `/ship` run: the first was cut by the machine going to sleep (the clock jumped by 12 hours, so tests "took" 11 hours and failed; stopped
+    and not counted), the second was green on the first try (0 of 156 samples): the same numbers.
   - **Count since the CI race, `feature/web-design-admin` (2026-11-20):** one full `pnpm verify` run of the finished branch, green on the first try with the
     machine to itself (0 of 142 samples had another project's tests): shared 101, api 1811, web 2665 tests (+75 on 8b), licences ok.
   - **Count since the CI race, `feature/web-design-trading-tools` (2026-11-20):** one full `pnpm verify` run of the finished branch (before the `/ship` one),
