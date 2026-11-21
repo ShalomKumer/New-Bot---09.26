@@ -1,5 +1,6 @@
 import type { Mailer } from '../mailer.js';
 import type { Letter } from './letter.types.js';
+import { readOrStills } from './or-stills.js';
 import { renderLetter } from './render-letter.js';
 
 /**
@@ -11,15 +12,21 @@ export interface LetterMailer {
   send(letter: Letter): Promise<void>;
 }
 
-/** Builds the letter mailer over a provider (the console in development, a memory in tests, a real one in production). */
+/**
+ * Builds the letter mailer over a provider (the console in development, a memory in tests, a real one in production). Or's two
+ * stills are read here, once: a missing picture stops the boot, never a person's mail.
+ */
 export const createLetterMailer = ({
   mailer,
   webAppUrl,
 }: {
   readonly mailer: Mailer;
   readonly webAppUrl: string;
-}): LetterMailer => ({
-  send: async (letter) => {
-    await mailer.send(renderLetter(letter, { webAppUrl }));
-  },
-});
+}): LetterMailer => {
+  readOrStills();
+  return {
+    send: async (letter) => {
+      await mailer.send(renderLetter(letter, { webAppUrl }));
+    },
+  };
+};

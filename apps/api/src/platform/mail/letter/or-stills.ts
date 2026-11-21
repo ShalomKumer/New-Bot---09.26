@@ -13,7 +13,13 @@ export const OR_SHOWN = { width: 96, height: 113, phoneWidth: 80 } as const;
 
 const read: Partial<Record<OrFace, InlineImage>> = {};
 
-/** Or's still for a face, embedded in the mail by its `cid`; each file is read once, at the first mail that needs it. */
+/**
+ * Reads both stills now. The letter mailer calls it when the app is built, so a build or a deploy that left
+ * `apps/api/assets/mail/` behind fails at boot instead of at the first person who asks for a link.
+ */
+export const readOrStills = (): readonly InlineImage[] => [orStill('calm'), orStill('happy')];
+
+/** Or's still for a face, embedded in the mail by its `cid`; each file is read once, and kept. */
 export const orStill = (face: OrFace): InlineImage => {
   const known = read[face];
   if (known !== undefined) return known;
