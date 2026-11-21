@@ -1,5 +1,8 @@
 import { BellIcon } from '../../icons/icons.js';
 
+/** The number as the eye reads it: never wider than three characters, so a large count cannot widen the bar. The words say the real one. */
+export const visibleCount = (count: number): string => (count > 99 ? '99+' : String(count));
+
 export interface CountSignProps {
   /** How many; nothing is drawn for 0. */
   readonly count: number;
@@ -20,7 +23,7 @@ export const CountSign = ({ count, words }: CountSignProps) =>
       <span className="ms-2 inline-flex min-h-6 items-center gap-1 rounded-full border-[1.5px] border-current px-2 text-caption font-semibold">
         <BellIcon className="size-4" />
         <bdi aria-hidden="true" className="num">
-          {count}
+          {visibleCount(count)}
         </bdi>
         <span className="sr-only">{words}</span>
       </span>
@@ -37,6 +40,6 @@ export const CountBadge = ({ count }: { readonly count: number }) =>
       aria-hidden="true"
       className="absolute -start-1.5 -top-1.5 inline-flex min-h-6 min-w-6 items-center justify-center rounded-full border-[1.5px] border-ink bg-surface px-1.5 text-caption font-semibold text-ink"
     >
-      <bdi className="num">{count}</bdi>
+      <bdi className="num">{visibleCount(count)}</bdi>
     </span>
   );

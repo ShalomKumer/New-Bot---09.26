@@ -74,7 +74,13 @@ export const ReplyBox = ({
       />
       {notes}
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
-        <Button type="submit" loading={status === 'sending'} disabled={status === 'limit'}>
+        {/* The whole width on a phone, as the sketch draws it; its own width from 560 px. */}
+        <Button
+          type="submit"
+          loading={status === 'sending'}
+          disabled={status === 'limit'}
+          className="w-full min-[560px]:w-auto min-[560px]:min-w-45"
+        >
           {submitLabel}
         </Button>
         {status === 'sending' && (

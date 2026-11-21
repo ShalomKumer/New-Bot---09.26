@@ -18,14 +18,22 @@ export const menuRow =
   'flex min-h-12 items-center rounded-alert px-4 text-field font-medium text-ink hover:bg-surface-2 aria-[current=page]:bg-surface-2 aria-[current=page]:font-semibold';
 
 /**
- * Where the links leave the menu and sit in the bar. A regular person's two fit from 720 px; an admin's six (and the name and the
- * way out) need 1040 px, so below it they stay in the menu. The name of the person leaves the bar below 720 px (it is in the menu).
+ * Where the links leave the menu and sit in the bar, by how many there are. One link - an account that has not verified its address, which
+ * has only its conversations - fits from 720 px. A verified person's three (the strategies, the bots and "הפניות שלי", with a bell and
+ * a number on the last) with the name and the way out need 880 px at their widest (a 27-character name and a two-digit number, measured
+ * in the browser), so they sit in the bar from 900 px and are in the menu below it. An admin's six need 1040 px with a short name, and
+ * the name is cut shorter below 1280 px (`AccountLink`). The name of the person leaves the bar below 720 px (it is in the menu).
  */
 export const PLACE = {
   regular: {
     link: 'hidden min-[720px]:inline-flex',
     menuButton: 'min-[720px]:hidden',
     menu: 'min-[720px]:hidden',
+  },
+  three: {
+    link: 'hidden min-[900px]:inline-flex',
+    menuButton: 'min-[900px]:hidden',
+    menu: 'min-[900px]:hidden',
   },
   many: {
     link: 'hidden min-[1040px]:inline-flex',
@@ -34,5 +42,6 @@ export const PLACE = {
   },
 } as const;
 
-/** More links than this and the bar is too narrow for them below 1040 px. */
-export const MOST_LINKS_IN_A_NARROW_BAR = 3;
+/** Which row of `PLACE` a bar with this many links takes. */
+export const placeOf = (linkCount: number): keyof typeof PLACE =>
+  linkCount > 3 ? 'many' : linkCount === 3 ? 'three' : 'regular';

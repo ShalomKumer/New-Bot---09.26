@@ -209,7 +209,7 @@ describe('SiteHeader', () => {
       expect(screen.getByRole('link', { name: 'הפניות שלי' })).toBeInTheDocument();
     });
 
-    it('sit in the bar from 720 px for a regular person, and from 1040 px for an admin’s six', async () => {
+    it('sit in the bar from the width their number needs: 720 px for one link, 900 px for a person’s three, 1040 px for an admin’s six', async () => {
       const admin = renderApp(
         <Routes>
           <Route path="/settings" element={<SiteHeader />} />
@@ -225,8 +225,28 @@ describe('SiteHeader', () => {
       expect(screen.getByRole('button', { name: 'תפריט' })).toHaveClass('min-[1040px]:hidden');
       admin.unmount();
 
-      renderHeader(clientOf({ emailVerified: true }));
+      // Three links, a bell with a number and the name do not fit at 720 px (measured in the browser: they need 880 px at the widest).
+      const person = renderApp(
+        <Routes>
+          <Route path="/settings" element={<SiteHeader />} />
+        </Routes>,
+        { route: '/settings', client: clientOf({ emailVerified: true }) },
+      );
       expect(await screen.findByRole('link', { name: 'אסטרטגיות' })).toHaveClass(
+        'min-[900px]:inline-flex',
+      );
+      expect(screen.getByRole('link', { name: 'הפניות שלי' })).toHaveClass(
+        'min-[900px]:inline-flex',
+      );
+      expect(screen.getByRole('link', { name: 'הפניות שלי' })).not.toHaveClass(
+        'min-[720px]:inline-flex',
+      );
+      expect(screen.getByRole('button', { name: 'תפריט' })).toHaveClass('min-[900px]:hidden');
+      person.unmount();
+
+      // The one link of an account that has not verified its address fits from 720 px, as before.
+      renderHeader(clientOf({ emailVerified: false }));
+      expect(await screen.findByRole('link', { name: 'הפניות שלי' })).toHaveClass(
         'min-[720px]:inline-flex',
       );
       expect(screen.getByRole('button', { name: 'תפריט' })).toHaveClass('min-[720px]:hidden');
@@ -247,6 +267,38 @@ describe('SiteHeader', () => {
       expect(current).toHaveClass('aria-[current=page]:bg-ink');
       expect(other).not.toHaveAttribute('aria-current');
       expect(other).toHaveClass('hover:bg-surface-2');
+    });
+  });
+
+  describe('the name of the person beside the links', () => {
+    it('leaves the bar below 1280 px beside an admin’s six links - the link is its icon, named for a screen reader - so a long name cannot push the bar wider than the window', async () => {
+      renderApp(
+        <Routes>
+          <Route path="/settings" element={<SiteHeader />} />
+        </Routes>,
+        {
+          route: '/settings',
+          client: clientOf({
+            role: 'admin',
+            emailVerified: true,
+            twoFactorEnabled: true,
+            displayName: 'אלכסנדר בן-עמי המלך',
+          }),
+        },
+      );
+
+      const link = await screen.findByRole('link', { name: 'החשבון של אלכסנדר בן-עמי המלך' });
+      expect(link.querySelector('svg')).not.toBeNull();
+      expect(within(link).getByText('אלכסנדר בן-עמי המלך')).toHaveClass(
+        'hidden',
+        'min-[1280px]:inline',
+      );
+    });
+
+    it('keeps its full width beside a person’s three links', async () => {
+      renderHeader(clientOf({ emailVerified: true, displayName: 'אלכסנדר בן-עמי המלך' }));
+
+      expect(await screen.findByText('אלכסנדר בן-עמי המלך')).toHaveClass('max-w-36');
     });
   });
 

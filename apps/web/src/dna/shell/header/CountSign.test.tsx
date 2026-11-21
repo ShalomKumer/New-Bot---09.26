@@ -83,6 +83,19 @@ describe('the number in the bar', () => {
       expect(link).toHaveTextContent(/^הפניות שלי$/);
     });
 
+    it('shows "99+" for a large number, and says the real one in the words', async () => {
+      renderBar({
+        client: verified(),
+        threadsClient: createFakeThreadsClient({ newCount: () => Promise.resolve(140) }),
+      });
+
+      const link = await screen.findByRole('link', {
+        name: 'הפניות שלי 140 פניות עם תשובה חדשה',
+      });
+      expect(within(link).getByText('99+')).toBeInTheDocument();
+      expect(within(link).queryByText('140', { selector: 'bdi' })).not.toBeInTheDocument();
+    });
+
     it('is not a live region: a number that changes is never announced', async () => {
       renderBar({
         client: verified(),

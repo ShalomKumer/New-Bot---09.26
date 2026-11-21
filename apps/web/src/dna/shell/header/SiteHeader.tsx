@@ -12,7 +12,7 @@ import { BrandLink } from './BrandLink.js';
 import { CountBadge } from './CountSign.js';
 import { HeaderLinks } from './HeaderLinks.js';
 import { HeaderMenu } from './HeaderMenu.js';
-import { iconButton, MOST_LINKS_IN_A_NARROW_BAR, PLACE } from './headerStyles.js';
+import { iconButton, PLACE, placeOf } from './headerStyles.js';
 import { SignOutButton } from './SignOutButton.js';
 import { ThemeButton } from './ThemeButton.js';
 
@@ -28,7 +28,7 @@ export const SiteHeader = () => {
   const { user } = useAuth();
   const { count, kind } = useUnreadCount();
   const sign = { count, words: signWords(kind, count) };
-  const place = links !== null && links.length > MOST_LINKS_IN_A_NARROW_BAR ? 'many' : 'regular';
+  const place = links === null ? 'regular' : placeOf(links.length);
   const { open, toggle, barRef, buttonRef } = useMenuDisclosure();
   const [signOutFailed, setSignOutFailed] = useState(false);
 
@@ -39,7 +39,7 @@ export const SiteHeader = () => {
           <BrandLink />
           <div className="flex min-w-0 items-center gap-1">
             {links !== null && <HeaderLinks links={links} place={place} sign={sign} />}
-            <AccountLink />
+            <AccountLink place={place} />
             <SignOutButton onFailed={setSignOutFailed} />
             <ThemeButton />
             {links !== null && (
