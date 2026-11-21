@@ -53,6 +53,14 @@ const byCode: Readonly<Record<string, string>> = {
     'המסמכים עודכנו מאז שהדף נטען. רעננו את הדף, קראו את הנוסח העדכני ונסו שוב',
   LEGAL_CONSENT_REQUIRED: 'כדי להמשיך יש לאשר את תנאי השימוש ואת מדיניות הפרטיות',
   CONTACT_LOOKS_LIKE_SECRET: SECRET_IN_MESSAGE,
+  // The conversation with the support (docs/design/support-thread.md). Each code has its own words: the two 429s and the two 503s of
+  // these routes mean different things, and the page decides what to do from the code, never from the status.
+  CONTACT_DAILY_LIMIT: 'הגעתם למגבלת ההודעות להיום. אפשר לכתוב שוב מחר',
+  REPLY_NOT_RECORDED:
+    'התשובה לא נשלחה, כי אי אפשר היה לרשום אותה ביומן האבטחה. מה שכתבתם נשאר בתיבה, אפשר לנסות שוב',
+  CONTACT_THREAD_CLOSED: 'הפנייה טופלה בינתיים, ולכן אי אפשר לכתוב בה',
+  CONTACT_NO_THREAD:
+    'לפנייה הזו אין שיחה באתר: היא נשלחה בלי חשבון, או שהחשבון כבר נמחק. אפשר להשיב רק במייל',
 
   // bots-connections
   EMAIL_NOT_VERIFIED: 'יש לאמת את כתובת האימייל כדי להמשיך',

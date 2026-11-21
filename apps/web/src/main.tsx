@@ -9,6 +9,7 @@ import { createAuthClient } from './api/authClient.js';
 import { createBotsClient } from './api/botsClient.js';
 import { createContactClient } from './api/contactClient.js';
 import { createHttpClient } from './api/http.js';
+import { createThreadsClient } from './api/threadsClient.js';
 import { createAppRouter } from './appRouter.js';
 import { createBroadcastSessionSync } from './lib/sessionSync.js';
 import './styles/globals.css';
@@ -26,6 +27,7 @@ const adminAuditClient = createAdminAuditClient({ http });
 const adminConsentsClient = createAdminConsentsClient({ http });
 const adminMessagesClient = createAdminMessagesClient({ http });
 const contactClient = createContactClient({ http });
+const threadsClient = createThreadsClient({ http });
 
 // A data router, for `useBlocker` only (docs/design/foundations.md, ADR-2): the app is one catch-all route.
 const router = createAppRouter({
@@ -36,6 +38,7 @@ const router = createAppRouter({
   adminConsentsClient,
   adminMessagesClient,
   contactClient,
+  threadsClient,
   sessionSync: createBroadcastSessionSync(),
 });
 

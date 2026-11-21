@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createAdminMessagesClient } from './adminMessagesClient.js';
 import { ApiError, createHttpClient } from './http.js';
-import { sampleMessagesPage } from '../test/fakeAdminMessagesClient.js';
+import { sampleAdminThread, sampleMessagesPage } from '../test/fakeAdminMessagesClient.js';
 
 const json = (status: number, body: unknown): Response =>
   new Response(JSON.stringify(body), {
@@ -73,5 +73,53 @@ describe('adminMessagesClient.markHandled', () => {
     const { client, fetchImpl } = setup(json(404, { error: { code: 'NOT_FOUND', message: 'x' } }));
     await expect(client.markHandled('../users')).rejects.toBeInstanceOf(ApiError);
     expect(urlOf(fetchImpl)).toBe('https://api.test/api/admin/messages/..%2Fusers/handled');
+  });
+});
+
+describe('adminMessagesClient.thread', () => {
+  it('reads one message with its conversation from its own route, and encodes the id', async () => {
+    const thread = sampleAdminThread();
+    const { client, fetchImpl } = setup(json(200, thread), json(200, thread));
+    expect(await client.thread('aaaaaaaaaaaaaaaaaaaaaaaa')).toEqual(thread);
+    await client.thread('../users');
+    expect(urlOf(fetchImpl, 0)).toBe(
+      'https://api.test/api/admin/messages/aaaaaaaaaaaaaaaaaaaaaaaa',
+    );
+    expect(urlOf(fetchImpl, 1)).toBe('https://api.test/api/admin/messages/..%2Fusers');
+    expect(fetchImpl.mock.calls[0]?.[1]).toMatchObject({ method: 'GET', credentials: 'include' });
+  });
+});
+
+describe('adminMessagesClient.reply', () => {
+  it('posts the text, and only the text, to the message’s replies', async () => {
+    const answer = {
+      message: { by: 'support', text: 'נשלח לך קישור חדש', at: '2026-10-14T12:00:00.000Z' },
+      state: 'open',
+    };
+    const { client, fetchImpl } = setup(json(201, answer));
+    expect(await client.reply('aaaaaaaaaaaaaaaaaaaaaaaa', 'נשלח לך קישור חדש')).toEqual(answer);
+    expect(urlOf(fetchImpl)).toBe(
+      'https://api.test/api/admin/messages/aaaaaaaaaaaaaaaaaaaaaaaa/replies',
+    );
+    const init = fetchImpl.mock.calls[0]?.[1];
+    expect(init).toMatchObject({ method: 'POST', credentials: 'include' });
+    expect(JSON.parse(String(init?.body))).toEqual({ text: 'נשלח לך קישור חדש' });
+  });
+
+  it('keeps the code of a reply that could not be recorded, apart from the other 503', async () => {
+    const { client } = setup(
+      json(503, { error: { code: 'REPLY_NOT_RECORDED', message: 'x' } }),
+      json(503, { error: { code: 'SERVICE_UNAVAILABLE', message: 'x' } }),
+    );
+    await expect(client.reply('a', 'x')).rejects.toMatchObject({ code: 'REPLY_NOT_RECORDED' });
+    await expect(client.reply('a', 'x')).rejects.toMatchObject({ code: 'SERVICE_UNAVAILABLE' });
+  });
+});
+
+describe('adminMessagesClient.waitingCount', () => {
+  it('gives the bare number', async () => {
+    const { client, fetchImpl } = setup(json(200, { count: 2 }));
+    expect(await client.waitingCount()).toBe(2);
+    expect(urlOf(fetchImpl)).toBe('https://api.test/api/admin/messages/waiting');
   });
 });
