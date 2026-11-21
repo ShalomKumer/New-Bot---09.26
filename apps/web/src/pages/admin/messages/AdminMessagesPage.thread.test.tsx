@@ -228,6 +228,86 @@ describe('the conversation in the reader', () => {
   });
 });
 
+describe('what was read is kept for the list it was opened from', () => {
+  it('reads a message again when the list is loaded again - a new look - and never in between', async () => {
+    const { client } = renderWide();
+    await within(await screen.findByRole('complementary')).findByRole('form');
+    expect(client.thread).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(screen.getByRole('link', { name: 'שטופלו' }));
+    await waitFor(() => expect(client.thread).toHaveBeenCalledTimes(2));
+    await within(reader()).findByRole('form');
+    await userEvent.click(screen.getByRole('link', { name: 'פתוחות' }));
+
+    await waitFor(() => expect(client.thread).toHaveBeenCalledTimes(3));
+  });
+
+  it('shows a message that was marked handled as handled when it is opened from the handled list: no box, the note', async () => {
+    let handled = false;
+    const { client } = renderWide(ACCOUNTS, {
+      markHandled: (id) => {
+        handled = true;
+        return Promise.resolve({ id, state: 'handled', handledAt: '2026-10-14T12:00:00.000Z' });
+      },
+      listMessages: (query) =>
+        Promise.resolve(
+          sampleMessagesPage(
+            query.state === 'handled'
+              ? [
+                  {
+                    ...(ACCOUNTS[0] as AdminMessage),
+                    state: 'handled',
+                    handledAt: '2026-10-14T12:00:00.000Z',
+                  },
+                ]
+              : handled
+                ? ACCOUNTS.slice(1)
+                : ACCOUNTS,
+          ),
+        ),
+      thread: (id) =>
+        Promise.resolve({
+          ...(ACCOUNTS.find((m) => m.id === id) as AdminMessage),
+          ...(handled && id === ID_A
+            ? { state: 'handled' as const, handledAt: '2026-10-14T12:00:00.000Z' }
+            : {}),
+          messages: [],
+        }),
+    });
+    await within(await screen.findByRole('complementary')).findByRole('form');
+    await userEvent.click(within(reader()).getByRole('button', { name: /סימון כטופלה/ }));
+    await waitFor(() => expect(client.markHandled).toHaveBeenCalledWith(ID_A));
+
+    await userEvent.click(screen.getByRole('link', { name: 'שטופלו' }));
+
+    expect(
+      await within(await screen.findByRole('complementary')).findByText(
+        'הפנייה טופלה. אם הלקוח יכתוב שוב, היא תיפתח מחדש.',
+      ),
+    ).toBeVisible();
+    expect(within(reader()).queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('asks again for the conversation on screen when it was closed under a reply, and for no other', async () => {
+    const { client } = renderWide(ACCOUNTS, {
+      reply: () => Promise.reject(new ApiError(409, 'CONTACT_THREAD_CLOSED', 'x')),
+    });
+    await within(await screen.findByRole('complementary')).findByRole('form');
+    await userEvent.click(row(ID_B));
+    await within(reader()).findByRole('heading', { level: 2, name: 'אחר' });
+    await userEvent.click(row(ID_A));
+    await within(reader()).findByRole('heading', { level: 2, name: 'בוטים ואסטרטגיות' });
+    await userEvent.type(field(), 'שלום');
+
+    await userEvent.click(within(reader()).getByRole('button', { name: 'שליחת תשובה' }));
+    await waitFor(() => expect(client.thread).toHaveBeenCalledTimes(3));
+    await userEvent.click(row(ID_B));
+    await within(reader()).findByRole('heading', { level: 2, name: 'אחר' });
+
+    expect(client.thread.mock.calls.map(([id]) => id)).toEqual([ID_A, ID_B, ID_A]);
+  });
+});
+
 describe('a reply from the reader', () => {
   it('is added to the conversation, empties the box, and turns the row to "waiting for the person"', async () => {
     const { client } = renderWide();

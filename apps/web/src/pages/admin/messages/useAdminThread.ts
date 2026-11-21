@@ -18,50 +18,90 @@ export type MessagePatch = Partial<
   Pick<AdminMessage, 'state' | 'handledAt' | 'lastAt' | 'lastReplyBy'>
 >;
 
+const NOTHING: Readonly<Record<string, Settled>> = {};
+
 const isNotFound = (error: unknown): boolean =>
   error instanceof ApiError && (error.status === 404 || error.code === 'NOT_FOUND');
 
 /**
  * One message with its conversation, for the reader beside the list and for the page of one message on a phone. Opening it is a look that the
- * API records in the security log before it answers (`admin.message_view`), so it is asked **once for each message**: neither a re-render
- * nor the window crossing 900 px asks again, and what was read stays until "try again" or a reload is asked for. An answer is kept under its
- * own id, so a late answer of a message the operator has left can never be shown for another one. The reply that was stored is added to
- * what is on screen, the inbox's row says whose turn it is now, and the bar's number is asked again.
+ * API records in the security log before it answers (`admin.message_view`), so it is asked **once for each message of a list**: neither a
+ * re-render nor the window crossing 900 px asks again, and what was read stays until "try again" or a reload is asked for. A list that is
+ * loaded again is a new `scope`, and what was read for the old one is gone: a message marked handled, or one the person wrote into since, is
+ * read afresh when it is opened from the new list (and that is a new look). An answer is kept under its own id and its own scope, so a late
+ * answer of a message the operator has left - or of a list that was replaced - is never shown. The reply that was stored is added to what is on
+ * screen, the inbox's row says whose turn it is now, and the bar's number is asked again.
  */
 export const useAdminThread = (
   id: string | null,
   onChange?: (id: string, patch: MessagePatch) => void,
+  scope: unknown = null,
 ) => {
   const admin = useAdminMessagesClient();
   const { refresh } = useUnreadCount();
-  const [loaded, setLoaded] = useState<Readonly<Record<string, Settled>>>({});
-  const [attempt, setAttempt] = useState(0);
-  // The messages asked for, with the attempt: one look each, even when an effect runs twice (StrictMode) or the reader comes and goes.
-  const asked = useRef<ReadonlySet<string>>(new Set());
+  const [store, setStore] = useState<{
+    readonly scope: unknown;
+    readonly loaded: Readonly<Record<string, Settled>>;
+  }>({ scope, loaded: {} });
+  // The scope on screen NOW, for an answer that arrives later to compare itself with.
+  const scopeNow = useRef(scope);
+  useEffect(() => {
+    scopeNow.current = scope;
+  });
+  // The messages asked for in this scope: one look each, even when an effect runs twice (StrictMode) or the reader comes and goes.
+  const asked = useRef<{ readonly scope: unknown; readonly ids: ReadonlySet<string> }>({
+    scope,
+    ids: new Set(),
+  });
+
+  const loaded = store.scope === scope ? store.loaded : NOTHING;
+
+  /** Keeps an answer under its message, unless the list it was asked for has been replaced meanwhile. */
+  const put = useCallback((threadId: string, settled: Settled, forScope: unknown) => {
+    if (scopeNow.current !== forScope) return;
+    setStore((now) => ({
+      scope: forScope,
+      loaded: { ...(now.scope === forScope ? now.loaded : {}), [threadId]: settled },
+    }));
+  }, []);
+
+  const ask = useCallback(
+    (threadId: string, forScope: unknown) => {
+      admin.thread(threadId).then(
+        (thread) => put(threadId, { status: 'ready', thread }, forScope),
+        (error: unknown) =>
+          put(
+            threadId,
+            isNotFound(error) ? { status: 'notFound' } : { status: 'error', error },
+            forScope,
+          ),
+      );
+    },
+    [admin, put],
+  );
 
   useEffect(() => {
     if (id === null) return;
-    const key = `${id}|${String(attempt)}`;
-    if (asked.current.has(key)) return;
-    asked.current = new Set(asked.current).add(key);
-    admin.thread(id).then(
-      (thread) => setLoaded((now) => ({ ...now, [id]: { status: 'ready', thread } })),
-      (error: unknown) =>
-        setLoaded((now) => ({
-          ...now,
-          [id]: isNotFound(error) ? { status: 'notFound' } : { status: 'error', error },
-        })),
-    );
-  }, [id, attempt, admin]);
+    const seen = asked.current.scope === scope ? asked.current.ids : new Set<string>();
+    if (seen.has(id)) return;
+    asked.current = { scope, ids: new Set(seen).add(id) };
+    ask(id, scope);
+  }, [id, scope, ask]);
 
   const view: AdminThreadView = (id !== null ? loaded[id] : undefined) ?? { status: 'loading' };
 
   /** Changes what is on screen for one message, if it is there. */
   const change = useCallback((threadId: string, update: (thread: AdminThread) => AdminThread) => {
-    setLoaded((now) => {
-      const settled = now[threadId];
+    setStore((now) => {
+      const settled = now.scope === scopeNow.current ? now.loaded[threadId] : undefined;
       return settled?.status === 'ready'
-        ? { ...now, [threadId]: { status: 'ready', thread: update(settled.thread) } }
+        ? {
+            scope: now.scope,
+            loaded: {
+              ...now.loaded,
+              [threadId]: { status: 'ready', thread: update(settled.thread) },
+            },
+          }
         : now;
     });
   }, []);
@@ -92,18 +132,22 @@ export const useAdminThread = (
   );
 
   /**
-   * Asks again for the conversation, and says nothing meanwhile: for a message that was closed under a reply that was being written, so the
-   * box and the note match what is true. What is on screen stays until the new answer is there.
+   * Asks again for the conversation on screen, and nothing else, and says nothing meanwhile: for a message that was closed under a reply that
+   * was being written, so the box and the note match what is true. What is on screen stays until the new answer is there.
    */
-  const reload = useCallback(() => setAttempt((count) => count + 1), []);
+  const reload = useCallback(() => {
+    if (id !== null) ask(id, scope);
+  }, [id, scope, ask]);
 
   /** Tries again after the load failed: the reader shows the loading state until the answer comes. */
   const retry = useCallback(() => {
-    if (id !== null) {
-      setLoaded((now) => Object.fromEntries(Object.entries(now).filter(([key]) => key !== id)));
-    }
-    setAttempt((count) => count + 1);
-  }, [id]);
+    if (id === null) return;
+    setStore((now) => ({
+      scope: now.scope,
+      loaded: Object.fromEntries(Object.entries(now.loaded).filter(([key]) => key !== id)),
+    }));
+    ask(id, scope);
+  }, [id, scope, ask]);
 
   return { view, replied, markedHandled, reload, retry };
 };

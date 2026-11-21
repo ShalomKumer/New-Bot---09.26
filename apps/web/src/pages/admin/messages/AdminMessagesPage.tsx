@@ -55,7 +55,13 @@ export const AdminMessagesPage = () => {
   const conversation = selected !== undefined && isThreadable(selected);
   // Opening a conversation is a look that is recorded before it is answered: asked for once for each message, only on a wide screen
   // (a phone opens nothing it did not choose), and only for a message that has a conversation.
-  const reader = useAdminThread(wide && conversation ? selected.id : null, patchMessage);
+  // The list that was loaded is the scope of what was read: a list loaded again starts afresh (a message marked handled, or one the person wrote
+  // into since, is read again when it is opened from it).
+  const reader = useAdminThread(
+    wide && conversation ? selected.id : null,
+    patchMessage,
+    location.key,
+  );
   // What is chosen NOW, for an answer that arrives later: a message marked handled gives its place to the next only if it was still the one shown.
   const chosenNow = useRef(selectedId);
   useEffect(() => {
