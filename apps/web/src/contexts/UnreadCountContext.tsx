@@ -50,10 +50,8 @@ export const UnreadCountProvider = ({ children }: { readonly children: ReactNode
   const load = useCallback(() => {
     latest.current += 1;
     const mine = latest.current;
-    if (!signedIn) {
-      setCount(0);
-      return;
-    }
+    // Nobody signed in: nothing is asked, and the number shown is 0 (below), so no state is set here.
+    if (!signedIn) return;
     const asked = kind === 'operator' ? admin.waitingCount() : threads.newCount();
     asked
       .then((value) => {
@@ -78,8 +76,8 @@ export const UnreadCountProvider = ({ children }: { readonly children: ReactNode
   );
 
   const value = useMemo<UnreadCountValue>(
-    () => ({ count, kind, refresh: load }),
-    [count, kind, load],
+    () => ({ count: signedIn ? count : 0, kind, refresh: load }),
+    [signedIn, count, kind, load],
   );
   return <UnreadCountContext.Provider value={value}>{children}</UnreadCountContext.Provider>;
 };
