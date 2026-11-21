@@ -190,7 +190,8 @@ the document)`: the test found the heading, and the app was rebuilt below `AuthP
     in each (0 samples). The first was red for three real reasons, all fixed (the new router not in the documents gate's map, two pages' tests on the
     policy's old date). The next two were red on the web only, on timeouts: 86 and then 11 tests of pages this branch does not touch, each 15 to 35 s,
     "Timeout waiting for worker to respond", with 2.5 GB of memory free (a browser and a video call open). The failed files pass alone (4 files, 25
-    tests). Shared 120 and api 1862 were green in both. A load that is not another project's tests, which the runner does not see.
+    tests). Shared 120 and api 1862 were green in both. A load that is not another project's tests, which the runner does not see. The `/ship` run, with the browser and the call closed, was green on the first try (0 of 143 samples): shared 120, api
+    1862, web 2666 tests, licences 114 packages.
   - **Count since the CI race, `feature/web-design-admin` (2026-11-20):** one full `pnpm verify` run of the finished branch, green on the first try with the
     machine to itself (0 of 142 samples had another project's tests): shared 101, api 1811, web 2665 tests (+75 on 8b), licences ok.
   - **Count since the CI race, `feature/web-design-trading-tools` (2026-11-20):** one full `pnpm verify` run of the finished branch (before the `/ship` one),
