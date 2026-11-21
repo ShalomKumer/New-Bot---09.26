@@ -208,6 +208,14 @@ letterhead (the cell of the picture took the rest of the row; the cell of the na
 corners (a table with collapsed borders ignores a cell's rounded corners; the two button tables keep theirs separate). Both are
 fixed.
 
+**The design critique and the accessibility review** (2026-11-21, on the walked mails): nothing to change in the design. The
+accessibility review found one small thing, fixed: the dot of the footer's last line ("מסחר אוטומטי · [...]") was read aloud,
+unlike the one between the links; it is hidden from a screen reader now, and the operator's details are one constant
+(`OPERATOR_DETAILS`). Left as they are: "Google" and "API" inside Hebrew carry no `lang="en"` (names and technical terms, which
+WCAG 3.1.2 excepts); the plain text says "יש ללחוץ על הכפתור" where it shows the label and the link (the approved words);
+Outlook on a desktop draws the buttons square and some Gmail views drop the dark rules (the light letter stays whole) - stage 7
+tries the real clients.
+
 ### Decided at the build
 
 - **The privacy policy does not change, and its version does not move.** "For stage 4" above asked that the policy's text name

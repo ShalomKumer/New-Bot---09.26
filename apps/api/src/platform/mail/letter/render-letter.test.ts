@@ -136,7 +136,10 @@ describe('renderLetter: the letter in HTML', () => {
     expect(html).toContain('href="http://localhost:5173/legal/privacy"');
     expect(html).toContain('href="http://localhost:5173/contact"');
     expect(html).toContain('<span aria-hidden="true">·</span>');
-    expect(html).toContain('[שם המפעיל וכתובתו - לפני ההשקה]');
+    // The operator's line hides its dot from a screen reader too.
+    expect(html).toContain(
+      'מסחר אוטומטי<span aria-hidden="true"> · </span>[שם המפעיל וכתובתו - לפני ההשקה]',
+    );
   });
 
   it('hides the preheader in the letter', () => {

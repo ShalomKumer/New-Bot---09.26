@@ -15,7 +15,7 @@ import {
 } from './html-parts.js';
 import { timeLineOf } from './israel-time.js';
 import type { Letter } from './letter.types.js';
-import { greetingOf, NEVER_ASKED, OPERATOR_LINE, SITE_NAME } from './letter-words.js';
+import { greetingOf, NEVER_ASKED, OPERATOR_DETAILS, SITE_NAME } from './letter-words.js';
 import { OR_SHOWN } from './or-stills.js';
 
 /** Where the footer's two links go, on the site itself. */
@@ -103,7 +103,11 @@ const footerHtml = (reason: string, links: FooterLinks): string =>
       `${footerLinkHtml(links.privacy.label, links.privacy.url)}<span aria-hidden="true">·</span>${footerLinkHtml(links.contact.label, links.contact.url)}`,
       '0',
     ),
-    smallHtml(escapeHtml(OPERATOR_LINE), '0'),
+    // The same words as OPERATOR_LINE, its dot hidden from a screen reader like the one between the links.
+    smallHtml(
+      `${escapeHtml(SITE_NAME)}<span aria-hidden="true"> · </span>${escapeHtml(OPERATOR_DETAILS)}`,
+      '0',
+    ),
   ].join('\n');
 
 /**
