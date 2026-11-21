@@ -382,6 +382,15 @@ server's own limit (replies 20 and "read" 120 in 10 minutes); its reads have the
 "תשובה חדשה" (an answer not read yet - said even when the conversation was closed after it), "ממתינה לתשובה", "נענתה", "נסגרה"; for
 the operator "ממתינה לתשובה שלכם", "נפתחה מחדש" (while the message that opened it again is the last one), "ממתינה ללקוח", "טופלה".
 
+**The pages** (`feature/web-design-support-thread`, `docs/design/support-thread.md`, "What stage 4 built"). The person's are `/messages` and `/messages/:id`,
+under the guard that asks for a session and nothing else; the operator's are the inbox's reader and `/admin/messages/:id` (a phone), behind the admin guard. A
+conversation is read once it is **on screen**, with the time of the last message of the answer. On a wide screen the first row is chosen when the list opens, so the
+person's first conversation counts as read at once, and the operator's first conversation is opened - and **that look is recorded in the log** (`admin.message_view`) -
+at once. That is intended: it is on the screen. A phone opens nothing it was not asked to, a conversation is asked for once for each message (a re-render or the window
+crossing 900 px asks again for nothing), and a message with no conversation (a visitor's, a deleted account's) is whole in its row and asks for nothing. A reply and a
+"mark handled" ask the bar's number again; the number is `new-count` for a person and `waiting` for an admin with two-factor, read on every navigation, never announced,
+never stored, and hidden when it cannot be read.
+
 ## Other rules
 
 - **Query strings are parsed by `parseQuery`** (`platform/http/validate.ts`): `.strict()` schema, a parameter

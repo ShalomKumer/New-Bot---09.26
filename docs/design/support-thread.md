@@ -139,10 +139,70 @@ reference, names, lists, the two renderings of a list, the dialog of layout 5) o
   thread has no operator's box and a client's message reopens it; a failed record is not a sent reply; the limit; a key-shaped text on both sides; the sign's
   words and its single reading; the focus after a send, after an error and after "back"; nothing of the conversation on the device after a sign-out.
 
+## What stage 4 built (branch 10b, `feature/web-design-support-thread`, 2026-11-21)
+
+The pages of the two sketches, on the API of `feature/support-thread-api` (`docs/admin.md`, "The conversation"). No QA agent: it is the pages only.
+
+- **The person:** `/messages` ("הפניות שלי": the list and, from 900 px, the open conversation beside it; on a phone the rows are links) and `/messages/:id` (one
+  conversation on a page of its own, with "לכל הפניות"). Both are under `RequireAuth` **alone**: any signed-in account, verified or not and with documents to
+  accept or not, because the API asks for a session and nothing else (a test pins it). The ending of the contact form points a signed-in person to the page.
+- **The operator:** the inbox's reader holds the conversation and the reply box; each row says whose turn it is; on a phone the cards are replaced by link
+  rows and a page of its own, `/admin/messages/:id`, where "סימון כטופלה" keeps the operator on the page (the box goes, the note says the next message opens
+  it again, the focus goes to the heading).
+- **The bar:** a bell, the number and its words, on "הפניות שלי" - or, for an admin with two-factor, on "פניות" (the number of conversations that wait for the
+  support); a badge on the menu button on a phone. It is read on every navigation (the last request wins, an error hides it and says nothing) and never
+  announced. The link is also in the bar of an account that has not verified its address (**decided by the user, 2026-11-21**: it often writes about the
+  verification, and the answer stays on the site), with a menu that has no account row. An admin's bar keeps its six links: a seventh does not fit.
+- **Parts:** `conversation/` (the words, the checks of a reply, the mapping of a failure by its **code**, `useReplyBox`), `dna/conversation/` (`Thread`,
+  `ThreadHeading`, `ThreadFlag`, `ReplyBox`, `ReplyNote`), `api/threadsClient.ts` and the operator's additions, `contexts/UnreadCountContext.tsx` (below the
+  sign-in, so a change of person rebuilds it: S9), `pages/messages/`, `pages/admin/messages/` (`SupportReader`, `useAdminThread`, `AdminThreadPage`),
+  `lib/focusHandoff.ts`, and `bell.svg` (Tabler 3.48.0, the user's yes of 2026-11-20, C2).
+
+**Decisions of the build** (mine, in the plan the user approved on 2026-11-21, unless said otherwise):
+
+- **A closed conversation's note has no date**: the API tells the person nothing of when it was closed.
+- **The bell is on both sides**: one icon for "something waits for you", and no second download.
+- **A reply uses the shared rules** (`contactReplySchema`: one character is enough, 2,000 at most, plain text) and not the first message's ten. A text that is
+  too long is never cut: there is no `maxlength`, and the error names the limit.
+- **A send cannot start twice**, even for two events of one tick: `aria-disabled` stops a press only after the next draw, and each duplicate would cost one of
+  the 50 replies of the day and, on the operator's side, an entry of the log.
+- **The page branches on the error code, never the status**: the daily limit (429, the field turns read-only) is not the limit per address (429, an alert);
+  a reply that could not be recorded (503) is not the service being down (503); a conversation closed under a reply is loaded again.
+- **"Read" is sent only once the conversation is on screen**, with the time of the last message **of the answer**, never the clock; then the row flips and the
+  number is asked again. On a wide screen the first row is shown at once, so it counts as read, and for the operator **opening it is a recorded look**
+  (`admin.message_view`) at once. A phone opens nothing it was not asked to. The operator's conversation is asked for **once for each message**: not again for a
+  re-render or the window crossing 900 px.
+- **"Back" hands the focus to the row** (`lib/focusHandoff.ts`: the router state names the conversation, and `RouteFocus` leaves the focus to the page, which puts it
+  on the row once the list is there, or on the heading when the row is not).
+- **The reader is neither sticky nor a scroll box** (rule 22): a 3,149 px conversation keeps its box reachable by the page's own scroll.
+- **The list of the person has "load more"** for the API's cursor, so past fifty the older conversations are never lost in silence.
+
+**The walk** (the Browser pane, the real app on a temporary harness that answered the API from memory and was deleted; 1100, 1024, 900, 899 and 390 px, light and
+true dark, and the bar at 719/720, 899/900 and 1039/1040): no sideways scroll, no repeated id, no broken `aria-*` but the phone menu's (pre-existing), one `h1`,
+headings in order, no `disabled`, every list with `role="list"`, the lowest contrast 5.07:1 light and 6.51:1 dark, the layout switches exactly at 900 and not at 899.
+The send, offline, limit-of-the-day, not-recorded, closed and reopened flows were run with real events. **The walk found two things the tests could not, both fixed:**
+a person's bar (three links, a bell with a number, the name, the way out) overflowed the window by up to 15 px at 720 px and needs 880 px at its widest, so its links
+now sit in the bar from 900 px and in the menu below it; an admin's bar overflowed at 1040 px with a 27-character name and a two-digit number, so the name leaves the bar
+below 1280 px (the link is its icon, and its name stays for a screen reader) and the number the eye reads is never wider than "99+". It also showed "שליחה" narrow on a
+phone, where the sketch has it full width (fixed). The pane's screenshot of a 390 px window is cropped on the right; the phone was seen through the real app in an
+iframe of that width.
+
+**The reviews:** the accessibility review found no critical and no major thing and three minor ones, left on purpose: the "שולחים..." status arrives with its text (every
+outcome is said anyway), a keyboard user passes every row of a long list to reach the box (as in the inbox), and what could not be measured; the design critique found nothing
+to change and one state not walked (the person's empty state, covered by tests). **Not seen:** a real screen reader on the send and error flows, Windows high contrast, a
+320 px window, an axe run, the empty state in a browser.
+
+**Known:** the list, panel and row components of a wide list still live in `dna/admin/` and the person's page imports them from there; moving them to a neutral folder is
+a pure move for the clean-up branch (item 12).
+
+## Decided at the build
+
+- **The number of replies a day** per account: 50, and none for the operator (an admin with two-factor, every reply in the log). Decided by the user, 2026-11-20.
+- **The name of the link** in the client's bar: "הפניות שלי". Decided by the user, 2026-11-20.
+- **The privacy policy's text** for the conversation: written in `feature/support-thread-api` (version 2026-11-21); the lawyer's review is still open (L1, L5, L7).
+
 ## Open for the user
 
-- **The number of replies a day** per account (S3), and whether the operator has a limit too.
-- **The name of the link** in the client's bar ("הפניות" today, the same word as the operator's).
 - **The notice by email** of a new reply: stage 7, with a real mail provider.
-- **The privacy policy's text** for the conversation and the lawyer's review (L1, L5, L7).
+- **The lawyer's review** of the privacy policy's text for the conversation (L1, L5, L7).
 - **Carried over:** `imageUrl` of a strategy, Or's idle sway (WCAG 2.2.2), the site's name and logo, and the identifier, the secret and the alert message (stage 5).
