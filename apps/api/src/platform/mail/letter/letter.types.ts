@@ -23,6 +23,7 @@ export type OrFace = 'happy' | 'calm';
 /** The one button of a mail, with its link written in full under it (rule 31). */
 export interface LetterAction {
   readonly label: string;
+  /** An address on the site, or a path of it (`/forgot-password`) that the letter puts on the site's address. */
   readonly url: string;
   /** `primary` (orange) only where the mail asks for a step; `outline` for a remedy, an irreversible step or money. */
   readonly kind: 'primary' | 'outline';

@@ -2,6 +2,7 @@ import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../../app.js';
 import { createLogger } from '../../../platform/logger.js';
+import { createLetterMailer } from '../../../platform/mail/letter/letter-mailer.js';
 import { createMemoryMailer, type OutgoingEmail } from '../../../platform/mail/mailer.js';
 import {
   createTestEnv,
@@ -978,12 +979,13 @@ describe('POST /api/account/email/confirm', () => {
 describe('the service called without the route', () => {
   const serviceFor = () => {
     const logger = createLogger(env);
+    const letters = createLetterMailer({ mailer, webAppUrl: env.WEB_APP_URL });
     return createEmailChangeService({
       env,
       logger,
-      mailer,
+      mailer: letters,
       sessions: createAuthService({ env, logger }),
-      twoFactor: createTwoFactorService({ env, logger, mailer }),
+      twoFactor: createTwoFactorService({ env, logger, mailer: letters }),
     });
   };
   const meta = { ip: '127.0.0.1', userAgent: 'test' };

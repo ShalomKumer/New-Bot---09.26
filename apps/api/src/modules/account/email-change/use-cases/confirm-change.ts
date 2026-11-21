@@ -2,7 +2,7 @@ import { randomUrlSafeToken, sha256Hex } from '../../../../platform/crypto/rando
 import { isDuplicateKeyOn } from '../../../../platform/db/mongo-errors.js';
 import { UnauthorizedError } from '../../../../platform/http/errors.js';
 import type { Logger } from '../../../../platform/logger.js';
-import type { Mailer } from '../../../../platform/mail/mailer.js';
+import type { LetterMailer } from '../../../../platform/mail/letter/letter-mailer.js';
 import type { AuditService } from '../../../audit/audit.service.js';
 import type { PublicUser, RequestMeta, SessionIssuer } from '../../../auth/auth.types.js';
 import { EmailVerificationTokenModel } from '../../../auth/email-verification/email-verification-token.model.js';
@@ -21,7 +21,7 @@ import { InvalidEmailChangeTokenError } from '../email-change.errors.js';
 export interface ConfirmChangeDependencies {
   readonly audit: AuditService;
   readonly logger: Logger;
-  readonly mailer: Mailer;
+  readonly mailer: LetterMailer;
   readonly sessions: SessionIssuer;
   /** The "this was not me" link into our own web app, with the token in the fragment. */
   readonly undoUrl: (token: string) => string;
@@ -55,6 +55,10 @@ export const createConfirmChange =
     if (user === null || user.status !== 'active') throw new UnauthorizedError();
 
     const now = new Date();
+    // One moment for the undo row and the mail, so the time the mail shows is the one the link dies at.
+    const undoExpiresAt = new Date(
+      now.getTime() + EMAIL_CHANGE_UNDO_TTL_DAYS * 24 * 60 * 60 * 1000,
+    );
     const stored = await EmailChangeTokenModel.findOne({ tokenHash: sha256Hex(token) });
     if (stored === null) return fail('unknown');
     if (!stored.userId.equals(user._id)) return fail('wrong_user');
@@ -94,7 +98,7 @@ export const createConfirmChange =
           tokenHash: sha256Hex(undo.token),
           restoreEmail: stored.fromEmail,
           hadGoogle: typeof user.googleId === 'string',
-          expiresAt: new Date(now.getTime() + EMAIL_CHANGE_UNDO_TTL_DAYS * 24 * 60 * 60 * 1000),
+          expiresAt: undoExpiresAt,
         });
       }
       updated = await UserModel.findOneAndUpdate(
@@ -168,6 +172,8 @@ export const createConfirmChange =
               stored.newEmail,
               undoUrl(undo.token),
               EMAIL_CHANGE_UNDO_TTL_DAYS,
+              now,
+              undoExpiresAt,
             ),
           ),
         )

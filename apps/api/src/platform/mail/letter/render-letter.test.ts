@@ -212,6 +212,20 @@ describe('renderLetter: what it refuses and fixes', () => {
     ).toThrow(LetterLinkError);
   });
 
+  it('puts a path of the site on the site address, and checks it as any other link', () => {
+    const { text, html } = renderLetter(
+      full({ action: { label: 'איפוס הסיסמה', url: '/forgot-password', kind: 'outline' } }),
+      SITE,
+    );
+    expect(text).toContain('\nhttp://localhost:5173/forgot-password\n');
+    expect(html).toContain('href="http://localhost:5173/forgot-password"');
+    // Two slashes after the site's own address are still a path of the site, never another host.
+    expect(
+      renderLetter(full({ action: { label: 'x', url: '//evil.example/x', kind: 'primary' } }), SITE)
+        .text,
+    ).toContain('\nhttp://localhost:5173//evil.example/x\n');
+  });
+
   it('accepts a link with a fragment, as the reset and undo links are made', () => {
     const url = 'http://localhost:5173/reset-password#token=abc';
     expect(

@@ -8,7 +8,7 @@ import {
 import type { Env } from '../../../platform/env.js';
 import { AppError } from '../../../platform/http/errors.js';
 import type { Logger } from '../../../platform/logger.js';
-import type { Mailer } from '../../../platform/mail/mailer.js';
+import type { LetterMailer } from '../../../platform/mail/letter/letter-mailer.js';
 import { UserModel } from '../../users/user.model.js';
 import { AccountLockedError } from '../auth.service.js';
 import { claimTwoFactorAttempt, type CodeAttempt } from '../password/lockout.js';
@@ -132,7 +132,7 @@ export interface TwoFactorServiceDependencies {
   readonly env: Env;
   readonly logger: Logger;
   /** Tells the owner when a backup code was spent. */
-  readonly mailer: Mailer;
+  readonly mailer: LetterMailer;
 }
 
 /** Builds the two-factor service: the sealed secret, the code check on its own lock, replay protection and the backup codes. */
@@ -191,8 +191,9 @@ export const createTwoFactorService = ({
     if (spent === null) throw new TwoFactorRefusedError('wrong_code', attempt);
 
     const backupCodesLeft = spent.twoFactorBackupCodes?.length ?? 0;
+    const usedAt = new Date();
     void Promise.resolve()
-      .then(() => mailer.send(backupCodeUsedEmail(spent, backupCodesLeft)))
+      .then(() => mailer.send(backupCodeUsedEmail(spent, backupCodesLeft, usedAt)))
       .catch((error: unknown) => {
         logger.error(
           { err: error, userId: String(userId) },

@@ -1,6 +1,6 @@
 import type { Env } from '../../../platform/env.js';
 import type { Logger } from '../../../platform/logger.js';
-import type { Mailer } from '../../../platform/mail/mailer.js';
+import type { LetterMailer } from '../../../platform/mail/letter/letter-mailer.js';
 import type { AddressClaimService } from '../address-claim/address-claim.service.js';
 import type { RequestMeta } from '../auth.types.js';
 
@@ -32,7 +32,7 @@ export interface PasswordResetService {
 export interface PasswordResetDependencies {
   readonly env: Env;
   readonly logger: Logger;
-  readonly mailer: Mailer;
+  readonly mailer: LetterMailer;
   /** Where an account that never verified its address is sent instead of a reset link. */
   readonly addressClaims: AddressClaimService;
 }

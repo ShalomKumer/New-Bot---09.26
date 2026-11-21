@@ -1,6 +1,6 @@
 import type { AuditAction } from '@app/shared';
 import type { Logger } from '../../../platform/logger.js';
-import type { Mailer } from '../../../platform/mail/mailer.js';
+import type { LetterMailer } from '../../../platform/mail/letter/letter-mailer.js';
 import type { AuditService } from '../../audit/audit.service.js';
 import type { RequestMeta } from '../../auth/auth.types.js';
 import { backupCodesRenewedEmail } from '../../auth/two-factor/backup-codes-email.js';
@@ -35,7 +35,7 @@ export type Recorder = ReturnType<typeof createRecorder>;
 
 export interface TellTheOwnerDependencies {
   readonly logger: Logger;
-  readonly mailer: Mailer;
+  readonly mailer: LetterMailer;
 }
 
 /** The owner hears of it. A mail outage must neither hold the answer nor turn it into a failure. */
@@ -46,10 +46,13 @@ export const createTellTheOwner =
     userId: string,
     change: TwoFactorChange | 'codes',
   ): void => {
+    const at = new Date();
     void Promise.resolve()
       .then(() =>
         mailer.send(
-          change === 'codes' ? backupCodesRenewedEmail(user) : twoFactorChangedEmail(user, change),
+          change === 'codes'
+            ? backupCodesRenewedEmail(user, at)
+            : twoFactorChangedEmail(user, change, at),
         ),
       )
       .catch((error: unknown) => {

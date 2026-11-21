@@ -23,5 +23,14 @@ export const OPERATOR_LINE = `${SITE_NAME} · [שם המפעיל וכתובתו 
 export const BECAUSE_ACCOUNT =
   'קיבלת את ההודעה כי זו כתובת החשבון שלך. הודעות אבטחה על החשבון נשלחות תמיד.';
 
+/** How long a link lasts, in words: "שעה", "24 שעות", "7 ימים", "15 דקות". */
+export const durationWords = (minutes: number): string => {
+  const days = minutes / (24 * 60);
+  if (Number.isInteger(days) && days >= 2) return `${String(days)} ימים`;
+  const hours = minutes / 60;
+  if (Number.isInteger(hours)) return hours === 1 ? 'שעה' : `${String(hours)} שעות`;
+  return `${String(minutes)} דקות`;
+};
+
 /** After a request that may be a stranger's: nothing happens without the link. */
 export const IGNORE_IF_NOT_YOU = 'אם לא ביקשת זאת, אפשר להתעלם מהודעה זו - דבר לא ישתנה.';

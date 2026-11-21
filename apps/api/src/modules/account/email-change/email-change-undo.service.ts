@@ -2,7 +2,7 @@ import { sha256Hex } from '../../../platform/crypto/random-token.js';
 import { isDuplicateKeyOn } from '../../../platform/db/mongo-errors.js';
 import { AppError, ValidationError } from '../../../platform/http/errors.js';
 import type { Logger } from '../../../platform/logger.js';
-import type { Mailer } from '../../../platform/mail/mailer.js';
+import type { LetterMailer } from '../../../platform/mail/letter/letter-mailer.js';
 import { createAuditService } from '../../audit/audit.service.js';
 import type { RequestMeta } from '../../auth/auth.service.js';
 import { EmailVerificationTokenModel } from '../../auth/email-verification/email-verification-token.model.js';
@@ -52,7 +52,7 @@ export interface EmailChangeUndoService {
 
 export interface EmailChangeUndoDependencies {
   readonly logger: Logger;
-  readonly mailer: Mailer;
+  readonly mailer: LetterMailer;
   readonly twoFactor: TwoFactorService;
 }
 
@@ -199,7 +199,7 @@ export const createEmailChangeUndoService = ({
           googleUnlinked: !stored.hadGoogle && typeof user.googleId === 'string',
         },
       });
-      const notify = (message: Parameters<Mailer['send']>[0], what: string): void => {
+      const notify = (message: Parameters<LetterMailer['send']>[0], what: string): void => {
         void Promise.resolve()
           .then(() => mailer.send(message))
           .catch((error: unknown) => {
@@ -213,12 +213,13 @@ export const createEmailChangeUndoService = ({
           emailChangeUndoneEmail(
             { email: user.email, displayName: user.displayName },
             stored.restoreEmail,
+            now,
           ),
           'email-change-undone',
         );
       }
       notify(
-        passwordChangedEmail({ email: stored.restoreEmail, displayName: user.displayName }),
+        passwordChangedEmail({ email: stored.restoreEmail, displayName: user.displayName }, now),
         'password-changed',
       );
 

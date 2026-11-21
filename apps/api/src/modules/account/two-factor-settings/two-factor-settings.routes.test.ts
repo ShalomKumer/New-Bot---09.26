@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../../app.js';
+import { createLetterMailer } from '../../../platform/mail/letter/letter-mailer.js';
 import { createMemoryMailer } from '../../../platform/mail/mailer.js';
 import {
   createTestEnv,
@@ -26,7 +27,8 @@ const env = createTestEnv();
 const logger = createTestLogger(env);
 const mailer = createMemoryMailer();
 const app = createApp({ env, logger, isDatabaseConnected: () => true, mailer });
-const twoFactor = createTwoFactorService({ env, logger, mailer });
+const letters = createLetterMailer({ mailer, webAppUrl: env.WEB_APP_URL });
+const twoFactor = createTwoFactorService({ env, logger, mailer: letters });
 
 afterEach(() => {
   mailer.clear();
@@ -835,7 +837,12 @@ describe('enable, when the pending secret is replaced while the code is being ch
         return step;
       },
     };
-    const service = createTwoFactorSettingsService({ logger, mailer, sessions, twoFactor: racing });
+    const service = createTwoFactorSettingsService({
+      logger,
+      mailer: letters,
+      sessions,
+      twoFactor: racing,
+    });
 
     await expect(
       service.enable(admin.id, { code: totpNow(first) }, { ip: undefined, userAgent: undefined }),

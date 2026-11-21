@@ -1,6 +1,7 @@
 import { Types } from 'mongoose';
 import { describe, expect, it, vi } from 'vitest';
 import { DecryptionFailedError } from '../../../platform/crypto/secret-box.js';
+import { createLetterMailer } from '../../../platform/mail/letter/letter-mailer.js';
 import { createMemoryMailer } from '../../../platform/mail/mailer.js';
 import {
   createTestEnv,
@@ -25,7 +26,11 @@ useMemoryMongo();
 
 const env = createTestEnv();
 const mailer = createMemoryMailer();
-const service = createTwoFactorService({ env, logger: createTestLogger(env), mailer });
+const service = createTwoFactorService({
+  env,
+  logger: createTestLogger(env),
+  mailer: createLetterMailer({ mailer, webAppUrl: env.WEB_APP_URL }),
+});
 
 const makeUser = (email = 'admin@example.com') =>
   UserModel.create({ email, displayName: 'Admin', passwordHash: 'x'.repeat(40) });

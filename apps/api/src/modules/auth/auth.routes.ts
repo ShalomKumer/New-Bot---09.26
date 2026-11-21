@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { Env } from '../../platform/env.js';
 import type { Logger } from '../../platform/logger.js';
-import type { Mailer } from '../../platform/mail/mailer.js';
+import type { LetterMailer } from '../../platform/mail/letter/letter-mailer.js';
 import { requireJsonBody, validateBody } from '../../platform/http/validate.js';
 import {
   loginSchema,
@@ -39,7 +39,7 @@ import { createTwoFactorService } from './two-factor/two-factor.service.js';
 export interface AuthRouterDependencies {
   readonly env: Env;
   readonly logger: Logger;
-  readonly mailer: Mailer;
+  readonly mailer: LetterMailer;
   /** Absent when Google sign-in is not configured: its routes then simply do not exist. */
   readonly googleClient?: GoogleOAuthClient | undefined;
 }

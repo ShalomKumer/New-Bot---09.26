@@ -4,7 +4,7 @@ import { isDuplicateKeyOn } from '../../../platform/db/mongo-errors.js';
 import type { Env } from '../../../platform/env.js';
 import { AppError, ConflictError, ValidationError } from '../../../platform/http/errors.js';
 import type { Logger } from '../../../platform/logger.js';
-import type { Mailer } from '../../../platform/mail/mailer.js';
+import type { LetterMailer } from '../../../platform/mail/letter/letter-mailer.js';
 import { createAuditService } from '../../audit/audit.service.js';
 import { createLegalService } from '../../legal/legal.service.js';
 import { UserModel } from '../../users/user.model.js';
@@ -60,7 +60,7 @@ export interface AddressClaimService {
 export interface AddressClaimDependencies {
   readonly env: Env;
   readonly logger: Logger;
-  readonly mailer: Mailer;
+  readonly mailer: LetterMailer;
   readonly sessions: SessionIssuer;
 }
 
@@ -93,6 +93,8 @@ export const createAddressClaimService = ({
       const now = new Date();
       const token = randomUrlSafeToken(32);
       const tokenHash = sha256Hex(token);
+      // One moment for the row and the mail, so the time the mail shows is the one the link dies at.
+      const expiresAt = new Date(now.getTime() + ADDRESS_CLAIM_TTL_MINUTES * 60 * 1000);
 
       // One atomic write is both the cooldown and the new link: it matches only a row mailed a minute ago or
       // more, and when it matches nothing it tries to INSERT the address - which the unique index refuses
@@ -107,7 +109,7 @@ export const createAddressClaimService = ({
             $set: {
               tokenHash,
               sentAt: now,
-              expiresAt: new Date(now.getTime() + ADDRESS_CLAIM_TTL_MINUTES * 60 * 1000),
+              expiresAt,
             },
             $unset: { usedAt: 1 },
           },
@@ -122,7 +124,9 @@ export const createAddressClaimService = ({
       }
 
       try {
-        await mailer.send(addressClaimEmail(email, claimUrl(token), ADDRESS_CLAIM_TTL_MINUTES));
+        await mailer.send(
+          addressClaimEmail(email, claimUrl(token), ADDRESS_CLAIM_TTL_MINUTES, expiresAt),
+        );
       } catch (error) {
         // A link nobody received is worth nothing, and the person should be able to ask again at once.
         logger.error({ err: error }, 'Failed to send the address-claim link');

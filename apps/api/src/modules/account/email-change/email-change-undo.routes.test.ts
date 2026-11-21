@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../../app.js';
+import { createLetterMailer } from '../../../platform/mail/letter/letter-mailer.js';
 import { createMemoryMailer, type OutgoingEmail } from '../../../platform/mail/mailer.js';
 import {
   createTestEnv,
@@ -165,12 +166,13 @@ describe('the link in the old address mail', () => {
   it('is not made, and no mail is sent, when the old address was never verified', async () => {
     const user = await makeUser({ emailVerified: false });
     const logger = createTestLogger(env);
+    const letters = createLetterMailer({ mailer, webAppUrl: env.WEB_APP_URL });
     const service = createEmailChangeService({
       env,
       logger,
-      mailer,
+      mailer: letters,
       sessions: createAuthService({ env, logger }),
-      twoFactor: createTwoFactorService({ env, logger, mailer }),
+      twoFactor: createTwoFactorService({ env, logger, mailer: letters }),
     });
     const meta = { ip: '127.0.0.1', userAgent: 'test' };
     await service.request(
@@ -432,8 +434,15 @@ describe('POST /api/auth/email-change-undo', () => {
     await vi.waitFor(() => expect(mailer.sent).toHaveLength(2));
     const off = mailsTo(NEW_EMAIL)[0]!;
     expect(off.text).toContain(EMAIL);
-    expect(off.text).not.toMatch(/https?:\/\//);
-    expect(off.html).not.toContain('href');
+    // No button and no token: its only links are the footer's two, which every mail has (docs/design/emails.md, rule 33).
+    expect(off.text.match(/https?:\/\/\S+/g)).toEqual([
+      'http://localhost:5173/legal/privacy',
+      'http://localhost:5173/contact',
+    ]);
+    expect(off.html?.match(/href="[^"]*"/g)).toEqual([
+      'href="http://localhost:5173/legal/privacy"',
+      'href="http://localhost:5173/contact"',
+    ]);
     const back = mailsTo(EMAIL)[0]!;
     expect(back.subject).toBe('הסיסמה שלך שונתה');
   });
