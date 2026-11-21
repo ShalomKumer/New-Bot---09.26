@@ -153,6 +153,88 @@ the plain-text twin without markup. The outline button's 2 px edge is `ink` on t
 Stage 4: the frame and its twin as above, the nineteen mails as content, the two stills, and the tests. Stage 7: the provider, the sender, and the real-client check. A mail that tells a person about a waiting proposal (`docs/design/data-pages.md`)
 waits for stage 7 as well; it would be a twentieth mail, with a happy or calm Or only if the user decides, and no figure in it.
 
+## What stage 4 built (branch 11, `feature/web-design-emails`, 2026-11-21)
+
+Plan approved by the user on 2026-11-21, planned on Opus, one advisor call before the first chunk, a QA agent once (the user's
+yes: the branch touches twelve modules and the mails that carry the reset and the undo links). Nothing in `apps/web` changed.
+
+**The way a mail goes out.** A service builds a `Letter` - what the mail says, and nothing else - and sends it through the letter
+mailer; the letter mailer draws it and hands an `OutgoingEmail` (the HTML, its plain-text twin and Or's picture) to the provider
+(`Mailer`: the console in development, a memory in the tests, a real one in stage 7). `app.ts` builds the letter mailer once, with
+`WEB_APP_URL` for the footer's links, so no service needs the site's address for them.
+
+`apps/api/src/platform/mail/letter/`, one job a file:
+
+| File               | Its job                                                                                                                          |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| `letter.types.ts`  | `Letter`: subject, preheader, heading, the name it greets (or none), lines of typed runs, note, action, after, times, reason, Or |
+| `runs.ts`          | `line`, `strong`, `ltr` (the runs of a paragraph), `plainOf`, `singleLine`                                                       |
+| `letter-words.ts`  | the shared words: the site's name, the greeting, the line under a button, the footer, `durationWords`                            |
+| `email-palette.ts` | the colours of both themes                                                                                                       |
+| `israel-time.ts`   | "2 בנובמבר 2026, 14:32" from `Intl`'s parts in `Asia/Jerusalem`, and the two time lines                                          |
+| `or-stills.ts`     | Or's two PNGs, read once from `apps/api/assets/mail/`, with their `cid`                                                          |
+| `html-parts.ts`    | the HTML pieces: layout tables, paragraphs, the note, the button and its link in full, the footer's links                        |
+| `email-frame.ts`   | the letter as a whole document: `lang="he" dir="rtl"`, its title, the dark and phone rules, the letterhead, the rule, the footer |
+| `text-frame.ts`    | the plain-text twin                                                                                                              |
+| `render-letter.ts` | a `Letter` and the site to an `OutgoingEmail`; refuses a button off the site                                                     |
+| `letter-mailer.ts` | what the services send through                                                                                                   |
+
+**The nineteen** are the twelve files of the table, each now content only (`bot-notifier.ts`'s two mails moved to
+`bots/bot-notifier-emails.ts`). The words are the approved sketch's (round 2), which are the code's; a link's time is the same
+`expiresAt` the token's row stores (one moment for both), and a notice's time is the moment of the act. The `OutgoingEmail` gained
+`images` (an inline picture by `cid`); the provider of stage 7 must send it as an inline attachment.
+
+**Or's stills** are `apps/api/assets/mail/or-calm.png` and `or-happy.png`, 192 by 226 pixels (shown at 96, 80 on a phone),
+drawn by headless Chrome from the sketch's own two SVGs, which sit beside them; `SOURCE.md` says how and pins their SHA-256.
+
+**The tests.** `every-letter.test.ts` builds the nineteen with example data (`src/test/letters.ts`) and checks each against the
+table and rules 29 to 33: the code's subject; a Hebrew right-to-left document with one heading and presentation tables; nothing
+loaded from outside and no link off the site; Or's face of the table (one happy, thirteen calm, five without) with `alt=""`; the
+button of the table with its label; an absolute Israel time, an "until" line exactly where a link dies, and no countdown; the
+same footer; the same words in the same order in the plain-text twin, with the same link; no line over 400 characters; the five
+mails that name no one; hostile and very long names. A source scan in it fails for any module that imports the raw mailer or
+`escapeHtml`, so no mail can skip the letter. Beside it: `render-letter.test.ts` (escaping, the isolation of numbers that never
+breaks an entity, the refused links, the one-line subject and name), `israel-time.test.ts` (summer time on both sides of each
+change, midnight, no invisible mark), `email-palette.test.ts` (every pair in both themes), `or-stills.test.ts`,
+`letter-mailer.test.ts` and `letter-words.test.ts`. Four planted bugs (an orange button where the table says outline, a module
+with its own HTML, numbers isolated after escaping, a greeting in a mail that must name no one) were each caught.
+
+**The browser walk** (the Browser pane, 2026-11-21): the nineteen mails, each with ordinary names and with long and hostile ones
+(38 files, Or put in by a data URI for the browser only), at 360 and 660 px, in light and in dark. At 360 px none scrolls
+sideways, every button and every footer link is 44 px high, Or is 80 px and the heading 22 px; at 660 px Or is 96 px and the
+heading 24 px; in dark every coloured element takes the dark value of `email-palette.ts`. A hostile name is text, a long address
+breaks, and the button fills the width of a phone. **It found two things the tests could not:** Or stood in the middle of the
+letterhead (the cell of the picture took the rest of the row; the cell of the name takes it now), and both buttons had square
+corners (a table with collapsed borders ignores a cell's rounded corners; the two button tables keep theirs separate). Both are
+fixed.
+
+### Decided at the build
+
+- **The privacy policy does not change, and its version does not move.** "For stage 4" above asked that the policy's text name
+  the mails the site sends. It already does: what is collected includes the mails the site sends (a link to verify an address or
+  to reset a password, for example), what it is used for includes sending messages about the account, "and no marketing", and the
+  mail provider is a named recipient. The letter adds no data, no tracking and no third party, so nothing in the policy became
+  untrue (iron rule L1).
+- **The folder is `platform/mail/letter/`,** not the `layout/` this document first named: it holds the content type and the
+  mailer as well as the layout. The three file names it gave are kept.
+- **A button may link to a path of the site** (`/forgot-password` in the three notices of rows 8, 9 and 12); the letter puts it on
+  the site's address and checks it like any other link, so those mails needed no new dependency.
+- **The time lines** are "הקישור תקף עד <date>, <time> (שעון ישראל)" and "<verb> ב-<date>, <time> (שעון ישראל)", the verb in the
+  words of the mail ("בוצע", "הוחלפה", "נמחק", ...). The address change carries both: when it was changed, and until when the undo
+  link works.
+- **A number is isolated only in the mail's own words,** after the text is split and before each piece is escaped; a person's
+  text (a name, a strategy, an address) is never split. Isolating after escaping would have broken `&#39;` and the escaped
+  markup of a hostile name.
+- **The HTML breaks its lines at every table and row,** far under the 998 characters SMTP allows for a line.
+- **The happy still is the sketch's** (smiling eyes and four short orange strokes); the site's own happy face (`faces.ts`) has
+  dot eyes and no strokes. The user approved the sketch's; if the user wants the site's face in the welcome mail, it is one SVG
+  to change and one PNG to draw again.
+- **The mail an undo sends to the address taken off** now carries the footer's two links, as every mail does; its test said "no
+  link at all" and now says "the footer's two and no other" (still no token).
+
+**Not measured:** any real mail client (Gmail, Outlook, Apple Mail, a phone), and a real provider's handling of the inline
+picture - both stage 7. The console mailer of development logs the plain text only.
+
 ## Open for the user
 
 - Or in one of the five mails that have none (the data copy, the deletion, the two bot mails) - a change of one row of the table.

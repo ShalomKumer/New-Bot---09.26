@@ -148,9 +148,15 @@ Every attempt is written to the audit log (`auth.email_verification_sent`,
 
 ## Sending email
 
-`platform/mail/mailer.ts` defines the `Mailer` interface. In development the
-**console mailer** writes each email to the log, so the link can be copied
-from the terminal (`pnpm --filter @app/api dev`, look for
+A mail is content (a `Letter`), and `platform/mail/letter/` puts it in the
+one letter every mail of the site shares - the heading, Or, the button with
+its link written in full, the time in Israel time and the footer, in HTML and
+in plain text (`docs/design/emails.md`, "What stage 4 built"). The services
+send through that letter mailer; `platform/mail/mailer.ts` defines the
+`Mailer` interface under it, the provider. In development the
+**console mailer** writes each email's plain text to the log, so the link can
+be copied from the terminal (`pnpm --filter @app/api dev`, look for
 `"Email written to the log"`). It refuses to start in `NODE_ENV=production`:
 a real provider (planned: Resend over HTTPS) must be wired in `app.ts` before
-the first production deploy.
+the first production deploy, and it must send the letter's picture as an
+inline attachment by its `cid`.

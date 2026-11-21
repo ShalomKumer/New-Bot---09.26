@@ -9,7 +9,7 @@ pnpm monorepo, Node 22. `apps/api` (Express 5 + TS, Mongoose 9) · `apps/web` (R
 Tailwind 4 + React Router 8) · `packages/shared` (Zod schemas + domain types). Tests: Vitest +
 Supertest + mongodb-memory-server (api), Vitest + Testing Library + jsdom (web). UI: Hebrew RTL, light default + dark;
 the look is the approved DNA of `docs/design.md` (a clean product with stickers and a mascot) - the target of stage 4 - and
-`apps/web` keeps its Apple-style tokens until a page is rebuilt (the DNA is built as a scoped layer in `apps/web/src/dna/`, `docs/design/foundations.md`; the eight sign-in pages, the legal pages, the acceptance page, the system pages (404, two-factor needed, something went wrong, the loading screens) and the home page (the visitor's page and the control panel) and the help, contact, account and trading pages (with the operator's tools: the create page, the time-frame list and the guide editor) and the operator's five screens (the people, the log, the report, the inbox) and the conversation with the client ("הפניות שלי", the inbox's thread and box, the sign in the bar) use it since stage 4, branches 2 to 10, the others move one branch at a time).
+`apps/web` keeps its Apple-style tokens until a page is rebuilt (the DNA is built as a scoped layer in `apps/web/src/dna/`, `docs/design/foundations.md`; the eight sign-in pages, the legal pages, the acceptance page, the system pages (404, two-factor needed, something went wrong, the loading screens) and the home page (the visitor's page and the control panel) and the help, contact, account and trading pages (with the operator's tools: the create page, the time-frame list and the guide editor) and the operator's five screens (the people, the log, the report, the inbox) and the conversation with the client ("הפניות שלי", the inbox's thread and box, the sign in the bar) use it since stage 4, branches 2 to 10, the others move one branch at a time; every email is the letter with Or of `docs/design/emails.md` since branch 11).
 
 ## Commands
 
@@ -179,7 +179,10 @@ The user's full Git standards (2026-11-02) are `docs/git.md`; read it when a tas
   then the map; never a verified account, an admin, a suspended or closing one, or an address held for an undo)
   and a VERIFIED account is made with the name and password chosen at that moment, never ones typed with the
   request (see `docs/email-verification.md`, "An address held by an account that never verified it").
-  Emails go through `platform/mail/mailer.ts`; the console mailer refuses to run in production.
+  Every email is content (a `Letter`) put in one letter by `platform/mail/letter/` (`docs/design/emails.md`: the heading, Or by
+  `cid`, one button with its link in full, the time in Israel time, the same footer, a plain-text twin; a button off the site is
+  refused, and a test fails for a module that builds a raw mail or its HTML), then sent through `platform/mail/mailer.ts`; the
+  console mailer refuses to run in production.
 
 ## Iron rules (the user's, 2026-10-15 - for this project and every project after it)
 
