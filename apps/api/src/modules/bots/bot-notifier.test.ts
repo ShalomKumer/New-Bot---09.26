@@ -1,7 +1,8 @@
 import { Types } from 'mongoose';
 import { describe, expect, it, vi } from 'vitest';
 import type { Logger } from '../../platform/logger.js';
-import { createMemoryMailer } from '../../platform/mail/mailer.js';
+import { createLetterMailer } from '../../platform/mail/letter/letter-mailer.js';
+import { createMemoryMailer, type MemoryMailer } from '../../platform/mail/mailer.js';
 import { connectionAccountFixture, createTestEnv, useMemoryMongo } from '../../test/helpers.js';
 import { ConnectionModel } from '../connections/connection.model.js';
 import { UserModel } from '../users/user.model.js';
@@ -16,10 +17,14 @@ const fakeLogger = () => {
   return { logger: { error } as unknown as Logger, error };
 };
 
+/** The mails go through the letter, as in the app, into a memory. */
+const lettersInto = (mailer: MemoryMailer, webAppUrl = env.WEB_APP_URL) =>
+  createLetterMailer({ mailer, webAppUrl });
+
 const setup = () => {
   const mailer = createMemoryMailer();
   const { logger, error } = fakeLogger();
-  const notifier = createBotNotifier({ env, logger, mailer });
+  const notifier = createBotNotifier({ env, logger, mailer: lettersInto(mailer) });
   return { mailer, error, notifier };
 };
 
@@ -123,7 +128,7 @@ describe('strategyDeactivated', () => {
     const notifier = createBotNotifier({
       env: createTestEnv({ WEB_APP_URL: 'http://localhost:5173/' }),
       logger: fakeLogger().logger,
-      mailer,
+      mailer: lettersInto(mailer, 'http://localhost:5173/'),
     });
     const botId = new Types.ObjectId();
     await connectUser((await createUser('alice@example.com'))._id, botId);
@@ -192,7 +197,7 @@ describe('strategyDeactivated', () => {
 
   it('never rejects, even when the database lookup itself fails', async () => {
     const { logger, error } = fakeLogger();
-    const notifier = createBotNotifier({ env, logger, mailer: createMemoryMailer() });
+    const notifier = createBotNotifier({ env, logger, mailer: lettersInto(createMemoryMailer()) });
 
     await expect(
       notifier.strategyDeactivated({ id: 'not-an-object-id', name: 'Strategy' }),

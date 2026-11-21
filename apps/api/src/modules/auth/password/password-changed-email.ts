@@ -1,5 +1,6 @@
-import { escapeHtml } from '../../../platform/mail/escape-html.js';
-import type { OutgoingEmail } from '../../../platform/mail/mailer.js';
+import type { Letter } from '../../../platform/mail/letter/letter.types.js';
+import { BECAUSE_ACCOUNT } from '../../../platform/mail/letter/letter-words.js';
+import { line, strong } from '../../../platform/mail/letter/runs.js';
 
 export interface PasswordChangedRecipient {
   readonly email: string;
@@ -7,24 +8,25 @@ export interface PasswordChangedRecipient {
 }
 
 /**
- * Sent after a password change - a reset, or a change made while signed in. If the owner did not
- * do it, this email is how they find out; it points at the reset, which works without the old
- * password.
+ * Sent after a password change - a reset, or a change made while signed in (row 8 of `docs/design/emails.md`). If the owner
+ * did not do it, this email is how they find out; its outline button goes to the reset, which works without the old password
+ * and carries no secret.
  */
-export const passwordChangedEmail = (to: PasswordChangedRecipient): OutgoingEmail => ({
+export const passwordChangedEmail = (to: PasswordChangedRecipient, at: Date): Letter => ({
   to: to.email,
   subject: 'הסיסמה שלך שונתה',
-  text: [
-    `שלום ${to.displayName},`,
-    '',
-    'הסיסמה של החשבון שלך שונתה הרגע, וכל ההתחברויות הקודמות נותקו.',
-    'אם לא שינית אותה, יש לבקש איפוס סיסמה מחדש מיד, ולוודא שרק לך יש גישה לתיבת הדואר.',
-  ].join('\n'),
-  html: [
-    '<div dir="rtl" style="font-family:sans-serif;line-height:1.6">',
-    `<p>שלום ${escapeHtml(to.displayName)},</p>`,
-    '<p>הסיסמה של החשבון שלך שונתה הרגע, וכל ההתחברויות הקודמות נותקו.</p>',
-    '<p>אם לא שינית אותה, יש לבקש איפוס סיסמה מחדש מיד, ולוודא שרק לך יש גישה לתיבת הדואר.</p>',
-    '</div>',
-  ].join('\n'),
+  preheader: 'כל ההתחברויות הקודמות נותקו. אם לא אתה שינית אותה, אפשר לאפס אותה עכשיו.',
+  heading: 'הסיסמה של החשבון שונתה',
+  greet: to.displayName,
+  lines: [
+    line('הסיסמה של החשבון שלך שונתה הרגע, וכל ההתחברויות הקודמות נותקו.'),
+    line(
+      strong('אם לא שינית אותה,'),
+      ' יש לבקש איפוס סיסמה מחדש מיד, ולוודא שרק לך יש גישה לתיבת הדואר.',
+    ),
+  ],
+  action: { label: 'איפוס הסיסמה', url: '/forgot-password', kind: 'outline' },
+  times: [{ kind: 'done', verb: 'בוצע', at }],
+  reason: BECAUSE_ACCOUNT,
+  or: 'calm',
 });

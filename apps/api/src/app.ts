@@ -3,6 +3,7 @@ import express, { type Express, type RequestHandler } from 'express';
 import { pinoHttp } from 'pino-http';
 import { googleOAuthConfig, type Env } from './platform/env.js';
 import type { Logger } from './platform/logger.js';
+import { createLetterMailer } from './platform/mail/letter/letter-mailer.js';
 import { createConsoleMailer, type Mailer } from './platform/mail/mailer.js';
 import { createErrorHandler, notFoundHandler } from './platform/http/error-handler.js';
 import { noStore } from './platform/http/no-store.js';
@@ -166,6 +167,8 @@ export const createApp = ({
   );
 
   const appMailer = resolveMailer(env, logger, mailer);
+  // Every mail is content; this puts it in the letter (docs/design/emails.md) with the site's own address in its links.
+  const letters = createLetterMailer({ mailer: appMailer, webAppUrl: env.WEB_APP_URL });
 
   app.use('/health', createHealthRouter({ isDatabaseConnected }));
   app.use(
@@ -173,7 +176,7 @@ export const createApp = ({
     createAuthRouter({
       env,
       logger,
-      mailer: appMailer,
+      mailer: letters,
       googleClient: resolveGoogleClient(env, googleClient),
     }),
   );
@@ -181,10 +184,10 @@ export const createApp = ({
   // Managing one's own account: name, password, other devices. Verified accounts only, like the
   // rest of the product - the sign-in itself lives under `/api/auth`.
   const sessions = createAuthService({ env, logger });
-  const twoFactor = createTwoFactorService({ env, logger, mailer: appMailer });
+  const twoFactor = createTwoFactorService({ env, logger, mailer: letters });
   const accountService = createAccountService({
     logger,
-    mailer: appMailer,
+    mailer: letters,
     sessions,
     twoFactor,
   });
@@ -193,19 +196,19 @@ export const createApp = ({
     createAccountRouter({
       env,
       service: accountService,
-      addPassword: createAddPasswordService({ logger, mailer: appMailer, sessions }),
+      addPassword: createAddPasswordService({ logger, mailer: letters, sessions }),
       emailChange: createEmailChangeService({
         env,
         logger,
-        mailer: appMailer,
+        mailer: letters,
         sessions,
         twoFactor,
       }),
-      dataExport: createDataExportService({ env, logger, mailer: appMailer, twoFactor }),
-      deleteAccount: createDeleteAccountService({ env, logger, mailer: appMailer, twoFactor }),
+      dataExport: createDataExportService({ env, logger, mailer: letters, twoFactor }),
+      deleteAccount: createDeleteAccountService({ env, logger, mailer: letters, twoFactor }),
       twoFactor: createTwoFactorSettingsService({
         logger,
-        mailer: appMailer,
+        mailer: letters,
         sessions,
         twoFactor,
       }),
@@ -218,7 +221,7 @@ export const createApp = ({
     '/api/auth/email-change-undo',
     createEmailChangeUndoRouter({
       env,
-      service: createEmailChangeUndoService({ logger, mailer: appMailer, twoFactor }),
+      service: createEmailChangeUndoService({ logger, mailer: letters, twoFactor }),
     }),
   );
   // Under `/api/auth` on purpose: the refresh cookie is only sent there, and this needs it.
@@ -288,7 +291,7 @@ export const createApp = ({
   const botService = createBotService({
     env,
     logger,
-    notifier: createBotNotifier({ env, logger, mailer: appMailer }),
+    notifier: createBotNotifier({ env, logger, mailer: letters }),
   });
   app.use(
     '/api/admin/bots',

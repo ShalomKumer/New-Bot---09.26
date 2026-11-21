@@ -1,5 +1,5 @@
 import type { Logger } from '../../../platform/logger.js';
-import type { Mailer } from '../../../platform/mail/mailer.js';
+import type { LetterMailer } from '../../../platform/mail/letter/letter-mailer.js';
 import type { PublicUser, RequestMeta, SessionIssuer } from '../../auth/auth.types.js';
 import type { IssuedTokens } from '../../auth/session/cookies.js';
 import type { TwoFactorService } from '../../auth/two-factor/two-factor.service.js';
@@ -75,7 +75,7 @@ export interface TwoFactorSettingsService {
 /** What `createTwoFactorSettingsService` is built from. */
 export interface TwoFactorSettingsDependencies {
   readonly logger: Logger;
-  readonly mailer: Mailer;
+  readonly mailer: LetterMailer;
   readonly sessions: SessionIssuer;
   readonly twoFactor: TwoFactorService;
 }

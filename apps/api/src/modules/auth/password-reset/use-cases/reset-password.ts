@@ -1,7 +1,7 @@
 import { sha256Hex } from '../../../../platform/crypto/random-token.js';
 import { ValidationError } from '../../../../platform/http/errors.js';
 import type { Logger } from '../../../../platform/logger.js';
-import type { Mailer } from '../../../../platform/mail/mailer.js';
+import type { LetterMailer } from '../../../../platform/mail/letter/letter-mailer.js';
 import type { AuditService } from '../../../audit/audit.service.js';
 import { UserModel } from '../../../users/user.model.js';
 import type { RequestMeta } from '../../auth.types.js';
@@ -19,7 +19,7 @@ import { PasswordResetTokenModel } from '../password-reset-token.model.js';
 export interface ResetPasswordDependencies {
   readonly audit: AuditService;
   readonly logger: Logger;
-  readonly mailer: Mailer;
+  readonly mailer: LetterMailer;
   readonly twoFactor: TwoFactorService;
 }
 
@@ -132,7 +132,9 @@ export const createResetPassword =
     // before it even returns a promise - must neither hold the answer nor turn it into a failure.
     void Promise.resolve()
       .then(() =>
-        mailer.send(passwordChangedEmail({ email: user.email, displayName: user.displayName })),
+        mailer.send(
+          passwordChangedEmail({ email: user.email, displayName: user.displayName }, now),
+        ),
       )
       .catch((error: unknown) => {
         logger.error({ err: error, userId }, 'Failed to send the password-changed email');

@@ -1,56 +1,63 @@
-import { escapeHtml } from '../../../platform/mail/escape-html.js';
-import type { OutgoingEmail } from '../../../platform/mail/mailer.js';
+import type { Letter } from '../../../platform/mail/letter/letter.types.js';
+import { line, ltr, strong } from '../../../platform/mail/letter/runs.js';
 
 /**
- * To the account's own, verified address: the link that lets the signed-in account delete itself. The mail
- * is how the owner learns that someone asked - the link is worth nothing to a person who is not signed in to
- * that account, and says what it does.
+ * To the account's own, verified address: the link that lets the signed-in account delete itself (row 16 of
+ * `docs/design/emails.md`). The mail is how the owner learns that someone asked - the link is worth nothing to a person who is
+ * not signed in to that account, and says what it does. An outline button (an irreversible step: the page it opens has the
+ * red one), and no Or.
  */
-export const deleteAccountEmail = (to: string, url: string, minutes: number): OutgoingEmail => ({
+export const deleteAccountEmail = (
+  to: string,
+  url: string,
+  minutes: number,
+  expiresAt: Date,
+): Letter => ({
   to,
   subject: 'אישור מחיקת החשבון',
-  text: [
-    'שלום,',
-    '',
-    'התקבלה בקשה למחוק את החשבון שלך. המחיקה סופית ואי אפשר לבטל אותה.',
-    `כדי להמשיך, יש לפתוח את הקישור הבא בתוך ${String(minutes)} דקות, כשמחוברים לחשבון, ולאשר שם:`,
-    url,
-    '',
-    'הקישור חד-פעמי. אם לא ביקשת למחוק את החשבון, אל תפתחו אותו - החשבון לא יימחק. כדאי להחליף סיסמה.',
-  ].join('\n'),
-  html: [
-    '<div dir="rtl" style="font-family:sans-serif;line-height:1.6">',
-    '<p>שלום,</p>',
-    '<p>התקבלה בקשה למחוק את החשבון שלך. המחיקה סופית ואי אפשר לבטל אותה.</p>',
-    `<p>כדי להמשיך, יש ללחוץ על הקישור הבא בתוך ${String(minutes)} דקות, כשמחוברים לחשבון, ולאשר שם:</p>`,
-    `<p><a href="${escapeHtml(url)}">המשך למחיקת החשבון</a></p>`,
-    '<p>הקישור חד-פעמי. אם לא ביקשת למחוק את החשבון, אל תפתחו אותו - החשבון לא יימחק. כדאי להחליף סיסמה.</p>',
-    '</div>',
-  ].join('\n'),
+  preheader: 'המחיקה סופית. אם לא ביקשת אותה, אל תפתחו את הקישור.',
+  heading: 'אישור מחיקת החשבון',
+  greet: null,
+  lines: [
+    line('התקבלה בקשה למחוק את החשבון שלך. ', strong('המחיקה סופית ואי אפשר לבטל אותה.')),
+    line(
+      `כדי להמשיך, יש ללחוץ על הכפתור בתוך ${String(minutes)} דקות, כשמחוברים לחשבון, ולאשר שם.`,
+    ),
+  ],
+  action: { label: 'המשך למחיקת החשבון', url, kind: 'outline' },
+  after: [
+    line(
+      'הקישור חד-פעמי. אם לא ביקשת למחוק את החשבון, אל תפתחו אותו - החשבון לא יימחק. כדאי להחליף סיסמה.',
+    ),
+  ],
+  times: [{ kind: 'until', at: expiresAt }],
+  reason: 'קיבלת את המייל כי התבקשה מחיקה של החשבון שלך.',
+  or: null,
 });
 
 /**
- * After the account is gone. The site does not touch the exchange: a position that was open stays open, and
- * the key that was given to the bot still works there until the person removes it.
+ * After the account is gone (row 17). The site does not touch the exchange: a position that was open stays open, and the key
+ * that was given to the bot still works there until the person removes it - said in the note, the serious zone's bar.
  */
-export const accountDeletedEmail = (to: string): OutgoingEmail => ({
+export const accountDeletedEmail = (to: string, at: Date): Letter => ({
   to,
   subject: 'החשבון נמחק',
-  text: [
-    'שלום,',
-    '',
-    'החשבון שלך באתר נמחק, כולל הבוטים והמפתחות ששמרנו עבורם.',
-    '',
-    'חשוב: האתר לא סוגר פוזיציות ולא מבטל מפתחות בבורסה. אם נשארה פוזיציה פתוחה, היא נשארה פתוחה. כדאי להיכנס לבורסה, לסגור אותה, ולמחוק משם את מפתח ה-API שנתת לאתר.',
-    '',
-    'לפי מדיניות הפרטיות נשמרים אצלנו יומן האבטחה וראיות ההסכמה. אם לא אתם ביקשתם את המחיקה, פנו אלינו מיד.',
-  ].join('\n'),
-  html: [
-    '<div dir="rtl" style="font-family:sans-serif;line-height:1.6">',
-    '<p>שלום,</p>',
-    '<p>החשבון שלך באתר נמחק, כולל הבוטים והמפתחות ששמרנו עבורם.</p>',
-    '<p><strong>חשוב:</strong> האתר לא סוגר פוזיציות ולא מבטל מפתחות בבורסה. אם נשארה פוזיציה פתוחה, היא נשארה פתוחה. כדאי להיכנס לבורסה, לסגור אותה, ולמחוק משם את מפתח ה-API שנתת לאתר.</p>',
-    '<p>לפי מדיניות הפרטיות נשמרים אצלנו יומן האבטחה וראיות ההסכמה. אם לא אתם ביקשתם את המחיקה, פנו אלינו מיד.</p>',
-    '</div>',
-  ].join('\n'),
+  preheader: 'האתר לא סוגר פוזיציות ולא מבטל מפתחות בבורסה: כדאי לבדוק שם.',
+  heading: 'החשבון נמחק',
+  greet: null,
+  lines: [
+    line('החשבון שלך באתר נמחק, כולל הבוטים והמפתחות ששמרנו עבורם.'),
+    line(
+      'לפי מדיניות הפרטיות נשמרים אצלנו יומן האבטחה וראיות ההסכמה. אם לא אתם ביקשתם את המחיקה, פנו אלינו מיד.',
+    ),
+  ],
+  note: line(
+    strong('חשוב:'),
+    ' האתר לא סוגר פוזיציות ולא מבטל מפתחות בבורסה. אם נשארה פוזיציה פתוחה, היא נשארה פתוחה. כדאי להיכנס לבורסה, לסגור אותה, ולמחוק משם את מפתח ה-',
+    ltr('API'),
+    ' שנתת לאתר.',
+  ),
+  times: [{ kind: 'done', verb: 'נמחק', at }],
+  reason: 'קיבלת את ההודעה כי זו הייתה כתובת החשבון שנמחק.',
+  or: null,
 });

@@ -1,6 +1,6 @@
 import type { Env } from '../../../platform/env.js';
 import type { Logger } from '../../../platform/logger.js';
-import type { Mailer } from '../../../platform/mail/mailer.js';
+import type { LetterMailer } from '../../../platform/mail/letter/letter-mailer.js';
 import type { RequestMeta } from '../../auth/auth.types.js';
 import type { TwoFactorService } from '../../auth/two-factor/two-factor.service.js';
 import type { RequestDeleteAccountInput } from '../account.schemas.js';
@@ -28,6 +28,6 @@ export interface DeleteAccountService {
 export interface DeleteAccountDependencies {
   readonly env: Env;
   readonly logger: Logger;
-  readonly mailer: Mailer;
+  readonly mailer: LetterMailer;
   readonly twoFactor: TwoFactorService;
 }

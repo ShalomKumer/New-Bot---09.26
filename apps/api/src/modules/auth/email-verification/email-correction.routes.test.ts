@@ -3,6 +3,7 @@ import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../../app.js';
 import { sha256Hex } from '../../../platform/crypto/random-token.js';
+import { createLetterMailer } from '../../../platform/mail/letter/letter-mailer.js';
 import { createMemoryMailer } from '../../../platform/mail/mailer.js';
 import {
   createTestEnv,
@@ -421,7 +422,7 @@ describe('redeeming a verification link while the address is corrected', () => {
     const service = createEmailVerificationService({
       env,
       logger: createTestLogger(env),
-      mailer,
+      mailer: createLetterMailer({ mailer, webAppUrl: env.WEB_APP_URL }),
     });
     const meta = { ip: '127.0.0.1', userAgent: 'test' };
     // What `requireAuth` handed the route: the account as it was when the request began.

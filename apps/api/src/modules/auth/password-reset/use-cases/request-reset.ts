@@ -1,5 +1,5 @@
 import { randomUrlSafeToken, sha256Hex } from '../../../../platform/crypto/random-token.js';
-import type { Mailer } from '../../../../platform/mail/mailer.js';
+import type { LetterMailer } from '../../../../platform/mail/letter/letter-mailer.js';
 import type { AuditService } from '../../../audit/audit.service.js';
 import { UserModel } from '../../../users/user.model.js';
 import type { AddressClaimService } from '../../address-claim/address-claim.service.js';
@@ -14,7 +14,7 @@ import {
 
 export interface RequestPasswordResetDependencies {
   readonly audit: AuditService;
-  readonly mailer: Mailer;
+  readonly mailer: LetterMailer;
   /** Where an account that never verified its address is sent instead of a reset link. */
   readonly addressClaims: AddressClaimService;
   /** A link into our own web app; the host is never taken from the request. */
@@ -80,7 +80,7 @@ export const createRequestPasswordReset =
     const recipient: Recipient = { email: user.email, displayName: user.displayName };
 
     if (typeof user.passwordHash !== 'string') {
-      await mailer.send(googleOnlyEmail(recipient, webUrl('/login')));
+      await mailer.send(googleOnlyEmail(recipient, webUrl('/login'), now));
       audit.record({
         action: 'auth.password_reset_requested',
         actorUserId: userId,
@@ -94,15 +94,21 @@ export const createRequestPasswordReset =
     const token = randomUrlSafeToken(32);
     // Only the newest link works: a stale one in an older email must die now.
     await PasswordResetTokenModel.deleteMany({ userId: user._id });
+    // One moment for the row and the mail, so the time the mail shows is the one the link dies at.
+    const expiresAt = new Date(now.getTime() + PASSWORD_RESET_TTL_MINUTES * 60 * 1000);
     await PasswordResetTokenModel.create({
       userId: user._id,
       tokenHash: sha256Hex(token),
       email: user.email,
-      expiresAt: new Date(now.getTime() + PASSWORD_RESET_TTL_MINUTES * 60 * 1000),
+      expiresAt,
     });
 
     await mailer.send(
-      resetEmail(recipient, webUrl(`/reset-password#token=${encodeURIComponent(token)}`)),
+      resetEmail(
+        recipient,
+        webUrl(`/reset-password#token=${encodeURIComponent(token)}`),
+        expiresAt,
+      ),
     );
     audit.record({
       action: 'auth.password_reset_requested',

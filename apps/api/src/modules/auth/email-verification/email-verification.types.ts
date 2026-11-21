@@ -1,6 +1,6 @@
 import type { Env } from '../../../platform/env.js';
 import type { Logger } from '../../../platform/logger.js';
-import type { Mailer } from '../../../platform/mail/mailer.js';
+import type { LetterMailer } from '../../../platform/mail/letter/letter-mailer.js';
 import type { PublicUser, RequestMeta } from '../auth.types.js';
 import type { CorrectEmailInput } from './email-verification.schemas.js';
 
@@ -37,5 +37,5 @@ export interface EmailVerificationService {
 export interface EmailVerificationDependencies {
   readonly env: Env;
   readonly logger: Logger;
-  readonly mailer: Mailer;
+  readonly mailer: LetterMailer;
 }

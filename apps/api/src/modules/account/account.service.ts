@@ -1,6 +1,6 @@
 import { UnauthorizedError, ValidationError } from '../../platform/http/errors.js';
 import type { Logger } from '../../platform/logger.js';
-import type { Mailer } from '../../platform/mail/mailer.js';
+import type { LetterMailer } from '../../platform/mail/letter/letter-mailer.js';
 import { createAuditService } from '../audit/audit.service.js';
 import { pendingEmailOf } from './email-change/pending-email.js';
 import { AccountChangedError } from '../users/user.errors.js';
@@ -61,7 +61,7 @@ export interface AccountService {
 
 export interface AccountDependencies {
   readonly logger: Logger;
-  readonly mailer: Mailer;
+  readonly mailer: LetterMailer;
   readonly sessions: SessionIssuer;
   readonly twoFactor: TwoFactorService;
 }
@@ -174,9 +174,12 @@ export const createAccountService = ({
         ip: meta.ip,
         userAgent: meta.userAgent,
       });
+      const changedAt = new Date();
       void Promise.resolve()
         .then(() =>
-          mailer.send(passwordChangedEmail({ email: user.email, displayName: user.displayName })),
+          mailer.send(
+            passwordChangedEmail({ email: user.email, displayName: user.displayName }, changedAt),
+          ),
         )
         .catch((error: unknown) => {
           logger.error({ err: error, userId }, 'Failed to send the password-changed email');

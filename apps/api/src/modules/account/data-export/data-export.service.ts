@@ -2,7 +2,7 @@ import { randomUrlSafeToken, sha256Hex } from '../../../platform/crypto/random-t
 import type { Env } from '../../../platform/env.js';
 import { AppError, UnauthorizedError } from '../../../platform/http/errors.js';
 import type { Logger } from '../../../platform/logger.js';
-import type { Mailer } from '../../../platform/mail/mailer.js';
+import type { LetterMailer } from '../../../platform/mail/letter/letter-mailer.js';
 import { createAuditService } from '../../audit/audit.service.js';
 import type { RequestMeta } from '../../auth/auth.service.js';
 import {
@@ -71,7 +71,7 @@ export interface DataExportService {
 export interface DataExportDependencies {
   readonly env: Env;
   readonly logger: Logger;
-  readonly mailer: Mailer;
+  readonly mailer: LetterMailer;
   readonly twoFactor: TwoFactorService;
 }
 
@@ -172,13 +172,15 @@ export const createDataExportService = ({
 
       const token = randomUrlSafeToken(32);
       const tokenHash = sha256Hex(token);
+      // One moment for the row and the mail, so the time the mail shows is the one the link dies at.
+      const expiresAt = new Date(now.getTime() + DATA_EXPORT_TTL_MINUTES * 60 * 1000);
       try {
         await DataExportTokenModel.create({
           userId: user._id,
           tokenHash,
           email: user.email,
           sessionVersion: user.sessionVersion,
-          expiresAt: new Date(now.getTime() + DATA_EXPORT_TTL_MINUTES * 60 * 1000),
+          expiresAt,
         });
       } catch (error) {
         await giveBack(tokenHash);
@@ -186,7 +188,9 @@ export const createDataExportService = ({
       }
 
       try {
-        await mailer.send(dataExportEmail(user.email, downloadUrl(token), DATA_EXPORT_TTL_MINUTES));
+        await mailer.send(
+          dataExportEmail(user.email, downloadUrl(token), DATA_EXPORT_TTL_MINUTES, expiresAt),
+        );
       } catch (error) {
         // A link nobody received is worth nothing, and the person should be able to ask again at once.
         logger.error({ err: error, userId }, 'Failed to send the data-export link');

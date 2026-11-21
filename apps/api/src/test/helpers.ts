@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, expect, vi } from 'vitest';
 import { CURRENT_LEGAL_VERSIONS, type ExchangeId, type LegalAcceptance } from '@app/shared';
 import { parseEnv, type Env } from '../platform/env.js';
 import { createLogger } from '../platform/logger.js';
+import { createLetterMailer } from '../platform/mail/letter/letter-mailer.js';
 import { createMemoryMailer } from '../platform/mail/mailer.js';
 // Registers every model so `syncIndexes()` builds the real unique constraints.
 import '../platform/db/models.js';
@@ -210,7 +211,11 @@ export const enableTwoFactorFor = async (
 
 /** A two-factor service for tests that only seal and hash: its mail goes nowhere. */
 const twoFactorServiceFor = (env: Env) =>
-  createTwoFactorService({ env, logger: createLogger(env), mailer: createMemoryMailer() });
+  createTwoFactorService({
+    env,
+    logger: createLogger(env),
+    mailer: createLetterMailer({ mailer: createMemoryMailer(), webAppUrl: env.WEB_APP_URL }),
+  });
 
 /** Gives an account a fresh set of backup codes, stored the way the product stores them. Returns the codes. */
 export const giveBackupCodesTo = async (

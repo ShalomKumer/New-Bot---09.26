@@ -5,7 +5,7 @@ import {
   ValidationError,
 } from '../../../platform/http/errors.js';
 import type { Logger } from '../../../platform/logger.js';
-import type { Mailer } from '../../../platform/mail/mailer.js';
+import type { LetterMailer } from '../../../platform/mail/letter/letter-mailer.js';
 import { createAuditService } from '../../audit/audit.service.js';
 import { UserModel } from '../../users/user.model.js';
 import { AddPasswordGrantModel } from '../../auth/add-password/grant.model.js';
@@ -54,7 +54,7 @@ export interface AddPasswordService {
 
 export interface AddPasswordDependencies {
   readonly logger: Logger;
-  readonly mailer: Mailer;
+  readonly mailer: LetterMailer;
   readonly sessions: SessionIssuer;
 }
 
@@ -140,9 +140,12 @@ export const createAddPasswordService = ({
         ip: meta.ip,
         userAgent: meta.userAgent,
       });
+      const addedAt = new Date();
       void Promise.resolve()
         .then(() =>
-          mailer.send(passwordAddedEmail({ email: user.email, displayName: user.displayName })),
+          mailer.send(
+            passwordAddedEmail({ email: user.email, displayName: user.displayName }, addedAt),
+          ),
         )
         .catch((error: unknown) => {
           logger.error({ err: error, userId }, 'Failed to send the password-added email');

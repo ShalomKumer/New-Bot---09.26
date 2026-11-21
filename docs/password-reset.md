@@ -87,7 +87,8 @@ anything about the account.
 
 ## Emails
 
-Three, all through `platform/mail/mailer.ts` (the console mailer in development, which logs the link):
+Three, each a letter of `docs/design/emails.md` (content only, put in the shared frame by `platform/mail/letter/`) and
+sent through `platform/mail/mailer.ts` (the console mailer in development, which logs the link):
 
 - **Reset link** - the 60-minute link.
 - **Google-only notice** - tells the user to press "המשך עם Google" on the sign-in page.
