@@ -96,6 +96,25 @@ describe('SplitView', () => {
     expect(screen.getByRole('complementary', { name: 'the panel' })).toBeVisible();
   });
 
+  it('puts the list first and narrow, and the reader after it and wide, for a conversation', () => {
+    const { container } = render(
+      <SplitView
+        wide
+        layout="reader"
+        list={<p>the list</p>}
+        panel={
+          <SidePanel id="panel" labelledBy="panel-h" sticky={false}>
+            <h2 id="panel-h">the reader</h2>
+          </SidePanel>
+        }
+      />,
+    );
+
+    expect(container.firstElementChild).toHaveClass('grid-cols-[380px_minmax(0,1fr)]');
+    expect(container.firstElementChild).not.toHaveClass('grid-cols-[minmax(0,1fr)_380px]');
+    expect(screen.getByRole('complementary', { name: 'the reader' })).not.toHaveClass('sticky');
+  });
+
   it('draws no panel at all on a phone, so nothing in it can be reached or announced twice', () => {
     view(false);
 

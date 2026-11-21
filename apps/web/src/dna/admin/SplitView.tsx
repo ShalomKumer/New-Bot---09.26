@@ -6,12 +6,21 @@ export interface SplitViewProps {
   readonly list: ReactNode;
   /** Drawn only on a wide screen; on a phone the rows are links or whole cards and there is no panel. */
   readonly panel: ReactNode;
+  /**
+   * `panel` (the default): the list is wide and the panel is 380 px at the end - a record's details beside the list of records. `reader`:
+   * the other way, for a conversation - the list is 380 px and the reader beside it takes the rest (docs/design/support-thread.md).
+   */
+  readonly layout?: 'panel' | 'reader';
 }
 
 /** A list with its panel beside it on a wide screen (the panel at the end), and the list alone on a phone. */
-export const SplitView = ({ wide, list, panel }: SplitViewProps) =>
+export const SplitView = ({ wide, list, panel, layout = 'panel' }: SplitViewProps) =>
   wide ? (
-    <div className="grid grid-cols-[minmax(0,1fr)_380px] items-start gap-6">
+    <div
+      className={`grid items-start gap-6 ${
+        layout === 'reader' ? 'grid-cols-[380px_minmax(0,1fr)]' : 'grid-cols-[minmax(0,1fr)_380px]'
+      }`}
+    >
       {list}
       {panel}
     </div>

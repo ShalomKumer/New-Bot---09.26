@@ -1,11 +1,13 @@
 import { createHash } from 'node:crypto';
 import {
+  CONTACT_MESSAGE_MAX_LENGTH,
   CONTACT_VISITOR_MESSAGE_DAYS,
   CURRENT_LEGAL_VERSIONS,
   legalDocumentSchema,
   type LegalDocument,
 } from '@app/shared';
 import { describe, expect, it } from 'vitest';
+import { MESSAGES_LINK, PERSON_THREAD } from '../conversation/content.js';
 import { DRAFT_NOTICE, LEGAL_DOCUMENTS } from './documents.js';
 
 /**
@@ -139,6 +141,28 @@ describe('the privacy policy and the contact form (iron rules L1, L5)', () => {
       .join(' ');
     expect(all).not.toMatch(/תוך \d+ (שעות|שעה|דקות)/);
     expect(textOf('כמה זמן המידע נשמר')).toContain('יחד עם השיחה שבה');
+  });
+});
+
+describe('the policy and the conversation’s page (iron rules L1, L5)', () => {
+  const policy = LEGAL_DOCUMENTS.privacy.content.sections
+    .flatMap((section) => [...section.paragraphs, ...(section.bullets ?? [])])
+    .join('\n');
+
+  it('names the person’s page as the bar and the page call it: one constant, so a rename the policy does not follow fails here', () => {
+    expect(policy).toContain(`"${MESSAGES_LINK}"`);
+  });
+
+  it('says what the notice under the reply box says: kept as long as the account, erased with it, seen by the operator only', () => {
+    // The box's notice (L5) is a short form of the policy's retention and recipients; they must not drift apart.
+    expect(PERSON_THREAD.keptNote).toContain('כל עוד החשבון קיים, ונמחקת יחד איתו');
+    expect(policy).toContain('כל עוד החשבון קיים, ונמחקת יחד איתו');
+    expect(PERSON_THREAD.keptNote).toContain('רק מפעיל האתר ומי שהוא הסמיך לטפל בפניות רואים אותה');
+    expect(policy).toContain('הפניות נגישות למפעיל ולמי שהמפעיל הסמיך לטפל בהן');
+  });
+
+  it('ties the box’s limit to the shared constant, not a number of its own', () => {
+    expect(PERSON_THREAD.hint).toContain(CONTACT_MESSAGE_MAX_LENGTH.toLocaleString('he-IL'));
   });
 });
 

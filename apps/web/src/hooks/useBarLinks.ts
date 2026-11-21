@@ -1,3 +1,4 @@
+import { MESSAGES_LINK } from '../conversation/content.js';
 import { useAuth } from '../contexts/AuthContext.js';
 import { useProductLinks } from './useProductLinks.js';
 
@@ -9,7 +10,7 @@ export interface BarLink {
 }
 
 /** The person's own conversations with the support (docs/design/support-thread.md). */
-const MY_MESSAGES: BarLink = { to: '/messages', label: 'הפניות שלי', sign: true };
+const MY_MESSAGES: BarLink = { to: '/messages', label: MESSAGES_LINK, sign: true };
 
 /**
  * The links of the bar of the new look. A visitor has none (`null`: no links and no menu button). A verified account gets the product
