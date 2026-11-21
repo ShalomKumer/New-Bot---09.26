@@ -42,7 +42,7 @@ font and the focus ring) is in `@layer base`, below Tailwind's utilities, so a c
 wrapped in `DnaRoot` (the layout of the new pages does it from branch 2). **A test reads the source files and fails for a mix**:
 a file outside `src/dna/` that uses a name of the DNA only, and a file inside it that uses a name of the old look only.
 
-At the end of stage 4 (branch 12) the old layer is deleted, the scope attribute goes, and the DNA values move to `@theme`
+At the end of stage 4 (branch 13) the old layer is deleted, the scope attribute goes, and the DNA values move to `@theme`
 under the names `docs/design.md` already uses: **no rename across the code**, because the DNA's names were the ones in the
 code since the first page.
 
@@ -75,12 +75,12 @@ build step and a flash of the old look while the sheet loads, for a problem an a
 
 - **Easier:** a branch moves one page and flips it by wrapping it in `DnaRoot`; the old pages and their tests do not move;
   a page is old or new by one attribute, which a test and a browser walk can read.
-- **Harder:** two copies of each primitive and of the shell until branch 12; every new component must say which look it
+- **Harder:** two copies of each primitive and of the shell until branch 13; every new component must say which look it
   belongs to (the folder says it: `dna/` is the new one).
 - **Fonts and icons cost nothing to the old pages:** Rubik and Suez One are `@font-face` rules the browser fetches only when
   text that uses them is on the page, so an old page downloads none (checked in Chrome on `/login`: no scope, the old white page and
   ink, the four faces `unloaded`, no font request).
-- **To revisit in branch 12:** whether `src/dna/` stays one folder or its parts move to `components/ui` and the rest by kind;
+- **To revisit in branch 13:** whether `src/dna/` stays one folder or its parts move to `components/ui` and the rest by kind;
   the two tests of the mix (`looks.test.ts`, `imports.test.ts`) are deleted with the old layer, and `contrast.test.ts` reads the DNA only.
 
 ### Action items
@@ -90,7 +90,7 @@ build step and a flash of the old look while the sheet loads, for a problem an a
 3. [x] Tabler icons as our own components, with its licence (`icons/`; downloaded 2026-11-12 with the user's yes).
 4. [x] The primitives: buttons, fields, feedback, surfaces (`ui/`).
 5. [x] A gallery of every component in every state, for development only, and the browser walk (`gallery/`).
-6. [ ] Delete the old layer and the attribute (branch 12).
+6. [ ] Delete the old layer and the attribute (branch 13).
 
 ## ADR-2: the app runs on a data router, so that a page can ask before the person leaves it
 
@@ -206,24 +206,25 @@ ordinary screen (measured 0.8 px at 125%), finer than the number suggests; a 2 p
 
 Each branch is planned on its own and approved by the user before it starts; sizes count 1 / 2 / 3 for the stage percent.
 
-| #   | Branch                                        | Holds                                                                                                                      | Size |
-| --- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ---- |
-| 1   | `feature/web-design-foundations`              | This file: tokens, fonts, icons, primitives, the gallery                                                                   | 3    |
-| 2   | `feature/web-design-auth` (the sign-in pages) | The eight pages of `docs/design/auth.md`, the header and footer, the character                                             | 3    |
-| 3   | `feature/web-design-legal`                    | `docs/design/legal.md`: the three documents, the statement (with its blanks, L11), the acceptance page                     | 2    |
-| 4   | `feature/web-design-system-pages`             | `docs/design/system-pages.md`: 404, two-factor needed, something went wrong, the loading screens, the load errors          | 1    |
-| 5   | `feature/web-design-home`                     | `docs/design/home.md`: the visitor's page and the control panel                                                            | 2    |
-| 6   | `feature/web-design-help-contact`             | `docs/design/help-contact.md`: the help page, the contact page, the topic "accessibility"                                  | 2    |
-| 7   | `feature/web-design-account`                  | `docs/design/account.md`: the account page in tabs, the confirming dialog, the five pages                                  | 3    |
-| 8a  | `feature/web-design-trading`                  | `docs/design/trading.md`: the user's path, the operator's panel; `PATCH /api/connections/:id/account` and `imageUrl` go    | 3    |
-| 8b  | `feature/web-design-trading-tools`            | `docs/design/trading.md`: the create page, the time-frame select and its server list, the guide editor                     | 3    |
-| 9   | `feature/web-design-admin`                    | `docs/design/admin.md`: the five screens of the operator (people with a panel, one person, the log, the report, the inbox) | 3    |
-| 10a | `feature/support-thread-api`                  | `docs/design/support-thread.md`: the data, the API, the personal-data map, the privacy policy's new section                | 2    |
-| 10b | `feature/web-design-support-thread`           | `docs/design/support-thread.md`: "הפניות שלי", the inbox's thread and box, the sign in the bar, the announcements          | 2    |
-| 11  | `feature/web-design-emails`                   | `docs/design/emails.md`: the letter with Or for the nineteen mails, each one content only, and their tests                 | 2    |
-| 12  | the clean-up                                  | The old layer and the attribute are deleted; the duplicates the restructure left                                           | 2    |
+| #   | Branch                                        | Holds                                                                                                                                                                                                                              | Size |
+| --- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| 1   | `feature/web-design-foundations`              | This file: tokens, fonts, icons, primitives, the gallery                                                                                                                                                                           | 3    |
+| 2   | `feature/web-design-auth` (the sign-in pages) | The eight pages of `docs/design/auth.md`, the header and footer, the character                                                                                                                                                     | 3    |
+| 3   | `feature/web-design-legal`                    | `docs/design/legal.md`: the three documents, the statement (with its blanks, L11), the acceptance page                                                                                                                             | 2    |
+| 4   | `feature/web-design-system-pages`             | `docs/design/system-pages.md`: 404, two-factor needed, something went wrong, the loading screens, the load errors                                                                                                                  | 1    |
+| 5   | `feature/web-design-home`                     | `docs/design/home.md`: the visitor's page and the control panel                                                                                                                                                                    | 2    |
+| 6   | `feature/web-design-help-contact`             | `docs/design/help-contact.md`: the help page, the contact page, the topic "accessibility"                                                                                                                                          | 2    |
+| 7   | `feature/web-design-account`                  | `docs/design/account.md`: the account page in tabs, the confirming dialog, the five pages                                                                                                                                          | 3    |
+| 8a  | `feature/web-design-trading`                  | `docs/design/trading.md`: the user's path, the operator's panel; `PATCH /api/connections/:id/account` and `imageUrl` go                                                                                                            | 3    |
+| 8b  | `feature/web-design-trading-tools`            | `docs/design/trading.md`: the create page, the time-frame select and its server list, the guide editor                                                                                                                             | 3    |
+| 9   | `feature/web-design-admin`                    | `docs/design/admin.md`: the five screens of the operator (people with a panel, one person, the log, the report, the inbox)                                                                                                         | 3    |
+| 10a | `feature/support-thread-api`                  | `docs/design/support-thread.md`: the data, the API, the personal-data map, the privacy policy's new section                                                                                                                        | 2    |
+| 10b | `feature/web-design-support-thread`           | `docs/design/support-thread.md`: "הפניות שלי", the inbox's thread and box, the sign in the bar, the announcements                                                                                                                  | 2    |
+| 11  | `feature/web-design-emails`                   | `docs/design/emails.md`: the letter with Or for the nineteen mails, each one content only, and their tests                                                                                                                         | 2    |
+| 12  | `feature/web-design-closing-decisions`        | `docs/design/system-pages.md`, `home.md`, `emails.md`: the five decisions of 2026-11-22 (sad Or and a centred card on every load error, the sticker paper in dark, one note for many strategies switched off, the mail's happy Or) | 2    |
+| 13  | the clean-up                                  | The old layer and the attribute are deleted; the duplicates the restructure left                                                                                                                                                   | 2    |
 
-That is 33 points (the conversation with the client was split in two on 2026-11-20, 2 + 2: the data, the API and the privacy policy first, then the pages; branch 8 was split in two the same day: it held the user's trading path and the operator's tools, twice the size of branch 7; the plan of 8b, the same day, measured it as 3 and not 2, because the guard against leaving the guide editor with unsaved changes moves the root of the app to a data router). The pages of data (`docs/design/data-pages.md`) belong to stages 5 and 6, where real data exists; the money
+That is 35 points (the closing decisions, branch 12, were added on 2026-11-22: the user decided five things before the stage closes; the conversation with the client was split in two on 2026-11-20, 2 + 2: the data, the API and the privacy policy first, then the pages; branch 8 was split in two the same day: it held the user's trading path and the operator's tools, twice the size of branch 7; the plan of 8b, the same day, measured it as 3 and not 2, because the guard against leaving the guide editor with unsaved changes moves the root of the app to a data router). The pages of data (`docs/design/data-pages.md`) belong to stages 5 and 6, where real data exists; the money
 row of the home and the choice between manual and automatic trading come with them.
 
 ### What branch 2 changed in the rules above
@@ -235,4 +236,4 @@ row of the home and the choice between manual and automatic trading come with th
 - **The scope is put on by `PageShell`**, not by each page: a page of the new look is a `PageShell` (or a `SignInPage`).
 - **Shared logic leaves `components/`** for `hooks/` and `lib/` when a page of the new look needs it (the menu, the sign-out, the title, the return path, the legal paths):
   the old components import it from there, and nothing about them changed. The DNA's own copies of the markup (`LegalLink`, `EmailInput`, `EmailOption`, the code field)
-  go with the old ones in branch 12.
+  go with the old ones in branch 13.
