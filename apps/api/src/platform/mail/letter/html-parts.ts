@@ -84,6 +84,9 @@ export const noteHtml = (paragraph: Line): string =>
 export const footerLinkHtml = (label: string, url: string): string =>
   `<a class="tx-lnk" href="${escapeHtml(url)}" style="display:inline-block;padding:12px 6px;color:${LIGHT.link};text-decoration:underline">${escapeHtml(label)}</a>`;
 
+/** A cell's rounded corners and its border follow each other only when the table's borders are separate. */
+const BUTTON_TABLE = 'border-collapse:separate';
+
 /** The button in a row of its own (a floated one made the text wrap beside it), at least 44 px high, and the link in full under it. */
 export const actionHtml = (action: LetterAction): string => {
   const href = escapeHtml(action.url);
@@ -97,6 +100,7 @@ export const actionHtml = (action: LetterAction): string => {
             `background-color:${LIGHT.cta};border-radius:999px;border-bottom:3px solid ${LIGHT.ctaShelf}`,
           ),
           'class="btn-w"',
+          BUTTON_TABLE,
         )
       : table(
           row(
@@ -105,6 +109,7 @@ export const actionHtml = (action: LetterAction): string => {
             `border:2px solid ${LIGHT.ink};border-radius:999px`,
           ),
           'class="btn-w"',
+          BUTTON_TABLE,
         );
   return [
     `<div style="margin:6px 0 0">${table(row(button, 'align="right"', 'padding:0;text-align:right'), 'width="100%"', 'width:100%')}</div>`,

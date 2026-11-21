@@ -65,7 +65,7 @@ const letterheadHtml = (orCid: string | null): string => {
       ? ''
       : `<img class="or-img" src="cid:${escapeHtml(orCid)}" alt="" width="${String(OR_SHOWN.width)}" height="${String(OR_SHOWN.height)}" style="display:block;border:0;width:${String(OR_SHOWN.width)}px;height:auto">`;
   const head = table(
-    `<tr><td valign="bottom" style="padding:0 0 12px;text-align:right"><p class="tx-lnk" style="${FONT}margin:0;font-size:18px;line-height:1.3;font-weight:700;color:${LIGHT.link}">${escapeHtml(SITE_NAME)}</p></td>\n` +
+    `<tr><td width="100%" valign="bottom" style="padding:0 0 12px;text-align:right"><p class="tx-lnk" style="${FONT}margin:0;font-size:18px;line-height:1.3;font-weight:700;color:${LIGHT.link}">${escapeHtml(SITE_NAME)}</p></td>\n` +
       `<td valign="bottom" align="left" style="padding:0;text-align:left">${or}</td></tr>`,
     'width="100%"',
     'width:100%',
