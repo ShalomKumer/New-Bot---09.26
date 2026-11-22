@@ -174,3 +174,27 @@ page again, and a navigation without a key (a hand-made `pushState`) did not - a
 
 **Rule 8 for the pages after them:** a retry keeps the focus: pressing it moves focus to the page's heading (a page) or to the
 section's heading (a part), because the button that was pressed leaves with the error.
+
+### What branch 12 built (`feature/web-design-closing-decisions`, 2026-11-22)
+
+The user's five decisions of 2026-11-22: decision 4 and 4a above (sad Or on every load error and the centred, quiet card), and, in `docs/design/home.md`
+and `docs/design/emails.md`, the softer paper of the dark step stickers, the one note for several strategies switched off, and the site's own happy Or in the
+verification mail.
+
+**The browser walk** (the app's own pages with sample data, the Browser pane for the measurements and headless Chrome for the pictures): the card of every
+page that did not load - the control panel with and without the note of the documents, the strategy page, my bots, the person's thread, the operator's thread in
+dark, the operator's strategies page - at 1280 and 390 px. Held: the card's centre equals the page's centre (640 px at 1280, 16 px gutters at 390), no sideways
+scroll, one orange button on every screen (the retry is an outline beside the documents' button and beside "אסטרטגיה חדשה"), the retry 52 px and the links 44 px,
+sad Or in every card and in none of the accessibility trees. **It found one thing the tests could not:** the names in the grouped note were isolated with a bare
+`<bdi>`, which takes the direction of its first letter, so "BTC 1D · אסטרטגיה 1" read left to right there and right to left in its row (fixed with `dir="rtl"`,
+pinned by a test); and a lone "אחד." on a line (fixed with `text-pretty`).
+
+**The reviews:** `design-critique` found nothing to change (five small notes, all left on purpose: the room above Or in the control panel, a name that breaks
+across lines on a phone, the operator's retry being quiet beside "אסטרטגיה חדשה", Or's arch being white in dark as on every Or screen, and the verification
+mail's happy face being close to the calm one at 96 px). `accessibility-review` found one small note, left as it is: the grouped note's one link is named "הבוטים שלי"
+where a single bot's link names the bot; the sentence before it gives the context.
+
+**Not measured, and said so:** a real screen reader (how it reads a name that begins in Latin letters inside a Hebrew sentence), a real high-contrast window,
+and the mail in a real client (stage 7).
+
+**Left for the clean-up (branch 13):** `SectionLoadError` and its test have no page left and are deleted with the old look.
