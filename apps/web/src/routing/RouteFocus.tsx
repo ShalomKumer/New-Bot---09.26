@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router';
-import { focusPageHeading } from '../../lib/focusPageHeading.js';
-import { handoffOf } from '../../lib/focusHandoff.js';
+import { focusPageHeading } from '../lib/focusPageHeading.js';
+import { handoffOf } from '../lib/focusHandoff.js';
 
 /**
  * Moves focus to the page's heading after a client-side route change. A page load does this for

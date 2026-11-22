@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { NumberTile, Tiles } from '../../admin/NumberTile.js';
-import { PickRow } from '../../admin/PickRow.js';
-import { PlainText } from '../../admin/PlainText.js';
+import { PickRow } from '../../lists/PickRow.js';
+import { PlainText } from '../../ui/PlainText.js';
 import { RecordNote } from '../../admin/RecordNote.js';
-import { RowsCard } from '../../admin/RowsCard.js';
+import { RowsCard } from '../../lists/RowsCard.js';
 import { SectionCard } from '../../admin/SectionCard.js';
 import { ShareBar } from '../../admin/ShareBar.js';
-import { SidePanel } from '../../admin/SplitView.js';
+import { SidePanel } from '../../lists/SplitView.js';
 import { PlayerPauseIcon, ShieldIcon } from '../../icons/icons.js';
 import { Flag } from '../../ui/feedback/Flag.js';
 import { Fact, Facts } from '../../ui/Facts.js';

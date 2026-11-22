@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import type { AdminMessage } from '../../../api/adminMessagesClient.js';
-import { PickRow, rowClassName } from '../../../dna/admin/PickRow.js';
+import { PickRow, rowClassName } from '../../../dna/lists/PickRow.js';
 import { SupportFlag } from '../../../dna/conversation/ThreadFlag.js';
 import { Moment } from '../../../dna/ui/Moment.js';
 import { INBOX_READER_ID, firstLineOf, supportFlagOf, topicLabel } from './messageDisplay.js';

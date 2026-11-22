@@ -2,7 +2,7 @@ import type { AdminThread, SupportReply } from '../../../api/adminMessagesClient
 import { SUPPORT_THREAD } from '../../../conversation/content.js';
 import { useReplyBox } from '../../../conversation/useReplyBox.js';
 import { useAdminMessagesClient } from '../../../contexts/AdminMessagesClientContext.js';
-import { PlainText } from '../../../dna/admin/PlainText.js';
+import { PlainText } from '../../../dna/ui/PlainText.js';
 import { ReplyBox } from '../../../dna/conversation/ReplyBox.js';
 import { ReplyNote } from '../../../dna/conversation/ReplyNote.js';
 import { SupportFlag } from '../../../dna/conversation/ThreadFlag.js';

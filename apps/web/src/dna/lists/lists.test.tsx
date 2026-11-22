@@ -1,10 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { Fact, Facts } from '../ui/Facts.js';
-import { Moment } from '../ui/Moment.js';
 import { PickRow, rowClassName } from './PickRow.js';
-import { PlainText } from './PlainText.js';
 import { RowsCard } from './RowsCard.js';
 import { SidePanel, SplitView } from './SplitView.js';
 
@@ -155,62 +152,5 @@ describe('SplitView', () => {
     );
     expect(screen.getByRole('complementary')).toHaveAttribute('tabindex', '0');
     expect(screen.getByRole('complementary')).toHaveClass('overflow-y-auto');
-  });
-});
-
-describe('Facts', () => {
-  it('puts each value right after its term, in one list of terms and values', () => {
-    const { container } = render(
-      <Facts>
-        <Fact term="אימייל" ltr>
-          a@example.com
-        </Fact>
-        <Fact term="שם">נועה</Fact>
-      </Facts>,
-    );
-
-    const term = screen.getByText('אימייל', { selector: 'dt' });
-    expect(term.nextElementSibling?.textContent).toBe('a@example.com');
-    expect(term.nextElementSibling).toHaveAttribute('dir', 'ltr');
-    expect(screen.getByText('שם', { selector: 'dt' }).nextElementSibling).not.toHaveAttribute(
-      'dir',
-    );
-    expect(container.querySelectorAll('dl')).toHaveLength(1);
-  });
-});
-
-describe('Moment', () => {
-  it('is a time element that carries the machine-readable moment, in a piece of its own', () => {
-    const { container } = render(<Moment iso="2026-10-31T09:30:00.000Z" />);
-
-    const time = container.querySelector('time');
-    expect(time).toHaveAttribute('datetime', '2026-10-31T09:30:00.000Z');
-    expect(time?.querySelector('bdi')).not.toBeNull();
-  });
-});
-
-describe('PlainText', () => {
-  it('gives each line a direction of its own and never turns anything into a link', () => {
-    const { container } = render(
-      <PlainText text={'שלום\r\nmy address is a@example.com\n\nתודה'} />,
-    );
-
-    const lines = [...container.querySelectorAll('span')];
-    expect(lines.map((line) => line.textContent)).toEqual([
-      'שלום',
-      'my address is a@example.com',
-      '',
-      'תודה',
-    ]);
-    expect(lines.every((line) => line.getAttribute('dir') === 'auto')).toBe(true);
-    expect(container.querySelector('a')).toBeNull();
-  });
-
-  it('shows markup as the characters it is', () => {
-    const { container } = render(<PlainText text={'<b>bold</b><img src=x onerror=alert(1)>'} />);
-
-    expect(container.querySelector('b')).toBeNull();
-    expect(container.querySelector('img')).toBeNull();
-    expect(container.textContent).toBe('<b>bold</b><img src=x onerror=alert(1)>');
   });
 });

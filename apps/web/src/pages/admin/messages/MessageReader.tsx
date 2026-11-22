@@ -1,6 +1,6 @@
 import type { AdminThread } from '../../../api/adminMessagesClient.js';
 import { describeError, NOT_FOUND_MESSAGE } from '../../../api/messages.js';
-import { SidePanel } from '../../../dna/admin/SplitView.js';
+import { SidePanel } from '../../../dna/lists/SplitView.js';
 import { LoadingState } from '../../../dna/system/LoadingState.js';
 import { TextButton } from '../../../dna/ui/buttons/TextButton.js';
 import { Alert } from '../../../dna/ui/feedback/Alert.js';

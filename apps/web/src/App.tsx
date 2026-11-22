@@ -14,8 +14,8 @@ import {
   RequireAuth,
   RequireGuest,
   RequireVerified,
-} from './components/auth/guards.js';
-import { RouteFocus } from './components/layout/RouteFocus.js';
+} from './routing/guards.js';
+import { RouteFocus } from './routing/RouteFocus.js';
 import type { SessionSync } from './lib/sessionSync.js';
 import { ACCESSIBILITY_PATH } from './lib/legalPaths.js';
 import { AnnouncerProvider } from './contexts/AnnouncerContext.js';

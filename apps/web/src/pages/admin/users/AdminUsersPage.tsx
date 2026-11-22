@@ -1,7 +1,7 @@
 import { AdminPage } from '../../../dna/admin/AdminPage.js';
 import { RecordNote } from '../../../dna/admin/RecordNote.js';
-import { RowsCard } from '../../../dna/admin/RowsCard.js';
-import { SplitView } from '../../../dna/admin/SplitView.js';
+import { RowsCard } from '../../../dna/lists/RowsCard.js';
+import { SplitView } from '../../../dna/lists/SplitView.js';
 import { LoadingState } from '../../../dna/system/LoadingState.js';
 import { Button } from '../../../dna/ui/buttons/Button.js';
 import { Alert } from '../../../dna/ui/feedback/Alert.js';

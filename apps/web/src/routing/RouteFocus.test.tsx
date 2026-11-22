@@ -3,9 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { StrictMode, type ReactNode } from 'react';
 import { Link, Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import { renderApp } from '../../test/render.js';
-import { Input } from '../../dna/ui/fields/Input.js';
-import { PageShell } from '../../dna/shell/PageShell.js';
+import { renderApp } from '../test/render.js';
+import { Input } from '../dna/ui/fields/Input.js';
+import { PageShell } from '../dna/shell/PageShell.js';
 import { RouteFocus } from './RouteFocus.js';
 
 /** A page in the frame of the site: the shell, and the heading in its `main` that the focus is moved to. */
