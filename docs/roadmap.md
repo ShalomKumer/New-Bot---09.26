@@ -126,8 +126,10 @@ docs commit of every feature, together with the stage report. Last update: 2026-
   `dna/ui/PlainText.tsx`; `routing/` for the guards and `RouteFocus`. **Measured:** pictures of six pages and the gallery, light and dark, at 1280 and 500 px, taken before
   and after, are identical pixel for pixel (24 of 24; one picture of the first after-set differed because a font had not arrived inside the headless run's 10 virtual
   seconds - six repeats with 30 were identical to the before set), and the browser's computed styles show `color-scheme` following the theme, 15 px on the body and 16 px in a
-  field. Web: 2757 tests in 188 files (150 fewer than the 2907 before: the tests of the code deleted; the 14 of `admin.test.tsx` and the LegalLink test moved unchanged),
-  format, lint and typecheck green; shared and api were not touched, so `/ship`'s `pnpm verify` is their run. No QA agent, as decided. **Not seen:** the page's scrollbar and
+  field. Web: 2759 tests in 188 files (148 fewer than the 2907 before: the tests of the code deleted, and two added by the code review - the skip link's size and the
+  variable of the old look; the 14 of `admin.test.tsx` and the LegalLink test moved unchanged). `/ship`'s literal `pnpm verify` was green on the first try (about 3.1 GB
+  free): shared 120, api 2104, web 2759, licences 114. One earlier web run, in the middle of the work, failed with its reason not kept; the rerun was green and the
+  `/ship` run did not repeat it. No QA agent, as decided. **Not seen:** the page's scrollbar and
   the area beyond the page, the two visible changes, which headless Chrome does not draw (measured by computed style instead).
 - **The code restructure, between stages 3 and 4, is done** (the user, 2026-11-03: "סוגרים, ומתחילים בפירוק הקוד"). The audit
   is done (`refactor/restructure-audit`, docs only): `docs/restructure.md` holds what is too big or mixed and why, the rules
