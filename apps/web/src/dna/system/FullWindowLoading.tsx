@@ -4,7 +4,6 @@ import { LOADING_FLASH_MS, LOADING_LONG_MS } from '../../lib/loadTiming.js';
 import { reloadPage } from '../../lib/reloadPage.js';
 import { OrPeek } from '../character/OrPeek.js';
 import { OR_ROOM } from '../character/orRoom.js';
-import { DnaRoot } from '../DnaRoot.js';
 import { Loader2Icon } from '../icons/icons.js';
 import { Button } from '../ui/buttons/Button.js';
 import { Card } from '../ui/surfaces/Card.js';
@@ -34,7 +33,7 @@ export const FullWindowLoading = ({ onRefresh = reloadPage }: FullWindowLoadingP
   const slow = useAfter(LOADING_LONG_MS);
 
   return (
-    <DnaRoot className="flex min-h-dvh items-center justify-center bg-bg px-4 text-ink">
+    <div className="flex min-h-dvh items-center justify-center bg-bg px-4 text-ink">
       <div role="status" className="sr-only">
         {shown ? loadingAnnouncement(slow) : ''}
       </div>
@@ -57,6 +56,6 @@ export const FullWindowLoading = ({ onRefresh = reloadPage }: FullWindowLoadingP
           )}
         </Card>
       )}
-    </DnaRoot>
+    </div>
   );
 };

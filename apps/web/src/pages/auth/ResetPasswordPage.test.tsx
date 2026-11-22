@@ -345,11 +345,10 @@ describe('ResetPasswordPage - the card of the new look (docs/design/auth.md, pag
   const peek = () => document.querySelector('[data-or="peek"]') as HTMLElement;
   const rule = () => document.querySelector('[data-met]') as HTMLElement;
 
-  it('is a page of the new look: its scope, one h1 in the card with Or over it, and a tab title', () => {
+  it('is a page of the new look: one h1 in the card with Or over it, and a tab title', () => {
     renderPage();
 
     const card = heading().parentElement as HTMLElement;
-    expect(document.querySelector('[data-look="dna"]')).not.toBeNull();
     expect(card).toContainElement(peek());
     expect(document.title).toBe('בחירת סיסמה חדשה · מסחר אוטומטי');
   });

@@ -1,17 +1,22 @@
-/* The approved DNA as tokens (docs/design.md, "The approved DNA"; the decision to scope it: docs/design/foundations.md, ADR-1).
-
-   Two looks live in the app until the last page moves. The DNA's colours apply only inside an element that carries
-   data-look="dna" (the DnaRoot component): the names no old token shares are ordinary tokens, and the six that collide with
-   an old one (surface, ink, line, line-strong, up, down) are redefined in the scope, so `bg-surface` paints the old colour
-   outside it and the DNA's inside it. Components of the DNA live in this folder and use no name of the old look. */
+/* The approved DNA as tokens (docs/design.md, "The approved DNA"). Colours, type, radii and curves are `@theme` tokens (each makes
+   a utility); the shadows, the spacing, the heights of a field and a button and the durations of motion are properties of the root;
+   the dark theme's values are under `.dark`, a class on <html> that the theme switch sets. Until stage 4, branch 13 the values were
+   scoped to one element, so that the pages not yet rebuilt did not change (docs/design/foundations.md, ADR-1); when the last page
+   moved the scope went, and the names stayed. */
 
 @import './fonts.css';
 @import './character/character.css';
 @import './document/document.css';
 
 @theme {
-  /* Colours that no old token shares (light). Their dark values are under .dark, as the old ones are. */
+  /* Colours (light). Their dark values are under .dark. */
   --color-bg: #eef1e7;
+  --color-surface: #ffffff;
+  --color-ink: #16271d;
+  --color-line: #dce0d3;
+  --color-line-strong: #7b8579;
+  --color-up: #17804a;
+  --color-down: #c2392e;
   --color-surface-2: #f3f4ee;
   --color-muted: #55615a;
   --color-brand: #1f6b45;
@@ -41,7 +46,7 @@
   --color-or-mark-shadow: #f06a2a;
   /* The button of Google's sign-in, in the colours Google's branding guidelines give for its light and dark themes (checked
      2026-11-15): fill, the 1 px edge, and the text. The G keeps its own colours (the one place where colours that are not the
-     site's are allowed). Names of their own, because the old look has `google` tokens that do not change with the theme. */
+     site's are allowed). */
   --color-gsi-fill: #ffffff;
   --color-gsi-line: #747775;
   --color-gsi-text: #1f1f1f;
@@ -83,47 +88,13 @@
   --ease-calm: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-.dark {
-  --color-bg: #121a15;
-  --color-surface-2: #232e26;
-  --color-muted: #a9b3a8;
-  --color-brand: #6ccb94;
-  --color-on-brand: #121a15;
-  --color-link: #7fd6a3;
-  --color-cta: #ff8549;
-  --color-on-cta: #1a0c04;
-  --color-cta-press: #a8461c;
-  --color-butter: #e8c65a;
-  --color-sky: #7fb8de;
-  --color-fixed-ink: #16271d;
-  --color-paper: #ffffff;
-  --color-sticker-paper: #d6dbcf;
-  --color-danger: #cc3a2f;
-  --color-on-danger: #ffffff;
-  --color-danger-hover: #b5322a;
-  --color-danger-press: #932820;
-  --color-danger-text: #ff8f83;
-  --color-or-fill: #1e9e63;
-  --color-or-shadow: #f06a2a;
-  --color-or-mark-fill: #23a66b;
-  --color-or-mark-shadow: #ff8549;
-  --color-gsi-fill: #131314;
-  --color-gsi-line: #8e918f;
-  --color-gsi-text: #e3e3e3;
-}
-
-/* Inside the scope: the six names the old look also has, in the DNA's values; then what the scope sets for everything in it. */
-[data-look='dna'] {
+/* What is not a colour and makes no utility: the shadows, the spacing, the heights of a field and a button, the durations of motion. They are
+   properties of the root, so that any rule can read them. The dark theme's own shadows are under `.dark`, which must stay AFTER this block:
+   both are the same element with the same weight, and the later one wins (a test pins the order). */
+:root {
   /* The site's theme is a class, not the operating system's choice, so the browser is told which scheme its own parts follow
      (a select's list, scrollbars, a date picker): without it a dark page on a light system would get light ones. */
   color-scheme: light;
-
-  --color-surface: #ffffff;
-  --color-ink: #16271d;
-  --color-line: #dce0d3;
-  --color-line-strong: #7b8579;
-  --color-up: #17804a;
-  --color-down: #c2392e;
 
   /* Shadow (option B "רך"): low and soft on a clean card and a sticker, wider under a dialog. */
   --sh-weak: rgb(22 39 29 / 0.07);
@@ -151,26 +122,52 @@
   --sway: 1.3s;
 }
 
-.dark [data-look='dna'],
-.dark[data-look='dna'] {
+.dark {
   color-scheme: dark;
 
+  --color-bg: #121a15;
   --color-surface: #1b241e;
+  --color-surface-2: #232e26;
   --color-ink: #ecefe8;
   --color-line: #2c3830;
   --color-line-strong: #74827a;
+  --color-muted: #a9b3a8;
   --color-up: #5ecf8e;
   --color-down: #ff7d70;
+  --color-brand: #6ccb94;
+  --color-on-brand: #121a15;
+  --color-link: #7fd6a3;
+  --color-cta: #ff8549;
+  --color-on-cta: #1a0c04;
+  --color-cta-press: #a8461c;
+  --color-butter: #e8c65a;
+  --color-sky: #7fb8de;
+  --color-fixed-ink: #16271d;
+  --color-paper: #ffffff;
+  --color-sticker-paper: #d6dbcf;
+  --color-danger: #cc3a2f;
+  --color-on-danger: #ffffff;
+  --color-danger-hover: #b5322a;
+  --color-danger-press: #932820;
+  --color-danger-text: #ff8f83;
+  --color-or-fill: #1e9e63;
+  --color-or-shadow: #f06a2a;
+  --color-or-mark-fill: #23a66b;
+  --color-or-mark-shadow: #ff8549;
+  --color-gsi-fill: #131314;
+  --color-gsi-line: #8e918f;
+  --color-gsi-text: #e3e3e3;
 
   --sh-weak: rgb(0 0 0 / 0.35);
   --sh-strong: rgb(0 0 0 / 0.8);
 }
 
-/* What the scope sets for everything in it, in the base layer: Tailwind's utilities are in a layer above it, so a component or a
+/* What the page sets for everything in it, in the base layer: Tailwind's utilities are in a layer above it, so a component or a
    page can still say otherwise (a field's ring is offset by 2 px, a root can be given a background of its own). Un-layered, these
-   rules would beat every utility. */
+   rules would beat every utility. The 15 px of the text is on the body and never on <html>: a rem is the size of <html>, so every
+   length of the app would shrink with it, and a field's 16 px (which keeps a phone from zooming in on it) with them. */
 @layer base {
-  [data-look='dna'] {
+  body {
     background-color: var(--color-bg);
     color: var(--color-ink);
     font-family: var(--font-dna);
@@ -179,7 +176,7 @@
   }
 
   /* The focus ring is 2.5 px in ink, offset by 3 px, and never removed. */
-  [data-look='dna'] :focus-visible {
+  :focus-visible {
     outline: 2.5px solid var(--color-ink);
     outline-offset: 3px;
   }
@@ -219,7 +216,7 @@
 }
 
 /* A number is left to right and isolated in the Hebrew text, with figures that line up (rule 17 of docs/design.md). */
-[data-look='dna'] .num {
+.num {
   direction: ltr;
   unicode-bidi: isolate;
   font-variant-numeric: tabular-nums;
@@ -227,10 +224,9 @@
 
 /* Under reduced motion everything stops (rule of docs/design.md, "Motion"); only the words and the faces carry the meaning. */
 @media (prefers-reduced-motion: reduce) {
-  [data-look='dna'],
-  [data-look='dna'] *,
-  [data-look='dna'] *::before,
-  [data-look='dna'] *::after {
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition: none !important;

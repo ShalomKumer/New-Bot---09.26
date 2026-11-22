@@ -1,6 +1,5 @@
 import { useTheme } from '../../contexts/ThemeContext.js';
 import { MoonIcon, SunIcon } from '../icons/icons.js';
-import { DnaRoot } from '../DnaRoot.js';
 import { Button } from '../ui/buttons/Button.js';
 import { AccountSection } from './sections/AccountSection.js';
 import { AdminSection } from './sections/AdminSection.js';
@@ -24,7 +23,7 @@ export const DnaGallery = () => {
   const { theme, toggleTheme } = useTheme();
 
   return (
-    <DnaRoot className="min-h-dvh">
+    <div className="min-h-dvh">
       <main className="mx-auto flex max-w-5xl flex-col gap-(--sp-section) px-4 py-10">
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex flex-col gap-2">
@@ -53,6 +52,6 @@ export const DnaGallery = () => {
         <AdminSection />
         <IconsSection />
       </main>
-    </DnaRoot>
+    </div>
   );
 };

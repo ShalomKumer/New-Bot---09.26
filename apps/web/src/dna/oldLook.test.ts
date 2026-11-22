@@ -37,17 +37,20 @@ const usesOf = (text: string, names: readonly string[]): string[] => {
 };
 
 describe('the old look stays deleted (stage 4, branch 13)', () => {
-  it('has no colour token of the old look in either stylesheet', () => {
-    for (const file of [join(sourceRoot, 'styles', 'globals.css'), join(__dirname, 'tokens.css')]) {
-      const css = readFileSync(file, 'utf-8');
-      for (const block of [/^@theme\s*\{/m, /^\.dark\s*\{/m]) {
-        const declared = Object.keys(readTokens(css, block));
-        expect(
-          declared.filter((name) => OLD_ONLY.includes(name)),
-          `${relative(sourceRoot, file)} ${block}`,
-        ).toEqual([]);
-      }
+  it('has no colour token of the old look, and none outside the tokens of the DNA', () => {
+    const tokens = readFileSync(join(__dirname, 'tokens.css'), 'utf-8');
+    for (const block of [/^@theme\s*\{/m, /^\.dark\s*\{/m]) {
+      const declared = Object.keys(readTokens(tokens, block));
+      expect(
+        declared.filter((name) => OLD_ONLY.includes(name)),
+        String(block),
+      ).toEqual([]);
     }
+
+    // `globals.css` holds no palette of its own any more: every colour is in `dna/tokens.css`, in both themes.
+    expect(readFileSync(join(sourceRoot, 'styles', 'globals.css'), 'utf-8')).not.toContain(
+      '--color-',
+    );
   });
 
   it('has no file that paints with a colour of the old look', () => {

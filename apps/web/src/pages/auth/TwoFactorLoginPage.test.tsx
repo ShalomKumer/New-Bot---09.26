@@ -213,11 +213,10 @@ describe('TwoFactorLoginPage', () => {
 describe('TwoFactorLoginPage - the card of the new look (docs/design/auth.md, page 2 and rules 2 and 9)', () => {
   const peek = () => document.querySelector('[data-or="peek"]') as HTMLElement;
 
-  it('is a page of the new look: its scope, one h1 in the card with Or over it, and a tab title', () => {
+  it('is a page of the new look: one h1 in the card with Or over it, and a tab title', () => {
     renderPage();
 
     const card = screen.getByRole('heading', { level: 1 }).parentElement as HTMLElement;
-    expect(document.querySelector('[data-look="dna"]')).not.toBeNull();
     expect(card).toContainElement(peek());
     expect(document.title).toBe('אימות דו-שלבי · מסחר אוטומטי');
   });

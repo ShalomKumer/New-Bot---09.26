@@ -90,66 +90,66 @@
 }
 
 /* The candle swings about the foot it stands on. */
-[data-look='dna'] .or-arrive {
+.or-arrive {
   transform-box: view-box;
   transform-origin: 100px 222px;
   animation: or-sway var(--sway) var(--ease-calm) 2 both;
 }
 
 /* Two blinks while the page settles, one at a time. */
-[data-look='dna'] .or-eyes-arrive,
-[data-look='dna'] .or-eyes-blink {
+.or-eyes-arrive,
+.or-eyes-blink {
   transform-box: fill-box;
   transform-origin: 50% 50%;
 }
 
-[data-look='dna'] .or-eyes-arrive {
+.or-eyes-arrive {
   animation:
     or-blink 200ms var(--ease-calm) 1.1s 1 both,
     or-blink 200ms var(--ease-calm) 2.6s 1 both;
 }
 
 /* A blink at a change of field. */
-[data-look='dna'] .or-eyes-blink {
+.or-eyes-blink {
   animation: or-blink 200ms var(--ease-calm) 1 both;
 }
 
 /* The eyes turn, quickly and without overshoot. */
-[data-look='dna'] .or-pupils {
+.or-pupils {
   transition: transform var(--dur-fast) var(--ease-calm);
 }
 
-[data-look='dna'] .or-hop {
+.or-hop {
   animation: or-hop var(--dur-slow) var(--ease-spring) 1 both;
 }
 
-[data-look='dna'] .or-cheer {
+.or-cheer {
   animation: or-hop var(--dur-slow) var(--ease-spring) 2 both;
 }
 
-[data-look='dna'] .or-droop {
+.or-droop {
   animation: or-droop var(--dur-slow) var(--ease-calm) 1 forwards;
 }
 
-[data-look='dna'] .or-look-around {
+.or-look-around {
   animation: or-look-around 1800ms var(--ease-calm) 1 both;
 }
 
-[data-look='dna'] .or-thought circle {
+.or-thought circle {
   transform-box: fill-box;
   transform-origin: 50% 50%;
   animation: or-thought-in var(--dur-slow) var(--ease-calm) 1 both;
 }
 
-[data-look='dna'] .or-thought circle:nth-child(2) {
+.or-thought circle:nth-child(2) {
   animation-delay: 260ms;
 }
 
-[data-look='dna'] .or-thought circle:nth-child(3) {
+.or-thought circle:nth-child(3) {
   animation-delay: 520ms;
 }
 
-[data-look='dna'] .or-sparks path {
+.or-sparks path {
   transform-box: fill-box;
   transform-origin: 50% 50%;
   animation: or-spark 900ms var(--ease-calm) 1 both;

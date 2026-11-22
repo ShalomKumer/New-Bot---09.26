@@ -6,10 +6,10 @@ import { contrast, readTokens, type Theme } from '../test/colors.js';
 
 // Read from disk: with `css: false` in the vitest config a `?raw` CSS import comes back empty.
 const dna = readFileSync(join(__dirname, 'tokens.css'), 'utf-8');
-const old = readFileSync(join(__dirname, '..', 'styles', 'globals.css'), 'utf-8');
 
-const SCOPE = /^\[data-look='dna'\]\s*\{/m;
-const SCOPE_DARK = /^\.dark \[data-look='dna'\]/m;
+const THEME = /^@theme\s*\{/m;
+const ROOT = /^:root\s*\{/m;
+const DARK = /^\.dark\s*\{/m;
 
 /** The text between the braces of the block that `selector` opens (these files have no nested braces except the media query). */
 const block = (css: string, selector: RegExp): string => {
@@ -29,8 +29,8 @@ const property = (css: string, selector: RegExp, name: string): string => {
 const px = (length: string): number =>
   length.endsWith('rem') ? parseFloat(length) * 16 : parseFloat(length);
 
-const light: Theme = { ...readTokens(dna, /^@theme\s*\{/m), ...readTokens(dna, SCOPE) };
-const dark: Theme = { ...readTokens(dna, /^\.dark\s*\{/m), ...readTokens(dna, SCOPE_DARK) };
+const light: Theme = readTokens(dna, THEME);
+const dark: Theme = readTokens(dna, DARK);
 
 const AA = 4.5;
 // WCAG 1.4.11: the edge of a control that its label alone does not identify.
@@ -56,18 +56,31 @@ describe('the DNA tokens (docs/design.md, "Colours")', () => {
     expect(dark['cta']).not.toEqual(light['cta']);
   });
 
-  // The ADR lists the six names that the old look and the DNA both define; a seventh, or one fewer, must be a decision.
-  it('redefines in the scope exactly the colour names the old look also has, and no other', () => {
-    const oldNames = Object.keys(readTokens(old, /^@theme\s*\{/m));
-    const scopeNames = Object.keys(readTokens(dna, SCOPE));
-    const themeNames = Object.keys(readTokens(dna, /^@theme\s*\{/m));
+  // Six names (surface, ink, line, line-strong, up, down) were scoped to one element while the old look lived (ADR-1); when the scope went
+  // they moved into `@theme` and `.dark` with the values they had, and a test pins them, so that the move changed no colour.
+  it('has the six colours that were scoped, in the values they were approved with', () => {
+    const hex = (rgb: readonly number[] | undefined) =>
+      `#${(rgb ?? []).map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
+    const approved = {
+      surface: ['#ffffff', '#1b241e'],
+      ink: ['#16271d', '#ecefe8'],
+      line: ['#dce0d3', '#2c3830'],
+      'line-strong': ['#7b8579', '#74827a'],
+      up: ['#17804a', '#5ecf8e'],
+      down: ['#c2392e', '#ff7d70'],
+    } as const;
 
-    expect(scopeNames.sort()).toEqual(
-      ['ink', 'line', 'line-strong', 'surface', 'up', 'down'].sort(),
-    );
-    for (const name of scopeNames) expect(oldNames).toContain(name);
-    // A name in `@theme` that the old look has too would repaint the old pages: it belongs in the scope.
-    for (const name of themeNames) expect(oldNames).not.toContain(name);
+    for (const [name, [lightHex, darkHex]] of Object.entries(approved)) {
+      expect(hex(light[name]), `${name} (light)`).toBe(lightHex);
+      expect(hex(dark[name]), `${name} (dark)`).toBe(darkHex);
+    }
+  });
+
+  // `.dark` and `:root` are the same element with the same weight, and the shadows of the dark theme are `.dark`'s: if it came first,
+  // the root's would win and a dark page would keep its light shadows.
+  it('puts the dark theme after the root, so that its shadows win', () => {
+    expect(dna.search(DARK)).toBeGreaterThan(dna.search(ROOT));
+    expect(property(dna, DARK, '--sh-strong')).not.toBe(property(dna, ROOT, '--sh-strong'));
   });
 });
 
@@ -211,22 +224,22 @@ describe('the rest of the approved values (docs/design/auth.md, "Round 2")', () 
 
   it('has the spacing of option B', () => {
     const steps = ['card', 'stack', 'field', 'label', 'section'].map((key) =>
-      px(property(dna, SCOPE, `--sp-${key}`)),
+      px(property(dna, ROOT, `--sp-${key}`)),
     );
 
     expect(steps).toEqual([28, 18, 18, 6, 40]);
-    expect(px(property(dna, SCOPE, '--h-control'))).toBe(50);
+    expect(px(property(dna, ROOT, '--h-control'))).toBe(50);
     // A button is 2 px taller than a field.
-    expect(px(property(dna, SCOPE, '--h-button'))).toBe(52);
+    expect(px(property(dna, ROOT, '--h-button'))).toBe(52);
   });
 
   it('has the motion of option C, and a calm curve that does not overshoot', () => {
-    expect(['fast', 'base', 'slow'].map((key) => property(dna, SCOPE, `--dur-${key}`))).toEqual([
+    expect(['fast', 'base', 'slow'].map((key) => property(dna, ROOT, `--dur-${key}`))).toEqual([
       '160ms',
       '260ms',
       '420ms',
     ]);
-    expect(property(dna, SCOPE, '--sway')).toBe('1.3s');
+    expect(property(dna, ROOT, '--sway')).toBe('1.3s');
 
     // A curve overshoots when one of its two control points is above 1 on the vertical axis: the spring's is, the calm one's is not.
     const peak = (curve: string) => {
@@ -237,16 +250,16 @@ describe('the rest of the approved values (docs/design/auth.md, "Round 2")', () 
     expect(peak(property(dna, theme, '--ease-calm'))).toBeLessThanOrEqual(1);
   });
 
-  it('keeps the focus ring at 2.5 px, offset by 3 px, in the scope only', () => {
-    const ring = block(dna, /^\s*\[data-look='dna'\] :focus-visible\s*\{/m);
+  it('keeps the focus ring at 2.5 px, offset by 3 px, on every element', () => {
+    const ring = block(dna, /^\s*:focus-visible\s*\{/m);
 
     expect(ring).toMatch(/outline:\s*2\.5px solid var\(--color-ink\)/);
     expect(ring).toMatch(/outline-offset:\s*3px/);
   });
 
   // Tailwind's utilities are in a layer above `base`. A rule outside every layer beats them all: a field's own
-  // `focus-visible:outline-offset-2` could never win, and `<DnaRoot className="bg-surface">` would lose to the scope's background.
-  it('puts what the scope sets for everything in it in the base layer, so a utility can still say otherwise', () => {
+  // `focus-visible:outline-offset-2` could never win, and a page root given a `bg-surface` would lose to the body's background.
+  it('puts what the page sets for everything in it in the base layer, so a utility can still say otherwise', () => {
     const start = dna.indexOf('@layer base {');
     expect(start).toBeGreaterThan(-1);
     let depth = 0;
@@ -270,14 +283,25 @@ describe('the rest of the approved values (docs/design/auth.md, "Round 2")', () 
       expect(outside).not.toContain(declaration);
     }
   });
+
+  // A rem is the size of <html>: 15 px there would shrink every length of the app by a sixteenth, and the 16 px of a field - the size
+  // that keeps a phone from zooming in on it - to 15. The text's size is the body's.
+  it('sets the 15 px of the text on the body and never on <html>', () => {
+    expect(block(dna, /^\s*body\s*\{/m)).toMatch(/font-size:\s*var\(--text-body\)/);
+    expect(dna).not.toMatch(/^\s*html\s*\{/m);
+    expect(readFileSync(join(__dirname, '..', 'styles', 'globals.css'), 'utf-8')).not.toMatch(
+      /html\s*\{[^}]*font-size/,
+    );
+    expect(px(property(dna, THEME, '--text-field'))).toBe(16);
+  });
 });
 
 describe('the browser’s own controls', () => {
   // The theme is a class on <html>, not the operating system's setting: without `color-scheme` a select's list and the scrollbars of
   // a dark page would follow the system and come out light.
   it('are told which scheme the page is in, in both themes', () => {
-    expect(block(dna, SCOPE)).toMatch(/color-scheme:\s*light;/);
-    expect(block(dna, SCOPE_DARK)).toMatch(/color-scheme:\s*dark;/);
+    expect(block(dna, ROOT)).toMatch(/color-scheme:\s*light;/);
+    expect(block(dna, DARK)).toMatch(/color-scheme:\s*dark;/);
   });
 });
 
@@ -292,7 +316,7 @@ describe('the motion of a pressed thing', () => {
 });
 
 describe('reduced motion (docs/design.md, "Motion")', () => {
-  it('stops every animation and transition of the DNA, and only of the DNA', () => {
+  it('stops every animation and transition of the page', () => {
     const start = dna.indexOf('@media (prefers-reduced-motion: reduce)');
     expect(start).toBeGreaterThan(-1);
     const media = dna.slice(start, dna.indexOf('\n}\n', start));
@@ -301,9 +325,7 @@ describe('reduced motion (docs/design.md, "Motion")', () => {
       .split(',')
       .map((selector) => selector.trim());
 
-    // Every selector starts in the scope: the old pages keep what they do today.
-    expect(selectors.length).toBeGreaterThan(0);
-    for (const selector of selectors) expect(selector.startsWith("[data-look='dna']")).toBe(true);
+    expect(selectors).toEqual(['*', '*::before', '*::after']);
     expect(media).toMatch(/animation-duration:\s*0\.001ms !important/);
     expect(media).toMatch(/animation-iteration-count:\s*1 !important/);
     expect(media).toMatch(/transition:\s*none !important/);

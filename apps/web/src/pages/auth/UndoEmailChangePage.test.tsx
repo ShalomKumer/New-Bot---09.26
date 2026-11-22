@@ -173,7 +173,6 @@ describe('UndoEmailChangePage - the card of the new look (docs/design/auth.md, p
     renderPage();
 
     const card = heading().parentElement as HTMLElement;
-    expect(document.querySelector('[data-look="dna"]')).not.toBeNull();
     expect(card).toContainElement(peek());
     expect(document.title).toBe('החזרת הכתובת הקודמת · מסחר אוטומטי');
   });
