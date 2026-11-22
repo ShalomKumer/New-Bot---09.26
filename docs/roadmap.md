@@ -97,8 +97,8 @@ docs commit of every feature, together with the stage report. Last update: 2026-
   the accessibility review one small one (a dot read aloud; fixed), the QA agent no blocker and no major (two minors fixed: the stills are read at
   boot, and the build leaves `src/test` out), `/code-review` two nits (one fixed, one needing no change) and the design critique and
   `/security-review` nothing: `docs/design/emails.md`, "What stage 4 built". No page of the web app changes, and the privacy policy does not either.
-  **Left for the user:** the happy still of the welcome mail is the approved sketch's (smiling eyes, four orange strokes), not the site's own happy
-  face; the real mail clients are tried in stage 7, where the provider must also send the stills as inline attachments and ship `apps/api/assets/`.
+  **Left for the user:** the real mail clients are tried in stage 7 (the happy still of the welcome mail became the site's own happy face in
+  branch 12), where the provider must also send the stills as inline attachments and ship `apps/api/assets/`.
   **Branch 12, `feature/web-design-closing-decisions` (2), is in progress** (cut on 2026-11-22 from `8a268c0`; planned on Opus, the plan and the
   wording of the grouped note approved by the user the same day; 33 of 35 points, about 94%, once it merges): the user decided five things on
   2026-11-22 from screenshots, each on my recommendation, before stage 4 closes. (1) In dark the three step stickers of the visitor's page take a
