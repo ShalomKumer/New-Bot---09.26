@@ -24,6 +24,9 @@ const REDACTED_PATHS = [
   'apiKey',
   'apiSecret',
   'secretKey',
+  // A strategy's webhook secret - the field of an inbound alert, and of a freshly made or rotated secret.
+  'secret',
+  'webhookSecret',
   'token',
   'refreshToken',
   '*.password',
@@ -38,6 +41,8 @@ const REDACTED_PATHS = [
   '*.apiKey',
   '*.apiSecret',
   '*.secretKey',
+  '*.secret',
+  '*.webhookSecret',
   '*.token',
   '*.refreshToken',
   // Nested one level further: an error object wrapping a failed HTTP call

@@ -25,6 +25,8 @@ describe('createLogger', () => {
     'otpauthUrl',
     'apiSecret',
     'refreshToken',
+    'secret',
+    'webhookSecret',
   ])('never writes %s, at the top level or one level down', (field) => {
     const secret = 'S3CR3T-VALUE-123456';
 

@@ -69,6 +69,9 @@ import {
 import { createGuideService } from './modules/guides/guide.service.js';
 import { createAdminTimeframesRouter } from './modules/timeframes/timeframe.routes.js';
 import { createTimeframeService } from './modules/timeframes/timeframe.service.js';
+import { createAuditService } from './modules/audit/audit.service.js';
+import { createWebhookRouter } from './modules/webhooks/webhook.routes.js';
+import { createWebhookService } from './modules/webhooks/webhook.service.js';
 
 export interface AppDependencies {
   readonly env: Env;
@@ -127,6 +130,19 @@ export const createApp = ({
   // Before the limiter and the parsers, so a 429 and a malformed body are covered too (iron rule S9).
   app.use(noStore);
   app.use(createCorsMiddleware(env));
+
+  // The webhook TradingView calls. Mounted BEFORE the global limiter and parser on purpose: it has its own limits (per strategy,
+  // not per address - TradingView's four addresses carry every strategy) and its own parser (docs/engine.md, "The alert contract").
+  app.use(
+    '/api/webhooks',
+    createWebhookRouter({
+      env,
+      logger,
+      service: createWebhookService({ env, logger }),
+      audit: createAuditService(logger),
+    }),
+  );
+
   app.use(createGlobalRateLimit(env));
 
   // A trading API never receives large payloads; cap the body hard.

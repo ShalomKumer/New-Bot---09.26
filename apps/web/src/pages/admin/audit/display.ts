@@ -70,6 +70,7 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<AuditAction, string>> = {
   'guide.image_uploaded': 'העלאת תמונה למדריך',
   'guide.saved': 'שמירת מדריך',
   'legal.accept': 'אישור מסמכים',
+  'webhook.refused': 'התראה נדחתה',
 };
 
 /** The part of an action before the dot. */
@@ -88,6 +89,7 @@ const AREA_LABELS: Readonly<Record<AuditArea, string>> = {
   legal: 'מסמכים והסכמות',
   guide: 'מדריכי חיבור',
   contact: 'פניות למפעיל',
+  webhook: 'התראות מ-TradingView',
   admin: 'פעולות מפעיל',
 };
 const AREA_ORDER: readonly AuditArea[] = [
@@ -98,6 +100,7 @@ const AREA_ORDER: readonly AuditArea[] = [
   'legal',
   'guide',
   'contact',
+  'webhook',
   'admin',
 ];
 

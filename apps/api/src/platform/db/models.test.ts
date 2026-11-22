@@ -404,6 +404,7 @@ describe('Signal', () => {
       botId: bot._id,
       action: 'buy',
       symbol: 'BTCUSDT',
+      price: '45000.5',
       dedupeKey: 'bot-1:buy:1700000000',
     });
 
@@ -416,10 +417,22 @@ describe('Signal', () => {
     const bot = await makeBot(user._id);
     const dedupeKey = 'bot-1:buy:1700000000';
 
-    await SignalModel.create({ botId: bot._id, action: 'buy', symbol: 'BTCUSDT', dedupeKey });
+    await SignalModel.create({
+      botId: bot._id,
+      action: 'buy',
+      symbol: 'BTCUSDT',
+      price: '45000.5',
+      dedupeKey,
+    });
 
     await expect(
-      SignalModel.create({ botId: bot._id, action: 'buy', symbol: 'BTCUSDT', dedupeKey }),
+      SignalModel.create({
+        botId: bot._id,
+        action: 'buy',
+        symbol: 'BTCUSDT',
+        price: '45000.5',
+        dedupeKey,
+      }),
     ).rejects.toThrow();
   });
 });
@@ -450,6 +463,7 @@ describe('Order', () => {
       botId: bot._id,
       action: 'buy',
       symbol: 'BTCUSDT',
+      price: '45000.5',
       dedupeKey: 'k1',
     });
 
@@ -469,6 +483,7 @@ describe('Order', () => {
       botId: bot._id,
       action: 'buy',
       symbol: 'BTCUSDT',
+      price: '45000.5',
       dedupeKey: 'k2',
     });
 
@@ -487,6 +502,7 @@ describe('Order', () => {
       botId: bot._id,
       action: 'buy',
       symbol: 'BTCUSDT',
+      price: '45000.5',
       dedupeKey: 'k3',
     });
 

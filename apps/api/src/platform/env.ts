@@ -82,6 +82,19 @@ export const envSchema = z.object({
    * keeps Binance off - every key is refused with 503. Not allowed in production.
    */
   BINANCE_NETWORK: z.enum(['testnet']).optional(),
+
+  /**
+   * The addresses TradingView sends webhook alerts from (it publishes four; docs/engine.md, "The alert
+   * contract"), comma-separated. Only these may reach `/api/webhooks/tradingview`. Unset or empty switches
+   * the check off, which only development and the tests may do: production refuses to boot without it.
+   * It reads `req.ip`, so `trust proxy` must equal the real number of proxies in front of the API (a
+   * stage-7 deploy check).
+   */
+  TRADINGVIEW_WEBHOOK_IPS: z
+    .string()
+    .transform(commaSeparated)
+    .pipe(z.array(z.string().ip()))
+    .optional(),
 });
 
 const GOOGLE_KEYS = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REDIRECT_URI'] as const;
@@ -113,6 +126,18 @@ const envSchemaWithRules = envSchema.superRefine((env, ctx) => {
       code: z.ZodIssueCode.custom,
       path: ['BINANCE_NETWORK'],
       message: 'is not allowed in production: only the Binance testnet is built so far',
+    });
+  }
+
+  // An empty allowlist means "accept alerts from anywhere": fine on a developer's machine, never in production.
+  if (
+    env.NODE_ENV === 'production' &&
+    (env.TRADINGVIEW_WEBHOOK_IPS === undefined || env.TRADINGVIEW_WEBHOOK_IPS.length === 0)
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['TRADINGVIEW_WEBHOOK_IPS'],
+      message: 'is required in production',
     });
   }
 

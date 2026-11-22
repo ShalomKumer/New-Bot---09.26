@@ -9,3 +9,4 @@ export * from './domain/audit.js';
 export * from './domain/contact.js';
 export * from './domain/contact-thread.js';
 export * from './domain/timeframes.js';
+export * from './domain/webhook.js';

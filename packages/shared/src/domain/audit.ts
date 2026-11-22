@@ -70,6 +70,7 @@ export const AUDIT_ACTIONS = [
   'guide.image_uploaded',
   'guide.saved',
   'legal.accept',
+  'webhook.refused',
 ] as const;
 
 /** The list above as a schema, to check an action that arrives as text (the operator's filter, in the API and the page). */

@@ -28,6 +28,8 @@ const MOUNTS: Readonly<Record<string, Gate>> = {
   '/api/contact': 'open',
   // The person's conversations with the support: the answer must be readable while a new privacy policy waits to be accepted.
   '/api/contact/me/threads': 'open',
+  // TradingView's server calls it: no account, no session, no cookie - there is nobody whose acceptance could be asked.
+  '/api/webhooks': 'open',
   '/api/connections': 'per-route',
   '/api/admin/bots': 'closed',
   '/api/admin/users': 'closed',

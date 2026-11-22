@@ -1,0 +1,29 @@
+import type { RequestHandler } from 'express';
+import type { Env } from '../../platform/env.js';
+import { WebhookRefusal } from './webhook-refusal.js';
+
+/** An address as the allowlist compares it: lower case, and an IPv4 address that arrived in IPv6 form (`::ffff:1.2.3.4`) as plain IPv4. */
+export const normalizeIp = (ip: string): string => ip.toLowerCase().replace(/^::ffff:/, '');
+
+/** The set of addresses alerts may come from, from the environment. Empty means the check is off (development and tests only). */
+export const allowedWebhookIps = (env: Env): ReadonlySet<string> =>
+  new Set((env.TRADINGVIEW_WEBHOOK_IPS ?? []).map(normalizeIp));
+
+/** Whether a request comes from one of the allowed addresses. With an empty set nobody is "an allowed address". */
+export const isAllowlistedIp = (allowed: ReadonlySet<string>, ip: string | undefined): boolean =>
+  ip !== undefined && allowed.has(normalizeIp(ip));
+
+/**
+ * Refuses a request from an address that is not on the list, before its body is read. With no list the check
+ * is off. It reads `req.ip`, which is right only while `trust proxy` equals the real number of proxies in front of
+ * the API (a stage-7 deploy check).
+ */
+export const createIpAllowlist =
+  (allowed: ReadonlySet<string>): RequestHandler =>
+  (req, _res, next) => {
+    if (allowed.size === 0 || isAllowlistedIp(allowed, req.ip)) {
+      next();
+      return;
+    }
+    next(new WebhookRefusal('ip_not_allowed'));
+  };
