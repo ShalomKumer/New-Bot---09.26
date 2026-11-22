@@ -134,6 +134,22 @@ the alert:
     from an environment variable, never from an argument, because arguments stay in the shell's history. It refuses to run in
     production.
 
+### What `feature/engine-intake` built (2026-11-22)
+
+- **Where:** `packages/shared/src/domain/webhook.ts` (the schema, the placeholders, `buildAlertMessage`, the window, the closed list of refusal reasons), `apps/api/src/modules/webhooks/` (the router, its parser, the address allowlist, the two limiters, the service, the signal writer, the refusal recorder, the notifier and the mail) and `apps/api/src/scripts/send-signal.ts`.
+- **The answers:** a recorded alert and a duplicate are both `200 {"ok": true}`; every refusal is `400 WEBHOOK_REFUSED` with one message; over a limit is `429 TOO_MANY_REQUESTS`.
+- **The order of the route:** the refusal limiter (first, so it sees what the later steps refuse), the address check (before any body is read), the parser, the shape, the per-strategy limit (it needs the key), then the service. It is mounted after the security headers, `no-store` and CORS, before the global limiter and the global parser.
+- **The numbers (set in the intake's plan with the user):** an alert may be 5 minutes old and 1 minute ahead (both inclusive: `ALERT_MAX_AGE_MS`, `ALERT_MAX_AHEAD_MS`); 30 accepted alerts a minute per strategy, a refused alert is given back; 60 refusals a minute per address that is not on the allowlist. The window of an alert and the limits are therefore settled.
+- **`TRADINGVIEW_WEBHOOK_IPS`:** comma-separated addresses, each checked as an IP at boot; empty means the check is off; production refuses to boot without it. TradingView's four, as its page lists them on 2026-11-22: `52.89.214.238`, `34.212.75.30`, `54.218.53.128`, `52.32.178.7` - read them again from its page before they are put in a production environment. They are IPv4 (TradingView does not send webhooks over IPv6); an IPv4 address that arrives in IPv6 form is read as IPv4.
+- **The signal:** `dedupeKey` is `<strategy id>:<action>:<the alert's time as an ISO string>`, so the same moment written two ways is one alert; the price is a string on the signal (`Signal.price`), the pair is the strategy's own; `rawPayload` holds the alert without the secret.
+- **The secret:** opened under the strategy's own id, both sides hashed with SHA-256, compared with `timingSafeEqual`; an unknown key spends a comparison of the same cost; a secret that cannot be opened is our fault, logged, and refused like a wrong one.
+- **The security log:** every refusal is a `webhook.refused` entry (failure, the address, the browser string, the strategy when it was found, `metadata.reason` from the closed list) and never the body. The operator's filter has an area for it.
+- **The mail to the operator** (`docs/design/emails.md`, row 20): to every active admin, for a refusal that names a strategy that exists - a wrong secret, a strategy that is not active, the wrong pair, a stale or future time, or a message of the right key whose shape is broken (the usual mistake of an indicator, sent without the secret being checked) - at most once an hour per strategy: the claim is one atomic update of `Bot.lastRefusalAlertAt` (hidden from the API's answers), so two refusals at once send one mail. A stranger's address, an unknown key and a body that is not JSON are in the log only. Fire and forget until `feature/engine-durable-mail`: the hour is spent even when the mail fails.
+- **The sender:** `SIGNAL_SECRET=<secret> pnpm signal:send -- --key <key> --action buy|sell --ticker <PAIR> --price <price>`. It reads the secret from the environment only (the arguments have no option for it), builds the alert with the same schema, sends only to this machine (`http://localhost`, `127.0.0.1`, `[::1]`) and never runs in production.
+- **Checked against TradingView's page (2026-11-22):** the four addresses; `application/json` only for a message that is valid JSON, `text/plain` for anything else; ports 80 and 443 only; a request that takes over three seconds is cancelled; no IPv6; webhook alerts need two-factor on the TradingView account. **Not confirmed by that page:** the placeholders `{{strategy.order.action}}` and `{{timenow}}` and the format of the latter (the schema needs UTC with a `Z`), and what TradingView does after a failed request (the page says only that a webhook may occasionally fail). The first real alert in stage 7 settles both: if `{{timenow}}` arrives in another shape the intake refuses every alert as `invalid_alert`, and the operator's mail says so.
+- **A cost the user chose to keep:** TradingView's own page advises against credentials in an alert message, and it has no header to carry one. The secret stays in the body (decision 8); the page that shows the message says who can see it, and replacing the secret is the answer to an exposure.
+- **Known limits:** the limiters keep their counts in memory, so a second API instance needs a shared store (stage 7); the library counts a request and gives it back when it fails, so a burst of failures at one moment can briefly count.
+
 ## From a signal to an order
 
 1. **Intake.** The route writes a `pending` signal (above).
@@ -358,8 +374,8 @@ Why this order:
 - **For the lawyer** (from `docs/design/data-pages.md`): whether an automatic order and an approved proposal differ for licensing, and the
   two sentences of consequence in the mode step and the dialog.
 - **Set in each branch's plan, with the user:**
-  - the freshness window of an alert;
-  - the limits of the webhook, of approval and of the mode change;
+  - ~~the freshness window of an alert~~ and ~~the limits of the webhook~~ (settled in the intake's plan, above);
+  - the limits of approval and of the mode change;
   - the poll interval;
   - the monitor's period;
   - how long a sent mail stays in the outbox.

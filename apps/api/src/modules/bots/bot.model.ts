@@ -73,6 +73,12 @@ const botSchema = new Schema(
     createdBy: { type: Types.ObjectId, ref: 'User', required: true },
 
     /**
+     * When the operators were last mailed about a refused alert of this strategy. The hourly throttle claims it in one atomic
+     * update (`webhooks/refusal-notifier.ts`), so a stream of refused alerts is one mail an hour, not one a request.
+     */
+    lastRefusalAlertAt: { type: Date },
+
+    /**
      * `totalConnections` is deliberately not tracked here: a stored counter
      * that nothing keeps in sync would drift the moment a connection is
      * deleted anywhere but through this exact code path. Count live from
@@ -89,6 +95,7 @@ const botSchema = new Schema(
       virtuals: true,
       transform: (_doc, ret: Record<string, unknown>) => {
         delete ret['webhookSecretEncrypted'];
+        delete ret['lastRefusalAlertAt'];
         // The field of a picture address was removed (iron rule L7); a value that an earlier version stored is never answered.
         delete ret['imageUrl'];
         delete ret['__v'];

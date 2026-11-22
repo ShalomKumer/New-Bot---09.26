@@ -28,7 +28,9 @@ export const useStrategyCreatePage = () => {
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [created, setCreated] = useState<{ id: string; webhookSecret: string } | null>(null);
+  const [created, setCreated] = useState<{ id: string; key: string; webhookSecret: string } | null>(
+    null,
+  );
 
   const update = (field: Field) => (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { value } = event.target;
@@ -79,7 +81,7 @@ export const useStrategyCreatePage = () => {
           : {}),
         ...(values.description.trim() !== '' ? { description: values.description.trim() } : {}),
       });
-      setCreated({ id: bot.id, webhookSecret });
+      setCreated({ id: bot.id, key: bot.key, webhookSecret });
     } catch (error) {
       if (redirectOnUnverified(error)) return;
       showFailure(error);

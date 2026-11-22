@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { AlertMessageBox } from '../../dna/trading/AlertMessageBox.js';
 import { SecretBox } from '../../dna/trading/SecretBox.js';
 import { Button } from '../../dna/ui/buttons/Button.js';
 import { TextButton } from '../../dna/ui/buttons/TextButton.js';
@@ -14,6 +15,11 @@ import {
   DELETE_CONFIRM,
   PANEL_DELETE,
   PANEL_DETAILS,
+  ALERT_MESSAGE_HINT,
+  ALERT_MESSAGE_SECRET_WARNING,
+  ALERT_MESSAGE_TITLE,
+  COPY_SUBJECT_MESSAGE,
+  COPY_SUBJECT_SECRET,
   PANEL_SECRET,
   PANEL_STATUS,
   PANEL_TITLE,
@@ -213,7 +219,15 @@ export const StrategyAdminPanel = (props: StrategyAdminPanelProps) => {
             <p ref={secretNote} tabIndex={-1} className="text-small font-medium outline-none">
               {SECRET_ONCE}
             </p>
-            <SecretBox secret={rotatedSecret} />
+            <SecretBox secret={rotatedSecret} copySubject={COPY_SUBJECT_SECRET} />
+            <p className="mt-2 text-small font-medium">{ALERT_MESSAGE_TITLE}</p>
+            <p className="text-small">{ALERT_MESSAGE_HINT}</p>
+            <AlertMessageBox
+              strategyKey={bot.key}
+              secret={rotatedSecret}
+              copySubject={COPY_SUBJECT_MESSAGE}
+            />
+            <p className="text-small">{ALERT_MESSAGE_SECRET_WARNING}</p>
           </div>
         )}
         <Button

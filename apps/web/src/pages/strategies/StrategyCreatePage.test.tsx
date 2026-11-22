@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { buildAlertMessage } from '@app/shared';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/http.js';
@@ -286,7 +287,7 @@ describe('StrategyCreatePage (docs/design/trading.md, round 4: "A new strategy")
 
       const note = await screen.findByRole('note');
       expect(note).toHaveTextContent('s3cr3t-webhook-value');
-      await userEvent.click(screen.getByRole('button', { name: 'העתקה' }));
+      await userEvent.click(screen.getByRole('button', { name: 'העתקה: הסוד' }));
       expect(writeText).toHaveBeenCalledWith('s3cr3t-webhook-value');
     });
 
@@ -298,11 +299,28 @@ describe('StrategyCreatePage (docs/design/trading.md, round 4: "A new strategy")
       expect(await screen.findByText('strategy page')).toBeInTheDocument();
     });
 
-    it('does not show the message to paste in TradingView: its contract is for the stage that builds the intake', async () => {
+    it('shows the message to paste in TradingView, with the key and the secret in it, and a button that copies it', async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      Object.assign(navigator, { clipboard: { writeText } });
       await create();
 
       await screen.findByText('s3cr3t-webhook-value');
-      expect(screen.queryByText(/התראה/)).toBeNull();
+      // The key is the one the server made the strategy with (`sampleAdminBot`), the secret the one shown above it.
+      const message = buildAlertMessage('btc-1d-strategy-1', 's3cr3t-webhook-value');
+      expect(screen.getByText('ההודעה להדבקה בהתראה ב-TradingView')).toBeVisible();
+      expect(screen.getByText(message, { normalizer: (text) => text })).toBeVisible();
+      expect(screen.getByText(/התראה על אינדיקטור|בהתראה על אינדיקטור/)).toBeVisible();
+
+      await userEvent.click(screen.getByRole('button', { name: 'העתקה: ההודעה' }));
+      expect(writeText).toHaveBeenCalledWith(message);
+    });
+
+    it('has two copy buttons, each named for what it copies', async () => {
+      await create();
+
+      await screen.findByText('s3cr3t-webhook-value');
+      expect(screen.getByRole('button', { name: 'העתקה: הסוד' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'העתקה: ההודעה' })).toBeInTheDocument();
     });
   });
 });

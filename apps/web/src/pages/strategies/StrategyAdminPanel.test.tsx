@@ -1,5 +1,6 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { buildAlertMessage } from '@app/shared';
 import { Route, Routes, useNavigate } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import type { AdminBot } from '../../api/botsClient.js';
@@ -299,7 +300,12 @@ describe('the admin panel on a strategy page', () => {
     expect(await screen.findByText('n3w-s3cr3t')).toBeInTheDocument();
     // The secret is shown once: the focus goes to the notice that says so, and the copy button is beside it.
     await waitFor(() => expect(screen.getByText(/מוצג פעם אחת בלבד/)).toHaveFocus());
-    expect(screen.getByRole('button', { name: 'העתקה' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'העתקה: הסוד' })).toBeInTheDocument();
+    // The message to paste in TradingView comes with the new secret, for the strategy's own key.
+    const message = buildAlertMessage('btc-1d-strategy-1', 'n3w-s3cr3t');
+    expect(screen.getByText(message, { normalizer: (text) => text })).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'העתקה: ההודעה' }));
+    expect(writeText).toHaveBeenCalledWith(message);
   });
 
   it('blocks the switch-off confirmation while a save is in flight', async () => {

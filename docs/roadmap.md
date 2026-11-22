@@ -58,7 +58,7 @@ docs commit of every feature, together with the stage report. Last update: 2026-
   (PR #90, `3962edc` on `dev`; one advisor call before the first chunk, whose ten points are in the document). Later the same day the user revised
   three decisions in their own words (a proposal: 30 minutes, then a warning until the next signal or a cap; opposite signals on one bot cancel
   out; no migration - today's test bots are deleted), written in `docs/engine.md` by the first commit of the next branch. **Now:**
-  `feature/engine-intake` (3), cut from `3962edc` on the user's yes ("אפשר להתחיל"), planned on Opus. **Open before `feature/engine-worker`:** whether the bot of an owner who has not accepted new terms keeps trading
+  `feature/engine-intake` (3), cut from `3962edc` on the user's yes ("אפשר להתחיל"), planned on Opus; **built on 2026-11-22 (local commits, not pushed): the webhook, the shared schema, the mail to the operator, the message on the create page and after a rotation, and `pnpm signal:send`; waits for the QA agent, `/code-review` and `/security-review`, then `/ship`**. **Open before `feature/engine-worker`:** whether the bot of an owner who has not accepted new terms keeps trading
   (my recommendation: yes; the lawyer confirms). **Left for the user from stage 4:** a real screen reader on the send and error flows, the empty state of
   "הפניות שלי" in a browser, the page's scrollbar and the area beyond it in a real window, the mails in real clients (stage 7), and the accessibility
   statement's blanks (L11, the operator's details).
@@ -352,7 +352,7 @@ the sizes count 1 / 2 / 3 for the stage percent, 33 in all since 2026-11-20):
 Stage 4 was closed by the user on 2026-11-22 (PR #89). **Stage 5 was opened by the user on 2026-11-22.** Its branches, in this order (the map, the
 rules and the decisions are `docs/engine.md`; each is planned and approved on its own; 16 points), after `docs/stage-5-map` (docs only, merged as PR #90):
 
-1. `feature/engine-intake` (3): the webhook and its contract, a mail to the active operators on a refused alert of a known strategy (at most one an hour per strategy), the shared schema and the final message, the IP allowlist, the per-strategy limit, the local sender.
+1. `feature/engine-intake` (3) - **built, waits for its reviews (2026-11-22)**: the webhook and its contract, a mail to the active operators on a refused alert of a known strategy (at most one an hour per strategy), the shared schema and the final message, the IP allowlist, the per-strategy limit, the local sender.
 2. `feature/exchange-orders` (2): the adapter trades on the testnet (balances, the symbol's rules, market buy and sell, an order read by our id), the testnet-only exception, and the testnet walk of 2026-09-20.
 3. `feature/engine-worker` (3): the worker process - claim, fan-out, the order kept per bot, the swap lock, execution, the reaper.
 4. `feature/engine-manual-api` (2): the mode, the proposals, approval and skip, the mode change with the password or the code, the personal-data map and the policy's version.
