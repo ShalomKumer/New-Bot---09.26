@@ -1,7 +1,8 @@
 # The engine (stage 5)
 
 Stage 5 turns one alert from TradingView into a trade for every person who runs that strategy. A bot in **automatic** mode gets an order in
-its own sub-account. A bot in **manual** mode gets a proposal, which its owner approves or skips within 15 minutes.
+its own sub-account. A bot in **manual** mode gets a proposal, which its owner approves or skips (after 30 minutes, with a warning that the price
+has changed).
 
 Everything here runs on the Binance **testnet only** (`BINANCE_NETWORK=testnet`; production refuses to boot with it). Real money waits
 for stage 7 and the release conditions of `docs/roadmap.md`.
@@ -38,7 +39,8 @@ is legal advice.
 
 ## Decided with the user (2026-11-22)
 
-Each of these was the recommendation, chosen from options the user was shown.
+Each of these was the recommendation, chosen from options the user was shown. Later the same day the user revised decisions 2, 3 and
+5 in their own words, after the map had merged (PR #90); the text below is the revised one.
 
 **Manual or automatic (the reminder of 2026-10-10):**
 
@@ -46,13 +48,23 @@ Each of these was the recommendation, chosen from options the user was shown.
    - both modes exist, chosen per bot at step 2 of the start-trading path, with nothing preselected;
    - going from manual to automatic asks for the password or the two-factor code;
    - going back to manual is one press.
-2. **A proposal waits 15 minutes**, then expires and nothing is sent. This is one constant for the whole site.
-3. **A new signal replaces a proposal that still waits.** The old proposal closes as "replaced" and nothing is sent for it, so a bot has
-   at most one waiting proposal.
+2. **A proposal can be approved without a warning for 30 minutes.** After that it can still be approved, with a clear warning that the
+   price has changed since the alert, until the strategy's next signal closes it or a cap passes; then it expires and nothing is sent.
+   The cap is 24 hours, the example in the option the user chose, confirmed in the plan of `feature/engine-manual-api`. The 30 minutes
+   and the cap are constants in `@app/shared`. (First decided as "15 minutes, then it expires".)
+3. **Two signals of opposite sides on the same bot cancel out:**
+   - a buy waits and a sell arrives: both close and nothing waits (the buy was never done, so there is nothing to sell);
+   - a sell waits and a buy arrives: both close, and the coin stays in the account;
+   - two signals of the same side (rare): the newer replaces the older.
+
+   A bot therefore has at most one waiting proposal, and after two opposite signals its account is as it was before the first. Different
+   bots never affect each other. (First decided as "a new signal replaces the waiting one".)
+
 4. **An approved proposal is a market order at the moment of approval**, like an automatic order. The proposal shows the signal's price
    and says the fill may differ. There is no price guard.
-5. **Bots that exist before the mode field are manual.** Nothing trades for them without an approval until their owner chooses
-   automatic.
+5. **No migration for the bots that exist today.** They are test bots in development, and the user said they can be deleted so that
+   every bot has the choice. They are deleted in `feature/engine-manual-api`, with the user's yes for the deletion itself, and until then
+   a bot with no mode is never traded. (First decided as "existing bots are manual".)
 6. **Between the merge of the manual API and the merge of its pages,** a start request with no mode starts a manual bot. This is
    temporary: a test marks it, and `feature/web-manual-mode` makes the mode required.
 
@@ -170,40 +182,46 @@ the alert:
 
 1. **The mode is a field of the bot.** `mode` (`auto` | `manual`) is a field of the connection:
    - a new bot carries its owner's choice;
-   - an existing bot is `manual` (decision 5);
+   - no bot is carried over: today's are deleted first (decision 5), and a bot with no mode is never traded;
    - until the pages merge, a start request with no mode is manual (decision 6).
 2. **A proposal** records:
    - the signal, the bot and the side;
-   - when it was made, and when it expires (15 minutes; one constant in `@app/shared`, which the page reads too);
-   - its state, one of `waiting`, `approved`, `skipped`, `expired`, `replaced` or `cancelled`;
+   - when it was made, when its warning starts (30 minutes) and when it expires (the cap), from constants in `@app/shared` that the page
+     reads too;
+   - its state, one of `waiting`, `approved`, `skipped`, `expired`, `replaced`, `cancelled_out` or `cancelled`;
    - when it was decided.
 
    Two unique indexes, both in `pnpm db:indexes`:
    - one waiting proposal per bot (a partial unique index on the bot, for `waiting`);
    - one proposal per signal per bot.
 
-3. **A new signal replaces the waiting proposal in one step.** The old one becomes `replaced` and the new one `waiting`.
+3. **A new signal on a bot with a waiting proposal is handled in one step.** Of the same side, it replaces it: the old one becomes
+   `replaced` and the new one `waiting`. Of the other side, both become `cancelled_out`, and nothing waits (decision 3).
 4. **Approval does not trade in the request.**
    - It claims the proposal in one atomic update (`waiting` -> `approved`). The filter asks that it is still waiting, has not expired by
      the database's clock, and belongs to the person.
    - It then writes an order under the existing unique index (one order per signal per bot), and the worker runs that order on the same
      path as an automatic one (above).
    - An approval pressed twice trades once.
+   - An approval after the 30 minutes is accepted the same way. The page shows the warning before it (designed in
+     `feature/web-manual-mode`), and the order records the time between the signal and the approval.
    - The execution takes the swap lock and checks the account again, so a proposal made for the old account never trades in a new one.
 5. **What becomes of a waiting proposal:**
 
-   | Event                                             | The proposal becomes                      |
-   | ------------------------------------------------- | ----------------------------------------- |
-   | 15 minutes pass                                   | `expired`                                 |
-   | A new signal of the strategy                      | `replaced`                                |
-   | The owner skips it                                | `skipped`                                 |
-   | The owner pauses the bot                          | `cancelled`                               |
-   | The strategy is switched off (its bots pause)     | `cancelled`                               |
-   | The account monitor pauses the bot                | `cancelled`                               |
-   | The mode changes to automatic                     | `cancelled` (the next signal is traded)   |
-   | The bot is moved to another account               | `cancelled`                               |
-   | The bot is deleted                                | erased with the bot                       |
-   | The owner's account starts closing, or is deleted | `cancelled`, then erased with the account |
+   | Event                                             | The proposal becomes                                         |
+   | ------------------------------------------------- | ------------------------------------------------------------ |
+   | 30 minutes pass                                   | still `waiting`, now with the warning that the price changed |
+   | The cap passes (24 hours)                         | `expired`                                                    |
+   | A new signal of the same side                     | `replaced`                                                   |
+   | A new signal of the other side                    | `cancelled_out`, and so is the new one                       |
+   | The owner skips it                                | `skipped`                                                    |
+   | The owner pauses the bot                          | `cancelled`                                                  |
+   | The strategy is switched off (its bots pause)     | `cancelled`                                                  |
+   | The account monitor pauses the bot                | `cancelled`                                                  |
+   | The mode changes to automatic                     | `cancelled` (the next signal is traded)                      |
+   | The bot is moved to another account               | `cancelled`                                                  |
+   | The bot is deleted                                | erased with the bot                                          |
+   | The owner's account starts closing, or is deleted | `cancelled`, then erased with the account                    |
 
    None of these sends anything.
 
@@ -309,13 +327,13 @@ nothing is lost and nothing is sent twice. Throughput does not matter.
   - change streams, if a second's latency matters;
   - a second worker instance, if one cannot keep up.
 
-## The map (15 points)
+## The map (16 points)
 
 In this order; each branch is planned and approved on its own, and the map changes only with the user's yes. Sizes count 1 / 2 / 3.
 
 | #   | Branch                        | Points | What it builds                                                                                                                                                                                                                                                                                                            | Iron rules             | QA agent             |
 | --- | ----------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | -------------------- |
-| 1   | `feature/engine-intake`       | 2      | The webhook and its contract (above), the shared schema and the final message on the create page and after a rotation, the IP allowlist, the per-strategy limit, the local sender                                                                                                                                         | S1, S3, S4             | Yes (security)       |
+| 1   | `feature/engine-intake`       | 3      | The webhook and its contract (above), the shared schema and the final message on the create page and after a rotation, the IP allowlist, the per-strategy limit, the local sender                                                                                                                                         | S1, S3, S4             | Yes (security)       |
 | 2   | `feature/exchange-orders`     | 2      | The adapter learns to trade on the testnet: balances, the symbol's rules (step, minimum), market buy by amount and sell by quantity, an order read by our id; the testnet-only exception (decision 11); the walk the user asked for on 2026-09-20 (start a bot, pause and resume it, delete it, against the real testnet) | C4 (if a library)      | Yes (money)          |
 | 3   | `feature/engine-worker`       | 3      | The worker process: claim, fan-out, the order kept per bot, the swap lock, execution, the reaper, the cap; automatic bots trade end to end on the testnet from the local sender                                                                                                                                           | L8 (order fields)      | Yes (money, indexes) |
 | 4   | `feature/engine-manual-api`   | 2      | The mode, the proposals and their two indexes, approval and skip, the lifecycle table, the mode change with the password or the code, the personal-data map and the privacy policy's version                                                                                                                              | L1, L8, L9, S3         | Yes (money, auth)    |
