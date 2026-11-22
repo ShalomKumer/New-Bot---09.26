@@ -6,7 +6,9 @@ import type { OffStrategies } from './offStrategies.js';
 /**
  * The words of the one note for several bots whose strategy was switched off: "5 בוטים הופסקו, כי האסטרטגיה שלהם הושבתה ...: A, B, C ועוד
  * 2 בוטים." The count and every name are set apart (`<bdi>`): a name begins in Latin letters and ends in Hebrew, and a comma or an
- * "ו-" beside it must not move into the other script. Three names or fewer are joined with "ו-" before the last; more than three end in
+ * "ו-" beside it must not move into the other script. A name is set apart as right to left (`dir="rtl"`): left alone, `<bdi>` takes the
+ * direction of the first letter, and a name that begins in Latin letters read left to right here and right to left in the row of its
+ * bot (the browser walk of 2026-11-22). Three names or fewer are joined with "ו-" before the last; more than three end in
  * "ועוד N בוטים".
  */
 export const GroupedOffNote = ({ summary }: { readonly summary: OffStrategies }) => {
@@ -28,7 +30,7 @@ export const GroupedOffNote = ({ summary }: { readonly summary: OffStrategies })
         return (
           <Fragment key={name}>
             {separator}
-            <bdi>{name}</bdi>
+            <bdi dir="rtl">{name}</bdi>
           </Fragment>
         );
       })}

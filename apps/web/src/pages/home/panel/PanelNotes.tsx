@@ -39,7 +39,7 @@ interface NoteWithLinkProps {
  */
 const NoteWithLink = ({ children, linkLabel, linkName }: NoteWithLinkProps) => (
   <div>
-    <p>{children}</p>
+    <p className="text-pretty">{children}</p>
     <Link
       to="/bots"
       {...(linkName === undefined ? {} : { 'aria-label': linkName })}

@@ -298,6 +298,10 @@ describe('ControlPanel - several strategies switched off, said once', () => {
     const note = await groupedNote();
     const isolated = [...note.querySelectorAll('bdi')].map((element) => element.textContent);
     expect(isolated).toEqual(['2', 'BTC 1D · מגמה', 'ETH 4h · סווינג']);
+    // A name reads right to left, as it does in the row of its bot: `<bdi>` alone would take the direction of its first Latin letter.
+    const [count, ...names] = [...note.querySelectorAll('bdi')];
+    expect(count).not.toHaveAttribute('dir');
+    expect(names.map((element) => element.getAttribute('dir'))).toEqual(['rtl', 'rtl']);
   });
 
   it('names a strategy that is gone from the catalog once, however many bots were on strategies like it', async () => {
