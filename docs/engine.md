@@ -1,7 +1,8 @@
 # The engine (stage 5)
 
 Stage 5 turns one alert from TradingView into a trade for every person who runs that strategy. A bot in **automatic** mode gets an order in
-its own sub-account. A bot in **manual** mode gets a proposal, which its owner approves or skips within 15 minutes.
+its own sub-account. A bot in **manual** mode gets a proposal, which its owner approves or skips (after 30 minutes, with a warning that the price
+has changed).
 
 Everything here runs on the Binance **testnet only** (`BINANCE_NETWORK=testnet`; production refuses to boot with it). Real money waits
 for stage 7 and the release conditions of `docs/roadmap.md`.
@@ -38,7 +39,8 @@ is legal advice.
 
 ## Decided with the user (2026-11-22)
 
-Each of these was the recommendation, chosen from options the user was shown.
+Each of these was the recommendation, chosen from options the user was shown. Later the same day the user revised decisions 2, 3 and
+5 in their own words, after the map had merged (PR #90); the text below is the revised one.
 
 **Manual or automatic (the reminder of 2026-10-10):**
 
@@ -46,13 +48,23 @@ Each of these was the recommendation, chosen from options the user was shown.
    - both modes exist, chosen per bot at step 2 of the start-trading path, with nothing preselected;
    - going from manual to automatic asks for the password or the two-factor code;
    - going back to manual is one press.
-2. **A proposal waits 15 minutes**, then expires and nothing is sent. This is one constant for the whole site.
-3. **A new signal replaces a proposal that still waits.** The old proposal closes as "replaced" and nothing is sent for it, so a bot has
-   at most one waiting proposal.
+2. **A proposal can be approved without a warning for 30 minutes.** After that it can still be approved, with a clear warning that the
+   price has changed since the alert, until the strategy's next signal closes it or a cap passes; then it expires and nothing is sent.
+   The cap is 24 hours, the example in the option the user chose, confirmed in the plan of `feature/engine-manual-api`. The 30 minutes
+   and the cap are constants in `@app/shared`. (First decided as "15 minutes, then it expires".)
+3. **Two signals of opposite sides on the same bot cancel out:**
+   - a buy waits and a sell arrives: both close and nothing waits (the buy was never done, so there is nothing to sell);
+   - a sell waits and a buy arrives: both close, and the coin stays in the account;
+   - two signals of the same side (rare): the newer replaces the older.
+
+   A bot therefore has at most one waiting proposal, and after two opposite signals its account is as it was before the first. Different
+   bots never affect each other. (First decided as "a new signal replaces the waiting one".)
+
 4. **An approved proposal is a market order at the moment of approval**, like an automatic order. The proposal shows the signal's price
    and says the fill may differ. There is no price guard.
-5. **Bots that exist before the mode field are manual.** Nothing trades for them without an approval until their owner chooses
-   automatic.
+5. **No migration for the bots that exist today.** They are test bots in development, and the user said they can be deleted so that
+   every bot has the choice. They are deleted in `feature/engine-manual-api`, with the user's yes for the deletion itself, and until then
+   a bot with no mode is never traded. (First decided as "existing bots are manual".)
 6. **Between the merge of the manual API and the merge of its pages,** a start request with no mode starts a manual bot. This is
    temporary: a test marks it, and `feature/web-manual-mode` makes the mode required.
 
@@ -122,6 +134,32 @@ the alert:
     from an environment variable, never from an argument, because arguments stay in the shell's history. It refuses to run in
     production.
 
+### What `feature/engine-intake` built (2026-11-22)
+
+- **Where:** `packages/shared/src/domain/webhook.ts` (the schema, the placeholders, `buildAlertMessage`, the window, the closed list of refusal reasons), `apps/api/src/modules/webhooks/` (the router, its parser, the address allowlist, the two limiters, the service, the signal writer, the refusal recorder, the notifier and the mail) and `apps/api/src/scripts/send-signal.ts`.
+- **The answers:** a recorded alert and a duplicate are both `200 {"ok": true}`; every refusal is `400 WEBHOOK_REFUSED` with one message; over a limit is `429 TOO_MANY_REQUESTS`.
+- **The order of the route:** the refusal limiter (first, so it sees what the later steps refuse), the address check (before any body is read), the parser, the shape, the per-strategy limit (it needs the key), then the service. It is mounted after the security headers, `no-store` and CORS, before the global limiter and the global parser.
+- **The numbers (set in the intake's plan with the user):** an alert may be 5 minutes old and 1 minute ahead (both inclusive: `ALERT_MAX_AGE_MS`, `ALERT_MAX_AHEAD_MS`); 30 accepted alerts a minute per strategy, a refused alert is given back; 60 refusals a minute per address that is not on the allowlist. The window of an alert and the limits are therefore settled.
+- **`TRADINGVIEW_WEBHOOK_IPS`:** comma-separated addresses, each checked as an IP at boot; empty means the check is off; production refuses to boot without it. TradingView's four, as its page lists them on 2026-11-22: `52.89.214.238`, `34.212.75.30`, `54.218.53.128`, `52.32.178.7` - read them again from its page before they are put in a production environment. They are IPv4 (TradingView does not send webhooks over IPv6); an IPv4 address that arrives in IPv6 form is read as IPv4.
+- **The signal:** `dedupeKey` is `<strategy id>:<action>:<the alert's time as an ISO string>`, so the same moment written two ways is one alert; the price is a string on the signal (`Signal.price`), the pair is the strategy's own; `rawPayload` holds the alert without the secret.
+- **The secret:** opened under the strategy's own id, both sides hashed with SHA-256, compared with `timingSafeEqual`; an unknown key spends a comparison of the same cost; a secret that cannot be opened is our fault, logged, and refused like a wrong one.
+- **The security log:** every refusal is a `webhook.refused` entry (failure, the address, the browser string, the strategy when it was found, `metadata.reason` from the closed list) and never the body. The operator's filter has an area for it.
+- **The mail to the operator** (`docs/design/emails.md`, row 20): to every active admin, for a refusal that names a strategy that exists - a wrong secret, a strategy that is not active, the wrong pair, a stale or future time, or a message of the right key whose shape is broken (the usual mistake of an indicator, sent without the secret being checked) - at most once an hour per strategy: the claim is one atomic update of `Bot.lastRefusalAlertAt` (hidden from the API's answers), so two refusals at once send one mail. A stranger's address, an unknown key and a body that is not JSON are in the log only. Fire and forget until `feature/engine-durable-mail`: the hour is spent even when the mail fails.
+- **The sender:** `SIGNAL_SECRET=<secret> pnpm signal:send -- --key <key> --action buy|sell --ticker <PAIR> --price <price>`. It reads the secret from the environment only (the arguments have no option for it), builds the alert with the same schema, sends only to this machine (`http://localhost`, `127.0.0.1`, `[::1]`) and never runs in production.
+- **Checked against TradingView's page (2026-11-22):** the four addresses; `application/json` only for a message that is valid JSON, `text/plain` for anything else; ports 80 and 443 only; a request that takes over three seconds is cancelled; no IPv6; webhook alerts need two-factor on the TradingView account. **Not confirmed by that page:** the placeholders `{{strategy.order.action}}` and `{{timenow}}` and the format of the latter (the schema needs UTC with a `Z`), and what TradingView does after a failed request (the page says only that a webhook may occasionally fail). The first real alert in stage 7 settles both: if `{{timenow}}` arrives in another shape the intake refuses every alert as `invalid_alert`, and the operator's mail says so.
+- **A cost the user chose to keep:** TradingView's own page advises against credentials in an alert message, and it has no header to carry one. The secret stays in the body (decision 8); the page that shows the message says who can see it, and replacing the secret is the answer to an exposure.
+- **What the QA agent found and what became of it (2026-11-22, no blocker):** the per-strategy limit moved AFTER the authentication, so a burst of failed alerts cannot spend a strategy's quota, delay a real alert or show by a 429 that a key exists (the limiter used to count a request before it knew whether it was the strategy's own); the refusal limit counts an IPv6 address as its /64 network; the limiters send no `RateLimit` headers; the sender never follows a redirect (a server on this machine could have passed the secret on); the operators' mail goes to admins whose address is verified; an unreadable time is never fresh; the logger redacts the secret two levels down; the copy button tells a screen reader what it copied.
+- **Known limits, kept on purpose or for stage 7:**
+  - The limiters keep their counts in memory, so a second API instance needs a shared store.
+  - The address check is only as good as `req.ip`: see the release conditions in the roadmap (the number of proxies, `NODE_ENV`, and `pnpm db:indexes` for the unique `dedupeKey`).
+  - Every refusal writes a row in the security log, as a failed sign-in does; what bounds them is the limit per address (per /64 for IPv6), which does not apply to TradingView's own addresses.
+  - The hour of the operator's mail belongs to the strategy, not to the reason: a stranger who guesses a key can send a message of the right key and a broken shape and take the hour, so that a wrong secret in the same hour is in the log but not in a second mail (the words the user approved say one mail an hour about the strategy).
+  - The fingerprint of an alert is the strategy, the action and the second of its time: two real alerts of the same action in the same second are one, which is right for a bot that is long-only and uses all of its balance.
+  - Requests from TradingView's own addresses are not limited before the database work (the refusal limit skips them, and the per-strategy limit comes after the authentication): someone with a TradingView account could send many refused alerts from an allowlisted address, each costing a lookup, a decrypt and a log row. TradingView limits how often an alert fires, and a cap that would also stop a stranger's flood would stop other strategies' real signals; the right number is chosen with real traffic in stage 7.
+  - A price TradingView writes with an exponent (a very small price) is refused as `invalid_alert`; the format of `{{close}}` is one of the things the first real alert settles in stage 7.
+  - An authenticated alert over the per-strategy limit gets a 429 and is lost (TradingView does not send it again); it is written to the log as a warning with the strategy's key, not to the security log.
+  - A known key takes a little more work than an unknown one (a decrypt and a query), a difference far below what a network shows.
+
 ## From a signal to an order
 
 1. **Intake.** The route writes a `pending` signal (above).
@@ -170,40 +208,46 @@ the alert:
 
 1. **The mode is a field of the bot.** `mode` (`auto` | `manual`) is a field of the connection:
    - a new bot carries its owner's choice;
-   - an existing bot is `manual` (decision 5);
+   - no bot is carried over: today's are deleted first (decision 5), and a bot with no mode is never traded;
    - until the pages merge, a start request with no mode is manual (decision 6).
 2. **A proposal** records:
    - the signal, the bot and the side;
-   - when it was made, and when it expires (15 minutes; one constant in `@app/shared`, which the page reads too);
-   - its state, one of `waiting`, `approved`, `skipped`, `expired`, `replaced` or `cancelled`;
+   - when it was made, when its warning starts (30 minutes) and when it expires (the cap), from constants in `@app/shared` that the page
+     reads too;
+   - its state, one of `waiting`, `approved`, `skipped`, `expired`, `replaced`, `cancelled_out` or `cancelled`;
    - when it was decided.
 
    Two unique indexes, both in `pnpm db:indexes`:
    - one waiting proposal per bot (a partial unique index on the bot, for `waiting`);
    - one proposal per signal per bot.
 
-3. **A new signal replaces the waiting proposal in one step.** The old one becomes `replaced` and the new one `waiting`.
+3. **A new signal on a bot with a waiting proposal is handled in one step.** Of the same side, it replaces it: the old one becomes
+   `replaced` and the new one `waiting`. Of the other side, both become `cancelled_out`, and nothing waits (decision 3).
 4. **Approval does not trade in the request.**
    - It claims the proposal in one atomic update (`waiting` -> `approved`). The filter asks that it is still waiting, has not expired by
      the database's clock, and belongs to the person.
    - It then writes an order under the existing unique index (one order per signal per bot), and the worker runs that order on the same
      path as an automatic one (above).
    - An approval pressed twice trades once.
+   - An approval after the 30 minutes is accepted the same way. The page shows the warning before it (designed in
+     `feature/web-manual-mode`), and the order records the time between the signal and the approval.
    - The execution takes the swap lock and checks the account again, so a proposal made for the old account never trades in a new one.
 5. **What becomes of a waiting proposal:**
 
-   | Event                                             | The proposal becomes                      |
-   | ------------------------------------------------- | ----------------------------------------- |
-   | 15 minutes pass                                   | `expired`                                 |
-   | A new signal of the strategy                      | `replaced`                                |
-   | The owner skips it                                | `skipped`                                 |
-   | The owner pauses the bot                          | `cancelled`                               |
-   | The strategy is switched off (its bots pause)     | `cancelled`                               |
-   | The account monitor pauses the bot                | `cancelled`                               |
-   | The mode changes to automatic                     | `cancelled` (the next signal is traded)   |
-   | The bot is moved to another account               | `cancelled`                               |
-   | The bot is deleted                                | erased with the bot                       |
-   | The owner's account starts closing, or is deleted | `cancelled`, then erased with the account |
+   | Event                                             | The proposal becomes                                         |
+   | ------------------------------------------------- | ------------------------------------------------------------ |
+   | 30 minutes pass                                   | still `waiting`, now with the warning that the price changed |
+   | The cap passes (24 hours)                         | `expired`                                                    |
+   | A new signal of the same side                     | `replaced`                                                   |
+   | A new signal of the other side                    | `cancelled_out`, and so is the new one                       |
+   | The owner skips it                                | `skipped`                                                    |
+   | The owner pauses the bot                          | `cancelled`                                                  |
+   | The strategy is switched off (its bots pause)     | `cancelled`                                                  |
+   | The account monitor pauses the bot                | `cancelled`                                                  |
+   | The mode changes to automatic                     | `cancelled` (the next signal is traded)                      |
+   | The bot is moved to another account               | `cancelled`                                                  |
+   | The bot is deleted                                | erased with the bot                                          |
+   | The owner's account starts closing, or is deleted | `cancelled`, then erased with the account                    |
 
    None of these sends anything.
 
@@ -309,13 +353,13 @@ nothing is lost and nothing is sent twice. Throughput does not matter.
   - change streams, if a second's latency matters;
   - a second worker instance, if one cannot keep up.
 
-## The map (15 points)
+## The map (16 points)
 
 In this order; each branch is planned and approved on its own, and the map changes only with the user's yes. Sizes count 1 / 2 / 3.
 
 | #   | Branch                        | Points | What it builds                                                                                                                                                                                                                                                                                                            | Iron rules             | QA agent             |
 | --- | ----------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | -------------------- |
-| 1   | `feature/engine-intake`       | 2      | The webhook and its contract (above), the shared schema and the final message on the create page and after a rotation, the IP allowlist, the per-strategy limit, the local sender                                                                                                                                         | S1, S3, S4             | Yes (security)       |
+| 1   | `feature/engine-intake`       | 3      | The webhook and its contract (above), the shared schema and the final message on the create page and after a rotation, the IP allowlist, the per-strategy limit, the local sender                                                                                                                                         | S1, S3, S4             | Yes (security)       |
 | 2   | `feature/exchange-orders`     | 2      | The adapter learns to trade on the testnet: balances, the symbol's rules (step, minimum), market buy by amount and sell by quantity, an order read by our id; the testnet-only exception (decision 11); the walk the user asked for on 2026-09-20 (start a bot, pause and resume it, delete it, against the real testnet) | C4 (if a library)      | Yes (money)          |
 | 3   | `feature/engine-worker`       | 3      | The worker process: claim, fan-out, the order kept per bot, the swap lock, execution, the reaper, the cap; automatic bots trade end to end on the testnet from the local sender                                                                                                                                           | L8 (order fields)      | Yes (money, indexes) |
 | 4   | `feature/engine-manual-api`   | 2      | The mode, the proposals and their two indexes, approval and skip, the lifecycle table, the mode change with the password or the code, the personal-data map and the privacy policy's version                                                                                                                              | L1, L8, L9, S3         | Yes (money, auth)    |
@@ -340,8 +384,8 @@ Why this order:
 - **For the lawyer** (from `docs/design/data-pages.md`): whether an automatic order and an approved proposal differ for licensing, and the
   two sentences of consequence in the mode step and the dialog.
 - **Set in each branch's plan, with the user:**
-  - the freshness window of an alert;
-  - the limits of the webhook, of approval and of the mode change;
+  - ~~the freshness window of an alert~~ and ~~the limits of the webhook~~ (settled in the intake's plan, above);
+  - the limits of approval and of the mode change;
   - the poll interval;
   - the monitor's period;
   - how long a sent mail stays in the outbox.

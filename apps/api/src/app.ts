@@ -69,6 +69,10 @@ import {
 import { createGuideService } from './modules/guides/guide.service.js';
 import { createAdminTimeframesRouter } from './modules/timeframes/timeframe.routes.js';
 import { createTimeframeService } from './modules/timeframes/timeframe.service.js';
+import { createAuditService } from './modules/audit/audit.service.js';
+import { createRefusalNotifier } from './modules/webhooks/refusal-notifier.js';
+import { createWebhookRouter } from './modules/webhooks/webhook.routes.js';
+import { createWebhookService } from './modules/webhooks/webhook.service.js';
 
 export interface AppDependencies {
   readonly env: Env;
@@ -127,6 +131,26 @@ export const createApp = ({
   // Before the limiter and the parsers, so a 429 and a malformed body are covered too (iron rule S9).
   app.use(noStore);
   app.use(createCorsMiddleware(env));
+
+  const appMailer = resolveMailer(env, logger, mailer);
+  // Every mail is content; this puts it in the letter (docs/design/emails.md) with the site's own address in its links.
+  const letters = createLetterMailer({ mailer: appMailer, webAppUrl: env.WEB_APP_URL });
+
+  // The webhook TradingView calls. Mounted BEFORE the global limiter and parser on purpose: it has its own limits (per strategy,
+  // not per address - TradingView's four addresses carry every strategy) and its own parser (docs/engine.md, "The alert contract").
+  const refusalNotifier = createRefusalNotifier({ env, logger, mailer: letters });
+  app.use(
+    '/api/webhooks',
+    createWebhookRouter({
+      env,
+      logger,
+      service: createWebhookService({ env, logger }),
+      audit: createAuditService(logger),
+      // Fire and forget: the operators are told by mail, and the answer to TradingView does not wait for it.
+      onRefused: (refusal) => void refusalNotifier.refused(refusal),
+    }),
+  );
+
   app.use(createGlobalRateLimit(env));
 
   // A trading API never receives large payloads; cap the body hard.
@@ -165,10 +189,6 @@ export const createApp = ({
     '/api/legal',
     createLegalRouter({ service: createLegalService({ logger }), requireAuth }),
   );
-
-  const appMailer = resolveMailer(env, logger, mailer);
-  // Every mail is content; this puts it in the letter (docs/design/emails.md) with the site's own address in its links.
-  const letters = createLetterMailer({ mailer: appMailer, webAppUrl: env.WEB_APP_URL });
 
   app.use('/health', createHealthRouter({ isDatabaseConnected }));
   app.use(

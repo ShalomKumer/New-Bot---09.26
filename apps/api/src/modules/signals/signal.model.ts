@@ -16,6 +16,17 @@ const signalSchema = new Schema(
     symbol: { type: String, required: true, uppercase: true, trim: true, maxlength: 20 },
 
     /**
+     * The alert's price as TradingView wrote it: a decimal string above zero, never a number (money is a string
+     * end to end). A manual bot's proposal shows it, and says the fill may differ.
+     */
+    price: {
+      type: String,
+      required: true,
+      match: /^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/,
+      maxlength: 32,
+    },
+
+    /**
      * Stable fingerprint of the inbound alert (bot + action + the alert's own
      * timestamp/id). Unique, so TradingView retrying its webhook - or an
      * attacker replaying a captured one - creates no second signal.

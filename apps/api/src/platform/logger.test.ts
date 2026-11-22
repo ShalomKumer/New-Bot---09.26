@@ -25,6 +25,8 @@ describe('createLogger', () => {
     'otpauthUrl',
     'apiSecret',
     'refreshToken',
+    'secret',
+    'webhookSecret',
   ])('never writes %s, at the top level or one level down', (field) => {
     const secret = 'S3CR3T-VALUE-123456';
 
@@ -48,6 +50,15 @@ describe('createLogger', () => {
     expect(out).toContain('[redacted]');
     expect(out).toContain('302');
   });
+
+  it.each(['secret', 'webhookSecret'])(
+    'never writes %s two levels down, as in a request that is logged whole',
+    (field) => {
+      const value = 'S3CR3T-VALUE-654321';
+
+      expect(logged({ req: { body: { [field]: value } } })).not.toContain(value);
+    },
+  );
 
   it('keeps the fields that are not secrets', () => {
     expect(logged({ userId: 'u-1' })).toContain('u-1');

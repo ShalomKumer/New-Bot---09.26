@@ -33,6 +33,7 @@ describe('console mailer', () => {
       GOOGLE_CLIENT_ID: 'id',
       GOOGLE_CLIENT_SECRET: 'secret',
       GOOGLE_REDIRECT_URI: 'https://api.example.com/api/auth/google/callback',
+      TRADINGVIEW_WEBHOOK_IPS: '52.89.214.238',
     });
 
     expect(() => createConsoleMailer({ env, logger })).toThrow(/production/);

@@ -155,8 +155,10 @@ version change in stage 4 for what is recorded (a decision, the time of it).
 
 ## Open for the user
 
-- ~~The length of the window of a proposal (stage 5).~~ **Decided 2026-11-22: 15 minutes**, one constant; a new signal replaces a waiting proposal,
-  and an approved one is a market order at the moment of approval; bots that exist before the mode are manual (`docs/engine.md`, "Manual mode").
+- ~~The length of the window of a proposal (stage 5).~~ **Decided 2026-11-22 (revised by the user the same day):** 30 minutes without a warning; after
+  that it can still be approved, with a clear warning that the price has changed, until the next signal closes it or a cap of 24 hours. Two opposite
+  signals on one bot cancel out; an approved proposal is a market order at the moment of approval; today's test bots are deleted, not carried over
+  (`docs/engine.md`, "Manual mode"). **For `feature/web-manual-mode`:** the proposal card gets the state "the price has changed" after 30 minutes.
 - The lawyer: the two sentences of consequence in the mode step and the dialog, whether an automatic order and an approved proposal differ for licensing, and what the history may show.
 - ~~The source of the price in the history~~ **Decided 2026-11-22:** the alert's `price` (`{{close}}`), kept as a string; the identifier is readable and
   the secret is in the body (`docs/engine.md`, "The alert contract").

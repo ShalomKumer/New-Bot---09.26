@@ -429,6 +429,7 @@ describe('AdminAuditPage', () => {
         'מסמכים והסכמות',
         'מדריכי חיבור',
         'פניות למפעיל',
+        'התראות מ-TradingView',
         'פעולות מפעיל',
       ]);
       expect(within(select).getByRole('option', { name: 'כל הפעולות' })).toBeVisible();

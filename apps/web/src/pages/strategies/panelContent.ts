@@ -28,6 +28,16 @@ export const ROTATE_CONFIRM = 'החלפת הסוד';
 export const ROTATE_BUTTON = 'החלפת הסוד';
 export const SECRET_ONCE = 'מוצג פעם אחת בלבד ולא ניתן לשחזר אותו - שמרו אותו עכשיו.';
 
+// The message to paste in TradingView's alert (docs/engine.md, "The alert contract"): it carries the key and the secret, so it is shown
+// once with the secret, and what the operator must know to make the alert work is said under it.
+export const ALERT_MESSAGE_TITLE = 'ההודעה להדבקה בהתראה ב-TradingView';
+export const ALERT_MESSAGE_HINT =
+  'מדביקים אותה בתיבת ההודעה (Message) של ההתראה, בלי לשנות דבר. ההתראה חייבת להיות על אסטרטגיית Pine: בהתראה על אינדיקטור אין action, והאתר ידחה אותה.';
+export const ALERT_MESSAGE_SECRET_WARNING =
+  'ההודעה כוללת את הסוד, וכל מי שרואה את ההתראה ב-TradingView רואה אותו. אם יש חשש שהוא נחשף, החליפו את הסוד.';
+export const COPY_SUBJECT_SECRET = 'הסוד';
+export const COPY_SUBJECT_MESSAGE = 'ההודעה';
+
 export const deleteTitle = (name: string): string => `למחוק את הטיוטה ${name}?`;
 export const DELETE_BODY = 'הטיוטה תימחק לצמיתות והמזהה שלה ישתחרר.';
 export const DELETE_CONFIRM = 'מחיקת הטיוטה';

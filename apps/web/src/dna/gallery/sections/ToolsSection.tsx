@@ -1,5 +1,6 @@
 import { createRef, useState } from 'react';
 import { ErrorSummary } from '../../form/ErrorSummary.js';
+import { AlertMessageBox } from '../../trading/AlertMessageBox.js';
 import { SecretBox } from '../../trading/SecretBox.js';
 import { TimeframeListEditor } from '../../trading/TimeframeListEditor.js';
 import { TimeframeSelect } from '../../trading/TimeframeSelect.js';
@@ -105,8 +106,13 @@ export const ToolsSection = () => {
         />
       </div>
 
-      <div className="max-w-xl">
-        <SecretBox secret="Zk3x9Qm2LpVwT8nYb4Rf7Hc1Ud6Ja0Se" />
+      <div className="flex max-w-xl flex-col gap-4">
+        <SecretBox secret="Zk3x9Qm2LpVwT8nYb4Rf7Hc1Ud6Ja0Se" copySubject="הסוד" />
+        <AlertMessageBox
+          strategyKey="ichimoku-ada-usdt-4h"
+          secret="Zk3x9Qm2LpVwT8nYb4Rf7Hc1Ud6Ja0Se"
+          copySubject="ההודעה"
+        />
       </div>
     </GallerySection>
   );

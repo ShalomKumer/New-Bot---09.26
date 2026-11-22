@@ -57,4 +57,25 @@ describe('CopyButton (the DNA)', () => {
     expect(screen.getByRole('button', { name: 'העתקה' })).toBeInTheDocument();
     vi.useRealTimers();
   });
+
+  it('puts what it copies in its name, after the visible word, when the page has more than one', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    mockClipboard(writeText);
+    render(
+      <AnnouncerProvider>
+        <CopyButton value="s3cr3t" subject="הסוד" />
+      </AnnouncerProvider>,
+    );
+
+    // The name still starts with the label on the button, so it contains it (WCAG 2.5.3).
+    const button = screen.getByRole('button', { name: 'העתקה: הסוד' });
+    expect(button).toHaveTextContent('העתקה');
+
+    await userEvent.click(button);
+
+    expect(await screen.findByRole('button', { name: 'הועתק: הסוד' })).toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledWith('s3cr3t');
+    // A screen reader hears what was copied, since the page has two buttons.
+    expect(announcement()).toHaveTextContent('הועתק ללוח: הסוד');
+  });
 });

@@ -174,6 +174,7 @@ token shown once, not the 64 hex characters of the old site's screenshot.
 **Decided 2026-11-22 (`docs/engine.md`, "The alert contract"):** the identifier stays readable, as drawn; the secret goes in the body of
 the alert and every strategy uses one webhook URL (`POST /api/webhooks/tradingview`); the message to paste is built from one schema in
 `@app/shared`, and `feature/engine-intake` makes it final on the create page and after a rotation.
+**Built (2026-11-22, `feature/engine-intake`):** both places show the message under the secret, in the serious zone's mark: the title "ההודעה להדבקה בהתראה ב-TradingView", a line saying where it goes (the alert's Message box, unchanged) and that the alert must be of a Pine _strategy_ (an indicator has no action, and the site refuses it), the message itself left to right and wrapped, and a second copy button. The two copy buttons are named for what they copy ("העתקה: הסוד", "העתקה: ההודעה"; the name still starts with the visible word). A last line says that the message holds the secret and whoever sees the alert in TradingView sees it, so the secret is replaced if it may have been exposed. The text is `buildAlertMessage` of `@app/shared`, the same schema the route accepts, and a test fills the placeholders and parses it with that schema. Nothing is stored: the message lives in the page's memory (iron rule S9). The webhook's address is not shown: the site has no public address before stage 7.
 
 ## The rules these pages set
 
@@ -367,7 +368,7 @@ made the branch **3 points and not 2**, so the stage is now 32 points.
    list has a total order to keep (longest first; the same length keeps the alphabetical order).
 3. **The list is last-write-wins**, not versioned like the guide: it is a few short values, there are one or two operators, and the log entry holds the
    list before and after, so a lost value can be put back. A version and a conflict screen would have been more than the list is worth.
-4. **No message for TradingView's alert on the creation page.** The design draws it, but its contract (the webhook URL and the body) is stage 5's and the
+4. **No message for TradingView's alert on the creation page** (superseded 2026-11-22: `feature/engine-intake` built it, below the secret). The design draws it, but its contract (the webhook URL and the body) is stage 5's and the
    user postponed the identifier and the secret; showing it now would invent a contract the site does not keep. The secret is shown once, with a copy button.
 5. **Taking a step or an item out is not asked, and a dashed note stands where it was** (as the design has it), said once to a screen reader; the focus goes to
    the thing that took its place (the next step's heading, the next item's field, or the button that adds when none is left).

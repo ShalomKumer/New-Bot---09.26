@@ -43,7 +43,13 @@ export const StrategyCreatePage = () => {
   } = useStrategyCreatePage();
 
   if (created !== null)
-    return <StrategyCreated id={created.id} webhookSecret={created.webhookSecret} />;
+    return (
+      <StrategyCreated
+        id={created.id}
+        strategyKey={created.key}
+        webhookSecret={created.webhookSecret}
+      />
+    );
 
   return (
     <PageShell title={CREATE_TITLE}>

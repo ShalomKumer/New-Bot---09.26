@@ -15,6 +15,11 @@ const google = {
   GOOGLE_REDIRECT_URI: 'http://localhost:3000/api/auth/google/callback',
 } satisfies NodeJS.ProcessEnv;
 
+/** TradingView's published addresses, which production needs (docs/engine.md). */
+const tradingView = {
+  TRADINGVIEW_WEBHOOK_IPS: '52.89.214.238,34.212.75.30,54.218.53.128,52.32.178.7',
+} satisfies NodeJS.ProcessEnv;
+
 describe('parseEnv', () => {
   it('applies safe defaults for optional settings', () => {
     const env = parseEnv({ ...valid });
@@ -176,8 +181,48 @@ describe('parseEnv', () => {
   });
 
   it('refuses to run in production without Google sign-in configured', () => {
-    expect(() => parseEnv({ ...valid, NODE_ENV: 'production' })).toThrow(/GOOGLE_CLIENT_ID/);
-    expect(parseEnv({ ...valid, ...google, NODE_ENV: 'production' }).NODE_ENV).toBe('production');
+    expect(() => parseEnv({ ...valid, ...tradingView, NODE_ENV: 'production' })).toThrow(
+      /GOOGLE_CLIENT_ID/,
+    );
+    expect(parseEnv({ ...valid, ...google, ...tradingView, NODE_ENV: 'production' }).NODE_ENV).toBe(
+      'production',
+    );
+  });
+
+  it('keeps the TradingView address check off unless addresses are given', () => {
+    expect(parseEnv({ ...valid }).TRADINGVIEW_WEBHOOK_IPS).toBeUndefined();
+    expect(parseEnv({ ...valid, TRADINGVIEW_WEBHOOK_IPS: '' }).TRADINGVIEW_WEBHOOK_IPS).toEqual([]);
+  });
+
+  it('reads the TradingView addresses as a trimmed list, IPv4 and IPv6', () => {
+    expect(
+      parseEnv({
+        ...valid,
+        TRADINGVIEW_WEBHOOK_IPS: ' 52.89.214.238 , 34.212.75.30,,2001:db8::1 ',
+      }).TRADINGVIEW_WEBHOOK_IPS,
+    ).toEqual(['52.89.214.238', '34.212.75.30', '2001:db8::1']);
+  });
+
+  it('refuses an entry that is not an address, naming the variable and never the value', () => {
+    let message = '';
+    try {
+      parseEnv({ ...valid, TRADINGVIEW_WEBHOOK_IPS: '52.89.214.238,not-an-ip-SENTINEL' });
+    } catch (error) {
+      message = error instanceof Error ? error.message : '';
+    }
+    expect(message).toMatch(/TRADINGVIEW_WEBHOOK_IPS/);
+    expect(message).not.toMatch(/SENTINEL/);
+  });
+
+  it('refuses to run in production without the TradingView addresses', () => {
+    const production = { ...valid, ...google, NODE_ENV: 'production' };
+    expect(() => parseEnv(production)).toThrow(
+      /TRADINGVIEW_WEBHOOK_IPS: is required in production/,
+    );
+    expect(() => parseEnv({ ...production, TRADINGVIEW_WEBHOOK_IPS: '' })).toThrow(
+      /TRADINGVIEW_WEBHOOK_IPS: is required in production/,
+    );
+    expect(parseEnv({ ...production, ...tradingView }).NODE_ENV).toBe('production');
   });
 
   it('keeps Binance off unless it is switched on', () => {
@@ -195,10 +240,18 @@ describe('parseEnv', () => {
 
   it('refuses to run the Binance testnet in production', () => {
     expect(() =>
-      parseEnv({ ...valid, ...google, NODE_ENV: 'production', BINANCE_NETWORK: 'testnet' }),
+      parseEnv({
+        ...valid,
+        ...google,
+        ...tradingView,
+        NODE_ENV: 'production',
+        BINANCE_NETWORK: 'testnet',
+      }),
     ).toThrow(/BINANCE_NETWORK: is not allowed in production/);
     // Without it, production boots as before.
-    expect(parseEnv({ ...valid, ...google, NODE_ENV: 'production' }).NODE_ENV).toBe('production');
+    expect(parseEnv({ ...valid, ...google, ...tradingView, NODE_ENV: 'production' }).NODE_ENV).toBe(
+      'production',
+    );
   });
 
   it('returns a frozen object so config cannot be mutated at runtime', () => {
