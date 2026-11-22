@@ -8,8 +8,8 @@ subscriber's own exchange sub-account. Real money. Correctness and security over
 pnpm monorepo, Node 22. `apps/api` (Express 5 + TS, Mongoose 9) · `apps/web` (React 19 + Vite +
 Tailwind 4 + React Router 8) · `packages/shared` (Zod schemas + domain types). Tests: Vitest +
 Supertest + mongodb-memory-server (api), Vitest + Testing Library + jsdom (web). UI: Hebrew RTL, light default + dark;
-the look is the approved DNA of `docs/design.md` (a clean product with stickers and a mascot) - the target of stage 4 - and
-`apps/web` keeps its Apple-style tokens until a page is rebuilt (the DNA is built as a scoped layer in `apps/web/src/dna/`, `docs/design/foundations.md`; the eight sign-in pages, the legal pages, the acceptance page, the system pages (404, two-factor needed, something went wrong, the loading screens) and the home page (the visitor's page and the control panel) and the help, contact, account and trading pages (with the operator's tools: the create page, the time-frame list and the guide editor) and the operator's five screens (the people, the log, the report, the inbox) and the conversation with the client ("הפניות שלי", the inbox's thread and box, the sign in the bar) use it since stage 4, branches 2 to 10, the others move one branch at a time; every email is the letter with Or of `docs/design/emails.md` since branch 11, and every page that did not load shows the card with sad Or, centred, since branch 12).
+the look is the approved DNA of `docs/design.md` (a clean product with stickers and a mascot), built in `apps/web/src/dna/`
+(`docs/design/foundations.md`) and the look of every page since stage 4, branches 2 to 12: the sign-in, legal, system, home, help, contact, account, trading and operator pages and the conversation with the client; every email is the letter with Or of `docs/design/emails.md` since branch 11, and every page that did not load shows the card with sad Or, centred, since branch 12. The old Apple-style look and the scope that kept the two apart were deleted in branch 13 (a test, `dna/oldLook.test.ts`, fails when a colour name of the old look comes back).
 
 ## Commands
 
@@ -70,8 +70,8 @@ The user's full Git standards (2026-11-02) are `docs/git.md`; read it when a tas
 - Tests next to code, covering edge cases (empty, tampered, wrong case, boundaries, replay).
   Use `apps/api/src/test/helpers.ts` (`createTestEnv`, `useMemoryMongo`).
 - Web: every `<ul>` and `<ol>` carries `role="list"` (a test fails for one without it, `docs/web.md`).
-  `apps/web/src/pages/<feature>/` (the page as markup, its `use<Page>.ts` hook, its pieces, validation, tests), shared UI in `components/` by kind (`ui`, `form`, `layout`,
-  `auth`, `guide`), the DNA's own components in `dna/` (the new look, scoped until stage 4 ends), the field rules in `lib/validation/`, state in `contexts/` (the entries
+  `apps/web/src/pages/<feature>/` (the page as markup, its `use<Page>.ts` hook, its pieces, validation, tests), the components in `dna/` by kind (`ui`, `form`, `shell`, `lists`,
+  `admin`, ...), the route guards and the focus after a route change in `routing/`, the field rules in `lib/validation/`, state in `contexts/` (the entries
   `AuthContext.tsx` and `api/authClient.ts` re-export their folders `auth/`), all `fetch` calls in `api/http.ts` (typed errors, Hebrew messages in
   `api/messages.ts`; server text is never shown). Test through the DOM with
   `src/test/render.tsx` + `fakeAuthClient.ts`. See `docs/web.md`.
@@ -317,8 +317,7 @@ Check the session's skill list at the start of every session for their exact ski
 - Old codebase at `C:\Users\שלום קומר\Desktop\BOT - 2` is reference only. Never bulk-read it.
 - **Design (stage 3).** One page at a time: five layouts that really differ, in one artifact with a tab each, real texts
   of the site, my pick with three reasons, the user decides - the method is in `docs/roadmap.md`, "How stage 3 works
-  now". `docs/design.md` has two layers: the approved DNA (the target; nothing in `apps/web` uses it until stage 4) and
-  the Apple-style tokens the code uses today, locked. Never hardcode a raw Tailwind color (`neutral-*`, `blue-*`,
+  now". `docs/design.md` is the approved DNA, which every page uses. Never hardcode a raw Tailwind color (`neutral-*`, `blue-*`,
   `red-*`, ...) or a raw hex in `apps/web` (the two exceptions are Google's logo colours and the two-factor QR code,
   black on white); extend the token set instead. A non-colour token (type scale, spacing, radius,
   shadow, motion) is shown first and approved on its own. The character (a green candle) never appears next to risk,
@@ -337,7 +336,7 @@ Check the session's skill list at the start of every session for their exact ski
 - `docs/legal.md` — terms, privacy policy and risk disclosure: versions, the recorded consent, what is gated, and what must happen before launch.
 - `docs/personal-data.md` — the map of the personal data the site holds (the base of data export and account deletion), the copy a person can download, and how an account is deleted.
 - `docs/web.md` — web app: dev proxy, routes and guards, API client, forms, test helpers.
-- `docs/design.md` — the approved DNA (palette with measured contrast, type, shape, the character, the rules; the target of stage 4) and the locked tokens `apps/web` uses today; `docs/design/mascot.svg` is the character, and `docs/design/<area>.md` records each approved area (`auth.md`: the sign-in pages and the rules they set for the pages after them; `foundations.md`: how the DNA enters the code, stage 4).
+- `docs/design.md` — the approved DNA (palette with measured contrast, type, shape, the character, the rules), the look of the whole site; `docs/design/mascot.svg` is the character, and `docs/design/<area>.md` records each approved area (`auth.md`: the sign-in pages and the rules they set for the pages after them; `foundations.md`: how the DNA enters the code, stage 4).
 - `docs/bots-connections.md` — strategies and users' bots (each with its own sub-account): routes, rules, the decision, error codes.
 - `docs/connection-guide.md` — start-trading flow, per-exchange guide and screenshots, adding an exchange.
 - `docs/binance-adapter.md` — the Binance testnet adapter, `BINANCE_NETWORK`, one connection per sub-account, why testnet only.

@@ -176,8 +176,8 @@ audit (landmarks, headings, ids and every `aria-*` reference, names, lists, the 
 ## What stage 4 built (branch 9, `feature/web-design-admin`, 2026-11-20)
 
 The five screens above, in code, on the DNA: `apps/web/src/pages/admin/{users,audit,consents,messages}` and the pieces they share in
-`apps/web/src/dna/admin/` (`RowsCard`, `PickRow`, `SplitView` and `SidePanel`, `NumberTile` and `ShareBar`, `SectionCard`, `RecordNote`, `PlainText`,
-`AdminPage`), `dna/ui/Facts.tsx` and `Moment.tsx`, and three hooks (`useWideScreen`, `useListSelection`, `useKeepFocusAcrossSwitch`). No API, route,
+`apps/web/src/dna/admin/` (`NumberTile` and `ShareBar`, `SectionCard`, `RecordNote`, `AdminPage`) and `dna/lists/` (`RowsCard`, `PickRow`, `SplitView` and `SidePanel`: the
+list and the split view that "הפניות שלי" shares) and `dna/ui/PlainText.tsx` (moved out of `dna/admin/` in branch 13), `dna/ui/Facts.tsx` and `Moment.tsx`, and three hooks (`useWideScreen`, `useListSelection`, `useKeepFocusAcrossSwitch`). No API, route,
 field or text of the old pages changed; the card order of one person's page did (the bots before the consents, as approved), and `docs/admin.md` says
 so. A section of the development gallery (`/dev/dna`, "מסכי המפעיל") shows the pieces.
 

@@ -253,7 +253,7 @@ third-party host.
   as it was when nothing changed; the verification page's fix, in a first version of a review fix, rendered in a loop (the QA agent caught it before it was committed).
 - **Found by the reviews:** Or's sink replayed by itself when the fix form opened again (a count that went down); the arrival blinks came back after every reaction.
 - **Left, with a reason:** a layout read per keystroke to move the pupils; the grain of Or's body is filtered inside the group that sways (to look at on a real phone);
-  the old components that no page imports now (`components/auth/GoogleSignInButton.tsx`, `components/form/EmailOption.tsx`, the old `google` tokens) go with the old look in branch 13.
+  the old components that no page imports now (`components/auth/GoogleSignInButton.tsx`, `components/form/EmailOption.tsx`, the old `google` tokens) went with the old look in branch 13.
 
 ### Not measured here, for a person to look at
 
