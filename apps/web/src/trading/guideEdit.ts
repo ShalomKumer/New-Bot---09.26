@@ -2,7 +2,7 @@ import { exchangeIdSchema } from '@app/shared';
 import type { ExchangeId } from '@app/shared';
 
 /**
- * The editor of an exchange's guide is a page of its own (docs/design/trading.md, round 4): the new look's flow cannot hold the old look's
+ * The editor of an exchange's guide is a page of its own (docs/design/trading.md, round 4): the flow of a strategy cannot hold an
  * editor, and the guide is one per exchange, so it does not belong to a strategy. The operator goes there from the guide and comes back to
  * the very screen they left, which is carried in the address as `?return=`.
  */

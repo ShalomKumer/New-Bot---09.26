@@ -7,7 +7,7 @@ import { createFakeAuthClient, sampleUser } from '../../../test/fakeAuthClient.j
 import { renderApp } from '../../../test/render.js';
 import { SiteHeader } from './SiteHeader.js';
 
-// The tests of the old bar (components/layout/navbar), asked of the bar of the new look: the same behaviour, in the new markup.
+// The tests of the bar of the old look, which this bar replaced, asked of the bar of the new look: the same behaviour, in the new markup.
 
 beforeEach(() => {
   document.documentElement.classList.remove('dark');

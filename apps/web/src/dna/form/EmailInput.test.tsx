@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { EmailInput } from './EmailInput.js';
 
-// The tests of the old field, asked of the new one: the same behaviour in the new look.
+// The tests the field had in the old look, which this field replaced: the same behaviour in the new look.
 
 const Harness = ({ initial = '' }: { initial?: string }) => {
   const [email, setEmail] = useState(initial);

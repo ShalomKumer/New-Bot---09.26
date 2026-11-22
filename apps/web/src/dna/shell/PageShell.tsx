@@ -17,7 +17,7 @@ export interface PageShellProps {
 
 /**
  * The frame of every page of the new look: the scope of the DNA, a skip link, the bar, the one `main`, and the foot. The page puts its
- * heading inside `main` (the skip link and `RouteFocus` land on `main h1`). The old `Layout` stays for the pages not yet rebuilt.
+ * heading inside `main` (the skip link and `RouteFocus` land on `main h1`).
  */
 export const PageShell = ({ title, documentTitle, children }: PageShellProps) => {
   const main = useRef<HTMLElement>(null);

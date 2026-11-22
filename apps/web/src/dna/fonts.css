@@ -1,6 +1,6 @@
 /* The two fonts of the DNA, self-hosted (iron rule C1; docs/design.md, "Type"): Rubik for everything but large headings, Suez One
    for large headings only. Each is split in two files by script, Hebrew and Latin, and the browser fetches a file only when
-   text in that script is on the page and the font is used (the old pages use neither, so they fetch nothing). The files, where
+   text in that script is on the page and the font is used (a page with no Hebrew heading fetches no Suez One). The files, where
    they come from and their licences are in fonts/SOURCE.md and the OFL.txt beside each font. Nothing here is loaded from
    another host. */
 
