@@ -228,7 +228,7 @@ the document)`: the test found the heading, and the app was rebuilt below `AuthP
     1862, web 2666 tests, licences 114 packages.
   - **Count since the CI race, `feature/web-design-closing-decisions` (2026-11-22):** one full run of the finished branch, with the steps one at a
     time because only about 2.4 GB of 14 were free (a full `pnpm verify` needs about 3): format, lint and typecheck, shared 120, api 2104 (+3), web
-    2907 (+35) and licences 114 packages, all green on the first try. `/ship`'s own run is the one that counts for the literal command.
+    2907 (+35) and licences 114 packages, all green on the first try. `/ship`'s own run: the first was red on the web only - the machine slept in the middle (the tests "took" up to 6.6 hours and workers did not start), shared 120 and api 2104 were green; not counted. The second, the literal `pnpm verify`, was green on the first try (about 2.5 GB free, 19 minutes): shared 120, api 2104, web 2907, licences 114.
   - **Count since the CI race, `feature/web-design-emails` (2026-11-21):** one full `pnpm verify` run of the finished frame, the machine without
     another project's tests: format, lint, typecheck, shared 120 and api 2100 (+238 on the branch) green; the web step failed with no change in
     `apps/web` - workers that could not start ("Failed to start forks worker") and tests that timed out, in other files on a second run of the web
