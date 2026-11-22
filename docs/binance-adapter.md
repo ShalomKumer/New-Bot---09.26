@@ -78,6 +78,11 @@ server's IP. Until then the environment cannot name the real exchange at all.
   already cannot name mainnet), or (B) keep refusing and test connections some other way. Until
   then nothing that needs a connected testnet account (connecting a bot, the signal worker) can be
   exercised end to end against the testnet.
+  **Decided by the user on 2026-11-22: option A** (`docs/engine.md`, decision 11). The testnet adapter alone
+  ignores the flag, from `feature/exchange-orders` on, and a test pins the exception to it; the rule for
+  every other adapter stays as it is. Mainnet gets its own adapter, which reads the key's own restrictions
+  (`GET /sapi/v1/account/apiRestrictions`) and refuses a key that can withdraw or transfer ("Release
+  conditions" in `docs/roadmap.md`).
 - **IP-restricted keys.** A key limited to other IPs is refused as `invalid_credentials` (`-2015`).
   The connection guide should tell users how to handle that once we have a fixed server address.
 - **No monitoring yet:** nothing re-checks a key after it is saved; see "Connectivity monitor" in
