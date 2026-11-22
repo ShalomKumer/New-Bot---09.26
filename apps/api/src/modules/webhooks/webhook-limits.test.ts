@@ -19,9 +19,14 @@ const TRADINGVIEW_IP = '203.0.113.5';
 const STRANGER_IP = '198.51.100.7';
 
 /** The webhook router alone, with the limits and the addresses a test chooses; `X-Forwarded-For` says who is calling. */
+const lines: string[] = [];
 const buildApp = (envOverrides: Record<string, string>, limits: WebhookLimits) => {
-  const env = createTestEnv(envOverrides);
-  const logger = createLogger(env);
+  const env = createTestEnv({ LOG_LEVEL: 'debug', ...envOverrides });
+  const logger = createLogger(env, {
+    write: (chunk: string) => {
+      lines.push(chunk);
+    },
+  });
   const app = express();
   app.set('trust proxy', 1);
   app.use(
@@ -67,6 +72,9 @@ describe('the limit per strategy', () => {
     const other = await sendFrom(app, TRADINGVIEW_IP, freshAlert({ key: 'strategy-two' }));
 
     expect(over.status).toBe(429);
+    // The dropped alert is written down, with the strategy's key and nothing of the alert.
+    expect(lines.join('')).toContain('dropped by the per-strategy limit');
+    expect(lines.join('')).not.toContain('SENTINEL');
     expect(over.body).toEqual({
       error: { code: 'TOO_MANY_REQUESTS', message: 'Too many requests' },
     });

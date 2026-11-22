@@ -62,7 +62,9 @@ export const createWebhookRouter = ({
     createAlertBodyParser(),
     validateAlert,
     authenticate,
-    createKeyLimiter(limits.alertsPerKey),
+    createKeyLimiter(limits.alertsPerKey, (strategyKey) =>
+      logger.warn({ strategyKey }, 'A webhook alert was dropped by the per-strategy limit'),
+    ),
     async (_req, res) => {
       await service.record(res.locals['authenticated'] as AuthenticatedAlert);
       // The same answer for a recorded alert and for a duplicate: TradingView must not send either again.

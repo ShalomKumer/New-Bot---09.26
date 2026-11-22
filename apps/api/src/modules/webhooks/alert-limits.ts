@@ -38,7 +38,10 @@ export const createRefusalLimiter = (limit: number, allowed: ReadonlySet<string>
  * stranger cannot use up its quota, nor learn from a 429 that a key exists. It still gives an alert back when the answer is an error
  * (the write failed), so a failure of ours does not use up a strategy's allowance. No `RateLimit` headers, as above.
  */
-export const createKeyLimiter = (limit: number): RequestHandler =>
+export const createKeyLimiter = (
+  limit: number,
+  onLimited: (strategyKey: string) => void = () => undefined,
+): RequestHandler =>
   rateLimit({
     windowMs: WEBHOOK_WINDOW_MS,
     limit,
@@ -46,5 +49,9 @@ export const createKeyLimiter = (limit: number): RequestHandler =>
     legacyHeaders: false,
     skipFailedRequests: true,
     keyGenerator: (req: Request) => (req.body as WebhookAlert).key,
-    message: TOO_MANY,
+    // A real alert over the limit is lost (TradingView does not send it again): it is at least written down.
+    handler: (req, res) => {
+      onLimited((req.body as WebhookAlert).key);
+      res.status(429).json(TOO_MANY);
+    },
   });
