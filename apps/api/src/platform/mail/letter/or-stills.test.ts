@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { orStill } from './or-stills.js';
 
@@ -47,10 +47,14 @@ describe("the happy still is the site's own happy face", () => {
   const asset = (name: string) =>
     readFileSync(new URL(`../../../../assets/mail/${name}`, import.meta.url), 'utf8');
   /** The drawing of the site's faces (`FACES.happy`), read as text: the API cannot import the web app, but a test may read its file. */
-  const faces = readFileSync(
-    new URL('../../../../../web/src/dna/character/faces.ts', import.meta.url),
-    'utf8',
-  );
+  const facesFile = new URL('../../../../../web/src/dna/character/faces.ts', import.meta.url);
+  if (!existsSync(facesFile)) {
+    throw new Error(
+      "apps/web/src/dna/character/faces.ts moved: the mail's happy still is drawn from FACES.happy there - " +
+        'point this test at the new place and check that or-happy.svg and its PNG still match it',
+    );
+  }
+  const faces = readFileSync(facesFile, 'utf8');
 
   const CALM = {
     brows: 'M80 99 C85 96 90 96 94 98 M106 98 C110 96 115 96 120 99',
