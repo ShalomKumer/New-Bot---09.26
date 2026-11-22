@@ -3,7 +3,10 @@ import type { ComponentProps } from 'react';
 type Fill = 'butter' | 'sky' | 'paper';
 
 export interface StickerProps extends ComponentProps<'div'> {
-  /** The paper: butter (default), sky, or white. The text on it is always the fixed dark ink, never the theme's. */
+  /**
+   * The paper: butter (default), sky, or the sticker paper (white in light, a softer grey-green in dark: `--color-sticker-paper`).
+   * The text on it is always the fixed dark ink, never the theme's.
+   */
   readonly fill?: Fill;
   /** Which way it leans, at most 1.2 degrees (the user's limit for the home page's cards). */
   readonly tilt?: 'start' | 'end';
@@ -12,7 +15,7 @@ export interface StickerProps extends ComponentProps<'div'> {
 const fills: Record<Fill, string> = {
   butter: 'bg-butter',
   sky: 'bg-sky',
-  paper: 'bg-paper',
+  paper: 'bg-sticker-paper',
 };
 
 // The tape is a strip of sky (or butter on a sky sticker) across the top edge, placed with physical offsets: a strip centred

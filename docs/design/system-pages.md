@@ -118,8 +118,8 @@ not when the first page needs them.** No QA agent (UI only).
 | Something went wrong         | `pages/system/SomethingWentWrongPage.tsx`                               | Or `sad` (sinking), the orange "טעינה מחדש" (a full reload), quiet links home and contact. **Stands on its own, no header and no auth**: it is what is shown when the page around it could not be.      |
 | The error boundary           | `pages/system/RouteErrorBoundary.tsx`                                   | A class around `<Routes>` in `App.tsx`, below the providers. Keeps one bit (it failed), never the error; tries again when the location key changes.                                                     |
 | The session check            | `pages/system/SessionCheck.tsx` over `dna/system/FullWindowLoading.tsx` | Nothing for 400 ms, then Or `thinking` over a small card with the icon and the word; after 8 s the line and a secondary "רענון". `guards.tsx` still exports `SessionCheck`, so no waiting page changed. |
-| Loading inside a page        | `dna/system/LoadingState.tsx`                                           | The turning icon and the word, no character; after 8 s the line and a text "רענון". The old `components/ui/LoadingState.tsx` stays for the old pages until branch 12.                                   |
-| A page that did not load     | `dna/system/PageLoadError.tsx`                                          | The card with the plain alert and a warning; Or only when the page passes `character` (never in the operator's area, never on a page of money, law or risk).                                            |
+| Loading inside a page        | `dna/system/LoadingState.tsx`                                           | The turning icon and the word, no character; after 8 s the line and a text "רענון". The old `components/ui/LoadingState.tsx` stays for the old pages until branch 13.                                   |
+| A page that did not load     | `dna/system/PageLoadError.tsx`                                          | The card with sad Or over it, the plain alert and a warning, the retry and the way home - on EVERY page that uses it (2026-11-22). Now `LoadErrorCard`, wrapped by `PageLoadError`.                     |
 | A part that did not load     | `dna/system/SectionLoadError.tsx`                                       | The plain alert and a text "נסו שוב", no character.                                                                                                                                                     |
 | The words and the retry rule | `lib/loadError.ts`                                                      | Sorts what the API client threw by code and status into no connection, unavailable, rate limited, locked, refused or generic; the words come from `describeError`, never the server's text.             |
 | The two timings              | `lib/loadTiming.ts`, `hooks/useAfter.ts`                                | 400 ms and 8 s, named once.                                                                                                                                                                             |
@@ -135,8 +135,16 @@ not when the first page needs them.** No QA agent (UI only).
 3. **The crash page has no header and no footer.** It is the one system page that does not wear the shell, because the shell reads the
    signed-in person and the theme, and any of it may be what broke. The 404 and the 2FA page wear the full shell: the sketch of the 2FA
    page had a header with only a sign-out button, drawn before the full header existed (`docs/design/home.md`).
-4. **`character` is off by default in `PageLoadError`.** The page that may have Or says so, so a page of money cannot get her by
-   forgetting a prop.
+4. **Sad Or is over the card of every page that did not load** (changed by the user on 2026-11-22; it was: off unless the page said so, so
+   that a page of money could not get her by forgetting a prop). The trading pages, the operator's and the control panel have her too: the
+   card replaces what the page would have shown, so no figure, risk, law or operator's data stands beside her. The page's own heading,
+   and the notes the site always shows above it, stay as they are. `docs/design.md` has the exception in its four places.
+   4a. **The card is centred on the page, and quiet where the page has an orange button of its own** (2026-11-22). A narrow column of a page
+   (`max-w-3xl`, which starts at the edge) opens up around the card (`COLUMN_OPENS_FOR_LOAD_ERROR`, a test fails for a page without it); the
+   heading and the back link stay at the start. `quiet` makes the retry (and the way home, when it is the card's button) an outline, for the
+   operator's "new strategy" and for the home page's note of the documents waiting: one orange button on a screen (rule 1). The card of the
+   home page has no "לדף הבית" (it is the home page). The card does not move focus: `PageLoadError` takes it to the page's heading, the control
+   panel to its section's heading (rule 8).
 5. **The thinking dots sit on the white blob.** They are the dark fixed ink, and the third one first stood on the blob's edge, where in
    the dark theme half of it would have been dark on dark. `dna/character/faces.test.ts` samples the blob's outline and fails for a dot
    that is not wholly on it.
@@ -166,3 +174,27 @@ page again, and a navigation without a key (a hand-made `pushState`) did not - a
 
 **Rule 8 for the pages after them:** a retry keeps the focus: pressing it moves focus to the page's heading (a page) or to the
 section's heading (a part), because the button that was pressed leaves with the error.
+
+### What branch 12 built (`feature/web-design-closing-decisions`, 2026-11-22)
+
+The user's five decisions of 2026-11-22: decision 4 and 4a above (sad Or on every load error and the centred, quiet card), and, in `docs/design/home.md`
+and `docs/design/emails.md`, the softer paper of the dark step stickers, the one note for several strategies switched off, and the site's own happy Or in the
+verification mail.
+
+**The browser walk** (the app's own pages with sample data, the Browser pane for the measurements and headless Chrome for the pictures): the card of every
+page that did not load - the control panel with and without the note of the documents, the strategy page, my bots, the person's thread, the operator's thread in
+dark, the operator's strategies page - at 1280 and 390 px. Held: the card's centre equals the page's centre (640 px at 1280, 16 px gutters at 390), no sideways
+scroll, one orange button on every screen (the retry is an outline beside the documents' button and beside "אסטרטגיה חדשה"), the retry 52 px and the links 44 px,
+sad Or in every card and in none of the accessibility trees. **It found one thing the tests could not:** the names in the grouped note were isolated with a bare
+`<bdi>`, which takes the direction of its first letter, so "BTC 1D · אסטרטגיה 1" read left to right there and right to left in its row (fixed with `dir="rtl"`,
+pinned by a test); and a lone "אחד." on a line (fixed with `text-pretty`).
+
+**The reviews:** `design-critique` found nothing to change (five small notes, all left on purpose: the room above Or in the control panel, a name that breaks
+across lines on a phone, the operator's retry being quiet beside "אסטרטגיה חדשה", Or's arch being white in dark as on every Or screen, and the verification
+mail's happy face being close to the calm one at 96 px). `accessibility-review` found one small note, left as it is: the grouped note's one link is named "הבוטים שלי"
+where a single bot's link names the bot; the sentence before it gives the context.
+
+**Not measured, and said so:** a real screen reader (how it reads a name that begins in Latin letters inside a Hebrew sentence), a real high-contrast window,
+and the mail in a real client (stage 7).
+
+**Left for the clean-up (branch 13):** `SectionLoadError` and its test have no page left and are deleted with the old look.

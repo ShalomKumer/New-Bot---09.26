@@ -13,6 +13,8 @@ import {
   STRATEGY_OFF_NOTE,
   UNKNOWN_STRATEGY_NAME,
 } from '../../../lib/bots/botWords.js';
+import { GroupedOffNote } from './GroupedOffNote.js';
+import { GROUPED_FROM, summarizeOffStrategies } from './offStrategies.js';
 import { EMPTY_REGION_TAKES_ITS_GAP_BACK } from './panelLayout.js';
 
 export interface PanelNotesProps {
@@ -37,7 +39,7 @@ interface NoteWithLinkProps {
  */
 const NoteWithLink = ({ children, linkLabel, linkName }: NoteWithLinkProps) => (
   <div>
-    <p>{children}</p>
+    <p className="text-pretty">{children}</p>
     <Link
       to="/bots"
       {...(linkName === undefined ? {} : { 'aria-label': linkName })}
@@ -50,9 +52,10 @@ const NoteWithLink = ({ children, linkLabel, linkName }: NoteWithLinkProps) => (
 
 /**
  * What needs attention, above the statistics (docs/design/home.md, "The control panel"): the documents waiting, with the one orange
- * button that has no other place; a note for each strategy an admin switched off, naming its bot; one note when a link to a
- * sub-account is lost; one when a strategy came back and its bots stay off. A problem is the plain alert with a warning icon, never
- * only a colour. Nothing here is a switch.
+ * button that has no other place; a note for a strategy an admin switched off, naming its bot (from two bots on, ONE note for all of
+ * them, with the names and one link: decided 2026-11-22, `offStrategies.ts`); one note when a link to a sub-account is lost; one when
+ * a strategy came back and its bots stay off. A problem is the plain alert with a warning icon, never only a colour. Nothing here is
+ * a switch.
  *
  * The notes that come from the bots arrive after the page has loaded, above the place a screen reader may already have read past, so
  * they are said by ONE polite region that is on the page from the first render, before its words (a screen reader announces a change
@@ -77,17 +80,25 @@ export const PanelNotes = ({ documentsPending, connections }: PanelNotesProps) =
         </Alert>
       )}
       <div role="status" className={`flex flex-col gap-2.5 ${EMPTY_REGION_TAKES_ITS_GAP_BACK}`}>
-        {switchedOff.map((connection) => {
-          const name = connection.bot?.name ?? UNKNOWN_STRATEGY_NAME;
+        {switchedOff.length >= GROUPED_FROM ? (
+          <Alert tone="error" silent icon={AlertTriangleIcon}>
+            <NoteWithLink linkLabel={PANEL_TO_BOTS}>
+              <GroupedOffNote summary={summarizeOffStrategies(switchedOff)} />
+            </NoteWithLink>
+          </Alert>
+        ) : (
+          switchedOff.map((connection) => {
+            const name = connection.bot?.name ?? UNKNOWN_STRATEGY_NAME;
 
-          return (
-            <Alert key={connection.id} tone="error" silent icon={AlertTriangleIcon}>
-              <NoteWithLink linkLabel={PANEL_MANAGE} linkName={manageLabel(name)}>
-                <span className="font-semibold">{name}</span>. {STRATEGY_OFF_NOTE}
-              </NoteWithLink>
-            </Alert>
-          );
-        })}
+            return (
+              <Alert key={connection.id} tone="error" silent icon={AlertTriangleIcon}>
+                <NoteWithLink linkLabel={PANEL_MANAGE} linkName={manageLabel(name)}>
+                  <span className="font-semibold">{name}</span>. {STRATEGY_OFF_NOTE}
+                </NoteWithLink>
+              </Alert>
+            );
+          })
+        )}
         {lostLink && (
           <Alert tone="error" silent icon={AlertTriangleIcon}>
             <NoteWithLink linkLabel={PANEL_TO_BOTS}>{LOST_LINK_SUMMARY}</NoteWithLink>

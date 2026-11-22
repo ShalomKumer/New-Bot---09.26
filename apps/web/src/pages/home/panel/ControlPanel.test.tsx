@@ -245,6 +245,104 @@ describe('ControlPanel - a bot that needs attention', () => {
   });
 });
 
+// Decided by the user on 2026-11-22 (the wording approved the same day): from two bots whose strategy was switched off the panel says it
+// once - the count, why, the names - and one link, and a single bot keeps its own note.
+describe('ControlPanel - several strategies switched off, said once', () => {
+  const stopped = (id: string, name: string) =>
+    named(id, name, botOf('paused', 'paused', true, 'strategy_deactivated'));
+  const BECAUSE = 'כי האסטרטגיה שלהם הושבתה על ידי מנהל ואינה שולחת יותר אותות קנייה ומכירה';
+
+  /** The note whose words start with the count, and the paragraph's own text. */
+  const groupedNote = async () =>
+    main().findByText(
+      (_content, element) => element?.tagName === 'P' && element.textContent.includes(BECAUSE),
+    );
+
+  it('names two strategies in one note: the count, why, "A ו-B", and one link to the bots', async () => {
+    renderPanel([stopped('a', 'BTC מגמה'), stopped('b', 'ETH סווינג'), RUNNING_TOO]);
+
+    const note = await groupedNote();
+    expect(note.textContent).toBe(`2 בוטים הופסקו, ${BECAUSE}: BTC מגמה ו-ETH סווינג.`);
+    expect(
+      within(note.parentElement as HTMLElement).getByRole('link', { name: 'הבוטים שלי' }),
+    ).toHaveAttribute('href', '/bots');
+    // One note, not one for each: the words of the single bot's note are not on the page.
+    expect(main().queryAllByText(new RegExp(STRATEGY_OFF_NOTE.slice(0, 20)))).toHaveLength(0);
+  });
+
+  it('joins three with a comma and "ו-" before the last', async () => {
+    renderPanel([stopped('a', 'A א'), stopped('b', 'B ב'), stopped('c', 'C ג')]);
+
+    expect((await groupedNote()).textContent).toBe(`3 בוטים הופסקו, ${BECAUSE}: A א, B ב ו-C ג.`);
+  });
+
+  it('names three and counts the rest: "ועוד בוט אחד" and "ועוד 2 בוטים"', async () => {
+    renderPanel(['A', 'B', 'C', 'D'].map((name, index) => stopped(`s${index}`, name)));
+
+    expect((await groupedNote()).textContent).toBe(
+      `4 בוטים הופסקו, ${BECAUSE}: A, B, C ועוד בוט אחד.`,
+    );
+  });
+
+  it('counts two more for five bots', async () => {
+    renderPanel(['A', 'B', 'C', 'D', 'E'].map((name, index) => stopped(`s${index}`, name)));
+
+    expect((await groupedNote()).textContent).toBe(
+      `5 בוטים הופסקו, ${BECAUSE}: A, B, C ועוד 2 בוטים.`,
+    );
+  });
+
+  it('sets the count and every name apart, so that a comma beside a name that begins in Latin letters stays where it was written', async () => {
+    renderPanel([stopped('a', 'BTC 1D · מגמה'), stopped('b', 'ETH 4h · סווינג')]);
+
+    const note = await groupedNote();
+    const isolated = [...note.querySelectorAll('bdi')].map((element) => element.textContent);
+    expect(isolated).toEqual(['2', 'BTC 1D · מגמה', 'ETH 4h · סווינג']);
+    // A name reads right to left, as it does in the row of its bot: `<bdi>` alone would take the direction of its first Latin letter.
+    const [count, ...names] = [...note.querySelectorAll('bdi')];
+    expect(count).not.toHaveAttribute('dir');
+    expect(names.map((element) => element.getAttribute('dir'))).toEqual(['rtl', 'rtl']);
+  });
+
+  it('names a strategy that is gone from the catalog once, however many bots were on strategies like it', async () => {
+    renderPanel([
+      { ...stopped('a', 'x'), bot: null },
+      { ...stopped('b', 'y'), bot: null },
+    ]);
+
+    expect((await groupedNote()).textContent).toBe(`2 בוטים הופסקו, ${BECAUSE}: אסטרטגיה שהוסרה.`);
+  });
+
+  it('keeps one bot on its own note, naming it, with the link that names the bot', async () => {
+    renderPanel([stopped('a', 'ETH סווינג'), RUNNING_TOO]);
+
+    await screen.findByRole('heading', { level: 3, name: 'ETH סווינג' });
+    expect(
+      main().getByText(
+        (_c, element) =>
+          element?.tagName === 'P' && element.textContent === `ETH סווינג. ${STRATEGY_OFF_NOTE}`,
+      ),
+    ).toBeInTheDocument();
+    expect(main().queryByText(new RegExp(BECAUSE))).toBeNull();
+  });
+
+  it('says it in the one region that is on the page before the bots arrive, and not as a region of its own', async () => {
+    renderPanel([stopped('a', 'A'), stopped('b', 'B')]);
+
+    const region = (await groupedNote()).closest('[role="status"]') as HTMLElement;
+    expect(region).not.toBeNull();
+    expect(region.querySelectorAll('[role="status"], [role="alert"]')).toHaveLength(0);
+  });
+
+  it('still shows a row and a pill for every bot, and the count of the ones that need attention', async () => {
+    renderPanel([stopped('a', 'A'), stopped('b', 'B'), RUNNING_TOO]);
+
+    await groupedNote();
+    expect(screen.getAllByText('האסטרטגיה הושבתה')).toHaveLength(2);
+    expect(stats()).toEqual({ בוטים: '3', פעילים: '1', 'לא פעילים': '0', 'דורשים טיפול': '2' });
+  });
+});
+
 describe('ControlPanel - documents waiting and no bots yet', () => {
   it('asks a person whose documents changed to accept them, with the one orange button, and leaves the bots open but not the strategies', async () => {
     renderPanel([RUNNING, OFF], { documentsPending: true });
@@ -342,6 +440,50 @@ describe('ControlPanel - while the bots load, and when they could not be loaded'
     expect(screen.getByRole('heading', { level: 2, name: 'הבוטים שלי' })).toBe(heading);
     expect(heading).toHaveFocus();
     expect(botsClient.listConnections).toHaveBeenCalledTimes(2);
+  });
+
+  // Decided by the user on 2026-11-22: the card of every page that did not load has sad Or over it, the control panel's too; the card of
+  // the home page has no way home (it is the way home), and the page's one orange button stays the only one.
+  it('shows the card with sad Or over it, centred, with no "לדף הבית": the home page is where it would lead', async () => {
+    const botsClient = createFakeBotsClient();
+    botsClient.listConnections.mockRejectedValue(new NetworkError());
+    renderApp(<ControlPanel displayName="נועה" documentsPending={false} />, { botsClient });
+
+    await screen.findByText(NETWORK_ERROR_MESSAGE);
+    const card = document.querySelector('[data-load-error]') as HTMLElement;
+    expect(card).toHaveClass('mx-auto');
+    expect(card.closest('section')).toHaveAccessibleName('הבוטים שלי');
+    expect(card.querySelector('[data-or="peek"]')).toHaveAttribute('data-mood', 'sad');
+    expect(card.querySelector('[data-or="peek"]')).toHaveAttribute('aria-hidden', 'true');
+    expect(within(card).queryByRole('link', { name: 'לדף הבית' })).toBeNull();
+    // Orange: the retry is the card's one button.
+    expect(screen.getByRole('button', { name: 'נסו שוב' })).toHaveClass('bg-cta');
+  });
+
+  it('keeps the one orange button of the page when documents wait: the retry of the card is an outline', async () => {
+    const botsClient = createFakeBotsClient();
+    botsClient.listConnections.mockRejectedValue(new NetworkError());
+    renderApp(<ControlPanel displayName="נועה" documentsPending={true} />, { botsClient });
+
+    await screen.findByText(NETWORK_ERROR_MESSAGE);
+    expect(screen.getByRole('button', { name: 'נסו שוב' })).not.toHaveClass('bg-cta');
+    const orange = [...document.querySelectorAll('main .bg-cta')];
+    expect(orange).toHaveLength(1);
+    expect(orange[0]).toHaveTextContent('לאישור המסמכים');
+  });
+
+  it('leaves the focus with the page: the retry puts it on the section’s heading and the card does not take it to the page’s heading', async () => {
+    const user = userEvent.setup();
+    const botsClient = createFakeBotsClient();
+    botsClient.listConnections.mockRejectedValueOnce(new NetworkError());
+    botsClient.listConnections.mockResolvedValue([RUNNING]);
+    renderApp(<ControlPanel displayName="נועה" documentsPending={false} />, { botsClient });
+
+    await user.click(await screen.findByRole('button', { name: 'נסו שוב' }));
+
+    await screen.findByRole('heading', { level: 3, name: 'ETH סווינג' });
+    expect(screen.getByRole('heading', { level: 2, name: 'הבוטים שלי' })).toHaveFocus();
+    expect(screen.getByRole('heading', { level: 1 })).not.toHaveFocus();
   });
 
   it('offers no retry for an answer a second try would not change, and never shows the server’s own words (S4)', async () => {

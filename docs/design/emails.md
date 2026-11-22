@@ -185,7 +185,8 @@ mailer; the letter mailer draws it and hands an `OutgoingEmail` (the HTML, its p
 `images` (an inline picture by `cid`); the provider of stage 7 must send it as an inline attachment.
 
 **Or's stills** are `apps/api/assets/mail/or-calm.png` and `or-happy.png`, 192 by 226 pixels (shown at 96, 80 on a phone),
-drawn by headless Chrome from the sketch's own two SVGs, which sit beside them; `SOURCE.md` says how and pins their SHA-256.
+drawn by headless Chrome from the two SVGs that sit beside them (the calm one is the sketch's; the happy one is the calm one with the site's
+happy brows and smile); `SOURCE.md` says how and pins their SHA-256.
 
 **The tests.** `every-letter.test.ts` builds the nineteen with example data (`src/test/letters.ts`) and checks each against the
 table and rules 29 to 33: the code's subject; a Hebrew right-to-left document with one heading and presentation tables; nothing
@@ -240,9 +241,10 @@ button, no change: the environment requires a URL at boot). **`/security-review`
   text (a name, a strategy, an address) is never split. Isolating after escaping would have broken `&#39;` and the escaped
   markup of a hostile name.
 - **The HTML breaks its lines at every table and row,** far under the 998 characters SMTP allows for a line.
-- **The happy still is the sketch's** (smiling eyes and four short orange strokes); the site's own happy face (`faces.ts`) has
-  dot eyes and no strokes. The user approved the sketch's; if the user wants the site's face in the welcome mail, it is one SVG
-  to change and one PNG to draw again.
+- **The happy still was the sketch's** (smiling eyes and four short orange strokes), as approved in the sketch. **Changed on
+  2026-11-22, the user's decision:** it is the site's own happy face now (`faces.ts`: dot eyes, higher brows, a smile, no strokes),
+  the calm still with only its brows and mouth swapped, so the welcome mail's Or is the one the person meets on the site; one SVG
+  and one PNG were drawn again, and `or-stills.test.ts` keeps the SVG tied to the calm one and to `faces.ts`.
 - **The mail an undo sends to the address taken off** now carries the footer's two links, as every mail does; its test said "no
   link at all" and now says "the footer's two and no other" (still no token).
 

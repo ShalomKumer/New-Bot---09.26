@@ -41,6 +41,15 @@ describe('the DNA tokens (docs/design.md, "Colours")', () => {
     expect(Object.keys(dark).sort()).toEqual(Object.keys(light).sort());
   });
 
+  // Decided 2026-11-22 (docs/design/home.md): in dark a white sticker was the brightest block of the visitor's page and out-shone the
+  // button and the risk note; Or's arch stays white, because the large pose is drawn for white.
+  it('gives the stickers the white of light and a softer paper in dark, and leaves the arch white in both', () => {
+    expect(light['sticker-paper']).toEqual(light['paper']);
+    expect(dark['paper']).toEqual(light['paper']);
+    expect(dark['sticker-paper']).not.toEqual(dark['paper']);
+    expect(dark['sticker-paper']).toEqual([0xd6, 0xdb, 0xcf]);
+  });
+
   it('reads two different palettes - a dark block that parsed as light would pass every test below vacuously', () => {
     expect(dark['bg']).not.toEqual(light['bg']);
     expect(dark['surface']).not.toEqual(light['surface']);
@@ -90,8 +99,10 @@ const textPairs: readonly Pair[] = [
   // 9.9 and 7.3 on sky. docs/design.md said "9.4:1 and above on both"; that is true of butter, not of sky in dark.
   ['fixed-ink', 'butter', 9.3],
   ['fixed-ink', 'sky', 7.2],
-  // The white of a sticker is the same in both themes, so what is written on it is the fixed ink too.
+  // The white of Or's arch is the same in both themes, so what is drawn on it is the fixed ink too.
   ['fixed-ink', 'paper', AA],
+  // The paper of a sticker: white in light, a softer grey-green in dark (measured 15.65 and 11.10). What is written on it is the fixed ink.
+  ['fixed-ink', 'sticker-paper', 11],
   // Gains and losses sit on a card.
   ['up', 'surface', AA],
   ['down', 'surface', AA],

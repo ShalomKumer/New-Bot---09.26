@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import { ApiError, NetworkError } from '../../../api/http.js';
 import { LoadingState } from '../../system/LoadingState.js';
+import { LoadErrorCard } from '../../system/LoadErrorCard.js';
 import { PageLoadError } from '../../system/PageLoadError.js';
 import { QuietLinks } from '../../system/QuietLinks.js';
-import { SectionLoadError } from '../../system/SectionLoadError.js';
 import { GallerySection } from '../GallerySection.js';
 
 const NO_CONNECTION = new NetworkError();
@@ -20,13 +20,14 @@ const Sample = ({ label, children }: { readonly label: string; readonly children
 
 /**
  * What a page shows when it is waiting or when it did not load (docs/design/system-pages.md): the loading state inside a page, the card of
- * a page that did not load with and without a retry and with and without Or, a part that did not load, and the quiet links. The full-window
- * check and the page of a missing address are pages, and are seen as pages.
+ * a page that did not load - with sad Or in every page, with and without a retry, quiet when the page has an orange button of its own, and
+ * without the way home on the home page - and the quiet links. The full-window check and the page of a missing address are pages, and are
+ * seen as pages.
  */
 export const SystemSection = () => (
   <GallerySection
     title="עמודי מערכת"
-    note="טעינה ושגיאות. ניסיון חוזר מוצע רק איפה שהוא יכול להצליח: אין חיבור, השירות לא זמין, משהו שלא צפינו. אף פעם לא אחרי 'יותר מדי בקשות' או נעילה. הדמות רק כשהעמוד מבקש אותה, ולא באזור המפעיל או בעמוד של כסף."
+    note="טעינה ושגיאות. ניסיון חוזר מוצע רק איפה שהוא יכול להצליח: אין חיבור, השירות לא זמין, משהו שלא צפינו. אף פעם לא אחרי 'יותר מדי בקשות' או נעילה. אור העצוב מעל הכרטיס בכל עמוד שלא נטען, גם בעמוד של כסף ובעמוד של המפעיל: מה שהעמוד היה מראה לא הגיע, אז אין לידה סכום, סיכון או נתון של המפעיל."
   >
     <Sample label="טעינה בתוך עמוד (אחרי 8 שניות היא אומרת שזה לוקח זמן ומציעה רענון)">
       <LoadingState onRefresh={noop} />
@@ -40,12 +41,12 @@ export const SystemSection = () => (
       <PageLoadError error={LOCKED} onRetry={noop} />
     </Sample>
 
-    <Sample label="עמוד שלא נטען, עם הדמות העצובה (לעמוד שאינו של כסף, של חוק או של המפעיל)">
-      <PageLoadError error={NO_CONNECTION} onRetry={noop} character />
+    <Sample label="עמוד שיש בו כפתור כתום משלו (הערה על מסמכים, כלי של המפעיל): הכרטיס שקט, בלי כתום">
+      <PageLoadError error={NO_CONNECTION} onRetry={noop} quiet />
     </Sample>
 
-    <Sample label="קטע שלא נטען בתוך עמוד">
-      <SectionLoadError error={NO_CONNECTION} onRetry={noop} />
+    <Sample label="בדף הבית עצמו: בלי קישור לדף הבית (הניסיון החוזר מחזיר את הפוקוס לכותרת של הקטע)">
+      <LoadErrorCard error={NO_CONNECTION} onRetry={noop} withHomeLink={false} />
     </Sample>
 
     <Sample label="הקישורים השקטים מתחת לכפתור">

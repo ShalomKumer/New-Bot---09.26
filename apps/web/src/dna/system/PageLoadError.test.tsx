@@ -93,20 +93,30 @@ describe('PageLoadError (docs/design/system-pages.md, round 2 and rules 3 and 4)
     expect(container).not.toHaveTextContent('500');
   });
 
-  it('has no character unless the page asks for one, because a page of money, law or the operator must not have it', () => {
+  it('always has Or, sad and sinking, over the card, with room above it for the head: the page that did not load never shows what the character must stay away from (decided 2026-11-22)', () => {
     const { container } = renderApp(<PageLoadError error={new NetworkError()} />);
-
-    expect(container.querySelector('[data-or="peek"]')).toBeNull();
-  });
-
-  it('has Or, sad and sinking, over the card when the page asks, with room above it for the head', () => {
-    const { container } = renderApp(<PageLoadError error={new NetworkError()} character />);
 
     const or = container.querySelector('[data-or="peek"]') as HTMLElement;
     expect(or).toHaveAttribute('data-mood', 'sad');
     expect(or.closest('.relative')).toHaveClass('rounded-card');
     expect(or.closest('.mt-\\[168px\\]')).not.toBeNull();
     expect(container.querySelector('[data-reaction="droop"]')).not.toBeNull();
+  });
+
+  it('makes nothing orange when the page has an orange button of its own (`quiet`), and keeps the way home', () => {
+    const { container, unmount } = renderApp(
+      <PageLoadError error={new NetworkError()} onRetry={() => undefined} quiet />,
+    );
+    expect(retryButton()).not.toHaveClass('bg-cta');
+    expect(container.querySelector('.bg-cta')).toBeNull();
+    unmount();
+
+    const locked = renderApp(
+      <PageLoadError error={new ApiError(429, 'ACCOUNT_LOCKED', 'x')} quiet />,
+    );
+    expect(home()).not.toHaveClass('bg-cta');
+    expect(home()).toHaveAttribute('href', '/');
+    expect(locked.container.querySelector('.bg-cta')).toBeNull();
   });
 
   it('has no disabled control and no technical text', () => {

@@ -39,7 +39,9 @@ black-green outline. The drawing is `docs/design/mascot.svg` (static, original, 
 - **Where it may appear:** the home hero, onboarding and guides, empty states, loading, errors, 404, the site header and
   footer mark, and emails.
 - **Where it never appears:** next to the risk disclosure, the legal pages, a money figure, a table, the moment a bot is
-  started or a risk is accepted, and the operator's screens. It never celebrates a gain or mourns a loss (no confetti and no sad face over
+  started or a risk is accepted, and the operator's screens - with one exception, decided by the user on 2026-11-22: the card of a page
+  that did not load has sad Or over it on every page, the trading pages and the operator's included. What the page would have shown did
+  not arrive, so no figure, risk, law or operator's data stands beside her (`docs/design/system-pages.md`, decision 4). It never celebrates a gain or mourns a loss (no confetti and no sad face over
   money): a character that cheers or consoles would read as a promise of profit (H1), and the "gamification" of trading apps has
   drawn criticism from regulators (a question for the lawyer, `docs/legal.md`; not verified here).
 - **Where it sits:** the large poses (hero, onboarding, empty states) sit on a white paper blob (a "sticker") in both
@@ -137,7 +139,8 @@ The approved values (2026-10-18, each one approved on its own in the sign-in bra
 
 1. **Stickers and tape only in marketing, onboarding, guides and empty states.** A form, a table and anything with money in
    it is always a clean, straight card.
-2. **The character lives at the edges** (see its rules above) and never near risk, money, law or the operator.
+2. **The character lives at the edges** (see its rules above) and never near risk, money, law or the operator - but for the card of a page
+   that did not load, where she is sad on every page (2026-11-22, see "The serious zone").
 3. **Suez One for large headings only.** Everything else is Rubik.
 4. **Orange is for the primary action only.** Gains and losses use `up` and `down`, with a sign and an arrow.
 5. **Hebrew first, right to left.** Layout uses logical properties (`start` and `end`), not left and right.
@@ -161,7 +164,7 @@ The approved values (2026-10-18, each one approved on its own in the sign-in bra
 12. **A flow is a timeline of dots** (decided with the trading pages, `docs/design/trading.md`): a dot per step, a check on what is done,
     `aria-current="step"`, every dot a jump (but see rule 28); on a phone "שלב N מתוך M · name"; a flow of more than eight steps is a bar that opens into a list.
 13. **A row in a list has an outline button, and the orange is on the page of the item.**
-14. **The operator's screens are a clean straight card** with no character and no sticker. A form with many fields that can fail ends its
+14. **The operator's screens are a clean straight card** with no character and no sticker (the card of one that did not load has sad Or: rule 2). A form with many fields that can fail ends its
     errors in a list of links to the fields, and the focus goes to the list.
 15. **A short fixed list that the operator keeps is a select with its editor under it, inline.** The editor has its own save button; the value
     of a record that is no longer on the list is kept and marked "לא ברשימה".
@@ -208,7 +211,7 @@ The approved values (2026-10-18, each one approved on its own in the sign-in bra
 ### The serious zone
 
 The risk disclosure and anything legal or about money is a plain bordered note in `ink` on `surface`, with a warning icon
-and no character, no sticker, no tilt and no tape. Its words are the real text (`apps/web/src/legal/`), shown whole. The legal documents themselves are laid out as `docs/design/legal.md` says (an index beside the text; the risk disclosure's summary is the note). A system page in the operator's area (two-factor required, an error inside an admin screen) is the sign-in card without the character. Inside the help page the same mark follows the answers: the one about stopping everything stands first in a note with a 2 px `ink` edge, and the one about risk wears a warning icon and a thicker edge wherever it appears (`docs/design/help-contact.md`). The sentence about open positions on the account page and on the pages of its deletion wears the same mark, and those pages have no character (`docs/design/account.md`).
+and no character, no sticker, no tilt and no tape. Its words are the real text (`apps/web/src/legal/`), shown whole. The legal documents themselves are laid out as `docs/design/legal.md` says (an index beside the text; the risk disclosure's summary is the note). A system page in the operator's area (two-factor required) is the sign-in card without the character; an error inside an admin screen is the card of a page that did not load, with sad Or over it (decided 2026-11-22: what the page would have shown did not arrive, so nothing of the operator's data is beside her). Inside the help page the same mark follows the answers: the one about stopping everything stands first in a note with a 2 px `ink` edge, and the one about risk wears a warning icon and a thicker edge wherever it appears (`docs/design/help-contact.md`). The sentence about open positions on the account page and on the pages of its deletion wears the same mark, and those pages have no character (`docs/design/account.md`).
 
 ### Not decided yet
 

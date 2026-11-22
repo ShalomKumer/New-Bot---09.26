@@ -69,7 +69,7 @@ export const StrategiesPage = () => {
         {needsTwoFactor && <TwoFactorNote />}
 
         {failure !== null ? (
-          <PageLoadError error={failure.error} onRetry={retry} />
+          <PageLoadError error={failure.error} onRetry={retry} quiet={isAdmin} />
         ) : strategies === null ? (
           <LoadingState onRefresh={retry} />
         ) : strategies.length === 0 ? (

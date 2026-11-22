@@ -6,6 +6,7 @@ import type { Connection } from '../../api/botsClient.js';
 import { ApiError } from '../../api/http.js';
 import { PageShell } from '../../dna/shell/PageShell.js';
 import { LoadingState } from '../../dna/system/LoadingState.js';
+import { COLUMN_OPENS_FOR_LOAD_ERROR } from '../../dna/system/loadErrorLayout.js';
 import { PageLoadError } from '../../dna/system/PageLoadError.js';
 import { Num } from '../../dna/ui/Num.js';
 import { inlineLinkClassName, textActionClassName } from '../../dna/ui/buttons/buttonStyles.js';
@@ -54,7 +55,7 @@ export const SwitchAccountPage = () => {
   /** The page's frame - the shell, the title and its heading - round whatever state the load is in. */
   const frame = (children: ReactNode) => (
     <PageShell title={TITLE}>
-      <div className="flex w-full max-w-3xl flex-col gap-6 pb-8">
+      <div className={`flex w-full max-w-3xl flex-col gap-6 pb-8 ${COLUMN_OPENS_FOR_LOAD_ERROR}`}>
         {/* Focusable for `RouteFocus`, which lands here after a client-side route change. */}
         <h1 tabIndex={-1} className="font-display text-display outline-none">
           {TITLE}
