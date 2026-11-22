@@ -171,6 +171,9 @@ paste in TradingView's alert (key and secret inside) and a copy button for each,
 **The user postponed all of this** ("נתעסק עם סוג המזהה והסוד אחר כך, כשהאתר יחסית מוכן לשימוש", 2026-10-27): it is drawn as it is and is
 provisional. The webhook URL and the final alert contract belong to stage 5 (the intake); the secret the server makes is a base64url
 token shown once, not the 64 hex characters of the old site's screenshot.
+**Decided 2026-11-22 (`docs/engine.md`, "The alert contract"):** the identifier stays readable, as drawn; the secret goes in the body of
+the alert and every strategy uses one webhook URL (`POST /api/webhooks/tradingview`); the message to paste is built from one schema in
+`@app/shared`, and `feature/engine-intake` makes it final on the create page and after a rotation.
 
 ## The rules these pages set
 

@@ -1,0 +1,349 @@
+# The engine (stage 5)
+
+Stage 5 turns one alert from TradingView into a trade for every person who runs that strategy. A bot in **automatic** mode gets an order in
+its own sub-account. A bot in **manual** mode gets a proposal, which its owner approves or skips within 15 minutes.
+
+Everything here runs on the Binance **testnet only** (`BINANCE_NETWORK=testnet`; production refuses to boot with it). Real money waits
+for stage 7 and the release conditions of `docs/roadmap.md`.
+
+This document holds:
+
+- the decisions the user made on 2026-11-22;
+- the contract of the alert;
+- the path from a signal to an order;
+- the rules every branch keeps;
+- ADR-3, which decides where the queue lives and how the worker runs;
+- the map of the stage's branches.
+
+It was written in `docs/stage-5-map` (docs only); the branches of the map build it, each planned and approved on its own. Nothing here
+is legal advice.
+
+## Goals and non-goals
+
+**Goals**
+
+1. One alert reaches every bot of its strategy that may trade, at most once per bot, and a bot's signals in the order they arrived.
+2. A crash at any moment loses no signal and trades nobody twice.
+3. A manual bot trades only on its owner's approval, within the window.
+4. Every outcome is recorded (an order, a failure, a no-op, a proposal and what became of it), so stage 6 can show it.
+
+**Not in this stage**
+
+- Mainnet and real money: stage 7, after the release conditions.
+- Real TradingView alerts: in stage 7, once the server is hosted at a real address. In stage 5 a local script sends them (below).
+- Choosing the size of a trade, short selling and limit orders. A bot is long-only: a buy spends all the dollars in its sub-account and a
+  sell sells all the coin, each as a market order.
+- The pages of numbers (a bot's balance, its trades, a strategy's history): stage 6.
+- Closing a position when a bot stops. The site never does it (decided 2026-09-30, `docs/bots-connections.md`).
+
+## Decided with the user (2026-11-22)
+
+Each of these was the recommendation, chosen from options the user was shown.
+
+**Manual or automatic (the reminder of 2026-10-10):**
+
+1. **The decision of 2026-11-02 stands** (`docs/design/data-pages.md`):
+   - both modes exist, chosen per bot at step 2 of the start-trading path, with nothing preselected;
+   - going from manual to automatic asks for the password or the two-factor code;
+   - going back to manual is one press.
+2. **A proposal waits 15 minutes**, then expires and nothing is sent. This is one constant for the whole site.
+3. **A new signal replaces a proposal that still waits.** The old proposal closes as "replaced" and nothing is sent for it, so a bot has
+   at most one waiting proposal.
+4. **An approved proposal is a market order at the moment of approval**, like an automatic order. The proposal shows the signal's price
+   and says the fill may differ. There is no price guard.
+5. **Bots that exist before the mode field are manual.** Nothing trades for them without an approval until their owner chooses
+   automatic.
+6. **Between the merge of the manual API and the merge of its pages,** a start request with no mode starts a manual bot. This is
+   temporary: a test marks it, and `feature/web-manual-mode` makes the mode required.
+
+**The alert (the reminder of 2026-10-27):**
+
+7. **The strategy's identifier is readable** (`ichimoku-ada-usdt-4h`): the create page's suggestion and today's `key`.
+8. **The secret is in the body of the alert, and every strategy uses one webhook URL.** A URL is written to logs and a body is not, so
+   the secret never reaches a log.
+9. **Only TradingView's published IP addresses are accepted.** The list is configuration, not code, and it is off in development and in
+   the tests. A refused alert is written to the security log.
+10. **In stage 5 a local script sends the alerts.** It sends a TradingView-shaped alert to the local server, against the testnet, so
+    nothing is opened to the internet.
+
+**The map:**
+
+11. **The testnet's withdrawal flag gets a testnet-only exception** (option A of `docs/binance-adapter.md`, "Known limits", deferred on
+    2026-10-05). The testnet reports `canWithdraw: true` for every account, because the flag describes the account and the testnet has no
+    withdrawals. The testnet adapter alone ignores it, and a test pins the exception to that adapter. Mainnet gets its own adapter, which
+    reads the key's own restrictions (`GET /sapi/v1/account/apiRestrictions`, a release condition) and refuses a key that can withdraw or
+    transfer.
+12. **Manual mode is two branches**, the API (2 points) and then its pages (2 points).
+
+## The alert contract
+
+TradingView sends `POST /api/webhooks/tradingview`, the one address for every strategy, with this message, which the operator pastes into
+the alert:
+
+```json
+{
+  "key": "ichimoku-ada-usdt-4h",
+  "secret": "<the strategy's secret, shown once>",
+  "action": "{{strategy.order.action}}",
+  "ticker": "{{ticker}}",
+  "price": "{{close}}",
+  "time": "{{timenow}}"
+}
+```
+
+1. **One schema in `@app/shared`, `.strict()`, builds both sides.** It is what the route accepts. It also builds the message shown on
+   the create page and after a rotation. A test ties the shown message to the route, and `feature/engine-intake` makes the provisional
+   message of `docs/design/trading.md` final.
+2. **Every refusal looks the same from outside.** An unknown key, a wrong secret and a strategy that is not `active` get the same answer
+   (one status, one code). The reason is written to the security log only. The secret is decrypted and compared in constant time.
+3. **The values must match the strategy and the clock:**
+   - `ticker` must be the strategy's own symbol;
+   - `action` is `buy` or `sell`;
+   - `price` is a decimal string above zero (it stays a string);
+   - `time` is no older than a few minutes and not in the future beyond a small clock skew (the constant is set in the intake's plan).
+4. **A duplicate succeeds and writes nothing.** The `dedupeKey` (strategy, action and `time`) is unique. A duplicate gets the answer of a
+   success, so TradingView does not retry, and no second signal is written.
+5. **The request only records.** It writes one `pending` signal and answers at once: no exchange call, no fan-out. TradingView waits
+   only seconds for an answer.
+6. **The stored alert has no secret.** `rawPayload` is kept without the `secret` field.
+7. **The IP allowlist is configuration.** An environment variable (named in the intake's plan) holds the list, and it is off in
+   development and the tests. It reads `req.ip`, which is right only while `trust proxy` equals the real number of proxies in front of
+   the API. That number is a stage-7 deploy check: too high and anyone can forge the address, too low and TradingView is refused.
+8. **The webhook has its own limit, counted per strategy.** TradingView's four addresses are shared by every strategy, and at a candle's
+   close many strategies fire at once, so a per-IP limit would refuse real signals. The route is therefore left out of the global
+   per-IP limiter (mounted before it, or skipped by it).
+9. **A body that is not JSON is refused with its own reason in the log.** TradingView sends `application/json` only when the message is
+   valid JSON, and plain text otherwise. `feature/engine-intake` confirms this against TradingView's documentation.
+10. **`{{strategy.order.action}}` exists only in the alerts of a Pine _strategy_**, not of an indicator. The intake confirms this, and the
+    operator's guide says so.
+11. **No browser is involved.** A request from server to server has no `Origin` and passes the CORS check (`isOriginAllowed`, checked
+    2026-11-22). The route reads no cookie and has no session.
+12. **The local sender** (a `pnpm` script, named in the intake's plan) builds the same body from the shared schema. It reads the secret
+    from an environment variable, never from an argument, because arguments stay in the shell's history. It refuses to run in
+    production.
+
+## From a signal to an order
+
+1. **Intake.** The route writes a `pending` signal (above).
+2. **Fan-out (the signal's step).** The worker claims the signal in one atomic update (`pending` -> `processing`) and finds the bots that
+   may trade it. Each must pass five checks:
+   - its strategy is `active`;
+   - the bot is `active`;
+   - its account is usable;
+   - its owner is `active`, so neither `suspended` nor `closing`;
+   - it was created before the signal was received. A deleted and restarted bot is a new connection, so it never gets an older signal.
+
+   For each bot that passes, the worker writes either an order (an automatic bot) or a proposal (a manual bot), each under a unique
+   index, so running the fan-out again writes nothing twice. Then the signal is `completed`. The fan-out never calls the exchange.
+
+3. **The order of signals is kept per bot, not per strategy.** A bot's order runs only when no earlier order of that bot is unfinished:
+   - one person's order in a retry delays nobody else's;
+   - that person's next signal waits for the earlier order to end;
+   - a sell therefore never overtakes the buy it closes.
+
+   An order that reaches its retry cap ends `failed`, and the next one runs.
+
+4. **Execution (one order).**
+   1. **Claim it.** The worker claims the order and takes the bot's swap lock (`Connection.signalLockUntil`) in one atomic update:
+      - the lock is written with the database's clock, with a short expiry;
+      - the filter asks that the lock is free, the bot is still `active`, its account still usable, and the account is still the one the
+        order was made for (`account.token`).
+
+      If the account moved, or the bot stopped, between the fan-out and now, nothing is sent and the order ends with its own reason.
+
+   2. **Load the keys.** One explicit function does it. A query that selects `account` as a whole would pull the keys in too.
+   3. **Long-only and 100%:**
+      - **A buy** reads the quote balance (USDT) and buys at market for that amount, within the symbol's minimum. With no dollars it is a
+        recorded failure the person is told about, and the bot stays on.
+      - **A sell** reads the free coin, rounds it down to the symbol's step and sells it at market. With nothing to sell it is a recorded
+        no-op: not an error, and never a buy.
+   4. **Send it once.** Our `clientOrderId` is the same for the same order every time. After a crash, the exchange is asked about that
+      id before anything is sent again, so an order is never sent blind twice.
+   5. **Finish.** The outcome is written: filled, partly filled, failed with our own kind, the commission, and the account's label and
+      exchange as they were, so the history reads right after the account is gone. Then the lock is released.
+5. **The reaper.** A signal or an order left in `processing` after its lock expired goes back to be claimed again. There is a cap on
+   attempts, and past the cap it ends `failed` and is logged loudly.
+6. **The site and the swap lock.** Moving a bot to another account is refused while the lock is held (`SIGNAL_IN_PROGRESS`, built). The
+   worker, for its part, never sends to an account other than the one it locked.
+
+## Manual mode
+
+1. **The mode is a field of the bot.** `mode` (`auto` | `manual`) is a field of the connection:
+   - a new bot carries its owner's choice;
+   - an existing bot is `manual` (decision 5);
+   - until the pages merge, a start request with no mode is manual (decision 6).
+2. **A proposal** records:
+   - the signal, the bot and the side;
+   - when it was made, and when it expires (15 minutes; one constant in `@app/shared`, which the page reads too);
+   - its state, one of `waiting`, `approved`, `skipped`, `expired`, `replaced` or `cancelled`;
+   - when it was decided.
+
+   Two unique indexes, both in `pnpm db:indexes`:
+   - one waiting proposal per bot (a partial unique index on the bot, for `waiting`);
+   - one proposal per signal per bot.
+
+3. **A new signal replaces the waiting proposal in one step.** The old one becomes `replaced` and the new one `waiting`.
+4. **Approval does not trade in the request.**
+   - It claims the proposal in one atomic update (`waiting` -> `approved`). The filter asks that it is still waiting, has not expired by
+     the database's clock, and belongs to the person.
+   - It then writes an order under the existing unique index (one order per signal per bot), and the worker runs that order on the same
+     path as an automatic one (above).
+   - An approval pressed twice trades once.
+   - The execution takes the swap lock and checks the account again, so a proposal made for the old account never trades in a new one.
+5. **What becomes of a waiting proposal:**
+
+   | Event                                             | The proposal becomes                      |
+   | ------------------------------------------------- | ----------------------------------------- |
+   | 15 minutes pass                                   | `expired`                                 |
+   | A new signal of the strategy                      | `replaced`                                |
+   | The owner skips it                                | `skipped`                                 |
+   | The owner pauses the bot                          | `cancelled`                               |
+   | The strategy is switched off (its bots pause)     | `cancelled`                               |
+   | The account monitor pauses the bot                | `cancelled`                               |
+   | The mode changes to automatic                     | `cancelled` (the next signal is traded)   |
+   | The bot is moved to another account               | `cancelled`                               |
+   | The bot is deleted                                | erased with the bot                       |
+   | The owner's account starts closing, or is deleted | `cancelled`, then erased with the account |
+
+   None of these sends anything.
+
+6. **Changing the mode:**
+   - Manual -> automatic asks for the password or the two-factor code. The attempt is claimed on the login lock before the answer is
+     looked at (`auth/password/lockout.ts`), and the change is written to the security log before it happens.
+   - Automatic -> manual is one press, and it is audited too.
+7. **Personal data (L1, L8, L9).**
+   - The mode and the proposals are classified in the personal-data map in the same change. They are in the person's copy and go with
+     the bot and the account.
+   - The privacy policy says what is recorded (a decision and its time), and its version moves.
+
+## The account monitor
+
+1. **A key that stops working pauses its bot.** Each connected account is checked on a period, through `ExchangeAdapter.verifyApiKey`.
+   The check also confirms that the key still belongs to the same `exchangeUid`. On a failure:
+   - the account becomes unusable;
+   - the bot is paused with a pause reason of its own, so it does not start again by itself when the link comes back;
+   - the event is audited;
+   - the owner is told on the site ("אין קישוריות", built) and by mail.
+2. **The owner turns the bot back on.** A bot the system stopped, for a bad key or for this reason, returns to `paused` after a verified
+   replacement of its key, and never straight to `active` (the rule of a strategy that comes back, `docs/roadmap.md`, "After that").
+3. **The checks keep within the exchange's request weight.** The period and the spread of the checks are set in the branch's plan.
+
+## Mail
+
+- **Until `feature/engine-durable-mail`, the engine's mails are fire-and-forget**, like the mail of a strategy that was switched off
+  today. They are: an order that failed for lack of dollars, a bot paused by the monitor, a strategy switched off or back on. A process
+  that dies in the middle of sending loses them, and the notice on the site is the reliable channel. This is a known loss, and no worse
+  than today.
+- **The outbox comes with that branch.** It is a collection of mails to send, with retries. It holds addresses, so it is personal data
+  (L8, L9): it is classified in the map, erased with the account, and a sent row is removed after a period set in the branch's plan. In
+  development the console mailer still prints the mails; a real provider is stage 7.
+
+## Rules every branch keeps
+
+1. **Testnet only.** Production refuses `BINANCE_NETWORK`, and nothing in this stage names mainnet.
+2. **Money is a string end to end.** Arithmetic on an amount follows the exchange's rounding rules and uses a decimal library under an
+   allow-listed licence (C4) if one is needed; never `Number`.
+3. **One order per signal per bot.** The unique index, a deterministic `clientOrderId`, and a question to the exchange before anything is
+   sent again.
+4. **No exchange call inside a request** of the intake or of an approval.
+5. **The keys and the secret stay out of sight.** The exchange keys are loaded by one function; neither they nor the webhook secret are
+   ever in a log, an answer, the security log or a stored alert.
+6. **The exchange's own error text never reaches a person.** Failure kinds are ours.
+7. **Every change the system makes to a bot is audited:** a pause, an unusable account, a failed order.
+8. **The site never closes a position** when a bot stops, and says so.
+9. **Every check is repeated under the lock.** The worker re-checks, inside the atomic claim, anything it read before taking the lock
+   (the bot's state, its account).
+10. **A rule needs its test.** A rule the tests can pin (an index, a refusal, the shape of an answer) gets a test in the branch that
+    builds it.
+
+## ADR-3: the queue is MongoDB, and the worker is its own process
+
+**Status:** Proposed (2026-11-22, in `docs/stage-5-map`; accepted when the user approves the map). **Deciders:** the user.
+
+### Context
+
+MongoDB (Atlas, Mongoose 9) is the project's only datastore. The models written at the start of the project already treat a signal
+document as the queue:
+`pending` -> `processing` by one atomic update, a unique `dedupeKey`, `attempts`, `lockedAt` and `lockedBy`, a claim index per strategy
+in order, and a reaper index. Orders have a unique `{ signalId, connectionId }` and a deterministic `clientOrderId`.
+
+The volume is small: a strategy fires a few times a day, and each signal fans out to tens or hundreds of bots. What matters is that
+nothing is lost and nothing is sent twice. Throughput does not matter.
+
+### Decision
+
+**The queue is MongoDB.**
+
+- The worker claims signals and orders by atomic `findOneAndUpdate` and polls at a short interval. Change streams can replace the
+  polling later if the latency matters; they need a replica set, which Atlas has.
+- **The worker is its own process:** a second entry point beside `server.ts`, sharing the modules, started by `pnpm dev` beside the API.
+- One instance runs at first. A second would be safe, because every claim is atomic, but it is not needed.
+
+### Options considered
+
+- **A. MongoDB as the queue, polling (chosen).**
+  - Nothing new to run, pay for or secure.
+  - The claim, the order and the swap lock live in the same database, so the atomic filters can check them together.
+  - Tested with the `mongodb-memory-server` the tests already use.
+  - Costs: a few queries a second while idle, and latency up to one poll interval.
+- **B. Redis with BullMQ.**
+  - Rejected: a second datastore to host, back up (S8) and secure.
+  - A job in Redis and an order in MongoDB cannot be written atomically together, so the guarantees would move into the code.
+- **C. A hosted queue (SQS or similar).**
+  - Rejected for the same split between the job and the order.
+  - It also adds a provider and its credentials, and it does not run in the tests without a fake.
+- **D. The worker inside the API process.**
+  - Rejected: a slow exchange or a stuck loop would slow the API's answers.
+  - A deploy of the API would cut an execution in the middle more often.
+  - The two cannot be scaled or restarted apart.
+
+### Consequences
+
+- **Easier:**
+  - every guarantee is a MongoDB index or an atomic filter, testable in memory;
+  - one datastore to back up and restore (S8).
+- **Harder:**
+  - two processes to run and to watch (stage 7: health, restarts, an alert on a stuck queue);
+  - the poll interval is a constant to tune.
+- **Revisit:**
+  - change streams, if a second's latency matters;
+  - a second worker instance, if one cannot keep up.
+
+## The map (15 points)
+
+In this order; each branch is planned and approved on its own, and the map changes only with the user's yes. Sizes count 1 / 2 / 3.
+
+| #   | Branch                        | Points | What it builds                                                                                                                                                                                                                                                                                                            | Iron rules             | QA agent             |
+| --- | ----------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | -------------------- |
+| 1   | `feature/engine-intake`       | 2      | The webhook and its contract (above), the shared schema and the final message on the create page and after a rotation, the IP allowlist, the per-strategy limit, the local sender                                                                                                                                         | S1, S3, S4             | Yes (security)       |
+| 2   | `feature/exchange-orders`     | 2      | The adapter learns to trade on the testnet: balances, the symbol's rules (step, minimum), market buy by amount and sell by quantity, an order read by our id; the testnet-only exception (decision 11); the walk the user asked for on 2026-09-20 (start a bot, pause and resume it, delete it, against the real testnet) | C4 (if a library)      | Yes (money)          |
+| 3   | `feature/engine-worker`       | 3      | The worker process: claim, fan-out, the order kept per bot, the swap lock, execution, the reaper, the cap; automatic bots trade end to end on the testnet from the local sender                                                                                                                                           | L8 (order fields)      | Yes (money, indexes) |
+| 4   | `feature/engine-manual-api`   | 2      | The mode, the proposals and their two indexes, approval and skip, the lifecycle table, the mode change with the password or the code, the personal-data map and the privacy policy's version                                                                                                                              | L1, L8, L9, S3         | Yes (money, auth)    |
+| 5   | `feature/web-manual-mode`     | 2      | The mode step of the start-trading path, the proposal card, the mode dialog and the sign on "בוטים", from `docs/design/data-pages.md`; the mode becomes required                                                                                                                                                          | A1, A3, A4, A5, H1, S9 | No (pages)           |
+| 6   | `feature/engine-connectivity` | 2      | The account monitor and its pause reason, the way back to `paused`, the notice and the mail                                                                                                                                                                                                                               | L8                     | Decided in its plan  |
+| 7   | `feature/engine-durable-mail` | 2      | The outbox with retries for every mail the engine sends, classified and erased with the account                                                                                                                                                                                                                           | L8, L9                 | No                   |
+
+Why this order:
+
+- the intake first, so that signals exist;
+- the adapter's orders before the worker, so that the worker has something to call;
+- automatic trading before manual, because manual trades through the same path;
+- the monitor and the outbox last, because they only make the earlier branches safer and change nothing they built.
+
+## Open for the user and the lawyer
+
+- **An owner who has not accepted new terms or a new risk disclosure: does the bot keep trading?**
+  - `requireLegalConsent` closes the product routes, but seeing, pausing and deleting a bot stay open.
+  - Stopping a bot by itself would drop the exit of an open position.
+  - **My recommendation:** it keeps trading, and the site keeps asking for the acceptance.
+  - The lawyer confirms, and the user decides before `feature/engine-worker`.
+- **For the lawyer** (from `docs/design/data-pages.md`): whether an automatic order and an approved proposal differ for licensing, and the
+  two sentences of consequence in the mode step and the dialog.
+- **Set in each branch's plan, with the user:**
+  - the freshness window of an alert;
+  - the limits of the webhook, of approval and of the mode change;
+  - the poll interval;
+  - the monitor's period;
+  - how long a sent mail stays in the outbox.
+- **A release condition, not a stage-5 task:** nothing checks that a key belongs to a sub-account and not to the main account
+  (`docs/roadmap.md`, "Release conditions").

@@ -155,8 +155,10 @@ version change in stage 4 for what is recorded (a decision, the time of it).
 
 ## Open for the user
 
-- The length of the window of a proposal (stage 5).
+- ~~The length of the window of a proposal (stage 5).~~ **Decided 2026-11-22: 15 minutes**, one constant; a new signal replaces a waiting proposal,
+  and an approved one is a market order at the moment of approval; bots that exist before the mode are manual (`docs/engine.md`, "Manual mode").
 - The lawyer: the two sentences of consequence in the mode step and the dialog, whether an automatic order and an approved proposal differ for licensing, and what the history may show.
-- The source of the price in the history: the TradingView alert's message, with the secret and the identifier (postponed to stage 5).
+- ~~The source of the price in the history~~ **Decided 2026-11-22:** the alert's `price` (`{{close}}`), kept as a string; the identifier is readable and
+  the secret is in the body (`docs/engine.md`, "The alert contract").
 - An email for a waiting proposal waits for a real mail provider (stage 7); until then the site is the only place it shows.
 - As before: the number of replies a day, the name of the link in the client's bar, Or's idle sway, the strategy's `imageUrl` field, the site's name and logo.

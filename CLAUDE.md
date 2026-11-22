@@ -81,7 +81,8 @@ The user's full Git standards (2026-11-02) are `docs/git.md`; read it when a tas
 - Secrets: never logged, never returned to clients, never defaulted. Env validated at boot; error
   messages name the variable, never the value.
 - Exchange keys: AES-256-GCM via `platform/crypto/secret-box`, bound to their owner. Reject any
-  key with withdrawal permission. Dev talks to Binance **testnet only** (`BINANCE_NETWORK=testnet`;
+  key with withdrawal permission (the one exception: the testnet adapter ignores the flag the testnet reports for every
+  account - the user's decision of 2026-11-22, `docs/binance-adapter.md`; mainnet checks the key's own restrictions). Dev talks to Binance **testnet only** (`BINANCE_NETWORK=testnet`;
   the real exchange cannot be named, and production refuses to boot with it).
 - One exchange sub-account per bot; one order per signal per connection — enforced by unique
   indexes (run `db:indexes` on deploy). A key is verified through an `ExchangeAdapter` (empty
@@ -337,6 +338,7 @@ Check the session's skill list at the start of every session for their exact ski
 - `docs/personal-data.md` — the map of the personal data the site holds (the base of data export and account deletion), the copy a person can download, and how an account is deleted.
 - `docs/web.md` — web app: dev proxy, routes and guards, API client, forms, test helpers.
 - `docs/design.md` — the approved DNA (palette with measured contrast, type, shape, the character, the rules), the look of the whole site; `docs/design/mascot.svg` is the character, and `docs/design/<area>.md` records each approved area (`auth.md`: the sign-in pages and the rules they set for the pages after them; `foundations.md`: how the DNA enters the code, stage 4).
+- `docs/engine.md` — the engine (stage 5): the decisions of 2026-11-22, the alert contract, the path from a signal to an order, manual mode and its proposals, the rules every branch keeps, ADR-3 (the queue in MongoDB, the worker its own process) and the map of the stage's branches.
 - `docs/bots-connections.md` — strategies and users' bots (each with its own sub-account): routes, rules, the decision, error codes.
 - `docs/connection-guide.md` — start-trading flow, per-exchange guide and screenshots, adding an exchange.
 - `docs/binance-adapter.md` — the Binance testnet adapter, `BINANCE_NETWORK`, one connection per sub-account, why testnet only.

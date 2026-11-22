@@ -20,7 +20,7 @@ counted the same way, so the figure is an estimate and says so).
 | 2   | Pages that can be built now    | A public home page, the operator's window (users, audit log, consents, inbox), help and contact.                                                                            | **Closed** (2026-10-15, the user's decision)                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | 3   | Professional design            | The look of the whole site (the DNA), then page by page: five layouts per page within it, the user decides, then the next page - including the pages that have no data yet. | **Closed** (2026-11-03, the user's decision); 34 of 34 points (100%): the DNA, the sign-in, legal, system, home, help, contact, account, trading, operator pages, the conversation with the client, the pages of data and the emails, each approved by the user (`docs/design/`)                                                                                                                                                                                                                                    |
 | 4   | The design, built page by page | Each page: function, then design, then rebuilt. Begins after the code restructure that sits between stages 3 and 4 ("Committed next").                                      | **Closed** (2026-11-22, the user's decision); 35 of 35 points (100%), 15 branches, PRs #74 to #88: the DNA (`src/dna/`) as the look of the whole app, the sign-in, legal, system, home, help, contact, account, trading and operator pages, the conversation with the client (the API and the pages), the nineteen emails as one letter with Or, the five closing decisions and the clean-up that deleted the old look; each branch was planned and approved on its own, its walk and reviews are in `docs/design/` |
-| 5   | The engine (testnet)           | Webhook intake, queue, fan-out, execution, the swap lock, the connectivity monitor, durable emails. **See the reminder below.**                                             | Not started                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| 5   | The engine (testnet)           | Webhook intake, queue, fan-out, execution, the swap lock, the connectivity monitor, durable emails. **See the reminder below.**                                             | **In progress** (opened by the user, 2026-11-22); 0 of 15 points; the decisions, the rules, ADR-3 and the map of seven branches are `docs/engine.md` (`docs/stage-5-map`, docs only, not a point)                                                                                                                                                                                                                                                                                                                   |
 | 6   | The pages that need data       | A bot's own numbers, its trades, a strategy's track record.                                                                                                                 | Not started                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | 7   | Ready for real money           | "Release conditions" below, plus a real mail provider, hosting and deploy, backups, monitoring.                                                                             | Not started                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | 8   | Staged launch                  | A closed beta, then open. Free or paid is decided with the user.                                                                                                            | Not started                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
@@ -34,20 +34,29 @@ and about the option to make it automatic again: per bot or per account, and how
 the worker does with a signal, so it is decided before the worker's design, not after. **Decided 2026-11-02 (`feature/design-data-pages`, `docs/design/data-pages.md`):**
 both, per bot, chosen explicitly at step 2 of the start-trading path with nothing preselected; manual to automatic asks the password or the two-factor code; in manual
 mode a signal is a proposal that expires, and the length of its window is set in stage 5. The lawyer may narrow it to one mode.
+**Talked and decided 2026-11-22 (`docs/engine.md`, "Decided with the user"):** the decision of 2026-11-02 stands; a proposal waits 15 minutes; a
+new signal replaces a waiting proposal; an approved proposal is a market order at the moment of approval; bots that exist before the
+mode field are manual.
 
 **Also for stage 5, with the intake (the user, 2026-10-27):** the identifier's type (readable, like `ichimoku-stratagty-ada-usdt-4h`, or a
 short random code), the secret and the TradingView alert message were postponed to when the site is nearly ready; the trading design
 draws them as provisional (`docs/design/trading.md`). Decide them with the user together with the webhook URL, before the intake is built.
+**Decided 2026-11-22 (`docs/engine.md`, "The alert contract"):** the identifier is readable; the secret is in the body, with one webhook URL
+for every strategy; only TradingView's published addresses are accepted (a list in configuration); in stage 5 a local script sends the
+alerts, and real TradingView connects in stage 7.
 
 ## Where we stopped
 
 A snapshot, not a history: read it at the start of a session (`CLAUDE.md`, "Working style") and refresh it in the last
 docs commit of every feature, together with the stage report. Last update: 2026-11-22.
 
-- **Nothing is open.** Stage 4 was closed by the user on 2026-11-22 (35 of 35 points, 15 branches, the last one merged as PR #88). Stage 5, the engine
-  (testnet), is **not started** and starts only on the user's explicit yes, planned on Opus. Two talks with the user wait before the worker and the intake are
-  designed (the reminders under the stages table): manual or automatic trading per bot, and the identifier's type, the secret and the TradingView alert
-  message together with the webhook URL. **Left for the user from stage 4:** a real screen reader on the send and error flows, the empty state of
+- **Now: stage 5, the engine (testnet), opened by the user on 2026-11-22**, right after stage 4 closed (PR #89). The two talks the reminders asked for
+  were held the same day, and every answer was the recommendation (`docs/engine.md`, "Decided with the user"). Then the map was planned on Opus and
+  approved: seven branches, 15 points, 0 finished (`docs/engine.md`, "The map"), with the testnet-only exception for the withdrawal flag
+  (`docs/binance-adapter.md`) and manual mode in two branches. **`docs/stage-5-map` (docs only, not a point) is built and waits for its merge**
+  (cut from `297229a`; one advisor call before the first chunk, whose ten points are in the document). **Next:** `feature/engine-intake`, only on
+  the user's yes, planned on Opus. **Open before `feature/engine-worker`:** whether the bot of an owner who has not accepted new terms keeps trading
+  (my recommendation: yes; the lawyer confirms). **Left for the user from stage 4:** a real screen reader on the send and error flows, the empty state of
   "הפניות שלי" in a browser, the page's scrollbar and the area beyond it in a real window, the mails in real clients (stage 7), and the accessibility
   statement's blanks (L11, the operator's details).
 - **Stage 4, the design built page by page (opened by the user on 2026-11-10, after the last branch of the restructure
@@ -336,6 +345,17 @@ the sizes count 1 / 2 / 3 for the stage percent, 33 in all since 2026-11-20):
     and a centred card on every page that did not load (the exception in `docs/design.md`), the softer paper of the dark step stickers, one note for
     many bots whose strategy was switched off, and the site's own happy Or in the verification mail.
 12. `refactor/web-design-cleanup` (2) - **merged (PR #88, 2026-11-22)**: the clean-up - the old look deleted, the scope attribute gone, the duplicates the restructure left, `routing/` for the two files that draw nothing.
+
+Stage 4 was closed by the user on 2026-11-22 (PR #89). **Stage 5 was opened by the user on 2026-11-22.** Its branches, in this order (the map, the
+rules and the decisions are `docs/engine.md`; each is planned and approved on its own; 15 points), after `docs/stage-5-map` (docs only):
+
+1. `feature/engine-intake` (2): the webhook and its contract, the shared schema and the final message, the IP allowlist, the per-strategy limit, the local sender.
+2. `feature/exchange-orders` (2): the adapter trades on the testnet (balances, the symbol's rules, market buy and sell, an order read by our id), the testnet-only exception, and the testnet walk of 2026-09-20.
+3. `feature/engine-worker` (3): the worker process - claim, fan-out, the order kept per bot, the swap lock, execution, the reaper.
+4. `feature/engine-manual-api` (2): the mode, the proposals, approval and skip, the mode change with the password or the code, the personal-data map and the policy's version.
+5. `feature/web-manual-mode` (2): the mode step, the proposal card, the mode dialog and the sign on "בוטים"; the mode becomes required.
+6. `feature/engine-connectivity` (2): the account monitor and its pause reason.
+7. `feature/engine-durable-mail` (2): the outbox with retries for the engine's mails.
 
 The user's direction (2026-10-07): everything that needs a **real** exchange connection - the signal worker, the
 connectivity monitor, the bot's own numbers - waits until most of the front end is done.
