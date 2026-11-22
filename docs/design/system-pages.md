@@ -119,7 +119,7 @@ not when the first page needs them.** No QA agent (UI only).
 | The error boundary           | `pages/system/RouteErrorBoundary.tsx`                                   | A class around `<Routes>` in `App.tsx`, below the providers. Keeps one bit (it failed), never the error; tries again when the location key changes.                                                     |
 | The session check            | `pages/system/SessionCheck.tsx` over `dna/system/FullWindowLoading.tsx` | Nothing for 400 ms, then Or `thinking` over a small card with the icon and the word; after 8 s the line and a secondary "רענון". `guards.tsx` still exports `SessionCheck`, so no waiting page changed. |
 | Loading inside a page        | `dna/system/LoadingState.tsx`                                           | The turning icon and the word, no character; after 8 s the line and a text "רענון". The old `components/ui/LoadingState.tsx` stays for the old pages until branch 13.                                   |
-| A page that did not load     | `dna/system/PageLoadError.tsx`                                          | The card with the plain alert and a warning; Or only when the page passes `character` (never in the operator's area, never on a page of money, law or risk).                                            |
+| A page that did not load     | `dna/system/PageLoadError.tsx`                                          | The card with sad Or over it, the plain alert and a warning, the retry and the way home - on EVERY page that uses it (2026-11-22). Now `LoadErrorCard`, wrapped by `PageLoadError`.                     |
 | A part that did not load     | `dna/system/SectionLoadError.tsx`                                       | The plain alert and a text "נסו שוב", no character.                                                                                                                                                     |
 | The words and the retry rule | `lib/loadError.ts`                                                      | Sorts what the API client threw by code and status into no connection, unavailable, rate limited, locked, refused or generic; the words come from `describeError`, never the server's text.             |
 | The two timings              | `lib/loadTiming.ts`, `hooks/useAfter.ts`                                | 400 ms and 8 s, named once.                                                                                                                                                                             |
@@ -135,8 +135,16 @@ not when the first page needs them.** No QA agent (UI only).
 3. **The crash page has no header and no footer.** It is the one system page that does not wear the shell, because the shell reads the
    signed-in person and the theme, and any of it may be what broke. The 404 and the 2FA page wear the full shell: the sketch of the 2FA
    page had a header with only a sign-out button, drawn before the full header existed (`docs/design/home.md`).
-4. **`character` is off by default in `PageLoadError`.** The page that may have Or says so, so a page of money cannot get her by
-   forgetting a prop.
+4. **Sad Or is over the card of every page that did not load** (changed by the user on 2026-11-22; it was: off unless the page said so, so
+   that a page of money could not get her by forgetting a prop). The trading pages, the operator's and the control panel have her too: the
+   card replaces what the page would have shown, so no figure, risk, law or operator's data stands beside her. The page's own heading,
+   and the notes the site always shows above it, stay as they are. `docs/design.md` has the exception in its four places.
+   4a. **The card is centred on the page, and quiet where the page has an orange button of its own** (2026-11-22). A narrow column of a page
+   (`max-w-3xl`, which starts at the edge) opens up around the card (`COLUMN_OPENS_FOR_LOAD_ERROR`, a test fails for a page without it); the
+   heading and the back link stay at the start. `quiet` makes the retry (and the way home, when it is the card's button) an outline, for the
+   operator's "new strategy" and for the home page's note of the documents waiting: one orange button on a screen (rule 1). The card of the
+   home page has no "לדף הבית" (it is the home page). The card does not move focus: `PageLoadError` takes it to the page's heading, the control
+   panel to its section's heading (rule 8).
 5. **The thinking dots sit on the white blob.** They are the dark fixed ink, and the third one first stood on the blob's edge, where in
    the dark theme half of it would have been dark on dark. `dna/character/faces.test.ts` samples the blob's outline and fails for a dot
    that is not wholly on it.

@@ -232,6 +232,12 @@ column), and the quiet link of a note sat in the middle of it (the base class of
   offers moved focus to the heading although its button stays - only the retry of an error does that now. Left on purpose: no "loaded"
   announcement when the list arrives (the same on every loading state of the site; one decision for all), and two links of one name
   to one place when a bot has a note (they name the same act).
+- **The user answered all three on 2026-11-22** (`feature/web-design-closing-decisions`): (1) in dark the three step stickers take a softer paper,
+  `#D6DBCF`, from a token of their own (`sticker-paper`; white in light, and Or's arch stays white): the fixed ink on it is 11.1:1, and against the
+  page it is 12.6:1 where the white was 17.7:1; (2) the row of a bot stays across the whole 1024 px, as drawn; (3) from two bots whose strategy was
+  switched off the panel says it once - "5 בוטים הופסקו, כי האסטרטגיה שלהם הושבתה על ידי מנהל ואינה שולחת יותר אותות קנייה ומכירה: A, B, C ועוד 2
+  בוטים." - with one link to the bots page (`pages/home/panel/offStrategies.ts`; a strategy is named once, up to three names, a single bot keeps its
+  own note). The question as it was put:
 - `design-critique` left three decisions to the user, not changed: in dark the three white step stickers are the brightest blocks on the
   visitor's page and out-shine the risk and the register button (the DNA's sticker rule; a change belongs to the DNA); a bot's row is
   spread over the whole 1024 px on a wide screen, as drawn; and with many bots switched off each gets a full note of its own.
