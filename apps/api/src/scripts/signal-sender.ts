@@ -78,6 +78,24 @@ export const resolveWebhookUrl = (given: string | undefined, port: string | unde
   return parsed.toString();
 };
 
+/**
+ * Sends the alert and returns the status and the server's own answer. A redirect is an error, never followed: the body holds the
+ * secret, and a server on this machine could send it on to another address.
+ */
+export const postAlert = async (
+  url: string,
+  alert: WebhookAlert,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ readonly status: number; readonly ok: boolean; readonly text: string }> => {
+  const response = await fetchImpl(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(alert),
+    redirect: 'error',
+  });
+  return { status: response.status, ok: response.ok, text: await response.text() };
+};
+
 /** The alert, built and checked with the same schema the route accepts. A field that does not fit is named; its value never is. */
 export const buildSenderAlert = (
   options: SenderOptions,

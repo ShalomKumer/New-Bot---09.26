@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { ALERT_PLACEHOLDERS, WEBHOOK_REFUSAL_REASONS } from '@app/shared';
+import { ALERT_PLACEHOLDERS, WEBHOOK_REFUSAL_REASONS, buildAlertMessage } from '@app/shared';
 import { createApp } from '../../app.js';
 import { createLogger } from '../../platform/logger.js';
 import { createTestEnv, useMemoryMongo, waitForAuditCount } from '../../test/helpers.js';
@@ -119,6 +119,33 @@ describe('POST /api/webhooks/tradingview - an alert that is accepted', () => {
 
     expect((await send(alertBody({ time: isoAt(-4 * 60_000) }))).status).toBe(200);
     expect((await send(alertBody({ time: isoAt(30_000) }))).status).toBe(200);
+  });
+
+  it('is accepted when the message the site shows is pasted into TradingView and TradingView fills it in', async () => {
+    await makeStrategy(env);
+    // What the create page and the rotation show, with what TradingView writes for each placeholder at the close of a candle.
+    const shown = buildAlertMessage('ichimoku-ada-usdt-4h', WEBHOOK_SECRET);
+    const filled = shown
+      .replace(ALERT_PLACEHOLDERS.action, 'sell')
+      .replace(ALERT_PLACEHOLDERS.ticker, 'ADAUSDT')
+      .replace(ALERT_PLACEHOLDERS.price, '0.45120')
+      .replace(ALERT_PLACEHOLDERS.time, new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'));
+
+    const res = await request(app).post(URL).set('Content-Type', 'application/json').send(filled);
+
+    expect(res.status).toBe(200);
+    expect((await SignalModel.findOne({}))?.action).toBe('sell');
+  });
+
+  it('answers with no RateLimit headers, which would tell a stranger how much is left', async () => {
+    await makeStrategy(env);
+
+    const accepted = await send(alertBody());
+    const refused = await send(alertBody({ key: 'no-such-strategy' }));
+
+    for (const res of [accepted, refused]) {
+      expect(Object.keys(res.headers).filter((name) => /ratelimit/i.test(name))).toEqual([]);
+    }
   });
 
   it('answers with no-store and sets no cookie', async () => {
@@ -280,6 +307,10 @@ describe('POST /api/webhooks/tradingview - an alert that is refused', () => {
     for (const answer of answers) {
       expect(answer.status).toBe(answers[0]!.status);
       expect(answer.text).toBe(answers[0]!.text);
+      // ...and the same headers too, so a header cannot tell them apart.
+      for (const name of ['content-type', 'content-length', 'cache-control']) {
+        expect(answer.headers[name], name).toBe(answers[0]!.headers[name]);
+      }
     }
   });
 

@@ -2,7 +2,7 @@ import { Types } from 'mongoose';
 import { describe, expect, it } from 'vitest';
 import type { WebhookAlert } from '@app/shared';
 import { createTestEnv } from '../../test/helpers.js';
-import { allowedWebhookIps, isAllowlistedIp, normalizeIp } from './ip-allowlist.js';
+import { allowedWebhookIps, isAllowlistedIp, normalizeIp, subnetKeyOf } from './ip-allowlist.js';
 import { secretsMatch, spendComparison } from './secret-check.js';
 import { dedupeKeyOf, storedAlertOf } from './signal-writer.js';
 
@@ -86,5 +86,35 @@ describe('the fingerprint and the stored alert', () => {
       time: alert.time,
     });
     expect('secret' in stored).toBe(false);
+  });
+});
+
+describe('subnetKeyOf', () => {
+  it('keeps an IPv4 address as it is, also in IPv6 form', () => {
+    expect(subnetKeyOf('198.51.100.7')).toBe('198.51.100.7');
+    expect(subnetKeyOf('::ffff:198.51.100.7')).toBe('198.51.100.7');
+  });
+
+  it('counts every address of an IPv6 /64 network as one', () => {
+    const a = subnetKeyOf('2001:db8:0:1::5');
+    expect(subnetKeyOf('2001:db8:0:1:ffff:ffff:ffff:ffff')).toBe(a);
+    expect(subnetKeyOf('2001:DB8:0:1:0:0:0:9')).toBe(a);
+    expect(a).toBe('2001:0db8:0000:0001::/64');
+  });
+
+  it('tells two /64 networks apart', () => {
+    expect(subnetKeyOf('2001:db8:0:1::5')).not.toBe(subnetKeyOf('2001:db8:0:2::5'));
+    expect(subnetKeyOf('2001:db8:1::5')).not.toBe(subnetKeyOf('2001:db8:2::5'));
+  });
+
+  it('reads the compressed forms: the loopback, a leading and a trailing compression', () => {
+    expect(subnetKeyOf('::1')).toBe('0000:0000:0000:0000::/64');
+    expect(subnetKeyOf('2001:db8::')).toBe('2001:0db8:0000:0000::/64');
+    expect(subnetKeyOf('fe80::1')).toBe('fe80:0000:0000:0000::/64');
+  });
+
+  it('has a key for a request with no address, and for text that is not one', () => {
+    expect(subnetKeyOf(undefined)).toBe('unknown');
+    expect(subnetKeyOf('not-an-ip')).toBe('not-an-ip');
   });
 });

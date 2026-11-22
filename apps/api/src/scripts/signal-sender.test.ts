@@ -1,10 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { webhookAlertSchema } from '@app/shared';
 import {
   SenderError,
   assertNotProduction,
   buildSenderAlert,
   parseSenderArgs,
+  postAlert,
   resolveWebhookUrl,
 } from './signal-sender.js';
 
@@ -127,5 +130,55 @@ describe('buildSenderAlert', () => {
     expect(message).toMatch(/price/);
     expect(message).not.toContain('long');
     expect(message).not.toContain(SECRET);
+  });
+});
+
+describe('postAlert', () => {
+  const servers: Server[] = [];
+  afterEach(() => {
+    for (const server of servers.splice(0)) server.close();
+  });
+
+  const listen = async (handler: Parameters<typeof createServer>[1]): Promise<string> => {
+    const server = createServer(handler);
+    servers.push(server);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    return `http://127.0.0.1:${String((server.address() as AddressInfo).port)}/`;
+  };
+
+  const alert = buildSenderAlert(parseSenderArgs(ARGS), SECRET, new Date('2026-11-22T10:00:05Z'));
+
+  it('posts the alert as JSON and returns the status and the answer', async () => {
+    const fake = vi.fn().mockResolvedValue(new Response('{"ok":true}', { status: 200 }));
+
+    const result = await postAlert(
+      'http://localhost:3000/x',
+      alert,
+      fake as unknown as typeof fetch,
+    );
+
+    expect(result).toEqual({ status: 200, ok: true, text: '{"ok":true}' });
+    const [, init] = fake.mock.calls[0] as [string, RequestInit];
+    expect(init.method).toBe('POST');
+    expect(init.redirect).toBe('error');
+    expect(JSON.parse(init.body as string)).toEqual(alert);
+  });
+
+  it('does not follow a redirect: the secret never reaches the address it points to', async () => {
+    let otherReceived = '';
+    const other = await listen((req, res) => {
+      req.on('data', (chunk: Buffer) => {
+        otherReceived += chunk.toString();
+      });
+      req.on('end', () => res.end('other'));
+    });
+    const first = await listen((_req, res) => {
+      res.writeHead(307, { Location: other });
+      res.end();
+    });
+
+    await expect(postAlert(first, alert)).rejects.toThrow();
+
+    expect(otherReceived).toBe('');
   });
 });

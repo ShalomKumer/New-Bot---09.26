@@ -74,6 +74,22 @@ describe('the limit per strategy', () => {
     expect(await SignalModel.countDocuments()).toBe(4);
   });
 
+  it('is not used up by a burst of alerts that fail at the same moment, and tells nothing about the key', async () => {
+    const { app, env } = buildApp({}, { alertsPerKey: 3, refusalsPerIp: 1000 });
+    await makeStrategy(env);
+
+    // Forty at once, all with a wrong secret: every one is a plain refusal, none is a 429 (which would show the key exists).
+    const burst = await Promise.all(
+      Array.from({ length: 40 }, () =>
+        sendFrom(app, TRADINGVIEW_IP, freshAlert({ secret: 'wrong-secret-of-some-length' })),
+      ),
+    );
+    expect(burst.map((res) => res.status)).toEqual(Array<number>(40).fill(400));
+
+    // ...and the strategy's own alert, right after, still gets through.
+    expect((await sendFrom(app, TRADINGVIEW_IP, freshAlert())).status).toBe(200);
+  });
+
   it('counts the alerts that were accepted, not the ones that were refused', async () => {
     const { app, env } = buildApp({}, { alertsPerKey: 3, refusalsPerIp: 1000 });
     await makeStrategy(env);
@@ -110,6 +126,23 @@ describe('the limit on refusals per address', () => {
     expect(await SignalModel.countDocuments()).toBe(0);
     // Another address is not affected.
     expect((await sendFrom(app, '198.51.100.8', freshAlert())).status).toBe(200);
+  });
+
+  it('counts the addresses of one IPv6 /64 network as one caller', async () => {
+    const { app, env } = buildApp({}, { alertsPerKey: 1000, refusalsPerIp: 3 });
+    await makeStrategy(env);
+
+    for (let i = 0; i < 3; i += 1) {
+      const res = await sendFrom(
+        app,
+        `2001:db8:0:1::${String(i + 1)}`,
+        freshAlert({ key: 'no-such-strategy' }),
+      );
+      expect(res.status).toBe(400);
+    }
+    // A fourth address of the same network is stopped; one of another network is not.
+    expect((await sendFrom(app, '2001:db8:0:1:aaaa::9', freshAlert())).status).toBe(429);
+    expect((await sendFrom(app, '2001:db8:0:2::1', freshAlert())).status).toBe(200);
   });
 
   it('never counts an address whose alerts are accepted', async () => {

@@ -42,8 +42,8 @@ export const CopyButton = ({ value, className = '', subject }: CopyButtonProps) 
 
   const copy = () => {
     navigator.clipboard.writeText(value).then(
-      () => settle('copied', 'הועתק ללוח'),
-      () => settle('failed', 'ההעתקה נכשלה'),
+      () => settle('copied', subject === undefined ? 'הועתק ללוח' : `הועתק ללוח: ${subject}`),
+      () => settle('failed', subject === undefined ? 'ההעתקה נכשלה' : `ההעתקה נכשלה: ${subject}`),
     );
   };
 

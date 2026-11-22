@@ -59,9 +59,11 @@ export const createRefusalNotifier = ({
         );
         if (strategy === null) return;
 
-        const admins = await UserModel.find({ role: 'admin', status: 'active' }).select(
-          'email displayName',
-        );
+        const admins = await UserModel.find({
+          role: 'admin',
+          status: 'active',
+          emailVerified: true,
+        }).select('email displayName');
         let failed = 0;
         let firstFailure = '';
         for (const admin of admins) {

@@ -126,6 +126,11 @@ describe('checkAlertFreshness', () => {
     expect(checkAlertFreshness(at(ALERT_MAX_AHEAD_MS + 1), now)).toBe('alert_in_future');
   });
 
+  it('never calls an unreadable time fresh', () => {
+    expect(checkAlertFreshness(new Date('not a date'), now)).toBe('alert_too_old');
+    expect(checkAlertFreshness(now, new Date(Number.NaN))).toBe('alert_too_old');
+  });
+
   it('keeps the window as decided: 5 minutes back, 1 minute ahead', () => {
     expect(ALERT_MAX_AGE_MS).toBe(5 * 60_000);
     expect(ALERT_MAX_AHEAD_MS).toBe(60_000);

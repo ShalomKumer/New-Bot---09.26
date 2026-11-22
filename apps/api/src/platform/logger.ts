@@ -43,6 +43,8 @@ const REDACTED_PATHS = [
   '*.secretKey',
   '*.secret',
   '*.webhookSecret',
+  '*.*.secret',
+  '*.*.webhookSecret',
   '*.token',
   '*.refreshToken',
   // Nested one level further: an error object wrapping a failed HTTP call

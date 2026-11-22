@@ -440,6 +440,7 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
 
 ## Release conditions for real money (not for the testnet)
 
+- **The webhook's address check needs the real number of proxies (stage 7, deploy; the intake's QA agent, 2026-11-22).** `app.ts` sets `trust proxy` to 1, and the allowlist (`TRADINGVIEW_WEBHOOK_IPS`) and the refusal limit both read `req.ip`: with the API reachable directly, a caller can send `X-Forwarded-For` and be taken for one of TradingView's addresses. The number must equal the proxies in front of the API and the API must not be reachable around them; a boot check that reads the number from the environment in production is a stage-7 task. The same deploy checks that `NODE_ENV=production` is set (it defaults to `development`, which also leaves the allowlist off) and that `pnpm db:indexes` ran: production keeps `autoIndex` off, and the signal's unique `dedupeKey` is what makes a retried alert write once.
 - **Recent re-authentication for the sensitive actions (moved here from stage 1, 2026-10-14, the user's decision;
   `docs/two-factor.md`, "Not covered yet").** The sensitive actions that exist today already ask for the password
   or a code. The ones that matter most do not exist yet - replacing an exchange key, switching the trading account,

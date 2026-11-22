@@ -1,3 +1,4 @@
+import type { Types } from 'mongoose';
 import {
   botAcceptsSignals,
   checkAlertFreshness,
@@ -13,12 +14,27 @@ import { secretsMatch, spendComparison } from './secret-check.js';
 import { recordSignal } from './signal-writer.js';
 import { WebhookRefusal } from './webhook-refusal.js';
 
+/** An alert that has passed every check and whose strategy is known: the one thing that may be recorded. */
+export interface AuthenticatedAlert {
+  readonly strategy: { readonly _id: Types.ObjectId; readonly symbol: string };
+  readonly alert: WebhookAlert;
+  /** When the site received it: the time the signal is written with, and the one the freshness check used. */
+  readonly receivedAt: Date;
+}
+
 export interface WebhookService {
   /**
-   * Checks an alert that already has the right shape and records it as one `pending` signal. Resolves `recorded` or
-   * `duplicate` (both are answered as a success); throws a `WebhookRefusal` for anything else. It never calls the exchange.
+   * Checks an alert that already has the right shape: the strategy exists, the secret is its own, it is `active`, the pair is its own
+   * and the alert's time is fresh. Throws a `WebhookRefusal` for anything else. It writes nothing - so the per-strategy limit, which
+   * runs between this and `record`, counts only alerts that were authenticated and cannot be used up by one that was not.
    */
-  receive(alert: WebhookAlert): Promise<'recorded' | 'duplicate'>;
+  authenticate(alert: WebhookAlert): Promise<AuthenticatedAlert>;
+  /**
+   * Records an authenticated alert as one `pending` signal and nothing else (no exchange call, no fan-out: the worker does those).
+   * Resolves `recorded`, or `duplicate` for an alert that was already written - answered like a success, so TradingView does not
+   * send it again.
+   */
+  record(authenticated: AuthenticatedAlert): Promise<'recorded' | 'duplicate'>;
 }
 
 export interface WebhookServiceDependencies {
@@ -28,7 +44,7 @@ export interface WebhookServiceDependencies {
   readonly now?: () => Date;
 }
 
-/** Builds the webhook's service: find the strategy, check the secret, the status, the pair and the clock, then record. */
+/** Builds the webhook's service: find the strategy, check the secret, the status, the pair and the clock; then record. */
 export const createWebhookService = ({
   env,
   logger,
@@ -37,7 +53,7 @@ export const createWebhookService = ({
   const encryptionKey = loadEncryptionKey(env.ENCRYPTION_KEY);
 
   return {
-    receive: async (alert) => {
+    authenticate: async (alert) => {
       const strategy = await BotModel.findOne({ key: alert.key }).select('+webhookSecretEncrypted');
       if (strategy === null) {
         spendComparison(alert.secret);
@@ -73,7 +89,9 @@ export const createWebhookService = ({
       const freshness = checkAlertFreshness(new Date(alert.time), receivedAt);
       if (freshness !== 'ok') throw new WebhookRefusal(freshness, named);
 
-      return recordSignal(strategy, alert, receivedAt);
+      return { strategy: { _id: strategy._id, symbol: strategy.symbol }, alert, receivedAt };
     },
+
+    record: ({ strategy, alert, receivedAt }) => recordSignal(strategy, alert, receivedAt),
   };
 };

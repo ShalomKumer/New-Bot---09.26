@@ -69,6 +69,24 @@ describe('the mail about a refused alert', () => {
     ]);
   });
 
+  it('does not go to an admin whose address is not verified', async () => {
+    const { mailer, notifier } = setup();
+    await makeStrategy(env);
+    await makeUser('verified@example.test', 'admin', 'active');
+    await UserModel.create({
+      email: 'unverified@example.test',
+      displayName: 'unverified',
+      role: 'admin',
+      status: 'active',
+      emailVerified: false,
+      googleId: 'google-unverified',
+    });
+
+    await notifier.refused(refusalFor('ichimoku-ada-usdt-4h'));
+
+    expect(mailer.sent.map((mail) => mail.to)).toEqual(['verified@example.test']);
+  });
+
   it('names the strategy and the reason, and links to the security log on our own site', async () => {
     const { mailer, notifier } = setup();
     await makeStrategy(env);

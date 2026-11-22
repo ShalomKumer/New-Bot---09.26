@@ -3,6 +3,7 @@ import {
   assertNotProduction,
   buildSenderAlert,
   parseSenderArgs,
+  postAlert,
   resolveWebhookUrl,
   SenderError,
 } from './signal-sender.js';
@@ -21,13 +22,9 @@ const main = async (): Promise<void> => {
   const url = resolveWebhookUrl(options.url, process.env['PORT']);
   const alert = buildSenderAlert(options, process.env['SIGNAL_SECRET'], new Date());
 
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(alert),
-  });
+  const response = await postAlert(url, alert);
   // Only the status and the server's own answer are printed - never the alert, which holds the secret.
-  console.warn(`${String(response.status)} ${await response.text()}`);
+  console.warn(`${String(response.status)} ${response.text}`);
   if (!response.ok) process.exitCode = 1;
 };
 

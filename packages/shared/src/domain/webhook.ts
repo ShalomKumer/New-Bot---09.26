@@ -80,6 +80,8 @@ export const checkAlertFreshness = (
   now: Date,
 ): 'ok' | 'alert_too_old' | 'alert_in_future' => {
   const age = now.getTime() - alertTime.getTime();
+  // An unreadable time (NaN) is never fresh: every comparison below would be false and it would pass.
+  if (Number.isNaN(age)) return 'alert_too_old';
   if (age > ALERT_MAX_AGE_MS) return 'alert_too_old';
   if (-age > ALERT_MAX_AHEAD_MS) return 'alert_in_future';
   return 'ok';

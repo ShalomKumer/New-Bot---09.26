@@ -75,5 +75,7 @@ describe('CopyButton (the DNA)', () => {
 
     expect(await screen.findByRole('button', { name: 'הועתק: הסוד' })).toBeInTheDocument();
     expect(writeText).toHaveBeenCalledWith('s3cr3t');
+    // A screen reader hears what was copied, since the page has two buttons.
+    expect(announcement()).toHaveTextContent('הועתק ללוח: הסוד');
   });
 });
