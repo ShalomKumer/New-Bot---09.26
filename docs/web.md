@@ -139,7 +139,7 @@ effect or a remount, so the focus stays on the button that was pressed. Shared b
 in-app (`/...`, never `//host` or a full URL).
 
 Navigation (`dna/shell/header/SiteHeader.tsx`): the product links sit in the bar when the screen is wide enough for them - the
-breakpoint depends on how many links the person has (`placeOf` in `headerStyles.ts`: 720 px, or 1040 px for the most) - and below it a
+breakpoint depends on how many links the person has (`placeOf` in `headerStyles.ts`: 720 px for one, 900 px for three, 1040 px for more) - and below it a
 "תפריט" disclosure button opens the same links in a list under the bar (`aria-expanded` / `aria-controls`; the current page carries
 `aria-current`). `hooks/useMenuDisclosure.ts` closes it on Escape - focus returns to the button unless it had moved into a form
 field - on a tap outside the bar, and on any navigation, Back included (it forgets the location it was opened at, since a history

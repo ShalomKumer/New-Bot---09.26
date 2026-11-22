@@ -46,6 +46,17 @@ describe('PageShell', () => {
     expect(container.firstElementChild).toHaveClass('min-h-dvh');
   });
 
+  // Rule 6 of docs/design/legal.md: the link is a target of 44 px when it shows - the line (21 px) and 12 px above and below it. The classes are the
+  // contract here, as jsdom has no layout.
+  it('makes the skip link a target of 44 px when it shows', () => {
+    renderShell();
+
+    expect(screen.getByRole('link', { name: 'דלג לתוכן' })).toHaveClass(
+      'focus:py-3',
+      'focus:text-label',
+    );
+  });
+
   it('puts a skip link first, which moves focus to main instead of changing the route', async () => {
     renderShell();
     const skip = screen.getByRole('link', { name: 'דלג לתוכן' });

@@ -53,6 +53,19 @@ describe('the old look stays deleted (stage 4, branch 13)', () => {
     );
   });
 
+  it('has no file that reads a variable of the old look', () => {
+    const variable = new RegExp(String.raw`var\(--color-(?:${OLD_ONLY.join('|')})\)`);
+    const files = [
+      ...sourceFiles(sourceRoot),
+      ...['tokens.css', 'fonts.css', 'character/character.css', 'document/document.css'].map(
+        (name) => join(__dirname, name),
+      ),
+      join(sourceRoot, 'styles', 'globals.css'),
+    ];
+
+    expect(files.filter((file) => variable.test(readFileSync(file, 'utf-8')))).toEqual([]);
+  });
+
   it('has no file that paints with a colour of the old look', () => {
     const found = sourceFiles(sourceRoot).flatMap((file) =>
       usesOf(readFileSync(file, 'utf-8'), OLD_ONLY).map(
