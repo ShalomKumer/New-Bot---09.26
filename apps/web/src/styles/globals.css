@@ -1,62 +1,12 @@
 @import 'tailwindcss';
-/* The approved DNA, scoped to data-look="dna" so the pages that are not rebuilt yet do not change (docs/design/foundations.md). */
+/* The approved DNA (docs/design/foundations.md). */
 @import '../dna/tokens.css';
 
 /* Dark mode is a user choice stored by ThemeProvider, not only the OS setting. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-@theme {
-  --font-sans:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
-    'Noto Sans Hebrew', sans-serif;
-
-  /* Locked Apple-style palette (docs/design.md). Light values here; dark values below
-     override the same custom property under .dark, so `bg-surface`/`text-ink`/etc. need
-     no `dark:` variant anywhere they are used. */
-  --color-surface: #ffffff;
-  --color-surface-secondary: #f5f5f7;
-  --color-ink: #1d1d1f;
-  --color-ink-muted: #6e6e73;
-  --color-line: #d2d2d7;
-  --color-line-strong: #8a8a8e;
-  --color-accent: #0071e3;
-  /* The primary button's fill while hovered / pressed. Each moves away from the label (darker under
-     the white label, lighter under the black one), so the contrast only grows. Dimming the button
-     with opacity instead blends it toward the page and drops it under 4.5:1. */
-  --color-accent-hover: #0066cc;
-  --color-accent-active: #005bb5;
-  --color-up: #248a3d;
-  --color-down: #d70015;
-
-  /* The Google sign-in button, in the "light" theme of Google's branding guidelines: a white fill,
-     a grey stroke, near-black label. The same in both of our themes - Google's own spec does not
-     change on a dark page. Used by GoogleSignInButton and nowhere else. */
-  --color-google: #ffffff;
-  --color-on-google: #1f1f1f;
-  --color-google-line: #747775;
-}
-
-.dark {
-  --color-surface: #000000;
-  --color-surface-secondary: #1c1c1e;
-  --color-ink: #f5f5f7;
-  --color-ink-muted: #98989d;
-  --color-line: #38383a;
-  --color-line-strong: #68686c;
-  --color-accent: #0a84ff;
-  --color-accent-hover: #2997ff;
-  --color-accent-active: #52a6ff;
-  --color-up: #30d158;
-  --color-down: #ff453a;
-
-  --color-google: #ffffff;
-  --color-on-google: #1f1f1f;
-  --color-google-line: #747775;
-}
-
 @layer base {
   html {
-    font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
     /* The bar is sticky (56px): a field or heading that takes focus - by Tab, by script, by the
@@ -64,7 +14,8 @@
     scroll-padding-top: 4.5rem;
   }
 
+  /* The page's own colour, font and focus ring are in dna/tokens.css, in the same layer. */
   body {
-    @apply min-h-dvh bg-surface text-ink;
+    @apply min-h-dvh;
   }
 }

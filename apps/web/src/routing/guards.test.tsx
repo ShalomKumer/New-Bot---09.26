@@ -3,10 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router';
 import type { InitialEntry } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import { createFakeAuthClient, sampleUser } from '../../test/fakeAuthClient.js';
-import { renderApp } from '../../test/render.js';
-import { useAuth } from '../../contexts/AuthContext.js';
-import { returnPathOf } from '../../lib/returnPath.js';
+import { createFakeAuthClient, sampleUser } from '../test/fakeAuthClient.js';
+import { renderApp } from '../test/render.js';
+import { useAuth } from '../contexts/AuthContext.js';
+import { returnPathOf } from '../lib/returnPath.js';
 import {
   RequireAccepted,
   RequireAdmin,

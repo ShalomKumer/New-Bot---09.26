@@ -1,4 +1,4 @@
-// The colour arithmetic the contrast tests share: the old tokens (`styles/contrast.test.ts`) and the DNA's (`dna/tokens.test.ts`).
+// The colour arithmetic the contrast tests share: the DNA's tokens (`dna/tokens.test.ts`), Or's (`dna/character/character.test.ts`) and Google's button (`dna/auth/GoogleButton.test.tsx`).
 
 export type Rgb = readonly [number, number, number];
 export type Theme = Readonly<Record<string, Rgb>>;

@@ -394,10 +394,9 @@ describe('LoginPage - an account with two-factor on', () => {
   describe('the sign-in card of the new look (docs/design/auth.md, rules 1 to 3 and 9)', () => {
     const peek = () => document.querySelector('[data-or="peek"]') as HTMLElement;
 
-    it('is a page of the new look: its scope, one h1 in the card, Or over the card and the mark in the bar', () => {
+    it('is a page of the new look: one h1 in the card, Or over the card and the mark in the bar', () => {
       renderPage();
 
-      expect(document.querySelector('[data-look="dna"]')).not.toBeNull();
       expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
       const card = screen.getByRole('heading', { level: 1 }).parentElement as HTMLElement;
       expect(card).toContainElement(peek());

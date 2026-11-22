@@ -116,7 +116,6 @@ describe('the accessibility statement claims only what the site can back (iron r
 
     it('every page has a skip link "דלג לתוכן"', () => {
       expect(read('dna/shell/PageShell.tsx')).toContain('דלג לתוכן');
-      expect(read('components/layout/Layout.tsx')).toContain('דלג לתוכן');
     });
 
     it('the automatic checks it names exist: the pins of the colour pairs and of the lists', () => {

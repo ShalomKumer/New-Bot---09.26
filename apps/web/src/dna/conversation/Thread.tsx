@@ -1,5 +1,5 @@
 import type { ThreadEntry } from '../../api/threadsClient.js';
-import { PlainText } from '../admin/PlainText.js';
+import { PlainText } from '../ui/PlainText.js';
 import { Moment } from '../ui/Moment.js';
 
 export interface ThreadProps {

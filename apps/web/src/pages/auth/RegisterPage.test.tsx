@@ -460,10 +460,9 @@ describe('RegisterPage - an address that an unverified account holds', () => {
 describe('RegisterPage - the card of the new look (docs/design/auth.md, rules 1 to 3 and 9)', () => {
   const peek = () => document.querySelector('[data-or="peek"]') as HTMLElement;
 
-  it('is a page of the new look: its scope, one h1 in the card with Or over it, and a tab title', () => {
+  it('is a page of the new look: one h1 in the card with Or over it, and a tab title', () => {
     renderPage(undefined, { open: false });
 
-    expect(document.querySelector('[data-look="dna"]')).not.toBeNull();
     const card = screen.getByRole('heading', { level: 1, name: 'הרשמה' })
       .parentElement as HTMLElement;
     expect(card).toContainElement(peek());

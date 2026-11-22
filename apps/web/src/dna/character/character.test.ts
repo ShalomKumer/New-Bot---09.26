@@ -74,14 +74,14 @@ describe('Or’s motion under reduced motion', () => {
     expect(/@keyframes or-sway \{\s*0%,\s*100% \{\s*rotate: 0deg;/.test(motion)).toBe(true);
   });
 
-  it('is under the scope of the DNA, where tokens.css stops every animation and transition for those who ask', () => {
+  it('is made of Or’s own classes only, and tokens.css stops every animation and transition for those who ask', () => {
     const rules = motion.replace(/\/\*[\s\S]*?\*\//g, '');
     const selectors = [...rules.matchAll(/^([^@\s}][^{]*)\{/gm)].flatMap((match) =>
       (match[1] as string).split(',').map((selector) => selector.trim()),
     );
 
     expect(selectors.length).toBeGreaterThan(5);
-    for (const selector of selectors) expect(selector).toMatch(/^\[data-look='dna'\]/);
+    for (const selector of selectors) expect(selector).toMatch(/^\.or-/);
     expect(tokens).toMatch(/prefers-reduced-motion: reduce/);
   });
 });
@@ -97,9 +97,6 @@ describe('what the file is made of', () => {
 describe('Or’s colours (docs/design.md, "Colours": the character)', () => {
   const light: Theme = readTokens(tokens, /^@theme\s*\{/m);
   const dark: Theme = readTokens(tokens, /^\.dark\s*\{/m);
-  const scopeLight: Theme = readTokens(tokens, /^\[data-look='dna'\]\s*\{/m);
-  const scopeDark: Theme = readTokens(tokens, /^\.dark \[data-look='dna'\]/m);
-  const colour = (theme: Theme, scope: Theme, name: string) => ({ ...theme, ...scope })[name]!;
   const AA = 4.5;
   const NON_TEXT = 3;
 
@@ -125,13 +122,10 @@ describe('Or’s colours (docs/design.md, "Colours": the character)', () => {
   });
 
   it('keeps the outline of the mark at 3:1 on the grounds it meets, in both themes', () => {
-    for (const [theme, scope] of [
-      [light, scopeLight],
-      [dark, scopeDark],
-    ] as const) {
-      const ink = colour(theme, scope, 'ink');
-      expect(contrast(ink, colour(theme, scope, 'bg'))).toBeGreaterThanOrEqual(NON_TEXT);
-      expect(contrast(ink, colour(theme, scope, 'surface'))).toBeGreaterThanOrEqual(NON_TEXT);
+    for (const theme of [light, dark]) {
+      const ink = theme['ink']!;
+      expect(contrast(ink, theme['bg']!)).toBeGreaterThanOrEqual(NON_TEXT);
+      expect(contrast(ink, theme['surface']!)).toBeGreaterThanOrEqual(NON_TEXT);
     }
   });
 });

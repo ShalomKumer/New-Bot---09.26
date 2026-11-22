@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { AdminUserSummary } from '../../../api/adminUsersClient.js';
 import { RecordNote } from '../../../dna/admin/RecordNote.js';
-import { SidePanel } from '../../../dna/admin/SplitView.js';
+import { SidePanel } from '../../../dna/lists/SplitView.js';
 import { InfoCircleIcon } from '../../../dna/icons/icons.js';
 import { buttonClassName } from '../../../dna/ui/buttons/buttonStyles.js';
 import { formatDay } from '../../../lib/dateTime.js';

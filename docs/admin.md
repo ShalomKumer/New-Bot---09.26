@@ -9,7 +9,7 @@ nothing here changes anyone, and the two writes are in the inbox - the support's
 the report [after it](#the-consents-report) and the inbox [after that](#the-inbox). (Suspending a person is a
 separate feature, see [roadmap](roadmap.md), "Deferred, not scheduled".)
 
-**The look (stage 4, branch 9).** The five screens are in the new look (`apps/web/src/pages/admin/`, the pieces in `apps/web/src/dna/admin/`):
+**The look (stage 4, branch 9).** The five screens are in the new look (`apps/web/src/pages/admin/`, the pieces in `apps/web/src/dna/admin/` and `dna/lists/`):
 the design is `docs/design/admin.md`, and "What stage 4 built (branch 9)" there says what the walk and the reviews found. Nothing
 in this file about the answers, the recording or the limits changed: the page of one person now draws **the bots before the consents** (what
 the operator is asked most comes first), and the people's panel beside the list shows only what the list already holds, so choosing a row asks the

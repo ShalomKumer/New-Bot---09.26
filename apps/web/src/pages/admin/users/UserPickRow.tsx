@@ -1,5 +1,5 @@
 import type { AdminUserSummary } from '../../../api/adminUsersClient.js';
-import { PickRow } from '../../../dna/admin/PickRow.js';
+import { PickRow } from '../../../dna/lists/PickRow.js';
 import { UserFlags } from './UserFlags.js';
 
 /** The id of the panel that the rows of the list control. */

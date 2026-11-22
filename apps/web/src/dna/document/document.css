@@ -3,13 +3,13 @@
 
 /* What stays at the top is the site's bar (65 px) and, below 900 px, the bar of the index (49 px). The PAGE keeps that band clear
    (`scroll-padding-top`), so that anything the browser scrolls to - a heading chosen in the index, and a link reached with Shift+Tab,
-   which would otherwise be focused behind the bars where nobody sees it - lands below it. The old look's own padding for its own
-   bar (globals.css) is replaced here, not added to. A heading adds only a little air of its own. */
+   which would otherwise be focused behind the bars where nobody sees it - lands below it. The padding the page has for a bar of
+   its own (globals.css) is replaced here, not added to. A heading adds only a little air of its own. */
 html:has([data-document]) {
   scroll-padding-top: calc(65px + 49px);
 }
 
-[data-look='dna'] .document-heading {
+.document-heading {
   scroll-margin-top: 16px;
 }
 
@@ -18,7 +18,7 @@ html:has([data-document]) {
     scroll-padding-top: 65px;
   }
 
-  [data-look='dna'] .document-heading {
+  .document-heading {
     scroll-margin-top: 24px;
   }
 }
@@ -32,23 +32,22 @@ html:has([data-document]) {
 
 /* On paper a document is its words: no bar, no index, no foot, no card around the text. */
 @media print {
-  [data-look='dna']:has([data-document]) > header,
-  [data-look='dna']:has([data-document]) > footer,
-  [data-look='dna'] [data-document] > nav {
+  :has(> main [data-document]) > :is(header, footer),
+  [data-document] > nav {
     display: none;
   }
 
-  [data-look='dna'] [data-document] {
+  [data-document] {
     display: block;
   }
 
-  [data-look='dna'] [data-document] > article {
+  [data-document] > article {
     border: 0;
     box-shadow: none;
     padding: 0;
   }
 
-  [data-look='dna'] .document-heading {
+  .document-heading {
     break-after: avoid;
   }
 }

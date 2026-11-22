@@ -1,4 +1,4 @@
-/** The words of the field that takes the second factor, in one place for the old look and the new one. */
+/** The words of the field that takes the second factor, in one place. */
 export const TWO_FACTOR_TEXT = {
   /** The label of the field when it takes the six digits of the authenticator app. */
   appLabel: 'קוד אימות',

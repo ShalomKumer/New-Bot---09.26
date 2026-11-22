@@ -192,8 +192,8 @@ outcome is said anyway), a keyboard user passes every row of a long list to reac
 to change and one state not walked (the person's empty state, covered by tests). **Not seen:** a real screen reader on the send and error flows, Windows high contrast, a
 320 px window, an axe run, the empty state in a browser.
 
-**Known:** the list, panel and row components of a wide list still live in `dna/admin/` and the person's page imports them from there; moving them to a neutral folder is
-a pure move for the clean-up branch (item 12).
+**Known, and done in branch 13 (2026-11-22):** the list, panel and row components of a wide list lived in `dna/admin/` and the person's page imported them from there; they
+are now `dna/lists/` (`RowsCard`, `PickRow`, `SplitView`, `SidePanel`) and `dna/ui/PlainText.tsx`, a pure move.
 
 ## Decided at the build
 

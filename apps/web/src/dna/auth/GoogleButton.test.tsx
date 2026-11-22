@@ -9,14 +9,8 @@ import { GoogleButton } from './GoogleButton.js';
 import { OrDivider } from './OrDivider.js';
 
 const tokens = readFileSync(join(__dirname, '..', 'tokens.css'), 'utf-8');
-const light = {
-  ...readTokens(tokens, /^@theme\s*\{/m),
-  ...readTokens(tokens, /^\[data-look='dna'\]\s*\{/m),
-};
-const dark = {
-  ...readTokens(tokens, /^\.dark\s*\{/m),
-  ...readTokens(tokens, /^\.dark \[data-look='dna'\]/m),
-};
+const light = readTokens(tokens, /^@theme\s*\{/m);
+const dark = readTokens(tokens, /^\.dark\s*\{/m);
 
 describe('GoogleButton (docs/design/auth.md, round 1)', () => {
   it('is a link to the API, which sends the browser on to Google: a full-page redirect, never a script of theirs', () => {

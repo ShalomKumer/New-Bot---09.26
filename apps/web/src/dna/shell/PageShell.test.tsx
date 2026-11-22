@@ -25,10 +25,9 @@ const renderShell = (props: { documentTitle?: string } = {}) =>
   );
 
 describe('PageShell', () => {
-  it('is the scope of the DNA, with the bar, one main and the foot - one of each landmark', () => {
-    const { container } = renderShell();
+  it('is the frame of a page, with the bar, one main and the foot - one of each landmark', () => {
+    renderShell();
 
-    expect(container.querySelector('[data-look="dna"]')).not.toBeNull();
     expect(screen.getAllByRole('banner')).toHaveLength(1);
     expect(screen.getAllByRole('main')).toHaveLength(1);
     expect(screen.getAllByRole('contentinfo')).toHaveLength(1);
@@ -44,7 +43,18 @@ describe('PageShell', () => {
   it('fills the screen, so the page background reaches the bottom of a short page', () => {
     const { container } = renderShell();
 
-    expect(container.querySelector('[data-look="dna"]')).toHaveClass('min-h-dvh');
+    expect(container.firstElementChild).toHaveClass('min-h-dvh');
+  });
+
+  // Rule 6 of docs/design/legal.md: the link is a target of 44 px when it shows - the line (21 px) and 12 px above and below it. The classes are the
+  // contract here, as jsdom has no layout.
+  it('makes the skip link a target of 44 px when it shows', () => {
+    renderShell();
+
+    expect(screen.getByRole('link', { name: 'דלג לתוכן' })).toHaveClass(
+      'focus:py-3',
+      'focus:text-label',
+    );
   });
 
   it('puts a skip link first, which moves focus to main instead of changing the route', async () => {

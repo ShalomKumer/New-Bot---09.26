@@ -1,6 +1,5 @@
 import { useRef, type ReactNode } from 'react';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
-import { DnaRoot } from '../DnaRoot.js';
 import { SiteFooter } from './footer/SiteFooter.js';
 import { SiteHeader } from './header/SiteHeader.js';
 
@@ -16,15 +15,15 @@ export interface PageShellProps {
 }
 
 /**
- * The frame of every page of the new look: the scope of the DNA, a skip link, the bar, the one `main`, and the foot. The page puts its
- * heading inside `main` (the skip link and `RouteFocus` land on `main h1`). The old `Layout` stays for the pages not yet rebuilt.
+ * The frame of every page: a skip link, the bar, the one `main`, and the foot. The page puts its
+ * heading inside `main` (the skip link and `RouteFocus` land on `main h1`).
  */
 export const PageShell = ({ title, documentTitle, children }: PageShellProps) => {
   const main = useRef<HTMLElement>(null);
   useDocumentTitle(title, documentTitle);
 
   return (
-    <DnaRoot className="flex min-h-dvh flex-col">
+    <div className="flex min-h-dvh flex-col">
       {/* The first stop for a keyboard user, so the bar is not walked on every page. The router would read a bare `#content` link
           as a navigation of its own, so the click moves focus here instead. */}
       <a
@@ -48,6 +47,6 @@ export const PageShell = ({ title, documentTitle, children }: PageShellProps) =>
         {children}
       </main>
       <SiteFooter />
-    </DnaRoot>
+    </div>
   );
 };

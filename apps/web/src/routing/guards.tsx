@@ -1,10 +1,10 @@
 import { Navigate, Outlet, useLocation } from 'react-router';
 import type { Location } from 'react-router';
-import { useAuth } from '../../contexts/AuthContext.js';
-import { returnPathOf, type RedirectState } from '../../lib/returnPath.js';
-import { NotFoundPage } from '../../pages/system/NotFoundPage.js';
-import { SessionCheck } from '../../pages/system/SessionCheck.js';
-import { TwoFactorNeededPage } from '../../pages/system/TwoFactorNeededPage.js';
+import { useAuth } from '../contexts/AuthContext.js';
+import { returnPathOf, type RedirectState } from '../lib/returnPath.js';
+import { NotFoundPage } from '../pages/system/NotFoundPage.js';
+import { SessionCheck } from '../pages/system/SessionCheck.js';
+import { TwoFactorNeededPage } from '../pages/system/TwoFactorNeededPage.js';
 
 /** Sends the person to `to`, and brings them back to where they were headed once that is done. */
 const redirectWithReturn = (to: string, location: Location) => {

@@ -277,11 +277,10 @@ describe('ClaimAddressPage', () => {
 describe('ClaimAddressPage - the card of the new look (docs/design/auth.md, page 5 and rules 2, 4, 7 and 9)', () => {
   const peek = () => document.querySelector('[data-or="peek"]') as HTMLElement;
 
-  it('is a page of the new look: its scope, one h1 in the card with Or over it, and a tab title', async () => {
+  it('is a page of the new look: one h1 in the card with Or over it, and a tab title', async () => {
     renderPage();
 
     const card = ((await heading()) as HTMLElement).parentElement as HTMLElement;
-    expect(document.querySelector('[data-look="dna"]')).not.toBeNull();
     expect(card).toContainElement(peek());
     expect(document.title).toBe('פתיחת חשבון בכתובת שלכם · מסחר אוטומטי');
   });

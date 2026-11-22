@@ -33,9 +33,8 @@ describe('DnaGallery', () => {
     );
 
   it('is one page in the new look with one h1 and a section for each part of the DNA', () => {
-    const { container } = renderGallery();
+    renderGallery();
 
-    expect(container.querySelector('[data-look="dna"]')).not.toBeNull();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(
       screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent),

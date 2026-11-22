@@ -4,7 +4,7 @@ import { Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { CURRENT_LEGAL_VERSIONS } from '@app/shared';
 import { ApiError } from '../../api/authClient.js';
-import { RequireAuth } from '../../components/auth/guards.js';
+import { RequireAuth } from '../../routing/guards.js';
 import { createFakeAuthClient, sampleUser } from '../../test/fakeAuthClient.js';
 import { renderApp } from '../../test/render.js';
 import { AcceptLegalPage } from './AcceptLegalPage.js';

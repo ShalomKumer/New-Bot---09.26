@@ -4,7 +4,6 @@ import { useFocusOnMount } from '../../hooks/useFocusOnMount.js';
 import { reloadPage } from '../../lib/reloadPage.js';
 import { OrPeek } from '../../dna/character/OrPeek.js';
 import { OR_ROOM } from '../../dna/character/orRoom.js';
-import { DnaRoot } from '../../dna/DnaRoot.js';
 import { Button } from '../../dna/ui/buttons/Button.js';
 import { Card } from '../../dna/ui/surfaces/Card.js';
 import { QuietLinks } from '../../dna/system/QuietLinks.js';
@@ -32,7 +31,7 @@ export const SomethingWentWrongPage = () => {
   useDocumentTitle(TITLE);
 
   return (
-    <DnaRoot className="flex min-h-dvh items-center justify-center bg-bg px-4 py-(--sp-section) text-ink">
+    <div className="flex min-h-dvh items-center justify-center bg-bg px-4 py-(--sp-section) text-ink">
       <main className="w-full max-w-md">
         <div className={`page-arrive ${OR_ROOM}`}>
           <Card ref={card} className="relative">
@@ -48,6 +47,6 @@ export const SomethingWentWrongPage = () => {
           </Card>
         </div>
       </main>
-    </DnaRoot>
+    </div>
   );
 };

@@ -27,25 +27,23 @@ and the types and rules of a form or a list are a file of their own (`registerFo
 tests. A page that returns nothing when nobody is signed in leaves that to the hook, and returns nothing when the hook does.
 What more than one feature uses lives outside them:
 
-| Folder                        | What is in it                                                                                                                                                                                                                                                                                                           |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `components/ui/`              | the primitives: Alert, Badge, Button, Checkbox, CopyButton, Fact, Input, LoadingState, Moment, Section, Select, Switch, TextButton, Textarea, the icons, the link classes                                                                                                                                               |
-| `components/form/`            | the fields that know the site: EmailInput, EmailOption, TwoFactorCodeInput, LegalCheckboxes                                                                                                                                                                                                                             |
-| `components/layout/`          | the frame of a page of the old look: Layout, Footer, RouteFocus, LegalLink, and `navbar/` (the bar, cut in five); the new look's frame is `dna/shell/` (PageShell, SignInPage, the bar and the foot) and `hooks/` and `lib/` hold what both share (the menu, the sign-out, the title, the return path, the legal paths) |
-| `components/auth/`            | the route guards, the Google button, the two-factor notice                                                                                                                                                                                                                                                              |
-| `lib/validation/`             | the field rules: email, displayName, password, secondFactor                                                                                                                                                                                                                                                             |
-| `api/`, `contexts/`, `hooks/` | the clients (`authClient.ts` and `botsClient.ts` are entries of `api/auth/` and `api/bots/`), the contexts, the hooks                                                                                                                                                                                                   |
+| Folder                        | What is in it                                                                                                                            |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `routing/`                    | the route guards (`guards.tsx`) and `RouteFocus`, which put the person on the right page and the focus on its heading; they draw nothing |
+| `lib/validation/`             | the field rules: email, displayName, password, secondFactor                                                                              |
+| `api/`, `contexts/`, `hooks/` | the clients (`authClient.ts` and `botsClient.ts` are entries of `api/auth/` and `api/bots/`), the contexts, the hooks                    |
 
 A piece one page lends another stays in the lender's folder and says so in its header (`pages/auth/googleErrors.ts`,
 `pages/my-bots/startedState.ts`, `pages/admin/users/display.ts`).
 
-`src/dna/` is the approved look (`docs/design.md`) as a layer of its own while stage 4 is built: its colours apply only inside an
-element with `data-look="dna"` (`DnaRoot`), so the pages that are not rebuilt yet do not change. It holds the tokens (`tokens.css`),
-the fonts and the icons with their licences and a `SOURCE.md` of hashes, the components (`ui/buttons`, `ui/fields`, `ui/feedback`,
-`ui/surfaces`) and a gallery of them at `/dev/dna`, which exists in development only (`pnpm dev`; a production build has neither the
-route nor the code). `dna/document/` is the page of a long document (the four legal texts: the index, the text card, the butter blanks of a draft; its stylesheet holds the heading margins, the glide and the printing), and `dna/shell/CardPage.tsx` is the sign-in card without Or (the acceptance page). `dna/system/` holds what a page shows while it waits or when it did not load (the loading state, the full-window check, the card of a page that did not load, the alert of a part, the quiet links) and `pages/system/` the system pages, the session check and the error boundary around the routes (`docs/design/system-pages.md`). `pages/home/` holds the home page: `visitor/` (the gate, the risk, the steps, the facts, the help) and `panel/` (the control panel: its one request, the counts, the notes, the statistics and the rows), and `lib/bots/` what the bots page and the panel both say about a bot (`botState.ts`: one of five states, `botWords.ts`: its words), so the two cannot disagree (`docs/design/home.md`). `pages/help/` is the help page (the stop box, the index of the groups beside the text or as a bar on a phone, the groups with every answer open, the end card with Or; the index is `dna/document/DocumentIndex` with a picture and a count per row) and `pages/contact/` the contact page (the sign-in card with Or for the form and for the ending; its words are `contact/content.ts`), `docs/design/help-contact.md`. A file uses the old look or the DNA, never both: `looks.test.ts` fails for a colour name only the other look
-has, `imports.test.ts` for a DNA file that imports an old component or a file that imports both. The decision and its reasons are
-`docs/design/foundations.md`; at the end of stage 4 the old layer and the scope are deleted.
+`src/dna/` is the approved look (`docs/design.md`), the look of every page: the tokens (`tokens.css`: the colours of both themes, the type, the
+shadows, the spacing, and the page's own background, text colour, font and focus ring), the fonts and the icons with their licences and a
+`SOURCE.md` of hashes, the components (`ui/buttons`, `ui/fields`, `ui/feedback`, `ui/surfaces`, `ui/tabs`, `ui/dialog`, and `ui/` for the
+small pieces: `Num`, `Moment`, `Facts`, `PlainText`, `Address`), `lists/` (the list of rows and the split view that the operator's pages and "הפניות שלי" share),
+`admin/` (what only the operator's screens use) and a gallery of them at `/dev/dna`, which exists in development only (`pnpm dev`; a production build has neither the
+route nor the code). `dna/document/` is the page of a long document (the four legal texts: the index, the text card, the butter blanks of a draft; its stylesheet holds the heading margins, the glide and the printing), and `dna/shell/CardPage.tsx` is the sign-in card without Or (the acceptance page). `dna/system/` holds what a page shows while it waits or when it did not load (the loading state, the full-window check, the card of a page that did not load, the alert of a part, the quiet links) and `pages/system/` the system pages, the session check and the error boundary around the routes (`docs/design/system-pages.md`). `pages/home/` holds the home page: `visitor/` (the gate, the risk, the steps, the facts, the help) and `panel/` (the control panel: its one request, the counts, the notes, the statistics and the rows), and `lib/bots/` what the bots page and the panel both say about a bot (`botState.ts`: one of five states, `botWords.ts`: its words), so the two cannot disagree (`docs/design/home.md`). `pages/help/` is the help page (the stop box, the index of the groups beside the text or as a bar on a phone, the groups with every answer open, the end card with Or; the index is `dna/document/DocumentIndex` with a picture and a count per row) and `pages/contact/` the contact page (the sign-in card with Or for the form and for the ending; its words are `contact/content.ts`), `docs/design/help-contact.md`. The old look is deleted (stage 4, branch 13): `dna/oldLook.test.ts` fails for a colour name of it that comes back, in a stylesheet or in a class. The 15 px
+of the text is the body's and never `<html>`'s (a rem is the size of `<html>`), the page's colours and focus ring are global, and the scope that kept the two looks apart
+is gone. The decision and its end are `docs/design/foundations.md`, ADR-1.
 
 The conversation with the support (`docs/design/support-thread.md`) keeps what is not a page in `conversation/` (the words, the checks of a reply, the mapping of a
 failure by its code, `useReplyBox`: a send that cannot start twice, the focus and the announcement after each outcome); its pieces are `dna/conversation/` (`Thread`,
@@ -108,7 +106,7 @@ confirmation of an act that cannot be undone (the native `<dialog>`); jsdom has 
 | `/bots/:id/switch-account`                      | verified                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Move a bot to another sub-account or exchange: the exchange choice, the same guide and key form as `/strategies/:id/start`, a check of the key (nothing saved), then a confirmation that writes. The strategy and the exchanges it runs on are read from the bot itself (`connection.bot`), never from the catalog, which lists active strategies only - so a bot whose strategy was switched off can still be moved. The key lives in the page's memory only; `?exchange=…&step=…` is the place in the flow, and a refresh at the confirmation lands back on the key form.                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | anything else                                   | everyone                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Not found (the old `/exchange-accounts` page is gone: a sub-account belongs to its bot).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
-Guards (`components/auth/guards.tsx`): `RequireGuest` sends a signed-in user home
+Guards (`routing/guards.tsx`): `RequireGuest` sends a signed-in user home
 (or to `/verify-email` when unverified) - **or back to the path that sent them to sign in**, taken from
 `location.state` right here: the login page has not navigated yet when this guard sees the new user, and
 without it a person who opened an emailed link while signed out landed on the home page and had to open
@@ -135,36 +133,35 @@ filters in the address (`useSearchParams`) and a draft in the form until the but
 the same for its status and documents filters, and carries what was typed in the search as the router's history
 state (`location.state`), never in the address; the draft follows
 the address by being set while rendering (the documented "adjust state when a prop changes" pattern), not by an
-effect or a remount, so the focus stays on the button that was pressed. Shared by the pages: `components/ui/Select.tsx`
-(a labelled native select), `components/ui/Moment.tsx` (a date as its own piece of text in a mixed-direction line),
-`components/ui/Section.tsx` and `components/ui/Fact.tsx` (a titled card and a term/value line). Non-admins never load the admin API. Return paths must be
+effect or a remount, so the focus stays on the button that was pressed. Shared by the pages: `dna/ui/fields/Select.tsx`
+(a labelled native select), `dna/ui/Moment.tsx` (a date as its own piece of text in a mixed-direction line),
+`dna/admin/SectionCard.tsx` and `dna/ui/Facts.tsx` (a titled card and the term/value lines). Non-admins never load the admin API. Return paths must be
 in-app (`/...`, never `//host` or a full URL).
 
-Navigation (`components/layout/navbar/Navbar.tsx`): from `sm` (640 px) up the product links sit in
-the bar; below that a "תפריט" disclosure button opens the same links in a list under
-the bar (`aria-expanded` / `aria-controls`; the current page carries `aria-current`).
-It closes on Escape - focus returns to the button unless it had moved into a form
-field - on a tap outside the bar, and on any navigation, Back included (it forgets the
-location it was opened at, since a history entry keeps its key). A phone would
-otherwise have no way to reach "בוטים" (switch on/off, delete) or the strategies.
-It appears only when the product links do: never for a visitor or an unverified user.
+Navigation (`dna/shell/header/SiteHeader.tsx`): the product links sit in the bar when the screen is wide enough for them - the
+breakpoint depends on how many links the person has (`placeOf` in `headerStyles.ts`: 720 px for one, 900 px for three, 1040 px for more) - and below it a
+"תפריט" disclosure button opens the same links in a list under the bar (`aria-expanded` / `aria-controls`; the current page carries
+`aria-current`). `hooks/useMenuDisclosure.ts` closes it on Escape - focus returns to the button unless it had moved into a form
+field - on a tap outside the bar, and on any navigation, Back included (it forgets the location it was opened at, since a history
+entry keeps its key). A phone would otherwise have no way to reach "בוטים" (switch on/off, delete) or the strategies. It appears only
+when the product links do: never for a visitor or an unverified user.
 
-Page titles: `Layout` sets `document.title` to `<page> · מסחר אוטומטי` from its `title`
+Page titles: `PageShell` sets `document.title` (through `hooks/useDocumentTitle.ts`) to `<page> · מסחר אוטומטי` from its `title`
 prop, so every route has its own title for tabs, history and screen readers.
 
 ## Keyboard and screen readers
 
-- **Skip link.** `Layout` starts with "דלג לתוכן", the first Tab stop, hidden until it has focus. It
+- **Skip link.** `PageShell` starts with "דלג לתוכן", the first Tab stop, hidden until it has focus. It
   moves focus to `<main id="content" tabindex="-1">` from its click handler and does not touch the
   address (a bare `#content` link would be read by the router as a navigation).
-- **After a route change** `components/layout/RouteFocus.tsx` (rendered after the routes in `App`) puts focus
+- **After a route change** `routing/RouteFocus.tsx` (rendered after the routes in `App`) puts focus
   on the new page's `h1` - the control that was pressed is gone with the old page, and the old
   scroll position would otherwise stay. Not on the first render (that is the browser's page load), not
   for `?step=` changes (a page's own business), and not when the page already put focus in its
   content (an `autoFocus` field, or an in-flow heading through `useFocusOnMount`). `h1` and `main`
   are `tabIndex={-1}`; `lib/focusPageHeading.ts` is the same move for a page whose focused control
   was removed (a deleted bot's card).
-- **Touch targets.** The text buttons in a card (`components/ui/TextButton.tsx`) are 44px high, like the pill
+- **Touch targets.** The text buttons in a card (`dna/ui/buttons/TextButton.tsx`) are 44px high, like the pill
   buttons, and `aria-disabled` dims one without taking it out of the tab order. A row with its own button per
   item (the devices list) names each button by the whole row (`aria-labelledby` = the button's text, the item's
   name and its details), so two rows with the same name are not the same button to a screen reader; when a
@@ -260,7 +257,7 @@ mirror the API's rules - purely for fast feedback. The API validates again;
 its `VALIDATION_ERROR` details are mapped back onto the fields in Hebrew via
 `api/fieldErrors.ts`'s `invalidFieldsOf`, shared by every page with a form.
 
-**"Did you mean gmail.com?"** `components/form/EmailInput.tsx` is the email field of the registration, the "wrong
+**"Did you mean gmail.com?"** `dna/form/EmailInput.tsx` is the email field of the registration, the "wrong
 address?" form and the change-email form. When the person leaves it (not while typing) with an address whose
 domain is a keystroke or two from a well-known provider's (`lib/emailSuggestion.ts`: a swapped pair of letters
 counts as one; real lookalikes such as `mail.com` are never "corrected"), a line under the field asks "התכוונתם
@@ -274,7 +271,7 @@ leaves the browser.
 notice in place of the form - a link went to the address - with a "send a new link" button that counts down the
 API's 60 seconds, and a way back to the form with what was typed.
 
-**A control that cannot be used right now keeps its focus.** `components/ui/Button.tsx` is
+**A control that cannot be used right now keeps its focus.** `dna/ui/buttons/Button.tsx` is
 `aria-disabled` (with the click swallowed) while it is `loading` or `disabled` - never the `disabled`
 attribute, which can make a browser drop the focus of the key the user just pressed - and a form
 holds its fields with `readOnly` while it submits, for the same reason. Enter inside a field
@@ -283,7 +280,7 @@ flight. Genuinely unavailable options (a "coming soon" exchange, "move up" on th
 `disabled`. After a failed attempt `hooks/useFocusFirstInvalid.ts` moves focus to the first field
 marked `aria-invalid` (a form calls `focusFirstInvalid()` next to the `setErrors` that shows them), and
 the form-level message of the earlier attempt is cleared when the next one starts. A longer text
-(a strategy's full description) is `components/ui/Textarea.tsx`, with the same label, hint and error as
+(a strategy's full description) is `dna/ui/fields/Textarea.tsx`, with the same label, hint and error as
 `Input`; the strategy page keeps its line breaks (`whitespace-pre-line`).
 
 After a bot is started, `StartBotForm` navigates to `/bots` with `{ startedConnectionId }` in the
@@ -297,7 +294,7 @@ delete a strategy, rotate a webhook secret) never fires on the first click: ever
 page uses the same inline two-step confirm (click → "כן, ..." / "ביטול"
 appear in place) rather than a modal or a native `confirm()`. A one-time
 secret (a bot's webhook secret, shown on create and on rotate) is rendered
-with `components/ui/CopyButton.tsx` and a note that it will never be shown
+with `dna/ui/buttons/CopyButton.tsx` and a note that it will never be shown
 again - it never touches `localStorage` or a log.
 
 ## Tests

@@ -31,6 +31,8 @@ component (`CLAUDE.md`).
 
 ### Decision
 
+**Status: this was the state from branch 1 to branch 12. Branch 13 (2026-11-22) deleted the old layer and the scope, and moved the values to `@theme`, `:root` and `.dark` under the same names (below, "Done in branch 13").**
+
 **The DNA is a layer of its own, in `apps/web/src/dna/`, and its colours apply only inside an element that carries
 `data-look="dna"`.** The names that are DNA only are ordinary tokens in `@theme`; the six that collide are redefined inside the
 scope (`[data-look="dna"]` for light, `.dark [data-look="dna"]` for dark, the same mechanism `.dark` already uses on `<html>`),
@@ -45,6 +47,14 @@ a file outside `src/dna/` that uses a name of the DNA only, and a file inside it
 At the end of stage 4 (branch 13) the old layer is deleted, the scope attribute goes, and the DNA values move to `@theme`
 under the names `docs/design.md` already uses: **no rename across the code**, because the DNA's names were the ones in the
 code since the first page.
+
+**Done in branch 13 (2026-11-22).** The six colours the scope redefined (surface, ink, line, line-strong, up, down) joined `@theme` and `.dark`; the shadows,
+the spacing, the heights and the durations became properties of `:root`, with `.dark` after it (the same element and weight, so the later block wins: a test
+pins the order); the page's background, text colour, font and 15 px size are the body's, in `@layer base` - on `<html>` the 15 px would have made every rem a
+sixteenth smaller and a field's 16 px, the size that keeps a phone from zooming in, 15 -; the focus ring is on every element; `DnaRoot` was deleted. Pictures of
+six pages and the gallery, light and dark, at 1280 and 500 px, were identical before and after, pixel for pixel (24 of 24; two runs of the same code differed in 0
+and in 345 pixels). The two changes the pictures cannot show: the page's scrollbar follows the site's theme (`color-scheme` is on `:root`), and the area beyond
+the page takes the DNA's ground.
 
 ### Options considered
 
@@ -80,8 +90,10 @@ build step and a flash of the old look while the sheet loads, for a problem an a
 - **Fonts and icons cost nothing to the old pages:** Rubik and Suez One are `@font-face` rules the browser fetches only when
   text that uses them is on the page, so an old page downloads none (checked in Chrome on `/login`: no scope, the old white page and
   ink, the four faces `unloaded`, no font request).
-- **To revisit in branch 13:** whether `src/dna/` stays one folder or its parts move to `components/ui` and the rest by kind;
-  the two tests of the mix (`looks.test.ts`, `imports.test.ts`) are deleted with the old layer, and `contrast.test.ts` reads the DNA only.
+- **Decided in branch 13 (the user, 2026-11-22):** `src/dna/` stays one folder under its name, the home of the look's components; the two files that drew nothing
+  (the route guards and `RouteFocus`) went to `src/routing/` and `components/` is gone. The two tests of the mix (`looks.test.ts`, `imports.test.ts`) and
+  their helper `test/looks.ts` were deleted with the old layer, and so was `contrast.test.ts`, which read only the old palette (every pair of the DNA is pinned in
+  `dna/tokens.test.ts`); `dna/oldLook.test.ts` fails when a colour name of the old look comes back.
 
 ### Action items
 
@@ -90,7 +102,7 @@ build step and a flash of the old look while the sheet loads, for a problem an a
 3. [x] Tabler icons as our own components, with its licence (`icons/`; downloaded 2026-11-12 with the user's yes).
 4. [x] The primitives: buttons, fields, feedback, surfaces (`ui/`).
 5. [x] A gallery of every component in every state, for development only, and the browser walk (`gallery/`).
-6. [ ] Delete the old layer and the attribute (branch 13).
+6. [x] Delete the old layer and the attribute (branch 13, 2026-11-22).
 
 ## ADR-2: the app runs on a data router, so that a page can ask before the person leaves it
 
@@ -143,7 +155,7 @@ DNA's own, and no test of an existing page changed):
 
 | Part                | Where                                 | What                                                                                                                         |
 | ------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Tokens              | `tokens.css`, `DnaRoot.tsx`           | The colours of both themes, the type scale, radii, shadows, spacing and motion of the approved options; the scope            |
+| Tokens              | `tokens.css`                          | The colours of both themes, the type scale, radii, shadows, spacing and motion of the approved options; the page's base      |
 | Fonts               | `fonts.css`, `fonts/`                 | Rubik (variable) and Suez One, Hebrew and Latin files, 74 KB, each with its `OFL.txt`; `fonts/SOURCE.md` records the SHA-256 |
 | Icons               | `icons/`                              | Tabler's outline set 3.48.0 (MIT), 35 icons: the originals and the licence, and our own components drawn from them           |
 | Conversation        | `conversation/`                       | The thread as an ordered list, its heading, the flags of both sides and the reply box (`docs/design/support-thread.md`)      |
@@ -181,7 +193,7 @@ Measured: 161 text elements in each theme with no contrast failure; 320 px with 
 list with `role="list"`, every icon hidden; the targets 44 px or more (an inline link's area comes from its `::after`). Fixed in the branch:
 
 1. **The scope's base styles and focus ring beat every utility.** They were outside every cascade layer and Tailwind's utilities are in a
-   layer, so a field's own ring offset could never win and a `DnaRoot` could not be given a background of its own. They are in `@layer base`,
+   layer, so a field's own ring offset could never win and a page root could not be given a background of its own. They are in `@layer base`,
    with a test.
 2. **Inside a sticker the theme's ink and link were drawn on a fill that never changes.** A link measured 1.05:1 on butter in dark (4.08:1 on
    sky even in light) and the focus ring 1.2 to 1.8:1. A sticker now sets the ink and the link to the fixed ink (9.4, 7.3 and 15.7:1 in dark;
@@ -222,7 +234,7 @@ Each branch is planned on its own and approved by the user before it starts; siz
 | 10b | `feature/web-design-support-thread`           | `docs/design/support-thread.md`: "הפניות שלי", the inbox's thread and box, the sign in the bar, the announcements                                                                                                                  | 2    |
 | 11  | `feature/web-design-emails`                   | `docs/design/emails.md`: the letter with Or for the nineteen mails, each one content only, and their tests                                                                                                                         | 2    |
 | 12  | `feature/web-design-closing-decisions`        | `docs/design/system-pages.md`, `home.md`, `emails.md`: the five decisions of 2026-11-22 (sad Or and a centred card on every load error, the sticker paper in dark, one note for many strategies switched off, the mail's happy Or) | 2    |
-| 13  | the clean-up                                  | The old layer and the attribute are deleted; the duplicates the restructure left                                                                                                                                                   | 2    |
+| 13  | `refactor/web-design-cleanup`                 | The old layer and the attribute are deleted; the duplicates the restructure left                                                                                                                                                   | 2    |
 
 That is 35 points (the closing decisions, branch 12, were added on 2026-11-22: the user decided five things before the stage closes; the conversation with the client was split in two on 2026-11-20, 2 + 2: the data, the API and the privacy policy first, then the pages; branch 8 was split in two the same day: it held the user's trading path and the operator's tools, twice the size of branch 7; the plan of 8b, the same day, measured it as 3 and not 2, because the guard against leaving the guide editor with unsaved changes moves the root of the app to a data router). The pages of data (`docs/design/data-pages.md`) belong to stages 5 and 6, where real data exists; the money
 row of the home and the choice between manual and automatic trading come with them.

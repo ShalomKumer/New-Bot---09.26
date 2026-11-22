@@ -3,7 +3,7 @@ import { Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { createFakeAuthClient, sampleUser } from '../../test/fakeAuthClient.js';
 import { renderApp } from '../../test/render.js';
-import { RequireAdmin } from '../../components/auth/guards.js';
+import { RequireAdmin } from '../../routing/guards.js';
 import { NotFoundPage } from './NotFoundPage.js';
 
 const card = () => screen.getByRole('heading', { level: 1 }).parentElement as HTMLElement;

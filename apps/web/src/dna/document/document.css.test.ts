@@ -40,7 +40,7 @@ describe('document.css', () => {
 
   it('keeps the band of the bars clear for the whole page, so a link reached backwards is not focused behind them', () => {
     // The page, not only a heading, clears the site’s bar and, on a phone, the bar of the index: a focused link is scrolled into
-    // view by the same band. The old look’s own padding (globals.css) is replaced on a document, never added to.
+    // view by the same band. The padding the page has for a bar of its own (globals.css) is replaced on a document, never added to.
     expect(code).toMatch(
       /html:has\(\[data-document\]\)\s*\{\s*scroll-padding-top:\s*calc\(65px \+ 49px\);/,
     );
@@ -59,20 +59,19 @@ describe('document.css', () => {
   it('leaves the words alone on paper: no bar, no index, no foot, no card around the text', () => {
     const print = mediaBlock('print');
 
-    expect(print).toContain('> header');
-    expect(print).toContain('> footer');
+    expect(print).toContain(':has(> main [data-document]) > :is(header, footer)');
     expect(print).toContain('[data-document] > nav');
     expect(print).toMatch(/display:\s*none/);
     expect(print).toMatch(/box-shadow:\s*none/);
   });
 
-  it('keeps all of it inside the new look: every rule names the scope or the page of a document', () => {
+  it('keeps all of it to the page of a document: every rule names that page or its headings', () => {
     const selectors = [...code.matchAll(/(^|\})\s*([^{}@]+)\{/g)].map((match) =>
       (match[2] ?? '').trim(),
     );
 
     for (const selector of selectors) {
-      expect(selector, selector).toMatch(/data-look='dna'|data-document/);
+      expect(selector, selector).toMatch(/data-document|document-heading/);
     }
   });
 });

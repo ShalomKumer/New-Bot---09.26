@@ -37,7 +37,6 @@ describe('FullWindowLoading (docs/design/system-pages.md, round 2 and rule 5)', 
     expect(or()).toHaveAttribute('data-mood', 'thinking');
     expect(or()?.querySelectorAll('.or-thought circle')).toHaveLength(3);
     expect(container.querySelector('svg.animate-spin')).not.toBeNull();
-    expect(container.querySelector('[data-look="dna"]')).not.toBeNull();
   });
 
   it('is a status region and not a page: no heading, no banner, no main of its own', () => {

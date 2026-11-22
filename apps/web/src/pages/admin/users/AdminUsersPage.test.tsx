@@ -4,7 +4,7 @@ import { Route, Routes, useLocation, useNavigate } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import type { AdminUserList } from '../../../api/adminUsersClient.js';
 import { ApiError, NetworkError } from '../../../api/http.js';
-import { RequireAdmin } from '../../../components/auth/guards.js';
+import { RequireAdmin } from '../../../routing/guards.js';
 import { createFakeAdminUsersClient, sampleAdminUser } from '../../../test/fakeAdminUsersClient.js';
 import { createFakeAuthClient, sampleUser } from '../../../test/fakeAuthClient.js';
 import { loadingStatus } from '../../../test/loading.js';

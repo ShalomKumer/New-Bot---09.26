@@ -9,6 +9,9 @@ the branches after it follow. **All four branches are built (2026-11-03, 2026-11
 `refactor/restructure-api-trading`, `refactor/restructure-web-foundation` and `refactor/restructure-web-pages`; what each did
 is under "The branches, in order")** and merged (PRs #69, #71, #72 and #73): the restructure is done. Each branch updated this file when it landed.
 
+> The paths below are those of the time. Stage 4 (branch 13, 2026-11-22) deleted `components/` but for the route guards and `RouteFocus`, which are in `src/routing/` now,
+> and moved the look's components to `src/dna/`; `docs/web.md` has the folders as they are.
+
 ## What it is, and what it is not
 
 - **It is** moving files, splitting a file that holds more than one job, and adding the missing comments, so that a
