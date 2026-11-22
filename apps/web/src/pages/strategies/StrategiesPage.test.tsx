@@ -156,6 +156,22 @@ describe('StrategiesPage as an admin', () => {
     return renderPage(client, auth);
   };
 
+  // Decided by the user on 2026-11-22: sad Or is over the card of a load error on the operator's pages too, and the page's one orange
+  // button ("אסטרטגיה חדשה") stays the only one, so the retry of the card is an outline.
+  it('has sad Or over the card of its load error, and keeps "אסטרטגיה חדשה" as the one orange button', async () => {
+    const client = createFakeBotsClient();
+    client.admin.listBots.mockRejectedValue(new ApiError(500, 'INTERNAL_ERROR', 'x'));
+    renderAsAdmin(client);
+
+    await screen.findByRole('alert');
+    expect(document.querySelectorAll('main [data-or="peek"]')).toHaveLength(1);
+    expect(document.querySelector('main [data-load-error] [data-or="peek"]')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'נסו שוב' })).not.toHaveClass('bg-cta');
+    const orange = [...document.querySelectorAll('main .bg-cta')];
+    expect(orange).toHaveLength(1);
+    expect(orange[0]).toHaveTextContent('אסטרטגיה חדשה');
+  });
+
   it('lists every strategy - drafts and inactive ones too - each with its state', async () => {
     const client = createFakeBotsClient();
     client.admin.listBots.mockResolvedValue([

@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { PageShell } from '../../dna/shell/PageShell.js';
 import { LoadingState } from '../../dna/system/LoadingState.js';
+import { COLUMN_OPENS_FOR_LOAD_ERROR } from '../../dna/system/loadErrorLayout.js';
 import { PageLoadError } from '../../dna/system/PageLoadError.js';
 import { buttonClassName } from '../../dna/ui/buttons/buttonStyles.js';
 import { Card } from '../../dna/ui/surfaces/Card.js';
@@ -42,7 +43,7 @@ export const MyBotsPage = () => {
 
   return (
     <PageShell title={TITLE}>
-      <div className="flex w-full max-w-3xl flex-col gap-6 pb-8">
+      <div className={`flex w-full max-w-3xl flex-col gap-6 pb-8 ${COLUMN_OPENS_FOR_LOAD_ERROR}`}>
         {/* Focusable for `RouteFocus`, which lands here after a client-side route change - and after a bot was deleted. */}
         <h1 tabIndex={-1} className="font-display text-display outline-none">
           {TITLE}

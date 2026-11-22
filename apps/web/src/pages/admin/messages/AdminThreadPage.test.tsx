@@ -225,6 +225,17 @@ describe('AdminThreadPage - the message and its conversation', () => {
     expect(screen.queryByRole('form')).not.toBeInTheDocument();
   });
 
+  // Decided by the user on 2026-11-22: the operator's pages have no character, except in the card of their own load error.
+  it('has sad Or only inside the card of its load error, with the back link and the heading kept', async () => {
+    renderPage(conversation(), { thread: () => Promise.reject(new NetworkError()) });
+
+    await screen.findByRole('alert');
+    const peeks = document.querySelectorAll('main [data-or="peek"]');
+    expect(peeks).toHaveLength(1);
+    expect(peeks[0]?.closest('[data-load-error]')).not.toBeNull();
+    expect(screen.getByRole('link', { name: 'לכל הפניות' })).toBeVisible();
+  });
+
   it('says why it could not load and tries again, which asks once more', async () => {
     const answers: (() => Promise<AdminThread>)[] = [
       () => Promise.reject(new NetworkError()),

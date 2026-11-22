@@ -1,6 +1,6 @@
 import type { Ref } from 'react';
 import { LoadingState } from '../../../dna/system/LoadingState.js';
-import { SectionLoadError } from '../../../dna/system/SectionLoadError.js';
+import { LoadErrorCard } from '../../../dna/system/LoadErrorCard.js';
 import { PANEL_BOTS_HEADING } from '../../../home/panelContent.js';
 import { SECTION_HEADING } from '../sectionStyles.js';
 import { BotList } from './BotList.js';
@@ -19,7 +19,7 @@ export interface BotsSectionProps {
 }
 
 /**
- * The section of the bots: ONE section with its heading in every state - loading, failed, empty and full - and what each state shows
+ * The section of the bots: ONE section with its heading in every state - loading, failed (the card with sad Or, decided 2026-11-22), empty and full - and what each state shows
  * inside it. The heading never leaves the page, so the place a retry moves focus to is still there when the retry succeeds, even with
  * no bots at all (A3: the button that was pressed leaves with the error, and focus must not fall to the top of the document).
  */
@@ -35,7 +35,15 @@ export const BotsSection = ({
       {PANEL_BOTS_HEADING}
     </h2>
     {load.status === 'loading' && <LoadingState onRefresh={onRefresh} />}
-    {load.status === 'failed' && <SectionLoadError error={load.error} onRetry={onRetry} />}
+    {load.status === 'failed' && (
+      <LoadErrorCard
+        error={load.error}
+        onRetry={onRetry}
+        // The home page is where "לדף הבית" would lead; and the note of the documents has the page's one orange button.
+        withHomeLink={false}
+        quiet={documentsPending}
+      />
+    )}
     {load.status === 'ready' && load.connections.length === 0 && (
       <EmptyBots documentsPending={documentsPending} />
     )}

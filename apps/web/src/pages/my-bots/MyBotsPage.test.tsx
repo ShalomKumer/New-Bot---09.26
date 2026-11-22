@@ -135,6 +135,22 @@ describe('MyBotsPage', () => {
     expect(await screen.findByRole('switch', { name: 'BTC 1D' })).toBeInTheDocument();
   });
 
+  // Decided by the user on 2026-11-22: a page of money has no character, except in the card of its own load error, where nothing of money
+  // is beside her (docs/design.md, "The serious zone").
+  it('has sad Or only inside the card of its load error, centred: the one place of this page where she may be', async () => {
+    const client = createFakeBotsClient();
+    client.listConnections.mockRejectedValue(new ApiError(500, 'INTERNAL_ERROR', 'x'));
+    renderPage(client);
+
+    await screen.findByRole('alert');
+    const peeks = document.querySelectorAll('main [data-or="peek"]');
+    expect(peeks).toHaveLength(1);
+    const card = peeks[0]?.closest('[data-load-error]') as HTMLElement;
+    expect(card).not.toBeNull();
+    expect(card).toHaveClass('mx-auto');
+    expect(screen.getByRole('heading', { level: 1, name: 'בוטים' })).toBeVisible();
+  });
+
   it('redirects to /verify-email when loading reports an unverified email', async () => {
     const client = createFakeBotsClient();
     client.listConnections.mockRejectedValue(new ApiError(403, 'EMAIL_NOT_VERIFIED', 'x'));

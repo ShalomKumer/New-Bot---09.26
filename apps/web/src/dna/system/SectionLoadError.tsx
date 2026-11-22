@@ -13,6 +13,9 @@ export interface SectionLoadErrorProps {
  * A part of a page that did not load while the rest did (a list of devices, a table): the plain alert of the sign-in pages and a text
  * "נסו שוב" under it, no character and no card of its own (docs/design/system-pages.md, rule 6). The retry is offered only where a
  * second try can succeed (rule 4).
+ *
+ * No page uses it since 2026-11-22: the control panel's bots show the card with Or like every page that did not load (`LoadErrorCard`).
+ * It goes with the old look in the clean-up (docs/design/foundations.md, branch 13).
  */
 export const SectionLoadError = ({ error, onRetry }: SectionLoadErrorProps) => {
   const { message, canRetry } = loadErrorView(error);

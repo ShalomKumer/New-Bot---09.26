@@ -438,6 +438,50 @@ describe('ControlPanel - while the bots load, and when they could not be loaded'
     expect(botsClient.listConnections).toHaveBeenCalledTimes(2);
   });
 
+  // Decided by the user on 2026-11-22: the card of every page that did not load has sad Or over it, the control panel's too; the card of
+  // the home page has no way home (it is the way home), and the page's one orange button stays the only one.
+  it('shows the card with sad Or over it, centred, with no "לדף הבית": the home page is where it would lead', async () => {
+    const botsClient = createFakeBotsClient();
+    botsClient.listConnections.mockRejectedValue(new NetworkError());
+    renderApp(<ControlPanel displayName="נועה" documentsPending={false} />, { botsClient });
+
+    await screen.findByText(NETWORK_ERROR_MESSAGE);
+    const card = document.querySelector('[data-load-error]') as HTMLElement;
+    expect(card).toHaveClass('mx-auto');
+    expect(card.closest('section')).toHaveAccessibleName('הבוטים שלי');
+    expect(card.querySelector('[data-or="peek"]')).toHaveAttribute('data-mood', 'sad');
+    expect(card.querySelector('[data-or="peek"]')).toHaveAttribute('aria-hidden', 'true');
+    expect(within(card).queryByRole('link', { name: 'לדף הבית' })).toBeNull();
+    // Orange: the retry is the card's one button.
+    expect(screen.getByRole('button', { name: 'נסו שוב' })).toHaveClass('bg-cta');
+  });
+
+  it('keeps the one orange button of the page when documents wait: the retry of the card is an outline', async () => {
+    const botsClient = createFakeBotsClient();
+    botsClient.listConnections.mockRejectedValue(new NetworkError());
+    renderApp(<ControlPanel displayName="נועה" documentsPending={true} />, { botsClient });
+
+    await screen.findByText(NETWORK_ERROR_MESSAGE);
+    expect(screen.getByRole('button', { name: 'נסו שוב' })).not.toHaveClass('bg-cta');
+    const orange = [...document.querySelectorAll('main .bg-cta')];
+    expect(orange).toHaveLength(1);
+    expect(orange[0]).toHaveTextContent('לאישור המסמכים');
+  });
+
+  it('leaves the focus with the page: the retry puts it on the section’s heading and the card does not take it to the page’s heading', async () => {
+    const user = userEvent.setup();
+    const botsClient = createFakeBotsClient();
+    botsClient.listConnections.mockRejectedValueOnce(new NetworkError());
+    botsClient.listConnections.mockResolvedValue([RUNNING]);
+    renderApp(<ControlPanel displayName="נועה" documentsPending={false} />, { botsClient });
+
+    await user.click(await screen.findByRole('button', { name: 'נסו שוב' }));
+
+    await screen.findByRole('heading', { level: 3, name: 'ETH סווינג' });
+    expect(screen.getByRole('heading', { level: 2, name: 'הבוטים שלי' })).toHaveFocus();
+    expect(screen.getByRole('heading', { level: 1 })).not.toHaveFocus();
+  });
+
   it('offers no retry for an answer a second try would not change, and never shows the server’s own words (S4)', async () => {
     const botsClient = createFakeBotsClient();
     botsClient.listConnections.mockRejectedValue(

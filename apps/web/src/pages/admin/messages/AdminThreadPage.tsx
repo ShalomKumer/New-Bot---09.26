@@ -4,6 +4,7 @@ import { NOT_FOUND_MESSAGE } from '../../../api/messages.js';
 import { ArrowLeftIcon } from '../../../dna/icons/icons.js';
 import { PageShell } from '../../../dna/shell/PageShell.js';
 import { LoadingState } from '../../../dna/system/LoadingState.js';
+import { COLUMN_OPENS_FOR_LOAD_ERROR } from '../../../dna/system/loadErrorLayout.js';
 import { PageLoadError } from '../../../dna/system/PageLoadError.js';
 import { textActionClassName } from '../../../dna/ui/buttons/buttonStyles.js';
 import { Alert } from '../../../dna/ui/feedback/Alert.js';
@@ -38,7 +39,7 @@ export const AdminThreadPage = () => {
 
   return (
     <PageShell title={TITLE}>
-      <div className="flex w-full max-w-3xl flex-col gap-5.5 pb-8">
+      <div className={`flex w-full max-w-3xl flex-col gap-5.5 pb-8 ${COLUMN_OPENS_FOR_LOAD_ERROR}`}>
         <Link
           to={handledOnes ? '/admin/messages?state=handled' : '/admin/messages'}
           state={handoffTo(id)}

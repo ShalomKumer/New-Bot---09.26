@@ -7,6 +7,7 @@ import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNot
 import { ArrowLeftIcon } from '../../dna/icons/icons.js';
 import { PageShell } from '../../dna/shell/PageShell.js';
 import { LoadingState } from '../../dna/system/LoadingState.js';
+import { COLUMN_OPENS_FOR_LOAD_ERROR } from '../../dna/system/loadErrorLayout.js';
 import { PageLoadError } from '../../dna/system/PageLoadError.js';
 import { textActionClassName } from '../../dna/ui/buttons/buttonStyles.js';
 import { exchangeOfEditPath, safeGuideReturn } from '../../trading/guideEdit.js';
@@ -69,7 +70,7 @@ export const GuideEditPage = () => {
 
   return (
     <PageShell title={title}>
-      <div className="flex w-full max-w-3xl flex-col gap-6 pb-8">
+      <div className={`flex w-full max-w-3xl flex-col gap-6 pb-8 ${COLUMN_OPENS_FOR_LOAD_ERROR}`}>
         <Link to={backTo} replace className={textActionClassName('link', '-ms-2.5 self-start')}>
           <ArrowLeftIcon className="me-1.5" />
           {BACK}
