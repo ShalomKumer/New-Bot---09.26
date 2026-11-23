@@ -53,6 +53,10 @@ request. A timeout, an abort, a dropped connection, a `5xx` or a `200` that cann
 code (`-2010` for a balance, `-1121` for a symbol, `-2015` for a key) is final and says the order does not exist. Binance's own
 text is read to classify and then dropped, as everywhere in this adapter.
 
+**What counts as "no order exists" is proved, not assumed.** Only a 4xx with one of Binance's refusal codes (or a bare 429/418/403/451) says so; a
+server error, a code we do not know, no code, and a duplicate id all say `outcomeUnknown`. The fills of a reply and the trades read for an order
+must add up to the executed quantity, or the order is read again by id; a `null` right after a timeout is not proof (the caller asks again after a pause).
+
 **The exchange does not guard against a second market order.** `newClientOrderId` is unique only among open orders, and a market
 order is never open for long, so the question to the exchange is the guard, not the id (ADR-4).
 

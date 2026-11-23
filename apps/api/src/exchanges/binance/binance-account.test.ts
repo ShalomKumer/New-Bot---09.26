@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ExchangeAdapterError } from '../adapter.js';
 import { accountCanWithdraw } from './binance-account.js';
-import { BINANCE_TESTNET_BASE_URL } from './binance-http.js';
+import { BINANCE_TESTNET_BASE_URL, createBinanceHttp } from './binance-http.js';
 import { API_KEY, API_SECRET, credentials, fakeBinance, jsonResponse } from './binance-test-kit.js';
 import { signQuery } from './sign.js';
 
@@ -115,8 +115,20 @@ describe('the testnet-only exception for the withdrawal flag (docs/engine.md, de
     }
   });
 
-  it("is tied to the one host the adapter uses, which is the testnet's and a constant", () => {
+  it("is tied to the one host the adapter really asks, which is the testnet's and a constant", async () => {
     expect(BINANCE_TESTNET_BASE_URL).toBe('https://testnet.binance.vision');
+    expect(createBinanceHttp().baseUrl).toBe(BINANCE_TESTNET_BASE_URL);
+    // Every kind of request the adapter makes goes to that host and no other.
+    const { adapter, calls } = fakeBinance(() => jsonResponse(account([])));
+    await adapter.verifyApiKey(credentials);
+    await adapter.getFreeBalance(credentials, 'USDT');
+    await adapter
+      .placeMarketBuy(credentials, { symbol: 'ADAUSDT', clientOrderId: 'x', quoteAmount: '6' })
+      .catch(() => undefined);
+    await adapter.getOrderByClientId(credentials, 'ADAUSDT', 'x').catch(() => undefined);
+    await adapter.getSymbolRules('ADAUSDT').catch(() => undefined);
+    expect(calls.length).toBeGreaterThanOrEqual(5);
+    for (const call of calls) expect(call.url.origin).toBe(BINANCE_TESTNET_BASE_URL);
   });
 
   it('is used by the Binance account reader and nowhere else under exchanges/', () => {

@@ -90,10 +90,10 @@ describe('a market buy', () => {
 
   it('sums the commissions of several fills per asset, in the order they first appear, and leaves out a zero one', async () => {
     const fills = [
-      { price: '1', qty: '1', commission: '0.00100000', commissionAsset: 'BNB' },
-      { price: '1', qty: '1', commission: '0.01000000', commissionAsset: 'USDT' },
-      { price: '1', qty: '1', commission: '0.00050000', commissionAsset: 'BNB' },
-      { price: '1', qty: '1', commission: '0.00000000', commissionAsset: 'ADA' },
+      { price: '1', qty: '10', commission: '0.00100000', commissionAsset: 'BNB' },
+      { price: '1', qty: '5.2', commission: '0.01000000', commissionAsset: 'USDT' },
+      { price: '1', qty: '5', commission: '0.00050000', commissionAsset: 'BNB' },
+      { price: '1', qty: '2', commission: '0.00000000', commissionAsset: 'ADA' },
     ];
     const { adapter } = fakeBinance(jsonResponse(orderReply({ fills })));
 
@@ -112,6 +112,9 @@ describe('a market buy', () => {
           status: 'PARTIALLY_FILLED',
           executedQty: '5.00000000',
           cummulativeQuoteQty: '2.25000000',
+          fills: [
+            { price: '0.45', qty: '5.00000000', commission: '0.00010000', commissionAsset: 'BNB' },
+          ],
         }),
       ),
     );
@@ -146,7 +149,17 @@ describe('a market buy', () => {
     ['REJECTED', 'closed'],
     ['EXPIRED_IN_MATCH', 'closed'],
   ])('reads the status %s as %s', async (status, state) => {
-    const { adapter } = fakeBinance(jsonResponse(orderReply({ status, fills: [] })));
+    // Nothing executed, so there are no fills to add up.
+    const { adapter } = fakeBinance(
+      jsonResponse(
+        orderReply({
+          status,
+          executedQty: '0.00000000',
+          cummulativeQuoteQty: '0.00000000',
+          fills: [],
+        }),
+      ),
+    );
 
     await expect(adapter.placeMarketBuy(credentials, buy)).resolves.toMatchObject({ state });
   });
@@ -228,7 +241,6 @@ describe('when Binance refuses the order, so no order exists', () => {
       { code: -2010, msg: 'Account has insufficient balance for requested action.' },
       'insufficient_balance',
     ],
-    ['a duplicate id', 400, { code: -2010, msg: 'Duplicate order sent.' }, 'duplicate_order'],
     [
       'another rejection with the same code',
       400,
@@ -254,7 +266,12 @@ describe('when Binance refuses the order, so no order exists', () => {
       'invalid_credentials',
     ],
     ['a filter failure', 400, { code: -1013, msg: 'Filter failure: NOTIONAL' }, 'unknown'],
-    ['a code it does not know', 400, { code: -9999, msg: 'x' }, 'unknown'],
+    [
+      'too much precision in an amount',
+      400,
+      { code: -1111, msg: 'Parameter has too much precision.' },
+      'unknown',
+    ],
     ['too many requests', 429, { code: -1003, msg: 'Too many requests.' }, 'transient'],
     ['a ban for them', 418, { code: -1003, msg: 'banned' }, 'transient'],
     ['the edge blocking us', 403, {}, 'transient'],
@@ -365,6 +382,26 @@ describe('the clock (-1021) - the only retry there is', () => {
     ]);
     expect(calls.map((call) => call.init.method)).toEqual(['POST', 'GET', 'POST']);
     expect(calls[2]?.url.searchParams.get('timestamp')).toBe(String(NOW + 60_000));
+    // It is the SAME order that is sent again: the id and every other parameter are identical, only the timestamp and its signature move.
+    const same = (url: URL) =>
+      [...url.searchParams.entries()].filter(
+        ([name]) => name !== 'timestamp' && name !== 'signature',
+      );
+    expect(same(calls[2]!.url)).toEqual(same(calls[0]!.url));
+    expect(calls[0]?.url.searchParams.get('newClientOrderId')).toBe(ID);
+  });
+
+  it('puts the first order request, the time question and the second order request under one deadline', async () => {
+    const { adapter, calls } = fakeBinance(
+      clockError,
+      jsonResponse({ serverTime: NOW }),
+      jsonResponse(orderReply()),
+    );
+
+    await adapter.placeMarketBuy(credentials, buy);
+
+    expect(calls[0]?.init.signal).toBe(calls[1]?.init.signal);
+    expect(calls[0]?.init.signal).toBe(calls[2]?.init.signal);
   });
 
   it('is a refusal with the outcome known when the clock is still wrong, and stops at three requests', async () => {
@@ -508,6 +545,53 @@ describe('asking for an order by our id', () => {
         'ADAUSDT',
         ID,
       ),
+      'unknown',
+    );
+  });
+
+  it('asks for the largest page of trades', async () => {
+    const { adapter, calls } = fakeBinance(jsonResponse(found()), jsonResponse(trades));
+
+    await adapter.getOrderByClientId(credentials, 'ADAUSDT', ID);
+
+    expect(calls[1]?.url.searchParams.get('limit')).toBe('1000');
+  });
+
+  it('could not ask when the trades do not add up to what the order executed, or may be only the first page', async () => {
+    await expectReadFailure(
+      fakeBinance(jsonResponse(found()), jsonResponse([])).adapter.getOrderByClientId(
+        credentials,
+        'ADAUSDT',
+        ID,
+      ),
+      'unknown',
+    );
+    await expectReadFailure(
+      fakeBinance(jsonResponse(found()), jsonResponse([trades[0]])).adapter.getOrderByClientId(
+        credentials,
+        'ADAUSDT',
+        ID,
+      ),
+      'unknown',
+    );
+    const page = Array.from({ length: 1000 }, () => ({
+      qty: '0.0222',
+      commission: '0.00000001',
+      commissionAsset: 'BNB',
+    }));
+    await expectReadFailure(
+      fakeBinance(jsonResponse(found()), jsonResponse(page)).adapter.getOrderByClientId(
+        credentials,
+        'ADAUSDT',
+        ID,
+      ),
+      'unknown',
+    );
+    await expectReadFailure(
+      fakeBinance(
+        jsonResponse(found()),
+        jsonResponse([{ qty: '22.2', commission: '1', commissionAsset: 'x y' }]),
+      ).adapter.getOrderByClientId(credentials, 'ADAUSDT', ID),
       'unknown',
     );
   });

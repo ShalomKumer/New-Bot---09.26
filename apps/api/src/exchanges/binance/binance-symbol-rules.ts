@@ -3,6 +3,7 @@ import { ExchangeAdapterError } from '../adapter.js';
 import type { SymbolRules } from '../exchange-order.types.js';
 import {
   compareDecimal,
+  floorToStep,
   isDecimalString,
   isZero,
   normalizeDecimal,
@@ -13,13 +14,19 @@ import type { BinanceHttp } from './binance-http.js';
 
 /** The rules of a symbol change rarely; ten minutes is far inside that and keeps a worker from asking for each signal. */
 export const SYMBOL_RULES_TTL_MS = 10 * 60 * 1000;
+/** A symbol the exchange does not list is remembered for a minute: a flood of signals for one must not become a flood of questions. */
+export const SYMBOL_NOT_LISTED_TTL_MS = 60 * 1000;
 const RULES_DEADLINE_MS = 10_000;
 
 /** A symbol as Binance names a pair: capital letters and digits. Anything else is not sent. */
 export const SYMBOL_SHAPE = /^[A-Z0-9]{3,20}$/;
 
 const decimalString = z.string().refine(isDecimalString, 'must be a plain decimal number');
-const lotFilterSchema = z.object({ minQty: decimalString, stepSize: decimalString });
+const lotFilterSchema = z.object({
+  minQty: decimalString,
+  maxQty: decimalString,
+  stepSize: decimalString,
+});
 const notionalFilterSchema = z.object({
   minNotional: decimalString,
   applyMinToMarket: z.boolean(),
@@ -32,8 +39,9 @@ const legacyMinNotionalFilterSchema = z.object({
 const symbolSchema = z.object({
   symbol: z.string(),
   status: z.string(),
-  baseAsset: z.string().min(1).max(20),
-  quoteAsset: z.string().min(1).max(20),
+  // Assets are shown and stored, so they must be of Binance's shape.
+  baseAsset: z.string().regex(/^[A-Z0-9]{1,20}$/),
+  quoteAsset: z.string().regex(/^[A-Z0-9]{1,20}$/),
   quoteAssetPrecision: z.number().int().min(0).max(18),
   quoteOrderQtyMarketAllowed: z.boolean(),
   isSpotTradingAllowed: z.boolean().optional(),
@@ -58,6 +66,8 @@ const filterOf = <T extends z.ZodTypeAny>(
 
 /** The greater of two decimal strings. */
 const greater = (a: string, b: string): string => (compareDecimal(a, b) >= 0 ? a : b);
+/** The smaller of two decimal strings. */
+const smaller = (a: string, b: string): string => (compareDecimal(a, b) <= 0 ? a : b);
 
 /**
  * Binance's filters of a symbol in the units of the engine. For a market sell, the step is `MARKET_LOT_SIZE`'s - or `LOT_SIZE`'s when
@@ -73,6 +83,17 @@ const rulesOf = (symbol: RawSymbol): SymbolRules => {
   const legacy = filterOf(symbol, 'MIN_NOTIONAL', legacyMinNotionalFilterSchema);
 
   const marketHasStep = marketLot !== undefined && !isZero(marketLot.stepSize);
+  // A market step that is not a multiple of the lot step would let a quantity floored to it fail the lot size: not safe to sell by.
+  if (
+    marketHasStep &&
+    compareDecimal(floorToStep(marketLot.stepSize, lot.stepSize), marketLot.stepSize) !== 0
+  ) {
+    throw new ExchangeAdapterError('unknown');
+  }
+  // The most one market sell may sell: the smaller of the maximums that are set (a maximum of 0 is none).
+  const maximums = [lot.maxQty, marketLot?.maxQty].filter(
+    (value): value is string => value !== undefined && !isZero(value),
+  );
   const minQuoteAmount =
     notional !== undefined
       ? notional.applyMinToMarket
@@ -93,11 +114,17 @@ const rulesOf = (symbol: RawSymbol): SymbolRules => {
     marketSellMinQuantity: normalizeDecimal(
       marketLot === undefined ? lot.minQty : greater(marketLot.minQty, lot.minQty),
     ),
+    marketSellMaxQuantity:
+      maximums.length === 0 ? null : normalizeDecimal(maximums.reduce(smaller)),
     minQuoteAmount: normalizeDecimal(minQuoteAmount),
   };
 };
 
-/** Reads the rules of a symbol from `exchangeInfo` (public) and keeps each answer for ten minutes. `null` when Binance has no such symbol. */
+/**
+ * Reads the rules of a symbol from `exchangeInfo` (public). An answer is kept for ten minutes; "not listed" (`null`) for one, so a flood of
+ * signals for an unlisted symbol is not a flood of questions; a failure is not kept. Two questions about the same symbol at the same
+ * moment share one request.
+ */
 export const createSymbolRulesReader = ({
   http,
   now = Date.now,
@@ -105,13 +132,10 @@ export const createSymbolRulesReader = ({
   readonly http: BinanceHttp;
   readonly now?: () => number;
 }): ((symbol: string) => Promise<SymbolRules | null>) => {
-  const cache = new Map<string, { readonly rules: SymbolRules; readonly at: number }>();
+  const cache = new Map<string, { readonly rules: SymbolRules | null; readonly at: number }>();
+  const inFlight = new Map<string, Promise<SymbolRules | null>>();
 
-  return async (symbol) => {
-    if (!SYMBOL_SHAPE.test(symbol)) throw new ExchangeAdapterError('unknown');
-    const cached = cache.get(symbol);
-    if (cached !== undefined && now() - cached.at < SYMBOL_RULES_TTL_MS) return cached.rules;
-
+  const load = async (symbol: string): Promise<SymbolRules | null> => {
     const answer = await readPublic(
       http,
       '/api/v3/exchangeInfo',
@@ -124,9 +148,28 @@ export const createSymbolRulesReader = ({
     if (!info.success) throw new ExchangeAdapterError('unknown');
 
     const found = info.data.symbols.find((entry) => entry.symbol === symbol);
-    if (found === undefined) return null;
-    const rules = rulesOf(found);
-    cache.set(symbol, { rules, at: now() });
-    return rules;
+    return found === undefined ? null : rulesOf(found);
+  };
+
+  return async (symbol) => {
+    if (!SYMBOL_SHAPE.test(symbol)) throw new ExchangeAdapterError('unknown');
+    const cached = cache.get(symbol);
+    if (cached !== undefined) {
+      const ttl = cached.rules === null ? SYMBOL_NOT_LISTED_TTL_MS : SYMBOL_RULES_TTL_MS;
+      if (now() - cached.at < ttl) return cached.rules;
+    }
+    const running = inFlight.get(symbol);
+    if (running !== undefined) return running;
+
+    const request = load(symbol)
+      .then((rules) => {
+        cache.set(symbol, { rules, at: now() });
+        return rules;
+      })
+      .finally(() => {
+        inFlight.delete(symbol);
+      });
+    inFlight.set(symbol, request);
+    return request;
   };
 };

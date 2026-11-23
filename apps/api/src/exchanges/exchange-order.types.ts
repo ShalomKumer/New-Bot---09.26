@@ -20,6 +20,8 @@ export interface SymbolRules {
   readonly marketSellStep: string;
   /** The least a market sell may sell. */
   readonly marketSellMinQuantity: string;
+  /** The most one market sell may sell (the smaller of the maximums the exchange sets), or `null` when it sets none. */
+  readonly marketSellMaxQuantity: string | null;
   /** The least value (quantity times price) a market order may have; "0" when the exchange asks for none on market orders. */
   readonly minQuoteAmount: string;
 }
@@ -33,7 +35,10 @@ export interface OrderCommission {
   readonly amount: string;
 }
 
-/** An order as the exchange reports it, in our words: amounts as decimal strings, nothing of the exchange's own text. */
+/**
+ * An order as the exchange reports it, in our words: amounts as decimal strings, nothing of the exchange's own text. A buy whose commission is
+ * taken in the base asset leaves the account holding LESS than `executedQuantity` of it: size a sell from the balance (`getFreeBalance`), not from this.
+ */
 export interface PlacedOrder {
   readonly exchangeOrderId: string;
   readonly clientOrderId: string;

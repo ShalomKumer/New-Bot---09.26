@@ -61,9 +61,22 @@ export interface OrderFailure {
 }
 
 /**
- * What a failed ORDER request means. The order is known not to exist only when Binance positively refused the request: a 4xx
- * with one of its error codes, or a bare 429 / 418 / 403 / 451 (refused before it was processed). A 5xx, a code that says "status
- * unknown", and an answer we cannot read as a refusal all leave the order possibly placed: `outcomeUnknown`.
+ * Codes that are a plain refusal of the request, before anything was processed: the key and the signature (-1002, -1022, -2008, -2014,
+ * -2015), too many requests (-1003), the message and the order's parameters and filters (-1013, -1014, -1015, -1020 and the whole -11xx
+ * range, which includes -1121 "invalid symbol"), the clock (-1021) and a rejected new order (-2010). Everything else Binance can say -
+ * above all the -10xx errors of its own servers ("an unknown error occurred while processing the request", "server busy") - does NOT say
+ * the request was refused, and the order may exist.
+ */
+const REFUSAL_CODES: ReadonlySet<number> = new Set([
+  -1002, -1003, -1013, -1014, -1015, -1020, -1021, -1022, -2008, -2010, -2014, -2015,
+]);
+const isParameterError = (code: number): boolean => code <= -1100 && code >= -1199;
+
+/**
+ * What a failed ORDER request means. The order is known not to exist only when Binance positively REFUSED the request: a 4xx with a code
+ * from the list above, or a bare 429 / 418 / 403 / 451 (refused before it was processed). A 5xx, a code that says "status unknown", a code
+ * we do not know and an answer with no code at all all leave the order possibly placed: `outcomeUnknown` is the default, and a refusal has
+ * to be proved. A duplicate id is not a refusal either: it says an order with that id EXISTS, so the caller reads it by id.
  */
 export const orderFailureOf = (answer: HttpAnswer): OrderFailure => {
   const code = errorCodeOf(answer);
@@ -90,13 +103,18 @@ export const orderFailureOf = (answer: HttpAnswer): OrderFailure => {
     if (message.includes('insufficient balance')) {
       return { kind: 'insufficient_balance', outcomeUnknown: false };
     }
-    if (message.includes('duplicate')) return { kind: 'duplicate_order', outcomeUnknown: false };
+    // An order with this id exists (or did): not "no order", so the caller must read it.
+    if (message.includes('duplicate')) return { kind: 'duplicate_order', outcomeUnknown: true };
     return { kind: 'unknown', outcomeUnknown: false };
   }
-  // A refusal in Binance's own words that we do not know: final, and not ours to guess at.
-  if (code !== undefined && answer.status >= 400 && answer.status < 500) {
+  if (
+    code !== undefined &&
+    answer.status >= 400 &&
+    answer.status < 500 &&
+    (REFUSAL_CODES.has(code) || isParameterError(code))
+  ) {
     return { kind: 'unknown', outcomeUnknown: false };
   }
-  // No code, not a status that says "refused": we cannot say the order does not exist.
+  // A code we do not know, or none: Binance did not say it refused, so we cannot say the order does not exist.
   return { kind: 'unknown', outcomeUnknown: true };
 };

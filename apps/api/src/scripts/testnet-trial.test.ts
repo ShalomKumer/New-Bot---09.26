@@ -20,6 +20,7 @@ const RULES: SymbolRules = {
   quoteDecimals: 8,
   marketSellStep: '0.1',
   marketSellMinQuantity: '0.1',
+  marketSellMaxQuantity: '1000',
   minQuoteAmount: '5',
 };
 
@@ -125,6 +126,19 @@ describe('the walk against the testnet', () => {
   });
 });
 
+describe('a holding larger than one sell may sell', () => {
+  it("sells at most the exchange's maximum in one order, floored to the step", async () => {
+    const adapter = fakeAdapter({
+      getFreeBalance: vi.fn(async (_c, asset: string) => (asset === 'USDT' ? '10000' : '5000.55')),
+      getSymbolRules: vi.fn(async () => ({ ...RULES, marketSellMaxQuantity: '1000.05' })),
+    });
+
+    await run(adapter);
+
+    expect(adapter.placeMarketSell.mock.calls[0]?.[1].quantity).toBe('1000');
+  });
+});
+
 describe('when the testnet or the account is not ready, which is not a failure', () => {
   it.each([
     [
@@ -220,7 +234,7 @@ describe('when something goes wrong with what was tried', () => {
 
   it.each([
     ['finds the order', async () => order(), /found: buy filled/],
-    ['finds there is none', async () => null, /no such order: it was not placed/],
+    ['finds there is none', async () => null, /no such order yet - not proof/],
     [
       'cannot ask',
       async () => {

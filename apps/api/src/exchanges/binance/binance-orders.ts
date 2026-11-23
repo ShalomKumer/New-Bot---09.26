@@ -30,13 +30,20 @@ export const BINANCE_CLIENT_ORDER_ID_SHAPE = /^[A-Za-z0-9_-]{1,36}$/;
 const ORDER_DEADLINE_MS = 10_000;
 const READ_DEADLINE_MS = 10_000;
 
+/** `myTrades` returns at most this many trades; a full page may be only part of the order's trades. */
+const MY_TRADES_LIMIT = 1000;
+
 /** The average price keeps this many decimals. */
 const PRICE_DECIMALS = 8;
 
 const decimalString = z.string().refine(isDecimalString, 'must be a plain decimal number');
+/** An asset as Binance names it. A value outside this shape is not trusted into our records, our logs or a person's screen. */
+const assetSchema = z.string().regex(/^[A-Z0-9]{1,20}$/);
+/** A fill, or a trade: how much was filled and what was taken for it. The quantities must add up to what the order executed. */
 const commissionLineSchema = z.object({
+  qty: decimalString,
   commission: decimalString,
-  commissionAsset: z.string().min(1).max(20),
+  commissionAsset: assetSchema,
 });
 
 // Only the fields we rely on. A field that is missing or of the wrong type fails the order as unreadable, never guessed at.
@@ -68,6 +75,13 @@ const STATES: Readonly<Record<string, ExchangeOrderState>> = {
 };
 
 const SIDES: Readonly<Record<'BUY' | 'SELL', OrderSide>> = { BUY: 'buy', SELL: 'sell' };
+
+/** True when the quantities of the fills add up to what the order executed: a missing or short list would make the commissions wrong without a sign of it. */
+const addUpTo = (executedQty: string, lines: readonly { readonly qty: string }[]): boolean =>
+  compareDecimal(
+    lines.reduce((sum, line) => addDecimal(sum, line.qty), '0'),
+    executedQty,
+  ) === 0;
 
 /** The commission of each asset, summed in the order each first appears; a zero commission says nothing and is left out. */
 const sumCommissions = (
@@ -180,10 +194,14 @@ export const createBinanceOrders = (http: BinanceHttp): BinanceOrderOperations =
       throw new ExchangeOrderError(failure.kind, failure.outcomeUnknown);
     }
 
-    // A 200 we cannot read as the order we sent is not a failure to place: the order may well exist.
+    // A 200 we cannot read as the order we sent is not a failure to place: the order may well exist. That includes one whose fills are
+    // missing or do not add up to what it executed: its commissions would be wrong, and the caller reads it by id instead.
     const parsed = orderSchema.safeParse(answer.body);
     if (
       !parsed.success ||
+      (!isZero(parsed.data.executedQty) &&
+        (parsed.data.fills === undefined ||
+          !addUpTo(parsed.data.executedQty, parsed.data.fills))) ||
       parsed.data.clientOrderId !== request.clientOrderId ||
       parsed.data.symbol !== request.symbol ||
       parsed.data.side !== side
@@ -238,12 +256,19 @@ export const createBinanceOrders = (http: BinanceHttp): BinanceOrderOperations =
         const tradesAnswer = await answerOfSigned(
           http,
           '/api/v3/myTrades',
-          { symbol, orderId: String(parsed.data.orderId) },
+          { symbol, orderId: String(parsed.data.orderId), limit: String(MY_TRADES_LIMIT) },
           credentials,
           signal,
         );
         const trades = tradesSchema.safeParse(bodyOfRead(tradesAnswer));
-        if (!trades.success) throw new ExchangeAdapterError('unknown');
+        // A full page may be only part of the trades, and trades that do not add up to the order's quantity would give wrong commissions.
+        if (
+          !trades.success ||
+          trades.data.length >= MY_TRADES_LIMIT ||
+          !addUpTo(parsed.data.executedQty, trades.data)
+        ) {
+          throw new ExchangeAdapterError('unknown');
+        }
         lines = trades.data;
       }
       const placed = placedOrderOf(parsed.data, lines);

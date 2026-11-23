@@ -44,6 +44,11 @@ describe('readFailureOf', () => {
 describe('orderFailureOf', () => {
   it('says the order may exist for everything that is not a clear refusal', () => {
     for (const a of [
+      answer(400, { code: -1000, msg: 'An unknown error occurred while processing the request.' }),
+      answer(400, { code: -1008, msg: 'Server is currently overloaded.' }),
+      answer(400, { code: -1016, msg: 'This service is no longer available.' }),
+      answer(400, { code: -9999 }),
+      answer(400, { code: -2011 }),
       answer(500, {}),
       answer(502, undefined),
       answer(400, { code: -1007 }),
@@ -62,6 +67,9 @@ describe('orderFailureOf', () => {
       answer(401, { code: -2015 }),
       answer(400, { code: -1013 }),
       answer(400, { code: -1021 }),
+      answer(400, { code: -1111, msg: 'Parameter has too much precision.' }),
+      answer(400, { code: -1102 }),
+      answer(400, { code: -1003 }),
       answer(429, {}),
       answer(418, {}),
       answer(403, undefined),
@@ -79,6 +87,11 @@ describe('orderFailureOf', () => {
       'duplicate_order',
     );
     expect(orderFailureOf(answer(400, { code: -2010 })).kind).toBe('unknown');
+    // A duplicate id says an order with that id EXISTS: it is not "no order", so the caller reads it by id.
+    expect(orderFailureOf(answer(400, { code: -2010, msg: 'Duplicate order sent.' }))).toEqual({
+      kind: 'duplicate_order',
+      outcomeUnknown: true,
+    });
     expect(Object.keys(orderFailureOf(answer(400, { code: -2010, msg: 'secret text' })))).toEqual([
       'kind',
       'outcomeUnknown',

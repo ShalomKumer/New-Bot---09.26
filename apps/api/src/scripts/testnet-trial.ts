@@ -137,7 +137,7 @@ export const runTestnetTrial = async ({
         found === 'could_not_ask'
           ? '  could not ask.'
           : found === null
-            ? '  the exchange has no such order: it was not placed.'
+            ? '  the exchange has no such order yet - not proof that none will appear: the worker asks again after a pause.'
             : `  found: ${describeOrder(found)}`,
       );
     }
@@ -164,7 +164,12 @@ export const runTestnetTrial = async ({
       `the balance of ${rules.baseAsset} could not be read (${describeFailure(error)})`,
     );
   }
-  const quantity = floorToStep(held, rules.marketSellStep);
+  const floored = floorToStep(held, rules.marketSellStep);
+  // One order sells at most what the exchange allows (the worker will split a larger holding; the walk sells what one order may).
+  const quantity =
+    rules.marketSellMaxQuantity !== null && compareDecimal(floored, rules.marketSellMaxQuantity) > 0
+      ? floorToStep(rules.marketSellMaxQuantity, rules.marketSellStep)
+      : floored;
   log(`Free ${rules.baseAsset}: ${held}; to sell, floored to the step: ${quantity}.`);
   if (isZero(quantity) || compareDecimal(quantity, rules.marketSellMinQuantity) < 0) {
     return failed(
@@ -183,7 +188,7 @@ export const runTestnetTrial = async ({
         found === 'could_not_ask'
           ? 'The outcome of the sell is unknown and the exchange could not be asked.'
           : found === null
-            ? 'The outcome of the sell was unknown; the exchange has no such order.'
+            ? 'The outcome of the sell was unknown; the exchange has no such order yet (not proof).'
             : `The outcome of the sell was unknown; found: ${describeOrder(found)}`,
       );
     }

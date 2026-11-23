@@ -2,7 +2,11 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { ExchangeAdapterError } from '../adapter.js';
 import { createBinanceHttp } from './binance-http.js';
-import { SYMBOL_RULES_TTL_MS, createSymbolRulesReader } from './binance-symbol-rules.js';
+import {
+  SYMBOL_NOT_LISTED_TTL_MS,
+  SYMBOL_RULES_TTL_MS,
+  createSymbolRulesReader,
+} from './binance-symbol-rules.js';
 import { jsonResponse } from './binance-test-kit.js';
 
 /** Real replies from the testnet's `exchangeInfo` (public, fetched on 2026-11-22). */
@@ -60,6 +64,7 @@ describe('the rules of a symbol, from real replies', () => {
       quoteDecimals: 8,
       marketSellStep: '0.1',
       marketSellMinQuantity: '0.1',
+      marketSellMaxQuantity: '900000',
       minQuoteAmount: '5',
     });
   });
@@ -76,6 +81,7 @@ describe('the rules of a symbol, from real replies', () => {
       quoteDecimals: 8,
       marketSellStep: '0.00001',
       marketSellMinQuantity: '0.00001',
+      marketSellMaxQuantity: '133.97193096',
       minQuoteAmount: '5',
     });
   });
@@ -187,7 +193,59 @@ describe('how the filters are read', () => {
   });
 });
 
+describe('the step and the maximum of a market sell', () => {
+  it('refuses a symbol whose market step is not a multiple of its lot step: a quantity floored to it could fail the lot size', async () => {
+    const { read } = reader(
+      adaWith((symbol) => {
+        const market = symbol.filters.find((f) => f['filterType'] === 'MARKET_LOT_SIZE')!;
+        market['stepSize'] = '0.15000000';
+      }),
+    );
+
+    await expect(read('ADAUSDT')).rejects.toMatchObject({ reason: 'unknown' });
+  });
+
+  it('accepts a market step that is a multiple of the lot step', async () => {
+    const { read } = reader(
+      adaWith((symbol) => {
+        symbol.filters.find((f) => f['filterType'] === 'MARKET_LOT_SIZE')!['stepSize'] =
+          '0.50000000';
+      }),
+    );
+
+    await expect(read('ADAUSDT')).resolves.toMatchObject({ marketSellStep: '0.5' });
+  });
+
+  it('takes the smaller of the maximums that are set, and none when both are 0', async () => {
+    const market = reader(
+      adaWith((symbol) => {
+        symbol.filters.find((f) => f['filterType'] === 'MARKET_LOT_SIZE')!['maxQty'] =
+          '500.00000000';
+      }),
+    );
+    await expect(market.read('ADAUSDT')).resolves.toMatchObject({ marketSellMaxQuantity: '500' });
+
+    const none = reader(
+      adaWith((symbol) => {
+        symbol.filters.find((f) => f['filterType'] === 'MARKET_LOT_SIZE')!['maxQty'] = '0.00000000';
+        symbol.filters.find((f) => f['filterType'] === 'LOT_SIZE')!['maxQty'] = '0.00000000';
+      }),
+    );
+    await expect(none.read('ADAUSDT')).resolves.toMatchObject({ marketSellMaxQuantity: null });
+  });
+});
+
 describe('what it will not guess', () => {
+  it("refuses an asset that is not of Binance's shape, since it is written to records, logs and screens", async () => {
+    const { read } = reader(
+      adaWith((symbol) => {
+        symbol['baseAsset'] = 'ADA\n[x]';
+      }),
+    );
+
+    await expect(read('ADAUSDT')).rejects.toMatchObject({ reason: 'unknown' });
+  });
+
   it.each([
     [
       'no LOT_SIZE filter',
@@ -295,7 +353,7 @@ describe('the cache', () => {
     expect(calls).toHaveLength(2);
   });
 
-  it('keeps no failure and no "not listed" answer: the next ask goes to the exchange', async () => {
+  it('keeps no failure: the next ask goes to the exchange', async () => {
     const { read, calls } = reader(
       new Response('', { status: 503 }),
       jsonResponse(fixture('ADAUSDT')),
@@ -304,5 +362,30 @@ describe('the cache', () => {
     await expect(read('ADAUSDT')).rejects.toBeInstanceOf(ExchangeAdapterError);
     await expect(read('ADAUSDT')).resolves.toMatchObject({ symbol: 'ADAUSDT' });
     expect(calls).toHaveLength(2);
+  });
+
+  it('remembers "not listed" for a minute, so a flood of signals for one is not a flood of questions', async () => {
+    const { read, calls, clock } = reader(
+      jsonResponse({ code: -1121, msg: 'Invalid symbol.' }, 400),
+      jsonResponse({ code: -1121, msg: 'Invalid symbol.' }, 400),
+    );
+
+    await expect(read('NOPEUSDT')).resolves.toBeNull();
+    await expect(read('NOPEUSDT')).resolves.toBeNull();
+    expect(calls).toHaveLength(1);
+
+    clock.at += SYMBOL_NOT_LISTED_TTL_MS;
+    await expect(read('NOPEUSDT')).resolves.toBeNull();
+    expect(calls).toHaveLength(2);
+  });
+
+  it('shares one request among questions about the same symbol at the same moment', async () => {
+    const { read, calls } = reader(jsonResponse(fixture('ADAUSDT')));
+
+    const answers = await Promise.all([read('ADAUSDT'), read('ADAUSDT'), read('ADAUSDT')]);
+
+    expect(calls).toHaveLength(1);
+    expect(answers[0]).toBe(answers[1]);
+    expect(answers[1]).toBe(answers[2]);
   });
 });

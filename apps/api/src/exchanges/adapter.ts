@@ -80,7 +80,10 @@ export interface ExchangeTrader {
   ): Promise<PlacedOrder>;
   /**
    * The order we sent with this id, or `null` when the exchange has none. The three answers - found, `null`, and an
-   * `ExchangeAdapterError` for "could not ask" - are different facts: after a lost reply, only the first two say what to do next.
+   * `ExchangeAdapterError` for "could not ask" - are different facts. A found order says what happened. A `null` says the exchange has no
+   * such order NOW; after a request that timed out it is not proof that none will appear (Binance says a timeout does not always mean the
+   * request failed in the matching engine), so a caller that got an unknown outcome asks again after a pause longer than the order's
+   * deadline before it sends anything. "Could not ask" says nothing about the order.
    */
   getOrderByClientId(
     credentials: ExchangeCredentials,

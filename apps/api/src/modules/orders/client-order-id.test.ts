@@ -33,8 +33,10 @@ describe('clientOrderIdFor', () => {
     );
   });
 
-  it('cannot be confused by moving the colon between the two ids', () => {
+  it('cannot be confused by moving a separator between the two ids, whatever characters they hold', () => {
     expect(clientOrderIdFor('ab', 'c')).not.toBe(clientOrderIdFor('a', 'bc'));
+    expect(clientOrderIdFor('a:b', 'c')).not.toBe(clientOrderIdFor('a', 'b:c'));
+    expect(clientOrderIdFor('a","b', 'c')).not.toBe(clientOrderIdFor('a', 'b","c'));
   });
 
   it('has no collision among many pairs', () => {
