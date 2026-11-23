@@ -120,10 +120,13 @@ describe('createBinanceAdapter', () => {
       expect(calls[0]?.init.signal).toBeInstanceOf(AbortSignal);
     });
 
-    it('reports a key that can withdraw, so the caller can refuse it', async () => {
+    it('ignores the withdrawal flag the testnet reports for every account (decision of 2026-11-22: a testnet-only exception)', async () => {
+      // The real testnet says `canWithdraw: true` for a freshly made key (docs/binance-adapter.md, "Known limits").
       const { adapter } = fakeBinance(jsonResponse(account({ canWithdraw: true })));
 
-      await expect(adapter.verifyApiKey(credentials)).resolves.toMatchObject({ canWithdraw: true });
+      await expect(adapter.verifyApiKey(credentials)).resolves.toMatchObject({
+        canWithdraw: false,
+      });
     });
 
     it('reports a key that cannot trade', async () => {

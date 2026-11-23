@@ -1,0 +1,160 @@
+import { z } from 'zod';
+import { ExchangeAdapterError, type ExchangeCredentials } from '../adapter.js';
+import { errorCodeOf } from './binance-errors.js';
+import { signQuery } from './sign.js';
+
+/**
+ * The Binance Spot TESTNET, and nothing else. Deliberately a constant and not an option: a
+ * mistyped setting must not be able to send an API key and its signature to some other host.
+ * Reaching the real exchange is a separate feature (see docs/binance-adapter.md): it needs the
+ * key-restrictions endpoint, which the testnet does not have.
+ */
+export const BINANCE_TESTNET_BASE_URL = 'https://testnet.binance.vision';
+
+/** How far our clock may be from Binance's before it refuses a signed request. */
+export const RECV_WINDOW_MS = 5_000;
+
+/** `-1021`: the timestamp we sent is outside `recvWindow` of Binance's clock. Binance answers it before it processes anything. */
+const CLOCK_ERROR_CODE = -1021;
+
+const serverTimeSchema = z.object({ serverTime: z.number().int().positive().safe() });
+
+/** What Binance answered: the status, and the body as JSON (`undefined` when it was not JSON). */
+export interface HttpAnswer {
+  readonly status: number;
+  readonly ok: boolean;
+  readonly body: unknown;
+}
+
+/**
+ * The request did not complete: the connection failed, the deadline passed, or the reply stopped arriving. Whether Binance acted
+ * on it is NOT known - the caller of a read says "unreachable", the caller of an order says "outcome unknown".
+ */
+export class TransportError extends Error {
+  constructor() {
+    super('The request to the exchange did not complete');
+    this.name = 'TransportError';
+  }
+}
+
+/**
+ * Binance's clock could not be read, after it had refused a request for ours (`-1021`). The refused request was not processed,
+ * so nothing was done on the exchange. It is an `ExchangeAdapterError`, so a key check reports it as it always did.
+ */
+export class ClockSyncError extends ExchangeAdapterError {}
+
+export type QueryParams = Readonly<Record<string, string>>;
+
+export interface BinanceHttp {
+  /** The one host everything goes to. */
+  readonly baseUrl: string;
+  /** A public GET: no key, no signature. */
+  getPublic(path: string, params: QueryParams, signal: AbortSignal): Promise<HttpAnswer>;
+  /**
+   * A signed request. If Binance says our clock is off (`-1021`), it asks Binance for its time and sends the request ONCE more -
+   * the only retry anywhere in this adapter, and a safe one, because a request refused for its timestamp was never processed.
+   * It never retries anything else, and never a request that may have been processed: a `TransportError` goes to the caller.
+   */
+  signed(
+    method: 'GET' | 'POST',
+    path: string,
+    params: QueryParams,
+    credentials: ExchangeCredentials,
+    signal: AbortSignal,
+  ): Promise<HttpAnswer>;
+}
+
+export interface BinanceHttpDependencies {
+  /** Injected so tests can stand in for Binance. */
+  readonly fetchImpl?: typeof fetch;
+  /** Injected so tests control the clock. */
+  readonly now?: () => number;
+}
+
+/** Builds the HTTP side of the adapter: one host, signed requests, one clock retry, and replies read as JSON. */
+export const createBinanceHttp = ({
+  fetchImpl = fetch,
+  now = Date.now,
+}: BinanceHttpDependencies = {}): BinanceHttp => {
+  /**
+   * The body as JSON, or `undefined` if what arrived is not JSON. Anything else going wrong while reading it - the deadline
+   * passing, the connection dropping mid-reply - is a reply that did not finish arriving, not one we could not understand.
+   */
+  const readJson = async (response: Response): Promise<unknown> => {
+    try {
+      return await response.json();
+    } catch (error) {
+      if (error instanceof SyntaxError) return undefined;
+      throw new TransportError();
+    }
+  };
+
+  const send = async (
+    url: string,
+    method: 'GET' | 'POST',
+    headers: Record<string, string>,
+    signal: AbortSignal,
+  ): Promise<HttpAnswer> => {
+    let response: Response;
+    try {
+      response = await fetchImpl(url, {
+        method,
+        headers,
+        // A signed request must go to the one host we chose; a redirect would carry it elsewhere.
+        redirect: 'error',
+        signal,
+      });
+    } catch {
+      throw new TransportError();
+    }
+    return { status: response.status, ok: response.ok, body: await readJson(response) };
+  };
+
+  const getPublic: BinanceHttp['getPublic'] = (path, params, signal) => {
+    const query = new URLSearchParams(params).toString();
+    return send(
+      `${BINANCE_TESTNET_BASE_URL}${path}${query === '' ? '' : `?${query}`}`,
+      'GET',
+      {},
+      signal,
+    );
+  };
+
+  /** Binance's own time, for the one retry. */
+  const serverTime = async (signal: AbortSignal): Promise<number> => {
+    let answer: HttpAnswer;
+    try {
+      answer = await getPublic('/api/v3/time', {}, signal);
+    } catch {
+      throw new ClockSyncError('unreachable');
+    }
+    if (!answer.ok) throw new ClockSyncError('unreachable');
+    const parsed = serverTimeSchema.safeParse(answer.body);
+    if (!parsed.success) throw new ClockSyncError('unknown');
+    return parsed.data.serverTime;
+  };
+
+  const signed: BinanceHttp['signed'] = async (method, path, params, credentials, signal) => {
+    const attempt = (timestamp: number): Promise<HttpAnswer> => {
+      const query = new URLSearchParams({
+        ...params,
+        recvWindow: String(RECV_WINDOW_MS),
+        timestamp: String(timestamp),
+      }).toString();
+      const signature = signQuery(query, credentials.apiSecret);
+      return send(
+        `${BINANCE_TESTNET_BASE_URL}${path}?${query}&signature=${signature}`,
+        method,
+        { 'X-MBX-APIKEY': credentials.apiKey },
+        signal,
+      );
+    };
+
+    const first = await attempt(now());
+    if (errorCodeOf(first) !== CLOCK_ERROR_CODE) return first;
+    // Our clock is off. Say it again in Binance's own time, once.
+    return attempt(await serverTime(signal));
+  };
+
+  return { baseUrl: BINANCE_TESTNET_BASE_URL, getPublic, signed };
+};

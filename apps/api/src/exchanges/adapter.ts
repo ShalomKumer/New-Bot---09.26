@@ -69,8 +69,8 @@ export interface ExchangeKeyVerifier {
 export interface ExchangeTrader {
   /** The free (not locked in an order) amount of an asset, `"0"` when the account holds none. */
   getFreeBalance(credentials: ExchangeCredentials, asset: string): Promise<string>;
-  /** The rules of one symbol. No key is needed; an adapter may keep the answer for a few minutes. */
-  getSymbolRules(symbol: string): Promise<SymbolRules>;
+  /** The rules of one symbol, or `null` when the exchange does not list it. No key is needed; an adapter may keep the answer for a few minutes. */
+  getSymbolRules(symbol: string): Promise<SymbolRules | null>;
   /** Spends a quote amount at the market. */
   placeMarketBuy(credentials: ExchangeCredentials, request: MarketBuyRequest): Promise<PlacedOrder>;
   /** Sells a base quantity at the market. */
