@@ -1,8 +1,9 @@
 # The Binance adapter (testnet)
 
 `apps/api/src/exchanges/binance/` is the first real `ExchangeAdapter`. It checks a key against the
-**Binance Spot testnet** and reports whose account it is. It places no orders and reads no balances
-yet; those belong to the signal-worker feature.
+**Binance Spot testnet** and reports whose account it is, and (from `feature/exchange-orders`) it trades there: it
+reads a balance and the rules of a symbol, sends a market buy or sell, and reads an order by our id. Which signal becomes which
+order, and when, belongs to the worker (`docs/engine.md`, ADR-4).
 
 ## Switching it on
 
@@ -35,6 +36,29 @@ is not sent to that endpoint.
 
 **Nothing from the request or from Binance's reply text ever reaches an error or a log.** Errors
 carry a static reason only; the service logs the reason, never the caught error.
+
+## What it does besides `verifyApiKey` (`feature/exchange-orders`)
+
+| Operation                  | The request                                                                                                                  | It returns                                                                                                      |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| free balance of an asset   | `GET /api/v3/account` (signed)                                                                                               | the `free` amount as a decimal string, `"0"` when the asset is not listed                                       |
+| the rules of a symbol      | `GET /api/v3/exchangeInfo?symbol=` (public, cached ten minutes)                                                              | the assets, the step and minimum of a market sell, the minimum notional, the quote precision, whether it trades |
+| market buy by quote amount | `POST /api/v3/order`, `quoteOrderQty`, `newOrderRespType=FULL`                                                               | the order with its fills summed: executed quantity, executed quote amount, average price, commission per asset  |
+| market sell by quantity    | `POST /api/v3/order`, `quantity`, `newOrderRespType=FULL`                                                                    | the same                                                                                                        |
+| an order by our id         | `GET /api/v3/order?origClientOrderId=` and, when something was executed, `GET /api/v3/myTrades?orderId=` for the commissions | the same, or `null` for `-2013`                                                                                 |
+
+**A POST is never retried.** The only retry anywhere is the clock one (`-1021`), which Binance answers before it processes the
+request. A timeout, an abort, a dropped connection, a `5xx` or a `200` that cannot be read after the request was sent is
+`outcomeUnknown`: the order may exist, and the caller asks the exchange by our id before it does anything else. A rejection with a
+code (`-2010` for a balance, `-1121` for a symbol, `-2015` for a key) is final and says the order does not exist. Binance's own
+text is read to classify and then dropped, as everywhere in this adapter.
+
+**The exchange does not guard against a second market order.** `newClientOrderId` is unique only among open orders, and a market
+order is never open for long, so the question to the exchange is the guard, not the id (ADR-4).
+
+**Real replies are the fixtures:** `binance/fixtures/exchange-info-ADAUSDT.json` and `...-BTCUSDT.json` were fetched from the testnet
+on 2026-11-22 (public, no key). They show `MARKET_LOT_SIZE` with step 0 (use `LOT_SIZE`'s), a minimum notional of 5 applied to
+market orders, and 8 digits of quote precision.
 
 ## One sub-account, one connection
 
