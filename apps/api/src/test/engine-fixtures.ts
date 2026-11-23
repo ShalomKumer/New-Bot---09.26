@@ -1,6 +1,17 @@
 import { Types } from 'mongoose';
-import type { OrderSide } from '@app/shared';
-import { BotModel, ConnectionModel, SignalModel, UserModel } from '../platform/db/models.js';
+import {
+  PROPOSAL_EXPIRES_AFTER_MS,
+  PROPOSAL_WARN_AFTER_MS,
+  type ExchangeId,
+  type OrderSide,
+} from '@app/shared';
+import {
+  BotModel,
+  ConnectionModel,
+  ProposalModel,
+  SignalModel,
+  UserModel,
+} from '../platform/db/models.js';
 import { loadEncryptionKey } from '../platform/crypto/secret-box.js';
 import { encryptCredentials } from '../modules/connections/exchange-key.js';
 import { connectionAccountFixture, createTestEnv } from './helpers.js';
@@ -110,5 +121,42 @@ export const seedSignal = (
     price: '45000.5',
     dedupeKey: `${strategyId.toString()}:${action}:${String(next())}`,
     receivedAt,
+    ...overrides,
+  });
+
+/**
+ * A proposal written straight to the database, for the bot and the signal it is about: the warning and the cap counted from the signal like the
+ * worker does. `overrides` set any field (a state, a time); the account is the bot's own, as it is at this moment.
+ */
+export const seedProposal = (
+  connection: {
+    _id: Types.ObjectId;
+    userId: Types.ObjectId;
+    botId: Types.ObjectId;
+    account: { exchange: ExchangeId; exchangeUid: string; label: string };
+  },
+  signal: {
+    _id: Types.ObjectId;
+    action: OrderSide;
+    symbol: string;
+    price: string;
+    receivedAt: Date;
+  },
+  overrides: Record<string, unknown> = {},
+) =>
+  ProposalModel.create({
+    signalId: signal._id,
+    connectionId: connection._id,
+    userId: connection.userId,
+    strategyId: connection.botId,
+    exchange: connection.account.exchange,
+    symbol: signal.symbol,
+    side: signal.action,
+    price: signal.price,
+    accountExchangeUid: connection.account.exchangeUid,
+    accountLabel: connection.account.label,
+    signalReceivedAt: signal.receivedAt,
+    warnAt: new Date(signal.receivedAt.getTime() + PROPOSAL_WARN_AFTER_MS),
+    expiresAt: new Date(signal.receivedAt.getTime() + PROPOSAL_EXPIRES_AFTER_MS),
     ...overrides,
   });

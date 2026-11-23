@@ -238,6 +238,8 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
       strategyId: yes,
       signalReceivedAt: yes,
       notAfter: yes,
+      // The time the owner approved the proposal the order came from: the person's own decision.
+      approvedAt: yes,
       nextAttemptAt: no('internal scheduling: when the worker looks at the order again'),
       skipReason: yes,
       // The account the order was made for, as it was: the same values the bot's account holds (and the person's own data like it).
@@ -269,6 +271,43 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
       exchangeResponse: no(
         "the exchange's raw reply: more than the order, and not ours to hand out",
       ),
+    },
+  },
+
+  Proposal: {
+    kind: 'person',
+    section: 'proposals',
+    shape: 'many',
+    ownedBy: 'userId',
+    // What a manual bot was offered and what the person decided (the decision and its time): theirs, so they get it, and it goes with the bot
+    // and the account. The privacy policy says what is recorded (`docs/engine.md`, "Manual mode").
+    onDelete: erase,
+    fields: {
+      _id: INTERNAL_ID,
+      __v: BOOKKEEPING,
+      userId: THE_PERSON,
+      signalId: yes,
+      connectionId: yes,
+      strategyId: yes,
+      exchange: yes,
+      symbol: yes,
+      side: yes,
+      price: yes,
+      // The person's own account at the exchange, as it was: the same two values the bot's account and an order keep.
+      accountExchangeUid: yes,
+      accountLabel: yes,
+      signalReceivedAt: yes,
+      warnAt: yes,
+      expiresAt: yes,
+      state: yes,
+      // The id of the signal that closed it (a newer alert): a strategy's own id, never a person's.
+      closedBy: yes,
+      decidedAt: yes,
+      orderWrittenAt: no(
+        'internal marker: the worker finishes an approval whose order was not written yet',
+      ),
+      createdAt: yes,
+      updatedAt: BOOKKEEPING,
     },
   },
 
