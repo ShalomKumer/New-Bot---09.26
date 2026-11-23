@@ -60,6 +60,23 @@ order is never open for long, so the question to the exchange is the guard, not 
 on 2026-11-22 (public, no key). They show `MARKET_LOT_SIZE` with step 0 (use `LOT_SIZE`'s), a minimum notional of 5 applied to
 market orders, and 8 digits of quote precision.
 
+## Trying it against the real testnet (`pnpm testnet:try`)
+
+A walk of the adapter through the whole path the engine will use, with play money. The user makes the key and runs it; the assistant
+never types a key and never trades.
+
+1. Make a key at <https://testnet.binance.vision> (sign in with GitHub, "Generate HMAC_SHA256 Key"; the testnet funds the account with test coins).
+2. In `apps/api/.env`, or in the shell: `BINANCE_NETWORK=testnet`, `TESTNET_API_KEY=...`, `TESTNET_API_SECRET=...`.
+3. `pnpm testnet:try -- --symbol ADAUSDT --spend 6` (the spend must reach the symbol's minimum value, 5 for ADAUSDT).
+
+It checks the key, reads the symbol's rules and the balance, makes a market buy, asks the exchange for that order **by our id**, sells what the
+account holds (floored to the step) and asks again. It prints only our own words and numbers: never the key, the secret or Binance's text.
+If the outcome of a placement is unknown it asks by our id and prints what it finds, which is what the worker will do.
+
+**Exit codes:** `0` it went through; `2` the testnet or the account was not ready (a key that is not accepted, no dollars, a symbol that is
+not listed) - the testnet resets its balances and data from time to time, and that is not a failure of the adapter: make a new key and fund
+it; `1` something went wrong with what was tried.
+
 ## One sub-account, one connection
 
 The sub-account is identified by **the exchange's own id for it** (`Connection.account.exchangeUid`,
