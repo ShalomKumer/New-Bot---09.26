@@ -87,6 +87,15 @@ Each of these was the recommendation, chosen from options the user was shown. La
     transfer.
 12. **Manual mode is two branches**, the API (2 points) and then its pages (2 points).
 
+## Decided with the user (2026-11-23, the plan of `feature/engine-worker`)
+
+Each of these was the recommendation, chosen from options the user was shown.
+
+1. **An owner who has not accepted the newest documents keeps trading.** The fan-out does not ask about consent (`requireLegalConsent` closes the product routes, but seeing, pausing and deleting a bot stay open, and stopping a bot by itself would drop the exit of an open position). The site keeps asking for the acceptance. The lawyer confirms.
+2. **The bot's mode field exists now.** `mode` (`auto` | `manual`) is optional with no default; only `auto` is traded, and a bot with no mode never is (decision 5 above). A development helper, `pnpm bot:auto -- --email <address> --strategy <key>`, marks one bot automatic: it refuses production and any machine that is not on the testnet, and the change is in the security log (`connection.mode_change`). The real mode change, with the password or the code, comes with `feature/engine-manual-api`.
+3. **An order that was never sent is good for 10 minutes** from the signal's own time (`ORDER_VALIDITY_MS`); after that it is skipped as `stale`. It covers every retry round with room. It never applies to an order that was sent: that one is asked about.
+4. **The mail to the owner about a buy that failed for lack of dollars comes with the outbox** (`feature/engine-durable-mail`). Until then the failure is on the order and in the security log (`connection.order_failed`).
+
 ## The alert contract
 
 TradingView sends `POST /api/webhooks/tradingview`, the one address for every strategy, with this message, which the operator pastes into
@@ -203,6 +212,21 @@ the alert:
    attempts, and past the cap it ends `failed` and is logged loudly.
 6. **The site and the swap lock.** Moving a bot to another account is refused while the lock is held (`SIGNAL_IN_PROGRESS`, built). The
    worker, for its part, never sends to an account other than the one it locked.
+
+### What `feature/engine-worker` built (2026-11-23)
+
+- **Where:** `apps/api/src/modules/engine/` - `fan-out/` (the claim, the five checks, the fan-out, the signal reaper), `execution/` (the bot lock, the earlier-signal gate, the one function that opens the keys, the size, the guarded writes, the two steps of an order, the loop over the bots), `worker-loop.ts`, `engine.constants.ts` (every number, with a test that pins the relations between them), `dev-tools/mark-bot-auto.ts`; the entry is `apps/api/src/worker.ts`, and `pnpm dev` now starts the API, the worker and the web app (`scripts/dev.mjs`).
+- **The order's state and who may move it:** ADR-5.
+- **The five checks of the fan-out** are made in one query plus the owner's status, the mode is a sixth, and the bot must be older than the signal (strictly). The fan-out never calls the exchange and writes one order per bot as an upsert on the unique (signal, bot) pair.
+- **The size:** a buy spends the whole free balance of the quote asset, a sell sells the whole free balance of the coin, each cut DOWN to what the exchange takes (`sizeOrder`, pure). A holding above the exchange's maximum for one order is sold up to the maximum; the next sell signal sells the rest.
+- **Known limits, kept on purpose or for stage 7:**
+  - The minimum VALUE of a sell needs a price, and the worker does not multiply: an order the exchange refuses for it comes back `rejected` with the exchange's kind, which is recorded.
+  - An order the exchange reports as still open ends `unconfirmed` after an hour (`UNCONFIRMED_AFTER_MS`); ending it frees the bot's next order, and the next sell is sized from the balance, so it is safe either way - but a person should look at it (the log has it at error level).
+  - A `submitted` order of a bot that moved to another account cannot be asked about (the old key is gone) and ends `unconfirmed`.
+  - The scan for due bots reads at most 100 orders a tick, so a very long queue of orders that wait behind one stuck signal could starve others; the right number is chosen with real traffic in stage 7.
+  - The testnet resets its balances from time to time; a reset shows as "no dollars" or "nothing to sell" and not as a failure of the worker.
+  - The mail about a bot the exchange rejected (the owner is told on the site and by mail) comes with `feature/engine-connectivity`; until then the account is marked unusable and the operator sees it in the log.
+- **Tested by removing each rule once:** a resend before the proof time, a lock that does not check the bot is free, a sent order that needs an active bot, a missing earlier-signal gate, an unknown outcome treated as a refusal, an intent that does not mark the order as sent, an open order called filled, no stale check, no owner check, and a rejected key that is not marked unusable: each makes a named test fail.
 
 ## Manual mode
 
@@ -398,6 +422,44 @@ The worker has to trade on an exchange, and money moves. A reply can be lost aft
 - The testnet resets its balances and data from time to time: a walk against it must not read a reset as a failure.
 - Mainnet needs its own adapter (key restrictions, no exception), and nothing here names it.
 
+## ADR-5: the state of an order, and who may move it (`feature/engine-worker`)
+
+**Status:** Accepted (the plan of `feature/engine-worker`, approved by the user on 2026-11-23, with the advisor's points). **Deciders:** the user.
+
+### Context
+
+The worker can die at any moment, and the exchange's replies can be lost after it has already acted. The order's states have to say what is known, and the rule for moving between them has to hold when the worker restarts, when two workers run, and when a person pauses or moves the bot meanwhile.
+
+### Decision
+
+- **Two states are not over.** `pending`: never sent. `submitted`: sent, or about to be - the order MAY EXIST. The other six are final: `filled`, `partially_filled`, `rejected` (the exchange refused it, or closed it with nothing filled), `failed` (we did not send it, or ran out of tries after proved refusals), `skipped` (it never ran, with a reason) and `unconfirmed` (it WAS sent and we never learned the result - the record never says "no trade" when there may have been one). One list, `UNFINISHED_ORDER_STATUSES`, is read by the head query and the scan.
+- **The intent is written before the exchange is called.** The write moves `pending` to `submitted`, counts the attempt and keeps what was asked. If the process dies after it, the order is `submitted` and is asked about.
+- **The invariant:** once an order is `submitted`, only the exchange's own answer to "do you have the order with our id?" moves it. Not the clock, not the order's validity, not a cap on tries, not a pause of the bot, not the reaper. The one way back to `pending` is a proof that no order exists: the exchange has none, and `NOT_FOUND_PROOF_MS` (30 s) have passed since the last send - more than the request's deadline (10 s) plus the window the exchange accepts a signed request in (5 s), so a request that timed out can no longer arrive. A test pins that relation.
+- **A bot's orders are a queue, and its head is the oldest unfinished order by the SIGNAL's time** (then the order's id), never by when the order was made: an order made late (a manual bot's approval) still goes after the signals that came before it. The queue waits for its head, including a head that waits for a retry.
+- **An order of a later signal waits while an earlier signal of the same strategy is not over** (`pending` or `processing`). It is a check at execution, not a serialization at the claim, so it holds with any number of workers.
+- **The bot lock is taken with the database's clock** (an update pipeline with `$$NOW`), and its filter asks that the lock is free, the bot is on the account the order was made for, and - for an order that was never sent - that the bot is `active` with a usable account. A `submitted` order takes the bot even when it is paused, because it is asked about and not sent. The lock is released with the exact value that was written, so a lapsed lock that another worker took is never freed by the first one. After the lock the head is read again, and every write of an order is by its id and the state it is believed to be in.
+- **At most one `submitted` order per bot, in the database:** a partial unique index. A bug in the lock logic cannot send two orders to one account; the second write fails.
+- **An order that was never sent is good for 10 minutes** from its signal. A transient refusal that proves no order exists is tried again after 5 s, 15 s, 45 s and 2 minutes, up to 5 sends, then `failed`.
+- **A refusal that proves no order exists** (`outcomeUnknown` false) is decided at once: a rejected or non-trading key marks the account unusable and is on the record (`connection.key_rejected`), anything else ends the order `rejected` with the kind. Any other failure, including one we cannot classify, leaves the order `submitted` and asked about; only its kind is logged, never the error.
+- **A sent order that cannot be asked about, or is still open, is asked again** every 15 s and ends `unconfirmed` after an hour.
+- **Orders need no reaper.** No process holds an order: the bot's lock expires by itself, and a `submitted` order is picked up again when its time comes. Only signals have one.
+
+### Options considered
+
+| Option                                        | Why not                                                                                                                    |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Keep a strategy's signals apart at the claim  | A check followed by an update is not atomic across two workers; the gate at execution holds whatever the claim does.       |
+| Send again when a `submitted` order times out | It can place a second order: the first request may land late, and the exchange's id rule is weaker than it sounds (ADR-4). |
+| Write the lock with the worker's clock        | Two machines can disagree by seconds; the filter and the value must come from one clock.                                   |
+| One "ask next" state beside `submitted`       | It would be `submitted` with a time; `nextAttemptAt` already says when, and one state keeps the invariant in one place.    |
+| Order the queue by when the order was made    | A late order (a manual approval) would overtake the signals before it, and a sell could overtake the buy it closes.        |
+
+### Consequences
+
+- **Easier:** every guarantee is an index or an atomic filter, tested in memory with a fake exchange that loses replies, delays orders and refuses; a second worker is safe.
+- **Harder:** a person who looks at an order sees states they have to be told about; stage 6 words them. A sent order of a bot that moved cannot be resolved.
+- **Revisit:** the numbers (`engine.constants.ts`) with real traffic; whether an `unconfirmed` order should pause its bot (it needs the pause reason of `feature/engine-connectivity`).
+
 ## The map (16 points)
 
 In this order; each branch is planned and approved on its own, and the map changes only with the user's yes. Sizes count 1 / 2 / 3.
@@ -421,17 +483,12 @@ Why this order:
 
 ## Open for the user and the lawyer
 
-- **An owner who has not accepted new terms or a new risk disclosure: does the bot keep trading?**
-  - `requireLegalConsent` closes the product routes, but seeing, pausing and deleting a bot stay open.
-  - Stopping a bot by itself would drop the exit of an open position.
-  - **My recommendation:** it keeps trading, and the site keeps asking for the acceptance.
-  - The lawyer confirms, and the user decides before `feature/engine-worker`.
+- **An owner who has not accepted new terms or a new risk disclosure: does the bot keep trading?** Decided by the user on 2026-11-23: it keeps trading and the site keeps asking (above). **The lawyer confirms**, and the answer can still change the fan-out.
 - **For the lawyer** (from `docs/design/data-pages.md`): whether an automatic order and an approved proposal differ for licensing, and the
   two sentences of consequence in the mode step and the dialog.
 - **Set in each branch's plan, with the user:**
   - ~~the freshness window of an alert~~ and ~~the limits of the webhook~~ (settled in the intake's plan, above);
   - the limits of approval and of the mode change;
-  - the poll interval;
   - the monitor's period;
   - how long a sent mail stays in the outbox.
 - **A release condition, not a stage-5 task:** nothing checks that a key belongs to a sub-account and not to the main account
