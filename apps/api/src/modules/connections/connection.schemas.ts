@@ -1,5 +1,7 @@
 import { z } from 'zod';
-import { exchangeIdSchema, legalVersionSchema } from '@app/shared';
+import { connectionModeSchema, exchangeIdSchema, legalVersionSchema } from '@app/shared';
+import { currentPasswordSchema } from '../auth/auth.schemas.js';
+import { twoFactorCodeSchema } from '../auth/two-factor/two-factor.schemas.js';
 
 const objectIdSchema = z.string().regex(/^[0-9a-fA-F]{24}$/, 'must be a valid id');
 
@@ -24,7 +26,13 @@ const accountFields = {
  * risk disclosure that was on screen when the person ticked the box for THIS bot.
  */
 export const createConnectionSchema = z
-  .object({ botId: objectIdSchema, ...accountFields, riskAccepted: legalVersionSchema })
+  .object({
+    botId: objectIdSchema,
+    ...accountFields,
+    riskAccepted: legalVersionSchema,
+    // How the bot trades. Missing means MANUAL until `feature/web-manual-mode` makes the choice required (docs/engine.md, decision 6).
+    mode: connectionModeSchema.optional(),
+  })
   .strict();
 export type CreateConnectionInput = z.infer<typeof createConnectionSchema>;
 
@@ -74,3 +82,19 @@ export const changeConnectionStatusSchema = z
   .object({ status: z.enum(['active', 'paused']) })
   .strict();
 export type ChangeConnectionStatusInput = z.infer<typeof changeConnectionStatusSchema>;
+
+/**
+ * Changing how a bot trades. To `manual` is one press (the safe direction: nothing goes out without the owner). To `auto` the owner proves
+ * who they are again - the password, and the code when two-factor is on - because from then on every signal becomes a real order.
+ */
+export const changeConnectionModeSchema = z.discriminatedUnion('mode', [
+  z.object({ mode: z.literal('manual') }).strict(),
+  z
+    .object({
+      mode: z.literal('auto'),
+      currentPassword: currentPasswordSchema,
+      twoFactorCode: twoFactorCodeSchema.optional(),
+    })
+    .strict(),
+]);
+export type ChangeConnectionModeInput = z.infer<typeof changeConnectionModeSchema>;

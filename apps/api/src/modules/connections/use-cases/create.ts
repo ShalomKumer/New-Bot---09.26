@@ -14,6 +14,7 @@ import {
   ExchangeNotSupportedByBotError,
 } from '../connection.errors.js';
 import { isSubAccountHeld, toBotSummary, toView } from '../connection.helpers.js';
+import { DEFAULT_MODE_WHEN_NOT_CHOSEN } from '../connection.constants.js';
 import { ConnectionModel } from '../connection.model.js';
 import type { ConnectionService } from '../connection.types.js';
 import {
@@ -125,6 +126,8 @@ export const createCreateConnection =
         _id,
         userId: new Types.ObjectId(userId),
         botId: bot._id,
+        // Missing means manual: temporary, until the start page asks for the choice (`feature/web-manual-mode`).
+        mode: input.mode ?? DEFAULT_MODE_WHEN_NOT_CHOSEN,
         account: {
           exchange: input.exchange,
           label: input.label,
@@ -160,7 +163,11 @@ export const createCreateConnection =
         targetId: connection._id.toString(),
         ip: meta.ip,
         userAgent: meta.userAgent,
-        metadata: { botId: bot._id.toString(), exchange: input.exchange },
+        metadata: {
+          botId: bot._id.toString(),
+          exchange: input.exchange,
+          mode: connection.mode,
+        },
       });
 
       return toView(connection, new Map([[bot._id.toString(), toBotSummary(bot)]]));

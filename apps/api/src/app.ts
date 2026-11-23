@@ -327,10 +327,12 @@ export const createApp = ({
     env,
     logger,
     adapters: createExchangeAdapterRegistry(exchangeAdapters),
+    twoFactor,
   });
   app.use(
     '/api/connections',
     createConnectionsRouter({
+      env,
       service: connectionService,
       // Seeing, pausing and deleting a bot stay open without the documents; the router
       // closes what starts a bot or changes where it trades.
