@@ -5,15 +5,31 @@ import { OrderModel } from '../../../platform/db/models.js';
 import { isZero } from '../../../platform/money/decimal.js';
 
 /**
- * Every change to an order, each one a write BY ID AND BY THE STATE THE WORKER BELIEVES IT IS IN - never an upsert. So an order that was
- * erased with its account stays erased, an order another worker already moved is not moved twice, and a false answer ("not written") is
- * the worker's cue to stop and send nothing more.
+ * Every change to an order, each one a write BY ID AND BY THE EXACT STATE THE WORKER BELIEVES IT IS IN - never an upsert. The state is the
+ * status, the count of sends, and - for an order that was sent - the time of the last send (`guard`). So an order that was erased with its
+ * account stays erased, an order another worker already moved is not moved twice, and a worker that stalled past its lock cannot move the
+ * order into the state a NEWER send of the same order is in: its filter names the send it knows about. A false answer ("not written") is the
+ * worker's cue to stop and send nothing more.
  */
 type Unfinished = 'pending' | 'submitted';
 
+/** An order as the worker knows it: enough to name the exact state it read. */
 interface OrderRef {
   readonly _id: Types.ObjectId;
+  readonly attempts: number;
+  /** The time of the last send; set once the order was sent, and part of the state of a `submitted` order. */
+  readonly submittedAt?: Date | null | undefined;
 }
+
+/** The filter that matches the order only while it is still in the state the worker read: its status, its count of sends and, when sent, the time of the send. */
+const guard = (order: OrderRef, status: Unfinished) => ({
+  _id: order._id,
+  status,
+  attempts: order.attempts,
+  ...(status === 'submitted' && order.submittedAt !== undefined && order.submittedAt !== null
+    ? { submittedAt: order.submittedAt }
+    : {}),
+});
 
 /** A write that matched nothing: the order was moved or erased since it was read. */
 const wrote = (result: { modifiedCount: number }): boolean => result.modifiedCount === 1;
@@ -40,14 +56,11 @@ export const writeIntent = async ({
   requested: RequestedAmount;
 }): Promise<'written' | 'lost' | 'conflict'> => {
   try {
-    const result = await OrderModel.updateOne(
-      { _id: order._id, status: 'pending' },
-      {
-        $set: { status: 'submitted', submittedAt: now, ...requested },
-        $inc: { attempts: 1 },
-        $unset: { nextAttemptAt: 1 },
-      },
-    );
+    const result = await OrderModel.updateOne(guard(order, 'pending'), {
+      $set: { status: 'submitted', submittedAt: now, ...requested },
+      $inc: { attempts: 1 },
+      $unset: { nextAttemptAt: 1 },
+    });
     return wrote(result) ? 'written' : 'lost';
   } catch (error) {
     if (isDuplicateKey(error)) return 'conflict';
@@ -61,7 +74,7 @@ export const rescheduleOrder = async (
   status: Unfinished,
   at: Date,
 ): Promise<boolean> =>
-  wrote(await OrderModel.updateOne({ _id: order._id, status }, { $set: { nextAttemptAt: at } }));
+  wrote(await OrderModel.updateOne(guard(order, status), { $set: { nextAttemptAt: at } }));
 
 /**
  * The exchange has no such order, and enough time has passed to be sure it will not appear (or it refused it): back to `pending`, so the
@@ -70,7 +83,7 @@ export const rescheduleOrder = async (
 export const returnToPending = async (order: OrderRef, at?: Date): Promise<boolean> =>
   wrote(
     await OrderModel.updateOne(
-      { _id: order._id, status: 'submitted' },
+      guard(order, 'submitted'),
       at === undefined
         ? { $set: { status: 'pending' }, $unset: { nextAttemptAt: 1 } }
         : { $set: { status: 'pending', nextAttemptAt: at } },
@@ -91,10 +104,10 @@ export const endOrder = async (
   now: Date,
 ): Promise<boolean> =>
   wrote(
-    await OrderModel.updateOne(
-      { _id: order._id, status: from },
-      { $set: { ...ending, completedAt: now }, $unset: { nextAttemptAt: 1 } },
-    ),
+    await OrderModel.updateOne(guard(order, from), {
+      $set: { ...ending, completedAt: now },
+      $unset: { nextAttemptAt: 1 },
+    }),
   );
 
 /** The final state an order of the exchange's reply gets: filled, partly filled, or - closed with nothing - rejected. */
@@ -119,24 +132,21 @@ export const settleOrder = async (
 ): Promise<boolean> => {
   const firstCommission = placed.commissions[0];
   return wrote(
-    await OrderModel.updateOne(
-      { _id: order._id, status: 'submitted' },
-      {
-        $set: {
-          status,
-          exchangeOrderId: placed.exchangeOrderId,
-          executedQuantity: placed.executedQuantity,
-          executedQuoteQuantity: placed.executedQuoteAmount,
-          ...(placed.averagePrice !== null ? { averagePrice: placed.averagePrice } : {}),
-          ...(firstCommission !== undefined
-            ? { commission: { amount: firstCommission.amount, asset: firstCommission.asset } }
-            : {}),
-          ...(status === 'rejected' ? { failureKind: 'unknown', error: 'closed_unfilled' } : {}),
-          exchangeResponse: placed,
-          completedAt: now,
-        },
-        $unset: { nextAttemptAt: 1 },
+    await OrderModel.updateOne(guard(order, 'submitted'), {
+      $set: {
+        status,
+        exchangeOrderId: placed.exchangeOrderId,
+        executedQuantity: placed.executedQuantity,
+        executedQuoteQuantity: placed.executedQuoteAmount,
+        ...(placed.averagePrice !== null ? { averagePrice: placed.averagePrice } : {}),
+        ...(firstCommission !== undefined
+          ? { commission: { amount: firstCommission.amount, asset: firstCommission.asset } }
+          : {}),
+        ...(status === 'rejected' ? { failureKind: 'unknown', error: 'closed_unfilled' } : {}),
+        exchangeResponse: placed,
+        completedAt: now,
       },
-    ),
+      $unset: { nextAttemptAt: 1 },
+    }),
   );
 };

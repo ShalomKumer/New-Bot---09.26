@@ -13,6 +13,7 @@ import { createFakeExchange } from '../../test/fake-exchange.js';
 import { createTestEnv, createTestLogger, useMemoryMongo } from '../../test/helpers.js';
 import type { AuditService } from '../audit/audit.service.js';
 import { SIGNAL_LOCK_MS } from './engine.constants.js';
+import { fanOutSignal } from './fan-out/fan-out-signal.js';
 import { createEngineLoop, runTick, type EngineDependencies } from './worker-loop.js';
 
 useMemoryMongo();
@@ -129,6 +130,68 @@ describe('runTick', () => {
     const left = await SignalModel.findById(signal._id);
     expect(left?.status).toBe('processing');
     expect(left?.attempts).toBe(1);
+  });
+});
+
+describe('runTick when a stage fails', () => {
+  const sentOrder = async () => {
+    const exchange = createFakeExchange();
+    const strategy = await seedStrategy();
+    const user = await seedUser();
+    await seedBot({
+      userId: user._id,
+      strategyId: strategy._id,
+      createdAt: new Date(Date.now() - 3_600_000),
+    });
+    const signal = await seedSignal(strategy._id, {
+      receivedAt: new Date(Date.now() - 60_000),
+      status: 'processing',
+    });
+    await fanOutSignal({ signal, now: () => new Date() });
+    const order = (await OrderModel.findOne({ signalId: signal._id }))!;
+    // The order was sent and the worker died: the exchange has it.
+    await OrderModel.updateOne(
+      { _id: order._id },
+      { status: 'submitted', submittedAt: new Date(Date.now() - 5_000), attempts: 1 },
+    );
+    exchange.orders.set(order.clientOrderId, {
+      exchangeOrderId: 'ex-1',
+      clientOrderId: order.clientOrderId,
+      symbol: 'BTCUSDT',
+      side: 'buy',
+      state: 'filled',
+      executedQuantity: '100',
+      executedQuoteAmount: '100',
+      averagePrice: '1',
+      commissions: [],
+    });
+    return { exchange, order };
+  };
+
+  it('still asks about an order that was sent when the signal reaper fails', async () => {
+    const { exchange, order } = await sentOrder();
+    const failing = vi.spyOn(SignalModel, 'find').mockImplementationOnce(() => {
+      throw new Error('db down');
+    });
+
+    const result = await runTick(depsFor(exchange));
+    failing.mockRestore();
+
+    expect(result.bots).toBe(1);
+    expect((await OrderModel.findById(order._id))?.status).toBe('filled');
+  });
+
+  it('still asks about an order that was sent when a signal cannot be claimed', async () => {
+    const { exchange, order } = await sentOrder();
+    const failing = vi.spyOn(SignalModel, 'findOneAndUpdate').mockImplementationOnce(() => {
+      throw new Error('db down');
+    });
+
+    const result = await runTick(depsFor(exchange));
+    failing.mockRestore();
+
+    expect(result.bots).toBe(1);
+    expect((await OrderModel.findById(order._id))?.status).toBe('filled');
   });
 });
 

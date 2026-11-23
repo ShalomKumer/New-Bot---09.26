@@ -523,7 +523,7 @@ describe('Order', () => {
     const head = await OrderModel.findOne({
       connectionId: connection._id,
       status: { $in: ['pending', 'submitted'] },
-    }).sort({ signalReceivedAt: 1, _id: 1 });
+    }).sort({ signalReceivedAt: 1, signalId: 1 });
 
     // Made second, but its signal came first: it is the head.
     expect(head?._id.toString()).toBe(earlierOrder._id.toString());

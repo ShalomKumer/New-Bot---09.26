@@ -98,7 +98,7 @@ const orderSchema = new Schema(
 orderSchema.index({ signalId: 1, connectionId: 1 }, { unique: true });
 
 /** The head of a bot's queue: its oldest unfinished order, in the order of the signals. */
-orderSchema.index({ connectionId: 1, status: 1, signalReceivedAt: 1, _id: 1 });
+orderSchema.index({ connectionId: 1, status: 1, signalReceivedAt: 1, signalId: 1 });
 
 /** The worker's scan for an order that is due (`nextAttemptAt` absent or past) among the unfinished ones. */
 orderSchema.index({ status: 1, nextAttemptAt: 1 });

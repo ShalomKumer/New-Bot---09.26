@@ -1,0 +1,114 @@
+import { createExchangeAdapterRegistry } from '../exchanges/adapter.js';
+import type { AuditEntry, AuditService } from '../modules/audit/audit.service.js';
+import { fanOutSignal } from '../modules/engine/fan-out/fan-out-signal.js';
+import { runOrders } from '../modules/engine/execution/run-orders.js';
+import { ConnectionModel, OrderModel } from '../platform/db/models.js';
+import { createLogger } from '../platform/logger.js';
+import {
+  seedBot,
+  seedSignal,
+  seedStrategy,
+  seedUser,
+  testEncryptionKey,
+} from './engine-fixtures.js';
+import { createFakeExchange } from './fake-exchange.js';
+import { createTestEnv } from './helpers.js';
+
+/** The moment every scene starts at. A test moves the clock; it never waits. */
+export const T0 = new Date('2026-06-01T12:00:00Z');
+
+/**
+ * What a test of the worker needs around a fake exchange: a clock it controls, a logger and an audit log it can read back, and a scene -
+ * a strategy, a person with an automatic bot on it, a signal and the order its fan-out wrote. Call `reset()` before each test.
+ */
+export const createEngineHarness = () => {
+  let clock = T0;
+  const lines: string[] = [];
+  const audits: AuditEntry[] = [];
+
+  const logger = createLogger(createTestEnv({ LOG_LEVEL: 'debug' }), {
+    write: (line: string) => void lines.push(line),
+  });
+  const audit: AuditService = {
+    record: (entry) => void audits.push(entry),
+    recordStrict: (entry) => {
+      audits.push(entry);
+      return Promise.resolve();
+    },
+  };
+  const now = (): Date => clock;
+
+  /** A strategy, a person with an automatic bot on it (older than the signal), a signal, and the order its fan-out wrote. */
+  const scene = async ({
+    side = 'buy',
+    balances,
+  }: { side?: 'buy' | 'sell'; balances?: Record<string, string> } = {}) => {
+    const exchange = createFakeExchange(balances);
+    const strategy = await seedStrategy();
+    const user = await seedUser();
+    const bot = await seedBot({
+      userId: user._id,
+      strategyId: strategy._id,
+      createdAt: new Date(T0.getTime() - 3_600_000),
+    });
+    const signal = await seedSignal(strategy._id, {
+      action: side,
+      receivedAt: new Date(T0.getTime() - 60_000),
+      status: 'processing',
+    });
+    await fanOutSignal({ signal, now });
+    const order = (await OrderModel.findOne({ signalId: signal._id }))!;
+    const dependencies = {
+      adapters: createExchangeAdapterRegistry([exchange.adapter]),
+      encryptionKey: testEncryptionKey(),
+      logger,
+      audit,
+      now,
+    };
+    return {
+      exchange,
+      strategy,
+      user,
+      bot,
+      signal,
+      order,
+      dependencies,
+      run: () => runOrders(dependencies),
+      reload: () => OrderModel.findById(order._id).lean(),
+      reloadBot: () => ConnectionModel.findById(bot._id).lean(),
+    };
+  };
+
+  /** The state a crash leaves: the intent was written `secondsAgo` seconds before `T0`. */
+  const sentLongAgo = (orderId: unknown, secondsAgo: number) =>
+    OrderModel.updateOne(
+      { _id: orderId },
+      {
+        status: 'submitted',
+        submittedAt: new Date(T0.getTime() - secondsAgo * 1_000),
+        attempts: 1,
+        requestedQuoteQuantity: '100',
+      },
+    );
+
+  return {
+    scene,
+    sentLongAgo,
+    lines,
+    audits,
+    logger,
+    audit,
+    now,
+    advance: (ms: number): void => {
+      clock = new Date(clock.getTime() + ms);
+    },
+    setClock: (at: Date): void => {
+      clock = at;
+    },
+    reset: (): void => {
+      clock = T0;
+      lines.length = 0;
+      audits.length = 0;
+    },
+  };
+};

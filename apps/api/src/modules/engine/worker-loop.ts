@@ -18,6 +18,9 @@ export interface EngineDependencies {
   readonly now: () => Date;
 }
 
+/** The name of an error, and nothing else of it: its message and fields can carry a signed request. */
+const errorName = (error: unknown): string => (error instanceof Error ? error.name : 'unknown');
+
 /**
  * One pass of the worker, in this order: give back the signals whose worker went quiet; fan out the signals that are waiting, oldest first
  * (each into one order per bot that may trade it); then work on the bots whose orders are due. A signal that cannot be fanned out is logged
@@ -26,18 +29,29 @@ export interface EngineDependencies {
 export const runTick = async (
   deps: EngineDependencies,
 ): Promise<{ signals: number; bots: number }> => {
-  await reapStuckSignals({ now: deps.now, logger: deps.logger });
+  // Each stage is on its own: a failure in one never skips the orders, which include asking about orders that were already sent.
+  try {
+    await reapStuckSignals({ now: deps.now, logger: deps.logger });
+  } catch (error) {
+    deps.logger.error({ error: errorName(error) }, 'The signal reaper failed');
+  }
 
   let signals = 0;
   for (let i = 0; i < SIGNALS_PER_TICK; i += 1) {
-    const signal = await claimNextSignal({ workerId: deps.workerId, now: deps.now });
+    let signal;
+    try {
+      signal = await claimNextSignal({ workerId: deps.workerId, now: deps.now });
+    } catch (error) {
+      deps.logger.error({ error: errorName(error) }, 'A signal could not be claimed');
+      break;
+    }
     if (signal === null) break;
     try {
       await fanOutSignal({ signal, now: deps.now });
       signals += 1;
     } catch (error) {
       deps.logger.error(
-        { signalId: signal._id.toString(), error: error instanceof Error ? error.name : 'unknown' },
+        { signalId: signal._id.toString(), error: errorName(error) },
         'A signal could not be fanned out; it is left for the reaper',
       );
     }

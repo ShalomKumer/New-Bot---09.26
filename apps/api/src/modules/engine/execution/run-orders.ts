@@ -1,7 +1,7 @@
 import type { Types } from 'mongoose';
 import { exchangeIdSchema, UNFINISHED_ORDER_STATUSES, type OrderSkipReason } from '@app/shared';
 import type { ExchangeAdapter, ExchangeAdapterRegistry } from '../../../exchanges/adapter.js';
-import { OrderModel } from '../../../platform/db/models.js';
+import { OrderModel, UserModel } from '../../../platform/db/models.js';
 import type { Logger } from '../../../platform/logger.js';
 import type { AuditService } from '../../audit/audit.service.js';
 import { BOTS_PER_TICK } from '../engine.constants.js';
@@ -25,11 +25,18 @@ export interface OrderRunDependencies {
   readonly now: () => Date;
 }
 
-/** The oldest unfinished order of a bot, in the order of the signals (then of the orders' ids): the head of its queue. */
-const findHead = (connectionId: Types.ObjectId): Promise<OrderRecord | null> =>
-  OrderModel.findOne({ connectionId, status: { $in: UNFINISHED_ORDER_STATUSES } })
-    .sort({ signalReceivedAt: 1, _id: 1 })
+/**
+ * The head of a bot's queue: the order that is in flight (`submitted`) if it has one - it was sent, it is asked about before anything else, and
+ * the one-in-flight index would refuse any other intent anyway - and otherwise its oldest unfinished order in the order of the SIGNALS (ties
+ * broken by the signal's id, the same tie-break the claim and the earlier-signal gate use).
+ */
+const findHead = async (connectionId: Types.ObjectId): Promise<OrderRecord | null> => {
+  const inFlight = await OrderModel.findOne({ connectionId, status: 'submitted' }).lean();
+  if (inFlight !== null) return inFlight;
+  return OrderModel.findOne({ connectionId, status: { $in: UNFINISHED_ORDER_STATUSES } })
+    .sort({ signalReceivedAt: 1, signalId: 1 })
     .lean();
+};
 
 /** Whether the order's time has come (a retry or a pause sets a later one). */
 const isDue = (order: OrderRecord, now: Date): boolean =>
@@ -55,11 +62,18 @@ const closeBlockedOrder = async (
   reason: Exclude<BlockedReason, 'locked'>,
   ctx: Pick<ExecutionContext, 'logger' | 'audit' | 'now'>,
 ): Promise<void> => {
+  // A bot that is gone together with its owner: the order was written in the instant between an account's deletion sweeps and holds data of a
+  // person who no longer exists. It is erased, not kept (a bot deleted by its owner, who is still here, keeps its orders).
+  if (reason === 'gone' && (await UserModel.exists({ _id: order.userId })) === null) {
+    await OrderModel.deleteOne({ _id: order._id, status: order.status });
+    ctx.logger.info({ orderId: order._id.toString() }, 'An order of a deleted account was erased');
+    return;
+  }
   if (order.status === 'pending') {
     await skipOrder(order, 'pending', SKIP_REASON_OF[reason], ctx);
     return;
   }
-  await endUnconfirmed(order, `account_${reason}`, ctx);
+  await endUnconfirmed(order, SKIP_REASON_OF[reason], ctx);
 };
 
 /**
@@ -115,6 +129,7 @@ const handleBot = async (
       logger: deps.logger,
       audit: deps.audit,
       now: deps.now,
+      lockMsLeft: () => lock.until.getTime() - Date.now(),
     });
   } finally {
     await releaseBotLock(lock);
@@ -142,7 +157,7 @@ export const runOrders = async (deps: OrderRunDependencies): Promise<{ bots: num
       { nextAttemptAt: { $lte: now } },
     ],
   })
-    .sort({ signalReceivedAt: 1, _id: 1 })
+    .sort({ signalReceivedAt: 1, signalId: 1 })
     .limit(BOTS_PER_TICK * 5)
     .select('connectionId')
     .lean();

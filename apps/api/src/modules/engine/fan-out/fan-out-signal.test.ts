@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { clientOrderIdFor } from '../../orders/client-order-id.js';
 import {
   OrderModel,
@@ -194,5 +194,40 @@ describe('fanOutSignal', () => {
     const result = await fanOutSignal({ signal, now: () => NOW });
 
     expect(result.ordersCreated).toBe(1);
+  });
+});
+
+describe('when an order of the signal is written by someone else at the same moment', () => {
+  it('ignores a write that failed only because the order is already there, and completes the signal', async () => {
+    const { signal } = await setup();
+    const clash = vi
+      .spyOn(OrderModel, 'bulkWrite')
+      .mockRejectedValueOnce({ writeErrors: [{ code: 11000 }, { code: 11000 }] });
+
+    const result = await fanOutSignal({ signal, now: () => NOW });
+    clash.mockRestore();
+
+    expect(result).toEqual({ ordersCreated: 0 });
+    expect((await SignalModel.findById(signal._id))?.status).toBe('completed');
+  });
+
+  it('does not hide any other failure: the signal is left for the reaper', async () => {
+    const { signal } = await setup();
+    const broken = vi.spyOn(OrderModel, 'bulkWrite').mockRejectedValueOnce(new Error('db down'));
+
+    await expect(fanOutSignal({ signal, now: () => NOW })).rejects.toThrow('db down');
+    broken.mockRestore();
+
+    expect((await SignalModel.findById(signal._id))?.status).toBe('processing');
+  });
+
+  it('does not hide a failure that is only partly "already there"', async () => {
+    const { signal } = await setup();
+    const mixed = vi
+      .spyOn(OrderModel, 'bulkWrite')
+      .mockRejectedValueOnce({ writeErrors: [{ code: 11000 }, { code: 121 }] });
+
+    await expect(fanOutSignal({ signal, now: () => NOW })).rejects.toBeDefined();
+    mixed.mockRestore();
   });
 });

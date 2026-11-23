@@ -26,6 +26,13 @@ export const ORDER_VALIDITY_MS = 10 * 60_000;
 export const BOT_LOCK_MS = 2 * 60_000;
 
 /**
+ * An order is sent only while at least this much of the bot's lock is left: the request's deadline, the window the exchange accepts a signed
+ * request in, and room for a slow step. A step that stalled and holds a lock about to lapse sends nothing, because another worker could take
+ * the bot and send the same order (the lock is the only fence against two workers).
+ */
+export const LOCK_MARGIN_BEFORE_SEND_MS = 20_000;
+
+/**
  * How long after an order's last send "the exchange has no such order" is not yet proof. It is more than the exchange's deadline for the
  * request (10 s) plus the window the exchange accepts a signed request in (5 s): after it, a request that timed out can no longer arrive,
  * so an order the exchange does not have is an order that will not appear, and only then may the same id be sent again.

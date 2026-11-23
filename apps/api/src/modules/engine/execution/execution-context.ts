@@ -17,6 +17,8 @@ export interface ExecutionContext {
   readonly logger: Logger;
   readonly audit: AuditService;
   readonly now: () => Date;
+  /** How long the bot's lock still has to run, by the real clock (the lock itself is written by the database's). */
+  readonly lockMsLeft: () => number;
 }
 
 /** The time of the order's last send: the intent's own time, or - for an order that has none - the time of its signal. */

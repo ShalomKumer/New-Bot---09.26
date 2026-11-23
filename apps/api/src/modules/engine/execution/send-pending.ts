@@ -1,6 +1,10 @@
 import { ExchangeOrderError, type SymbolRules } from '../../../exchanges/exchange-order.types.js';
 import { UserModel } from '../../../platform/db/models.js';
-import { ORDER_MAX_ATTEMPTS, RECHECK_AFTER_MS } from '../engine.constants.js';
+import {
+  LOCK_MARGIN_BEFORE_SEND_MS,
+  ORDER_MAX_ATTEMPTS,
+  RECHECK_AFTER_MS,
+} from '../engine.constants.js';
 import type { ExecutionContext, OrderRecord } from './execution-context.js';
 import { handleRefusal } from './handle-refusal.js';
 import { failOrder, skipOrder } from './order-endings.js';
@@ -104,9 +108,21 @@ export const sendPending = async (order: OrderRecord, ctx: ExecutionContext): Pr
     return;
   }
 
+  // A step that stalled (a database failover, a machine that slept) may hold a lock that is about to lapse, or already has: another worker
+  // could take the bot and send. So nothing is sent unless the lock has time to cover the request and its answer.
+  if (ctx.lockMsLeft() < LOCK_MARGIN_BEFORE_SEND_MS) {
+    ctx.logger.warn(
+      { orderId },
+      'The lock on a bot is too short to send safely: the order was not sent',
+    );
+    return;
+  }
+
+  // The time of the send is taken NOW, after the reads above, so that the proof time counts from the real send and not from the start of the step.
+  const intentAt = ctx.now();
   const intent = await writeIntent({
     order,
-    now,
+    now: intentAt,
     requested:
       decision.side === 'buy'
         ? { requestedQuoteQuantity: decision.quoteAmount }
@@ -121,7 +137,13 @@ export const sendPending = async (order: OrderRecord, ctx: ExecutionContext): Pr
     return;
   }
 
-  const attemptsNow = order.attempts + 1;
+  // The order as the intent left it: the exact state every later write of this step names.
+  const sent: OrderRecord = {
+    ...order,
+    status: 'submitted',
+    attempts: order.attempts + 1,
+    submittedAt: intentAt,
+  };
   try {
     const placed =
       decision.side === 'buy'
@@ -135,19 +157,10 @@ export const sendPending = async (order: OrderRecord, ctx: ExecutionContext): Pr
             clientOrderId: order.clientOrderId,
             quantity: decision.quantity,
           });
-    await settlePlaced(
-      { ...order, status: 'submitted', attempts: attemptsNow, submittedAt: now },
-      placed,
-      ctx,
-    );
+    await settlePlaced(sent, placed, ctx);
   } catch (error) {
     if (error instanceof ExchangeOrderError && !error.outcomeUnknown) {
-      await handleRefusal(
-        { ...order, status: 'submitted', attempts: attemptsNow },
-        attemptsNow,
-        error,
-        ctx,
-      );
+      await handleRefusal(sent, sent.attempts, error, ctx);
       return;
     }
     // The outcome is unknown, or the failure is not one we can classify: the order MAY exist. It stays `submitted`, and the next step asks

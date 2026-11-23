@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createExchangeAdapterRegistry } from '../../../exchanges/adapter.js';
 import { ConnectionModel, OrderModel, SignalModel } from '../../../platform/db/models.js';
-import { createLogger } from '../../../platform/logger.js';
 import {
   seedBot,
   seedSignal,
@@ -11,8 +10,8 @@ import {
   testEncryptionKey,
 } from '../../../test/engine-fixtures.js';
 import { createFakeExchange, type Behaviour } from '../../../test/fake-exchange.js';
-import { createTestEnv, useMemoryMongo } from '../../../test/helpers.js';
-import type { AuditEntry, AuditService } from '../../audit/audit.service.js';
+import { createEngineHarness, T0 } from '../../../test/engine-scene.js';
+import { useMemoryMongo } from '../../../test/helpers.js';
 import {
   NOT_FOUND_PROOF_MS,
   ORDER_MAX_ATTEMPTS,
@@ -26,83 +25,9 @@ import { runOrders } from './run-orders.js';
 
 useMemoryMongo();
 
-const T0 = new Date('2026-06-01T12:00:00Z');
-let clock = T0;
-const advance = (ms: number): void => {
-  clock = new Date(clock.getTime() + ms);
-};
-
-const lines: string[] = [];
-const logger = createLogger(createTestEnv({ LOG_LEVEL: 'debug' }), {
-  write: (line: string) => void lines.push(line),
-});
-const audits: AuditEntry[] = [];
-const audit: AuditService = {
-  record: (entry) => void audits.push(entry),
-  recordStrict: (entry) => {
-    audits.push(entry);
-    return Promise.resolve();
-  },
-};
-
-beforeEach(() => {
-  clock = T0;
-  lines.length = 0;
-  audits.length = 0;
-});
-
-/** A strategy, a person with an automatic bot on it (older than the signal), a signal, and the order its fan-out wrote. */
-const scene = async ({
-  side = 'buy',
-  balances,
-}: { side?: 'buy' | 'sell'; balances?: Record<string, string> } = {}) => {
-  const exchange = createFakeExchange(balances);
-  const strategy = await seedStrategy();
-  const user = await seedUser();
-  const bot = await seedBot({
-    userId: user._id,
-    strategyId: strategy._id,
-    createdAt: new Date(T0.getTime() - 3_600_000),
-  });
-  const signal = await seedSignal(strategy._id, {
-    action: side,
-    receivedAt: new Date(T0.getTime() - 60_000),
-    status: 'processing',
-  });
-  await fanOutSignal({ signal, now: () => clock });
-  const order = (await OrderModel.findOne({ signalId: signal._id }))!;
-  const run = () =>
-    runOrders({
-      adapters: createExchangeAdapterRegistry([exchange.adapter]),
-      encryptionKey: testEncryptionKey(),
-      logger,
-      audit,
-      now: () => clock,
-    });
-  return {
-    exchange,
-    strategy,
-    user,
-    bot,
-    signal,
-    order,
-    run,
-    reload: () => OrderModel.findById(order._id).lean(),
-    reloadBot: () => ConnectionModel.findById(bot._id).lean(),
-  };
-};
-
-/** The state a crash leaves: the intent was written `secondsAgo` seconds ago. */
-const sentLongAgo = async (orderId: unknown, secondsAgo: number) =>
-  OrderModel.updateOne(
-    { _id: orderId },
-    {
-      status: 'submitted',
-      submittedAt: new Date(T0.getTime() - secondsAgo * 1_000),
-      attempts: 1,
-      requestedQuoteQuantity: '100',
-    },
-  );
+const { scene, sentLongAgo, lines, audits, logger, audit, now, advance, setClock, reset } =
+  createEngineHarness();
+beforeEach(reset);
 
 describe('an automatic buy', () => {
   it('spends all the dollars, once, with the bot key opened for this step, and records the fill', async () => {
@@ -210,7 +135,7 @@ describe('a crash or a lost reply never makes a second order', () => {
     await t.run();
     expect(t.exchange.placements).toHaveLength(1);
     expect(await t.reload()).toMatchObject({ status: 'filled', attempts: 2 });
-    expect(t.exchange.orders.size).toBe(1);
+    expect(t.exchange.fills).toHaveLength(1);
   });
 
   it('the request went and the worker died: the exchange has the order, so it is recorded and NOTHING is sent', async () => {
@@ -251,7 +176,7 @@ describe('a crash or a lost reply never makes a second order', () => {
     await t.run();
 
     expect(t.exchange.placements).toHaveLength(1);
-    expect(t.exchange.orders.size).toBe(1);
+    expect(t.exchange.fills).toHaveLength(1);
     expect(await t.reload()).toMatchObject({ status: 'filled', attempts: 1 });
   });
 
@@ -269,7 +194,7 @@ describe('a crash or a lost reply never makes a second order', () => {
 
     expect(t.exchange.placements).toHaveLength(2);
     expect(new Set(t.exchange.placements.map((p) => p.clientOrderId)).size).toBe(1);
-    expect(t.exchange.orders.size).toBe(1);
+    expect(t.exchange.fills).toHaveLength(1);
     expect(await t.reload()).toMatchObject({ status: 'filled', attempts: 2 });
   });
 
@@ -288,7 +213,7 @@ describe('a crash or a lost reply never makes a second order', () => {
     await t.run();
 
     expect(t.exchange.placements).toHaveLength(1);
-    expect(t.exchange.orders.size).toBe(1);
+    expect(t.exchange.fills).toHaveLength(1);
     expect((await t.reload())?.status).toBe('filled');
   });
 
@@ -327,7 +252,7 @@ describe('what the exchange says when it refuses', () => {
       expect(await t.reload()).toMatchObject({ status: 'rejected', failureKind: kind });
       const bot = await t.reloadBot();
       expect(bot?.account.isUsable).toBe(false);
-      expect(bot?.account.lastErrorAt).toEqual(clock);
+      expect(bot?.account.lastErrorAt).toEqual(now());
       expect(bot?.status).toBe('active');
       expect(audits.map((entry) => entry.action).sort()).toEqual([
         'connection.key_rejected',
@@ -348,7 +273,7 @@ describe('what the exchange says when it refuses', () => {
       const waiting = await t.reload();
       expect(waiting).toMatchObject({ status: 'pending', attempts: attempt });
       const wait = TRANSIENT_RETRY_DELAYS_MS[attempt - 1]!;
-      expect(waiting?.nextAttemptAt).toEqual(new Date(clock.getTime() + wait));
+      expect(waiting?.nextAttemptAt).toEqual(new Date(now().getTime() + wait));
       // Not before its time.
       advance(wait - 1);
       await t.run();
@@ -446,7 +371,7 @@ describe('an order the exchange still has open, or cannot be asked about', () =>
 describe('an order that no longer applies', () => {
   it('is skipped, never sent, once its validity has passed', async () => {
     const t = await scene();
-    clock = new Date(t.order.notAfter.getTime() + 1_000);
+    setClock(new Date(t.order.notAfter.getTime() + 1_000));
 
     await t.run();
 
@@ -457,7 +382,7 @@ describe('an order that no longer applies', () => {
 
   it('is sent at the last moment of its validity', async () => {
     const t = await scene();
-    clock = t.order.notAfter;
+    setClock(t.order.notAfter);
 
     await t.run();
 
@@ -478,7 +403,7 @@ describe('an order that no longer applies', () => {
       averagePrice: '1',
       commissions: [],
     });
-    clock = new Date(t.order.notAfter.getTime() + 60 * 60_000);
+    setClock(new Date(t.order.notAfter.getTime() + 60 * 60_000));
 
     await t.run();
 
@@ -564,7 +489,7 @@ describe('an order that no longer applies', () => {
     expect(t.exchange.placements).toHaveLength(0);
     expect(await t.reload()).toMatchObject({
       status: 'unconfirmed',
-      error: 'account_account_changed',
+      error: 'account_changed',
     });
     expect(audits.map((entry) => entry.action)).toContain('connection.order_unconfirmed');
   });
@@ -599,7 +524,7 @@ describe("the order of one bot's signals", () => {
       receivedAt: new Date(T0.getTime() - 30_000),
       status: 'processing',
     });
-    await fanOutSignal({ signal: sellSignal, now: () => clock });
+    await fanOutSignal({ signal: sellSignal, now });
     t.exchange.script = [{ type: 'refuse', kind: 'transient' }];
 
     await t.run();
@@ -626,7 +551,7 @@ describe("the order of one bot's signals", () => {
     });
     const signal = await SignalModel.findById(t.signal._id);
     await SignalModel.updateOne({ _id: signal!._id }, { status: 'processing' });
-    await fanOutSignal({ signal: signal!, now: () => clock });
+    await fanOutSignal({ signal: signal!, now });
     // The first bot's order is refused as busy; the other bot's goes through in the same tick.
     t.exchange.script = [{ type: 'refuse', kind: 'transient' }];
 
@@ -704,13 +629,13 @@ describe('a bot with no mode, or a manual one', () => {
       status: 'processing',
     });
 
-    const fanned = await fanOutSignal({ signal, now: () => clock });
+    const fanned = await fanOutSignal({ signal, now });
     const result = await runOrders({
       adapters: createExchangeAdapterRegistry([exchange.adapter]),
       encryptionKey: testEncryptionKey(),
       logger,
       audit,
-      now: () => clock,
+      now,
     });
 
     expect(fanned.ordersCreated).toBe(0);
@@ -726,7 +651,7 @@ describe('a bot with no mode, or a manual one', () => {
       encryptionKey: testEncryptionKey(),
       logger,
       audit,
-      now: () => clock,
+      now,
     });
 
     expect(result.bots).toBe(0);

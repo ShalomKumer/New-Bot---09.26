@@ -64,6 +64,11 @@ export interface FakeExchange {
   readonly placements: Placement[];
   /** The orders the exchange really holds, by our id. A call that failed may still have placed one. */
   readonly orders: Map<string, PlacedOrder>;
+  /**
+   * EVERY order the exchange accepted, in the order it accepted them - a second order with the same id is a second entry here (the map above would
+   * overwrite the first). A test that says "one order" counts these.
+   */
+  readonly fills: PlacedOrder[];
   /** The behaviours of the next placements, consumed in order. */
   script: Behaviour[];
   /** The symbol's rules, or `null` for a symbol the exchange does not list. */
@@ -93,6 +98,7 @@ export const createFakeExchange = (
     balances: new Map(Object.entries(balances)),
     placements: [],
     orders: new Map(),
+    fills: [],
     script: [],
     rules: BTCUSDT_RULES,
     failReads: false,
@@ -139,6 +145,7 @@ export const createFakeExchange = (
       commissions: [],
     };
     fake.orders.set(request.clientOrderId, order);
+    fake.fills.push(order);
     if (order.state === 'filled' || order.state === 'closed') {
       const [spent, got] = side === 'buy' ? (['USDT', 'BTC'] as const) : (['BTC', 'USDT'] as const);
       fake.balances.set(spent, subtract(fake.balances.get(spent) ?? '0', order.executedQuantity));

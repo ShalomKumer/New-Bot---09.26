@@ -3,6 +3,7 @@ import { ORDER_DEADLINE_MS } from '../../exchanges/binance/binance-orders.js';
 import { RECV_WINDOW_MS } from '../../exchanges/binance/binance-http.js';
 import {
   BOT_LOCK_MS,
+  LOCK_MARGIN_BEFORE_SEND_MS,
   NOT_FOUND_PROOF_MS,
   ORDER_MAX_ATTEMPTS,
   ORDER_VALIDITY_MS,
@@ -22,6 +23,11 @@ describe('the relations between the engine numbers', () => {
   it('holds a bot longer than the exchange calls of one step can take together', () => {
     // rules, balance, the order, and the question about it: four calls of at most the order deadline each.
     expect(BOT_LOCK_MS).toBeGreaterThan(4 * ORDER_DEADLINE_MS);
+  });
+
+  it('sends only under a lock that can still cover the request and its signed window, and still leaves room in the lock', () => {
+    expect(LOCK_MARGIN_BEFORE_SEND_MS).toBeGreaterThanOrEqual(ORDER_DEADLINE_MS + RECV_WINDOW_MS);
+    expect(LOCK_MARGIN_BEFORE_SEND_MS).toBeLessThan(BOT_LOCK_MS);
   });
 
   it('keeps an order good through every retry round, and no longer than a few minutes of price movement', () => {
