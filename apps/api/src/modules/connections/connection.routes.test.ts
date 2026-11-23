@@ -5,8 +5,8 @@ import { CURRENT_LEGAL_VERSIONS } from '@app/shared';
 import { createApp } from '../../app.js';
 import {
   ExchangeAdapterError,
-  type ExchangeAdapter,
   type ExchangeKeyInfo,
+  type ExchangeKeyVerifier,
 } from '../../exchanges/adapter.js';
 import {
   decryptSecret,
@@ -57,7 +57,7 @@ let exchangeCalls = 0;
  * different sub-accounts and the same key is always the same one - like a real exchange.
  * `exchangeCalls` counts every question asked, so a test can prove the exchange was never asked.
  */
-const fakeBinanceAdapter: ExchangeAdapter = {
+const fakeBinanceAdapter: ExchangeKeyVerifier = {
   id: 'binance',
   verifyApiKey: async ({ apiKey }) => {
     exchangeCalls += 1;
@@ -106,7 +106,7 @@ const app = createApp({
  * A second exchange, so a bot can be moved from one to the other. Its account ids are its own:
  * the same key names an account on each exchange, and they are two different accounts.
  */
-const fakeBybitAdapter: ExchangeAdapter = {
+const fakeBybitAdapter: ExchangeKeyVerifier = {
   id: 'bybit',
   verifyApiKey: async ({ apiKey }) => {
     exchangeCalls += 1;

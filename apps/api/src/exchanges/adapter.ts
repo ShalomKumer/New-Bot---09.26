@@ -1,4 +1,10 @@
 import type { ExchangeId } from '@app/shared';
+import type {
+  MarketBuyRequest,
+  MarketSellRequest,
+  PlacedOrder,
+  SymbolRules,
+} from './exchange-order.types.js';
 
 /** Credentials as the user gave them. Only ever held in memory, never logged. */
 export interface ExchangeCredentials {
@@ -20,7 +26,7 @@ export interface ExchangeKeyInfo {
 }
 
 /**
- * Why `verifyApiKey` failed, so the caller can react differently to each:
+ * Why a call to the exchange failed, so the caller can react differently to each:
  * - `unreachable` - the exchange couldn't be reached at all. Worth retrying.
  * - `invalid_credentials` - the exchange understood the request and said no.
  * - `unknown` - anything else (malformed response, adapter bug).
@@ -41,33 +47,68 @@ export class ExchangeAdapterError extends Error {
 }
 
 /**
- * One exchange's integration. `verifyApiKey` is the only capability this
- * feature needs; order placement, balances, and symbol rules belong to the
- * feature that builds each exchange's real adapter (see docs/bots-connections.md).
+ * The one capability the connections code needs: asking the exchange about a key. Narrow on purpose, so that code (and its test
+ * doubles) does not depend on trading.
  *
  * Throws on any failure to reach or authenticate with the exchange - ideally
  * an `ExchangeAdapterError` with a `reason`, so the caller can decide how to
  * report that (e.g. "unreachable" deserves a retryable answer, not "your key
  * is wrong").
  */
-export interface ExchangeAdapter {
+export interface ExchangeKeyVerifier {
   readonly id: ExchangeId;
   verifyApiKey(credentials: ExchangeCredentials): Promise<ExchangeKeyInfo>;
 }
 
-export interface ExchangeAdapterRegistry {
+/**
+ * What the engine does on an exchange (docs/engine.md, ADR-4). Every amount is a decimal string. The reads (`getFreeBalance`,
+ * `getSymbolRules`, `getOrderByClientId`) throw `ExchangeAdapterError`: they cannot have created an order, so a failure is only
+ * "could not ask". The two placements throw `ExchangeOrderError`, whose `outcomeUnknown` says whether the order may exist. An
+ * adapter never retries a placement.
+ */
+export interface ExchangeTrader {
+  /** The free (not locked in an order) amount of an asset, `"0"` when the account holds none. */
+  getFreeBalance(credentials: ExchangeCredentials, asset: string): Promise<string>;
+  /** The rules of one symbol, or `null` when the exchange does not list it. No key is needed; an adapter may keep the answer for a few minutes. */
+  getSymbolRules(symbol: string): Promise<SymbolRules | null>;
+  /** Spends a quote amount at the market. */
+  placeMarketBuy(credentials: ExchangeCredentials, request: MarketBuyRequest): Promise<PlacedOrder>;
+  /** Sells a base quantity at the market. */
+  placeMarketSell(
+    credentials: ExchangeCredentials,
+    request: MarketSellRequest,
+  ): Promise<PlacedOrder>;
+  /**
+   * The order we sent with this id, or `null` when the exchange has none. The three answers - found, `null`, and an
+   * `ExchangeAdapterError` for "could not ask" - are different facts. A found order says what happened. A `null` says the exchange has no
+   * such order NOW; after a request that timed out it is not proof that none will appear (Binance says a timeout does not always mean the
+   * request failed in the matching engine), so a caller that got an unknown outcome asks again after a pause longer than the order's
+   * deadline before it sends anything. "Could not ask" says nothing about the order.
+   */
+  getOrderByClientId(
+    credentials: ExchangeCredentials,
+    symbol: string,
+    clientOrderId: string,
+  ): Promise<PlacedOrder | null>;
+}
+
+/** One exchange's whole integration: it verifies keys and it trades. */
+export interface ExchangeAdapter extends ExchangeKeyVerifier, ExchangeTrader {}
+
+export interface ExchangeAdapterRegistry<T extends ExchangeKeyVerifier = ExchangeKeyVerifier> {
   /** `undefined` when no adapter has been wired up for that exchange yet. */
-  resolve(id: ExchangeId): ExchangeAdapter | undefined;
+  resolve(id: ExchangeId): T | undefined;
 }
 
 /**
  * Registers zero or more adapters - the ones a deployment has switched on (see
- * `configured-adapters.ts`). Every `resolve()` returns `undefined` for an exchange that has none.
+ * `configured-adapters.ts`). Every `resolve()` returns `undefined` for an exchange that has none. A registry of whole adapters
+ * is also a registry of verifiers, so the connections code asks for the narrow type and the worker for the whole one.
  */
-export const createExchangeAdapterRegistry = (
-  adapters: readonly ExchangeAdapter[],
-): ExchangeAdapterRegistry => {
-  const byId = new Map<ExchangeId, ExchangeAdapter>();
+export const createExchangeAdapterRegistry = <T extends ExchangeKeyVerifier>(
+  adapters: readonly T[],
+): ExchangeAdapterRegistry<T> => {
+  const byId = new Map<ExchangeId, T>();
   for (const adapter of adapters) {
     if (byId.has(adapter.id)) {
       throw new Error(`Two adapters were registered for the same exchange: ${adapter.id}`);

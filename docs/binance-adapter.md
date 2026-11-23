@@ -1,8 +1,9 @@
 # The Binance adapter (testnet)
 
 `apps/api/src/exchanges/binance/` is the first real `ExchangeAdapter`. It checks a key against the
-**Binance Spot testnet** and reports whose account it is. It places no orders and reads no balances
-yet; those belong to the signal-worker feature.
+**Binance Spot testnet** and reports whose account it is, and (from `feature/exchange-orders`) it trades there: it
+reads a balance and the rules of a symbol, sends a market buy or sell, and reads an order by our id. Which signal becomes which
+order, and when, belongs to the worker (`docs/engine.md`, ADR-4).
 
 ## Switching it on
 
@@ -36,6 +37,50 @@ is not sent to that endpoint.
 **Nothing from the request or from Binance's reply text ever reaches an error or a log.** Errors
 carry a static reason only; the service logs the reason, never the caught error.
 
+## What it does besides `verifyApiKey` (`feature/exchange-orders`)
+
+| Operation                  | The request                                                                                                                  | It returns                                                                                                                                                    |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| free balance of an asset   | `GET /api/v3/account` (signed)                                                                                               | the `free` amount as a decimal string, `"0"` when the asset is not listed                                                                                     |
+| the rules of a symbol      | `GET /api/v3/exchangeInfo?symbol=` (public, cached ten minutes)                                                              | the assets, the step and minimum of a market sell, the minimum notional, the quote precision, whether it trades; `null` when Binance does not list the symbol |
+| market buy by quote amount | `POST /api/v3/order`, `quoteOrderQty`, `newOrderRespType=FULL`                                                               | the order with its fills summed: executed quantity, executed quote amount, average price, commission per asset                                                |
+| market sell by quantity    | `POST /api/v3/order`, `quantity`, `newOrderRespType=FULL`                                                                    | the same                                                                                                                                                      |
+| an order by our id         | `GET /api/v3/order?origClientOrderId=` and, when something was executed, `GET /api/v3/myTrades?orderId=` for the commissions | the same, or `null` for `-2013`                                                                                                                               |
+
+**A POST is never retried.** The only retry anywhere is the clock one (`-1021`), which Binance answers before it processes the
+request. A timeout, an abort, a dropped connection, a `5xx` or a `200` that cannot be read after the request was sent is
+`outcomeUnknown`: the order may exist, and the caller asks the exchange by our id before it does anything else. A rejection with a
+code (`-2010` for a balance, `-1121` for a symbol, `-2015` for a key) is final and says the order does not exist. Binance's own
+text is read to classify and then dropped, as everywhere in this adapter.
+
+**What counts as "no order exists" is proved, not assumed.** Only a 4xx with one of Binance's refusal codes (or a bare 429/418/403/451) says so; a
+server error, a code we do not know, no code, and a duplicate id all say `outcomeUnknown`. The fills of a reply and the trades read for an order
+must add up to the executed quantity, or the order is read again by id; a `null` right after a timeout is not proof (the caller asks again after a pause).
+
+**The exchange does not guard against a second market order.** `newClientOrderId` is unique only among open orders, and a market
+order is never open for long, so the question to the exchange is the guard, not the id (ADR-4).
+
+**Real replies are the fixtures:** `binance/fixtures/exchange-info-ADAUSDT.json` and `...-BTCUSDT.json` were fetched from the testnet
+on 2026-11-22 (public, no key). They show `MARKET_LOT_SIZE` with step 0 (use `LOT_SIZE`'s), a minimum notional of 5 applied to
+market orders, and 8 digits of quote precision.
+
+## Trying it against the real testnet (`pnpm testnet:try`)
+
+A walk of the adapter through the whole path the engine will use, with play money. The user makes the key and runs it; the assistant
+never types a key and never trades.
+
+1. Make a key at <https://testnet.binance.vision> (sign in with GitHub, "Generate HMAC_SHA256 Key"; the testnet funds the account with test coins).
+2. In `apps/api/.env`, or in the shell: `BINANCE_NETWORK=testnet`, `TESTNET_API_KEY=...`, `TESTNET_API_SECRET=...`.
+3. `pnpm testnet:try -- --symbol ADAUSDT --spend 6` (the spend must reach the symbol's minimum value, 5 for ADAUSDT).
+
+It checks the key, reads the symbol's rules and the balance, makes a market buy, asks the exchange for that order **by our id**, sells what the
+account holds (floored to the step) and asks again. It prints only our own words and numbers: never the key, the secret or Binance's text.
+If the outcome of a placement is unknown it asks by our id and prints what it finds, which is what the worker will do.
+
+**Exit codes:** `0` it went through; `2` the testnet or the account was not ready (a key that is not accepted, no dollars, a symbol that is
+not listed) - the testnet resets its balances and data from time to time, and that is not a failure of the adapter: make a new key and fund
+it; `1` something went wrong with what was tried.
+
 ## One sub-account, one connection
 
 The sub-account is identified by **the exchange's own id for it** (`Connection.account.exchangeUid`,
@@ -62,7 +107,7 @@ server's IP. Until then the environment cannot name the real exchange at all.
 
 ## Known limits
 
-- **No testnet key can be connected yet: the real testnet reports `canWithdraw: true`.**
+- **The real testnet reports `canWithdraw: true` for every account** (the exception of decision 11, built below, is what lets a testnet key be connected).
   Observed on 2026-10-05 against `testnet.binance.vision` with a freshly generated HMAC key: the
   reply was `canTrade: true`, `canWithdraw: true`, `permissions: ["SPOT"]`, with a `uid`. The flag
   describes the account, not the key (the testnet has no key permissions to set and no real
@@ -78,9 +123,10 @@ server's IP. Until then the environment cannot name the real exchange at all.
   already cannot name mainnet), or (B) keep refusing and test connections some other way. Until
   then nothing that needs a connected testnet account (connecting a bot, the signal worker) can be
   exercised end to end against the testnet.
-  **Decided by the user on 2026-11-22: option A** (`docs/engine.md`, decision 11). The testnet adapter alone
-  ignores the flag, from `feature/exchange-orders` on, and a test pins the exception to it; the rule for
-  every other adapter stays as it is. Mainnet gets its own adapter, which reads the key's own restrictions
+  **Decided by the user on 2026-11-22: option A** (`docs/engine.md`, decision 11). **Built in `feature/exchange-orders`:** `accountCanWithdraw` (`binance-account.ts`) returns
+  `false` only for the testnet's base URL and the exchange's own value for any other host; the schema still requires the flag (a reply
+  without it fails as `unknown`), and a test fails if the function is used by any other file under `exchanges/`. The rule in
+  `connections/exchange-key.ts` (refuse a key that can withdraw) is untouched; the rule for every other adapter stays as it is. Mainnet gets its own adapter, which reads the key's own restrictions
   (`GET /sapi/v1/account/apiRestrictions`) and refuses a key that can withdraw or transfer ("Release
   conditions" in `docs/roadmap.md`).
 - **IP-restricted keys.** A key limited to other IPs is refused as `invalid_credentials` (`-2015`).

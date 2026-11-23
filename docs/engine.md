@@ -353,6 +353,51 @@ nothing is lost and nothing is sent twice. Throughput does not matter.
   - change streams, if a second's latency matters;
   - a second worker instance, if one cannot keep up.
 
+## ADR-4: the exchange interface for orders (`feature/exchange-orders`)
+
+**Status:** Accepted (the plan of `feature/exchange-orders`, approved by the user on 2026-11-22). **Deciders:** the user.
+
+### Context
+
+The worker has to trade on an exchange, and money moves. A reply can be lost after the exchange has already acted, and the exchange's own duplicate rule is weaker than it sounds: Binance's documentation (checked 2026-11-22) says `newClientOrderId` is unique "among open orders" and that an order with the id of a filled one can be accepted. A market order is filled at once, so sending it a second time with the same id can place a second order.
+
+### Decision
+
+- **`ExchangeAdapter` is `ExchangeKeyVerifier` plus `ExchangeTrader`.** The connections code and its fakes depend on the narrow verifier only; the worker depends on the whole adapter. The registry is generic over what it holds.
+- **Five trader operations:** the free balance of an asset, the rules of a symbol, a market buy by quote amount, a market sell by base quantity, and an order read by our id (`null` when the exchange has no such order).
+- **Amounts are decimal strings from the exchange to the database.** The arithmetic is `platform/money/decimal.ts` (BigInt, no library, no `Number`): compare, add, divide, floor to a step, format to a step's decimals. The worker floors what it sends; the adapter refuses an amount that is not a plain positive decimal. Every amount read from the exchange is parsed as a decimal string, never as a number.
+- **A failed order call carries our failure kind** (the shared `FailureKind`) **and `outcomeUnknown`.** It is true whenever the request may have reached the exchange: a timeout, a dropped connection, a `5xx`, a `200` that cannot be read. A POST is never retried by the adapter. The one retry in its HTTP helper is the clock correction (`-1021`), which the exchange answers before it processes anything.
+- **The question to the exchange is the only duplicate guard.** Before any resend the worker reads the order by our id, and the adapter keeps three answers apart: found, not found (`-2013`), and could not ask.
+- **Our id** is 32 characters of base64url of the SHA-256 of the JSON array `[signal id, connection id]` (no choice of ids can make two pairs write the same text): inside Binance's 36 characters and its alphabet (`^[A-Za-z0-9_-]{1,36}$`). The order model's `clientOrderId` is limited to 36 and stays unique.
+- **The rules of a symbol** come from `exchangeInfo` and are cached for ten minutes. For a market sell the step and the minimum are `MARKET_LOT_SIZE`'s, or `LOT_SIZE`'s when the market step is 0 (the real testnet reply of 2026-11-22: step 0 for ADAUSDT and BTCUSDT, minimum notional 5 and applied to market orders). The base and quote assets are read from the reply, never cut out of the symbol's text.
+- **A refusal has to be proved; the default is "the order may exist".** `outcomeUnknown` is false only for a 4xx that carries one of Binance's
+  refusal codes (the key and signature, too many requests, the message and the order's parameters and filters - the whole -11xx range - the
+  clock, a rejected new order) or a bare 429 / 418 / 403 / 451. A 5xx, Binance's own server errors (-1000, -1008, -1016 ...), a code we do not
+  know and an answer with no code all say unknown. A duplicate id is unknown too: it says an order with that id exists, so the worker reads it.
+- **`null` is not proof after an unknown outcome.** Binance says a timeout does not always mean the request failed in the matching engine, so a
+  `-2013` right after one can mean "not visible yet". The worker asks again after a pause longer than the order's deadline before it sends anything.
+- **Commissions cannot be silently wrong.** The fills of a reply, and the trades read for an order, must add up to the quantity the order
+  executed (a missing or short list is an error, not "no commission"); `myTrades` is asked with the largest page and a full page is not trusted.
+- **A market sell's step must satisfy both lot filters:** a market step that is not a multiple of the lot step makes the symbol unusable, and the
+  smaller of the maximum quantities is exposed (`null` when neither is set). A buy whose commission is taken in the base asset leaves less than
+  `executedQuantity`: a sell is sized from the balance.
+- **Rules are cached ten minutes; "not listed" one minute; questions at the same moment share one request.**
+- **The testnet-only exception for the withdrawal flag** (decision 11) is tied to the testnet's base URL and pinned by a test.
+
+### Options considered
+
+| Option                                 | Why not                                                                                                |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| A decimal library (`big.js`, MIT)      | Three operations are all that is needed; a module of our own adds no dependency and keeps C4 as it is. |
+| Retrying a failed order in the adapter | An order that may exist must be asked about, not sent again; that decision is the worker's.            |
+| Returning the exchange's status text   | The exchange's text never reaches a person (rule 6); the adapter classifies it and drops it.           |
+
+### Consequences
+
+- The worker treats `outcomeUnknown` as "ask first" and never as "try again".
+- The testnet resets its balances and data from time to time: a walk against it must not read a reset as a failure.
+- Mainnet needs its own adapter (key restrictions, no exception), and nothing here names it.
+
 ## The map (16 points)
 
 In this order; each branch is planned and approved on its own, and the map changes only with the user's yes. Sizes count 1 / 2 / 3.
