@@ -1,0 +1,55 @@
+/**
+ * Every number the worker runs on, in one place (docs/engine.md, ADR-5). The relations between them are pinned by
+ * `engine.constants.test.ts`: a number moved on its own can break a safety rule that another number rests on.
+ */
+
+/** How often the worker looks for work when it found some or none (a few queries a second at most, ADR-3). */
+export const POLL_INTERVAL_MS = 1_000;
+
+/** The most signals one tick fans out, and the most bots' orders it works on: a tick stays short so a shutdown waits little. */
+export const SIGNALS_PER_TICK = 20;
+export const BOTS_PER_TICK = 20;
+
+/** A signal left `processing` this long is given back (the worker that claimed it died or hung). Far above a fan-out of hundreds of bots. */
+export const SIGNAL_LOCK_MS = 2 * 60_000;
+
+/** How many times a signal is claimed before it ends `failed` (the first claim included). */
+export const SIGNAL_MAX_ATTEMPTS = 5;
+
+/**
+ * How long an order that was never sent stays good, counted from the signal's own time (decided with the user, 2026-11-23). After it the
+ * price may be far from the signal's, so the order is skipped as `stale`. It covers every retry round (about three minutes) with room.
+ */
+export const ORDER_VALIDITY_MS = 10 * 60_000;
+
+/** How long the worker holds a bot (`Connection.signalLockUntil`) while it works on its order, written with the database's clock. Longer than every exchange call of one step together. */
+export const BOT_LOCK_MS = 2 * 60_000;
+
+/**
+ * An order is sent only while at least this much of the bot's lock is left: the request's deadline, the window the exchange accepts a signed
+ * request in, and room for a slow step. A step that stalled and holds a lock about to lapse sends nothing, because another worker could take
+ * the bot and send the same order (the lock is the only fence against two workers).
+ */
+export const LOCK_MARGIN_BEFORE_SEND_MS = 20_000;
+
+/**
+ * How long after an order's last send "the exchange has no such order" is not yet proof. It is more than the exchange's deadline for the
+ * request (10 s) plus the window the exchange accepts a signed request in (5 s): after it, a request that timed out can no longer arrive,
+ * so an order the exchange does not have is an order that will not appear, and only then may the same id be sent again.
+ */
+export const NOT_FOUND_PROOF_MS = 30_000;
+
+/** How many times an order is sent before a run of proved, transient refusals ends it `failed`. */
+export const ORDER_MAX_ATTEMPTS = 5;
+
+/** The wait before send number 2, 3, 4 and 5 after a refusal that proves no order exists and is worth another try (a busy exchange). */
+export const TRANSIENT_RETRY_DELAYS_MS: readonly number[] = [5_000, 15_000, 45_000, 120_000];
+
+/** How soon the exchange is asked again when it could not be asked, or says an order is still open. */
+export const RECHECK_AFTER_MS = 15_000;
+
+/**
+ * How long a sent order may stay unresolved before it ends `unconfirmed` (it was sent and the exchange never said what became of it).
+ * Long, because ending it frees the bot's next order: the next sell is sized from the balance, so it is safe either way.
+ */
+export const UNCONFIRMED_AFTER_MS = 60 * 60_000;

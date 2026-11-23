@@ -20,7 +20,8 @@ the look is the approved DNA of `docs/design.md` (a clean product with stickers 
 - `pnpm --filter @app/shared build` — required before api typecheck/tests after touching `shared`, and on a
   fresh clone or worktree before the api OR web tests.
 - `pnpm --filter @app/api test:run` / `pnpm --filter @app/web test:run` — one app's tests (faster loop).
-- `pnpm dev` — API on :3000 and web on :5173; the web dev server proxies `/api` to the API.
+- `pnpm dev` — API on :3000, the worker (its own process, `apps/api/src/worker.ts`) and web on :5173; the web dev server proxies `/api` to the API.
+- `pnpm bot:auto -- --email <address> --strategy <key>` — development only (testnet, never production): makes one person's bot automatic so the worker trades it, until the real mode change exists (`feature/engine-manual-api`).
 - `pnpm db:ping` / `pnpm db:indexes` — verify the DB connection / create the money-safety indexes.
 - `pnpm admin:grant -- <email>` — the only way an account becomes an admin (nothing in the product does it).
 - `pnpm admin:finish-deletions` — finishes the erasure of an account whose deletion was cut off (`closing`); safe to run twice.

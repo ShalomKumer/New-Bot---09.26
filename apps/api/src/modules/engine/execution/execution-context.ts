@@ -1,0 +1,25 @@
+import type { Types } from 'mongoose';
+import type { ExchangeAdapter, ExchangeCredentials } from '../../../exchanges/adapter.js';
+import type { Logger } from '../../../platform/logger.js';
+import type { Order } from '../../../platform/db/models.js';
+import type { AuditService } from '../../audit/audit.service.js';
+
+/** An order as the worker reads it (a plain object, with its id). */
+export type OrderRecord = Order & { _id: Types.ObjectId };
+
+/**
+ * What one step of one order needs while the bot is held: the exchange's adapter, the bot's opened key (in memory for this step only),
+ * the logger and the audit log, and the clock. The clock is injected so a test can let time pass without waiting.
+ */
+export interface ExecutionContext {
+  readonly adapter: ExchangeAdapter;
+  readonly credentials: ExchangeCredentials;
+  readonly logger: Logger;
+  readonly audit: AuditService;
+  readonly now: () => Date;
+  /** How long the bot's lock still has to run, by the real clock (the lock itself is written by the database's). */
+  readonly lockMsLeft: () => number;
+}
+
+/** The time of the order's last send: the intent's own time, or - for an order that has none - the time of its signal. */
+export const lastSendOf = (order: OrderRecord): Date => order.submittedAt ?? order.signalReceivedAt;

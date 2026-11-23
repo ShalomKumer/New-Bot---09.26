@@ -1,5 +1,55 @@
 import { describe, expect, it } from 'vitest';
-import { failureKindSchema, isRetryableFailure } from './order.js';
+import {
+  failureKindSchema,
+  isFinishedOrderStatus,
+  isRetryableFailure,
+  orderSkipReasonSchema,
+  orderStatusSchema,
+  UNFINISHED_ORDER_STATUSES,
+} from './order.js';
+
+describe('the state of an order', () => {
+  it('has exactly two unfinished states: waiting to be sent, and sent (the order may exist)', () => {
+    expect([...UNFINISHED_ORDER_STATUSES].sort()).toEqual(['pending', 'submitted']);
+  });
+
+  it('names every other state a final one, so a bot queue is blocked only by an unfinished order', () => {
+    for (const status of orderStatusSchema.options) {
+      expect(isFinishedOrderStatus(status)).toBe(
+        !UNFINISHED_ORDER_STATUSES.includes(status as never),
+      );
+    }
+    for (const final of [
+      'filled',
+      'partially_filled',
+      'rejected',
+      'failed',
+      'skipped',
+      'unconfirmed',
+    ] as const) {
+      expect(orderStatusSchema.options).toContain(final);
+      expect(isFinishedOrderStatus(final)).toBe(true);
+    }
+    expect(isFinishedOrderStatus('pending')).toBe(false);
+    expect(isFinishedOrderStatus('submitted')).toBe(false);
+  });
+
+  it('keeps "the order never ran" (skipped) and "we never learned what happened" (unconfirmed) apart', () => {
+    expect(orderStatusSchema.options).toContain('skipped');
+    expect(orderStatusSchema.options).toContain('unconfirmed');
+    expect(orderSkipReasonSchema.options).toEqual(
+      expect.arrayContaining([
+        'stale',
+        'bot_not_active',
+        'account_unusable',
+        'account_changed',
+        'connection_gone',
+        'owner_inactive',
+        'nothing_to_sell',
+      ]),
+    );
+  });
+});
 
 describe('isRetryableFailure', () => {
   it('retries only transient failures', () => {

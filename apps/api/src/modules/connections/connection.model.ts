@@ -1,5 +1,10 @@
 import { model, Schema, Types, type InferSchemaType, type Model } from 'mongoose';
-import { connectionPauseReasonSchema, connectionStatusSchema, exchangeIdSchema } from '@app/shared';
+import {
+  connectionModeSchema,
+  connectionPauseReasonSchema,
+  connectionStatusSchema,
+  exchangeIdSchema,
+} from '@app/shared';
 import { encryptedSecretSchema } from '../../platform/db/encrypted-secret-schema.js';
 
 /** The longest exchange account id we store; the service refuses an adapter's id above this. */
@@ -74,6 +79,12 @@ const connectionSchema = new Schema(
       default: 'active',
     },
 
+    /**
+     * How the bot trades: `auto` (an order for every signal) or `manual` (the owner approves). Optional, with NO default: the
+     * worker trades only `auto`, so a bot with no mode is never traded (docs/engine.md, decision 5). Branch 4 makes the owner choose it.
+     */
+    mode: { type: String, enum: connectionModeSchema.options },
+
     /** Why we disabled it, when we did so automatically (bad key, no balance). */
     disabledReason: { type: String, maxlength: 300 },
 
@@ -83,9 +94,9 @@ const connectionSchema = new Schema(
     lastTradeAt: { type: Date },
 
     /**
-     * Held by the signal worker while it executes a signal for this bot, with an expiry so a worker
-     * that dies cannot hold it forever. Nothing writes it yet; moving the bot to another account is
-     * refused while it is in the future, so an order never lands on an account the user just left.
+     * Held by the worker while it works on this bot's order, with an expiry so a worker that dies cannot hold it forever. It is
+     * written with the DATABASE's clock (`modules/engine/execution/bot-lock.ts`); moving the bot to another account is refused
+     * while it is in the future, so an order never lands on an account the user just left.
      */
     signalLockUntil: { type: Date },
   },

@@ -194,6 +194,8 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
         'free text (up to 300 characters) that the signal worker may fill with exchange or server error text; the state of the bot is in `status` and `pauseReason`. Revisit with the worker',
       ),
       pauseReason: yes,
+      // How the bot trades (`auto` or `manual`): the person's own choice, empty until they make it.
+      mode: yes,
       lastTradeAt: yes,
       createdAt: yes,
       updatedAt: yes,
@@ -224,8 +226,8 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
     section: 'orders',
     shape: 'many',
     ownedBy: 'userId',
-    // Nothing writes orders yet (the signal worker, stage 5). Whether the law asks for trading records to be
-    // kept is a question for the lawyer (`docs/legal.md`, "Before launch"): revisit with the worker.
+    // The worker writes these (`modules/engine/`). Whether the law asks for trading records to be kept is a question for the
+    // lawyer (`docs/legal.md`, "Before launch"): until it answers, an order is erased with the account like the rest.
     onDelete: erase,
     fields: {
       _id: INTERNAL_ID,
@@ -233,6 +235,14 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
       userId: THE_PERSON,
       signalId: yes,
       connectionId: yes,
+      strategyId: yes,
+      signalReceivedAt: yes,
+      notAfter: yes,
+      nextAttemptAt: no('internal scheduling: when the worker looks at the order again'),
+      skipReason: yes,
+      // The account the order was made for, as it was: the same values the bot's account holds (and the person's own data like it).
+      accountExchangeUid: yes,
+      accountLabel: yes,
       exchange: yes,
       symbol: yes,
       side: yes,

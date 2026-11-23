@@ -1,0 +1,181 @@
+import type { Types } from 'mongoose';
+import { exchangeIdSchema, UNFINISHED_ORDER_STATUSES, type OrderSkipReason } from '@app/shared';
+import type { ExchangeAdapter, ExchangeAdapterRegistry } from '../../../exchanges/adapter.js';
+import { OrderModel, UserModel } from '../../../platform/db/models.js';
+import type { Logger } from '../../../platform/logger.js';
+import type { AuditService } from '../../audit/audit.service.js';
+import { BOTS_PER_TICK } from '../engine.constants.js';
+import {
+  acquireBotLock,
+  diagnoseBlockedBot,
+  releaseBotLock,
+  type BlockedReason,
+} from './bot-lock.js';
+import { executeOrder } from './execute-order.js';
+import type { ExecutionContext, OrderRecord } from './execution-context.js';
+import { loadCredentials } from './load-credentials.js';
+import { endUnconfirmed, failOrder, skipOrder } from './order-endings.js';
+import { couldNotAsk } from './resolve-submitted.js';
+
+export interface OrderRunDependencies {
+  readonly adapters: ExchangeAdapterRegistry<ExchangeAdapter>;
+  readonly encryptionKey: Buffer;
+  readonly logger: Logger;
+  readonly audit: AuditService;
+  readonly now: () => Date;
+}
+
+/**
+ * The head of a bot's queue: the order that is in flight (`submitted`) if it has one - it was sent, it is asked about before anything else, and
+ * the one-in-flight index would refuse any other intent anyway - and otherwise its oldest unfinished order in the order of the SIGNALS (ties
+ * broken by the signal's id, the same tie-break the claim and the earlier-signal gate use).
+ */
+const findHead = async (connectionId: Types.ObjectId): Promise<OrderRecord | null> => {
+  const inFlight = await OrderModel.findOne({ connectionId, status: 'submitted' }).lean();
+  if (inFlight !== null) return inFlight;
+  return OrderModel.findOne({ connectionId, status: { $in: UNFINISHED_ORDER_STATUSES } })
+    .sort({ signalReceivedAt: 1, signalId: 1 })
+    .lean();
+};
+
+/** Whether the order's time has come (a retry or a pause sets a later one). */
+const isDue = (order: OrderRecord, now: Date): boolean =>
+  order.nextAttemptAt === undefined ||
+  order.nextAttemptAt === null ||
+  order.nextAttemptAt.getTime() <= now.getTime();
+
+/** The skip reason of an order that was never sent, by why its bot could not be taken. */
+const SKIP_REASON_OF: Readonly<Record<Exclude<BlockedReason, 'locked'>, OrderSkipReason>> = {
+  gone: 'connection_gone',
+  account_changed: 'account_changed',
+  not_active: 'bot_not_active',
+  account_unusable: 'account_unusable',
+};
+
+/**
+ * The bot could not be taken, and another worker holding it is not the reason. An order that was never sent is skipped, with the reason.
+ * An order that was sent cannot be asked about any more - the account it went to is not reachable (the bot moved, or is gone) - so it ends
+ * `unconfirmed`: the record never says "no trade" for an order that may have traded.
+ */
+const closeBlockedOrder = async (
+  order: OrderRecord,
+  reason: Exclude<BlockedReason, 'locked'>,
+  ctx: Pick<ExecutionContext, 'logger' | 'audit' | 'now'>,
+): Promise<void> => {
+  // A bot that is gone together with its owner: the order was written in the instant between an account's deletion sweeps and holds data of a
+  // person who no longer exists. It is erased, not kept (a bot deleted by its owner, who is still here, keeps its orders).
+  if (reason === 'gone' && (await UserModel.exists({ _id: order.userId })) === null) {
+    await OrderModel.deleteOne({ _id: order._id, status: order.status });
+    ctx.logger.info({ orderId: order._id.toString() }, 'An order of a deleted account was erased');
+    return;
+  }
+  if (order.status === 'pending') {
+    await skipOrder(order, 'pending', SKIP_REASON_OF[reason], ctx);
+    return;
+  }
+  await endUnconfirmed(order, SKIP_REASON_OF[reason], ctx);
+};
+
+/**
+ * One bot's turn: take the bot, read its queue's head AGAIN under the lock (another worker may have moved it since the scan), open the key
+ * for this step, work on the order, and always give the bot back. Everything that was checked before is checked again inside the lock.
+ */
+const handleBot = async (
+  connectionId: Types.ObjectId,
+  deps: OrderRunDependencies,
+): Promise<void> => {
+  const head = await findHead(connectionId);
+  if (head === null || !isDue(head, deps.now())) return;
+  const adapter = deps.adapters.resolve(head.exchange);
+  if (adapter === undefined) return;
+
+  const request = {
+    connectionId,
+    account: { exchange: head.exchange, exchangeUid: head.accountExchangeUid },
+    // An order that was sent is asked about even when the bot is paused; one that was not is sent only while the bot is on.
+    requireActive: head.status === 'pending',
+  };
+  const lock = await acquireBotLock(request);
+  if (lock === null) {
+    const reason = await diagnoseBlockedBot(request);
+    if (reason !== 'locked') await closeBlockedOrder(head, reason, deps);
+    return;
+  }
+
+  try {
+    const order = await findHead(connectionId);
+    if (order === null || !order._id.equals(head._id) || order.status !== head.status) return;
+    if (!isDue(order, deps.now())) return;
+
+    const credentials = await loadCredentials({ connectionId, encryptionKey: deps.encryptionKey });
+    if (credentials === null) {
+      // Our fault, not the exchange's: the key will not open. Nothing is sent, and a sent order cannot be asked about.
+      deps.logger.error({ orderId: order._id.toString() }, 'A bot key could not be opened');
+      if (order.status === 'pending') {
+        await failOrder(
+          order,
+          'pending',
+          { status: 'failed', failureKind: 'unknown', error: 'keys_unreadable' },
+          deps,
+        );
+      } else {
+        await couldNotAsk(order, deps);
+      }
+      return;
+    }
+    await executeOrder(order, {
+      adapter,
+      credentials,
+      logger: deps.logger,
+      audit: deps.audit,
+      now: deps.now,
+      lockMsLeft: () => lock.until.getTime() - Date.now(),
+    });
+  } finally {
+    await releaseBotLock(lock);
+  }
+};
+
+/**
+ * The order side of one tick: find the bots that have an order due, and give each one turn. A bot's orders run one at a time, in the order of
+ * their signals; different bots never wait for each other. A bot whose step throws is logged by its error's name only - never its message or
+ * the error itself, which can carry a signed request - and does not stop the others.
+ */
+export const runOrders = async (deps: OrderRunDependencies): Promise<{ bots: number }> => {
+  const now = deps.now();
+  const exchanges = exchangeIdSchema.options.filter(
+    (id) => deps.adapters.resolve(id) !== undefined,
+  );
+  if (exchanges.length === 0) return { bots: 0 };
+
+  const due = await OrderModel.find({
+    status: { $in: UNFINISHED_ORDER_STATUSES },
+    exchange: { $in: exchanges },
+    $or: [
+      { nextAttemptAt: { $exists: false } },
+      { nextAttemptAt: null },
+      { nextAttemptAt: { $lte: now } },
+    ],
+  })
+    .sort({ signalReceivedAt: 1, signalId: 1 })
+    .limit(BOTS_PER_TICK * 5)
+    .select('connectionId')
+    .lean();
+
+  const bots = new Map<string, Types.ObjectId>();
+  for (const order of due) bots.set(order.connectionId.toString(), order.connectionId);
+
+  let handled = 0;
+  for (const connectionId of [...bots.values()].slice(0, BOTS_PER_TICK)) {
+    try {
+      await handleBot(connectionId, deps);
+      handled += 1;
+    } catch (error) {
+      deps.logger.error(
+        { botId: connectionId.toString(), error: error instanceof Error ? error.name : 'unknown' },
+        'A bot step failed',
+      );
+    }
+  }
+  return { bots: handled };
+};

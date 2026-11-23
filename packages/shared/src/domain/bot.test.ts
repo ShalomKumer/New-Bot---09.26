@@ -7,8 +7,17 @@ import {
   canTransitionBotStatus,
   canTransitionConnectionStatus,
   connectionIsLive,
+  connectionModeSchema,
   connectionStatusSchema,
 } from './bot.js';
+
+describe('connectionModeSchema', () => {
+  it('has the two modes of a bot, and no third one that could trade by accident', () => {
+    expect(connectionModeSchema.options).toEqual(['auto', 'manual']);
+    expect(connectionModeSchema.safeParse('automatic').success).toBe(false);
+    expect(connectionModeSchema.safeParse('').success).toBe(false);
+  });
+});
 
 describe('botAcceptsSignals', () => {
   it('only an active bot accepts signals', () => {

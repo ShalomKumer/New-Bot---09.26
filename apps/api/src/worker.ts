@@ -1,21 +1,43 @@
 import 'dotenv/config';
+import { hostname } from 'node:os';
+import { createExchangeAdapterRegistry } from './exchanges/adapter.js';
+import { configuredExchangeAdapters } from './exchanges/configured-adapters.js';
+import { createAuditService } from './modules/audit/audit.service.js';
+import { createEngineLoop, runTick } from './modules/engine/worker-loop.js';
+import { loadEncryptionKey } from './platform/crypto/secret-box.js';
+import { connectToDatabase, disconnectFromDatabase } from './platform/db/connection.js';
+import './platform/db/models.js';
 import { parseEnv } from './platform/env.js';
 import { createLogger } from './platform/logger.js';
-import { connectToDatabase, disconnectFromDatabase } from './platform/db/connection.js';
 
 /**
- * Entry point for the background signal worker.
- *
- * It runs as its own process, separate from the API, so that a heavy fan-out
- * never slows down the website and a crash in one does not take down the other.
- * The claim/execute/retry loop is built in a later step.
+ * Entry point for the background worker (docs/engine.md, ADR-3): its own process, separate from the API, so that a heavy fan-out never
+ * slows the website and a crash in one does not take down the other. It claims signals, fans each out into one order per bot that may trade
+ * it, and sends the orders that are due - on the exchanges this deployment has switched on (`BINANCE_NETWORK`). One instance runs.
  */
 const start = async (): Promise<void> => {
   const env = parseEnv(process.env);
   const logger = createLogger(env).child({ process: 'worker' });
 
   await connectToDatabase({ env, logger });
-  logger.info({ nodeEnv: env.NODE_ENV }, 'Worker started');
+  const adapters = createExchangeAdapterRegistry(configuredExchangeAdapters(env));
+  if (env.BINANCE_NETWORK === undefined) {
+    logger.warn(
+      'No exchange is switched on (BINANCE_NETWORK): signals are fanned out, but no order is sent',
+    );
+  }
+
+  const deps = {
+    adapters,
+    encryptionKey: loadEncryptionKey(env.ENCRYPTION_KEY),
+    logger,
+    audit: createAuditService(logger),
+    workerId: `${hostname()}-${String(process.pid)}`,
+    now: () => new Date(),
+  };
+  const loop = createEngineLoop({ tick: () => runTick(deps), logger });
+  loop.start();
+  logger.info({ nodeEnv: env.NODE_ENV, network: env.BINANCE_NETWORK ?? 'none' }, 'Worker started');
 
   let shuttingDown = false;
   const shutdown = (signal: string): void => {
@@ -24,12 +46,15 @@ const start = async (): Promise<void> => {
     logger.info({ signal }, 'Worker shutting down');
 
     void (async () => {
-      // A future signal loop finishes its current claim here before exiting, so
-      // a shutdown never abandons a half-executed fan-out.
       try {
+        // The step in progress finishes first, so a shutdown never abandons a half-done send.
+        await loop.stop();
         await disconnectFromDatabase();
       } catch (error) {
-        logger.error({ err: error }, 'Error while closing database connection');
+        logger.error(
+          { error: error instanceof Error ? error.name : 'unknown' },
+          'Error while shutting the worker down',
+        );
       }
       process.exit(0);
     })();

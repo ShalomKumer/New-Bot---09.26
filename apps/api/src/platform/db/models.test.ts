@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose, { Types } from 'mongoose';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { orderContextFixture } from '../../test/engine-fixtures.js';
 import { connectionAccountFixture } from '../../test/helpers.js';
 import {
   AuditLogModel,
@@ -448,11 +449,85 @@ describe('Order', () => {
       signalId,
       connectionId,
       userId,
+      ...orderContextFixture(),
       exchange: 'binance',
       symbol: 'BTCUSDT',
       side: 'buy',
       clientOrderId,
     });
+
+  it('allows at most one order in flight (`submitted`) per bot, whatever the lock logic does', async () => {
+    const user = await makeUser();
+    const bot = await makeBot(user._id);
+    const botB = await makeBot(user._id);
+    const connection = await makeConnection(user._id, bot._id);
+    const other = await makeConnection(user._id, botB._id);
+    const signals = await Promise.all(
+      ['s1', 's2', 's3'].map((dedupeKey) =>
+        SignalModel.create({
+          botId: bot._id,
+          action: 'buy',
+          symbol: 'BTCUSDT',
+          price: '45000.5',
+          dedupeKey,
+        }),
+      ),
+    );
+    const [s1, s2, s3] = signals as [(typeof signals)[0], (typeof signals)[0], (typeof signals)[0]];
+
+    const first = await makeOrder(s1._id, connection._id, user._id, 'c-1');
+    await OrderModel.updateOne({ _id: first._id }, { status: 'submitted' });
+    // Waiting orders of the same bot are fine: only the one in flight is unique.
+    const second = await makeOrder(s2._id, connection._id, user._id, 'c-2');
+    const third = await makeOrder(s3._id, connection._id, user._id, 'c-3');
+
+    await expect(
+      OrderModel.updateOne({ _id: second._id }, { status: 'submitted' }),
+    ).rejects.toThrow(/duplicate key/i);
+
+    // Another bot has its own, and a finished order frees the place.
+    const otherOrder = await makeOrder(s1._id, other._id, user._id, 'c-4');
+    await OrderModel.updateOne({ _id: otherOrder._id }, { status: 'submitted' });
+    await OrderModel.updateOne({ _id: first._id }, { status: 'filled' });
+    await OrderModel.updateOne({ _id: second._id }, { status: 'submitted' });
+    await expect(OrderModel.updateOne({ _id: third._id }, { status: 'submitted' })).rejects.toThrow(
+      /duplicate key/i,
+    );
+  });
+
+  it('keeps an order that is made late behind the signals that came before it (the order of a bot is the order of its signals)', async () => {
+    const user = await makeUser();
+    const bot = await makeBot(user._id);
+    const connection = await makeConnection(user._id, bot._id);
+    const signal = await SignalModel.create({
+      botId: bot._id,
+      action: 'buy',
+      symbol: 'BTCUSDT',
+      price: '1',
+      dedupeKey: 'late',
+    });
+    const earlier = new Date('2026-01-01T10:00:00Z');
+    const later = new Date('2026-01-01T10:05:00Z');
+    const laterOrder = await makeOrder(signal._id, connection._id, user._id, 'late-1');
+    await OrderModel.updateOne({ _id: laterOrder._id }, { signalReceivedAt: later });
+    const otherSignal = await SignalModel.create({
+      botId: bot._id,
+      action: 'sell',
+      symbol: 'BTCUSDT',
+      price: '1',
+      dedupeKey: 'late-2',
+    });
+    const earlierOrder = await makeOrder(otherSignal._id, connection._id, user._id, 'late-2');
+    await OrderModel.updateOne({ _id: earlierOrder._id }, { signalReceivedAt: earlier });
+
+    const head = await OrderModel.findOne({
+      connectionId: connection._id,
+      status: { $in: ['pending', 'submitted'] },
+    }).sort({ signalReceivedAt: 1, signalId: 1 });
+
+    // Made second, but its signal came first: it is the head.
+    expect(head?._id.toString()).toBe(earlierOrder._id.toString());
+  });
 
   it('allows exactly one order per signal per connection', async () => {
     // The database-level guarantee against double-trading one person.
@@ -510,6 +585,7 @@ describe('Order', () => {
       signalId: signal._id,
       connectionId: connection._id,
       userId: user._id,
+      ...orderContextFixture(),
       exchange: 'binance',
       symbol: 'BTCUSDT',
       side: 'buy',
