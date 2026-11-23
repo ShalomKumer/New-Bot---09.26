@@ -1,0 +1,190 @@
+import type { FailureKind, OrderSide } from '@app/shared';
+import {
+  ExchangeAdapterError,
+  type ExchangeAdapter,
+  type ExchangeCredentials,
+} from '../exchanges/adapter.js';
+import {
+  ExchangeOrderError,
+  type PlacedOrder,
+  type SymbolRules,
+} from '../exchanges/exchange-order.types.js';
+
+/**
+ * What the fake exchange does with the next order it is given (a script, one entry per placement call; the default is `fill`):
+ * - `fill`: it trades at price 1, and answers with the order;
+ * - `closed`: the exchange closes the order with `executedQuantity` filled;
+ * - `open`: the order is placed and is still open;
+ * - `refuse`: it refuses, and no order exists (the failure says so: the outcome is not unknown);
+ * - `reply_lost`: it PLACES the order and the reply never arrives (outcome unknown);
+ * - `never_placed`: the request fails in a way that leaves the outcome unknown, and nothing was placed;
+ * - `hidden`: it places the order, the reply is lost, and reads do not see it until `reveal()` (a delay in the exchange);
+ * - `plain_error`: a failure we cannot classify, whose text carries a signed request (to prove nothing of it is logged).
+ */
+export type Behaviour =
+  | { type: 'fill' }
+  | { type: 'closed'; executedQuantity: string }
+  | { type: 'open' }
+  | { type: 'refuse'; kind: FailureKind }
+  | { type: 'reply_lost' }
+  | { type: 'never_placed' }
+  | { type: 'hidden' }
+  | { type: 'plain_error' };
+
+/** One call to a placement method, as the exchange saw it. */
+export interface Placement {
+  readonly side: OrderSide;
+  readonly symbol: string;
+  readonly clientOrderId: string;
+  /** The quote amount of a buy, or the base quantity of a sell. */
+  readonly amount: string;
+  readonly credentials: ExchangeCredentials;
+}
+
+/** A BTCUSDT symbol with the usual filters. */
+export const BTCUSDT_RULES: SymbolRules = {
+  symbol: 'BTCUSDT',
+  baseAsset: 'BTC',
+  quoteAsset: 'USDT',
+  tradable: true,
+  marketBuyByQuoteAllowed: true,
+  quoteDecimals: 8,
+  marketSellStep: '0.00001',
+  marketSellMinQuantity: '0.00001',
+  marketSellMaxQuantity: null,
+  minQuoteAmount: '5',
+};
+
+/** A stand-in exchange with a memory: what it really holds, what each call asked of it, and ways to make it misbehave. */
+export interface FakeExchange {
+  readonly adapter: ExchangeAdapter;
+  /** Free balances by asset. */
+  readonly balances: Map<string, string>;
+  /** Every placement CALL, including the ones that failed. */
+  readonly placements: Placement[];
+  /** The orders the exchange really holds, by our id. A call that failed may still have placed one. */
+  readonly orders: Map<string, PlacedOrder>;
+  /** The behaviours of the next placements, consumed in order. */
+  script: Behaviour[];
+  /** The symbol's rules, or `null` for a symbol the exchange does not list. */
+  rules: SymbolRules | null;
+  /** When true, the question "do you have this order?" cannot be answered. */
+  failReads: boolean;
+  /** When true, a balance or a rules read cannot be answered. */
+  failFacts: boolean;
+  /** The credentials every call was made with. */
+  readonly seen: ExchangeCredentials[];
+  /** Makes every hidden order visible. */
+  reveal(): void;
+}
+
+const subtract = (a: string, b: string): string => String(Number(a) - Number(b));
+const add = (a: string, b: string): string => String(Number(a) + Number(b));
+
+/**
+ * The exchange of a test. Prices are 1, so a buy's quantity equals its amount; the amounts a test uses are whole numbers, which keeps the
+ * fake's own arithmetic exact.
+ */
+export const createFakeExchange = (
+  balances: Record<string, string> = { USDT: '100', BTC: '0' },
+): FakeExchange => {
+  const hidden = new Set<string>();
+  const fake: FakeExchange = {
+    balances: new Map(Object.entries(balances)),
+    placements: [],
+    orders: new Map(),
+    script: [],
+    rules: BTCUSDT_RULES,
+    failReads: false,
+    failFacts: false,
+    seen: [],
+    reveal: () => hidden.clear(),
+    adapter: undefined as unknown as ExchangeAdapter,
+  };
+
+  const place = (
+    side: OrderSide,
+    credentials: ExchangeCredentials,
+    request: { symbol: string; clientOrderId: string },
+    amount: string,
+  ): PlacedOrder => {
+    fake.seen.push(credentials);
+    fake.placements.push({
+      side,
+      symbol: request.symbol,
+      clientOrderId: request.clientOrderId,
+      amount,
+      credentials,
+    });
+    const behaviour: Behaviour = fake.script.shift() ?? { type: 'fill' };
+
+    if (behaviour.type === 'refuse') throw new ExchangeOrderError(behaviour.kind, false);
+    if (behaviour.type === 'never_placed') throw new ExchangeOrderError('transient', true);
+    if (behaviour.type === 'plain_error') {
+      throw new Error(
+        `request failed: https://testnet.example/api/v3/order?symbol=BTCUSDT&signature=SIGNED-SECRET&key=${credentials.apiKey}`,
+      );
+    }
+
+    const executed = behaviour.type === 'closed' ? behaviour.executedQuantity : amount;
+    const order: PlacedOrder = {
+      exchangeOrderId: `ex-${String(fake.orders.size + 1)}`,
+      clientOrderId: request.clientOrderId,
+      symbol: request.symbol,
+      side,
+      state: behaviour.type === 'closed' ? 'closed' : behaviour.type === 'open' ? 'open' : 'filled',
+      executedQuantity: behaviour.type === 'open' ? '0' : executed,
+      executedQuoteAmount: behaviour.type === 'open' ? '0' : executed,
+      averagePrice: behaviour.type === 'open' ? null : '1',
+      commissions: [],
+    };
+    fake.orders.set(request.clientOrderId, order);
+    if (order.state === 'filled' || order.state === 'closed') {
+      const [spent, got] = side === 'buy' ? (['USDT', 'BTC'] as const) : (['BTC', 'USDT'] as const);
+      fake.balances.set(spent, subtract(fake.balances.get(spent) ?? '0', order.executedQuantity));
+      fake.balances.set(got, add(fake.balances.get(got) ?? '0', order.executedQuantity));
+    }
+
+    if (behaviour.type === 'reply_lost') throw new ExchangeOrderError('transient', true);
+    if (behaviour.type === 'hidden') {
+      hidden.add(request.clientOrderId);
+      throw new ExchangeOrderError('transient', true);
+    }
+    return order;
+  };
+
+  (fake as { adapter: ExchangeAdapter }).adapter = {
+    id: 'binance',
+    verifyApiKey: () => Promise.reject(new Error('not used by the worker')),
+    getFreeBalance: (credentials, asset) => {
+      fake.seen.push(credentials);
+      if (fake.failFacts) return Promise.reject(new ExchangeAdapterError('unreachable'));
+      return Promise.resolve(fake.balances.get(asset) ?? '0');
+    },
+    getSymbolRules: () => {
+      if (fake.failFacts) return Promise.reject(new ExchangeAdapterError('unreachable'));
+      return Promise.resolve(fake.rules);
+    },
+    placeMarketBuy: (credentials, request) => {
+      try {
+        return Promise.resolve(place('buy', credentials, request, request.quoteAmount));
+      } catch (error) {
+        return Promise.reject(error);
+      }
+    },
+    placeMarketSell: (credentials, request) => {
+      try {
+        return Promise.resolve(place('sell', credentials, request, request.quantity));
+      } catch (error) {
+        return Promise.reject(error);
+      }
+    },
+    getOrderByClientId: (credentials, _symbol, clientOrderId) => {
+      fake.seen.push(credentials);
+      if (fake.failReads) return Promise.reject(new ExchangeAdapterError('unreachable'));
+      if (hidden.has(clientOrderId)) return Promise.resolve(null);
+      return Promise.resolve(fake.orders.get(clientOrderId) ?? null);
+    },
+  };
+  return fake;
+};

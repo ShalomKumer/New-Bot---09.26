@@ -1,0 +1,164 @@
+import { ExchangeOrderError, type SymbolRules } from '../../../exchanges/exchange-order.types.js';
+import { UserModel } from '../../../platform/db/models.js';
+import { ORDER_MAX_ATTEMPTS, RECHECK_AFTER_MS } from '../engine.constants.js';
+import type { ExecutionContext, OrderRecord } from './execution-context.js';
+import { handleRefusal } from './handle-refusal.js';
+import { failOrder, skipOrder } from './order-endings.js';
+import { rescheduleOrder, writeIntent } from './order-writes.js';
+import { settlePlaced } from './settle-placed.js';
+import { hasEarlierOpenSignal } from './signal-order-gate.js';
+import { balanceAssetFor, sizeOrder } from './size-order.js';
+
+/** What it takes to size an order: the symbol's rules and the free balance of the asset the order uses. */
+type TradingFacts =
+  | { readonly kind: 'ready'; readonly rules: SymbolRules; readonly freeBalance: string }
+  | { readonly kind: 'unlisted' }
+  | { readonly kind: 'could_not_ask' };
+
+/** Reads the facts the order is sized from. Nothing is sent here, so a failure to ask costs nothing but a later try. */
+const readTradingFacts = async (
+  order: OrderRecord,
+  ctx: ExecutionContext,
+): Promise<TradingFacts> => {
+  try {
+    const rules = await ctx.adapter.getSymbolRules(order.symbol);
+    if (rules === null) return { kind: 'unlisted' };
+    const freeBalance = await ctx.adapter.getFreeBalance(
+      ctx.credentials,
+      balanceAssetFor(order.side, rules),
+    );
+    return { kind: 'ready', rules, freeBalance };
+  } catch {
+    return { kind: 'could_not_ask' };
+  }
+};
+
+/**
+ * One order that was never sent, under the bot's lock: the checks that decide whether it may go out, the size, the INTENT, and the send.
+ *
+ * Checks, each ending the order for its own reason or leaving it to wait: it is still good (`notAfter`); every earlier signal of its strategy
+ * is over (it waits otherwise); its owner is still active; the exchange lists the symbol and takes the order. The bot's own state and
+ * account were checked inside the lock's claim. Then the amount (`sizeOrder`: all the dollars, or all the coin), the intent write - from
+ * which the order MAY EXIST - and the call to the exchange.
+ *
+ * If the call fails with a refusal that proves no order exists, `handleRefusal` decides. Any other failure leaves the order `submitted`:
+ * the next step asks the exchange by our id, and nothing is sent again until the exchange's own answer says it is safe.
+ */
+export const sendPending = async (order: OrderRecord, ctx: ExecutionContext): Promise<void> => {
+  const now = ctx.now();
+  const orderId = order._id.toString();
+
+  if (now.getTime() > order.notAfter.getTime()) {
+    await skipOrder(order, 'pending', 'stale', ctx);
+    return;
+  }
+  if (
+    await hasEarlierOpenSignal({
+      strategyId: order.strategyId,
+      signalId: order.signalId,
+      signalReceivedAt: order.signalReceivedAt,
+    })
+  ) {
+    return;
+  }
+  const owner = await UserModel.findById(order.userId).select('status').lean();
+  if (owner === null || owner.status !== 'active') {
+    await skipOrder(order, 'pending', 'owner_inactive', ctx);
+    return;
+  }
+
+  const facts = await readTradingFacts(order, ctx);
+  if (facts.kind === 'could_not_ask') {
+    ctx.logger.warn(
+      { orderId, reason: 'could_not_ask' },
+      'The exchange could not be asked before an order',
+    );
+    await rescheduleOrder(order, 'pending', new Date(now.getTime() + RECHECK_AFTER_MS));
+    return;
+  }
+  if (facts.kind === 'unlisted') {
+    await failOrder(order, 'pending', { status: 'failed', failureKind: 'symbol_unsupported' }, ctx);
+    return;
+  }
+
+  const decision = sizeOrder({
+    side: order.side,
+    rules: facts.rules,
+    freeBalance: facts.freeBalance,
+  });
+  if (decision.kind === 'skip') {
+    await skipOrder(order, 'pending', decision.reason, ctx);
+    return;
+  }
+  if (decision.kind === 'fail') {
+    await failOrder(order, 'pending', { status: 'failed', failureKind: decision.failure }, ctx);
+    return;
+  }
+  if (order.attempts >= ORDER_MAX_ATTEMPTS) {
+    await failOrder(
+      order,
+      'pending',
+      { status: 'failed', failureKind: 'transient', error: 'attempts_exhausted' },
+      ctx,
+    );
+    return;
+  }
+
+  const intent = await writeIntent({
+    order,
+    now,
+    requested:
+      decision.side === 'buy'
+        ? { requestedQuoteQuantity: decision.quoteAmount }
+        : { requestedQuantity: decision.quantity },
+  });
+  if (intent === 'lost') {
+    ctx.logger.warn({ orderId }, 'An order moved before it could be sent');
+    return;
+  }
+  if (intent === 'conflict') {
+    ctx.logger.error({ orderId }, 'A bot already has an order in flight: this one was not sent');
+    return;
+  }
+
+  const attemptsNow = order.attempts + 1;
+  try {
+    const placed =
+      decision.side === 'buy'
+        ? await ctx.adapter.placeMarketBuy(ctx.credentials, {
+            symbol: order.symbol,
+            clientOrderId: order.clientOrderId,
+            quoteAmount: decision.quoteAmount,
+          })
+        : await ctx.adapter.placeMarketSell(ctx.credentials, {
+            symbol: order.symbol,
+            clientOrderId: order.clientOrderId,
+            quantity: decision.quantity,
+          });
+    await settlePlaced(
+      { ...order, status: 'submitted', attempts: attemptsNow, submittedAt: now },
+      placed,
+      ctx,
+    );
+  } catch (error) {
+    if (error instanceof ExchangeOrderError && !error.outcomeUnknown) {
+      await handleRefusal(
+        { ...order, status: 'submitted', attempts: attemptsNow },
+        attemptsNow,
+        error,
+        ctx,
+      );
+      return;
+    }
+    // The outcome is unknown, or the failure is not one we can classify: the order MAY exist. It stays `submitted`, and the next step asks
+    // the exchange by our id. Only the kind is logged - never the error itself, which can carry the signed request.
+    ctx.logger.warn(
+      {
+        orderId,
+        kind: error instanceof ExchangeOrderError ? error.kind : 'unclassified',
+        outcomeUnknown: true,
+      },
+      'An order was sent and its outcome is not known',
+    );
+  }
+};

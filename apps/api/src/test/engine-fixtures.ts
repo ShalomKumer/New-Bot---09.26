@@ -1,7 +1,18 @@
 import { Types } from 'mongoose';
 import type { OrderSide } from '@app/shared';
 import { BotModel, ConnectionModel, SignalModel, UserModel } from '../platform/db/models.js';
-import { connectionAccountFixture } from './helpers.js';
+import { loadEncryptionKey } from '../platform/crypto/secret-box.js';
+import { encryptCredentials } from '../modules/connections/exchange-key.js';
+import { connectionAccountFixture, createTestEnv } from './helpers.js';
+
+/** The key and secret every seeded bot holds, sealed for real: a test can check that the worker opened and used exactly these. */
+export const TEST_CREDENTIALS = {
+  apiKey: 'TEST-API-KEY-1234',
+  apiSecret: 'TEST-API-SECRET-5678',
+} as const;
+
+/** The key the test environment seals secrets with (the worker is given the same one). */
+export const testEncryptionKey = (): Buffer => loadEncryptionKey(createTestEnv().ENCRYPTION_KEY);
 
 /**
  * The fields every order carries about its signal and its account (all required: the worker needs them to run the order).
@@ -62,12 +73,19 @@ export const seedBot = async ({
   account?: Record<string, unknown>;
   createdAt?: Date;
 } & Record<string, unknown>) => {
+  // The id first: what a key is sealed for is the bot that holds it.
+  const _id = new Types.ObjectId();
   const connection = await ConnectionModel.create({
+    _id,
     userId,
     botId: strategyId,
     mode: 'auto',
     status: 'active',
-    account: connectionAccountFixture({ isUsable: true, ...account }),
+    account: connectionAccountFixture({
+      isUsable: true,
+      ...encryptCredentials(testEncryptionKey(), _id.toString(), TEST_CREDENTIALS),
+      ...account,
+    }),
     ...overrides,
   });
   if (createdAt !== undefined) {

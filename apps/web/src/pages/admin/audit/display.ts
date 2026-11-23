@@ -65,6 +65,7 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<AuditAction, string>> = {
   'connection.delete': 'מחיקת בוט',
   'connection.key_rejected': 'הבורסה דחתה את המפתח',
   'connection.key_replace': 'החלפת מפתח בורסה',
+  'connection.mode_change': 'שינוי מצב מסחר של בוט',
   'connection.order_failed': 'הוראת מסחר נכשלה',
   'connection.order_unconfirmed': 'תוצאת הוראה לא אומתה',
   'connection.status_change': 'שינוי מצב בוט',

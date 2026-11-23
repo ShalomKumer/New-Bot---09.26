@@ -9,7 +9,7 @@
   },
   "packageManager": "pnpm@12.4.1",
   "scripts": {
-    "dev": "pnpm -r --parallel dev",
+    "dev": "node scripts/dev.mjs",
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "test:run": "pnpm -r --workspace-concurrency=1 --no-bail test:run",
@@ -18,7 +18,8 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:run && pnpm licenses:check",
+    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:run && pnpm scripts:test && pnpm licenses:check",
+    "scripts:test": "node --test scripts/dev-processes.test.mjs",
     "licenses:check": "node --test scripts/check-licenses.test.mjs && pnpm licenses list --prod --json | node scripts/check-licenses.mjs",
     "db:ping": "pnpm --filter @app/api db:ping",
     "db:indexes": "pnpm --filter @app/api db:indexes",
@@ -26,6 +27,7 @@
     "admin:finish-deletions": "pnpm --filter @app/api admin:finish-deletions",
     "admin:reset-2fa": "pnpm --filter @app/api admin:reset-2fa",
     "signal:send": "pnpm --filter @app/api signal:send",
+    "bot:auto": "pnpm --filter @app/api bot:auto",
     "testnet:try": "pnpm --filter @app/api testnet:try"
   },
   "devDependencies": {

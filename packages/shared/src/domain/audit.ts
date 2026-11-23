@@ -65,6 +65,7 @@ export const AUDIT_ACTIONS = [
   'connection.delete',
   'connection.key_rejected',
   'connection.key_replace',
+  'connection.mode_change',
   'connection.order_failed',
   'connection.order_unconfirmed',
   'connection.status_change',

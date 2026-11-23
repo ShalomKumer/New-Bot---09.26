@@ -1,0 +1,67 @@
+import { NOT_FOUND_PROOF_MS, RECHECK_AFTER_MS, UNCONFIRMED_AFTER_MS } from '../engine.constants.js';
+import { lastSendOf, type ExecutionContext, type OrderRecord } from './execution-context.js';
+import { endUnconfirmed } from './order-endings.js';
+import { rescheduleOrder, returnToPending } from './order-writes.js';
+import { sendPending } from './send-pending.js';
+import { settlePlaced } from './settle-placed.js';
+
+/**
+ * The exchange could not be asked about an order that was sent. That says nothing about the order, so it is asked again soon - until
+ * `UNCONFIRMED_AFTER_MS` have passed since the send, when the order ends `unconfirmed`: the record says we never learned, and never "no trade".
+ */
+export const couldNotAsk = async (
+  order: OrderRecord,
+  ctx: Pick<ExecutionContext, 'logger' | 'audit' | 'now'>,
+): Promise<void> => {
+  const now = ctx.now();
+  ctx.logger.warn(
+    { orderId: order._id.toString(), reason: 'could_not_ask' },
+    'The exchange could not be asked about an order',
+  );
+  if (now.getTime() - lastSendOf(order).getTime() >= UNCONFIRMED_AFTER_MS) {
+    await endUnconfirmed(order, 'could_not_ask', ctx);
+    return;
+  }
+  await rescheduleOrder(order, 'submitted', new Date(now.getTime() + RECHECK_AFTER_MS));
+};
+
+/**
+ * An order that was sent (or was about to be) and has no result yet: the exchange is ASKED, by our id, before anything else happens.
+ *
+ * - It has the order: that answer is the truth, and it is written (`settlePlaced`).
+ * - It has no such order, yet: that is not proof until `NOT_FOUND_PROOF_MS` have passed since the last send (a request that timed out can
+ *   still land until then), so the order waits.
+ * - It has none, and the time has passed: the order does not exist and will not. Only now does it go back to `pending` and through the
+ *   checks of a first send - which may skip it as stale - and, if it still stands, it is sent again with the same id.
+ * - It could not be asked: `couldNotAsk`.
+ *
+ * Neither the order's validity, nor a cap on tries, nor a pause of the bot moves a `submitted` order: only the exchange's answer does.
+ */
+export const resolveSubmitted = async (
+  order: OrderRecord,
+  ctx: ExecutionContext,
+): Promise<void> => {
+  let placed;
+  try {
+    placed = await ctx.adapter.getOrderByClientId(
+      ctx.credentials,
+      order.symbol,
+      order.clientOrderId,
+    );
+  } catch {
+    await couldNotAsk(order, ctx);
+    return;
+  }
+  if (placed !== null) {
+    await settlePlaced(order, placed, ctx);
+    return;
+  }
+
+  const provedAt = new Date(lastSendOf(order).getTime() + NOT_FOUND_PROOF_MS);
+  if (ctx.now().getTime() < provedAt.getTime()) {
+    await rescheduleOrder(order, 'submitted', provedAt);
+    return;
+  }
+  if (!(await returnToPending(order))) return;
+  await sendPending({ ...order, status: 'pending' }, ctx);
+};
