@@ -19,9 +19,10 @@ export const menuRow =
 
 /**
  * Where the links leave the menu and sit in the bar, by how many there are. One link - an account that has not verified its address, which
- * has only its conversations - fits from 720 px. A verified person's three (the strategies, the bots and "הפניות שלי", with a bell and
- * a number on the last) with the name and the way out need 880 px at their widest (a 27-character name and a two-digit number, measured
- * in the browser), so they sit in the bar from 900 px and are in the menu below it. An admin's six need 1040 px with a short name, and
+ * has only its conversations - fits from 720 px. A verified person's three (the strategies, the bots and "הפניות שלי", with a number
+ * on the last) with the name and the way out need 880 px at their widest (a 27-character name and a two-digit number, measured
+ * in the browser with a bell beside the number, which the sign no longer has: 880 px is now an upper bound), so they sit in the bar
+ * from 900 px and are in the menu below it. An admin's six need 1040 px with a short name, and
  * the name is cut shorter below 1280 px (`AccountLink`). The name of the person leaves the bar below 720 px (it is in the menu).
  */
 export const PLACE = {

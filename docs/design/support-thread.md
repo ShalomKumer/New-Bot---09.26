@@ -60,7 +60,7 @@ chat than the user's idea. Bubbles inside the reader were offered as a mix and n
   of the support, the notice of who reads it and how long it is kept with the link to the privacy policy (L5), and "שליחה". Busy is read-only and
   `aria-disabled`, never `disabled`; the text stays on every failure; a key-shaped text is an error under the field (the contact form's sentence);
   "the limit of today" is an info alert and the field is read-only. **No `maxlength`:** it would cut a pasted text without a word; the error says the limit.
-- **The sign of a new reply** is on the "הפניות" link in the bar: a bell, a number and the words "תשובה חדשה אחת" for a screen reader. On a phone,
+- **The sign of a new reply** is on the "הפניות" link in the bar: a number (no bell: the user dropped it on 2026-11-23) and the words "תשובה חדשה אחת" for a screen reader. On a phone,
   where the links are in the menu, the same number is a badge on the menu button and the menu's row carries the sign too.
 
 ## Round 2: the operator's side (approved 2026-11-02)
@@ -149,7 +149,7 @@ The pages of the two sketches, on the API of `feature/support-thread-api` (`docs
 - **The operator:** the inbox's reader holds the conversation and the reply box; each row says whose turn it is; on a phone the cards are replaced by link
   rows and a page of its own, `/admin/messages/:id`, where "סימון כטופלה" keeps the operator on the page (the box goes, the note says the next message opens
   it again, the focus goes to the heading).
-- **The bar:** a bell, the number and its words, on "הפניות שלי" - or, for an admin with two-factor, on "פניות" (the number of conversations that wait for the
+- **The bar:** the number and its words (the bell was dropped on the user's word, 2026-11-23: a pill with the digits alone), on "הפניות שלי" - or, for an admin with two-factor, on "פניות" (the number of conversations that wait for the
   support); a badge on the menu button on a phone. It is read on every navigation (the last request wins, an error hides it and says nothing) and never
   announced. The link is also in the bar of an account that has not verified its address (**decided by the user, 2026-11-21**: it often writes about the
   verification, and the answer stays on the site), with a menu that has no account row. An admin's bar keeps its six links: a seventh does not fit.
@@ -161,7 +161,8 @@ The pages of the two sketches, on the API of `feature/support-thread-api` (`docs
 **Decisions of the build** (mine, in the plan the user approved on 2026-11-21, unless said otherwise):
 
 - **A closed conversation's note has no date**: the API tells the person nothing of when it was closed.
-- **The bell is on both sides**: one icon for "something waits for you", and no second download.
+- **The bell is on both sides**: one icon for "something waits for you", and no second download. Since 2026-11-23 it is only on the conversation's
+  flag (`ThreadFlag`); the bar's number has no icon.
 - **A reply uses the shared rules** (`contactReplySchema`: one character is enough, 2,000 at most, plain text) and not the first message's ten. A text that is
   too long is never cut: there is no `maxlength`, and the error names the limit.
 - **A send cannot start twice**, even for two events of one tick: `aria-disabled` stops a press only after the next draw, and each duplicate would cost one of

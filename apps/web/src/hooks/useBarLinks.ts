@@ -2,7 +2,7 @@ import { MESSAGES_LINK } from '../conversation/content.js';
 import { useAuth } from '../contexts/AuthContext.js';
 import { useProductLinks } from './useProductLinks.js';
 
-/** One link of the new bar: where it goes, what it says, and whether it carries the bar's number (a bell, a count and words). */
+/** One link of the new bar: where it goes, what it says, and whether it carries the bar's number (a count and words). */
 export interface BarLink {
   readonly to: string;
   readonly label: string;

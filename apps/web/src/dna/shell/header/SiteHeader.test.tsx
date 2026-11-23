@@ -225,7 +225,7 @@ describe('SiteHeader', () => {
       expect(screen.getByRole('button', { name: 'תפריט' })).toHaveClass('min-[1040px]:hidden');
       admin.unmount();
 
-      // Three links, a bell with a number and the name do not fit at 720 px (measured in the browser: they need 880 px at the widest).
+      // Three links, a number and the name do not fit at 720 px (measured in the browser, with a bell the sign no longer has: 880 px at the widest).
       const person = renderApp(
         <Routes>
           <Route path="/settings" element={<SiteHeader />} />
