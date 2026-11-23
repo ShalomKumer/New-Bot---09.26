@@ -107,6 +107,21 @@ export const AdminSection = () => {
           <PlainText text={'שלום,\nלא קיבלתי את המייל.'} />
         </SectionCard>
       </div>
+
+      {/* A narrow column: an address and an id take the whole width of the card, the term above, and an address breaks only after its @. */}
+      <div className="max-w-xs">
+        <SectionCard title="חשבון בעמודה צרה" headingLevel={3}>
+          <Facts>
+            <Fact term="אימייל" ltr stacked>
+              mast5779770.long.address@gmail.com
+            </Fact>
+            <Fact term="שם">דנה כהן</Fact>
+            <Fact term="מזהה" ltr stacked>
+              6ad0cd5bc7370b0c3254b45a
+            </Fact>
+          </Facts>
+        </SectionCard>
+      </div>
     </GallerySection>
   );
 };
