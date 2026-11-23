@@ -66,6 +66,31 @@ describe('AdminUserPage', () => {
     );
   });
 
+  it('gives the address and the id the whole width of the card: the term above, so a narrow column does not cut them', async () => {
+    renderPage(
+      createFakeAdminUsersClient({
+        getUser: () =>
+          Promise.resolve(
+            sampleAdminUserDetail({
+              user: sampleAdminUser({ id: ID, email: 'mast5779770@gmail.com' }),
+            }),
+          ),
+      }),
+    );
+
+    const account = await waitFor(() => section('חשבון'));
+
+    for (const term of ['אימייל', 'מזהה']) {
+      const row = within(account).getByText(term, { selector: 'dt' }).parentElement;
+      expect(row).not.toHaveClass('sm:flex-row');
+    }
+    // Only the two Latin values are stacked: a short one stays beside its term.
+    expect(within(account).getByText('שם', { selector: 'dt' }).parentElement).toHaveClass(
+      'sm:flex-row',
+    );
+    expect(within(account).getByText('mast5779770@gmail.com')).toBeVisible();
+  });
+
   it('says why the product is closed to a person who has not accepted the documents in force', async () => {
     const client = createFakeAdminUsersClient({
       getUser: () =>

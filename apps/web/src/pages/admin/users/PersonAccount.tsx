@@ -16,11 +16,11 @@ import { STATUS_KINDS } from './userFlagSpecs.js';
 export const PersonAccount = ({ user }: { readonly user: AdminUserDetail['user'] }) => (
   <SectionCard title="חשבון">
     <Facts>
-      <Fact term="אימייל" ltr>
+      <Fact term="אימייל" ltr stacked>
         {user.email}
       </Fact>
       <Fact term="שם">{user.displayName}</Fact>
-      <Fact term="מזהה" ltr>
+      <Fact term="מזהה" ltr stacked>
         {user.id}
       </Fact>
       <Fact term="מצב">

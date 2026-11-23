@@ -181,6 +181,13 @@ list and the split view that "הפניות שלי" shares) and `dna/ui/PlainText
 field or text of the old pages changed; the card order of one person's page did (the bots before the consents, as approved), and `docs/admin.md` says
 so. A section of the development gallery (`/dev/dna`, "מסכי המפעיל") shows the pieces.
 
+**A fix after the merge (`bugfix/web-admin-user-card`, 2026-11-23, the user's screenshot):** in the account card of one person's page the address broke in the
+middle of the word (`mast5779770@gmail.` / `com`) and the id after 17 characters, because a left-to-right value sat beside a 160 px term in a narrow
+column and `Fact` cut it with `break-all`. Now the address and the id are `stacked` (the term above, the value as wide as the card), a left-to-right value
+breaks only after its `@` (`dna/ui/BreakableText.tsx`, one `<wbr>`: no character is added, so a screen reader and a copy get the address as it is) and
+anywhere else only when it alone is wider than the line (`overflow-wrap: anywhere`), and a stacked left-to-right value sits under its term. The development
+gallery has a narrow card for it. It was seen there at 375 px and desktop width, not on the real page (that needs the operator's sign-in).
+
 **Decisions of mine, for the user to look at**
 
 - **One tree, switched by the width, not two renderings hidden by CSS.** The list of people and the inbox are rows of buttons beside a panel from 900 px,
