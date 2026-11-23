@@ -15,6 +15,7 @@ import {
   useMemoryMongo,
   waitForAuditEntry,
 } from '../../../test/helpers.js';
+import { orderContextFixture } from '../../../test/engine-fixtures.js';
 import { AddressClaimModel } from '../../auth/address-claim/address-claim.model.js';
 import { AuditLogModel } from '../../audit/audit-log.model.js';
 import { AddPasswordGrantModel } from '../../auth/add-password/grant.model.js';
@@ -607,6 +608,7 @@ describe('what is erased, and what is kept', () => {
       signalId: new Types.ObjectId(),
       connectionId: connection._id,
       userId,
+      ...orderContextFixture(),
       exchange: 'binance',
       symbol: 'BTCUSDT',
       side: 'buy',

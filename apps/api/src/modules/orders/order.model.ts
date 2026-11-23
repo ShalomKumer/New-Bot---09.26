@@ -3,6 +3,7 @@ import {
   exchangeIdSchema,
   failureKindSchema,
   orderSideSchema,
+  orderSkipReasonSchema,
   orderStatusSchema,
   orderTypeSchema,
 } from '@app/shared';
@@ -19,6 +20,32 @@ const orderSchema = new Schema(
     signalId: { type: Types.ObjectId, ref: 'Signal', required: true },
     connectionId: { type: Types.ObjectId, ref: 'Connection', required: true, index: true },
     userId: { type: Types.ObjectId, ref: 'User', required: true, index: true },
+
+    /** The strategy the signal belongs to (`Signal.botId`): the worker runs an order only after every earlier signal of it is over. */
+    strategyId: { type: Types.ObjectId, ref: 'Bot', required: true },
+
+    /**
+     * When the signal was received. A bot's orders run in THIS order (then by `_id`), never by when the order was made: an order made
+     * late (a manual bot's approval) still goes after the signals that came before it, so a sell never overtakes the buy it closes.
+     */
+    signalReceivedAt: { type: Date, required: true },
+
+    /** After this the order is not sent: its price may be far from the signal's (`ORDER_VALIDITY_MS`). It applies only to an order that was never sent. */
+    notAfter: { type: Date, required: true },
+
+    /** The earliest the worker works on this order again (a retry, or the pause before "the exchange has no such order" counts). Absent means now. */
+    nextAttemptAt: { type: Date },
+
+    /** Why an order that never ran was skipped. Set only with the status `skipped`. */
+    skipReason: { type: String, enum: orderSkipReasonSchema.options },
+
+    /**
+     * The account the order was made for, as it was: the exchange's own id of it (the same value the bot's account holds, so it is
+     * the person's own data like it: an access request gets it, no page shows it) and its label. The worker sends only while the bot
+     * is still on that account, and the history reads right after the account is gone.
+     */
+    accountExchangeUid: { type: String, required: true, maxlength: 64 },
+    accountLabel: { type: String, required: true, maxlength: 80 },
 
     exchange: { type: String, required: true, enum: exchangeIdSchema.options },
     symbol: { type: String, required: true, uppercase: true, trim: true, maxlength: 20 },
@@ -69,6 +96,25 @@ const orderSchema = new Schema(
  * same person on the same signal.
  */
 orderSchema.index({ signalId: 1, connectionId: 1 }, { unique: true });
+
+/** The head of a bot's queue: its oldest unfinished order, in the order of the signals. */
+orderSchema.index({ connectionId: 1, status: 1, signalReceivedAt: 1, _id: 1 });
+
+/** The worker's scan for an order that is due (`nextAttemptAt` absent or past) among the unfinished ones. */
+orderSchema.index({ status: 1, nextAttemptAt: 1 });
+
+/**
+ * THE guarantee that a bot never has two orders in flight: at most one `submitted` order per bot, whatever the lock logic does. A second
+ * write of `submitted` for the same bot fails on this index instead of sending two orders to one account.
+ */
+orderSchema.index(
+  { connectionId: 1, status: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { status: 'submitted' },
+    name: 'one_submitted_order_per_connection',
+  },
+);
 
 /** History views: a user's orders, newest first. */
 orderSchema.index({ userId: 1, createdAt: -1 });

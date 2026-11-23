@@ -69,6 +69,14 @@ export const botTimeframeSchema = z
 export const connectionStatusSchema = z.enum(['active', 'paused', 'disabled']);
 export type ConnectionStatus = z.infer<typeof connectionStatusSchema>;
 
+/**
+ * How a bot trades (docs/engine.md, "Manual mode"): `auto` sends an order for every signal, `manual` waits for its owner's approval.
+ * A connection with NO mode is never traded - the worker reads only `auto` (decision 5, 2026-11-22). The field is optional on purpose:
+ * there is no default that could start a bot trading by itself.
+ */
+export const connectionModeSchema = z.enum(['auto', 'manual']);
+export type ConnectionMode = z.infer<typeof connectionModeSchema>;
+
 /** True while a connection may act on a signal: only `active` does. */
 export const connectionIsLive = (status: ConnectionStatus): boolean => status === 'active';
 

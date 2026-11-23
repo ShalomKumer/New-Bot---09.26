@@ -14,6 +14,7 @@ import {
   useMemoryMongo,
   waitForAuditEntry,
 } from '../../../test/helpers.js';
+import { orderContextFixture } from '../../../test/engine-fixtures.js';
 import { AuditLogModel } from '../../audit/audit-log.model.js';
 import { BotModel } from '../../bots/bot.model.js';
 import { ConnectionModel } from '../../connections/connection.model.js';
@@ -449,6 +450,7 @@ describe('what the file holds', () => {
       signalId: new Types.ObjectId(),
       connectionId: connection._id,
       userId: user._id,
+      ...orderContextFixture(),
       exchange: 'binance',
       symbol: 'BTCUSDT',
       side: 'buy',
