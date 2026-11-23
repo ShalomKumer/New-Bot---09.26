@@ -26,11 +26,13 @@ const orderSchema = new Schema(
     type: { type: String, required: true, enum: orderTypeSchema.options, default: 'market' },
 
     /**
-     * Our own deterministic id, derived from signal + connection, sent to the
-     * exchange. If a retry ever resends this order, the exchange rejects it as a
-     * duplicate - double-trading is blocked on their side, not just ours.
+     * Our own deterministic id (`clientOrderIdFor`: a hash of signal + connection, 32 characters), sent to the
+     * exchange so that a lost reply can be answered by asking for this id. It is NOT a duplicate guard on the exchange's
+     * side: Binance keeps it unique only among OPEN orders, and a market order is never open for long, so a resend of a
+     * filled order can place a second one. Only the question to the exchange before any resend stops that (docs/engine.md, ADR-4).
+     * 36 is the longest id Binance takes.
      */
-    clientOrderId: { type: String, required: true, unique: true, maxlength: 64 },
+    clientOrderId: { type: String, required: true, unique: true, maxlength: 36 },
 
     /** What we asked for. A buy sets quote qty (spend N USDT); a sell sets base qty. */
     requestedQuantity: { type: String },

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createExchangeAdapterRegistry, type ExchangeAdapter } from './adapter.js';
+import { createExchangeAdapterRegistry, type ExchangeKeyVerifier } from './adapter.js';
 
-const fakeAdapter = (id: ExchangeAdapter['id']): ExchangeAdapter => ({
+const fakeAdapter = (id: ExchangeKeyVerifier['id']): ExchangeKeyVerifier => ({
   id,
   verifyApiKey: async () => ({ accountId: '1', canTrade: true, canWithdraw: false }),
 });

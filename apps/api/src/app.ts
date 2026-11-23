@@ -58,7 +58,7 @@ import { createAdminUsersService } from './modules/admin-users/admin-users.servi
 import { createAdminBotsRouter, createBotsCatalogRouter } from './modules/bots/bot.routes.js';
 import { createBotNotifier } from './modules/bots/bot-notifier.js';
 import { createBotService } from './modules/bots/bot.service.js';
-import { createExchangeAdapterRegistry, type ExchangeAdapter } from './exchanges/adapter.js';
+import { createExchangeAdapterRegistry, type ExchangeKeyVerifier } from './exchanges/adapter.js';
 import { createConnectionsRouter } from './modules/connections/connection.routes.js';
 import { createConnectionService } from './modules/connections/connection.service.js';
 import {
@@ -84,7 +84,7 @@ export interface AppDependencies {
   /** Tests inject a recording mailer; otherwise one is built from the env. */
   readonly mailer?: Mailer;
   /** The adapters switched on for this deployment; empty means every exchange answers 503. */
-  readonly exchangeAdapters?: readonly ExchangeAdapter[];
+  readonly exchangeAdapters?: readonly ExchangeKeyVerifier[];
 }
 
 /** The Google sign-in client: the one handed in (tests), else one built from the environment, else none. */

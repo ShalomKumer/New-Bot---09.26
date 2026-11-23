@@ -1,10 +1,10 @@
 import { z } from 'zod';
 import {
   ExchangeAdapterError,
-  type ExchangeAdapter,
   type ExchangeAdapterFailureReason,
   type ExchangeCredentials,
   type ExchangeKeyInfo,
+  type ExchangeKeyVerifier,
 } from '../adapter.js';
 import { signQuery } from './sign.js';
 
@@ -63,7 +63,7 @@ type Failure = ExchangeAdapterFailureReason | 'clock';
 export const createBinanceAdapter = ({
   fetchImpl = fetch,
   now = Date.now,
-}: BinanceAdapterDependencies = {}): ExchangeAdapter => {
+}: BinanceAdapterDependencies = {}): ExchangeKeyVerifier => {
   const call = async (
     url: string,
     headers: Record<string, string>,
