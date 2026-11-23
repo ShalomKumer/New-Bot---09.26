@@ -2,7 +2,6 @@ import { NOT_FOUND_PROOF_MS, RECHECK_AFTER_MS, UNCONFIRMED_AFTER_MS } from '../e
 import { lastSendOf, type ExecutionContext, type OrderRecord } from './execution-context.js';
 import { endUnconfirmed } from './order-endings.js';
 import { rescheduleOrder, returnToPending } from './order-writes.js';
-import { sendPending } from './send-pending.js';
 import { settlePlaced } from './settle-placed.js';
 
 /**
@@ -31,8 +30,10 @@ export const couldNotAsk = async (
  * - It has the order: that answer is the truth, and it is written (`settlePlaced`).
  * - It has no such order, yet: that is not proof until `NOT_FOUND_PROOF_MS` have passed since the last send (a request that timed out can
  *   still land until then), so the order waits.
- * - It has none, and the time has passed: the order does not exist and will not. Only now does it go back to `pending` and through the
- *   checks of a first send - which may skip it as stale - and, if it still stands, it is sent again with the same id.
+ * - It has none, and the time has passed: the order does not exist and will not. Only now does it go back to `pending` - and the step ENDS
+ *   there. The order is sent again on a LATER step, as the head of the bot's queue: that step takes the bot with the bot-must-be-active
+ *   filter, so an owner who paused the bot (or an account the exchange rejected) in the meantime stops it, and the checks of a first send run
+ *   (they may skip it as stale). The lock this step holds was taken for an order that was only being asked about, so it must never send.
  * - It could not be asked: `couldNotAsk`.
  *
  * Neither the order's validity, nor a cap on tries, nor a pause of the bot moves a `submitted` order: only the exchange's answer does.
@@ -62,6 +63,5 @@ export const resolveSubmitted = async (
     await rescheduleOrder(order, 'submitted', provedAt);
     return;
   }
-  if (!(await returnToPending(order))) return;
-  await sendPending({ ...order, status: 'pending' }, ctx);
+  await returnToPending(order);
 };

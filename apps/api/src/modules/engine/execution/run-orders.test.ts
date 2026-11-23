@@ -131,7 +131,13 @@ describe('a crash or a lost reply never makes a second order', () => {
     await t.run();
     expect(t.exchange.placements).toHaveLength(0);
 
+    // The proof time has passed and the exchange has none: the order goes back to pending, and this step ends there ...
     advance(25_000);
+    await t.run();
+    expect(t.exchange.placements).toHaveLength(0);
+    expect((await t.reload())?.status).toBe('pending');
+
+    // ... and the next step sends it, as the head of the bot's queue.
     await t.run();
     expect(t.exchange.placements).toHaveLength(1);
     expect(await t.reload()).toMatchObject({ status: 'filled', attempts: 2 });
@@ -190,6 +196,8 @@ describe('a crash or a lost reply never makes a second order', () => {
     expect(t.exchange.placements).toHaveLength(1);
 
     advance(NOT_FOUND_PROOF_MS + 1_000);
+    await t.run();
+    expect(t.exchange.placements).toHaveLength(1);
     await t.run();
 
     expect(t.exchange.placements).toHaveLength(2);

@@ -13,7 +13,7 @@ import {
 import { createFakeExchange } from '../../../test/fake-exchange.js';
 import { createEngineHarness, T0 } from '../../../test/engine-scene.js';
 import { useMemoryMongo } from '../../../test/helpers.js';
-import { ORDER_MAX_ATTEMPTS, RECHECK_AFTER_MS } from '../engine.constants.js';
+import { NOT_FOUND_PROOF_MS, ORDER_MAX_ATTEMPTS, RECHECK_AFTER_MS } from '../engine.constants.js';
 import { fanOutSignal } from '../fan-out/fan-out-signal.js';
 import { runOrders } from './run-orders.js';
 import { sendPending } from './send-pending.js';
@@ -21,7 +21,8 @@ import type { ExecutionContext, OrderRecord } from './execution-context.js';
 
 useMemoryMongo();
 
-const { scene, sentLongAgo, lines, audits, logger, audit, now, reset } = createEngineHarness();
+const { scene, sentLongAgo, lines, audits, logger, audit, now, advance, reset } =
+  createEngineHarness();
 beforeEach(reset);
 
 /** The context of one step, built by hand so a test can say how much of the lock is left. */
@@ -161,6 +162,8 @@ describe('an order that has used all its sends', () => {
       },
     );
 
+    // The first step proves the exchange has none and returns the order to pending; the next one refuses to send a sixth time.
+    await t.run();
     await t.run();
 
     expect(t.exchange.placements).toHaveLength(0);
@@ -253,5 +256,79 @@ describe('an order of an account that was deleted while it was being written', (
     await t.run();
 
     expect(await t.reload()).toMatchObject({ status: 'skipped', skipReason: 'connection_gone' });
+  });
+});
+
+describe('an order sent again after an unknown outcome', () => {
+  /** A send whose outcome is unknown, and the proof time that passes with the exchange having nothing. */
+  const unknownThenProved = async () => {
+    const t = await scene();
+    t.exchange.script = [{ type: 'never_placed' }];
+    await t.run();
+    advance(NOT_FOUND_PROOF_MS + 1_000);
+    return t;
+  };
+
+  it('is not sent for a bot the owner paused in the meantime: the step that proves it only returns it to pending', async () => {
+    const t = await unknownThenProved();
+    await ConnectionModel.updateOne({ _id: t.bot._id }, { status: 'paused' });
+
+    await t.run();
+    expect((await t.reload())?.status).toBe('pending');
+    await t.run();
+
+    expect(t.exchange.placements).toHaveLength(1);
+    expect(await t.reload()).toMatchObject({ status: 'skipped', skipReason: 'bot_not_active' });
+  });
+
+  it('is not sent for an account the exchange rejected in the meantime', async () => {
+    const t = await unknownThenProved();
+    await ConnectionModel.updateOne({ _id: t.bot._id }, { 'account.isUsable': false });
+
+    await t.run();
+    await t.run();
+
+    expect(t.exchange.placements).toHaveLength(1);
+    expect(await t.reload()).toMatchObject({ status: 'skipped', skipReason: 'account_unusable' });
+  });
+
+  it('is not sent for a bot that moved to another account in the meantime: it was sent, its old key is gone, so it ends unconfirmed', async () => {
+    const t = await unknownThenProved();
+    await ConnectionModel.updateOne(
+      { _id: t.bot._id },
+      { 'account.exchangeUid': 'another-account' },
+    );
+
+    await t.run();
+    await t.run();
+
+    expect(t.exchange.placements).toHaveLength(1);
+    expect(await t.reload()).toMatchObject({ status: 'unconfirmed', error: 'account_changed' });
+  });
+
+  it('is still sent for a bot that is on, once, with the same id', async () => {
+    const t = await unknownThenProved();
+
+    await t.run();
+    await t.run();
+
+    expect(t.exchange.placements).toHaveLength(2);
+    expect(t.exchange.fills).toHaveLength(1);
+    expect((await t.reload())?.status).toBe('filled');
+  });
+});
+
+describe('a lock that runs short while the intent is written', () => {
+  it('sends nothing, and leaves the order sent so that it is asked about next', async () => {
+    const t = await scene();
+    // Enough lock before the intent, too little right after it.
+    const readings = [60_000, 1_000];
+    const lockMsLeft = () => readings.shift() ?? 1_000;
+
+    await sendPending(await pendingRecord(t), contextFor(t, { lockMsLeft }));
+
+    expect(t.exchange.placements).toHaveLength(0);
+    expect(await t.reload()).toMatchObject({ status: 'submitted', attempts: 1 });
+    expect(lines.join('\n')).toContain('ran short while the intent was written');
   });
 });

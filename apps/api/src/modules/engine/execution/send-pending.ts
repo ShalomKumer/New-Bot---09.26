@@ -136,6 +136,15 @@ export const sendPending = async (order: OrderRecord, ctx: ExecutionContext): Pr
     ctx.logger.error({ orderId }, 'A bot already has an order in flight: this one was not sent');
     return;
   }
+  // The intent write can itself stall. If the lock is about to lapse now, nothing is sent: the order is already `submitted`, so the next step
+  // asks the exchange about it (it has nothing yet) and, after the proof time, sends it again under a lock that is whole.
+  if (ctx.lockMsLeft() < LOCK_MARGIN_BEFORE_SEND_MS) {
+    ctx.logger.warn(
+      { orderId },
+      'The lock on a bot ran short while the intent was written: the order was not sent',
+    );
+    return;
+  }
 
   // The order as the intent left it: the exact state every later write of this step names.
   const sent: OrderRecord = {
