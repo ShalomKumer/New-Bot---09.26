@@ -3,7 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { ExchangeAdapterError } from '../adapter.js';
 import { accountCanWithdraw } from './binance-account.js';
 import { BINANCE_TESTNET_BASE_URL, createBinanceHttp } from './binance-http.js';
-import { API_KEY, API_SECRET, credentials, fakeBinance, jsonResponse } from './binance-test-kit.js';
+import {
+  API_KEY,
+  API_SECRET,
+  credentials,
+  fakeBinance,
+  jsonResponse,
+} from '../../test/binance-kit.js';
 import { signQuery } from './sign.js';
 
 const account = (balances: unknown) => ({

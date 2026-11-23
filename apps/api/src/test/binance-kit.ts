@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
-import type { ExchangeCredentials } from '../adapter.js';
-import { createBinanceAdapter } from './binance-adapter.js';
+import type { ExchangeCredentials } from '../exchanges/adapter.js';
+import { createBinanceAdapter } from '../exchanges/binance/binance-adapter.js';
 
 /**
  * A stand-in for Binance for the tests of the adapter's parts: answers each call in turn (the last answer repeats) and records what it

@@ -7,7 +7,7 @@ import {
   SYMBOL_RULES_TTL_MS,
   createSymbolRulesReader,
 } from './binance-symbol-rules.js';
-import { jsonResponse } from './binance-test-kit.js';
+import { jsonResponse } from '../../test/binance-kit.js';
 
 /** Real replies from the testnet's `exchangeInfo` (public, fetched on 2026-11-22). */
 const fixture = (symbol: string): unknown =>

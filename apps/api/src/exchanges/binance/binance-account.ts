@@ -83,11 +83,8 @@ export const freeBalance = async (
   credentials: ExchangeCredentials,
   asset: string,
 ): Promise<string> => {
-  if (!ASSET_SHAPE.test(asset) || !hasAcceptableShape(credentials)) {
-    throw new ExchangeAdapterError(
-      hasAcceptableShape(credentials) ? 'unknown' : 'invalid_credentials',
-    );
-  }
+  if (!hasAcceptableShape(credentials)) throw new ExchangeAdapterError('invalid_credentials');
+  if (!ASSET_SHAPE.test(asset)) throw new ExchangeAdapterError('unknown');
   const signal = AbortSignal.timeout(BALANCE_DEADLINE_MS);
   const body = await readSigned(
     http,

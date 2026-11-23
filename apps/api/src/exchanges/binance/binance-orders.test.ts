@@ -11,7 +11,7 @@ import {
   jsonResponse,
   orderReply,
   stalledResponse,
-} from './binance-test-kit.js';
+} from '../../test/binance-kit.js';
 import { signQuery } from './sign.js';
 
 const ID = 'order-1';
