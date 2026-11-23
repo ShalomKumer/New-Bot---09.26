@@ -27,7 +27,7 @@ import { SYMBOL_SHAPE } from './binance-symbol-rules.js';
 export const BINANCE_CLIENT_ORDER_ID_SHAPE = /^[A-Za-z0-9_-]{1,36}$/;
 
 /** One order request, clock retry included, gives up after this. A deadline that passes is "outcome unknown", never "try again". */
-const ORDER_DEADLINE_MS = 10_000;
+export const ORDER_DEADLINE_MS = 10_000;
 const READ_DEADLINE_MS = 10_000;
 
 /** `myTrades` returns at most this many trades; a full page may be only part of the order's trades. */
