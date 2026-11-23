@@ -9,8 +9,8 @@ import { createFakeThreadsClient } from '../../../test/fakeThreadsClient.js';
 import { renderApp } from '../../../test/render.js';
 import { SiteHeader } from './SiteHeader.js';
 
-// The number in the bar (docs/design/support-thread.md, rule 23): a bell, the number hidden from a screen reader and the words read in
-// its place, a badge on the menu button on a narrow screen, read when a page loads and never announced.
+// The number in the bar (docs/design/support-thread.md, rule 23): the number alone, with no icon (the user, 2026-11-23), hidden from a
+// screen reader and the words read in its place, a badge on the menu button on a narrow screen, read when a page loads and never announced.
 
 const clientOf = (overrides: Parameters<typeof sampleUser>[0]) => {
   const client = createFakeAuthClient();
@@ -48,6 +48,36 @@ const verified = (overrides: Parameters<typeof sampleUser>[0] = {}) =>
   clientOf({ emailVerified: true, ...overrides });
 
 describe('the number in the bar', () => {
+  describe('is the number alone, with no bell or any other icon', () => {
+    it('on the link of a person: "הפניות שלי"', async () => {
+      renderBar({
+        client: verified(),
+        threadsClient: createFakeThreadsClient({ newCount: () => Promise.resolve(1) }),
+      });
+
+      const link = await screen.findByRole('link', { name: 'הפניות שלי פנייה אחת עם תשובה חדשה' });
+
+      expect(within(link).getByText('1')).toBeInTheDocument();
+      expect(link.querySelector('svg')).toBeNull();
+    });
+
+    it('on the link of the operator: "פניות"', async () => {
+      renderBar({
+        client: verified({ role: 'admin', twoFactorEnabled: true }),
+        adminMessagesClient: createFakeAdminMessagesClient({
+          waitingCount: () => Promise.resolve(1),
+        }),
+      });
+
+      const link = await screen.findByRole('link', {
+        name: 'פניות פנייה אחת ממתינה לתשובה שלכם',
+      });
+
+      expect(within(link).getByText('1')).toBeInTheDocument();
+      expect(link.querySelector('svg')).toBeNull();
+    });
+  });
+
   describe('for a person', () => {
     it('says one conversation in words and hides the digit from a screen reader, so it is said once', async () => {
       renderBar({

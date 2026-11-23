@@ -1,5 +1,3 @@
-import { BellIcon } from '../../icons/icons.js';
-
 /** The number as the eye reads it: never wider than three characters, so a large count cannot widen the bar. The words say the real one. */
 export const visibleCount = (count: number): string => (count > 99 ? '99+' : String(count));
 
@@ -11,17 +9,16 @@ export interface CountSignProps {
 }
 
 /**
- * The sign of something waiting, on a link of the bar (docs/design/support-thread.md, rule 23): a bell, the number and the words. The
- * number is hidden from assistive technology and the words are read in its place, so it is said once; the bell is decoration. It is
- * a bordered pill, never a coloured dot alone, so it does not depend on colour. It is not a live region: it is read when the link is
- * reached, and a change in it is never announced.
+ * The sign of something waiting, on a link of the bar (docs/design/support-thread.md, rule 23): the number and the words, with no icon
+ * (the user dropped the bell on 2026-11-23). The number is hidden from assistive technology and the words are read in its place, so it
+ * is said once. It is a bordered pill, never a coloured dot alone, so it does not depend on colour. It is not a live region: it is read
+ * when the link is reached, and a change in it is never announced.
  */
 export const CountSign = ({ count, words }: CountSignProps) =>
   count === 0 ? null : (
     <>
       {' '}
-      <span className="ms-2 inline-flex min-h-6 items-center gap-1 rounded-full border-[1.5px] border-current px-2 text-caption font-semibold">
-        <BellIcon className="size-4" />
+      <span className="ms-2 inline-flex min-h-6 min-w-6 items-center justify-center rounded-full border-[1.5px] border-current px-2 text-caption font-semibold">
         <bdi aria-hidden="true" className="num">
           {visibleCount(count)}
         </bdi>
