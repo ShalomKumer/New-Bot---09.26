@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router';
-import type { BarLink } from '../../../hooks/useBarLinks.js';
+import type { BarLink, BarSignKind } from '../../../hooks/useBarLinks.js';
 import { CountSign } from './CountSign.js';
 import { barLink, PLACE } from './headerStyles.js';
 
@@ -9,21 +9,26 @@ export interface BarSign {
   readonly words: string;
 }
 
+/** The numbers the bar can carry, by which link carries them. */
+export type BarSigns = Readonly<Record<BarSignKind, BarSign>>;
+
 /** The links sit in the bar from the width `PLACE` says; below that the menu carries them. The link that has the sign carries the number. */
 export const HeaderLinks = ({
   links,
   place,
-  sign,
+  signs,
 }: {
   readonly links: readonly BarLink[];
   readonly place: keyof typeof PLACE;
-  readonly sign: BarSign;
+  readonly signs: BarSigns;
 }) => (
   <>
     {links.map((link) => (
       <NavLink key={link.to} to={link.to} className={`${barLink} ${PLACE[place].link}`}>
         {link.label}
-        {link.sign === true && <CountSign count={sign.count} words={sign.words} />}
+        {link.sign !== undefined && (
+          <CountSign count={signs[link.sign].count} words={signs[link.sign].words} />
+        )}
       </NavLink>
     ))}
   </>

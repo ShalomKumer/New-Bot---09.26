@@ -121,9 +121,10 @@ describe('ControlPanel - the bots (docs/design/home.md, "The control panel", the
     expect(within(running).getByText('פעיל')).toBeVisible();
     // The pair and the timeframe are set apart, left to right.
     expect(within(running).getByText('ETHUSDT')).toHaveClass('num');
-    const manage = within(running).getByRole('link', { name: 'ניהול הבוט ETH סווינג' });
-    expect(manage).toHaveAttribute('href', '/bots');
-    expect(manage).toHaveTextContent('ניהול');
+    // The link leads to the page of THAT bot (turning off and deleting stay on the bots page).
+    const details = within(running).getByRole('link', { name: 'פרטים על הבוט ETH סווינג' });
+    expect(details).toHaveAttribute('href', '/bots/c1');
+    expect(details).toHaveTextContent('פרטים');
 
     const off = screen
       .getByRole('heading', { level: 3, name: 'BTC מגמה' })
@@ -189,8 +190,12 @@ describe('ControlPanel - a bot that needs attention', () => {
       }),
     ).toHaveAttribute('href', '/bots');
     expect(main().getAllByText(LOST_LINK_SUMMARY)).toHaveLength(1);
-    // The row of the bot and its note both link to it, each naming the bot.
-    expect(main().getAllByRole('link', { name: 'ניהול הבוט ETH סווינג' })).toHaveLength(2);
+    // The row links to the bot's own page and its note to the bots page, each naming the bot.
+    expect(main().getAllByRole('link', { name: 'ניהול הבוט ETH סווינג' })).toHaveLength(1);
+    expect(main().getByRole('link', { name: 'פרטים על הבוט ETH סווינג' })).toHaveAttribute(
+      'href',
+      '/bots/c4',
+    );
   });
 
   it('says it in the pill too, in words: "האסטרטגיה הושבתה" and "אין קישוריות", never "פעיל"', async () => {
