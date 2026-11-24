@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router';
-import type { ExchangeId } from '@app/shared';
+import type { ConnectionMode, ExchangeId } from '@app/shared';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { LEGAL_DOCUMENTS } from '../../legal/documents.js';
 import { startedState } from '../my-bots/startedState.js';
@@ -9,6 +9,8 @@ export interface StartBotFormProps {
   readonly botId: string;
   /** The exchange the sub-account is on: the guided flow has already chosen it. */
   readonly exchange: ExchangeId;
+  /** How the bot will trade: required, so a bot cannot be started without the choice being made. */
+  readonly mode: ConnectionMode;
   /** Passed on to the form: it says when it is sending. */
   readonly onBusyChange?: ((busy: boolean) => void) | undefined;
 }
@@ -20,7 +22,7 @@ export interface StartBotFormProps {
  * form keeps what was typed for another try. It collects the four values and the tick on the risk
  * disclosure, which the API checks again and records for the bot that is started.
  */
-export const StartBotForm = ({ botId, exchange, onBusyChange }: StartBotFormProps) => {
+export const StartBotForm = ({ botId, exchange, mode, onBusyChange }: StartBotFormProps) => {
   const client = useBotsClient();
   const navigate = useNavigate();
 
@@ -33,6 +35,7 @@ export const StartBotForm = ({ botId, exchange, onBusyChange }: StartBotFormProp
         const connection = await client.createConnection({
           botId,
           exchange,
+          mode,
           ...values,
           // The version of the risk disclosure on this screen, which the box above was ticked for.
           riskAccepted: LEGAL_DOCUMENTS.risk.version,

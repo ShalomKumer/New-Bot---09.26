@@ -13,11 +13,11 @@ const BotsProbe = () => {
   return <p data-state={JSON.stringify(state)}>my bots page</p>;
 };
 
-const renderForm = () => {
+const renderForm = (mode: 'auto' | 'manual' = 'manual') => {
   const client = createFakeBotsClient();
   renderApp(
     <Routes>
-      <Route path="/" element={<StartBotForm botId="bot-1" exchange="binance" />} />
+      <Route path="/" element={<StartBotForm botId="bot-1" exchange="binance" mode={mode} />} />
       <Route path="/bots" element={<BotsProbe />} />
       <Route path="/verify-email" element={<p>verify page</p>} />
     </Routes>,
@@ -77,7 +77,18 @@ describe('StartBotForm', () => {
       apiKey: 'a-valid-looking-key',
       apiSecret: 'a-valid-looking-secret',
       riskAccepted: CURRENT_LEGAL_VERSIONS.risk,
+      mode: 'manual',
     });
+  });
+
+  it('sends the mode that was chosen on the step before - automatic as well - and never a mode of its own', async () => {
+    const client = renderForm('auto');
+    client.createConnection.mockResolvedValue(sampleConnection());
+
+    await fill();
+    await submit();
+
+    expect(client.createConnection).toHaveBeenCalledWith(expect.objectContaining({ mode: 'auto' }));
   });
 
   describe('the risk disclosure', () => {

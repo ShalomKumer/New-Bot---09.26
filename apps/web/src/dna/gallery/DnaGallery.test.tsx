@@ -12,6 +12,7 @@ import { createFakeAdminUsersClient } from '../../test/fakeAdminUsersClient.js';
 import { createFakeAuthClient } from '../../test/fakeAuthClient.js';
 import { createFakeBotsClient } from '../../test/fakeBotsClient.js';
 import { createFakeContactClient } from '../../test/fakeContactClient.js';
+import { createFakeProposalsClient } from '../../test/fakeProposalsClient.js';
 import { createFakeThreadsClient } from '../../test/fakeThreadsClient.js';
 import { DnaGallery } from './DnaGallery.js';
 
@@ -138,6 +139,7 @@ describe('the gallery’s route', () => {
           contactClient={createFakeContactClient()}
           adminMessagesClient={createFakeAdminMessagesClient()}
           threadsClient={createFakeThreadsClient()}
+          proposalsClient={createFakeProposalsClient()}
         />
       </MemoryRouter>,
     );

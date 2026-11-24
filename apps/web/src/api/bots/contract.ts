@@ -1,6 +1,7 @@
 import type { BotStatus, ExchangeId, GuideStep } from '@app/shared';
 import type {
   CatalogBot,
+  ChangeConnectionModeInput,
   AdminBot,
   CreateBotInput,
   UpdateBotInput,
@@ -55,5 +56,7 @@ export interface BotsClient {
   /** Moves the bot to the new account in one request, the old account's keys gone with it. */
   switchConnectionAccount(id: string, input: SwitchConnectionAccountInput): Promise<Connection>;
   changeConnectionStatus(id: string, status: 'active' | 'paused'): Promise<Connection>;
+  /** Changes how the bot trades. To automatic it asks for the password (and the code, with two-factor); the answer is the bot as it is now. */
+  changeConnectionMode(id: string, input: ChangeConnectionModeInput): Promise<Connection>;
   deleteConnection(id: string): Promise<void>;
 }

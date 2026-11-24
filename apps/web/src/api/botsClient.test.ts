@@ -160,11 +160,13 @@ describe('createBotsClient - connections', () => {
         apiKey: 'key',
         apiSecret: 'secret',
         riskAccepted: '2026-10-10',
+        mode: 'manual',
       }),
     ).resolves.toEqual(connection);
-    // The tick on the risk disclosure travels with the key, in the same request.
+    // The tick on the risk disclosure and the mode the person chose travel with the key, in the same request.
     expect(JSON.parse(String((fetchImpl.mock.calls[0]?.[1] as RequestInit).body))).toMatchObject({
       riskAccepted: '2026-10-10',
+      mode: 'manual',
     });
     expect(callOf(fetchImpl, 0)).toEqual({
       url: 'https://api.test/api/connections',

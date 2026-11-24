@@ -101,6 +101,7 @@ export interface FakeBotsClient extends BotsClient {
   readonly checkConnectionAccount: ReturnType<typeof vi.fn<BotsClient['checkConnectionAccount']>>;
   readonly switchConnectionAccount: ReturnType<typeof vi.fn<BotsClient['switchConnectionAccount']>>;
   readonly changeConnectionStatus: ReturnType<typeof vi.fn<BotsClient['changeConnectionStatus']>>;
+  readonly changeConnectionMode: ReturnType<typeof vi.fn<BotsClient['changeConnectionMode']>>;
   readonly deleteConnection: ReturnType<typeof vi.fn<BotsClient['deleteConnection']>>;
 }
 
@@ -152,5 +153,6 @@ export const createFakeBotsClient = (): FakeBotsClient => ({
     .mockResolvedValue(undefined),
   switchConnectionAccount: vi.fn<BotsClient['switchConnectionAccount']>(),
   changeConnectionStatus: vi.fn<BotsClient['changeConnectionStatus']>(),
+  changeConnectionMode: vi.fn<BotsClient['changeConnectionMode']>(),
   deleteConnection: vi.fn<BotsClient['deleteConnection']>().mockResolvedValue(undefined),
 });

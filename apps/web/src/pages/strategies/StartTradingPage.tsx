@@ -8,6 +8,7 @@ import { inlineLinkClassName, textActionClassName } from '../../dna/ui/buttons/b
 import { Alert } from '../../dna/ui/feedback/Alert.js';
 import { Card } from '../../dna/ui/surfaces/Card.js';
 import { ExchangeChoice } from '../../trading/ExchangeChoice.js';
+import { ModeChoice } from '../../trading/ModeChoice.js';
 import { GuideFlow } from '../../trading/GuideFlow.js';
 import { NotFoundPage } from '../system/NotFoundPage.js';
 import { StartKeyStep } from './StartKeyStep.js';
@@ -16,12 +17,12 @@ import { useStartTradingPage } from './useStartTradingPage.js';
 const TITLE = 'התחלת מסחר';
 
 /**
- * The path that starts a bot on a strategy (docs/design/trading.md, round 2): the exchange, its guide, the sub-account with its key and,
- * in the same request, the risk disclosure. A timeline of dots leads it; no character on it (money and risk). A strategy that is not
+ * The path that starts a bot on a strategy (docs/design/trading.md, round 2): the exchange, how the bot will trade (nothing preselected),
+ * its guide, the sub-account with its key and, in the same request, the risk disclosure. A timeline of dots leads it; no character on it (money and risk). A strategy that is not
  * active, or that the person already runs, gets a sentence and no flow. The heading is one element in every state.
  */
 export const StartTradingPage = () => {
-  const { id, load, retry, exchange, step, pickExchange, chooseExchange, goToStep } =
+  const { id, load, retry, exchange, step, mode, setMode, pickExchange, chooseExchange, goToStep } =
     useStartTradingPage();
 
   if (id === undefined || load.status === 'not-found') return <NotFoundPage />;
@@ -74,9 +75,18 @@ export const StartTradingPage = () => {
                   screen={step}
                   onScreen={goToStep}
                   onLeave={chooseExchange}
-                  keyStep={(props) => (
-                    <StartKeyStep bot={ready.bot} exchange={exchange} {...props} />
-                  )}
+                  modeStep={{
+                    chosen: mode !== null,
+                    render: ({ next, back }) => (
+                      <ModeChoice value={mode} onChoose={setMode} onNext={next} onBack={back} />
+                    ),
+                  }}
+                  keyStep={(props) =>
+                    // The flow shows the key's screen only once a mode is chosen; without one there is nothing to start a bot with.
+                    mode === null ? null : (
+                      <StartKeyStep bot={ready.bot} exchange={exchange} mode={mode} {...props} />
+                    )
+                  }
                 />
               )}
             </Card>

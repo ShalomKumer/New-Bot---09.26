@@ -11,6 +11,7 @@ import { textActionClassName } from '../dna/ui/buttons/buttonStyles.js';
 import { Alert } from '../dna/ui/feedback/Alert.js';
 import { useBotsClient } from '../contexts/BotsClientContext.js';
 import { useAdminAccess } from '../hooks/useAdminAccess.js';
+import { MODE_LOCKED_REASON, MODE_STEP_NAME } from '../lib/bots/modeWords.js';
 import { guideEditPath } from './guideEdit.js';
 import { useGuide } from './useGuide.js';
 import type { WizardStep } from './wizardStep.js';
@@ -27,7 +28,15 @@ export interface KeyStepProps {
   readonly onBusyChange: (busy: boolean) => void;
 }
 
-/** A screen of the path: a guide step, the key, or (only on the path that moves a bot) the last look before anything is saved. */
+/** What the screen of the mode is told by the flow it sits in. */
+export interface ModeScreenProps {
+  /** On the way forward, once a mode is chosen: to the first screen of the guide, or to the key when there is no guide. */
+  readonly next: () => void;
+  /** Back out of the step: to the choice of the exchange. */
+  readonly back: () => void;
+}
+
+/** A screen of the path: a guide step, the key, the mode, or (only on the path that moves a bot) the last look before anything is saved. */
 export type FlowScreen = WizardStep | 'confirm';
 
 export interface GuideFlowProps {
@@ -47,6 +56,16 @@ export interface GuideFlowProps {
     readonly busy: boolean;
     readonly render: () => ReactNode;
   };
+  /**
+   * The step right after the choice of the exchange, for the path that STARTS a bot ("מצב המסחר"). While no mode is chosen every screen
+   * after it is the mode's own, whatever the address says - the choice lives in the page's memory and never in the address, so a refresh
+   * or a shared link cannot skip it - and the dots after it are locked, with the reason in their names. Without it (the path that moves
+   * a bot, which keeps the bot's mode) the line of dots is as it was.
+   */
+  readonly modeStep?: {
+    readonly chosen: boolean;
+    readonly render: (props: ModeScreenProps) => ReactNode;
+  };
 }
 
 const EXCHANGE_STEP = 'בחירת בורסה';
@@ -57,12 +76,13 @@ const CONFIRM_HEADING = 'אישור החלפת חשבון';
 
 /**
  * The path to a connected sub-account (docs/design/trading.md, round 2): the exchange's guide, one step per screen, then the key. A
- * timeline of dots is above it - the choice of the exchange is its first step, each step of the guide has its dot, the key is the next
- * and on the path that moves a bot the confirmation is the last - and every dot jumps, so "I already have a key" is a press on the key's
- * dot. Each screen is a place in the URL (the caller keeps it), so back and refresh land where the person was. Arriving on a screen moves
- * the focus to its heading. An operator with two-factor gets a link to the guide's editor, which is a page of its own and sends them back
- * to this very screen. While a request is being sent - the key being checked or started, the move being written - every dot and the way back
- * wait for its answer: leaving in the middle of a write would unmount the form that shows the result, so a refusal would be lost.
+ * timeline of dots is above it - the choice of the exchange is its first step, then (on the path that starts a bot) the mode, each step
+ * of the guide has its dot, the key is the next and on the path that moves a bot the confirmation is the last - and every dot jumps, so "I
+ * already have a key" is a press on the key's dot. Each screen is a place in the URL (the caller keeps it), so back and refresh land where
+ * the person was. Arriving on a screen moves the focus to its heading. An operator with two-factor gets a link to the guide's editor,
+ * which is a page of its own and sends them back to this very screen. While a request is being sent - the key being checked or started,
+ * the move being written - every dot and the way back wait for its answer: leaving in the middle of a write would unmount the form that
+ * shows the result, so a refusal would be lost.
  */
 export const GuideFlow = ({
   exchange,
@@ -71,6 +91,7 @@ export const GuideFlow = ({
   onLeave,
   keyStep,
   confirmStep,
+  modeStep,
 }: GuideFlowProps) => {
   const client = useBotsClient();
   const location = useLocation();
@@ -80,47 +101,72 @@ export const GuideFlow = ({
   // Presentation only: the API refuses a guide write from anyone who is not an admin with two-factor on.
   const { isAdmin } = useAdminAccess();
 
+  // Without the mode's step there is no such screen: a stray `mode` in the address is the key's screen.
+  const hasMode = modeStep !== undefined;
+  const modeChosen = modeStep?.chosen ?? true;
+  const shown: FlowScreen =
+    hasMode && !modeChosen ? 'mode' : !hasMode && screen === 'mode' ? 'connect' : screen;
+
   const headingRef = useRef<HTMLHeadingElement>(null);
   const settled = load.status !== 'loading';
   useEffect(() => {
     if (settled) headingRef.current?.focus();
-  }, [screen, settled]);
+  }, [shown, settled]);
 
   if (load.status === 'loading') return <LoadingState />;
 
   const guideSteps = load.status === 'ready' ? load.guide.steps : [];
+  const offset = hasMode ? 1 : 0;
   const names = [
     EXCHANGE_STEP,
+    ...(hasMode ? [MODE_STEP_NAME] : []),
     ...guideSteps.map((step) => step.title),
     KEY_STEP,
     ...(confirmStep !== undefined ? [CONFIRM_STEP] : []),
   ];
-  const keyIndex = guideSteps.length + 1;
+  const modeIndex = 1;
+  const keyIndex = guideSteps.length + 1 + offset;
   const confirmIndex = keyIndex + 1;
 
-  const onConfirmScreen = screen === 'confirm' && confirmStep !== undefined;
-  const number =
-    screen === 'connect' || screen === 'confirm' || screen > guideSteps.length ? 0 : screen;
-  const onKeyScreen = number === 0 && !onConfirmScreen;
-  const current = onConfirmScreen ? confirmIndex : onKeyScreen ? keyIndex : number;
-  const guideStep = onConfirmScreen || onKeyScreen ? undefined : guideSteps[number - 1];
+  const onModeScreen = modeStep !== undefined && shown === 'mode';
+  const onConfirmScreen = shown === 'confirm' && confirmStep !== undefined;
+  const guideNumber =
+    typeof shown === 'number' && shown >= 1 && shown <= guideSteps.length ? shown : 0;
+  const onKeyScreen = !onModeScreen && !onConfirmScreen && guideNumber === 0;
+  const current = onModeScreen
+    ? modeIndex
+    : onConfirmScreen
+      ? confirmIndex
+      : onKeyScreen
+        ? keyIndex
+        : guideNumber + offset;
+  const guideStep =
+    onModeScreen || onConfirmScreen || onKeyScreen ? undefined : guideSteps[guideNumber - 1];
+
+  // Until a mode is chosen, every dot after the mode's own waits (the exchange and the mode stay free).
+  const waitsForMode = (index: number): boolean => hasMode && !modeChosen && index > modeIndex;
 
   const jump = (index: number) => {
     if (index === 0) onLeave();
+    else if (hasMode && index === modeIndex) onScreen('mode');
     else if (index === keyIndex) onScreen('connect');
     else if (index === confirmIndex) onScreen('confirm');
-    else onScreen(index);
+    else onScreen(index - offset);
   };
   const goBack = () => {
-    if (onKeyScreen) {
-      if (guideSteps.length > 0) onScreen(guideSteps.length);
-      else onLeave();
-    } else if (number > 1) onScreen(number - 1);
+    if (onModeScreen) onLeave();
+    else if (onKeyScreen && guideSteps.length > 0) onScreen(guideSteps.length);
+    else if (guideNumber > 1) onScreen(guideNumber - 1);
+    else if (hasMode) onScreen('mode');
     else onLeave();
   };
-  const goNext = () => onScreen(number + 1 > guideSteps.length ? 'connect' : number + 1);
+  const goNext = () => onScreen(guideNumber + 1 > guideSteps.length ? 'connect' : guideNumber + 1);
 
-  const heading = onConfirmScreen ? CONFIRM_HEADING : (guideStep?.title ?? KEY_STEP);
+  const heading = onModeScreen
+    ? MODE_STEP_NAME
+    : onConfirmScreen
+      ? CONFIRM_HEADING
+      : (guideStep?.title ?? KEY_STEP);
 
   return (
     <div className="flex flex-col gap-6">
@@ -129,10 +175,13 @@ export const GuideFlow = ({
         steps={names}
         current={current}
         onJump={jump}
-        isLocked={(index) => busy || (index === confirmIndex && confirmStep?.ready === false)}
+        isLocked={(index) =>
+          busy || waitsForMode(index) || (index === confirmIndex && confirmStep?.ready === false)
+        }
+        lockReason={(index) => (waitsForMode(index) ? MODE_LOCKED_REASON : undefined)}
       />
 
-      {isAdmin && load.status === 'ready' && (
+      {isAdmin && load.status === 'ready' && !onModeScreen && (
         <Link
           to={guideEditPath(exchange, `${location.pathname}${location.search}`)}
           className={textActionClassName('link', '-ms-2.5 self-start')}
@@ -142,7 +191,7 @@ export const GuideFlow = ({
         </Link>
       )}
 
-      {load.status === 'error' && (
+      {load.status === 'error' && !onModeScreen && (
         // The guide is a help, not a gate: without it the person can still enter a key they already have.
         <div className="flex flex-col gap-3">
           <Alert tone="error">{load.message}</Alert>
@@ -154,7 +203,12 @@ export const GuideFlow = ({
         {heading}
       </h2>
 
-      {onConfirmScreen ? (
+      {onModeScreen ? (
+        modeStep.render({
+          next: () => onScreen(guideSteps.length > 0 ? 1 : 'connect'),
+          back: onLeave,
+        })
+      ) : onConfirmScreen ? (
         confirmStep.render()
       ) : guideStep !== undefined ? (
         <GuideBlocks blocks={guideStep.blocks} imageUrl={client.guideImageUrl} />
@@ -172,7 +226,9 @@ export const GuideFlow = ({
           <Button variant="outline" onClick={goBack}>
             הקודם
           </Button>
-          <Button onClick={goNext}>{number + 1 > guideSteps.length ? 'להזנת המפתח' : 'הבא'}</Button>
+          <Button onClick={goNext}>
+            {guideNumber + 1 > guideSteps.length ? 'להזנת המפתח' : 'הבא'}
+          </Button>
         </div>
       )}
     </div>
