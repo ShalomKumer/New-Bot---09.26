@@ -2,6 +2,7 @@ import type { Logger } from '../../platform/logger.js';
 import type { AuditService } from '../audit/audit.service.js';
 import type { ProposalService } from './proposal.types.js';
 import { createApproveProposal } from './use-cases/approve.js';
+import { createLastProposal } from './use-cases/last.js';
 import { createListProposals } from './use-cases/list.js';
 import { createSkipProposal } from './use-cases/skip.js';
 
@@ -18,6 +19,7 @@ export const createProposalService = ({
   now?: () => Date;
 }): ProposalService => ({
   list: createListProposals(now),
+  last: createLastProposal(now),
   approve: createApproveProposal({ audit, logger, now }),
   skip: createSkipProposal({ audit, now }),
 });

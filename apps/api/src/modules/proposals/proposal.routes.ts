@@ -5,7 +5,7 @@ import { currentUser, idParam } from '../../platform/http/request-helpers.js';
 import { parseQuery, requireJsonBody, validateBody } from '../../platform/http/validate.js';
 import { authRateLimit as limiter } from '../auth/middleware/rate-limit.js';
 import { metaOf } from '../auth/middleware/request-meta.js';
-import { listProposalsQuerySchema } from './proposal.schemas.js';
+import { lastProposalQuerySchema, listProposalsQuerySchema } from './proposal.schemas.js';
 import type { ProposalService } from './proposal.types.js';
 
 export interface ProposalRouterDependencies {
@@ -38,6 +38,15 @@ export const createProposalsRouter = ({
     const user = currentUser(req);
     const proposals = await service.list(user.id, parseQuery(listProposalsQuerySchema, req.query));
     res.json({ proposals });
+  });
+
+  // What became of the bot's last decision: the page that shows an approval says what happened to its order.
+  router.get('/last', async (req, res) => {
+    const proposal = await service.last(
+      currentUser(req).id,
+      parseQuery(lastProposalQuerySchema, req.query),
+    );
+    res.json({ proposal });
   });
 
   router.post(

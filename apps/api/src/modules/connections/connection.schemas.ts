@@ -30,8 +30,9 @@ export const createConnectionSchema = z
     botId: objectIdSchema,
     ...accountFields,
     riskAccepted: legalVersionSchema,
-    // How the bot trades. Missing means MANUAL until `feature/web-manual-mode` makes the choice required (docs/engine.md, decision 6).
-    mode: connectionModeSchema.optional(),
+    // How the bot trades. Required: nothing is preselected, and a request that names none starts nothing (docs/engine.md, decision 6 ended with
+    // `feature/web-manual-mode`). Required HERE and not in the stored model: bots made before the choice existed have none and are still read.
+    mode: connectionModeSchema,
   })
   .strict();
 export type CreateConnectionInput = z.infer<typeof createConnectionSchema>;

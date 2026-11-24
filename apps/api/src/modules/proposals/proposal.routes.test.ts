@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ORDER_VALIDITY_MS } from '../engine/engine.constants.js';
 import { createApp } from '../../app.js';
 import type { ExchangeKeyVerifier } from '../../exchanges/adapter.js';
-import { seedProposal, seedSignal } from '../../test/engine-fixtures.js';
+import { orderContextFixture, seedProposal, seedSignal } from '../../test/engine-fixtures.js';
 import {
   ACCEPTED_LEGAL,
   createTestEnv,
@@ -222,6 +222,236 @@ describe('GET /api/proposals', () => {
         bad,
       ).toBe(400);
     }
+  });
+});
+
+const LAST_KEYS = [...VIEW_KEYS, 'order'].sort();
+const ORDER_KEYS = ['failureKind', 'skipReason', 'status'];
+const HOUR = 60 * 60 * 1000;
+
+const lastOf = (cookie: string, connectionId: string) =>
+  request(app).get(`/api/proposals/last?connectionId=${connectionId}`).set('Cookie', cookie);
+
+describe('GET /api/proposals/last', () => {
+  it('needs a session', async () => {
+    const res = await request(app).get(
+      `/api/proposals/last?connectionId=${new Types.ObjectId().toString()}`,
+    );
+    expect(res.status).toBe(401);
+  });
+
+  it('answers null for a bot that has decided nothing - a waiting proposal is not a decision', async () => {
+    const strategy = await createStrategy();
+    const scene = await manualBot('shalom@example.com', strategy.id);
+    const proposal = await waitingProposal(scene, strategy.id);
+    // Whatever else a waiting row holds, it is not a decision.
+    await ProposalModel.updateOne({ _id: proposal._id }, { decidedAt: new Date() });
+
+    const res = await lastOf(scene.cookie, scene.connection._id.toString());
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ proposal: null });
+  });
+
+  it('says what became of the order after an approval, in three closed words', async () => {
+    const strategy = await createStrategy();
+    const scene = await manualBot('shalom@example.com', strategy.id);
+    const proposal = await waitingProposal(scene, strategy.id);
+    expect((await approve(scene.cookie, proposal._id.toString())).status).toBe(200);
+
+    const res = await lastOf(scene.cookie, scene.connection._id.toString());
+
+    expect(res.status).toBe(200);
+    expect(res.body.proposal).toMatchObject({
+      id: proposal._id.toString(),
+      state: 'approved',
+      phase: null,
+      order: { status: 'pending', skipReason: null, failureKind: null },
+    });
+    expect(Object.keys(res.body.proposal).sort()).toEqual(LAST_KEYS);
+    expect(Object.keys(res.body.proposal.order).sort()).toEqual(ORDER_KEYS);
+  });
+
+  it('says there is no order yet while the worker has not written it', async () => {
+    const strategy = await createStrategy();
+    const scene = await manualBot('shalom@example.com', strategy.id);
+    const proposal = await waitingProposal(scene, strategy.id);
+    await ProposalModel.updateOne(
+      { _id: proposal._id },
+      { state: 'approved', decidedAt: new Date() },
+    );
+
+    const res = await lastOf(scene.cookie, scene.connection._id.toString());
+
+    expect(res.body.proposal).toMatchObject({ state: 'approved', order: null });
+  });
+
+  it('answers a skip with no order', async () => {
+    const strategy = await createStrategy();
+    const scene = await manualBot('shalom@example.com', strategy.id);
+    const proposal = await waitingProposal(scene, strategy.id);
+    expect((await skip(scene.cookie, proposal._id.toString())).status).toBe(200);
+    // An order of the same signal and bot is not the outcome of a decision that sent nothing.
+    await OrderModel.create({
+      signalId: proposal.signalId,
+      connectionId: scene.connection._id,
+      userId: scene.connection.userId,
+      ...orderContextFixture(),
+      exchange: 'binance',
+      symbol: 'BTCUSDT',
+      side: 'buy',
+      clientOrderId: 'client-order-of-a-skip',
+    });
+
+    const res = await lastOf(scene.cookie, scene.connection._id.toString());
+
+    expect(res.body.proposal).toMatchObject({ state: 'skipped', order: null });
+  });
+
+  it('gives a failed order by its kind, never by the exchange’s text or answer', async () => {
+    const strategy = await createStrategy();
+    const scene = await manualBot('shalom@example.com', strategy.id);
+    const proposal = await waitingProposal(scene, strategy.id);
+    await approve(scene.cookie, proposal._id.toString());
+    await OrderModel.updateOne(
+      { signalId: proposal.signalId, connectionId: scene.connection._id },
+      {
+        status: 'failed',
+        failureKind: 'insufficient_balance',
+        error: 'EXCHANGE-TEXT: Account has insufficient balance',
+        exchangeResponse: { raw: 'EXCHANGE-ANSWER' },
+        executedQuantity: '0.123456',
+        exchangeOrderId: 'ORDER-ID-777',
+      },
+    );
+
+    const res = await lastOf(scene.cookie, scene.connection._id.toString());
+
+    expect(res.body.proposal.order).toEqual({
+      status: 'failed',
+      skipReason: null,
+      failureKind: 'insufficient_balance',
+    });
+    expect(JSON.stringify(res.body)).not.toMatch(
+      /EXCHANGE-TEXT|EXCHANGE-ANSWER|0\.123456|ORDER-ID-777/,
+    );
+  });
+
+  it('gives the reason an order was skipped, and an order that may have been sent as unconfirmed', async () => {
+    const strategy = await createStrategy();
+    const scene = await manualBot('shalom@example.com', strategy.id);
+    const proposal = await waitingProposal(scene, strategy.id);
+    await approve(scene.cookie, proposal._id.toString());
+    const match = { signalId: proposal.signalId, connectionId: scene.connection._id };
+
+    await OrderModel.updateOne(match, { status: 'skipped', skipReason: 'stale' });
+    const skipped = await lastOf(scene.cookie, scene.connection._id.toString());
+    await OrderModel.updateOne(match, { status: 'unconfirmed', $unset: { skipReason: 1 } });
+    const unconfirmed = await lastOf(scene.cookie, scene.connection._id.toString());
+
+    expect(skipped.body.proposal.order).toEqual({
+      status: 'skipped',
+      skipReason: 'stale',
+      failureKind: null,
+    });
+    expect(unconfirmed.body.proposal.order).toEqual({
+      status: 'unconfirmed',
+      skipReason: null,
+      failureKind: null,
+    });
+  });
+
+  it('is the newest decision of the bot, not another’s and not an older one', async () => {
+    const strategy = await createStrategy();
+    const scene = await manualBot('shalom@example.com', strategy.id);
+    const other = await manualBot('other@example.com', strategy.id);
+    const older = await waitingProposal(scene, strategy.id, { minutesAgo: 300 });
+    await ProposalModel.updateOne(
+      { _id: older._id },
+      { state: 'approved', decidedAt: new Date(Date.now() - 3 * HOUR) },
+    );
+    const newer = await waitingProposal(scene, strategy.id, { minutesAgo: 200 });
+    await ProposalModel.updateOne(
+      { _id: newer._id },
+      { state: 'skipped', decidedAt: new Date(Date.now() - 1 * HOUR) },
+    );
+    const foreign = await waitingProposal(other, strategy.id);
+    await ProposalModel.updateOne(
+      { _id: foreign._id },
+      { state: 'approved', decidedAt: new Date() },
+    );
+
+    const res = await lastOf(scene.cookie, scene.connection._id.toString());
+
+    expect(res.body.proposal.id).toBe(newer._id.toString());
+    expect(res.body.proposal.state).toBe('skipped');
+  });
+
+  it('does not go back more than a day', async () => {
+    const strategy = await createStrategy();
+    const scene = await manualBot('shalom@example.com', strategy.id);
+    const proposal = await waitingProposal(scene, strategy.id);
+    await ProposalModel.updateOne(
+      { _id: proposal._id },
+      { state: 'skipped', decidedAt: new Date(Date.now() - 25 * HOUR) },
+    );
+
+    const res = await lastOf(scene.cookie, scene.connection._id.toString());
+
+    expect(res.body).toEqual({ proposal: null });
+  });
+
+  it('answers another person’s bot, a missing one and a malformed id the same way', async () => {
+    const strategy = await createStrategy();
+    const mine = await manualBot('mine@example.com', strategy.id);
+    const theirs = await manualBot('theirs@example.com', strategy.id);
+    const proposal = await waitingProposal(theirs, strategy.id);
+    await ProposalModel.updateOne(
+      { _id: proposal._id },
+      { state: 'skipped', decidedAt: new Date() },
+    );
+
+    const foreign = await lastOf(mine.cookie, theirs.connection._id.toString());
+    const missing = await lastOf(mine.cookie, new Types.ObjectId().toString());
+
+    expect(foreign.status).toBe(404);
+    expect(missing.status).toBe(404);
+    expect(foreign.body).toEqual(missing.body);
+    expect(
+      (await request(app).get('/api/proposals/last?connectionId=nope').set('Cookie', mine.cookie))
+        .status,
+    ).toBe(400);
+  });
+
+  it('needs the bot, and refuses a filter it does not know', async () => {
+    const strategy = await createStrategy();
+    const scene = await manualBot('shalom@example.com', strategy.id);
+    const id = scene.connection._id.toString();
+
+    for (const query of [
+      '',
+      `connectionId=${id}&state=skipped`,
+      `connectionId[$ne]=${id}`,
+      `userId=${id}`,
+    ]) {
+      expect(
+        (await request(app).get(`/api/proposals/last?${query}`).set('Cookie', scene.cookie)).status,
+        query,
+      ).toBe(400);
+    }
+  });
+
+  it('is open to a person who has not accepted the newest documents, like seeing the proposals', async () => {
+    const strategy = await createStrategy();
+    const scene = await manualBot('shalom@example.com', strategy.id);
+    await UserModel.updateOne(
+      { _id: scene.userId },
+      { $unset: { termsVersion: 1, privacyVersion: 1 } },
+    );
+
+    const res = await lastOf(scene.cookie, scene.connection._id.toString());
+
+    expect(res.status).toBe(200);
   });
 });
 

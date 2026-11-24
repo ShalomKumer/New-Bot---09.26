@@ -14,7 +14,6 @@ import {
   ExchangeNotSupportedByBotError,
 } from '../connection.errors.js';
 import { isSubAccountHeld, toBotSummary, toView } from '../connection.helpers.js';
-import { DEFAULT_MODE_WHEN_NOT_CHOSEN } from '../connection.constants.js';
 import { ConnectionModel } from '../connection.model.js';
 import type { ConnectionService } from '../connection.types.js';
 import {
@@ -126,8 +125,7 @@ export const createCreateConnection =
         _id,
         userId: new Types.ObjectId(userId),
         botId: bot._id,
-        // Missing means manual: temporary, until the start page asks for the choice (`feature/web-manual-mode`).
-        mode: input.mode ?? DEFAULT_MODE_WHEN_NOT_CHOSEN,
+        mode: input.mode,
         account: {
           exchange: input.exchange,
           label: input.label,

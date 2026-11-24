@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { exchangeIdSchema } from './exchange.js';
-import { orderSideSchema } from './order.js';
+import {
+  failureKindSchema,
+  orderSideSchema,
+  orderSkipReasonSchema,
+  orderStatusSchema,
+} from './order.js';
 
 /**
  * What a manual bot gets for a signal instead of an order, and what became of it (docs/engine.md, "Manual mode").
@@ -77,3 +82,30 @@ export const proposalViewSchema = z
   })
   .strict();
 export type ProposalView = z.infer<typeof proposalViewSchema>;
+
+/**
+ * What became of the order made from an approval, as the person may see it: three closed words and nothing else. Never the exchange's text, an
+ * amount, an id or the exchange's answer (S4): the page puts these words into Hebrew itself.
+ */
+export const proposalOrderViewSchema = z
+  .object({
+    status: orderStatusSchema,
+    /** Only with the status `skipped`. */
+    skipReason: orderSkipReasonSchema.nullable(),
+    /** Only with a failure the exchange or the account caused. */
+    failureKind: failureKindSchema.nullable(),
+  })
+  .strict();
+export type ProposalOrderView = z.infer<typeof proposalOrderViewSchema>;
+
+/**
+ * The last decision about a bot's proposals (anything but `waiting`) with what became of its order. `order` is `null` unless the proposal
+ * was approved, and also while an approval's order has not been written yet (the worker writes it): the page says that in its own words.
+ */
+export const lastProposalViewSchema = z
+  .object({
+    ...proposalViewSchema.shape,
+    order: proposalOrderViewSchema.nullable(),
+  })
+  .strict();
+export type LastProposalView = z.infer<typeof lastProposalViewSchema>;
