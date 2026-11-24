@@ -1,5 +1,6 @@
 import type {
   BotStatus,
+  ConnectionMode,
   ConnectionPauseReason,
   ConnectionStatus,
   ExchangeId,
@@ -89,6 +90,8 @@ export interface Connection {
   readonly bot: ConnectionBot | null;
   readonly account: ConnectionAccount;
   readonly status: ConnectionStatus;
+  /** How it trades; absent on a bot made before the choice existed (those are deleted, docs/engine.md). The pages that show it come with `feature/web-manual-mode`. */
+  readonly mode?: ConnectionMode;
   /** Present when the system, not the owner, paused it (the strategy was switched off). */
   readonly pauseReason?: ConnectionPauseReason;
   readonly disabledReason?: string;

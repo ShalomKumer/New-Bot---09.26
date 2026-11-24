@@ -21,7 +21,8 @@ the look is the approved DNA of `docs/design.md` (a clean product with stickers 
   fresh clone or worktree before the api OR web tests.
 - `pnpm --filter @app/api test:run` / `pnpm --filter @app/web test:run` — one app's tests (faster loop).
 - `pnpm dev` — API on :3000, the worker (its own process, `apps/api/src/worker.ts`) and web on :5173; the web dev server proxies `/api` to the API.
-- `pnpm bot:auto -- --email <address> --strategy <key>` — development only (testnet, never production): makes one person's bot automatic so the worker trades it, until the real mode change exists (`feature/engine-manual-api`).
+- `pnpm bot:auto -- --email <address> --strategy <key>` — development only (testnet, never production): makes one person's bot automatic WITHOUT the password the real mode change (`PUT /api/connections/:id/mode`) asks for, so a walk on the testnet needs no sign-in.
+- `pnpm bots:clear-test` — development only (testnet, never production): shows the bots made before a mode existed, with their orders, and `-- --confirm` deletes them.
 - `pnpm db:ping` / `pnpm db:indexes` — verify the DB connection / create the money-safety indexes.
 - `pnpm admin:grant -- <email>` — the only way an account becomes an admin (nothing in the product does it).
 - `pnpm admin:finish-deletions` — finishes the erasure of an account whose deletion was cut off (`closing`); safe to run twice.
@@ -163,6 +164,7 @@ The user's full Git standards (2026-11-02) are `docs/git.md`; read it when a tas
   classified in the map and erased with the account. The days a visitor's message is
   kept are one constant, `CONTACT_VISITOR_MESSAGE_DAYS` in `@app/shared`: the database expiry, the notice under the
   contact form and the privacy policy all read it - moving the number changes the policy text, so its version moves too (the fingerprint test fails until it does).
+- Manual mode (`docs/engine.md`, "Manual mode"): a manual bot gets a proposal per signal instead of an order. Approving is ONE atomic claim (id AND owner, still waiting, cap not passed by the database's clock) and then the order under the unique (signal, bot) index; pressed twice it trades once, and no request calls the exchange. Approve and skip are written to the security log BEFORE they happen. Turning a bot to automatic asks for the documents, the password on the login lock and the code when two-factor is on, claimed before they are looked at.
 - Email links are single-use and only their SHA-256 is stored. Verification: 24h, redeemed only by
   the signed-in account it was issued to, and only against the address it was sent to - an unverified
   account that mistyped it moves the address itself, with the current password, and gets a fresh link

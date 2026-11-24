@@ -8,6 +8,7 @@ import {
   ORDER_MAX_ATTEMPTS,
   ORDER_VALIDITY_MS,
   SIGNAL_LOCK_MS,
+  SIGNAL_REQUEUE_DELAY_MS,
   TRANSIENT_RETRY_DELAYS_MS,
   UNCONFIRMED_AFTER_MS,
 } from './engine.constants.js';
@@ -46,5 +47,10 @@ describe('the relations between the engine numbers', () => {
 
   it('keeps a sent order open far longer than one "could not ask" round', () => {
     expect(UNCONFIRMED_AFTER_MS).toBeGreaterThan(ORDER_VALIDITY_MS);
+  });
+
+  it('puts a signal back for a moment only: long enough not to spin, far shorter than the lock a stuck signal is held for', () => {
+    expect(SIGNAL_REQUEUE_DELAY_MS).toBeGreaterThan(0);
+    expect(SIGNAL_REQUEUE_DELAY_MS).toBeLessThan(SIGNAL_LOCK_MS / 10);
   });
 });

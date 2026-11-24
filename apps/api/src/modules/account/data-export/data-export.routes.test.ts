@@ -628,6 +628,7 @@ describe('what the file holds', () => {
       'account',
       'bots',
       'orders',
+      'proposals',
       'consents',
       'devices',
       'securityLog',

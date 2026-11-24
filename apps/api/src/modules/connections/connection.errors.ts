@@ -52,6 +52,27 @@ export class SignalInProgressError extends AppError {
   }
 }
 
+/**
+ * The change of a bot's mode could not be written in the security log first, so it was not made (`docs/engine.md`, "Manual mode"):
+ * a change that cannot be recorded does not happen.
+ */
+export class ModeChangeNotRecordedError extends AppError {
+  constructor() {
+    super('The change could not be recorded, so it was not made', 503, 'MODE_CHANGE_NOT_RECORDED');
+  }
+}
+
+/** The bot already trades in the mode that was asked for. */
+export const modeUnchanged = () =>
+  new ConflictError('This bot already trades in that mode', 'MODE_UNCHANGED');
+
+/** The mode moved while the request was in flight: the owner is asked to look again. */
+export const modeChangedConcurrently = () =>
+  new ConflictError(
+    "This bot's mode just changed - check it and try again",
+    'MODE_CHANGED_CONCURRENTLY',
+  );
+
 /** The user already runs a bot on this strategy (the unique index on user and strategy says the same at the write). */
 export const alreadyConnectedToBot = () =>
   new ConflictError('Already connected to this bot', 'ALREADY_CONNECTED_TO_BOT');

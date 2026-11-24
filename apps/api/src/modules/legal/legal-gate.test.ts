@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RequestHandler } from 'express';
 import { describe, expect, it } from 'vitest';
+import { createTestEnv } from '../../test/helpers.js';
 import { createConnectionsRouter } from '../connections/connection.routes.js';
 
 /**
@@ -31,6 +32,8 @@ const MOUNTS: Readonly<Record<string, Gate>> = {
   // TradingView's server calls it: no account, no session, no cookie - there is nobody whose acceptance could be asked.
   '/api/webhooks': 'open',
   '/api/connections': 'per-route',
+  // Seeing, approving and skipping what a manual bot is offered: an approved sell is the way out of a position, so it stays open (decided 2026-11-23).
+  '/api/proposals': 'open',
   '/api/admin/bots': 'closed',
   '/api/admin/users': 'closed',
   '/api/admin/audit': 'closed',
@@ -92,21 +95,28 @@ interface RouteLayer {
 }
 
 /** What each route of the connections router is meant to be: what shows or stops a bot is open. */
-const CONNECTION_ROUTES: Readonly<Record<string, 'open' | 'closed' | 'resume-only'>> = {
+const CONNECTION_ROUTES: Readonly<Record<string, 'open' | 'closed' | 'conditional'>> = {
   'POST /': 'closed',
   'GET /': 'open',
   'GET /:id': 'open',
   'PUT /:id/account/key': 'closed',
   'POST /:id/account/check': 'closed',
   'PUT /:id/account': 'closed',
-  'PATCH /:id/status': 'resume-only',
+  // Closed only when it turns a bot ON (resume) or to AUTOMATIC (the mode): pausing and going back to manual are always open.
+  'PATCH /:id/status': 'conditional',
+  'PUT /:id/mode': 'conditional',
   'DELETE /:id': 'open',
 };
 
 describe('the routes of the connections router', () => {
   const requireAuth: RequestHandler = (_req, _res, next) => next();
   const requireLegal: RequestHandler = (_req, _res, next) => next();
-  const router = createConnectionsRouter({ service: {} as never, requireAuth, requireLegal });
+  const router = createConnectionsRouter({
+    env: createTestEnv(),
+    service: {} as never,
+    requireAuth,
+    requireLegal,
+  });
   const routes = (router as unknown as { stack: RouteLayer[] }).stack.flatMap((layer) =>
     layer.route === undefined
       ? []

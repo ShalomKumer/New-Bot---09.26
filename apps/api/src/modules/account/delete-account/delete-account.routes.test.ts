@@ -30,6 +30,7 @@ import { ContactMessageModel } from '../../contact/contact-message.model.js';
 import { ContactReplyModel } from '../../contact/contact-reply.model.js';
 import { ConsentModel } from '../../legal/consent.model.js';
 import { OrderModel } from '../../orders/order.model.js';
+import { ProposalModel } from '../../proposals/proposal.model.js';
 import { UserModel } from '../../users/user.model.js';
 import { DataExportTokenModel } from '../data-export/data-export-token.model.js';
 import { EmailChangeTokenModel } from '../email-change/email-change-token.model.js';
@@ -613,6 +614,21 @@ describe('what is erased, and what is kept', () => {
       symbol: 'BTCUSDT',
       side: 'buy',
       clientOrderId: `order-${tag}`,
+    });
+    await ProposalModel.create({
+      signalId: new Types.ObjectId(),
+      connectionId: connection._id,
+      userId,
+      strategyId: strategy!._id,
+      exchange: 'binance',
+      symbol: 'BTCUSDT',
+      side: 'buy',
+      price: '45000.5',
+      accountExchangeUid: `uid-${tag}`,
+      accountLabel: 'BTC sub-account',
+      signalReceivedAt: new Date('2026-01-01T10:00:00Z'),
+      warnAt: new Date('2026-01-01T10:30:00Z'),
+      expiresAt: new Date('2026-01-02T10:00:00Z'),
     });
     await EmailVerificationTokenModel.create({
       userId,

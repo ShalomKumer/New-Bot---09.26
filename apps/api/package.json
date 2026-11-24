@@ -17,6 +17,7 @@
     "admin:reset-2fa": "tsx src/scripts/reset-2fa.ts",
     "signal:send": "tsx src/scripts/send-signal.ts",
     "bot:auto": "tsx src/scripts/mark-bot-auto.ts",
+    "bots:clear-test": "tsx src/scripts/clear-test-bots.ts",
     "testnet:try": "tsx src/scripts/testnet-try.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest",

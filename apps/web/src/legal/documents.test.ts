@@ -40,6 +40,11 @@ const PUBLISHED: Readonly<Record<LegalDocument, readonly { version: string; sha2
       version: '2026-11-21',
       sha256: '2a5393a60c199480806f22c27d159d55a59ec01e5af4fb2b7f135355ce0f5f67',
     },
+    // What a manual bot is offered and what the person decided (the decision and its time), and the mode of a bot - iron rule L1.
+    {
+      version: '2026-11-24',
+      sha256: '5668c64e5c1119afc2342a286815dd42beb7c8971097c5303c6b91754fa89b26',
+    },
   ],
   risk: [
     {

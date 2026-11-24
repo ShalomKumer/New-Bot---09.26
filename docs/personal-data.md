@@ -51,6 +51,7 @@ newest rows (empty for nearly everyone):
 | `account`     | `users`                                               | Email, name, role, status, the Google id (an identifier, not a credential), versions of the documents accepted, dates; and `hasPassword`.                                                                                                                                                                                                               |
 | `bots`        | `connections`                                         | Each bot with its strategy's key and name, its exchange sub-account (label, reference, uid, permissions, state). **No key or secret.**                                                                                                                                                                                                                  |
 | `orders`      | `orders`                                              | Every field of an order the person can use. Not the diagnostic text, nor the exchange's raw reply.                                                                                                                                                                                                                                                      |
+| `proposals`   | `proposals`                                           | What a manual bot was offered for each signal (the act, the symbol, the alert's price, the account as it was, the times) and what the person decided and when. Not the internal marker the worker uses to finish an approval.                                                                                                                           |
 | `consents`    | `consents`                                            | What was accepted, which version, from where (the evidence).                                                                                                                                                                                                                                                                                            |
 | `devices`     | `refreshsessions`                                     | When the sign-in began, from which address and browser, until when. Not the tokens.                                                                                                                                                                                                                                                                     |
 | `messages`    | `contactmessages` written **by the account**          | What the person wrote to the operator: its `id`, the topic, the text, whether it was handled and when, the time of its last message, who wrote the last reply, when the person read it and when it was opened again. Not who handled it. **Not a visitor's message that happens to carry the person's address** - nobody proved the address was theirs. |
@@ -140,12 +141,12 @@ but irreversible, so it asks one thing more: a box saying the deletion is final.
 4. **`/account-deleted`** - public: the confirm page moves there first (its sign-in guard would otherwise send the
    person to sign in) and this page ends the session in the browser, only when arrived at from the deletion.
 
-| What                                                                                                                | Becomes of it                                                                      |
-| ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| The account, its bots and exchange keys, orders, devices (sessions), every email link and short-lived sign-in state | **Erased**                                                                         |
-| `consents` (what was accepted, and when) and `auditlogs` (the security log)                                         | **Kept**, as the privacy policy says, found by an account id that now names nobody |
-| `ClosedAccount`                                                                                                     | **Kept**: the id, the date and the fingerprint of the address                      |
-| The address and the Google id                                                                                       | Free again: the same person (or anyone) can register with them                     |
+| What                                                                                                                           | Becomes of it                                                                      |
+| ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| The account, its bots and exchange keys, orders, proposals, devices (sessions), every email link and short-lived sign-in state | **Erased**                                                                         |
+| `consents` (what was accepted, and when) and `auditlogs` (the security log)                                                    | **Kept**, as the privacy policy says, found by an account id that now names nobody |
+| `ClosedAccount`                                                                                                                | **Kept**: the id, the date and the fingerprint of the address                      |
+| The address and the Google id                                                                                                  | Free again: the same person (or anyone) can register with them                     |
 
 The erasure itself (`eraseAccountData`, `closeAccount`) refuses an account that is not `closing`, and refuses to erase by a
 field the schema does not have (a filter Mongoose drops would match every row), so nothing but the claim can start it.
@@ -249,8 +250,9 @@ address that verified meanwhile does not outlive its account); a release does no
 - **The log is no longer untouched:** the only change the application makes to an entry is this removal of addresses
   when its owner is deleted - an insert-only database role for `auditlogs` would stop deletions at `closing`
   (`docs/database.md`).
-- **Orders:** the model exists and nothing writes it yet (the signal worker). The map classifies it now so the worker
-  cannot add a field that is exported by default - revisit `error` and `exchangeResponse` with it.
+- **Orders and proposals:** the worker writes orders (`feature/engine-worker`) and the fan-out and the approval write proposals
+  (`feature/engine-manual-api`). Both are classified field by field, so a field added later is not exported by default: `error` and
+  `exchangeResponse` of an order stay out, and so does `orderWrittenAt` of a proposal. Proposals are erased with the bot and with the account.
 
 ## Tests
 

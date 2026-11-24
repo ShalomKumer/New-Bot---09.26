@@ -1,13 +1,17 @@
 import { Router, type RequestHandler } from 'express';
 import { currentUser, idParam } from '../../platform/http/request-helpers.js';
 import { requireJsonBody, validateBody } from '../../platform/http/validate.js';
+import type { Env } from '../../platform/env.js';
 import { metaOf } from '../auth/middleware/request-meta.js';
+import { authRateLimit as limiter } from '../auth/middleware/rate-limit.js';
 import {
+  changeConnectionModeSchema,
   changeConnectionStatusSchema,
   checkConnectionAccountSchema,
   createConnectionSchema,
   replaceConnectionKeySchema,
   switchConnectionAccountSchema,
+  type ChangeConnectionModeInput,
   type ChangeConnectionStatusInput,
   type CheckConnectionAccountInput,
   type CreateConnectionInput,
@@ -17,6 +21,7 @@ import {
 import type { ConnectionService } from './connection.service.js';
 
 export interface ConnectionRouterDependencies {
+  readonly env: Env;
   readonly service: ConnectionService;
   readonly requireAuth: RequestHandler;
   /**
@@ -30,10 +35,11 @@ export interface ConnectionRouterDependencies {
 /**
  * Mounted at `/api/connections`. Every route is scoped to the caller's own connections.
  *
- * Open without the legal documents: list, get, pause, delete.
- * Closed: start, resume, check/move to another account, replace the key (`docs/legal.md`).
+ * Open without the legal documents: list, get, pause, delete, and the change of a bot to MANUAL (the safe direction).
+ * Closed: start, resume, check/move to another account, replace the key, and the change to AUTOMATIC (`docs/legal.md`).
  */
 export const createConnectionsRouter = ({
+  env,
   service,
   requireAuth,
   requireLegal,
@@ -44,6 +50,12 @@ export const createConnectionsRouter = ({
   // Only turning a bot ON needs the documents; pausing it never does.
   const resumeNeedsLegal: RequestHandler = (req, res, next) => {
     if ((req.body as ChangeConnectionStatusInput).status === 'active') requireLegal(req, res, next);
+    else next();
+  };
+
+  // Only turning a bot to AUTOMATIC needs the documents; going back to manual never does.
+  const autoNeedsLegal: RequestHandler = (req, res, next) => {
+    if ((req.body as ChangeConnectionModeInput).mode === 'auto') requireLegal(req, res, next);
     else next();
   };
 
@@ -138,6 +150,25 @@ export const createConnectionsRouter = ({
       const connection = await service.changeStatus(
         idParam(req),
         req.body as ChangeConnectionStatusInput,
+        user.id,
+        metaOf(req),
+      );
+      res.json({ connection });
+    },
+  );
+
+  // The change of how a bot trades. Validated first (the shape decides whether a password is needed), then the documents for automatic.
+  router.put(
+    '/:id/mode',
+    limiter(env, 10, 15),
+    requireJsonBody,
+    validateBody(changeConnectionModeSchema),
+    autoNeedsLegal,
+    async (req, res) => {
+      const user = currentUser(req);
+      const connection = await service.changeMode(
+        idParam(req),
+        req.body as ChangeConnectionModeInput,
         user.id,
         metaOf(req),
       );

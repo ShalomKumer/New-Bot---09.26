@@ -193,4 +193,37 @@ describe('diagnoseBlockedBot', () => {
       'locked',
     );
   });
+
+  it('takes a bot for an automatic order only while the bot is automatic', async () => {
+    const { bot, account } = await setup();
+    await ConnectionModel.updateOne({ _id: bot._id }, { mode: 'manual' });
+
+    const refused = await acquireBotLock({
+      connectionId: bot._id,
+      account,
+      requireActive: true,
+      requireAuto: true,
+    });
+    const allowed = await acquireBotLock({ connectionId: bot._id, account, requireActive: true });
+
+    expect(refused).toBeNull();
+    expect(allowed).not.toBeNull();
+  });
+
+  it('names a manual bot as the reason, but only when an automatic order asked', async () => {
+    const { bot, account } = await setup();
+    await ConnectionModel.updateOne({ _id: bot._id }, { mode: 'manual' });
+
+    expect(
+      await diagnoseBlockedBot({
+        connectionId: bot._id,
+        account,
+        requireActive: true,
+        requireAuto: true,
+      }),
+    ).toBe('mode_changed');
+    expect(await diagnoseBlockedBot({ connectionId: bot._id, account, requireActive: true })).toBe(
+      'locked',
+    );
+  });
 });

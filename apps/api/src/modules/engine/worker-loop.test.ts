@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createExchangeAdapterRegistry } from '../../exchanges/adapter.js';
-import { OrderModel, SignalModel } from '../../platform/db/models.js';
+import { OrderModel, ProposalModel, SignalModel } from '../../platform/db/models.js';
 import { createLogger } from '../../platform/logger.js';
 import {
   seedBot,
+  seedProposal,
   seedSignal,
   seedStrategy,
   seedUser,
@@ -251,3 +252,138 @@ const createTestLoggerTo = (lines: string[]) =>
   createLogger(createTestEnv({ LOG_LEVEL: 'debug' }), {
     write: (line: string) => void lines.push(line),
   });
+
+describe('runTick with a manual bot', () => {
+  const manualBot = async (strategy: Awaited<ReturnType<typeof seedStrategy>>) =>
+    seedBot({
+      userId: (await seedUser())._id,
+      strategyId: strategy._id,
+      mode: 'manual',
+      createdAt: new Date(Date.now() - 3_600_000),
+    });
+
+  it('turns a signal into a proposal that waits and sends nothing', async () => {
+    const exchange = createFakeExchange();
+    const strategy = await seedStrategy();
+    const bot = await manualBot(strategy);
+    const signal = await seedSignal(strategy._id, { receivedAt: new Date(Date.now() - 30_000) });
+
+    const result = await runTick(depsFor(exchange));
+
+    expect(result).toEqual({ signals: 1, bots: 0 });
+    expect(
+      await ProposalModel.findOne({ signalId: signal._id, connectionId: bot._id }),
+    ).toMatchObject({
+      state: 'waiting',
+    });
+    expect(await OrderModel.countDocuments()).toBe(0);
+    expect(exchange.placements).toHaveLength(0);
+  });
+
+  it('trades an approval in the very tick that finds it, on the same path as an automatic order', async () => {
+    const exchange = createFakeExchange();
+    const strategy = await seedStrategy();
+    const bot = await manualBot(strategy);
+    const signal = await seedSignal(strategy._id, {
+      receivedAt: new Date(Date.now() - 40 * 60_000),
+      status: 'completed',
+    });
+    // Approved a moment ago, 40 minutes after the alert; the request that approved it died before it wrote the order.
+    const proposal = await seedProposal(bot, signal, {
+      state: 'approved',
+      decidedAt: new Date(Date.now() - 1_000),
+    });
+
+    const result = await runTick(depsFor(exchange));
+
+    expect(result.bots).toBe(1);
+    const order = await OrderModel.findOne({ signalId: signal._id });
+    expect(order?.status).toBe('filled');
+    expect(order?.approvedAt).toEqual(proposal.decidedAt);
+    expect(exchange.placements).toHaveLength(1);
+    expect((await ProposalModel.findById(proposal._id))?.orderWrittenAt).toBeDefined();
+  });
+
+  it('expires a proposal whose cap passed, and sends nothing', async () => {
+    const exchange = createFakeExchange();
+    const strategy = await seedStrategy();
+    const bot = await manualBot(strategy);
+    const signal = await seedSignal(strategy._id, {
+      receivedAt: new Date(Date.now() - 48 * 3_600_000),
+      status: 'completed',
+    });
+    const proposal = await seedProposal(bot, signal);
+
+    await runTick(depsFor(exchange));
+
+    expect((await ProposalModel.findById(proposal._id))?.state).toBe('expired');
+    expect(exchange.placements).toHaveLength(0);
+  });
+
+  it('cancels a proposal whose bot was paused, and an approval of it would be refused meanwhile', async () => {
+    const exchange = createFakeExchange();
+    const strategy = await seedStrategy();
+    const bot = await manualBot(strategy);
+    const signal = await seedSignal(strategy._id, {
+      receivedAt: new Date(Date.now() - 60_000),
+      status: 'completed',
+    });
+    const proposal = await seedProposal(bot, signal);
+    await bot.updateOne({ status: 'paused' });
+
+    await runTick(depsFor(exchange));
+
+    expect((await ProposalModel.findById(proposal._id))?.state).toBe('cancelled');
+  });
+
+  it('goes on to the orders when the stages of the proposals fail', async () => {
+    const exchange = createFakeExchange();
+    const strategy = await seedStrategy();
+    await seedBot({
+      userId: (await seedUser())._id,
+      strategyId: strategy._id,
+      createdAt: new Date(Date.now() - 3_600_000),
+    });
+    await seedSignal(strategy._id, { receivedAt: new Date(Date.now() - 30_000) });
+    vi.spyOn(ProposalModel, 'find').mockImplementation(() => {
+      throw new Error('the database went away');
+    });
+    vi.spyOn(ProposalModel, 'updateMany').mockRejectedValue(new Error('the database went away'));
+
+    const result = await runTick(depsFor(exchange));
+    vi.restoreAllMocks();
+
+    expect(result).toEqual({ signals: 1, bots: 1 });
+    expect(exchange.placements).toHaveLength(1);
+  });
+
+  it('does not let one strategy that waits for an earlier signal delay the signals of another', async () => {
+    const exchange = createFakeExchange();
+    const stuck = await seedStrategy();
+    await manualBot(stuck);
+    const free = await seedStrategy();
+    await seedBot({
+      userId: (await seedUser())._id,
+      strategyId: free._id,
+      createdAt: new Date(Date.now() - 3_600_000),
+    });
+    // The earlier signal of the first strategy is held by another worker that is alive.
+    await seedSignal(stuck._id, {
+      receivedAt: new Date(Date.now() - 50_000),
+      status: 'processing',
+      attempts: 1,
+      lockedAt: new Date(),
+      lockedBy: 'worker-b',
+    });
+    const waiting = await seedSignal(stuck._id, { receivedAt: new Date(Date.now() - 40_000) });
+    const independent = await seedSignal(free._id, { receivedAt: new Date(Date.now() - 30_000) });
+
+    const result = await runTick(depsFor(exchange));
+
+    // Only the independent one is done: a signal that was put back to wait is not counted.
+    expect(result.signals).toBe(1);
+    expect((await SignalModel.findById(waiting._id))?.status).toBe('pending');
+    expect((await SignalModel.findById(independent._id))?.status).toBe('completed');
+    expect(exchange.placements).toHaveLength(1);
+  });
+});

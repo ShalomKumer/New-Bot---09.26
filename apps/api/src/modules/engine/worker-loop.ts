@@ -6,6 +6,9 @@ import { runOrders } from './execution/run-orders.js';
 import { claimNextSignal } from './fan-out/claim-signal.js';
 import { fanOutSignal } from './fan-out/fan-out-signal.js';
 import { reapStuckSignals } from './fan-out/signal-reaper.js';
+import { expireProposals } from './proposals/expire-proposals.js';
+import { finishApprovals } from './proposals/finish-approvals.js';
+import { reconcileProposals } from './proposals/reconcile-proposals.js';
 
 /** Everything one tick of the worker needs. The clock is injected so a test can let time pass. */
 export interface EngineDependencies {
@@ -23,7 +26,8 @@ const errorName = (error: unknown): string => (error instanceof Error ? error.na
 
 /**
  * One pass of the worker, in this order: give back the signals whose worker went quiet; fan out the signals that are waiting, oldest first
- * (each into one order per bot that may trade it); then work on the bots whose orders are due. A signal that cannot be fanned out is logged
+ * (each into one order per automatic bot and one proposal per manual bot that may trade it); finish the approvals whose order was not written,
+ * close the proposals that can no longer be traded and the ones whose cap passed; then work on the bots whose orders are due. A signal that cannot be fanned out is logged
  * by the error's name only and left `processing`: the reaper gives it back after its lock, and the fan-out is safe to run again.
  */
 export const runTick = async (
@@ -47,13 +51,27 @@ export const runTick = async (
     }
     if (signal === null) break;
     try {
-      await fanOutSignal({ signal, now: deps.now });
-      signals += 1;
+      const result = await fanOutSignal({ signal, now: deps.now, workerId: deps.workerId });
+      // A signal put back to wait for an earlier one of its strategy is not done: it is claimed again after a moment.
+      if (!result.deferred) signals += 1;
     } catch (error) {
       deps.logger.error(
         { signalId: signal._id.toString(), error: errorName(error) },
         'A signal could not be fanned out; it is left for the reaper',
       );
+    }
+  }
+
+  // The proposals, each stage on its own like the rest: approvals first, so an order made now is worked on in this very tick.
+  for (const [stage, run] of [
+    ['finish the approvals', finishApprovals],
+    ['close the proposals that cannot be traded', reconcileProposals],
+    ['expire the proposals', expireProposals],
+  ] as const) {
+    try {
+      await run({ now: deps.now });
+    } catch (error) {
+      deps.logger.error({ error: errorName(error) }, `The worker could not ${stage}`);
     }
   }
 

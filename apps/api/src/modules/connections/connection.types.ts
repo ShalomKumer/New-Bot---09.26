@@ -3,6 +3,7 @@ import type { BotStatus, ExchangeId } from '@app/shared';
 import type { RequestMeta } from '../auth/auth.types.js';
 import type { Connection } from './connection.model.js';
 import type {
+  ChangeConnectionModeInput,
   ChangeConnectionStatusInput,
   CheckConnectionAccountInput,
   CreateConnectionInput,
@@ -78,6 +79,16 @@ export interface ConnectionService {
   changeStatus(
     id: string,
     input: ChangeConnectionStatusInput,
+    userId: string,
+    meta: RequestMeta,
+  ): Promise<ConnectionView>;
+  /**
+   * Changes how the bot trades. To `auto` asks the password and the code (when two-factor is on), claimed on the locks before they are
+   * looked at; every change is written to the security log before it is made.
+   */
+  changeMode(
+    id: string,
+    input: ChangeConnectionModeInput,
     userId: string,
     meta: RequestMeta,
   ): Promise<ConnectionView>;

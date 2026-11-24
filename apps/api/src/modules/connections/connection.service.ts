@@ -3,9 +3,11 @@ import type { Logger } from '../../platform/logger.js';
 import { loadEncryptionKey } from '../../platform/crypto/secret-box.js';
 import type { ExchangeAdapterRegistry } from '../../exchanges/adapter.js';
 import { createAuditService } from '../audit/audit.service.js';
+import type { TwoFactorService } from '../auth/two-factor/two-factor.service.js';
 import { createLegalService } from '../legal/legal.service.js';
 import { createFailureRecorder } from './connection.helpers.js';
 import type { ConnectionService } from './connection.types.js';
+import { createChangeMode } from './use-cases/change-mode.js';
 import { createChangeStatus } from './use-cases/change-status.js';
 import { createCheckAccount } from './use-cases/check-account.js';
 import { createCreateConnection } from './use-cases/create.js';
@@ -43,10 +45,13 @@ export const createConnectionService = ({
   env,
   logger,
   adapters,
+  twoFactor,
 }: {
   env: Env;
   logger: Logger;
   adapters: ExchangeAdapterRegistry;
+  /** The one two-factor service of the app: a mode change to automatic asks for the code through it, on the same code lock. */
+  twoFactor: TwoFactorService;
 }): ConnectionService => {
   const encryptionKey = loadEncryptionKey(env.ENCRYPTION_KEY);
   const audit = createAuditService(logger);
@@ -63,6 +68,7 @@ export const createConnectionService = ({
     checkAccount: createCheckAccount({ verifyNewAccount, failureRecorder }),
     switchAccount: createSwitchAccount({ audit, encryptionKey, verifyNewAccount, failureRecorder }),
     changeStatus: createChangeStatus({ audit }),
+    changeMode: createChangeMode({ audit, twoFactor }),
     remove: createRemoveConnection({ audit }),
   };
 };

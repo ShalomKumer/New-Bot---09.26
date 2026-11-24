@@ -74,6 +74,8 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<AuditAction, string>> = {
   'guide.image_uploaded': 'העלאת תמונה למדריך',
   'guide.saved': 'שמירת מדריך',
   'legal.accept': 'אישור מסמכים',
+  'proposal.approve': 'אישור הצעת מסחר',
+  'proposal.skip': 'דילוג על הצעת מסחר',
   'webhook.refused': 'התראה נדחתה',
 };
 
@@ -90,6 +92,7 @@ const AREA_LABELS: Readonly<Record<AuditArea, string>> = {
   account: 'החשבון',
   connection: 'בוטים וחשבונות בבורסה',
   bot: 'אסטרטגיות',
+  proposal: 'הצעות מסחר',
   legal: 'מסמכים והסכמות',
   guide: 'מדריכי חיבור',
   contact: 'פניות למפעיל',
@@ -101,6 +104,7 @@ const AREA_ORDER: readonly AuditArea[] = [
   'account',
   'connection',
   'bot',
+  'proposal',
   'legal',
   'guide',
   'contact',

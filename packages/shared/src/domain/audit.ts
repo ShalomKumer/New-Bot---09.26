@@ -74,6 +74,8 @@ export const AUDIT_ACTIONS = [
   'guide.image_uploaded',
   'guide.saved',
   'legal.accept',
+  'proposal.approve',
+  'proposal.skip',
   'webhook.refused',
 ] as const;
 

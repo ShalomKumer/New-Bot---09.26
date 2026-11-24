@@ -13,9 +13,9 @@ export type MarkResult =
   'marked' | 'already_auto' | 'user_not_found' | 'strategy_not_found' | 'bot_not_found';
 
 /**
- * A DEVELOPMENT helper (`pnpm bot:auto`): makes one person's bot on one strategy automatic, so the worker can trade it on the testnet before the
- * real mode change exists (it comes with `feature/engine-manual-api`, and asks for the password or a code). It is not a way the product
- * changes a mode, and `developmentOnlyProblem` keeps it out of production. The change is on the record.
+ * A DEVELOPMENT helper (`pnpm bot:auto`): makes one person's bot on one strategy automatic WITHOUT the password or the code that
+ * `PUT /api/connections/:id/mode` asks for, so a walk on the testnet needs no sign-in. It is not a way the product changes a mode, and
+ * `developmentOnlyProblem` keeps it out of production. The change is on the record.
  */
 export const markBotAuto = async ({
   email,

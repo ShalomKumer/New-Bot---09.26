@@ -46,6 +46,12 @@ const signalSchema = new Schema(
     receivedAt: { type: Date, required: true, default: Date.now },
     processedAt: { type: Date },
 
+    /**
+     * The earliest the signal is claimed again, set when it was put back to wait for an earlier signal of its strategy
+     * (`engine/fan-out/requeue-signal.ts`). Absent means now. Internal scheduling: the claim skips a signal until then.
+     */
+    nextClaimAt: { type: Date },
+
     /** How many times the worker has claimed this signal. Caps runaway retries. */
     attempts: { type: Number, required: true, default: 0, min: 0 },
     /** Set when claimed; the reaper uses it to spot a worker that died mid-run. */

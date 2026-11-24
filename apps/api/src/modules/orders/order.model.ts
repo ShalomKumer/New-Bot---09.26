@@ -36,6 +36,12 @@ const orderSchema = new Schema(
     /** The earliest the worker works on this order again (a retry, or the pause before "the exchange has no such order" counts). Absent means now. */
     nextAttemptAt: { type: Date },
 
+    /**
+     * When the owner approved the proposal this order was made from. Absent for an automatic bot's order. The time between the signal
+     * and the approval is this minus `signalReceivedAt`, and `notAfter` is counted from here, not from the signal.
+     */
+    approvedAt: { type: Date },
+
     /** Why an order that never ran was skipped. Set only with the status `skipped`. */
     skipReason: { type: String, enum: orderSkipReasonSchema.options },
 

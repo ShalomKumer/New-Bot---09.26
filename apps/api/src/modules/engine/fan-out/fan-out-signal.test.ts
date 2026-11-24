@@ -35,7 +35,7 @@ describe('fanOutSignal', () => {
 
     const result = await fanOutSignal({ signal, now: () => NOW });
 
-    expect(result).toEqual({ ordersCreated: 1 });
+    expect(result).toMatchObject({ ordersCreated: 1, deferred: false });
     const [order] = await ordersOf();
     expect(order).toMatchObject({
       signalId: signal._id,
@@ -88,7 +88,7 @@ describe('fanOutSignal', () => {
     await fanOutSignal({ signal, now: () => NOW });
     const second = await fanOutSignal({ signal, now: () => NOW });
 
-    expect(second).toEqual({ ordersCreated: 0 });
+    expect(second).toMatchObject({ ordersCreated: 0, deferred: false });
     expect(await ordersOf()).toHaveLength(1);
   });
 
@@ -150,7 +150,7 @@ describe('fanOutSignal', () => {
           void (await ConnectionModel.updateOne({ _id: botId }, { $unset: { mode: 1 } })),
       ],
       [
-        'it is manual (its proposals come with the manual API)',
+        'it is manual (it gets a proposal, never an order)',
         async ({ botId }) =>
           void (await ConnectionModel.updateOne({ _id: botId }, { mode: 'manual' })),
       ],
@@ -178,7 +178,7 @@ describe('fanOutSignal', () => {
 
       const result = await fanOutSignal({ signal, now: () => NOW });
 
-      expect(result).toEqual({ ordersCreated: 0 });
+      expect(result).toMatchObject({ ordersCreated: 0, deferred: false });
       expect(await ordersOf()).toHaveLength(0);
       // The signal is still over: nobody was left out by accident, so it is not given back.
       expect((await SignalModel.findById(signal._id))?.status).toBe('completed');
@@ -207,7 +207,7 @@ describe('when an order of the signal is written by someone else at the same mom
     const result = await fanOutSignal({ signal, now: () => NOW });
     clash.mockRestore();
 
-    expect(result).toEqual({ ordersCreated: 0 });
+    expect(result).toMatchObject({ ordersCreated: 0, deferred: false });
     expect((await SignalModel.findById(signal._id))?.status).toBe('completed');
   });
 
