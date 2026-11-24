@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes, useLocation } from 'react-router';
+import { Route, Routes, useLocation, useNavigate } from 'react-router';
 import { CURRENT_LEGAL_VERSIONS } from '@app/shared';
 import { describe, expect, it } from 'vitest';
 import type { GuideStep } from '@app/shared';
@@ -22,6 +22,19 @@ const IMAGE_ID = 'a'.repeat(24);
 const Where = () => {
   const { search } = useLocation();
   return <p data-testid="where">{search}</p>;
+};
+
+/** Moves the same page instance to the start path of another strategy, as a change of the address would. */
+const GoToOther = () => {
+  const navigate = useNavigate();
+  return (
+    <button
+      type="button"
+      onClick={() => void navigate('/strategies/bot-2/start?exchange=binance&step=1')}
+    >
+      to another strategy
+    </button>
+  );
 };
 
 const renderPage = (botsClient = createFakeBotsClient(), route = START) => {
@@ -385,6 +398,34 @@ describe('StartTradingPage', () => {
 
       expect(await screen.findByRole('radio', { name: AUTO })).toBeChecked();
       expect(where()).toBe('?exchange=binance&step=mode');
+    });
+
+    it('never takes a mode chosen for one strategy as the choice for another', async () => {
+      const client = setup();
+      renderApp(
+        <Routes>
+          <Route
+            path="/strategies/:id/start"
+            element={
+              <>
+                <StartTradingPage />
+                <Where />
+                <GoToOther />
+              </>
+            }
+          />
+        </Routes>,
+        { route: `${START}?exchange=binance`, botsClient: client },
+      );
+      await pastMode(AUTO);
+      await screen.findByRole('heading', { level: 2, name: 'פתיחת תת-חשבון' });
+
+      await userEvent.click(screen.getByRole('button', { name: 'to another strategy' }));
+
+      // The same page instance now shows the other strategy: its mode step is asked, with nothing chosen.
+      await waitFor(() => expect(client.getBot).toHaveBeenCalledWith('bot-2'));
+      expect(await screen.findByRole('radio', { name: AUTO })).not.toBeChecked();
+      expect(screen.getByRole('heading', { level: 2, name: 'מצב המסחר' })).toBeInTheDocument();
     });
 
     it('is not on the path that moves a bot to another account: that bot keeps its mode', async () => {

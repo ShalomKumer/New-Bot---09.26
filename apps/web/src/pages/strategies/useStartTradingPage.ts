@@ -33,7 +33,14 @@ export const useStartTradingPage = () => {
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
-  const [mode, setMode] = useState<ConnectionMode | null>(null);
+  // The choice is remembered WITH the strategy it was made for: a mode chosen for one strategy is never taken for another's, whatever way
+  // the same page instance came to show it.
+  const [chosen, setChosen] = useState<{
+    readonly for: string | undefined;
+    readonly mode: ConnectionMode;
+  } | null>(null);
+  const mode = chosen !== null && chosen.for === id ? chosen.mode : null;
+  const setMode = (picked: ConnectionMode) => setChosen({ for: id, mode: picked });
 
   useEffect(() => {
     if (id === undefined) return;
