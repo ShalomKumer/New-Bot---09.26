@@ -9,6 +9,8 @@ export interface EligibleConnection {
   readonly exchange: ExchangeId;
   readonly exchangeUid: string;
   readonly accountLabel: string;
+  /** How the bot trades: an automatic bot gets an order, a manual bot a proposal. */
+  readonly mode: 'auto' | 'manual';
 }
 
 /** What the fan-out needs to know about the signal it works on. */
@@ -17,14 +19,18 @@ export interface FanOutSignal {
   readonly botId: Types.ObjectId;
   readonly action: 'buy' | 'sell';
   readonly symbol: string;
+  /** The alert's price, a decimal string: a manual bot's proposal shows it. */
+  readonly price: string;
   readonly receivedAt: Date;
+  /** The worker that claimed it (a signal put back is put back by its holder only). */
+  readonly lockedBy?: string | null | undefined;
 }
 
 /**
  * The bots that may trade a signal (docs/engine.md, "From a signal to an order"). Five checks, all of them ours to make here:
  * the strategy is `active`; the bot is `active`; its account is usable; its owner is `active` (neither suspended nor closing); and the
  * bot was made BEFORE the signal came (a deleted and restarted bot is a new one and never gets an older signal). A sixth, the bot's
- * mode: only `auto` is traded - a bot with no mode never is, and a manual bot's proposals come with the manual API.
+ * mode: `auto` gets an order and `manual` a proposal - both NAMED, so a bot with no mode (or any other value) gets neither.
  *
  * It does NOT ask whether the owner accepted the newest documents: the bot keeps trading and the site keeps asking (decided 2026-11-23).
  * It never calls the exchange.
@@ -38,12 +44,12 @@ export const findEligibleConnections = async (
   const connections = await ConnectionModel.find({
     botId: signal.botId,
     status: 'active',
-    mode: 'auto',
+    mode: { $in: ['auto', 'manual'] },
     'account.isUsable': true,
     // Strictly before: a bot made at the very moment of the signal was not there for it.
     createdAt: { $lt: signal.receivedAt },
   })
-    .select('userId account.exchange account.exchangeUid account.label')
+    .select('userId mode account.exchange account.exchangeUid account.label')
     .lean();
   if (connections.length === 0) return [];
 
@@ -57,11 +63,18 @@ export const findEligibleConnections = async (
 
   return connections
     .filter((connection) => active.has(connection.userId.toString()))
-    .map((connection) => ({
-      connectionId: connection._id,
-      userId: connection.userId,
-      exchange: connection.account.exchange,
-      exchangeUid: connection.account.exchangeUid,
-      accountLabel: connection.account.label,
-    }));
+    .flatMap((connection) =>
+      connection.mode === 'auto' || connection.mode === 'manual'
+        ? [
+            {
+              connectionId: connection._id,
+              userId: connection.userId,
+              exchange: connection.account.exchange,
+              exchangeUid: connection.account.exchangeUid,
+              accountLabel: connection.account.label,
+              mode: connection.mode,
+            },
+          ]
+        : [],
+    );
 };

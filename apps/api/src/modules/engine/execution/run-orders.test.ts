@@ -622,7 +622,7 @@ describe('the keys', () => {
 });
 
 describe('a bot with no mode, or a manual one', () => {
-  it('is never traded: the fan-out wrote no order for it, so there is nothing to run', async () => {
+  it('is never TRADED by the worker: a manual bot gets a proposal and no order, so there is nothing to run', async () => {
     const strategy = await seedStrategy();
     const user = await seedUser();
     const exchange = createFakeExchange();

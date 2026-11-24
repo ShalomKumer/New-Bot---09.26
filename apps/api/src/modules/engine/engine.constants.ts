@@ -22,6 +22,15 @@ export const SIGNAL_MAX_ATTEMPTS = 5;
  */
 export const ORDER_VALIDITY_MS = 10 * 60_000;
 
+/**
+ * How long a signal that had to wait for an earlier signal of its strategy is left alone before it is claimed again. Short: the earlier one is
+ * usually a few milliseconds from done, and the claim skips this one meanwhile, so it never spins on it or holds back another strategy's signals.
+ */
+export const SIGNAL_REQUEUE_DELAY_MS = 3_000;
+
+/** The most waiting or unfinished proposals one tick looks at (a manual bot has at most one waiting, so this is a number of bots). */
+export const PROPOSALS_PER_TICK = 500;
+
 /** How long the worker holds a bot (`Connection.signalLockUntil`) while it works on its order, written with the database's clock. Longer than every exchange call of one step together. */
 export const BOT_LOCK_MS = 2 * 60_000;
 

@@ -61,4 +61,46 @@ describe('claimNextSignal', () => {
 
     expect(await claimNextSignal({ workerId: 'w', now: () => NOW })).toBeNull();
   });
+
+  describe('a signal that was put back to wait for an earlier one', () => {
+    it('is not taken until its time, and is taken from that moment on', async () => {
+      const strategy = await seedStrategy();
+      await seedSignal(strategy._id, {
+        receivedAt: at(5),
+        nextClaimAt: new Date(NOW.getTime() + 3_000),
+      });
+
+      expect(await claimNextSignal({ workerId: 'w', now: () => NOW })).toBeNull();
+      expect(
+        await claimNextSignal({ workerId: 'w', now: () => new Date(NOW.getTime() + 3_000) }),
+      ).not.toBeNull();
+    });
+
+    it('does not hold back the signals of other strategies, which are claimed meanwhile', async () => {
+      const waiting = await seedStrategy();
+      const other = await seedStrategy();
+      await seedSignal(waiting._id, {
+        receivedAt: at(5),
+        nextClaimAt: new Date(NOW.getTime() + 3_000),
+      });
+      const free = await seedSignal(other._id, { receivedAt: at(1) });
+
+      const claimed = await claimNextSignal({ workerId: 'w', now: () => NOW });
+
+      expect(claimed?._id.toString()).toBe(free._id.toString());
+    });
+
+    it('is the same as any other signal once it has been claimed again: the field is only a wait', async () => {
+      const strategy = await seedStrategy();
+      const back = await seedSignal(strategy._id, {
+        receivedAt: at(5),
+        nextClaimAt: new Date(NOW.getTime() - 1),
+      });
+
+      const claimed = await claimNextSignal({ workerId: 'w', now: () => NOW });
+
+      expect(claimed?._id.toString()).toBe(back._id.toString());
+      expect(claimed).toMatchObject({ status: 'processing', attempts: 1 });
+    });
+  });
 });
