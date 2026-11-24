@@ -621,6 +621,54 @@ describe('the keys', () => {
   });
 });
 
+describe('a bot made manual after its order was written', () => {
+  it('does not send an automatic order that was never sent: the owner asked that nothing goes out without them', async () => {
+    const t = await scene();
+    await ConnectionModel.updateOne({ _id: t.bot._id }, { mode: 'manual' });
+
+    await t.run();
+
+    expect(t.exchange.placements).toHaveLength(0);
+    expect(await t.reload()).toMatchObject({ status: 'skipped', skipReason: 'mode_changed' });
+  });
+
+  it('does not send it either when the order was waiting for a retry', async () => {
+    const t = await scene();
+    t.exchange.script = [{ type: 'refuse', kind: 'transient' }];
+    await t.run();
+    expect((await t.reload())?.status).toBe('pending');
+    await ConnectionModel.updateOne({ _id: t.bot._id }, { mode: 'manual' });
+    advance(10_000);
+
+    await t.run();
+
+    expect(t.exchange.placements).toHaveLength(1);
+    expect(await t.reload()).toMatchObject({ status: 'skipped', skipReason: 'mode_changed' });
+  });
+
+  it('still sends an order that came from the owner’s approval, whatever the mode is now', async () => {
+    const t = await scene();
+    await OrderModel.updateOne({ _id: t.order._id }, { approvedAt: T0 });
+    await ConnectionModel.updateOne({ _id: t.bot._id }, { mode: 'manual' });
+
+    await t.run();
+
+    expect(t.exchange.placements).toHaveLength(1);
+    expect((await t.reload())?.status).toBe('filled');
+  });
+
+  it('still asks the exchange about an order that was already sent', async () => {
+    const t = await scene();
+    await sentLongAgo(t.order._id, 5);
+    await ConnectionModel.updateOne({ _id: t.bot._id }, { mode: 'manual' });
+
+    await t.run();
+
+    expect(t.exchange.placements).toHaveLength(0);
+    expect((await t.reload())?.skipReason).not.toBe('mode_changed');
+  });
+});
+
 describe('a bot with no mode, or a manual one', () => {
   it('is never TRADED by the worker: a manual bot gets a proposal and no order, so there is nothing to run', async () => {
     const strategy = await seedStrategy();

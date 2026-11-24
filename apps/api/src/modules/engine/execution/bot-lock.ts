@@ -18,7 +18,7 @@ export interface BotLock {
 
 /** Why a bot could not be taken: another worker holds it, or something about the bot itself stands in the way. */
 export type BlockedReason =
-  'locked' | 'gone' | 'account_changed' | 'not_active' | 'account_unusable';
+  'locked' | 'gone' | 'account_changed' | 'not_active' | 'account_unusable' | 'mode_changed';
 
 interface BotRequest {
   readonly connectionId: Types.ObjectId;
@@ -29,6 +29,12 @@ interface BotRequest {
    * False for one that was sent: the bot is taken even when paused, because the exchange must still be asked what became of the order.
    */
   readonly requireActive: boolean;
+  /**
+   * True for an AUTOMATIC order that was never sent: the bot must still be `auto`. An owner who made the bot manual has asked that nothing
+   * goes out without them, and an order already written (valid ten minutes, or waiting for a retry) must not go out after that. An order
+   * made from an approval is the owner's own decision and does not ask it; nor does one that was sent (it is only asked about).
+   */
+  readonly requireAuto?: boolean;
 }
 
 /**
@@ -44,12 +50,14 @@ export const acquireBotLock = async ({
   connectionId,
   account,
   requireActive,
+  requireAuto = false,
 }: BotRequest): Promise<BotLock | null> => {
   const filter: QueryFilter<Connection> = {
     _id: connectionId,
     'account.exchange': account.exchange,
     'account.exchangeUid': account.exchangeUid,
     ...(requireActive ? { status: 'active', 'account.isUsable': true } : {}),
+    ...(requireAuto ? { mode: 'auto' } : {}),
     // Free: no lock, a null one, or one that ran out - all against the database's own clock.
     $expr: { $lte: [{ $ifNull: ['$signalLockUntil', new Date(0)] }, '$$NOW'] },
   };
@@ -80,9 +88,10 @@ export const diagnoseBlockedBot = async ({
   connectionId,
   account,
   requireActive,
+  requireAuto = false,
 }: BotRequest): Promise<BlockedReason> => {
   const bot = await ConnectionModel.findById(connectionId)
-    .select('status account.exchange account.exchangeUid account.isUsable')
+    .select('status mode account.exchange account.exchangeUid account.isUsable')
     .lean();
   if (bot === null) return 'gone';
   if (
@@ -93,5 +102,6 @@ export const diagnoseBlockedBot = async ({
   }
   if (requireActive && bot.status !== 'active') return 'not_active';
   if (requireActive && !bot.account.isUsable) return 'account_unusable';
+  if (requireAuto && bot.mode !== 'auto') return 'mode_changed';
   return 'locked';
 };

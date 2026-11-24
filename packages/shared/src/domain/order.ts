@@ -57,6 +57,8 @@ export const orderSkipReasonSchema = z.enum([
   'account_changed',
   /** The bot was deleted. */
   'connection_gone',
+  /** An automatic order that was never sent, and its bot was made manual: the owner asked for nothing to go out without them. */
+  'mode_changed',
   /** The owner is suspended or closing. */
   'owner_inactive',
   /** A sell, and the account holds none of the coin (or less than the exchange will sell). */

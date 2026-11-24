@@ -50,6 +50,7 @@ const SKIP_REASON_OF: Readonly<Record<Exclude<BlockedReason, 'locked'>, OrderSki
   account_changed: 'account_changed',
   not_active: 'bot_not_active',
   account_unusable: 'account_unusable',
+  mode_changed: 'mode_changed',
 };
 
 /**
@@ -94,6 +95,9 @@ const handleBot = async (
     account: { exchange: head.exchange, exchangeUid: head.accountExchangeUid },
     // An order that was sent is asked about even when the bot is paused; one that was not is sent only while the bot is on.
     requireActive: head.status === 'pending',
+    // An automatic order that was never sent is sent only while the bot is automatic; an approved one is the owner's own decision.
+    requireAuto:
+      head.status === 'pending' && (head.approvedAt === undefined || head.approvedAt === null),
   };
   const lock = await acquireBotLock(request);
   if (lock === null) {
