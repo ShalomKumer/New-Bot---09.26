@@ -30,8 +30,8 @@ is legal advice.
 
 **Not in this stage**
 
-- Mainnet and real money: stage 7, after the release conditions.
-- Real TradingView alerts: in stage 7, once the server is hosted at a real address. In stage 5 a local script sends them (below).
+- Mainnet and real money: stage 7, after the release conditions - except the owner's own account, capped, in `feature/exchange-mainnet` (decided 2026-11-24, "The order to real money").
+- Real TradingView alerts: in stage 7, once the server is hosted at a real address. In stage 5 a local script sends them (below); since 2026-11-24 the first public server comes earlier, with `chore/staging-environment` ("The order to real money").
 - Choosing the size of a trade, short selling and limit orders. A bot is long-only: a buy spends all the dollars in its sub-account and a
   sell sells all the coin, each as a market order.
 - The pages of numbers (a bot's balance, its trades, a strategy's history): stage 6.
@@ -76,7 +76,7 @@ Each of these was the recommendation, chosen from options the user was shown. La
 9. **Only TradingView's published IP addresses are accepted.** The list is configuration, not code, and it is off in development and in
    the tests. A refused alert is written to the security log.
 10. **In stage 5 a local script sends the alerts.** It sends a TradingView-shaped alert to the local server, against the testnet, so
-    nothing is opened to the internet.
+    nothing is opened to the internet. _Amended 2026-11-24:_ `chore/staging-environment` opens a public server (still on the testnet) once the pages of manual mode are built.
 
 **The map:**
 
@@ -105,6 +105,19 @@ Each of these was the recommendation, chosen from options the user was shown.
 3. **Approving a proposal is open to an owner who has not accepted the newest documents.** An approved sell is the way out of a position, and the owner of an automatic bot keeps trading in the same case (decision 1 of 2026-11-23). Turning a bot to automatic does need the documents. The lawyer confirms.
 4. **The cap of a waiting proposal is 24 hours** (`PROPOSAL_EXPIRES_AFTER_MS`), counted from the alert; the warning is from 30 minutes (`PROPOSAL_WARN_AFTER_MS`).
 5. **The branch is measured as 3 points, not 2** (the plan said so and the user approved it): the map is 17 points.
+
+## The order to real money (decided 2026-11-24)
+
+The user asked to put the site on a server outside their machine, to test the connection to real trading accounts, and to reach production as early as it can be done safely. The testnet is not a real account (it reports a withdrawal flag for every account, decision 11), and a public server shows what a laptop cannot: HTTPS, a mail provider, Google's redirect, TradingView reaching the webhook, the number of proxies. The order, approved by the user:
+
+1. **`feature/web-manual-mode`.** Without its pages nothing can be approved, or switched, from a browser.
+2. **`chore/staging-environment`:** a public server under the production rules, with no money. `NODE_ENV` is only `development`, `test` or `production` today. Production refuses `BINANCE_NETWORK`, so every key is refused; development accepts an empty webhook allowlist and a console mailer. A public server can be neither, so the plan adds a staging mode that keeps every production rule and allows the testnet. The address of the site is chosen there, before any alert exists: the name of the site is a brand in three places of the code and is cheap to change, but every TradingView alert holds the webhook's address.
+3. **`feature/exchange-mainnet`:** the real Binance adapter. `GET /sapi/v1/account/apiRestrictions` refuses a key that can withdraw or transfer and requires spot trading (a release condition, `docs/roadmap.md`), the user decides how to allowlist our address, and the testnet and mainnet uids are kept apart. It is **gated**: only the owner's own account may connect a real key, and every order has a hard cap; everyone else stays on the testnet. Planned on Opus, with the advisor and a QA agent.
+4. **`feature/engine-connectivity` and `feature/engine-durable-mail`,** after the first real walk. Until the monitor exists a rejected account is marked unusable and written to the log, and the owner is not told; with one owner, they watch it themselves.
+
+Never skipped, even on the fast road: `NODE_ENV=production` (or the staging mode) on the server, `pnpm db:indexes` before the first start, one restore of a backup tried, and the advisor and a QA agent on the mainnet branch. What belongs to opening to the public stays in stage 7: the real business details, the lawyer on the texts (and on whether trading the owner's own account alone is enough - not claimed here), the retention periods, the contact form's captcha and mail, the alerts on the operator's window.
+
+**Points.** `chore/staging-environment` and `feature/exchange-mainnet` are measured in their own plans and count toward stage 7 ("Ready for real money": hosting and deploy), which keeps its own map until it opens. The stage 5 map below keeps seven branches and is 18 points since `feature/web-manual-mode` was measured as 3; the stage stays open until its last two branches are done.
 
 ## The alert contract
 
@@ -334,7 +347,7 @@ the alert:
 
 ## Rules every branch keeps
 
-1. **Testnet only.** Production refuses `BINANCE_NETWORK`, and nothing in this stage names mainnet.
+1. **Testnet only, until `feature/exchange-mainnet`.** Production refuses `BINANCE_NETWORK`, and nothing in this stage names mainnet. _Amended 2026-11-24:_ `chore/staging-environment` adds a staging mode that keeps every production rule and allows the testnet; `feature/exchange-mainnet` lifts this rule for the owner's own account alone, with a cap on every order.
 2. **Money is a string end to end.** Arithmetic on an amount follows the exchange's rounding rules and uses a decimal library under an
    allow-listed licence (C4) if one is needed; never `Number`.
 3. **One order per signal per bot.** The unique index, a deterministic `clientOrderId`, and a question to the exchange before anything is
@@ -489,7 +502,7 @@ The worker can die at any moment, and the exchange's replies can be lost after i
 - **Harder:** a person who looks at an order sees states they have to be told about; stage 6 words them. A sent order of a bot that moved cannot be resolved.
 - **Revisit:** the numbers (`engine.constants.ts`) with real traffic; whether an `unconfirmed` order should pause its bot (it needs the pause reason of `feature/engine-connectivity`).
 
-## The map (17 points)
+## The map (18 points)
 
 In this order; each branch is planned and approved on its own, and the map changes only with the user's yes. Sizes count 1 / 2 / 3.
 
@@ -499,7 +512,7 @@ In this order; each branch is planned and approved on its own, and the map chang
 | 2   | `feature/exchange-orders`     | 2      | The adapter learns to trade on the testnet: balances, the symbol's rules (step, minimum), market buy by amount and sell by quantity, an order read by our id; the testnet-only exception (decision 11); the walk the user asked for on 2026-09-20 (start a bot, pause and resume it, delete it, against the real testnet) | C4 (if a library)      | Yes (money)          |
 | 3   | `feature/engine-worker`       | 3      | The worker process: claim, fan-out, the order kept per bot, the swap lock, execution, the reaper, the cap; automatic bots trade end to end on the testnet from the local sender                                                                                                                                           | L8 (order fields)      | Yes (money, indexes) |
 | 4   | `feature/engine-manual-api`   | 3      | The mode, the proposals and their two indexes, approval and skip, the lifecycle table, the mode change with the password or the code, the personal-data map and the privacy policy's version                                                                                                                              | L1, L8, L9, S3         | Yes (money, auth)    |
-| 5   | `feature/web-manual-mode`     | 2      | The mode step of the start-trading path, the proposal card, the mode dialog and the sign on "בוטים", from `docs/design/data-pages.md`; the mode becomes required                                                                                                                                                          | A1, A3, A4, A5, H1, S9 | No (pages)           |
+| 5   | `feature/web-manual-mode`     | 3      | The mode step of the start-trading path, `/bots/:id` (the bot's page, without numbers) with the proposal card and the mode dialog, and the sign on "בוטים", from `docs/design/data-pages.md`; the mode becomes required                                                                                                   | A1, A3, A4, A5, H1, S9 | No (pages)           |
 | 6   | `feature/engine-connectivity` | 2      | The account monitor and its pause reason, the way back to `paused`, the notice and the mail                                                                                                                                                                                                                               | L8                     | Decided in its plan  |
 | 7   | `feature/engine-durable-mail` | 2      | The outbox with retries for every mail the engine sends, classified and erased with the account                                                                                                                                                                                                                           | L8, L9                 | No                   |
 
@@ -508,7 +521,8 @@ Why this order:
 - the intake first, so that signals exist;
 - the adapter's orders before the worker, so that the worker has something to call;
 - automatic trading before manual, because manual trades through the same path;
-- the monitor and the outbox last, because they only make the earlier branches safer and change nothing they built.
+- the monitor and the outbox last, because they only make the earlier branches safer and change nothing they built;
+- since 2026-11-24, between the pages of manual mode and the monitor, the road to real money: a staging server, then the owner's own real account with a cap ("The order to real money", above; those two branches count toward stage 7 and are not rows of this table).
 
 ## Open for the user and the lawyer
 
