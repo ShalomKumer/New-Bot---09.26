@@ -1,6 +1,6 @@
 import type { Types } from 'mongoose';
 import { PROPOSAL_EXPIRES_AFTER_MS, PROPOSAL_WARN_AFTER_MS, type ProposalState } from '@app/shared';
-import { ProposalModel, type Proposal } from '../../../platform/db/models.js';
+import { OrderModel, ProposalModel, type Proposal } from '../../../platform/db/models.js';
 import { isDuplicateKeyOn } from '../../../platform/db/mongo-errors.js';
 import type { EligibleConnection, FanOutSignal } from '../fan-out/eligible-connections.js';
 
@@ -98,6 +98,13 @@ export const settleProposal = async ({
     if (
       (await ProposalModel.exists({ signalId: signal._id, connectionId: bot.connectionId })) !==
       null
+    ) {
+      return 'exists';
+    }
+    // The signal already made an ORDER for this bot (it was automatic when a first run of the fan-out got that far, and was made manual before
+    // this run): an approval could not turn that order into the owner's decision, so no proposal is made for it.
+    if (
+      (await OrderModel.exists({ signalId: signal._id, connectionId: bot.connectionId })) !== null
     ) {
       return 'exists';
     }

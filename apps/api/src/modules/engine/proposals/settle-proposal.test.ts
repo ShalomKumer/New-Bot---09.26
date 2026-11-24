@@ -1,7 +1,7 @@
 import type { Types } from 'mongoose';
 import { describe, expect, it, vi } from 'vitest';
 import { PROPOSAL_EXPIRES_AFTER_MS, PROPOSAL_WARN_AFTER_MS, type OrderSide } from '@app/shared';
-import { ProposalModel } from '../../../platform/db/models.js';
+import { OrderModel, ProposalModel } from '../../../platform/db/models.js';
 import { seedBot, seedSignal, seedStrategy, seedUser } from '../../../test/engine-fixtures.js';
 import { useMemoryMongo } from '../../../test/helpers.js';
 import type { EligibleConnection } from '../fan-out/eligible-connections.js';
@@ -71,6 +71,30 @@ describe('settleProposal - a bot with nothing waiting', () => {
     expect(proposal?.expiresAt).toEqual(new Date(at(0).getTime() + PROPOSAL_EXPIRES_AFTER_MS));
     expect(proposal?.decidedAt).toBeUndefined();
     expect(proposal?.closedBy).toBeUndefined();
+  });
+
+  it('makes no proposal for a signal that already made an order for the bot (it was made manual after the fan-out first ran)', async () => {
+    const { bot, signalAt, strategy } = await scene();
+    const signal = await signalAt(0, 'buy');
+    await OrderModel.create({
+      signalId: signal._id,
+      connectionId: bot.connectionId,
+      userId: bot.userId,
+      strategyId: strategy._id,
+      exchange: 'binance',
+      symbol: 'BTCUSDT',
+      side: 'buy',
+      clientOrderId: 'order-of-the-automatic-run',
+      signalReceivedAt: signal.receivedAt,
+      notAfter: new Date(signal.receivedAt.getTime() + 600_000),
+      accountExchangeUid: bot.exchangeUid,
+      accountLabel: bot.accountLabel,
+    });
+
+    const outcome = await settle(signal, bot);
+
+    expect(outcome).toBe('exists');
+    expect(await ProposalModel.countDocuments()).toBe(0);
   });
 
   it('writes nothing twice when it runs again for the same signal', async () => {

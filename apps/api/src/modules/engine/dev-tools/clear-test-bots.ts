@@ -69,7 +69,9 @@ export const clearTestBots = async ({ audit }: { audit: AuditService }): Promise
       metadata: { via: 'development_script', reason: 'no_mode' },
     });
     const id = new Types.ObjectId(bot.id);
-    await ConnectionModel.deleteOne({ _id: id, mode: { $exists: false } });
+    const deleted = await ConnectionModel.deleteOne({ _id: id, mode: { $exists: false } });
+    // A bot that was given a mode between the plan and now is not a test bot any more: nothing of it is touched.
+    if (deleted.deletedCount !== 1) continue;
     await OrderModel.deleteMany({ connectionId: id });
     await ProposalModel.deleteMany({ connectionId: id });
   }

@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ConnectionModel, OrderModel, ProposalModel } from '../../../platform/db/models.js';
 import {
   orderContextFixture,
@@ -151,6 +151,21 @@ describe('clearTestBots', () => {
     await expect(clearTestBots({ audit: failing })).rejects.toThrow('the log is down');
 
     expect(await ConnectionModel.findById(old._id)).not.toBeNull();
+  });
+
+  it('touches nothing of a bot that was given a mode between the plan and its deletion', async () => {
+    const { old } = await scene();
+    const original = ConnectionModel.deleteOne.bind(ConnectionModel);
+    vi.spyOn(ConnectionModel, 'deleteOne').mockImplementationOnce(((...args: unknown[]) =>
+      ConnectionModel.updateOne({ _id: old._id }, { mode: 'manual' }).then(() =>
+        (original as (...a: unknown[]) => unknown)(...args),
+      )) as never);
+
+    await clearTestBots({ audit });
+    vi.restoreAllMocks();
+
+    expect(await ConnectionModel.findById(old._id)).not.toBeNull();
+    expect(await OrderModel.countDocuments({ connectionId: old._id })).toBe(1);
   });
 
   it('never deletes a bot that has a mode, even if it is asked for twice', async () => {
