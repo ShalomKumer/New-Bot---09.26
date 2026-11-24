@@ -36,11 +36,15 @@ describe('RadioCards (the DNA)', () => {
     expect(radios.some((radio) => (radio as HTMLInputElement).checked)).toBe(false);
   });
 
-  it('names each choice by its title and everything on its card', () => {
+  it('names each choice by its title and describes it with the rest of its card, so a name read at every move stays short', () => {
     renderCards();
 
-    expect(screen.getByRole('radio', { name: 'אוטומטי עושה הכול לבד' })).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: 'ידני שואל לפני כל פקודה' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'אוטומטי' })).toHaveAccessibleDescription(
+      'עושה הכול לבד',
+    );
+    expect(screen.getByRole('radio', { name: 'ידני' })).toHaveAccessibleDescription(
+      'שואל לפני כל פקודה',
+    );
   });
 
   it('is chosen by a press anywhere on its card, and says which it was', async () => {
@@ -74,16 +78,17 @@ describe('RadioCards (the DNA)', () => {
     const radios = screen.getAllByRole('radio');
     for (const radio of radios) {
       expect(radio).toHaveAttribute('aria-invalid', 'true');
-      expect(radio).toHaveAccessibleDescription('צריך לבחור');
+      // The error is read first, and the card's own words stay beside it.
+      expect(radio).toHaveAccessibleDescription(/^צריך לבחור .+/);
     }
   });
 
-  it('has no error mark, and no empty description, when nothing is wrong', () => {
+  it('has no error mark, and no error in its description, when nothing is wrong', () => {
     renderCards({ error: '' });
 
     for (const radio of screen.getAllByRole('radio')) {
       expect(radio).not.toHaveAttribute('aria-invalid');
-      expect(radio).not.toHaveAttribute('aria-describedby');
+      expect(radio.getAttribute('aria-describedby')).not.toMatch(/error/);
     }
   });
 

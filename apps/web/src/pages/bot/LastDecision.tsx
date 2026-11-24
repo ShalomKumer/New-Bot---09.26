@@ -1,4 +1,4 @@
-import { forwardRef } from 'react';
+import { forwardRef, useId } from 'react';
 import type { LastProposalView } from '../../api/proposalsClient.js';
 import { Moment } from '../../dna/ui/Moment.js';
 import { Card } from '../../dna/ui/surfaces/Card.js';
@@ -22,22 +22,27 @@ export interface LastDecisionProps {
  * target and not a live region: the announcer says the same words once.
  */
 export const LastDecision = forwardRef<HTMLParagraphElement, LastDecisionProps>(
-  ({ last }, statusRef) => (
-    <Card as="section" aria-label={LAST_DECISION_HEADING}>
-      <h2 className="text-section font-semibold">{LAST_DECISION_HEADING}</h2>
-      <p ref={statusRef} tabIndex={-1} className="outline-none">
-        {LAST_STATE_WORDS[last.state]}: {SIDE_WORDS[last.side]} <bdi>{last.symbol}</bdi>
-        {last.decidedAt !== null && (
-          <>
-            {' '}
-            {LAST_DECISION_AT} <Moment iso={last.decidedAt} />
-          </>
+  ({ last }, statusRef) => {
+    const headingId = useId();
+    return (
+      <Card as="section" aria-labelledby={headingId}>
+        <h2 id={headingId} className="text-section font-semibold">
+          {LAST_DECISION_HEADING}
+        </h2>
+        <p ref={statusRef} tabIndex={-1} className="outline-none">
+          {LAST_STATE_WORDS[last.state]}: {SIDE_WORDS[last.side]} <bdi>{last.symbol}</bdi>
+          {last.decidedAt !== null && (
+            <>
+              {' '}
+              {LAST_DECISION_AT} <Moment iso={last.decidedAt} />
+            </>
+          )}
+        </p>
+        {last.state === 'approved' && (
+          <p>{last.order === null ? ORDER_NOT_WRITTEN_YET : orderOutcomeWords(last.order)}</p>
         )}
-      </p>
-      {last.state === 'approved' && (
-        <p>{last.order === null ? ORDER_NOT_WRITTEN_YET : orderOutcomeWords(last.order)}</p>
-      )}
-    </Card>
-  ),
+      </Card>
+    );
+  },
 );
 LastDecision.displayName = 'LastDecision';

@@ -18,14 +18,15 @@ export const APPROVE_LABEL = 'אישור הפקודה';
 export const SKIP_LABEL = 'דילוג על ההצעה';
 export const NO_PROPOSAL = 'אין עכשיו הצעה שממתינה לאישור. כשהאסטרטגיה תשלח אות, הוא יופיע כאן.';
 
-/** What an approval does, said before it is pressed: the act and its size. */
-export const proposalAct = (side: OrderSide, symbol: string): string =>
-  side === 'buy'
-    ? `קנייה של ${symbol}: הבוט יקנה בפקודת שוק בכל היתרה שבתת-החשבון.`
-    : `מכירה של ${symbol}: הבוט ימכור בפקודת שוק את כל הכמות שבתת-החשבון.`;
+/** What an approval does, said before it is pressed: the size of the order (the act and the pair come before it, on the card). */
+export const ACT_SIZE: Readonly<Record<OrderSide, string>> = {
+  buy: 'הבוט יקנה בפקודת שוק בכל היתרה שבתת-החשבון.',
+  sell: 'הבוט ימכור בפקודת שוק את כל הכמות שבתת-החשבון.',
+};
 
-export const proposalPrice = (price: string): string =>
-  `מחיר האות: ${price}. הפקודה היא פקודת שוק, והמילוי עשוי להיות במחיר שונה.`;
+/** The alert's price, said with what it is: the number goes between these two, as a run of its own. */
+export const PRICE_LABEL = 'מחיר האות:';
+export const PRICE_NOTE = 'הפקודה היא פקודת שוק, והמילוי עשוי להיות במחיר שונה.';
 
 /** The card never counts down (rule 27): it prints the moments, and the page does not keep time. */
 export const SIGNAL_AT = 'האות התקבל';

@@ -139,11 +139,13 @@ describe('BotPage - the page of one bot', () => {
       waitingOne();
 
       const card = await screen.findByRole('region', { name: /הצעה לאישור: קנייה/ });
-      expect(
-        within(card).getByText(/קנייה של BTCUSDT: הבוט יקנה בפקודת שוק בכל היתרה/),
-      ).toBeVisible();
-      expect(within(card).getByText(/מחיר האות: 45000\.5/)).toBeVisible();
-      expect(within(card).getByText(/המילוי עשוי להיות במחיר שונה/)).toBeVisible();
+      expect(card).toHaveTextContent('קנייה של BTCUSDT: הבוט יקנה בפקודת שוק בכל היתרה');
+      expect(card).toHaveTextContent(
+        'מחיר האות: 45000.5. הפקודה היא פקודת שוק, והמילוי עשוי להיות במחיר שונה',
+      );
+      // The pair and the price are runs of their own, so a Latin word and a number do not tangle with the Hebrew around them.
+      expect(within(card).getByText('BTCUSDT', { selector: 'p bdi' }).tagName).toBe('BDI');
+      expect(within(card).getByText('45000.5')).toHaveClass('num');
       const moments = [...card.querySelectorAll('time')].map((time) =>
         time.getAttribute('datetime'),
       );
@@ -158,9 +160,8 @@ describe('BotPage - the page of one bot', () => {
     it('says a sell sells all the coin', async () => {
       renderBot({ waiting: [sampleProposal({ side: 'sell' })] });
 
-      expect(
-        await screen.findByText(/מכירה של BTCUSDT: הבוט ימכור בפקודת שוק את כל הכמות/),
-      ).toBeVisible();
+      const card = await screen.findByRole('region', { name: /הצעה לאישור: מכירה/ });
+      expect(card).toHaveTextContent('מכירה של BTCUSDT: הבוט ימכור בפקודת שוק את כל הכמות');
     });
 
     it('has one filled button, the approval, beside the outline skip', async () => {
@@ -216,6 +217,27 @@ describe('BotPage - the page of one bot', () => {
 
       const line = await screen.findByText(/אישרתם את ההצעה האחרונה/);
       await waitFor(() => expect(line).toHaveFocus());
+    });
+
+    it('does not take the focus back later: a change of the mode after a decision leaves it on the mode’s flag', async () => {
+      const { proposalsClient, botsClient } = renderBot({ waiting: [sampleProposal()] });
+      proposalsClient.approve.mockResolvedValue(sampleProposal({ state: 'approved', phase: null }));
+      const approve = await screen.findByRole('button', APPROVE);
+      proposalsClient.listWaiting.mockResolvedValue([]);
+      proposalsClient.last.mockResolvedValue(sampleLastProposal());
+      await userEvent.click(approve);
+      const line = await screen.findByText(/אישרתם את ההצעה האחרונה/);
+      await waitFor(() => expect(line).toHaveFocus());
+      const auto = sampleConnection({ id: ID, mode: 'auto' });
+      botsClient.changeConnectionMode.mockResolvedValue(auto);
+      botsClient.getConnection.mockResolvedValue(auto);
+
+      await userEvent.click(screen.getByRole('button', { name: 'שינוי מצב המסחר' }));
+      await userEvent.type(screen.getByLabelText('סיסמה נוכחית'), 'a-password{Enter}');
+
+      await waitFor(() => expect(modeFlag()).toHaveFocus());
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(modeFlag()).toHaveFocus();
     });
 
     it('holds both buttons while the decision is sent: said unavailable, never disabled, and the other cannot be pressed', async () => {
@@ -298,6 +320,8 @@ describe('BotPage - the page of one bot', () => {
       const approve = await screen.findByRole('button', APPROVE);
       expect(approve).toHaveAttribute('aria-disabled', 'true');
       expect(screen.getByText(/אי אפשר לאשר את ההצעה. אפשר לדלג עליה/)).toBeVisible();
+      // The reason is read with the button, not only seen above it.
+      expect(approve).toHaveAccessibleDescription(/הבוט לא פעיל כרגע/);
       await userEvent.click(approve);
       expect(proposalsClient.approve).not.toHaveBeenCalled();
       expect(screen.getByRole('button', SKIP)).not.toHaveAttribute('aria-disabled');

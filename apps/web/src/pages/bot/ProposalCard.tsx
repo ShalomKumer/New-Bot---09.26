@@ -2,22 +2,24 @@ import { useId } from 'react';
 import type { ProposalView } from '../../api/proposalsClient.js';
 import { AlertTriangleIcon } from '../../dna/icons/icons.js';
 import { Moment } from '../../dna/ui/Moment.js';
+import { Num } from '../../dna/ui/Num.js';
 import { Fact, Facts } from '../../dna/ui/Facts.js';
 import { Button } from '../../dna/ui/buttons/Button.js';
 import { Alert } from '../../dna/ui/feedback/Alert.js';
 import { Card } from '../../dna/ui/surfaces/Card.js';
 import {
+  ACT_SIZE,
   APPROVE_LABEL,
   EXPIRES_AT,
+  PRICE_LABEL,
   PRICE_MAY_HAVE_CHANGED,
+  PRICE_NOTE,
   PROPOSAL_CARD_HEADING,
   SENDING_WORDS,
   SIGNAL_AT,
   SIDE_WORDS,
   SKIP_LABEL,
   WARN_FROM,
-  proposalAct,
-  proposalPrice,
 } from '../../lib/bots/proposalWords.js';
 import { CANNOT_APPROVE_NOW } from './botPageWords.js';
 import { useProposalCard, type Decision } from './useProposalCard.js';
@@ -40,6 +42,7 @@ export interface ProposalCardProps {
  */
 export const ProposalCard = ({ proposal, canApprove, onDecided, onStale }: ProposalCardProps) => {
   const headingId = useId();
+  const closedNoteId = useId();
   const { sending, error, approveButton, skipButton, approve, skip } = useProposalCard({
     proposal,
     onDecided,
@@ -52,8 +55,12 @@ export const ProposalCard = ({ proposal, canApprove, onDecided, onStale }: Propo
       <h2 id={headingId} className="text-section font-semibold">
         {PROPOSAL_CARD_HEADING}: {SIDE_WORDS[proposal.side]} <bdi>{proposal.symbol}</bdi>
       </h2>
-      <p className="text-lead">{proposalAct(proposal.side, proposal.symbol)}</p>
-      <p>{proposalPrice(proposal.price)}</p>
+      <p className="text-lead">
+        {SIDE_WORDS[proposal.side]} של <bdi>{proposal.symbol}</bdi>: {ACT_SIZE[proposal.side]}
+      </p>
+      <p>
+        {PRICE_LABEL} <Num>{proposal.price}</Num>. {PRICE_NOTE}
+      </p>
 
       <Facts>
         <Fact term={SIGNAL_AT}>
@@ -73,15 +80,19 @@ export const ProposalCard = ({ proposal, canApprove, onDecided, onStale }: Propo
         </Alert>
       )}
       {!canApprove && (
-        <Alert tone="info" silent>
-          {CANNOT_APPROVE_NOW}
-        </Alert>
+        <div id={closedNoteId}>
+          <Alert tone="info" silent>
+            {CANNOT_APPROVE_NOW}
+          </Alert>
+        </div>
       )}
       {error !== null && <Alert tone="error">{error}</Alert>}
 
       <div className="flex flex-col gap-3 min-[520px]:flex-row">
         <Button
           ref={approveButton}
+          // The reason the approval is closed is read with the button, not only seen above it.
+          aria-describedby={canApprove ? undefined : closedNoteId}
           loading={sending === 'approve'}
           disabled={!canApprove || busy}
           onClick={() => void approve()}

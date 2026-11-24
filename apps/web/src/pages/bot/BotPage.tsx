@@ -41,9 +41,10 @@ export const BotPage = () => {
   useEffect(() => {
     if (page.modeFocus > 0) modeFlag.current?.focus();
   }, [page.modeFocus]);
+  const { takeDecisionFocus } = page;
   useEffect(() => {
-    if (page.decisionFocus > 0) decisionLine.current?.focus();
-  }, [page.decisionFocus, load]);
+    if (decisionLine.current !== null && takeDecisionFocus()) decisionLine.current.focus();
+  }, [load, takeDecisionFocus]);
 
   if (page.id === undefined || load.status === 'not-found') return <NotFoundPage />;
 

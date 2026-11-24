@@ -267,8 +267,11 @@ describe('StartTradingPage', () => {
       expect(radios).toHaveLength(2);
       expect(radios.some((radio) => (radio as HTMLInputElement).checked)).toBe(false);
       expect(radios.every((radio) => radio.getAttribute('name') === 'mode')).toBe(true);
-      expect(radios[0]).toHaveAccessibleName(/מסחר אוטומטי.*בלי שתאשרו.*100%/);
-      expect(radios[1]).toHaveAccessibleName(/מסחר ידני.*כהצעה.*הפוזיציה נשארת פתוחה/);
+      // Each card is NAMED by its title and DESCRIBED by what it does and what it costs.
+      expect(radios[0]).toHaveAccessibleName('מסחר אוטומטי');
+      expect(radios[0]).toHaveAccessibleDescription(/בלי שתאשרו.*100%/);
+      expect(radios[1]).toHaveAccessibleName('מסחר ידני');
+      expect(radios[1]).toHaveAccessibleDescription(/כהצעה.*הפוזיציה נשארת פתוחה/);
       // Said where the person decides: a proposal that waits is not sent by mail.
       expect(screen.getByText(/אין מייל על הצעה שממתינה/)).toBeInTheDocument();
     });
@@ -282,7 +285,7 @@ describe('StartTradingPage', () => {
       const first = screen.getAllByRole('radio')[0]!;
       expect(first).toHaveFocus();
       expect(first).toHaveAttribute('aria-invalid', 'true');
-      expect(first).toHaveAccessibleDescription('יש לבחור מצב מסחר כדי להמשיך');
+      expect(first).toHaveAccessibleDescription(/^יש לבחור מצב מסחר כדי להמשיך/);
       expect(screen.getByRole('heading', { level: 2, name: 'מצב המסחר' })).toBeInTheDocument();
       await waitFor(() => expect(where()).toBe('?exchange=binance&step=mode'));
     });

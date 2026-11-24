@@ -44,7 +44,9 @@ export const useBotPage = () => {
   const [attempt, setAttempt] = useState(0);
   const [refreshFailed, setRefreshFailed] = useState(false);
   const [modeFocus, setModeFocus] = useState(0);
-  const [decisionFocus, setDecisionFocus] = useState(0);
+  // The focus after a decision goes to the line of the last decision ONCE, when it is on the page: a flag read by the page, never a counter
+  // that stays above zero (a later read of the page would take the focus back from wherever the person has gone).
+  const wantsDecisionFocus = useRef(false);
   const latest = useRef(0);
 
   useEffect(() => {
@@ -92,10 +94,13 @@ export const useBotPage = () => {
         proposals.last(id),
       ]);
       if (latest.current !== mine) return;
+      // A decision with nothing to show for it gives the focus nowhere to go: it is not kept for a line that may come later.
+      if (last === null) wantsDecisionFocus.current = false;
       setRefreshFailed(false);
       setLoad({ status: 'ready', connection, proposal: waiting[0] ?? null, last });
     } catch (error) {
       if (latest.current !== mine || redirectOnUnverified(error)) return;
+      wantsDecisionFocus.current = false;
       setRefreshFailed(true);
       setLoad((current) =>
         current.status === 'ready' ? { ...current, proposal: null, last: null } : current,
@@ -107,7 +112,7 @@ export const useBotPage = () => {
     // The card is gone at once; what became of the decision is read next. The same words go to a screen reader: the card they were on is no more.
     setLoad((current) => (current.status === 'ready' ? { ...current, proposal: null } : current));
     announce(decision === 'approve' ? APPROVED_ANNOUNCEMENT : SKIPPED_ANNOUNCEMENT);
-    setDecisionFocus((count) => count + 1);
+    wantsDecisionFocus.current = true;
     void refresh();
   };
 
@@ -121,13 +126,20 @@ export const useBotPage = () => {
     void refresh();
   };
 
+  /** True once, if a decision is waiting for the focus: the page asks when the line of the last decision is on it. */
+  const takeDecisionFocus = useCallback(() => {
+    const wants = wantsDecisionFocus.current;
+    wantsDecisionFocus.current = false;
+    return wants;
+  }, []);
+
   return {
     id,
     load,
     retry,
     refreshFailed,
     modeFocus,
-    decisionFocus,
+    takeDecisionFocus,
     decided,
     modeChanged,
     refresh,
