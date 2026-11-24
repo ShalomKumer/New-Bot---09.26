@@ -28,6 +28,7 @@
     "admin:reset-2fa": "pnpm --filter @app/api admin:reset-2fa",
     "signal:send": "pnpm --filter @app/api signal:send",
     "bot:auto": "pnpm --filter @app/api bot:auto",
+    "bots:clear-test": "pnpm --filter @app/api bots:clear-test",
     "testnet:try": "pnpm --filter @app/api testnet:try"
   },
   "devDependencies": {

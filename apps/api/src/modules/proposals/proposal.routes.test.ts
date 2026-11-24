@@ -579,3 +579,27 @@ describe('POST /api/proposals/:id/skip', () => {
     expect(await stateOf(proposal._id)).toBe('waiting');
   });
 });
+
+describe('DELETE /api/connections/:id - the proposals of a bot go with it', () => {
+  it('erases that bot’s proposals, of every state, and no other bot’s', async () => {
+    const strategy = await createStrategy();
+    const mine = await manualBot('mine@example.com', strategy.id);
+    const theirs = await manualBot('theirs@example.com', strategy.id);
+    const waiting = await waitingProposal(mine, strategy.id);
+    const olderSignal = await seedSignal(new Types.ObjectId(strategy.id), {
+      receivedAt: new Date(Date.now() - 90 * 60_000),
+      status: 'completed',
+    });
+    const older = await seedProposal(mine.connection, olderSignal, { state: 'skipped' });
+    const kept = await waitingProposal(theirs, strategy.id);
+
+    const res = await request(app)
+      .delete(`/api/connections/${mine.connection._id.toString()}`)
+      .set('Cookie', mine.cookie);
+
+    expect(res.status).toBe(204);
+    expect(await ProposalModel.findById(waiting._id)).toBeNull();
+    expect(await ProposalModel.findById(older._id)).toBeNull();
+    expect(await ProposalModel.findById(kept._id)).not.toBeNull();
+  });
+});

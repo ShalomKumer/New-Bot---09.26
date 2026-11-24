@@ -166,7 +166,7 @@ describe('AcceptLegalPage', () => {
           element?.tagName === 'P' && /^נוסח תנאי השימוש מיום/.test(element.textContent ?? ''),
       ),
     ).toHaveTextContent(
-      'נוסח תנאי השימוש מיום 10 באוקטובר 2026 · נוסח מדיניות הפרטיות מיום 21 בנובמבר 2026',
+      'נוסח תנאי השימוש מיום 10 באוקטובר 2026 · נוסח מדיניות הפרטיות מיום 24 בנובמבר 2026',
     );
     const times = [...document.querySelectorAll('time')];
     expect(times.map((time) => time.getAttribute('datetime'))).toEqual([

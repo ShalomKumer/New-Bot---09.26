@@ -226,7 +226,7 @@ real user (`docs/roadmap.md`):
   "The conversation"): what it keeps (the person's messages, the support's answers, when each was written and when the person
   last opened it), that the answers are signed "התמיכה" and who of the staff wrote each is kept for security and not shown,
   that the log keeps no text, that it is kept with the account and erased with it, and that an answer inside the site is not
-  sent by mail. That version moved the policy, so every account is asked to accept it again. The lawyer decides whether
+  sent by mail. That version moved the policy, so every account is asked to accept it again. **Since 2026-11-24 it also names the mode of a bot and the proposals a manual bot is offered** (the act, the symbol, the alert's price, when, what became of it and when the person decided; the log keeps that a decision was made, on which bot and in which direction, and no symbol or price; erased with the bot and the account); that version moved the policy again. The lawyer confirms the wording, and whether an automatic order and an approved proposal differ for licensing (`docs/engine.md`, "Open for the user and the lawyer"). The lawyer decides whether
   keeping the name of the staff member out of the person's copy is right under the right of access. The lawyer confirms the wording and the legal basis (the policy brackets it), sets the retention,
   and decides whether the operator may reply to an address nobody verified. **When backups are turned on (stage 7)** the
   retention sentences must say how long a backup copy of an expired message lives, or the policy would promise a deletion
