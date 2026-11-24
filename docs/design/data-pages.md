@@ -164,3 +164,14 @@ version change in stage 4 for what is recorded (a decision, the time of it).
   the secret is in the body (`docs/engine.md`, "The alert contract").
 - An email for a waiting proposal waits for a real mail provider (stage 7); until then the site is the only place it shows.
 - As before: the number of replies a day, the name of the link in the client's bar, Or's idle sway, the strategy's `imageUrl` field, the site's name and logo.
+
+## What stage 5 built (`feature/web-manual-mode`, 2026-11-24)
+
+The mode step, the bot's page with the proposal card, the dialog that changes the mode and the sign of the bar, the home and the bots page, as above (`docs/engine.md`, "What `feature/web-manual-mode` built", has the files, the rules and the limits). What the sketches could not show, decided while building:
+
+- **The card prints the hour from which the price may have changed, always** (a card on a page left open does not update, so the warning of "the price has changed" alone would be missed): the three moments are the alert, that hour and the cap, each in absolute time. The warning itself still comes from the server's clock.
+- **After an approval the words are "האישור התקבל, הפקודה ממתינה לשליחה לבורסה"**, and not "הפקודה נשלחה": the worker sends the order, and the page does not claim what has not happened (H1). The line of the last decision then says what became of the ORDER.
+- **The menu button of a narrow screen carries ONE number**, the sum of the conversations with a new answer and the proposals that wait; its name says both.
+- **The page of a bot is open while documents wait to be accepted**, like the bots page: seeing, deciding and stopping are never closed; only turning a bot to automatic is, and the dialog says so in words.
+- **A bot with no mode** (made before the choice existed) says so, honestly, and its dialog offers manual first.
+- **Not seen:** the start path, the bot's page and the dialog in a signed-in browser, a real screen reader, a phone. The radio cards were walked in the development gallery (light and dark, 375 px, keyboard).
