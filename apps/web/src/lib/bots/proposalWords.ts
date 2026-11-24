@@ -30,7 +30,7 @@ export const proposalPrice = (price: string): string =>
 /** The card never counts down (rule 27): it prints the moments, and the page does not keep time. */
 export const SIGNAL_AT = 'האות התקבל';
 export const EXPIRES_AT = 'ההצעה תפוג';
-export const WARN_FROM = 'מהשעה הזו המחיר עשוי כבר להיות שונה';
+export const WARN_FROM = 'המחיר עשוי להיות שונה מהשעה';
 
 /** Shown once the server says the warning time has passed. */
 export const PRICE_MAY_HAVE_CHANGED =

@@ -61,6 +61,7 @@ import { AcceptLegalPage } from './pages/legal/AcceptLegalPage.js';
 import { AccessibilityPage } from './pages/legal/AccessibilityPage.js';
 import { LegalDocumentPage } from './pages/legal/LegalDocumentPage.js';
 import { GuideEditPage } from './pages/guides/GuideEditPage.js';
+import { BotPage } from './pages/bot/BotPage.js';
 import { MyBotsPage } from './pages/my-bots/MyBotsPage.js';
 import { SwitchAccountPage } from './pages/my-bots/SwitchAccountPage.js';
 import { NotFoundPage } from './pages/system/NotFoundPage.js';
@@ -189,6 +190,7 @@ export const App = ({
                 and its account. The API closes what starts or moves a bot. */}
                                 <Route element={<RequireVerified allowUnacceptedLegal />}>
                                   <Route path="/bots" element={<MyBotsPage />} />
+                                  <Route path="/bots/:id" element={<BotPage />} />
                                   <Route path="/account" element={<AccountPage />} />
                                   {/* The link from the data-export email: a right of the person, not a part of the product. */}
                                   <Route path="/account/export" element={<DataExportPage />} />

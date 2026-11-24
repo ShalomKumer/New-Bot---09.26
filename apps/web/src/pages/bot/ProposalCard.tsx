@@ -1,0 +1,108 @@
+import { useId } from 'react';
+import type { ProposalView } from '../../api/proposalsClient.js';
+import { AlertTriangleIcon } from '../../dna/icons/icons.js';
+import { Moment } from '../../dna/ui/Moment.js';
+import { Fact, Facts } from '../../dna/ui/Facts.js';
+import { Button } from '../../dna/ui/buttons/Button.js';
+import { Alert } from '../../dna/ui/feedback/Alert.js';
+import { Card } from '../../dna/ui/surfaces/Card.js';
+import {
+  APPROVE_LABEL,
+  EXPIRES_AT,
+  PRICE_MAY_HAVE_CHANGED,
+  PROPOSAL_CARD_HEADING,
+  SENDING_WORDS,
+  SIGNAL_AT,
+  SIDE_WORDS,
+  SKIP_LABEL,
+  WARN_FROM,
+  proposalAct,
+  proposalPrice,
+} from '../../lib/bots/proposalWords.js';
+import { CANNOT_APPROVE_NOW } from './botPageWords.js';
+import { useProposalCard, type Decision } from './useProposalCard.js';
+
+export interface ProposalCardProps {
+  readonly proposal: ProposalView;
+  /** False while the bot cannot trade (paused, its strategy off, no link): the approval is closed, skipping never is. */
+  readonly canApprove: boolean;
+  readonly onDecided: (decision: Decision) => void;
+  readonly onStale: () => void;
+}
+
+/**
+ * The proposal of a manual bot (docs/design/data-pages.md, "The proposal card"): the act and its size, the alert's price, and the moments
+ * - the alert, the time the price may have changed from, and the cap - printed in absolute time and never counted down (rule 27: a count
+ * that is not live turns false on a page left open). The page's one filled button is "אישור הפקודה", beside the outline "דילוג על ההצעה".
+ * Approving is not asked twice: the card names the act, the size and the deadline, and is the confirmation. While a decision is sent both
+ * buttons are `aria-disabled`, never `disabled`; a refusal is an alert with the focus back on the button. The warning that the price has
+ * changed comes from the server's clock (`phase`), and the hour it starts is always printed, since a card loaded earlier does not update.
+ */
+export const ProposalCard = ({ proposal, canApprove, onDecided, onStale }: ProposalCardProps) => {
+  const headingId = useId();
+  const { sending, error, approveButton, skipButton, approve, skip } = useProposalCard({
+    proposal,
+    onDecided,
+    onStale,
+  });
+  const busy = sending !== null;
+
+  return (
+    <Card as="section" aria-labelledby={headingId}>
+      <h2 id={headingId} className="text-section font-semibold">
+        {PROPOSAL_CARD_HEADING}: {SIDE_WORDS[proposal.side]} <bdi>{proposal.symbol}</bdi>
+      </h2>
+      <p className="text-lead">{proposalAct(proposal.side, proposal.symbol)}</p>
+      <p>{proposalPrice(proposal.price)}</p>
+
+      <Facts>
+        <Fact term={SIGNAL_AT}>
+          <Moment iso={proposal.signalReceivedAt} />
+        </Fact>
+        <Fact term={WARN_FROM}>
+          <Moment iso={proposal.warnAt} />
+        </Fact>
+        <Fact term={EXPIRES_AT}>
+          <Moment iso={proposal.expiresAt} />
+        </Fact>
+      </Facts>
+
+      {proposal.phase === 'price_may_have_changed' && (
+        <Alert tone="info" silent icon={AlertTriangleIcon}>
+          {PRICE_MAY_HAVE_CHANGED}
+        </Alert>
+      )}
+      {!canApprove && (
+        <Alert tone="info" silent>
+          {CANNOT_APPROVE_NOW}
+        </Alert>
+      )}
+      {error !== null && <Alert tone="error">{error}</Alert>}
+
+      <div className="flex flex-col gap-3 min-[520px]:flex-row">
+        <Button
+          ref={approveButton}
+          loading={sending === 'approve'}
+          disabled={!canApprove || busy}
+          onClick={() => void approve()}
+        >
+          {APPROVE_LABEL}
+        </Button>
+        <Button
+          ref={skipButton}
+          variant="outline"
+          loading={sending === 'skip'}
+          disabled={busy}
+          onClick={() => void skip()}
+        >
+          {SKIP_LABEL}
+        </Button>
+      </div>
+      {busy && (
+        <p className="text-small text-muted" role="status">
+          {SENDING_WORDS}
+        </p>
+      )}
+    </Card>
+  );
+};

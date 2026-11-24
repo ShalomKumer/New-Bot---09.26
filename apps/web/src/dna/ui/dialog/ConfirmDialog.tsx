@@ -27,6 +27,12 @@ export interface ConfirmDialogProps {
   readonly onCancel: () => void;
   /** The act is being sent: the red button shows a turning icon and stays where it is, and the question cannot be cancelled. */
   readonly confirming?: boolean;
+  /**
+   * For a question that holds a form (a password): the id of that form, which is inside `children`. The confirming button then SUBMITS it
+   * instead of calling `onConfirm` - so Enter in a field does what the button does, and the form's own `onSubmit` is the one that decides.
+   * "ביטול" stays a plain button, so Enter can never cancel. Without it nothing changes.
+   */
+  readonly formId?: string;
 }
 
 /**
@@ -47,6 +53,7 @@ export const ConfirmDialog = ({
   onConfirm,
   onCancel,
   confirming = false,
+  formId,
 }: ConfirmDialogProps) => {
   const dialog = useRef<HTMLDialogElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
@@ -122,7 +129,9 @@ export const ConfirmDialog = ({
           </Button>
           <Button
             variant={tone === 'danger' ? 'danger' : 'outline-thick'}
-            onClick={onConfirm}
+            {...(formId === undefined
+              ? { onClick: onConfirm }
+              : { type: 'submit' as const, form: formId })}
             loading={confirming}
           >
             {tone === 'danger' && !confirming && <TrashIcon />}

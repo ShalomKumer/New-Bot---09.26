@@ -284,7 +284,7 @@ describe('StartTradingPage', () => {
       expect(first).toHaveAttribute('aria-invalid', 'true');
       expect(first).toHaveAccessibleDescription('יש לבחור מצב מסחר כדי להמשיך');
       expect(screen.getByRole('heading', { level: 2, name: 'מצב המסחר' })).toBeInTheDocument();
-      expect(where()).toBe('?exchange=binance&step=mode');
+      await waitFor(() => expect(where()).toBe('?exchange=binance&step=mode'));
     });
 
     it('takes the error back once a card is chosen, and does not move on by itself', async () => {
@@ -299,7 +299,7 @@ describe('StartTradingPage', () => {
       expect(screen.queryByText('יש לבחור מצב מסחר כדי להמשיך')).not.toBeInTheDocument();
       // Choosing is not leaving: the person presses "הבא" when they are ready.
       expect(screen.getByRole('heading', { level: 2, name: 'מצב המסחר' })).toBeInTheDocument();
-      expect(where()).toBe('?exchange=binance&step=mode');
+      await waitFor(() => expect(where()).toBe('?exchange=binance&step=mode'));
     });
 
     it('goes on to the first step of the guide once a mode is chosen', async () => {
@@ -348,7 +348,7 @@ describe('StartTradingPage', () => {
       ]);
       // A locked dot does nothing, and the keyboard still reaches it.
       await userEvent.click(dots()[4]!);
-      expect(where()).toBe('?exchange=binance&step=mode');
+      await waitFor(() => expect(where()).toBe('?exchange=binance&step=mode'));
 
       await chooseMode();
 

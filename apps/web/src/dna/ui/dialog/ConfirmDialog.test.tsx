@@ -157,3 +157,68 @@ describe('ConfirmDialog (the DNA)', () => {
     expect(screen.getByRole('button', { name: 'אל תמחקו' })).toHaveFocus();
   });
 });
+
+describe('ConfirmDialog (the DNA) - a question that holds a form', () => {
+  const FormPage = ({ onSubmit }: { readonly onSubmit: () => void }) => {
+    const [open, setOpen] = useState(true);
+    return (
+      <ConfirmDialog
+        open={open}
+        title="להעביר את הבוט למסחר אוטומטי?"
+        confirmLabel="מעבר למסחר אוטומטי"
+        tone="careful"
+        formId="the-form"
+        onConfirm={() => {
+          throw new Error('with a form, the form decides: onConfirm is never called');
+        }}
+        onCancel={() => setOpen(false)}
+      >
+        <form
+          id="the-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSubmit();
+          }}
+        >
+          <label>
+            סיסמה
+            <input type="password" />
+          </label>
+        </form>
+      </ConfirmDialog>
+    );
+  };
+
+  it('is submitted by the confirming button, which is the one that submits', async () => {
+    const onSubmit = vi.fn();
+    render(<FormPage onSubmit={onSubmit} />);
+
+    const confirm = screen.getByRole('button', { name: 'מעבר למסחר אוטומטי' });
+    expect(confirm).toHaveAttribute('type', 'submit');
+    expect(screen.getByRole('button', { name: 'ביטול' })).toHaveAttribute('type', 'button');
+    await userEvent.click(confirm);
+
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it('is submitted by Enter in a field - once, and never as a cancel', async () => {
+    const onSubmit = vi.fn();
+    render(<FormPage onSubmit={onSubmit} />);
+
+    await userEvent.type(screen.getByLabelText('סיסמה'), 'secret{Enter}');
+
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+  });
+
+  it('stays a plain button without a form: it calls onConfirm', async () => {
+    const onConfirm = vi.fn();
+    render(<Page startOpen onConfirm={onConfirm} />);
+
+    const confirm = screen.getByRole('button', { name: 'מחיקת הבוט לצמיתות' });
+    expect(confirm).toHaveAttribute('type', 'button');
+    await userEvent.click(confirm);
+
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+});
