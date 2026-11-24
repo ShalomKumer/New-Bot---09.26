@@ -1,10 +1,10 @@
-import { botAcceptsSignals } from '@app/shared';
 import {
   BotModel,
   ConnectionModel,
   ProposalModel,
   UserModel,
 } from '../../../platform/db/models.js';
+import { isTradable } from '../../proposals/proposal-tradable.js';
 import { PROPOSALS_PER_TICK } from '../engine.constants.js';
 
 /**
@@ -62,16 +62,12 @@ export const reconcileProposals = async ({ now }: { now: () => Date }): Promise<
       orphans.push(proposal._id);
       continue;
     }
-    const strategyStatus = strategies.get(proposal.strategyId.toString());
-    const tradable =
-      bot.status === 'active' &&
-      bot.mode === 'manual' &&
-      bot.account.isUsable &&
-      bot.account.exchange === proposal.exchange &&
-      bot.account.exchangeUid === proposal.accountExchangeUid &&
-      strategyStatus !== undefined &&
-      botAcceptsSignals(strategyStatus) &&
-      activeOwners.has(proposal.userId.toString());
+    const tradable = isTradable({
+      proposal,
+      bot,
+      strategyStatus: strategies.get(proposal.strategyId.toString()),
+      ownerActive: activeOwners.has(proposal.userId.toString()),
+    });
     if (!tradable) toCancel.push(proposal._id);
   }
 

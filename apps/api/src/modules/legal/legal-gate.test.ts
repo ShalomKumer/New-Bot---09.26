@@ -32,6 +32,8 @@ const MOUNTS: Readonly<Record<string, Gate>> = {
   // TradingView's server calls it: no account, no session, no cookie - there is nobody whose acceptance could be asked.
   '/api/webhooks': 'open',
   '/api/connections': 'per-route',
+  // Seeing, approving and skipping what a manual bot is offered: an approved sell is the way out of a position, so it stays open (decided 2026-11-23).
+  '/api/proposals': 'open',
   '/api/admin/bots': 'closed',
   '/api/admin/users': 'closed',
   '/api/admin/audit': 'closed',

@@ -61,6 +61,8 @@ import { createBotService } from './modules/bots/bot.service.js';
 import { createExchangeAdapterRegistry, type ExchangeKeyVerifier } from './exchanges/adapter.js';
 import { createConnectionsRouter } from './modules/connections/connection.routes.js';
 import { createConnectionService } from './modules/connections/connection.service.js';
+import { createProposalsRouter } from './modules/proposals/proposal.routes.js';
+import { createProposalService } from './modules/proposals/proposal.service.js';
 import {
   createAdminGuidesRouter,
   createGuideImagesRouter,
@@ -338,6 +340,17 @@ export const createApp = ({
       // closes what starts a bot or changes where it trades.
       requireAuth: requireVerifiedAuth,
       requireLegal: requireLegalConsent,
+    }),
+  );
+
+  // What a manual bot is offered for a signal, and the owner's answer. Open to an account that has not accepted the newest documents:
+  // an approved sell is the way out of a position (`proposal.routes.ts`).
+  app.use(
+    '/api/proposals',
+    createProposalsRouter({
+      env,
+      service: createProposalService({ logger, audit: createAuditService(logger) }),
+      requireAuth: requireVerifiedAuth,
     }),
   );
 
