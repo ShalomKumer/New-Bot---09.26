@@ -125,8 +125,9 @@ export const createApp = ({
 
   // Never advertise the framework.
   app.disable('x-powered-by');
-  // One proxy hop (load balancer) so client IPs are correct for rate limiting.
-  app.set('trust proxy', 1);
+  // The proxies in front of the API (the environment says how many; production refuses to start without it), so the caller's address is
+  // right for the limits and for the webhook's address check. One hop when nothing says, as in development.
+  app.set('trust proxy', env.TRUST_PROXY_HOPS ?? 1);
 
   app.use(pinoHttp({ logger, serializers: { req: requestForLog } }));
   app.use(createSecurityHeaders(env));

@@ -84,11 +84,31 @@ export const envSchema = z.object({
   BINANCE_NETWORK: z.enum(['testnet']).optional(),
 
   /**
+   * Lets a PUBLIC server run on the Binance testnet: `BINANCE_NETWORK=testnet` is refused in production unless this is `true`, so the
+   * play-money exchange is never reached by an oversight. The server that opens to the public before the real exchange is built sets
+   * both (docs/deploy.md); the branch that builds the real exchange replaces this switch.
+   */
+  ALLOW_TESTNET_IN_PRODUCTION: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+
+  /**
+   * How many proxies stand between the internet and this API (`trust proxy`). The webhook's address check and the limits read the
+   * caller's address from it: too high and anyone can forge the address of TradingView, too low and every caller looks like the proxy.
+   * Required in production, where nobody may leave it to a default; elsewhere unset means one hop.
+   */
+  TRUST_PROXY_HOPS: z
+    .enum(['0', '1', '2', '3'])
+    .transform((value) => Number(value))
+    .optional(),
+
+  /**
    * The addresses TradingView sends webhook alerts from (it publishes four; docs/engine.md, "The alert
    * contract"), comma-separated. Only these may reach `/api/webhooks/tradingview`. Unset or empty switches
    * the check off, which only development and the tests may do: production refuses to boot without it.
-   * It reads `req.ip`, so `trust proxy` must equal the real number of proxies in front of the API (a
-   * stage-7 deploy check).
+   * It reads `req.ip`, so `trust proxy` must equal the real number of proxies in front of the API
+   * (`TRUST_PROXY_HOPS`, required in production).
    */
   TRADINGVIEW_WEBHOOK_IPS: z
     .string()

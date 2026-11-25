@@ -12,6 +12,15 @@ const originOf = (url: string): string | null => {
   }
 };
 
+/** Whether a URL is a well-formed https address. */
+const isHttps = (url: string): boolean => {
+  try {
+    return new URL(url).protocol === 'https:';
+  } catch {
+    return false;
+  }
+};
+
 /** Cross-field rules that a single Zod field cannot express. */
 export const envSchemaWithRules = envSchema.superRefine((env, ctx) => {
   const allowedOrigins = env.CORS_ORIGINS.map(originOf);
@@ -23,14 +32,54 @@ export const envSchemaWithRules = envSchema.superRefine((env, ctx) => {
     });
   }
 
-  // Production must never run on a test exchange: keys saved there would be checked against the
-  // wrong exchange, and orders would go to play money.
-  if (env.NODE_ENV === 'production' && env.BINANCE_NETWORK !== undefined) {
+  // Production must never run on a test exchange by an oversight: keys saved there would be checked against the
+  // wrong exchange, and orders would go to play money. A public server that is meant to says so in a variable of its own.
+  if (
+    env.NODE_ENV === 'production' &&
+    env.BINANCE_NETWORK !== undefined &&
+    !env.ALLOW_TESTNET_IN_PRODUCTION
+  ) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ['BINANCE_NETWORK'],
-      message: 'is not allowed in production: only the Binance testnet is built so far',
+      message:
+        'is not allowed in production unless ALLOW_TESTNET_IN_PRODUCTION is true: only the Binance testnet is built so far',
     });
+  }
+
+  if (env.NODE_ENV === 'production') {
+    // The number of proxies is a fact about the server, never a default: a wrong one forges or refuses the webhook's callers.
+    if (env.TRUST_PROXY_HOPS === undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['TRUST_PROXY_HOPS'],
+        message: 'is required in production: the number of proxies in front of the API',
+      });
+    }
+
+    // HTTPS only (iron rule S2): every address the site gives out or accepts is https, so a cookie marked Secure and a link in a mail
+    // never meet a page that is not.
+    if (!isHttps(env.WEB_APP_URL)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['WEB_APP_URL'],
+        message: 'must be https in production',
+      });
+    }
+    if (!env.CORS_ORIGINS.every(isHttps)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['CORS_ORIGINS'],
+        message: 'every origin must be https in production',
+      });
+    }
+    if (env.GOOGLE_REDIRECT_URI !== undefined && !isHttps(env.GOOGLE_REDIRECT_URI)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['GOOGLE_REDIRECT_URI'],
+        message: 'must be https in production',
+      });
+    }
   }
 
   // An empty allowlist means "accept alerts from anywhere": fine on a developer's machine, never in production.

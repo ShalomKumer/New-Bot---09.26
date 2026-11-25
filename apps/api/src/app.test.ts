@@ -15,6 +15,41 @@ const appWithoutDatabase = createApp({
   isDatabaseConnected: () => false,
 });
 
+describe('the proxies in front of the API', () => {
+  const appFor = (overrides: Record<string, string>) =>
+    createApp({
+      env: createTestEnv(overrides),
+      logger: createLogger(env),
+      isDatabaseConnected: () => true,
+    });
+
+  /** Express's own reading of the setting: whether the hop that many steps back from the socket is a proxy it trusts. */
+  const trusts = (app: ReturnType<typeof appFor>, hop: number): boolean =>
+    (app.get('trust proxy fn') as (address: string, hop: number) => boolean)('10.0.0.1', hop);
+
+  it('trusts exactly the number of proxies the environment gives', () => {
+    const twoHops = appFor({ TRUST_PROXY_HOPS: '2' });
+
+    expect([trusts(twoHops, 0), trusts(twoHops, 1), trusts(twoHops, 2)]).toEqual([
+      true,
+      true,
+      false,
+    ]);
+  });
+
+  it('trusts no forwarded address when there are no proxies', () => {
+    const noProxy = appFor({ TRUST_PROXY_HOPS: '0' });
+
+    expect(trusts(noProxy, 0)).toBe(false);
+  });
+
+  it('keeps one hop when nothing says, as before', () => {
+    const unset = appFor({});
+
+    expect([trusts(unset, 0), trusts(unset, 1)]).toEqual([true, false]);
+  });
+});
+
 describe('GET /health', () => {
   it('reports that the service is alive', async () => {
     const response = await request(app).get('/health');
