@@ -20,7 +20,8 @@ done
 
 export COMPOSE_PROJECT_NAME=rehearsal
 export COMPOSE_FILE="$ROOT/deploy/compose.yaml:$ROOT/deploy/compose.rehearsal.yaml"
-export IMAGE_TAG="$(git -C "$ROOT" rev-parse --short=12 HEAD)"
+IMAGE_TAG="$(git -C "$ROOT" rev-parse --short=12 HEAD)"
+export IMAGE_TAG
 GATE_USER="rehearsal"
 GATE_PASSWORD="rehearsal-$(head -c 12 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')"
 LOG_FILE="$(mktemp)"
