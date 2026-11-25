@@ -360,8 +360,28 @@ rules and the decisions are `docs/engine.md`; each is planned and approved on it
 6. `chore/staging-environment` (points measured in its own plan; counts toward stage 7) - **merged (PR #98, `9ce152c` on `dev`, 2026-11-25)**; the user's decision of 2026-11-24: a public server under the production rules with the testnet allowed (host, HTTPS and HSTS, Atlas, a real mail provider, Google's redirect, TradingView's addresses, the number of proxies, backups). The address of the site is chosen in its plan, before any alert exists.
 7. `feature/exchange-mainnet` (about 3 points; counts toward stage 7) - the real Binance adapter, for the owner's own account only, **with no cap on an order** (decided 2026-11-25: a bot buys with all the USDT of its sub-account and sells all of its coin, whatever the amount): the key's own restrictions and its IP lock, the network kept on every bot, order and proposal (testnet and mainnet uids apart), the owner gate with the password and the code, and the per-user limit and the keyed account tag from the release conditions. Planned on Opus, with the advisor and a QA agent.
    `feature/web-mainnet` (about 2 points; counts toward stage 7) - the pages for it: the choice of network, the key step that says "the key of a dedicated sub-account only" (a main-account key pasted by mistake is the user's own responsibility, decided 2026-11-25), the sign "real money", and the proof. Only after the branch above is merged and walked on the server.
-8. `feature/engine-connectivity` (2): the account monitor and its pause reason.
-9. `feature/engine-durable-mail` (2): the outbox with retries for the engine's mails.
+8. `feature/engine-connectivity` (2, measured again in its plan): the account monitor and its pause reason, and what happens when an exchange does not answer ("Added by the user on 2026-11-25", below).
+9. `feature/engine-durable-mail` (2, measured again in its plan): the outbox with retries for the engine's mails, with the notices of an exchange that was down.
+
+**Added by the user on 2026-11-25.** Each needs its own plan on Opus and the user's yes; the order among them, and against 7 to 9, is not decided:
+
+- **A proposal of a manual bot never expires by time** (a branch of its own). It waits until the strategy's opposite alert comes, and then both are deleted. This replaces the cap of 24 hours
+  (2026-11-22 and 2026-11-23), which is what the code does until the branch is built. A newer alert of the same side still replaces the older proposal, and a skip, a pause, a strategy that is switched off, a
+  change of the mode or of the account and a rejected key still close it. One exception: when the person skipped a sell and still holds the coin, an unapproved buy that waits does not take the next sell
+  with it - the sell is shown.
+- **When an exchange does not answer** (in 8 and 9). For an automatic bot, or an action its owner approved: 10 tries in about 8 minutes, then a notice to the user that the action did not happen, then one
+  check for each exchange and network, not for each user (every minute for an hour, then every 5 minutes). Once it answers within 24 hours, an automatic bot's action runs by itself and a manual bot's
+  owner gets a notice about renewing it; after 24 hours every user it touches gets that notice and nothing runs by itself. Only the users of the exchange that was down are told. An opposite alert in
+  the meantime deletes both actions, and an order that was sent with a lost answer is asked about by our id first, as today. This replaces "skipped as stale after 10 minutes" (2026-11-23), which is what the
+  code does until then. The user knows that an automatic buy may then run up to a day after its alert, at another price.
+- **The statistics of every bot, for every user** (stage 6): "A bot's own numbers", below.
+- **`feature/exchange-bybit`** (points in its own plan): the Bybit adapter and its guide. `bybit` is in `exchangeIdSchema` with no adapter. It has a testnet and, apart from it, a demo trading service: the plan
+  chooses one and checks that spot market orders work on it.
+- **`feature/exchange-interactive-brokers`** (points in its own plan, after a planning talk of its own): shares and dollars instead of coins and USDT, market hours, and a sign-in that does not go by a
+  simple API key (the Web API goes through the Client Portal Gateway, and the paper account needs a live IBKR Pro account that is open and funded). Not in `exchangeIdSchema` yet.
+- **Recommended, not decided:** Binance to the end first (the testnet, then real money on the owner's own account), then Bybit, then Interactive Brokers; and three checks for every platform, in this order: play
+  money, real money on the owner's own account only (a small deposit, from the real server), and only then opening it to users, when the user decides.
+- **Confirmed by the user, and already built:** a sell is 100% of the strategy's own coin and of no other, and every order is a market order with no price limit.
 
 The user's direction (2026-10-07): everything that needs a **real** exchange connection - the signal worker, the
 connectivity monitor, the bot's own numbers - waits until most of the front end is done. **The user changed this order on 2026-11-24:** a server, and then a real exchange connection for the owner's own account, come as soon as the pages of manual mode are built.
@@ -573,6 +593,14 @@ exchanges follow one by one, so nothing in the flow may assume a single exchange
   computed from the bot's trades, not from the balance: the user deposits and withdraws, and a
   balance that doubled because of a deposit is not a 100% gain. Needs the adapter to read balances
   and a source for the rates.
+  **Decided by the user on 2026-11-25:** the numbers are per bot and per user, because the results of two users, and of a user and the
+  strategy, can differ (a manual bot may buy at a very different price). A bot's numbers are computed only from orders that were sent
+  AND confirmed by the exchange, never from the alert's price; the profit or loss is known at the confirmed sell, after commissions, and
+  an order that was refused, failed, skipped or is not confirmed counts for nothing. A sell of 100% sells coin the person deposited too, and only what the bot
+  itself bought counts as a result. Beside them stands the strategy's own percent, computed by the site from the prices of its alerts.
+  The user and the operator see them: every look of the operator is recorded, and the privacy policy's version moves. **Waits for the
+  lawyer:** the strategy's percent, since on 2026-11-02 the user decided that no profit percentage of a strategy is shown until the lawyer
+  says what may be (`docs/design/data-pages.md`). The site never says that an automatic bot earns more than a manual one (H1).
 
 - **Binance adapter (testnet) - BUILT in `feature/binance-adapter`; the real-browser walk
   below is only PARTLY done and the rest is deferred by the user.** (2026-10-05: walked against
