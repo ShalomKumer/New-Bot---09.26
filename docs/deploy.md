@@ -177,6 +177,19 @@ on port 443, from a Pine **strategy** (`{{strategy.order.action}}` exists only t
 four IPv4 addresses (`TRADINGVIEW_WEBHOOK_IPS`; copy the current list from TradingView's page before use). `pnpm signal:send` and the other development scripts
 refuse production, on purpose: the first real alert is the first test of the route from outside.
 
+### 11b. The real exchange (`feature/exchange-mainnet`) - only after step 11, and only when the owner decides
+
+The server can hold both markets of Binance at once: the testnet for everyone, the real exchange for **one** account, the owner's. Nothing here is on until the owner writes it, and the rehearsal and the example file never switch it on (a test pins both).
+
+1. **The key, at Binance.** In the account of a **dedicated sub-account**, make an API key with **Enable Reading** and **Enable Spot & Margin Trading** and nothing else (no withdrawals, no transfers, no margin, no futures, no options), and **restrict it to the static IP of the server** (Binance gives an unrestricted HMAC key reading only, so a trading key is IP-locked anyway). The site checks all of this by what the key itself says (`GET /sapi/v1/account/apiRestrictions`) and refuses a key that can do more, or that is not locked to an address. **The site does not check that it is a sub-account's key** (the user's decision, 2026-11-25): a main-account key is the owner's own mistake, and the guide says so.
+2. **Look at the key first, on the server, without sending anything:**
+   `LIVE_CHECK_API_KEY=... LIVE_CHECK_API_SECRET=... bash deploy/compose.sh run --rm --no-deps -T -e LIVE_CHECK_API_KEY -e LIVE_CHECK_API_SECRET api node apps/api/dist/scripts/live-check.js --symbol ADAUSDT`
+   (type the two values in the shell of the server, never in an argument or in a file). It prints what the site would make of the key, the account's number at Binance (compare it with the page there), the free USDT that every buy would spend and the free coin every sell would sell, and **`Nothing was bought or sold.`** Exit `0`: the site would keep the key. `2`: it would refuse it, and says why by the names of the permissions. `1`: the exchange could not be asked (from another address the exchange answers "not accepted").
+3. **Switch it on, in `api.env`:** `BINANCE_MAINNET=true` and `REAL_MONEY_OWNER_ID=<the id of the owner's account on the site>` (24 hexadecimal characters; the owner's id is in the address of their person's page in the operator's window). Then `bash deploy/update.sh`. The log says `The REAL Binance exchange is switched on` on every start. The owner must have two-factor on. `BINANCE_NETWORK=testnet` and `ALLOW_TESTNET_IN_PRODUCTION=true` stay: everyone else is on the testnet.
+4. **Connect the bot** (until `feature/web-mainnet` there is no page for it: the API takes `network: "mainnet"` with the password and a two-factor code in the same request).
+5. **The kill switch:** delete the line `REAL_MONEY_OWNER_ID` and run `update.sh`. Nothing new goes to the real exchange (an order that has not been sent is skipped with the reason "real money is not open to this account"), and an order that was **already sent** is still asked about until the exchange answers - the adapter stays. `BINANCE_MAINNET=false` removes the adapter too, and orders already sent can then no longer be asked about: use it only when none is open.
+6. **Rolling back past this release** is not clean once a bot of the real market exists: the old image's index step cannot rebuild the old unique index on a number that exists on both networks. Roll forward.
+
 ### 12. A restore, tried (iron rule S8)
 
 A backup nobody has restored is not yet a backup, and a restore whose keys do not open is worse than none. Before anyone else uses the site:
@@ -202,6 +215,8 @@ A backup nobody has restored is not yet a backup, and a restore whose keys do no
 - The images, the compose file, `update.sh` and the rehearsal have not run (above). The first CI run may find faults in them.
 - **A release that changes a declared index** and then fails its health check is rolled back by `update.sh` after the old image has put the old indexes back (the new index step
   dropped what the new code no longer declares, and the old code refuses to start without its own). That path has never run; look at the log before trusting it.
+- **No cap on an order, on purpose** (the user, 2026-11-25): a bot of the real market buys with all the free USDT of its sub-account and sells all of its coin, whatever the amount. What is left of the guards: the owner gate, the key's own permissions and its IP lock, the unique indexes, and the question to the exchange before anything is sent twice. A main-account key pasted by mistake would be traded in full.
+- **Binance's rate limits belong to the server's address**, not to a key: a 429 or a ban (418) from an excess of key checks would also hit every order. The checks are limited to 20 in 15 minutes for each person, in this process's memory.
 - Amazon SES is called with one retry of the SDK's own (`maxAttempts` 2): after a timeout that was in fact a success, a single-use mail can arrive twice, with the same link.
 - The gate is HTTP basic authentication: a password guess is not counted by anything at Caddy, and each one costs a bcrypt (cost 14 by default, about a second of one
   CPU), so a flood of guesses from someone who knows the host name - it is public in the certificate logs - can slow the machine that also runs the worker. Use a long random

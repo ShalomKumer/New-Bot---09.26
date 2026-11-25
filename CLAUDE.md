@@ -24,6 +24,7 @@ the look is the approved DNA of `docs/design.md` (a clean product with stickers 
 - `pnpm bot:auto -- --email <address> --strategy <key>` — development only (testnet, never production): makes one person's bot automatic WITHOUT the password the real mode change (`PUT /api/connections/:id/mode`) asks for, so a walk on the testnet needs no sign-in.
 - `pnpm bots:clear-test` — development only (testnet, never production): shows the bots made before a mode existed, with their orders, and `-- --confirm` deletes them.
 - `pnpm db:ping` / `pnpm db:indexes` — verify the DB connection / create the money-safety indexes (production's server and worker refuse to start without them; on a server it runs as `node apps/api/dist/scripts/db-indexes.js`, `docs/deploy.md`).
+- `node apps/api/dist/scripts/live-check.js` (on the server, `docs/deploy.md` 11b) — a look at the owner's real Binance key: what the site would make of it and what a bot would find in the account; asks and never sends.
 - `pnpm restore:check` — read only: counts the documents of a restored database and opens every stored exchange key with `ENCRYPTION_KEY` (numbers only); how a restore is tried (iron rule S8).
 - `node scripts/smoke.mjs https://<the site>` — what a stranger and the operator see of a running site: the gate, the headers, the variants of the alert address (`docs/deploy.md`, 10); its tests and the tripwire tests over `deploy/` run in `pnpm verify`.
 - `pnpm admin:grant -- <email>` — the only way an account becomes an admin (nothing in the product does it).
@@ -87,7 +88,7 @@ The user's full Git standards (2026-11-02) are `docs/git.md`; read it when a tas
 - Exchange keys: AES-256-GCM via `platform/crypto/secret-box`, bound to their owner. Reject any
   key with withdrawal permission (the one exception: the testnet adapter ignores the flag the testnet reports for every
   account - the user's decision of 2026-11-22, `docs/binance-adapter.md`; mainnet checks the key's own restrictions). Dev talks to Binance **testnet only** (`BINANCE_NETWORK=testnet`;
-  the real exchange cannot be named, and production refuses to boot with it - unless `ALLOW_TESTNET_IN_PRODUCTION=true` is set too, which a public server on play money does, `docs/deploy.md`).
+  production refuses to boot with it - unless `ALLOW_TESTNET_IN_PRODUCTION=true` is set too, which a public server on play money does, `docs/deploy.md`). The real exchange has its own switch, `BINANCE_MAINNET=true`, production only, and is the owner's alone: `REAL_MONEY_OWNER_ID`, two-factor, the password and a code with every key; the key's own permissions are read (spot trading, locked to an address, nothing else); a bot, an order and a proposal name their network; no cap on an order, by the user's decision (`docs/engine.md`, 2026-11-25).
 - One exchange sub-account per bot; one order per signal per connection — enforced by unique
   indexes (run `db:indexes` on deploy). A key is verified through an `ExchangeAdapter` (empty
   registry unless `BINANCE_NETWORK` switches one on — 503 until then) and refused if it can
