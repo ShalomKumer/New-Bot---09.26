@@ -113,6 +113,25 @@ describe('markBotAuto', () => {
     );
   });
 
+  it('never makes a bot of the REAL market automatic: it skips the password and the code, which real money always needs', async () => {
+    audits.length = 0;
+    const strategy = await seedStrategy({ key: 'real-money' });
+    const user = await seedUser({ email: 'real@example.com' });
+    const bot = await seedBot({
+      userId: user._id,
+      strategyId: strategy._id,
+      mode: 'manual',
+      account: { network: 'mainnet' },
+    });
+
+    expect(await markBotAuto({ email: 'real@example.com', strategyKey: 'real-money', audit })).toBe(
+      'real_money_bot',
+    );
+
+    expect((await ConnectionModel.findById(bot._id))?.mode).toBe('manual');
+    expect(audits).toHaveLength(0);
+  });
+
   it('does not write or record anything when the bot is already automatic', async () => {
     audits.length = 0;
     const strategy = await seedStrategy({ key: 'already' });

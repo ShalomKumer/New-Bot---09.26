@@ -9,6 +9,7 @@ import type { ExchangeAdapter, ExchangeAdapterRegistry } from '../../../exchange
 import { OrderModel, UserModel } from '../../../platform/db/models.js';
 import type { Logger } from '../../../platform/logger.js';
 import type { AuditService } from '../../audit/audit.service.js';
+import type { RealMoneyGate } from '../../connections/network/real-money-gate.js';
 import { BOTS_PER_TICK } from '../engine.constants.js';
 import {
   acquireBotLock,
@@ -27,6 +28,8 @@ export interface OrderRunDependencies {
   readonly encryptionKey: Buffer;
   readonly logger: Logger;
   readonly audit: AuditService;
+  /** Who may send an order to the real market. */
+  readonly realMoney: RealMoneyGate;
   readonly now: () => Date;
 }
 
@@ -142,6 +145,7 @@ const handleBot = async (
       credentials,
       logger: deps.logger,
       audit: deps.audit,
+      realMoney: deps.realMoney,
       now: deps.now,
       lockMsLeft: () => lock.until.getTime() - Date.now(),
     });

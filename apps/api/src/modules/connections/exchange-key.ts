@@ -69,6 +69,21 @@ export interface VerifiedExchangeKey {
   readonly exchangeUid: string;
 }
 
+/** 503 when this deployment has no adapter for the exchange on that network: a half-finished integration is never reachable. */
+export const assertExchangeAvailable = ({
+  adapters,
+  exchange,
+  network,
+}: {
+  adapters: ExchangeAdapterRegistry;
+  exchange: ExchangeId;
+  network: ExchangeNetwork;
+}): void => {
+  if (adapters.resolve(exchange, network) === undefined) {
+    throw new ServiceUnavailableError(`${exchange} is not available yet`);
+  }
+};
+
 /**
  * Asks the exchange about a key and refuses it unless it is safe to store: it must be one the
  * exchange accepts, able to trade, unable to withdraw, and the exchange must say whose it is.
@@ -90,10 +105,9 @@ export const verifyExchangeKey = async ({
   network: ExchangeNetwork;
   credentials: ExchangeCredentials;
 }): Promise<VerifiedExchangeKey> => {
+  assertExchangeAvailable({ adapters, exchange, network });
   const adapter = adapters.resolve(exchange, network);
-  if (adapter === undefined) {
-    throw new ServiceUnavailableError(`${exchange} is not available yet`);
-  }
+  if (adapter === undefined) throw new ServiceUnavailableError(`${exchange} is not available yet`);
 
   let keyInfo: Awaited<ReturnType<typeof adapter.verifyApiKey>>;
   try {

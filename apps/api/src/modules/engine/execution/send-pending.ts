@@ -71,6 +71,14 @@ export const sendPending = async (order: OrderRecord, ctx: ExecutionContext): Pr
     return;
   }
 
+  // The real market is the owner's alone, and the server names the owner: an order of that market whose bot is not the owner's - because none
+  // is named (the kill switch), or the bot is another account's - goes nowhere. Asked only HERE, before a send: an order that was already sent
+  // is asked about whatever the gate says (docs/engine.md, ADR-5: only the exchange's answer moves a submitted order).
+  if (order.network === 'mainnet' && !ctx.realMoney.isOwner(order.userId)) {
+    await skipOrder(order, 'pending', 'real_money_not_allowed', ctx);
+    return;
+  }
+
   const facts = await readTradingFacts(order, ctx);
   if (facts.kind === 'could_not_ask') {
     ctx.logger.warn(

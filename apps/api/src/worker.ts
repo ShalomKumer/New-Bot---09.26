@@ -3,6 +3,7 @@ import { hostname } from 'node:os';
 import { createExchangeAdapterRegistry } from './exchanges/adapter.js';
 import { configuredExchangeAdapters } from './exchanges/configured-adapters.js';
 import { createAuditService } from './modules/audit/audit.service.js';
+import { createRealMoneyGate } from './modules/connections/network/real-money-gate.js';
 import { createEngineLoop, runTick } from './modules/engine/worker-loop.js';
 import { loadEncryptionKey } from './platform/crypto/secret-box.js';
 import { connectToDatabase, disconnectFromDatabase } from './platform/db/connection.js';
@@ -36,6 +37,7 @@ const start = async (): Promise<void> => {
     encryptionKey: loadEncryptionKey(env.ENCRYPTION_KEY),
     logger,
     audit: createAuditService(logger),
+    realMoney: createRealMoneyGate({ ownerId: env.REAL_MONEY_OWNER_ID }),
     workerId: `${hostname()}-${String(process.pid)}`,
     now: () => new Date(),
   };

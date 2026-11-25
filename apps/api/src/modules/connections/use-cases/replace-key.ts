@@ -10,6 +10,7 @@ import { viewOf, type FailureRecorder } from '../connection.helpers.js';
 import { ConnectionModel } from '../connection.model.js';
 import type { ConnectionService } from '../connection.types.js';
 import { encryptCredentials, keyRefusalReason, verifyExchangeKey } from '../exchange-key.js';
+import type { RealMoneyAccess } from '../network/real-money-access.js';
 
 export interface ReplaceKeyDependencies {
   readonly adapters: ExchangeAdapterRegistry;
@@ -17,6 +18,8 @@ export interface ReplaceKeyDependencies {
   readonly audit: AuditService;
   readonly encryptionKey: Buffer;
   readonly failureRecorder: FailureRecorder;
+  /** The doors of the real exchange: who may use it, and the proof asked of them. */
+  readonly realMoney: RealMoneyAccess;
 }
 
 /**
@@ -30,6 +33,7 @@ export const createReplaceKey =
     audit,
     encryptionKey,
     failureRecorder,
+    realMoney,
   }: ReplaceKeyDependencies): ConnectionService['replaceKey'] =>
   async (id, input, userId, meta) => {
     // The owner check comes first: a bot that is not the caller's is a 404 before the key goes
@@ -40,6 +44,9 @@ export const createReplaceKey =
     const network = current.account.network as ExchangeNetwork;
 
     const failure = failureRecorder('connection.key_replace', current, userId, meta, exchange);
+
+    // A bot of the real market takes a new key from its owner only, with the password and a code, before the key goes anywhere.
+    await realMoney.assertOwnerWithProof({ network, userId, proof: input, refuse: failure });
 
     // The same check as starting a bot, withdrawal rule included: there is one door for keys.
     let exchangeUid: string;

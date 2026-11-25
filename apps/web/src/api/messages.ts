@@ -78,6 +78,13 @@ const byCode: Readonly<Record<string, string>> = {
   EXCHANGE_KEY_REJECTED: 'הבורסה דחתה את המפתח שסופק',
   WITHDRAWAL_PERMISSION_DETECTED:
     'המפתח מאפשר משיכת כספים ולכן נדחה. יש ליצור מפתח ללא הרשאת משיכה',
+  KEY_TOO_BROAD:
+    'למפתח יש הרשאות מעבר למסחר בשוק הספוט, ולכן נדחה. יש ליצור מפתח עם הרשאת מסחר ספוט בלבד',
+  KEY_NOT_IP_RESTRICTED:
+    'המפתח אינו מוגבל לכתובת ה-IP של האתר, ולכן נדחה. יש להגביל אותו לכתובת הזו אצל הבורסה',
+  REAL_MONEY_NOT_ALLOWED: 'החיבור לבורסה האמיתית אינו פתוח לחשבון הזה',
+  REAL_MONEY_TWO_FACTOR_REQUIRED: 'כדי להתחבר לבורסה האמיתית יש להפעיל קודם אימות דו-שלבי',
+  REAL_MONEY_PROOF_REQUIRED: 'החיבור לבורסה האמיתית דורש את הסיסמה ואת קוד האימות הדו-שלבי',
   EXCHANGE_ACCOUNT_TAKEN: 'תת-החשבון הזה כבר מחובר לאתר',
   EXCHANGE_ACCOUNT_NOT_USABLE: 'חשבון הבורסה אינו תקין כרגע. בדקו את פרטי החיבור אצל הבורסה',
   EXCHANGE_ACCOUNT_MISMATCH:

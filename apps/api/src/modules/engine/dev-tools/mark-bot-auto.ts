@@ -10,7 +10,13 @@ export const developmentOnlyProblem = (env: Env): 'production' | 'not_testnet' |
 };
 
 export type MarkResult =
-  'marked' | 'already_auto' | 'user_not_found' | 'strategy_not_found' | 'bot_not_found';
+  | 'marked'
+  | 'already_auto'
+  | 'user_not_found'
+  | 'strategy_not_found'
+  | 'bot_not_found'
+  /** The bot is on the REAL market: this helper skips the password and the code, and real money is never made automatic without them. */
+  | 'real_money_bot';
 
 /**
  * A DEVELOPMENT helper (`pnpm bot:auto`): makes one person's bot on one strategy automatic WITHOUT the password or the code that
@@ -32,9 +38,10 @@ export const markBotAuto = async ({
   if (strategy === null) return 'strategy_not_found';
 
   const bot = await ConnectionModel.findOne({ userId: user._id, botId: strategy._id })
-    .select('mode')
+    .select('mode account.network')
     .lean();
   if (bot === null) return 'bot_not_found';
+  if (bot.account.network === 'mainnet') return 'real_money_bot';
   if (bot.mode === 'auto') return 'already_auto';
 
   await ConnectionModel.updateOne({ _id: bot._id }, { $set: { mode: 'auto' } });

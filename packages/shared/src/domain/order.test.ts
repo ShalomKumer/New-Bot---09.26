@@ -46,6 +46,7 @@ describe('the state of an order', () => {
         'connection_gone',
         'owner_inactive',
         'nothing_to_sell',
+        'real_money_not_allowed',
       ]),
     );
   });

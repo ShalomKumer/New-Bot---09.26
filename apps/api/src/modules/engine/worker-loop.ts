@@ -1,6 +1,7 @@
 import type { ExchangeAdapter, ExchangeAdapterRegistry } from '../../exchanges/adapter.js';
 import type { Logger } from '../../platform/logger.js';
 import type { AuditService } from '../audit/audit.service.js';
+import type { RealMoneyGate } from '../connections/network/real-money-gate.js';
 import { POLL_INTERVAL_MS, SIGNALS_PER_TICK } from './engine.constants.js';
 import { runOrders } from './execution/run-orders.js';
 import { claimNextSignal } from './fan-out/claim-signal.js';
@@ -16,6 +17,8 @@ export interface EngineDependencies {
   readonly encryptionKey: Buffer;
   readonly logger: Logger;
   readonly audit: AuditService;
+  /** Who may send an order to the real market (the one account the server names; nobody when none is). */
+  readonly realMoney: RealMoneyGate;
   /** Names this worker on the signals it claims, so a stuck signal says who held it. */
   readonly workerId: string;
   readonly now: () => Date;

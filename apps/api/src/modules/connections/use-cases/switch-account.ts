@@ -13,6 +13,8 @@ import { accountTokenOf, isLocked, viewOf, type FailureRecorder } from '../conne
 import { ConnectionModel, type Connection } from '../connection.model.js';
 import type { ConnectionService } from '../connection.types.js';
 import { encryptCredentials } from '../exchange-key.js';
+import type { ExchangeNetwork } from '@app/shared';
+import type { RealMoneyAccess } from '../network/real-money-access.js';
 import type { VerifyNewAccount } from './verify-new-account.js';
 
 export interface SwitchAccountDependencies {
@@ -20,6 +22,8 @@ export interface SwitchAccountDependencies {
   readonly encryptionKey: Buffer;
   readonly verifyNewAccount: VerifyNewAccount;
   readonly failureRecorder: FailureRecorder;
+  /** The doors of the real exchange: who may use it, and the proof asked of them. */
+  readonly realMoney: RealMoneyAccess;
 }
 
 /**
@@ -32,6 +36,7 @@ export const createSwitchAccount =
     encryptionKey,
     verifyNewAccount,
     failureRecorder,
+    realMoney,
   }: SwitchAccountDependencies): ConnectionService['switchAccount'] =>
   async (id, input, userId, meta) => {
     const current = await findOneOrThrow(ConnectionModel, id, { userId }, NOT_FOUND_MESSAGE);
@@ -42,6 +47,10 @@ export const createSwitchAccount =
       meta,
       input.exchange,
     );
+
+    // A bot of the real market is its owner's: any other account is refused before anything is read or asked.
+    const network = current.account.network as ExchangeNetwork;
+    realMoney.assertOwner({ network, userId, refuse: failure });
 
     // Two refusals that need nothing from the exchange, so the key goes nowhere for them. The
     // user confirmed a screen that named an account: if the bot is on another one by now (moved
@@ -56,6 +65,9 @@ export const createSwitchAccount =
       failure('signal_in_progress');
       throw new SignalInProgressError();
     }
+
+    // The password and a code, for a bot of the real market - after the local refusals, so a stale screen costs no code, and before the key goes anywhere.
+    await realMoney.assertOwnerWithProof({ network, userId, proof: input, refuse: failure });
 
     // Verified again, here: "already checked" from the browser is never taken on trust.
     const exchangeUid = await verifyNewAccount(current, input, failure);

@@ -10,7 +10,7 @@ import {
   testEncryptionKey,
 } from '../../../test/engine-fixtures.js';
 import { createFakeExchange, type Behaviour } from '../../../test/fake-exchange.js';
-import { createEngineHarness, T0 } from '../../../test/engine-scene.js';
+import { createEngineHarness, NO_REAL_MONEY, T0 } from '../../../test/engine-scene.js';
 import { useMemoryMongo } from '../../../test/helpers.js';
 import {
   NOT_FOUND_PROOF_MS,
@@ -691,6 +691,7 @@ describe('a bot with no mode, or a manual one', () => {
       encryptionKey: testEncryptionKey(),
       logger,
       audit,
+      realMoney: NO_REAL_MONEY,
       now,
     });
 
@@ -707,6 +708,7 @@ describe('a bot with no mode, or a manual one', () => {
       encryptionKey: testEncryptionKey(),
       logger,
       audit,
+      realMoney: NO_REAL_MONEY,
       now,
     });
 

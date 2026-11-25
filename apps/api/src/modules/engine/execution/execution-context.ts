@@ -3,6 +3,7 @@ import type { ExchangeAdapter, ExchangeCredentials } from '../../../exchanges/ad
 import type { Logger } from '../../../platform/logger.js';
 import type { Order } from '../../../platform/db/models.js';
 import type { AuditService } from '../../audit/audit.service.js';
+import type { RealMoneyGate } from '../../connections/network/real-money-gate.js';
 
 /** An order as the worker reads it (a plain object, with its id). */
 export type OrderRecord = Order & { _id: Types.ObjectId };
@@ -16,6 +17,8 @@ export interface ExecutionContext {
   readonly credentials: ExchangeCredentials;
   readonly logger: Logger;
   readonly audit: AuditService;
+  /** Who may send an order to the REAL market: asked only before an order is sent, never when an order that was already sent is asked about. */
+  readonly realMoney: RealMoneyGate;
   readonly now: () => Date;
   /** How long the bot's lock still has to run, by the real clock (the lock itself is written by the database's). */
   readonly lockMsLeft: () => number;

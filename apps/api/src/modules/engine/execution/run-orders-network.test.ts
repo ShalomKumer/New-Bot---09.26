@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createExchangeAdapterRegistry } from '../../../exchanges/adapter.js';
 import { ConnectionModel, OrderModel } from '../../../platform/db/models.js';
 import { createFakeExchange } from '../../../test/fake-exchange.js';
-import { createEngineHarness } from '../../../test/engine-scene.js';
+import { createEngineHarness, NO_REAL_MONEY } from '../../../test/engine-scene.js';
+import { createRealMoneyGate } from '../../connections/network/real-money-gate.js';
 import { useMemoryMongo } from '../../../test/helpers.js';
 import { runOrders } from './run-orders.js';
 
@@ -60,7 +61,12 @@ describe('the market of an order', () => {
       mainnetScene.exchange.adapter,
     ]);
 
-    await runOrders({ ...testnetScene.dependencies, adapters: both });
+    // The owner the server names is the person of the real market's scene.
+    await runOrders({
+      ...testnetScene.dependencies,
+      adapters: both,
+      realMoney: createRealMoneyGate({ ownerId: mainnetScene.user._id.toString() }),
+    });
 
     expect(testnetScene.exchange.placements).toHaveLength(1);
     expect(mainnetScene.exchange.placements).toHaveLength(1);
@@ -94,5 +100,60 @@ describe('the market of an order', () => {
 
     expect((await OrderModel.findById(real.order._id).lean())?.network).toBe('mainnet');
     expect((await OrderModel.findById(play.order._id).lean())?.network).toBe('testnet');
+  });
+});
+
+describe('who may send an order to the real market', () => {
+  it('is the owner the server names: an order of the real market whose bot is another account’s is skipped, with its reason, and the exchange is never asked', async () => {
+    const t = await scene({ network: 'mainnet' });
+    const someoneElse = createRealMoneyGate({ ownerId: 'f'.repeat(24) });
+
+    await runOrders({ ...t.dependencies, realMoney: someoneElse });
+
+    expect(await t.reload()).toMatchObject({
+      status: 'skipped',
+      skipReason: 'real_money_not_allowed',
+    });
+    expect(t.exchange.placements).toHaveLength(0);
+    expect(t.exchange.seen).toHaveLength(0);
+  });
+
+  it('is nobody while the server names no owner (the kill switch): nothing new goes out', async () => {
+    const t = await scene({ network: 'mainnet' });
+
+    await runOrders({ ...t.dependencies, realMoney: NO_REAL_MONEY });
+
+    expect(await t.reload()).toMatchObject({
+      status: 'skipped',
+      skipReason: 'real_money_not_allowed',
+    });
+    expect(t.exchange.placements).toHaveLength(0);
+  });
+
+  it('does not stop an order that was ALREADY sent from being asked about when the owner goes: only the exchange’s answer moves a submitted order', async () => {
+    const t = await scene({ network: 'mainnet' });
+    // The order is placed, and the reply never arrives: it stays submitted, and the exchange has it.
+    t.exchange.script.push({ type: 'reply_lost' });
+    await t.run();
+    expect(await t.reload()).toMatchObject({ status: 'submitted' });
+    expect(t.exchange.fills).toHaveLength(1);
+
+    // The kill switch is pulled: the owner is no longer named.
+    await runOrders({ ...t.dependencies, realMoney: NO_REAL_MONEY });
+
+    expect(await t.reload()).toMatchObject({ status: 'filled', network: 'mainnet' });
+    // Asked about, never sent again.
+    expect(t.exchange.placements).toHaveLength(1);
+  });
+
+  it('does not touch the testnet: its orders are sent whoever the owner is', async () => {
+    const t = await scene({ network: 'testnet' });
+
+    await runOrders({
+      ...t.dependencies,
+      realMoney: createRealMoneyGate({ ownerId: 'f'.repeat(24) }),
+    });
+
+    expect(await t.reload()).toMatchObject({ status: 'filled', network: 'testnet' });
   });
 });

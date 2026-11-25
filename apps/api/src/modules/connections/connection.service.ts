@@ -6,6 +6,8 @@ import { createAuditService } from '../audit/audit.service.js';
 import type { TwoFactorService } from '../auth/two-factor/two-factor.service.js';
 import { createLegalService } from '../legal/legal.service.js';
 import { createFailureRecorder } from './connection.helpers.js';
+import { createRealMoneyAccess } from './network/real-money-access.js';
+import { createRealMoneyGate } from './network/real-money-gate.js';
 import type { ConnectionService } from './connection.types.js';
 import { createChangeMode } from './use-cases/change-mode.js';
 import { createChangeStatus } from './use-cases/change-status.js';
@@ -59,15 +61,33 @@ export const createConnectionService = ({
   const failureRecorder = createFailureRecorder(audit);
   // The one check that both "can this key be the new account" and the move go through, so they cannot disagree.
   const verifyNewAccount = createVerifyNewAccount({ adapters, logger });
+  // Who may use the real exchange: the one account the server names, with the password and a code (docs/engine.md, 2026-11-25).
+  const realMoney = createRealMoneyAccess({
+    gate: createRealMoneyGate({ ownerId: env.REAL_MONEY_OWNER_ID }),
+    twoFactor,
+  });
 
   return {
-    create: createCreateConnection({ adapters, logger, audit, legal, encryptionKey }),
+    create: createCreateConnection({ adapters, logger, audit, legal, encryptionKey, realMoney }),
     list: createListConnections(),
     get: createGetConnection(),
-    replaceKey: createReplaceKey({ adapters, logger, audit, encryptionKey, failureRecorder }),
-    checkAccount: createCheckAccount({ verifyNewAccount, failureRecorder }),
-    switchAccount: createSwitchAccount({ audit, encryptionKey, verifyNewAccount, failureRecorder }),
-    changeStatus: createChangeStatus({ audit }),
+    replaceKey: createReplaceKey({
+      adapters,
+      logger,
+      audit,
+      encryptionKey,
+      failureRecorder,
+      realMoney,
+    }),
+    checkAccount: createCheckAccount({ verifyNewAccount, failureRecorder, realMoney }),
+    switchAccount: createSwitchAccount({
+      audit,
+      encryptionKey,
+      verifyNewAccount,
+      failureRecorder,
+      realMoney,
+    }),
+    changeStatus: createChangeStatus({ audit, realMoney }),
     changeMode: createChangeMode({ audit, twoFactor }),
     remove: createRemoveConnection({ audit }),
   };

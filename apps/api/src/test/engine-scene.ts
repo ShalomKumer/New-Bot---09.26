@@ -1,5 +1,6 @@
 import type { ExchangeNetwork } from '@app/shared';
 import { createExchangeAdapterRegistry } from '../exchanges/adapter.js';
+import { createRealMoneyGate } from '../modules/connections/network/real-money-gate.js';
 import type { AuditEntry, AuditService } from '../modules/audit/audit.service.js';
 import { fanOutSignal } from '../modules/engine/fan-out/fan-out-signal.js';
 import { runOrders } from '../modules/engine/execution/run-orders.js';
@@ -14,6 +15,9 @@ import {
 } from './engine-fixtures.js';
 import { createFakeExchange } from './fake-exchange.js';
 import { createTestEnv } from './helpers.js';
+
+/** A site that names no owner of real money: the testnet is the only market anything is sent to. */
+export const NO_REAL_MONEY = createRealMoneyGate({ ownerId: undefined });
 
 /** The moment every scene starts at. A test moves the clock; it never waits. */
 export const T0 = new Date('2026-06-01T12:00:00Z');
@@ -71,6 +75,11 @@ export const createEngineHarness = () => {
       encryptionKey: testEncryptionKey(),
       logger,
       audit,
+      // The bot's owner is the owner of real money when the scene is of the real market: the gate has its own tests.
+      realMoney:
+        network === 'mainnet'
+          ? createRealMoneyGate({ ownerId: user._id.toString() })
+          : NO_REAL_MONEY,
       now,
     };
     return {

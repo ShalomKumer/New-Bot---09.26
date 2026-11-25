@@ -11,7 +11,7 @@ import {
   testEncryptionKey,
 } from '../../../test/engine-fixtures.js';
 import { createFakeExchange } from '../../../test/fake-exchange.js';
-import { createEngineHarness, T0 } from '../../../test/engine-scene.js';
+import { createEngineHarness, NO_REAL_MONEY, T0 } from '../../../test/engine-scene.js';
 import { useMemoryMongo } from '../../../test/helpers.js';
 import { NOT_FOUND_PROOF_MS, ORDER_MAX_ATTEMPTS, RECHECK_AFTER_MS } from '../engine.constants.js';
 import { fanOutSignal } from '../fan-out/fan-out-signal.js';
@@ -34,6 +34,7 @@ const contextFor = (
   credentials: TEST_CREDENTIALS,
   logger,
   audit,
+  realMoney: NO_REAL_MONEY,
   now,
   lockMsLeft: () => 60_000,
   ...overrides,
@@ -125,6 +126,7 @@ describe('the head of a bot queue', () => {
       encryptionKey: testEncryptionKey(),
       logger,
       audit,
+      realMoney: NO_REAL_MONEY,
       now,
     });
 

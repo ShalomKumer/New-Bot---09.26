@@ -17,7 +17,13 @@ import {
 import { isSubAccountHeld, toBotSummary, toView } from '../connection.helpers.js';
 import { ConnectionModel } from '../connection.model.js';
 import type { ConnectionService } from '../connection.types.js';
-import { encryptCredentials, keyRefusalReason, verifyExchangeKey } from '../exchange-key.js';
+import {
+  assertExchangeAvailable,
+  encryptCredentials,
+  keyRefusalReason,
+  verifyExchangeKey,
+} from '../exchange-key.js';
+import type { RealMoneyAccess } from '../network/real-money-access.js';
 
 export interface CreateConnectionDependencies {
   readonly adapters: ExchangeAdapterRegistry;
@@ -25,6 +31,8 @@ export interface CreateConnectionDependencies {
   readonly audit: AuditService;
   readonly legal: LegalService;
   readonly encryptionKey: Buffer;
+  /** The doors of the real exchange: who may use it, and the proof asked of them. */
+  readonly realMoney: RealMoneyAccess;
 }
 
 /**
@@ -39,8 +47,23 @@ export const createCreateConnection =
     audit,
     legal,
     encryptionKey,
+    realMoney,
   }: CreateConnectionDependencies): ConnectionService['create'] =>
   async (input, userId, meta) => {
+    // The market the bot is on, named by the request. Omitted: the testnet. The real exchange is something a person asks for, by name.
+    const network: ExchangeNetwork = input.network ?? DEFAULT_EXCHANGE_NETWORK;
+    const refuse = (reason: string): void =>
+      audit.record({
+        action: 'connection.create',
+        outcome: 'failure',
+        actorUserId: userId,
+        ip: meta.ip,
+        userAgent: meta.userAgent,
+        metadata: { reason, exchange: input.exchange, network },
+      });
+    // The first thing a request for the real exchange meets: whether this account may ask at all. It costs nothing and asks nothing.
+    realMoney.assertOwner({ network, userId, refuse });
+
     // Everything that does not need the exchange is settled first: a request that cannot
     // succeed never sends the key anywhere. That includes the risk disclosure: a page that showed
     // an old text starts nothing.
@@ -57,8 +80,9 @@ export const createCreateConnection =
     }
     if (alreadyRunning !== null) throw alreadyConnectedToBot();
 
-    // Every bot starts on the testnet until the real exchange is chosen on purpose (the owner gate, a later chunk of this branch).
-    const network: ExchangeNetwork = DEFAULT_EXCHANGE_NETWORK;
+    // The exchange of this market must exist here, and the owner proves it is them - the password and a code - BEFORE the key goes anywhere.
+    assertExchangeAvailable({ adapters, exchange: input.exchange, network });
+    await realMoney.assertOwnerWithProof({ network, userId, proof: input, refuse });
     let exchangeUid: string;
     try {
       ({ exchangeUid } = await verifyExchangeKey({
@@ -70,16 +94,7 @@ export const createCreateConnection =
       }));
     } catch (error) {
       const reason = keyRefusalReason(error);
-      if (reason !== undefined) {
-        audit.record({
-          action: 'connection.create',
-          outcome: 'failure',
-          actorUserId: userId,
-          ip: meta.ip,
-          userAgent: meta.userAgent,
-          metadata: { reason, exchange: input.exchange, network },
-        });
-      }
+      if (reason !== undefined) refuse(reason);
       throw error;
     }
 
