@@ -37,6 +37,10 @@ _reference/
 # Other sessions' working copies - never part of this repo
 .claude/worktrees/
 
+# The server's real settings (the examples next to them are committed) and the record of the last good deploy
+deploy/*.env
+deploy/.last-good
+
 # Local notes that must never be committed
 DB USER.txt
 

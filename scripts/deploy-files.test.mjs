@@ -1,0 +1,240 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+// Tripwires over the files that put the site on a server (docs/deploy.md). They read the files as text: a rule the deploy depends on -
+// one published port, the gate around everything but the alert, a policy with no inline script - fails here when a change drops it,
+// and not on a server. Where a rule is about the running site, `scripts/smoke.mjs` checks it from outside.
+const root = join(fileURLToPath(import.meta.url), '..', '..');
+const read = (path) => readFileSync(join(root, path), 'utf8');
+
+const compose = read('deploy/compose.yaml');
+// Comments explain the file and name what it does not do; only the directives count.
+const caddyfile = read('deploy/caddy/Caddyfile')
+  .split('\n')
+  .filter((line) => !line.trim().startsWith('#'))
+  .join('\n');
+const dockerfile = read('deploy/Dockerfile');
+const dockerignore = read('.dockerignore');
+const update = read('deploy/update.sh');
+const apiEnvExample = read('deploy/api.env.example');
+const stackEnvExample = read('deploy/stack.env.example');
+
+/** The text of each service of the compose file, by name: the lines under its two-space key up to the next one. */
+const services = (() => {
+  const lines = compose.split('\n');
+  const start = lines.findIndex((line) => line === 'services:');
+  const found = {};
+  let name = null;
+  for (const line of lines.slice(start + 1)) {
+    if (/^\S/.test(line) && line.trim() !== '') break;
+    const key = /^ {2}([a-z][a-z0-9-]*):\s*$/.exec(line);
+    if (key !== null) {
+      name = key[1];
+      found[name] = [];
+    } else if (name !== null) {
+      found[name].push(line);
+    }
+  }
+  return Object.fromEntries(Object.entries(found).map(([key, body]) => [key, body.join('\n')]));
+})();
+
+describe('compose.yaml', () => {
+  it('runs the three services the deploy is made of, and no database of its own', () => {
+    assert.deepEqual(Object.keys(services).sort(), ['api', 'caddy', 'worker']);
+  });
+
+  it('publishes a port from Caddy only: a port Docker publishes goes around the host firewall', () => {
+    for (const [name, body] of Object.entries(services)) {
+      if (name === 'caddy') continue;
+      assert.doesNotMatch(body, /^\s+ports:/m, `${name} must not publish a port`);
+      assert.doesNotMatch(body, /network_mode:\s*host/, `${name} must not use the host network`);
+    }
+  });
+
+  it('publishes Caddy on IPv4 only, written out, and only 80 and 443', () => {
+    const published = [...services.caddy.matchAll(/^\s+- '([^']+:\d+:\d+)'$/gm)].map((m) => m[1]);
+
+    assert.deepEqual(published.sort(), ['0.0.0.0:443:443', '0.0.0.0:80:80']);
+  });
+
+  it('keeps every service from gaining power: read only, no capability it does not name, no new privileges', () => {
+    for (const [name, body] of Object.entries(services)) {
+      assert.match(body, /<<: \*hardened/, `${name} must take the hardened settings`);
+    }
+    const hardened = compose.slice(compose.indexOf('x-hardened'), compose.indexOf('services:'));
+    assert.match(hardened, /read_only: true/);
+    assert.match(hardened, /cap_drop:\s*\n\s+- ALL/);
+    assert.match(hardened, /no-new-privileges:true/);
+    assert.match(hardened, /init: true/);
+    assert.match(hardened, /max-size: 10m/);
+    // Only Caddy gets a capability back: the one that lets it listen on 80 and 443.
+    assert.match(services.caddy, /cap_add:\s*\n\s+- NET_BIND_SERVICE/);
+    assert.doesNotMatch(services.api + services.worker, /cap_add|privileged/);
+  });
+
+  it('never mounts the Docker socket or a folder of the host', () => {
+    assert.doesNotMatch(compose, /docker\.sock/);
+    for (const [name, body] of Object.entries(services)) {
+      const block = /^ {4}volumes:\n((?: {6}- .*\n?)+)/m.exec(body)?.[1] ?? '';
+      const volumes = [...block.matchAll(/^ {6}- ([^:\s]+):/gm)].map((m) => m[1]);
+      for (const source of volumes) {
+        assert.match(source, /^[a-z][a-z-]*$/, `${name}: ${source} is not a named volume`);
+      }
+    }
+  });
+
+  it('gives the worker time to finish a send before it is killed, and the API a little over its own shutdown', () => {
+    const seconds = (body) => Number(/stop_grace_period:\s*(\d+)s/.exec(body)?.[1] ?? 0);
+
+    assert.ok(seconds(services.worker) >= 60, 'a send has a 10 s deadline and a read another');
+    assert.ok(seconds(services.api) > 10, 'the server waits up to 10 s for requests to finish');
+  });
+
+  it('starts the worker and Caddy only after the API is healthy, and tags every image by the commit', () => {
+    for (const name of ['worker', 'caddy']) {
+      assert.match(services[name], /condition: service_healthy/);
+    }
+    assert.match(services.api, /healthcheck:/);
+    for (const body of Object.values(services)) assert.match(body, /\$\{IMAGE_TAG:\?/);
+  });
+
+  it('gives the API and the worker the same environment file, and Caddy only what it needs', () => {
+    assert.match(services.api, /env_file: api\.env/);
+    assert.match(services.worker, /env_file: api\.env/);
+    assert.doesNotMatch(services.caddy, /env_file/);
+    for (const name of ['SITE_ADDRESS', 'ACME_EMAIL', 'GATE_USER', 'GATE_PASSWORD_HASH']) {
+      assert.match(services.caddy, new RegExp(`${name}: \\$\\{${name}:\\?`));
+    }
+  });
+});
+
+describe('the Caddyfile', () => {
+  /** The directives of the part of the file after the one `basic_auth` line: what needs the password. */
+  const [beforeGate, afterGate] = caddyfile.split(/^\s*basic_auth\s*\{/m);
+
+  it('puts the whole site behind a password but the one alert address', () => {
+    assert.equal(caddyfile.match(/basic_auth\s*\{/g)?.length, 1);
+    // What comes before the password: only the alert's own handle serves anything.
+    assert.equal(beforeGate.match(/\breverse_proxy\b/g)?.length, 1);
+    assert.doesNotMatch(beforeGate, /\bfile_server\b|\btry_files\b/);
+    // What serves the pages and the rest of the API comes after it.
+    assert.match(afterGate, /\bfile_server\b/);
+    assert.match(afterGate, /handle \/api\/\*/);
+  });
+
+  it('lets through exactly POST on exactly /api/webhooks/tradingview: no case, slash or encoding but that one', () => {
+    const matcher = /@alert\s*\{([^}]*)\}/.exec(caddyfile)?.[1] ?? '';
+
+    assert.match(matcher, /method POST/);
+    assert.match(matcher, /path_regexp \^\/api\/webhooks\/tradingview\$/);
+    assert.doesNotMatch(matcher, /\(\?i\)|\*|\bpath \//);
+    assert.equal(caddyfile.match(/handle @alert/g)?.length, 1);
+  });
+
+  it('keeps the gate’s password from the API', () => {
+    assert.match(afterGate, /header_up -Authorization/);
+  });
+
+  it('sets the security headers of every answer: a year of HSTS, nosniff, no referrer, a policy with no inline script', () => {
+    assert.match(caddyfile, /Strict-Transport-Security "max-age=31536000; includeSubDomains/);
+    assert.match(caddyfile, /X-Content-Type-Options "nosniff"/);
+    assert.match(caddyfile, /Referrer-Policy "no-referrer"/);
+    assert.match(caddyfile, /^\s*-Server$/m);
+
+    const policy = /Content-Security-Policy "([^"]+)"/.exec(caddyfile)?.[1] ?? '';
+    assert.match(policy, /default-src 'self'/);
+    assert.match(policy, /script-src 'self'(;|$)/);
+    assert.match(policy, /frame-ancestors 'none'/);
+    assert.match(policy, /object-src 'none'/);
+    assert.match(policy, /base-uri 'self'/);
+    assert.doesNotMatch(policy, /unsafe-inline|unsafe-eval|\*|data:|blob:|https?:/);
+  });
+
+  it('writes no query string, cookie or password to the access log', () => {
+    assert.match(caddyfile, /request>uri regexp "\\\?\.\*" ""/);
+    assert.match(caddyfile, /request>headers>Authorization delete/);
+    assert.match(caddyfile, /request>headers>Cookie delete/);
+    assert.match(caddyfile, /resp_headers>Set-Cookie delete/);
+  });
+
+  it('trusts no forwarded header, listens on IPv4 only and has no admin interface', () => {
+    assert.doesNotMatch(caddyfile, /trusted_proxies/);
+    assert.match(caddyfile, /default_bind 0\.0\.0\.0/);
+    assert.match(caddyfile, /^\s*admin off$/m);
+  });
+
+  it('reads every value of the site from the environment: no host name, address or hash in the file', () => {
+    for (const name of ['SITE_ADDRESS', 'ACME_EMAIL', 'GATE_USER', 'GATE_PASSWORD_HASH']) {
+      assert.match(caddyfile, new RegExp(`\\{\\$${name}\\}`));
+    }
+    assert.doesNotMatch(caddyfile, /\$2[aby]\$\d+\$/);
+  });
+});
+
+describe('the Dockerfile and what is sent to it', () => {
+  it('runs the API as a user that is not root, from compiled code, with production dependencies only', () => {
+    const apiStage = dockerfile.slice(dockerfile.indexOf('AS api'), dockerfile.indexOf('AS caddy'));
+
+    assert.match(apiStage, /^USER node$/m);
+    assert.match(apiStage, /--prod/);
+    assert.match(apiStage, /apps\/api\/dist\/server\.js/);
+    assert.match(apiStage, /ENV NODE_ENV=production/);
+    assert.doesNotMatch(apiStage, /^COPY \. /m);
+  });
+
+  it('copies no environment file and no whole context into an image', () => {
+    assert.doesNotMatch(dockerfile, /\.env\b/);
+    assert.doesNotMatch(dockerfile, /^COPY \.\s/m);
+  });
+
+  it('does not send a secret or a note of the machine to the build', () => {
+    for (const line of [
+      '.env',
+      '**/.env',
+      'deploy/*.env',
+      'DB USER.txt',
+      '.git',
+      '**/node_modules',
+    ]) {
+      assert.ok(dockerignore.split('\n').includes(line), `${line} must be in .dockerignore`);
+    }
+  });
+});
+
+describe('the deploy script and the examples', () => {
+  it('stops at the first failure, builds a commit and nothing else, and runs the index step before it starts', () => {
+    assert.match(update, /^set -euo pipefail$/m);
+    assert.match(update, /git status --porcelain/);
+    assert.ok(
+      update.indexOf('db-indexes.js') < update.indexOf('up -d'),
+      'the indexes are made before the stack starts',
+    );
+    assert.match(update, /--wait/);
+  });
+
+  it('goes back to the last good deploy when the new one does not become healthy', () => {
+    assert.match(update, /\.last-good/);
+    assert.match(update, /IMAGE_TAG="\$PREVIOUS"/);
+  });
+
+  it('has no secret in the examples: the keys and passwords are empty', () => {
+    for (const name of ['ENCRYPTION_KEY', 'JWT_SECRET', 'GOOGLE_CLIENT_SECRET', 'MONGODB_URI']) {
+      assert.match(apiEnvExample, new RegExp(`^${name}=$`, 'm'), `${name} must be empty`);
+    }
+    assert.match(stackEnvExample, /^GATE_PASSWORD_HASH=''$/m);
+  });
+
+  it('asks of a public server what production asks: the proxy count, and both lines of the testnet', () => {
+    assert.match(apiEnvExample, /^NODE_ENV=production$/m);
+    assert.match(apiEnvExample, /^TRUST_PROXY_HOPS=1$/m);
+    assert.match(apiEnvExample, /^BINANCE_NETWORK=testnet$/m);
+    assert.match(apiEnvExample, /^ALLOW_TESTNET_IN_PRODUCTION=true$/m);
+    assert.match(
+      apiEnvExample,
+      /^TRADINGVIEW_WEBHOOK_IPS=(\d+\.\d+\.\d+\.\d+,){3}\d+\.\d+\.\d+\.\d+$/m,
+    );
+  });
+});

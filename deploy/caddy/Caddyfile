@@ -1,0 +1,74 @@
+# The front of the site (docs/deploy.md). Caddy is the only thing the internet reaches: it makes the certificate, redirects http to
+# https, shuts the whole site behind a password except the one address TradingView calls, sets the security headers of the pages,
+# serves the web build, and passes /api to the API. The values come from the environment (deploy/stack.env), never from this file.
+#
+# Caddy is the first server a client reaches, so it trusts no `X-Forwarded-*` header it is sent (its default, kept on purpose: no
+# `trusted_proxies` below) and sets `X-Forwarded-For` to the address it saw. That is why `TRUST_PROXY_HOPS` is 1.
+{
+	admin off
+	email {$ACME_EMAIL}
+	# IPv4 only: the API's limits count an IPv6 caller per address, so a client with a whole network could start a new count with each
+	# one. No AAAA record is made either (docs/deploy.md).
+	default_bind 0.0.0.0
+}
+
+{$SITE_ADDRESS} {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		# Scripts, styles, fonts, images and requests from the site's own address only: no inline script, no third party.
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+		-Server
+	}
+
+	# What an access log may hold: the path and the status, never the query string (an address that was searched for, a one-time
+	# code on a redirect back from Google), a cookie, the password of the gate or the cookie a response sets.
+	log {
+		output stdout
+		format filter {
+			request>uri regexp "\?.*" ""
+			request>headers>Authorization delete
+			request>headers>Cookie delete
+			resp_headers>Set-Cookie delete
+		}
+	}
+
+	# The one request let through the gate: TradingView's alert. The method and the path are exact (a case or an encoding that is
+	# not this one is not it), and the API checks the caller's address and the alert's secret itself.
+	@alert {
+		method POST
+		path_regexp ^/api/webhooks/tradingview$
+	}
+	handle @alert {
+		reverse_proxy api:3000
+	}
+
+	# Everything else is for the operator, who has the password.
+	handle {
+		basic_auth {
+			{$GATE_USER} {$GATE_PASSWORD_HASH}
+		}
+
+		handle /api/* {
+			reverse_proxy api:3000 {
+				# The password of the gate is Caddy's business; the API reads its own cookies and never sees it.
+				header_up -Authorization
+			}
+		}
+
+		handle {
+			root * /srv
+			encode zstd gzip
+			# A built file has its hash in its name; the page and the theme script do not.
+			@built path /assets/*
+			header @built Cache-Control "public, max-age=31536000, immutable"
+			@unhashed not path /assets/*
+			header @unhashed Cache-Control "no-cache"
+			try_files {path} /index.html
+			file_server
+		}
+	}
+}
