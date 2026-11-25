@@ -1,4 +1,4 @@
-import type { ExchangeId } from '@app/shared';
+import type { ExchangeId, ExchangeNetwork } from '@app/shared';
 import type { Logger } from '../../platform/logger.js';
 import { AppError, ServiceUnavailableError } from '../../platform/http/errors.js';
 import { encryptSecret, type EncryptedSecret } from '../../platform/crypto/secret-box.js';
@@ -52,14 +52,17 @@ export const verifyExchangeKey = async ({
   adapters,
   logger,
   exchange,
+  network,
   credentials,
 }: {
   adapters: ExchangeAdapterRegistry;
   logger: Logger;
   exchange: ExchangeId;
+  /** The market the key is for: the adapter of THIS network is the one that is asked, so a key never goes to the other market. */
+  network: ExchangeNetwork;
   credentials: ExchangeCredentials;
 }): Promise<VerifiedExchangeKey> => {
-  const adapter = adapters.resolve(exchange);
+  const adapter = adapters.resolve(exchange, network);
   if (adapter === undefined) {
     throw new ServiceUnavailableError(`${exchange} is not available yet`);
   }

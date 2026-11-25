@@ -201,6 +201,8 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
       updatedAt: yes,
       signalLockUntil: no('internal lock while a signal is being executed'),
       'account.exchange': yes,
+      // The market the account is on (the play-money testnet or the real exchange): the person's own choice, and part of the account's identity.
+      'account.network': yes,
       'account.label': yes,
       'account.subAccountRef': yes,
       // The person's own sub-account id at the exchange. Hidden from the site's own JSON only because
@@ -245,6 +247,8 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
       // The account the order was made for, as it was: the same values the bot's account holds (and the person's own data like it).
       accountExchangeUid: yes,
       accountLabel: yes,
+      // The market the account was on: the person's own choice, as the bot's account holds it.
+      network: yes,
       exchange: yes,
       symbol: yes,
       side: yes,
@@ -296,6 +300,7 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
       // The person's own account at the exchange, as it was: the same two values the bot's account and an order keep.
       accountExchangeUid: yes,
       accountLabel: yes,
+      network: yes,
       signalReceivedAt: yes,
       warnAt: yes,
       expiresAt: yes,

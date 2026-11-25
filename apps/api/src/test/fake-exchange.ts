@@ -1,4 +1,4 @@
-import type { FailureKind, OrderSide } from '@app/shared';
+import type { ExchangeNetwork, FailureKind, OrderSide } from '@app/shared';
 import {
   ExchangeAdapterError,
   type ExchangeAdapter,
@@ -92,6 +92,8 @@ const add = (a: string, b: string): string => String(Number(a) + Number(b));
  */
 export const createFakeExchange = (
   balances: Record<string, string> = { USDT: '100', BTC: '0' },
+  /** The market this stand-in is the exchange of: the registry resolves it only for a bot and an order of that market. */
+  network: ExchangeNetwork = 'testnet',
 ): FakeExchange => {
   const hidden = new Set<string>();
   const fake: FakeExchange = {
@@ -162,6 +164,7 @@ export const createFakeExchange = (
 
   (fake as { adapter: ExchangeAdapter }).adapter = {
     id: 'binance',
+    network,
     verifyApiKey: () => Promise.reject(new Error('not used by the worker')),
     getFreeBalance: (credentials, asset) => {
       fake.seen.push(credentials);

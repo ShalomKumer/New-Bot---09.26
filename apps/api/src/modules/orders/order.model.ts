@@ -1,6 +1,7 @@
 import { model, Schema, Types, type InferSchemaType, type Model } from 'mongoose';
 import {
   exchangeIdSchema,
+  exchangeNetworkSchema,
   failureKindSchema,
   orderSideSchema,
   orderSkipReasonSchema,
@@ -52,6 +53,13 @@ const orderSchema = new Schema(
      */
     accountExchangeUid: { type: String, required: true, maxlength: 64 },
     accountLabel: { type: String, required: true, maxlength: 80 },
+
+    /**
+     * The market the account is on, copied from the bot like the account's id: the worker sends only to the adapter of THIS network, and
+     * only while the bot is still on this network. No default - an order that was made without it is a bug, and a row from before the field
+     * is given `testnet` by `db:indexes` (`backfill-network.ts`).
+     */
+    network: { type: String, required: true, enum: exchangeNetworkSchema.options },
 
     exchange: { type: String, required: true, enum: exchangeIdSchema.options },
     symbol: { type: String, required: true, uppercase: true, trim: true, maxlength: 20 },

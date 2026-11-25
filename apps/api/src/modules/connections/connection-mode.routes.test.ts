@@ -27,6 +27,7 @@ const PASSWORD = 'correct horse battery staple';
 /** A normal exchange: every key is a trade-only key of an account of its own. */
 const adapter: ExchangeKeyVerifier = {
   id: 'binance',
+  network: 'testnet',
   verifyApiKey: async ({ apiKey }) => ({
     accountId: `uid-of-${apiKey}`,
     canTrade: true,

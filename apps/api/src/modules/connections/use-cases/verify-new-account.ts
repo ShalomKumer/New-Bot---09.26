@@ -1,4 +1,5 @@
 import type { HydratedDocument } from 'mongoose';
+import type { ExchangeNetwork } from '@app/shared';
 import type { Logger } from '../../../platform/logger.js';
 import type { ExchangeAdapterRegistry } from '../../../exchanges/adapter.js';
 import { BotModel } from '../../bots/bot.model.js';
@@ -36,6 +37,8 @@ export const createVerifyNewAccount =
       throw new ExchangeNotSupportedByBotError();
     }
 
+    // The new account is on the market the bot is on: a bot never moves from one network to the other (docs/engine.md, 2026-11-25).
+    const network = current.account.network as ExchangeNetwork;
     // The same check as starting a bot, withdrawal rule included: there is one door for keys.
     let exchangeUid: string;
     try {
@@ -43,6 +46,7 @@ export const createVerifyNewAccount =
         adapters,
         logger,
         exchange: input.exchange,
+        network,
         credentials: { apiKey: input.apiKey, apiSecret: input.apiSecret },
       }));
     } catch (error) {
@@ -60,7 +64,7 @@ export const createVerifyNewAccount =
     }
 
     // Early and friendly; the unique index is what really decides, at the write.
-    if (await isSubAccountHeld(input.exchange, exchangeUid)) {
+    if (await isSubAccountHeld(input.exchange, network, exchangeUid)) {
       failure('sub_account_already_connected');
       throw exchangeAccountTaken();
     }

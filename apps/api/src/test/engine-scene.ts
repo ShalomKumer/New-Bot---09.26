@@ -1,3 +1,4 @@
+import type { ExchangeNetwork } from '@app/shared';
 import { createExchangeAdapterRegistry } from '../exchanges/adapter.js';
 import type { AuditEntry, AuditService } from '../modules/audit/audit.service.js';
 import { fanOutSignal } from '../modules/engine/fan-out/fan-out-signal.js';
@@ -42,14 +43,21 @@ export const createEngineHarness = () => {
   const scene = async ({
     side = 'buy',
     balances,
-  }: { side?: 'buy' | 'sell'; balances?: Record<string, string> } = {}) => {
-    const exchange = createFakeExchange(balances);
+    network = 'testnet',
+  }: {
+    side?: 'buy' | 'sell';
+    balances?: Record<string, string>;
+    /** The market the bot is on, and the one the fake exchange is the exchange of. */
+    network?: ExchangeNetwork;
+  } = {}) => {
+    const exchange = createFakeExchange(balances, network);
     const strategy = await seedStrategy();
     const user = await seedUser();
     const bot = await seedBot({
       userId: user._id,
       strategyId: strategy._id,
       createdAt: new Date(T0.getTime() - 3_600_000),
+      account: { network },
     });
     const signal = await seedSignal(strategy._id, {
       action: side,

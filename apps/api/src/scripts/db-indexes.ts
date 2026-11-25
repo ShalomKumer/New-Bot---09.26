@@ -21,7 +21,11 @@ const main = async (): Promise<void> => {
   await connectToDatabase({ env, logger });
 
   console.warn('Synchronising indexes...\n');
-  await prepareDatabase();
+  const networkBackfill = await prepareDatabase();
+  // Rows from before a network was named on them are the testnet's (written before the unique index of a sub-account is made).
+  console.warn(
+    `Given the network they were on (testnet): bots ${String(networkBackfill.connections)}, orders ${String(networkBackfill.orders)}, proposals ${String(networkBackfill.proposals)}\n`,
+  );
 
   // The conversation with the client orders messages by the time of their last message: rows from before it get theirs.
   const backfilled = await backfillMessageActivity();

@@ -1,5 +1,5 @@
 import type { HydratedDocument } from 'mongoose';
-import type { BotStatus, ExchangeId } from '@app/shared';
+import type { BotStatus, ExchangeId, ExchangeNetwork } from '@app/shared';
 import type { RequestMeta } from '../auth/auth.types.js';
 import type { Connection } from './connection.model.js';
 import type {
@@ -33,6 +33,8 @@ export interface ConnectionBotSummary {
  */
 export interface ConnectionAccountSummary {
   readonly exchange: ExchangeId;
+  /** The market the account is on: the play-money testnet or the real exchange. It never changes for a bot. */
+  readonly network: ExchangeNetwork;
   readonly label: string;
   readonly subAccountRef: string;
   readonly isUsable: boolean;

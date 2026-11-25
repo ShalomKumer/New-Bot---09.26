@@ -3,6 +3,7 @@ import type { Env } from '../env.js';
 import type { Logger } from '../logger.js';
 // The registry guarantees every schema is known before the first index is asked about, whichever entry point calls this.
 import './models.js';
+import { assertNetworksFilled, backfillNetwork, type NetworkBackfill } from './backfill-network.js';
 
 /** What one model's indexes lack, or have too many of, against what its schema declares. Names only: never a value. */
 export interface IndexDifference {
@@ -43,9 +44,14 @@ const keysOf = (spec: Record<string, unknown>): string =>
 /**
  * Makes every index the models declare, and drops the ones no model declares. This is the deploy step (`pnpm db:indexes`): production
  * keeps `autoCreate` and `autoIndex` off, so on a new database no index exists until this runs. Safe to run again.
+ *
+ * What a row lacks that an index reads is written FIRST (`backfillNetwork`): the unique index of a sub-account sees what is stored, so it is
+ * built over rows that already say which network they are on. Returns what the backfill wrote.
  */
-export const prepareDatabase = async (): Promise<void> => {
+export const prepareDatabase = async (): Promise<NetworkBackfill> => {
+  const backfilled = await backfillNetwork();
   await Promise.all(Object.values(mongoose.models).map((model) => model.syncIndexes()));
+  return backfilled;
 };
 
 /** Every model whose indexes in the database differ from its schema's, and how. Nothing is created or dropped. */
@@ -83,8 +89,9 @@ export const assertIndexes = async (logger: Logger): Promise<void> => {
 };
 
 /**
- * `assertIndexes` for the entry points: only in production, where the indexes are built by the deploy step. Elsewhere the driver builds
- * them itself in the background at connect, so a check there would race it.
+ * What the entry points check before they accept anything: only in production, where the indexes are built by the deploy step. Elsewhere
+ * the driver builds them itself in the background at connect, so a check there would race it. The indexes, and that every bot, order and
+ * proposal names its network (`assertNetworksFilled`): both are made by the same deploy step.
  */
 export const assertIndexesAtBoot = async ({
   env,
@@ -95,6 +102,7 @@ export const assertIndexesAtBoot = async ({
 }): Promise<void> => {
   if (env.NODE_ENV !== 'production') return;
   await assertIndexes(logger);
+  await assertNetworksFilled();
 };
 
 /**

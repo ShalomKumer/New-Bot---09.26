@@ -1,5 +1,10 @@
 import type { Types } from 'mongoose';
-import { exchangeIdSchema, UNFINISHED_ORDER_STATUSES, type OrderSkipReason } from '@app/shared';
+import {
+  exchangeIdSchema,
+  exchangeNetworkSchema,
+  UNFINISHED_ORDER_STATUSES,
+  type OrderSkipReason,
+} from '@app/shared';
 import type { ExchangeAdapter, ExchangeAdapterRegistry } from '../../../exchanges/adapter.js';
 import { OrderModel, UserModel } from '../../../platform/db/models.js';
 import type { Logger } from '../../../platform/logger.js';
@@ -87,12 +92,17 @@ const handleBot = async (
 ): Promise<void> => {
   const head = await findHead(connectionId);
   if (head === null || !isDue(head, deps.now())) return;
-  const adapter = deps.adapters.resolve(head.exchange);
+  // The adapter of the network the order was made for, and no other: an order of one market never meets the other's adapter.
+  const adapter = deps.adapters.resolve(head.exchange, head.network);
   if (adapter === undefined) return;
 
   const request = {
     connectionId,
-    account: { exchange: head.exchange, exchangeUid: head.accountExchangeUid },
+    account: {
+      exchange: head.exchange,
+      network: head.network,
+      exchangeUid: head.accountExchangeUid,
+    },
     // An order that was sent is asked about even when the bot is paused; one that was not is sent only while the bot is on.
     requireActive: head.status === 'pending',
     // An automatic order that was never sent is sent only while the bot is automatic; an approved one is the owner's own decision.
@@ -147,18 +157,25 @@ const handleBot = async (
  */
 export const runOrders = async (deps: OrderRunDependencies): Promise<{ bots: number }> => {
   const now = deps.now();
-  const exchanges = exchangeIdSchema.options.filter(
-    (id) => deps.adapters.resolve(id) !== undefined,
+  // Every exchange and network this deployment has an adapter for: an order of another market is left alone.
+  const markets = exchangeIdSchema.options.flatMap((exchange) =>
+    exchangeNetworkSchema.options
+      .filter((network) => deps.adapters.resolve(exchange, network) !== undefined)
+      .map((network) => ({ exchange, network })),
   );
-  if (exchanges.length === 0) return { bots: 0 };
+  if (markets.length === 0) return { bots: 0 };
 
   const due = await OrderModel.find({
     status: { $in: UNFINISHED_ORDER_STATUSES },
-    exchange: { $in: exchanges },
-    $or: [
-      { nextAttemptAt: { $exists: false } },
-      { nextAttemptAt: null },
-      { nextAttemptAt: { $lte: now } },
+    $and: [
+      { $or: markets },
+      {
+        $or: [
+          { nextAttemptAt: { $exists: false } },
+          { nextAttemptAt: null },
+          { nextAttemptAt: { $lte: now } },
+        ],
+      },
     ],
   })
     .sort({ signalReceivedAt: 1, signalId: 1 })

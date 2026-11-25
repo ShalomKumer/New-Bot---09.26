@@ -31,6 +31,7 @@ export const createBinanceAdapter = ({
 
   return {
     id: 'binance',
+    network: 'testnet',
     verifyApiKey: (credentials) => verifyKey(http, credentials),
     getFreeBalance: (credentials, asset) => freeBalance(http, credentials, asset),
     getSymbolRules: createSymbolRulesReader({ http, now }),

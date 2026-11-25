@@ -12,7 +12,11 @@ const setup = async () => {
   const strategy = await seedStrategy();
   const user = await seedUser();
   const bot = await seedBot({ userId: user._id, strategyId: strategy._id });
-  const account = { exchange: bot.account.exchange, exchangeUid: bot.account.exchangeUid };
+  const account = {
+    exchange: bot.account.exchange,
+    network: bot.account.network,
+    exchangeUid: bot.account.exchangeUid,
+  };
   return { bot, account };
 };
 
@@ -78,7 +82,11 @@ describe('acquireBotLock', () => {
 
     const lock = await acquireBotLock({
       connectionId: bot._id,
-      account: { exchange: 'binance', exchangeUid: 'an-account-it-was-never-on' },
+      account: {
+        exchange: 'binance',
+        network: 'testnet',
+        exchangeUid: 'an-account-it-was-never-on',
+      },
       requireActive: false,
     });
 
@@ -170,7 +178,7 @@ describe('diagnoseBlockedBot', () => {
     expect(
       await diagnoseBlockedBot({
         connectionId: bot._id,
-        account: { exchange: 'binance', exchangeUid: 'elsewhere' },
+        account: { exchange: 'binance', network: 'testnet', exchangeUid: 'elsewhere' },
         requireActive: true,
       }),
     ).toBe('account_changed');

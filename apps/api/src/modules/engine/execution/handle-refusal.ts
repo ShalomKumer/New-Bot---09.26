@@ -43,7 +43,11 @@ export const handleRefusal = async (
   if (error.kind === 'invalid_credentials' || error.kind === 'permission_denied') {
     // Guarded by the account the order was made for: a bot that moved on since is not marked for the old account's key.
     await ConnectionModel.updateOne(
-      { _id: order.connectionId, 'account.exchangeUid': order.accountExchangeUid },
+      {
+        _id: order.connectionId,
+        'account.network': order.network,
+        'account.exchangeUid': order.accountExchangeUid,
+      },
       { $set: { 'account.isUsable': false, 'account.lastErrorAt': now } },
     );
     auditKeyRejected({ audit: ctx.audit, order, reason: error.kind });

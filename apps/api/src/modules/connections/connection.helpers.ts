@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { HydratedDocument } from 'mongoose';
-import type { AuditAction, BotStatus, ExchangeId } from '@app/shared';
+import type { AuditAction, BotStatus, ExchangeId, ExchangeNetwork } from '@app/shared';
 import type { RequestMeta } from '../auth/auth.types.js';
 import type { AuditService } from '../audit/audit.service.js';
 import { BotModel, type Bot } from '../bots/bot.model.js';
@@ -27,7 +27,7 @@ export const accountTokenOf = ({
   account,
 }: Pick<HydratedDocument<Connection>, '_id' | 'account'>): string =>
   createHash('sha256')
-    .update(`${_id.toString()}:${account.exchange}:${account.exchangeUid}`)
+    .update(`${_id.toString()}:${account.exchange}:${account.network}:${account.exchangeUid}`)
     .digest('hex')
     .slice(0, 32);
 
@@ -55,6 +55,7 @@ export const toAccountSummary = (
   connection: HydratedDocument<Connection>,
 ): ConnectionAccountSummary => ({
   exchange: connection.account.exchange as ExchangeId,
+  network: connection.account.network as ExchangeNetwork,
   label: connection.account.label,
   subAccountRef: connection.account.subAccountRef,
   isUsable: connection.account.isUsable,
@@ -84,13 +85,18 @@ export const loadBotSummaries = async (
 export const viewOf = async (connection: HydratedDocument<Connection>): Promise<ConnectionView> =>
   toView(connection, await loadBotSummaries([connection]));
 
-/** Whether a bot already runs on this sub-account - this user's or anyone's. One rule for starting and for moving a bot. */
+/**
+ * Whether a bot already runs on this sub-account - this user's or anyone's. The account is the exchange, the network it is on and the
+ * exchange's own id for it (the same number on the testnet and on the real exchange is two accounts). One rule for starting and for moving a bot.
+ */
 export const isSubAccountHeld = async (
   exchange: ExchangeId,
+  network: ExchangeNetwork,
   exchangeUid: string,
 ): Promise<boolean> =>
   (await ConnectionModel.exists({
     'account.exchange': exchange,
+    'account.network': network,
     'account.exchangeUid': exchangeUid,
   })) !== null;
 

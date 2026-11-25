@@ -65,6 +65,9 @@ export const createSwitchAccount =
     // stale error mark - can survive next to the new one.
     const account = {
       exchange: input.exchange,
+      // The market stays the bot's own: a move is to another sub-account on it, never to the other network (the whole account is written
+      // as one value, so a field left out here would be gone from the stored bot).
+      network: current.account.network,
       label: input.label,
       subAccountRef: input.subAccountRef,
       exchangeUid,
@@ -85,6 +88,7 @@ export const createSwitchAccount =
           _id: current._id,
           userId,
           'account.exchange': current.account.exchange,
+          'account.network': current.account.network,
           'account.exchangeUid': current.account.exchangeUid,
           signalLockUntil: { $not: { $gt: now } },
         },
@@ -103,11 +107,12 @@ export const createSwitchAccount =
     if (connection === null) {
       // Nothing matched. Say which of the reasons it was, instead of a vague "changed".
       const latest = await ConnectionModel.findOne({ _id: current._id, userId }).select(
-        'account.exchange account.exchangeUid',
+        'account.exchange account.network account.exchangeUid',
       );
       if (latest === null) throw new NotFoundError(NOT_FOUND_MESSAGE);
       if (
         latest.account.exchange !== current.account.exchange ||
+        latest.account.network !== current.account.network ||
         latest.account.exchangeUid !== current.account.exchangeUid
       ) {
         failure('account_changed_concurrently');
@@ -131,6 +136,7 @@ export const createSwitchAccount =
       metadata: {
         fromExchange: current.account.exchange,
         fromExchangeUid: current.account.exchangeUid,
+        network: current.account.network,
         toExchange: input.exchange,
         toExchangeUid: exchangeUid,
       },

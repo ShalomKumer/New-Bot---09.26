@@ -1,5 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { exchangeIdSchema, isSupportedExchange, SUPPORTED_EXCHANGES } from './exchange.js';
+import {
+  DEFAULT_EXCHANGE_NETWORK,
+  exchangeIdSchema,
+  exchangeNetworkSchema,
+  isSupportedExchange,
+  SUPPORTED_EXCHANGES,
+} from './exchange.js';
+
+describe('exchangeNetworkSchema', () => {
+  it('knows the testnet and the real exchange, and nothing else', () => {
+    expect(exchangeNetworkSchema.options).toEqual(['testnet', 'mainnet']);
+    expect(() => exchangeNetworkSchema.parse('live')).toThrow();
+    expect(() => exchangeNetworkSchema.parse('MAINNET')).toThrow();
+    expect(() => exchangeNetworkSchema.parse('')).toThrow();
+  });
+
+  it('defaults to play money: the real exchange is never what an omission means', () => {
+    expect(DEFAULT_EXCHANGE_NETWORK).toBe('testnet');
+  });
+});
 
 describe('exchangeIdSchema', () => {
   it('accepts known exchanges', () => {

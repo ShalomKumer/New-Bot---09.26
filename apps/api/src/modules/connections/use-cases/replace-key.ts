@@ -1,4 +1,4 @@
-import type { ExchangeId } from '@app/shared';
+import type { ExchangeId, ExchangeNetwork } from '@app/shared';
 import type { Logger } from '../../../platform/logger.js';
 import { NotFoundError } from '../../../platform/http/errors.js';
 import { findOneOrThrow } from '../../../platform/db/find-or-throw.js';
@@ -40,6 +40,8 @@ export const createReplaceKey =
     // anywhere near the exchange.
     const current = await findOneOrThrow(ConnectionModel, id, { userId }, NOT_FOUND_MESSAGE);
     const exchange = current.account.exchange as ExchangeId;
+    // A new key is for the market the bot is on: a bot never moves from one network to the other.
+    const network = current.account.network as ExchangeNetwork;
 
     const failure = failureRecorder('connection.key_replace', current, userId, meta, exchange);
 
@@ -50,6 +52,7 @@ export const createReplaceKey =
         adapters,
         logger,
         exchange,
+        network,
         credentials: { apiKey: input.apiKey, apiSecret: input.apiSecret },
       }));
     } catch (error) {
@@ -73,7 +76,13 @@ export const createReplaceKey =
     // ever land on the account it was verified against - a bot can be moved to another account
     // (even one with the same uid on another exchange) while the exchange is being asked.
     const connection = await ConnectionModel.findOneAndUpdate(
-      { _id: id, userId, 'account.exchange': exchange, 'account.exchangeUid': exchangeUid },
+      {
+        _id: id,
+        userId,
+        'account.exchange': exchange,
+        'account.network': network,
+        'account.exchangeUid': exchangeUid,
+      },
       {
         $set: {
           'account.apiKeyEncrypted': secrets.apiKeyEncrypted,

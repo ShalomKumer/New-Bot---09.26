@@ -28,6 +28,7 @@ const PASSWORD = 'correct horse battery staple';
 
 const adapter: ExchangeKeyVerifier = {
   id: 'binance',
+  network: 'testnet',
   verifyApiKey: async ({ apiKey }) => ({
     accountId: `uid-of-${apiKey}`,
     canTrade: true,

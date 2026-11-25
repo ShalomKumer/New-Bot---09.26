@@ -63,7 +63,7 @@ export const createApproveProposal =
 
     const [bot, strategy, owner] = await Promise.all([
       ConnectionModel.findOne({ _id: proposal.connectionId, userId })
-        .select('status mode account.isUsable account.exchange account.exchangeUid')
+        .select('status mode account.isUsable account.exchange account.network account.exchangeUid')
         .lean(),
       BotModel.findById(proposal.strategyId).select('status').lean(),
       UserModel.exists({ _id: userId, status: 'active' }),

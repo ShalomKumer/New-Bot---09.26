@@ -1,4 +1,5 @@
 import { Types } from 'mongoose';
+import { DEFAULT_EXCHANGE_NETWORK, type ExchangeNetwork } from '@app/shared';
 import type { Logger } from '../../../platform/logger.js';
 import { NotFoundError, UnauthorizedError } from '../../../platform/http/errors.js';
 import { isDuplicateKeyOn } from '../../../platform/db/mongo-errors.js';
@@ -60,12 +61,15 @@ export const createCreateConnection =
     }
     if (alreadyRunning !== null) throw alreadyConnectedToBot();
 
+    // Every bot starts on the testnet until the real exchange is chosen on purpose (the owner gate, a later chunk of this branch).
+    const network: ExchangeNetwork = DEFAULT_EXCHANGE_NETWORK;
     let exchangeUid: string;
     try {
       ({ exchangeUid } = await verifyExchangeKey({
         adapters,
         logger,
         exchange: input.exchange,
+        network,
         credentials: { apiKey: input.apiKey, apiSecret: input.apiSecret },
       }));
     } catch (error) {
@@ -106,7 +110,7 @@ export const createCreateConnection =
 
     // Early, so a start that cannot succeed leaves no proof behind; the unique index still has the
     // last word at the write (a race between two starts).
-    if (await isSubAccountHeld(input.exchange, exchangeUid)) return refuseTakenAccount();
+    if (await isSubAccountHeld(input.exchange, network, exchangeUid)) return refuseTakenAccount();
 
     const _id = new Types.ObjectId();
     const verifiedAt = new Date();
@@ -128,6 +132,7 @@ export const createCreateConnection =
         mode: input.mode,
         account: {
           exchange: input.exchange,
+          network,
           label: input.label,
           subAccountRef: input.subAccountRef,
           exchangeUid,
@@ -164,6 +169,7 @@ export const createCreateConnection =
         metadata: {
           botId: bot._id.toString(),
           exchange: input.exchange,
+          network,
           mode: connection.mode,
         },
       });

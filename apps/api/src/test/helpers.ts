@@ -1,7 +1,12 @@
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose, { type Types } from 'mongoose';
 import { afterAll, afterEach, beforeAll, expect, vi } from 'vitest';
-import { CURRENT_LEGAL_VERSIONS, type ExchangeId, type LegalAcceptance } from '@app/shared';
+import {
+  CURRENT_LEGAL_VERSIONS,
+  type ExchangeId,
+  type ExchangeNetwork,
+  type LegalAcceptance,
+} from '@app/shared';
 import { parseEnv, type Env } from '../platform/env.js';
 import { createLogger } from '../platform/logger.js';
 import { createLetterMailer } from '../platform/mail/letter/letter-mailer.js';
@@ -68,6 +73,7 @@ export const connectionAccountFixture = (overrides: Record<string, unknown> = {}
   const placeholder = { v: 1, iv: 'aXY=', ciphertext: 'Y3Q=', tag: 'dGFn' };
   return {
     exchange: 'binance' as ExchangeId,
+    network: 'testnet' as ExchangeNetwork,
     label: 'BTC sub-account',
     subAccountRef: `sub-${fixtureAccountCount}`,
     exchangeUid: `fixture-uid-${fixtureAccountCount}`,

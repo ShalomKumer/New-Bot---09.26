@@ -7,6 +7,7 @@ export interface TradableBot {
   readonly account: {
     readonly isUsable: boolean;
     readonly exchange: string;
+    readonly network: string;
     readonly exchangeUid: string;
   };
 }
@@ -24,7 +25,11 @@ export const isTradable = ({
   strategyStatus,
   ownerActive,
 }: {
-  proposal: { readonly exchange: string; readonly accountExchangeUid: string };
+  proposal: {
+    readonly exchange: string;
+    readonly network: string;
+    readonly accountExchangeUid: string;
+  };
   bot: TradableBot;
   strategyStatus: BotStatus | undefined;
   ownerActive: boolean;
@@ -33,6 +38,7 @@ export const isTradable = ({
   bot.mode === 'manual' &&
   bot.account.isUsable &&
   bot.account.exchange === proposal.exchange &&
+  bot.account.network === proposal.network &&
   bot.account.exchangeUid === proposal.accountExchangeUid &&
   strategyStatus !== undefined &&
   botAcceptsSignals(strategyStatus) &&
