@@ -204,6 +204,47 @@ describe('the Dockerfile and what is sent to it', () => {
   });
 });
 
+describe('the rehearsal that CI runs', () => {
+  const rehearse = read('deploy/rehearse.sh');
+  const ci = read('.github/workflows/ci.yml');
+
+  it('is a job of CI that builds both images from the Dockerfile and runs the rehearsal', () => {
+    assert.match(ci, /docker build -f deploy\/Dockerfile --target api /);
+    assert.match(ci, /docker build -f deploy\/Dockerfile --target caddy /);
+    assert.match(ci, /bash deploy\/rehearse\.sh/);
+    assert.match(ci, /docker compose -f deploy\/compose\.yaml config/);
+  });
+
+  it('starts the server before the indexes, to see it refuse, and only then makes them, twice, and starts it', () => {
+    const refuse = rehearse.indexOf('Indexes are missing');
+    const step = rehearse.indexOf('db-indexes.js');
+    const start = rehearse.indexOf('--name rehearsal-api');
+
+    assert.ok(refuse > 0 && step > refuse && start > step);
+    assert.equal(rehearse.match(/db-indexes\.js/g)?.length, 2);
+  });
+
+  it('runs the smoke test against Caddy with the operator’s side checked', () => {
+    assert.match(rehearse, /scripts\/smoke\.mjs https:\/\/localhost/);
+    assert.match(rehearse, /SMOKE_GATE_USER=/);
+    assert.match(rehearse, /SMOKE_GATE_PASSWORD=/);
+  });
+
+  it('checks the certificate like any other: Caddy’s authority is trusted by name, nothing is switched off', () => {
+    assert.match(rehearse, /NODE_EXTRA_CA_CERTS=/);
+    assert.doesNotMatch(
+      rehearse,
+      /NODE_TLS_REJECT_UNAUTHORIZED|--insecure|curl [^\n]*\s-[a-zA-Z]*k[a-zA-Z]*\s/,
+    );
+  });
+
+  it('uses no secret: the keys are made on the spot or are the documentation examples', () => {
+    assert.match(rehearse, /AKIAIOSFODNN7EXAMPLE/);
+    assert.match(rehearse, /ENCRYPTION_KEY=\$\(head -c 32 \/dev\/urandom/);
+    assert.doesNotMatch(rehearse, /mongodb\+srv:/);
+  });
+});
+
 describe('the deploy script and the examples', () => {
   it('stops at the first failure, builds a commit and nothing else, and runs the index step before it starts', () => {
     assert.match(update, /^set -euo pipefail$/m);

@@ -44,3 +44,32 @@ jobs:
 
       - name: Build all
         run: pnpm build
+
+  # The images the server runs, started the way the server starts them, with production settings and values that open nothing:
+  # the deploy step on an empty database, the refusal to start without the indexes, the API and the worker, Caddy and its gate, and the
+  # smoke test from outside (deploy/rehearse.sh). Nothing a unit test could say about the image is as good as running it.
+  rehearsal:
+    name: images, boot and smoke
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check the compose file
+        run: |
+          cp deploy/api.env.example deploy/api.env
+          SITE_ADDRESS=ci.example.test ACME_EMAIL=ci@example.test GATE_USER=ci GATE_PASSWORD_HASH=x IMAGE_TAG=ci \
+            docker compose -f deploy/compose.yaml config --quiet
+
+      - name: Build the images
+        run: |
+          docker build -f deploy/Dockerfile --target api -t trading-api:ci .
+          docker build -f deploy/Dockerfile --target caddy -t trading-caddy:ci .
+
+      - name: Rehearse the stack
+        run: bash deploy/rehearse.sh
