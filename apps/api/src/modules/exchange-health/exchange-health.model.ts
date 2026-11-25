@@ -26,6 +26,8 @@ const exchangeHealthSchema = new Schema(
     downSince: { type: Date },
     /** When the next check is due, while `retrying` or `down`. */
     nextTryAt: { type: Date },
+    /** A check of this series was long overdue (`UNWATCHED_AFTER_MS`): nobody watched the exchange for a while. */
+    unwatched: { type: Boolean },
     /** When the exchange answered again and the waiting orders began to be dealt with; it names that one recovery. */
     recoveringSince: { type: Date },
     recoveredAt: { type: Date },

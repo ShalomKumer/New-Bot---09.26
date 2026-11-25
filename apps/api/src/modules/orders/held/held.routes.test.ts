@@ -299,6 +299,25 @@ describe('POST /api/held-orders/:id/resume', () => {
     expect(await statusOf(order._id)).toBe('held');
   });
 
+  it('puts the order back when a newer alert came while the decision was being written', async () => {
+    const strategy = await createStrategy();
+    const person = await autoBot('held-late-alert@example.com', strategy.id);
+    const order = await heldOrder(person, strategy.id);
+    const write = AuditLogModel.create.bind(AuditLogModel) as (...args: unknown[]) => unknown;
+    vi.spyOn(AuditLogModel, 'create').mockImplementationOnce((async (...args: unknown[]) => {
+      await seedSignal(new Types.ObjectId(strategy.id), { action: 'sell', status: 'pending' });
+      return write(...args);
+    }) as never);
+
+    const res = await resume(person.cookie, order._id.toString());
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('HELD_ORDER_SUPERSEDED');
+    const after = (await OrderModel.findById(order._id).lean())!;
+    expect(after.status).toBe('held');
+    expect(after.resumedAt).toBeUndefined();
+  });
+
   it('does not happen when it cannot be written in the security log first', async () => {
     const strategy = await createStrategy();
     const person = await autoBot('held-log@example.com', strategy.id);

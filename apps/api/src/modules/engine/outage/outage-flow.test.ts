@@ -81,6 +81,17 @@ const answerNextCheck = async (t: Scene): Promise<void> => {
   await t.run();
 };
 
+/** Lets time pass as the worker would see it: every check on the way is made, so the exchange is watched all along. */
+const watchUntil = async (t: Scene, target: Date): Promise<void> => {
+  for (;;) {
+    const { nextTryAt } = await health();
+    if (!isSet(nextTryAt) || nextTryAt >= target) break;
+    if (nextTryAt > now()) setClock(nextTryAt);
+    await t.run();
+  }
+  setClock(target);
+};
+
 /** Another signal of the scene's strategy, fanned out now. */
 const nextSignal = async (t: Scene, action: 'buy' | 'sell', secondsLater = 30) => {
   const signal = await seedSignal(t.strategy._id, {
@@ -167,7 +178,7 @@ describe('an exchange that does not answer', () => {
   it('does not let an order go stale while it waits: it is sent after more than its ten minutes', async () => {
     const t = await scene();
     await untilDown(t);
-    advance(2 * ORDER_VALIDITY_MS);
+    await watchUntil(t, new Date(now().getTime() + 2 * ORDER_VALIDITY_MS));
 
     await answerNextCheck(t);
 
@@ -190,7 +201,8 @@ describe('after the exchange was down', () => {
   it("runs an automatic bot's order by itself while the alert is less than 24 hours old", async () => {
     const t = await scene();
     await untilDown(t);
-    setClock(
+    await watchUntil(
+      t,
       new Date(t.signal.receivedAt.getTime() + OUTAGE_RUN_BY_ITSELF_WITHIN_MS - 10 * 60_000),
     );
 

@@ -62,7 +62,14 @@ export const writeIntent = async ({
     const result = await OrderModel.updateOne(guard(order, 'pending'), {
       $set: { status: 'submitted', submittedAt: now, ...requested },
       $inc: { attempts: 1 },
-      $unset: { nextAttemptAt: 1 },
+      // A new send starts afresh: what it waited through before says nothing about this one.
+      $unset: {
+        nextAttemptAt: 1,
+        unconfirmedFrom: 1,
+        outageStartedAt: 1,
+        outageWentDown: 1,
+        outageUnwatched: 1,
+      },
     });
     return wrote(result) ? 'written' : 'lost';
   } catch (error) {
@@ -95,7 +102,7 @@ export const returnToPending = async (order: OrderRef, at?: Date): Promise<boole
 
 /** How an order ends without the exchange's reply: the status, and our own words for why (never the exchange's text). */
 export type Ending =
-  | { status: 'skipped'; skipReason: OrderSkipReason }
+  | { status: 'skipped'; skipReason: OrderSkipReason; closedBy?: Types.ObjectId }
   | { status: 'failed' | 'rejected'; failureKind: FailureKind; error?: string }
   | { status: 'unconfirmed'; error: string };
 

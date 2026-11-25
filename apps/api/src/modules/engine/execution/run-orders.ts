@@ -139,6 +139,9 @@ const handleBot = async (
     const order = await findHead(connectionId);
     if (order === null || !order._id.equals(head._id) || order.status !== head.status) return;
     if (!isDue(order, deps.now())) return;
+    // Looked at AGAIN under the lock, before a send: another worker may be closing a pair of which this order is one half. Never for a sent
+    // order, which is only asked about.
+    if (order.status === 'pending' && (await needsSettling(connectionId))) return;
 
     const credentials = await loadCredentials({ connectionId, encryptionKey: deps.encryptionKey });
     if (credentials === null) {

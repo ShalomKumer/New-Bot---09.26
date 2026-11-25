@@ -138,7 +138,7 @@ export const fanOutSignal = async ({
     if (failures.length > 0) throw failures[0];
   }
 
-  await settleAfterFanOut({ bots: eligible, now, logger });
+  await settleAfterFanOut({ bots: eligible, now, logger, signalId: signal._id });
 
   await SignalModel.updateOne(
     { _id: signal._id, status: 'processing' },

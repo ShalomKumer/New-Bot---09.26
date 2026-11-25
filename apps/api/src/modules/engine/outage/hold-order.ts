@@ -8,9 +8,10 @@ import { holdPendingOrder } from '../execution/order-writes.js';
  * Why an order waits for its owner (our own words, for the log and the security log):
  * - `too_old`: the exchange answered (or still does not) when the alert is 24 hours old or more;
  * - `owner_decides`: the order is the owner's own decision (an approved proposal, a renewal), and the exchange was down;
- * - `exchange_failures`: this order's own step failed against the exchange too many times.
+ * - `exchange_failures`: this order's own step failed against the exchange, or it was sent, too many times;
+ * - `unwatched`: nobody watched its exchange for a while (the worker was down), and the order is past its usual validity.
  */
-export type HoldReason = 'too_old' | 'owner_decides' | 'exchange_failures';
+export type HoldReason = 'too_old' | 'owner_decides' | 'exchange_failures' | 'unwatched';
 
 /**
  * Hands an order that was not sent to its owner: it becomes `held`, and the worker never sends it. Only a `pending` order can be held - one

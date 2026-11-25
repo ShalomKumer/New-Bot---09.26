@@ -4,6 +4,9 @@ import { UserModel } from '../../../platform/db/models.js';
 import { LOCK_MARGIN_BEFORE_SEND_MS, RECHECK_AFTER_MS } from '../engine.constants.js';
 import { holdOrder } from '../outage/hold-order.js';
 import { hasFailedTooOften, noteExchangeFailure } from '../outage/note-exchange-failure.js';
+import { isOwnersDecision, isTooOldToRunByItself } from '../outage/dispose-waiting.js';
+import { settleReturned } from '../outage/settle-returned.js';
+import { isSet } from '../../../platform/is-set.js';
 import type { ExecutionContext, OrderRecord } from './execution-context.js';
 import { handleRefusal, rejectKey } from './handle-refusal.js';
 import { failOrder, skipOrder } from './order-endings.js';
@@ -60,13 +63,23 @@ export const sendPending = async (order: OrderRecord, ctx: ExecutionContext): Pr
   const now = ctx.now();
   const orderId = order._id.toString();
 
-  // An order that failed against the exchange as often as one may waits for its owner: it is not sent again.
+  // Sent, waited through an outage, and proved not to exist: judged like every order that waited, before it is ever sent again.
+  if (isSet(order.outageStartedAt)) {
+    await settleReturned(order, ctx);
+    return;
+  }
+  // An order that failed against the exchange, or was sent, as often as one may waits for its owner: it is not sent again.
   if (hasFailedTooOften(order)) {
     await holdOrder(order, 'exchange_failures', ctx);
     return;
   }
   if (now.getTime() > order.notAfter.getTime()) {
     await skipOrder(order, 'pending', 'stale', ctx);
+    return;
+  }
+  // The 24 hours hold at the SEND too: an order released just before them whose turn comes after them waits for its owner.
+  if (isSet(order.releasedAt) && !isOwnersDecision(order) && isTooOldToRunByItself(order, now)) {
+    await holdOrder(order, 'too_old', ctx);
     return;
   }
   if (

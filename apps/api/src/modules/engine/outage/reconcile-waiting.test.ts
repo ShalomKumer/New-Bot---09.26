@@ -12,7 +12,7 @@ import { useMemoryMongo } from '../../../test/helpers.js';
 import { reportOutage } from '../../exchange-health/exchange-health.js';
 import { HELD_PER_TICK, OUTAGE_RETRY_DELAYS_MS } from '../engine.constants.js';
 import { runOrders } from '../execution/run-orders.js';
-import { reconcileHeld } from './reconcile-held.js';
+import { reconcileWaiting } from './reconcile-waiting.js';
 import { runOutageStage } from './run-outage.js';
 
 useMemoryMongo();
@@ -35,7 +35,7 @@ describe('an order that waits for its owner', () => {
     const t = await scene();
     await held(t);
 
-    await reconcileHeld(t.dependencies);
+    await reconcileWaiting(t.dependencies);
 
     expect((await t.reload())?.status).toBe('held');
     expect((await t.reload())?.heldCheckedAt).toEqual(now());
@@ -51,7 +51,7 @@ describe('an order that waits for its owner', () => {
     await held(t);
     await ConnectionModel.updateOne({ _id: t.bot._id }, change);
 
-    await reconcileHeld(t.dependencies);
+    await reconcileWaiting(t.dependencies);
 
     expect(await t.reload()).toMatchObject({ status: 'skipped', skipReason: reason });
   });
@@ -61,7 +61,7 @@ describe('an order that waits for its owner', () => {
     await held(t);
     await BotModel.updateOne({ _id: t.strategy._id }, { status: 'inactive' });
 
-    await reconcileHeld(t.dependencies);
+    await reconcileWaiting(t.dependencies);
 
     expect(await t.reload()).toMatchObject({ status: 'skipped', skipReason: 'bot_not_active' });
   });
@@ -71,7 +71,7 @@ describe('an order that waits for its owner', () => {
     await held(t);
     await UserModel.updateOne({ _id: t.user._id }, { status: 'suspended' });
 
-    await reconcileHeld(t.dependencies);
+    await reconcileWaiting(t.dependencies);
 
     expect(await t.reload()).toMatchObject({ status: 'skipped', skipReason: 'owner_inactive' });
   });
@@ -81,7 +81,7 @@ describe('an order that waits for its owner', () => {
     await held(t);
     await ConnectionModel.deleteOne({ _id: t.bot._id });
 
-    await reconcileHeld(t.dependencies);
+    await reconcileWaiting(t.dependencies);
 
     expect(await t.reload()).toMatchObject({ status: 'skipped', skipReason: 'connection_gone' });
   });
@@ -92,7 +92,7 @@ describe('an order that waits for its owner', () => {
     await ConnectionModel.deleteOne({ _id: t.bot._id });
     await UserModel.deleteOne({ _id: t.user._id });
 
-    await reconcileHeld(t.dependencies);
+    await reconcileWaiting(t.dependencies);
 
     expect(await t.reload()).toBeNull();
   });
@@ -113,10 +113,10 @@ describe('an order that waits for its owner', () => {
     await OrderModel.updateOne({ _id: t.order._id }, { heldCheckedAt: now() });
     await ConnectionModel.updateOne({ _id: t.bot._id }, { status: 'paused' });
 
-    await reconcileHeld(t.dependencies);
+    await reconcileWaiting(t.dependencies);
     expect((await t.reload())?.status).toBe('held');
     advance(1_000);
-    await reconcileHeld(t.dependencies);
+    await reconcileWaiting(t.dependencies);
 
     expect((await t.reload())?.status).toBe('skipped');
   });

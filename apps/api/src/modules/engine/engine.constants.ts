@@ -79,6 +79,18 @@ export const PROBE_CLAIM_MS = 30_000;
  */
 export const ORDER_MAX_EXCHANGE_FAILURES = 10;
 
+/**
+ * How many times ONE order is sent for one decision of its owner (or of the system), whatever the failures are: the bound that does not depend on
+ * how a failure was classified. At it the order waits for its owner.
+ */
+export const ORDER_MAX_SENDS = 10;
+
+/**
+ * A check overdue by this much means the series was not watched: the worker was down, or the market was switched off. What happened to the
+ * exchange meanwhile is not known, so no order past its usual validity runs by itself after such a series.
+ */
+export const UNWATCHED_AFTER_MS = ORDER_VALIDITY_MS;
+
 /** How many waiting orders one tick releases or holds after an exchange answered again, and how many held ones it re-checks. */
 export const RECOVERY_BATCH = 200;
 export const HELD_PER_TICK = 200;

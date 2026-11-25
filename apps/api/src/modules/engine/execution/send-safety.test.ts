@@ -318,6 +318,8 @@ describe('an order sent again after an unknown outcome', () => {
   it('is still sent for a bot that is on, once, with the same id', async () => {
     const t = await unknownThenProved();
 
+    // The proof, the judgement of an order that waited through a failure, and the send: a step each.
+    await t.run();
     await t.run();
     await t.run();
 

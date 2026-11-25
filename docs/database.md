@@ -145,7 +145,7 @@ rights on that collection. New collections with deletion: run `pnpm db:indexes` 
 
 ## An exchange that does not answer (`feature/engine-connectivity`, 2026-11-25)
 
-A new collection, **`exchangehealths`**, one row for each exchange and network (unique `{ exchange, network }`): whether it answers, and the series of tries. It holds nothing about a person. Orders gain the fields of an order that waits (`heldAt`, `resumedAt`, `closedBy`, `exchangeFailures`, `releasedAt`, `unconfirmedFrom`, `heldCheckedAt`) and three indexes: `{ exchange, network, status, signalReceivedAt }`, `{ status, heldCheckedAt }` and `{ connectionId, closedBy }`. No row needs a backfill, so this release needs no `STOP_BEFORE_INDEX`; the index step of the deploy (or `pnpm db:indexes` in development) makes them, and production refuses to start until it ran.
+A new collection, **`exchangehealths`**, one row for each exchange and network (unique `{ exchange, network }`): whether it answers, and the series of tries. It holds nothing about a person. Orders gain the fields of an order that waits (`heldAt`, `resumedAt`, `closedBy`, `exchangeFailures`, `attemptsAtRenewal`, `releasedAt`, `unconfirmedFrom`, `heldCheckedAt`, and on a sent order `outageStartedAt`, `outageWentDown`, `outageUnwatched`) and three indexes: `{ exchange, network, status, signalReceivedAt }`, `{ status, heldCheckedAt }` and `{ connectionId, closedBy }`. No row needs a backfill, so this release needs no `STOP_BEFORE_INDEX`; the index step of the deploy (or `pnpm db:indexes` in development) makes them, and production refuses to start until it ran.
 
 ## The network on every bot, order and proposal (`feature/exchange-mainnet`, 2026-11-25)
 

@@ -1,6 +1,7 @@
 import { OrderModel } from '../../../platform/db/models.js';
 import {
   ORDER_MAX_EXCHANGE_FAILURES,
+  ORDER_MAX_SENDS,
   OUTAGE_RETRY_DELAYS_MS,
   RECHECK_AFTER_MS,
 } from '../engine.constants.js';
@@ -8,9 +9,12 @@ import type { ExecutionContext, OrderRecord } from '../execution/execution-conte
 import { rescheduleOrder } from '../execution/order-writes.js';
 import { holdOrder } from './hold-order.js';
 
-/** Whether an order has failed against the exchange as often as one order may. */
-export const hasFailedTooOften = (order: Pick<OrderRecord, 'exchangeFailures'>): boolean =>
-  (order.exchangeFailures ?? 0) >= ORDER_MAX_EXCHANGE_FAILURES;
+/** Whether an order has failed against the exchange, or been sent, as often as one order may for one decision. */
+export const hasFailedTooOften = (
+  order: Pick<OrderRecord, 'exchangeFailures' | 'attempts' | 'attemptsAtRenewal'>,
+): boolean =>
+  (order.exchangeFailures ?? 0) >= ORDER_MAX_EXCHANGE_FAILURES ||
+  order.attempts - (order.attemptsAtRenewal ?? 0) >= ORDER_MAX_SENDS;
 
 /**
  * When an order is looked at again after its own step failed: a wait that grows with how often it failed, so an order the exchange keeps

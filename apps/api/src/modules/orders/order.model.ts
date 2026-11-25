@@ -49,6 +49,15 @@ const orderSchema = new Schema(
      * owner; a renewal starts the count again.
      */
     exchangeFailures: { type: Number, min: 0 },
+    /** The count of sends when its owner last renewed it: what `ORDER_MAX_SENDS` counts from. */
+    attemptsAtRenewal: { type: Number, min: 0 },
+    /**
+     * Set on a SENT order when its market recovers: the series it waited through (when it began, whether it reached `down`, whether nobody watched
+     * it). If the exchange then proves it has no such order, those facts decide what happens to it. A new send clears them.
+     */
+    outageStartedAt: { type: Date },
+    outageWentDown: { type: Boolean },
+    outageUnwatched: { type: Boolean },
     /** The signal that closed it while it waited (`cancelled_out`, `replaced`): written in the same update, so a close cut off half way is finished. */
     closedBy: { type: Types.ObjectId, ref: 'Signal' },
     /** The recovery of its market that released it to be sent, so one recovery deals with each waiting order once. */

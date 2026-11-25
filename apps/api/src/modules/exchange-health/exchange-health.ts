@@ -1,7 +1,11 @@
 import type { ExchangeId, ExchangeNetwork } from '@app/shared';
 import type { Types } from 'mongoose';
 import { isDuplicateKeyError } from '../../platform/db/mongo-errors.js';
-import { OUTAGE_SAME_SERIES_WITHIN_MS, PROBE_CLAIM_MS } from '../engine/engine.constants.js';
+import {
+  OUTAGE_SAME_SERIES_WITHIN_MS,
+  PROBE_CLAIM_MS,
+  UNWATCHED_AFTER_MS,
+} from '../engine/engine.constants.js';
 import { ExchangeHealthModel, type ExchangeHealth } from './exchange-health.model.js';
 import { nextSeriesStep, type SeriesStep } from './outage-schedule.js';
 import { isSet } from '../../platform/is-set.js';
@@ -132,6 +136,7 @@ export const reportOutage = async ({
       [
         'recoveredAt',
         'recoveringSince',
+        ...(carriesOn ? [] : ['unwatched']),
         ...(!carriesOn && step.state !== 'down' ? ['downSince'] : []),
       ],
     );
@@ -147,11 +152,21 @@ export const dueProbes = (now: Date): Promise<HealthRow[]> =>
     nextTryAt: { $lte: now },
   }).lean();
 
-/** Takes a due check for this worker alone, for `PROBE_CLAIM_MS`. False when another took it, or it is not due any more. */
+/**
+ * Takes a due check for this worker alone, for `PROBE_CLAIM_MS`. False when another took it, or it is not due any more. A check long overdue
+ * marks the series as one nobody watched.
+ */
 export const claimProbe = async (row: HealthRow, now: Date): Promise<boolean> => {
+  const overdue =
+    isSet(row.nextTryAt) && now.getTime() - row.nextTryAt.getTime() >= UNWATCHED_AFTER_MS;
   const result = await ExchangeHealthModel.updateOne(
     { _id: row._id, state: row.state, tries: row.tries, nextTryAt: { $lte: now } },
-    { $set: { nextTryAt: new Date(now.getTime() + PROBE_CLAIM_MS) } },
+    {
+      $set: {
+        nextTryAt: new Date(now.getTime() + PROBE_CLAIM_MS),
+        ...(overdue ? { unwatched: true } : {}),
+      },
+    },
   );
   return result.modifiedCount === 1;
 };
@@ -190,7 +205,7 @@ export const confirmTrading = async (market: Market): Promise<void> => {
     },
     {
       $set: { tries: 0 },
-      $unset: { startedAt: 1, downSince: 1, recoveredAt: 1, recoveringSince: 1 },
+      $unset: { startedAt: 1, downSince: 1, recoveredAt: 1, recoveringSince: 1, unwatched: 1 },
     },
   );
 };

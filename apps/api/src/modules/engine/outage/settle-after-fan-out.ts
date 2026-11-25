@@ -7,7 +7,7 @@ import {
   readHealth,
   type Market,
 } from '../../exchange-health/exchange-health.js';
-import { compactBot } from './compact-bot.js';
+import { compactBot, needsSettling, proposalNeedsSettling } from './compact-bot.js';
 
 /** A bot a signal was fanned out to, with its market. */
 export interface FannedBot extends Market {
@@ -23,10 +23,13 @@ export const settleAfterFanOut = async ({
   bots,
   now,
   logger,
+  signalId,
 }: {
   bots: readonly FannedBot[];
   now: () => Date;
   logger?: Logger | undefined;
+  /** The signal being fanned out: what it wrote is written, though it is not completed yet. */
+  signalId: Types.ObjectId;
 }): Promise<void> => {
   if (bots.length === 0) return;
   const health = await readHealth();
@@ -42,9 +45,21 @@ export const settleAfterFanOut = async ({
   const failures: unknown[] = [];
   for (const bot of bots) {
     const marketAnswers = isAnswering(health.get(marketKey(bot)));
-    if (marketAnswers && !holding.has(bot.connectionId.toString())) continue;
     try {
-      await compactBot({ connectionId: bot.connectionId, marketAnswers, now: now(), logger });
+      // In normal operation only a pair cut off half way is left to finish.
+      const waits =
+        !marketAnswers ||
+        holding.has(bot.connectionId.toString()) ||
+        (await needsSettling(bot.connectionId)) ||
+        (await proposalNeedsSettling(bot.connectionId));
+      if (!waits) continue;
+      await compactBot({
+        connectionId: bot.connectionId,
+        marketAnswers,
+        now: now(),
+        logger,
+        fanningOut: signalId,
+      });
     } catch (error) {
       failures.push(error);
     }

@@ -18,8 +18,15 @@ export const skipOrder = async (
   from: From,
   reason: OrderSkipReason,
   ctx: Pick<ExecutionContext, 'logger' | 'now'>,
+  /** The signal that closed it, for an order that waited (`cancelled_out`, `replaced`). */
+  closedBy?: OrderRecord['signalId'],
 ): Promise<Written> => {
-  const written = await endOrder(order, from, { status: 'skipped', skipReason: reason }, ctx.now());
+  const written = await endOrder(
+    order,
+    from,
+    { status: 'skipped', skipReason: reason, ...(closedBy === undefined ? {} : { closedBy }) },
+    ctx.now(),
+  );
   if (written) ctx.logger.info({ orderId: order._id.toString(), reason }, 'Order skipped');
   return written;
 };

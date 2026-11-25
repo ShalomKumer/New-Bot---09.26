@@ -252,6 +252,10 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
       // The signal that closed it while it waited, like `signalId`.
       closedBy: yes,
       releasedAt: no('internal marker of the recovery that released the order'),
+      attemptsAtRenewal: no('internal count that bounds how often one order is sent'),
+      outageStartedAt: no('internal: the outage a sent order waited through'),
+      outageWentDown: no('internal: the outage a sent order waited through'),
+      outageUnwatched: no('internal: the outage a sent order waited through'),
       unconfirmedFrom: no('internal scheduling: from when the wait for a confirmation counts'),
       heldCheckedAt: no('internal scheduling: when the bot of a waiting order was last checked'),
       skipReason: yes,

@@ -266,7 +266,7 @@ order, a deletion that is cut off and finished, an account that moves between th
 
 ## An order that waits (`feature/engine-connectivity`, 2026-11-25)
 
-An order whose exchange did not answer can wait for its owner. The copy of a person holds since when it waits (`heldAt`), when they renewed it (`resumedAt`) and the signal that closed it (`closedBy`); the counters and markers the worker keeps for itself (`exchangeFailures`, `releasedAt`, `unconfirmedFrom`, `heldCheckedAt`) are left out with the reason in the map. All of it is erased with the account like every order. `ExchangeHealth` is the platform's own state (whether an exchange answers) and holds nothing about a person. The privacy policy names what is kept (version 2026-11-25).
+An order whose exchange did not answer can wait for its owner. The copy of a person holds since when it waits (`heldAt`), when they renewed it (`resumedAt`) and the signal that closed it (`closedBy`); the counters and markers the worker keeps for itself (`exchangeFailures`, `attemptsAtRenewal`, `releasedAt`, `unconfirmedFrom`, `heldCheckedAt`, `outageStartedAt`, `outageWentDown`, `outageUnwatched`) are left out with the reason in the map. All of it is erased with the account like every order. `ExchangeHealth` is the platform's own state (whether an exchange answers) and holds nothing about a person. The privacy policy names what is kept (version 2026-11-25).
 
 ## The network (`feature/exchange-mainnet`, 2026-11-25)
 

@@ -1,12 +1,8 @@
 import type { ExchangeId, ExchangeNetwork } from '@app/shared';
-import {
-  BotModel,
-  ConnectionModel,
-  SignalModel,
-  UserModel,
-} from '../../../../platform/db/models.js';
+import { BotModel, ConnectionModel, UserModel } from '../../../../platform/db/models.js';
 import type { AuditService } from '../../../audit/audit.service.js';
 import { ORDER_VALIDITY_MS } from '../../../engine/engine.constants.js';
+import { newestSignalAfter } from '../../../engine/outage/newer-signals.js';
 import { exchangeNotAnswering } from '../../../exchange-health/exchange-health.errors.js';
 import { healthOf, isInDownSeries } from '../../../exchange-health/exchange-health.js';
 import { OrderModel } from '../../order.model.js';
@@ -77,14 +73,7 @@ export const createResumeHeldOrder =
       refused('exchange_not_answering');
       throw exchangeNotAnswering();
     }
-    const newer = await SignalModel.exists({
-      botId: order.strategyId,
-      $or: [
-        { receivedAt: { $gt: order.signalReceivedAt } },
-        { receivedAt: order.signalReceivedAt, _id: { $gt: order.signalId } },
-      ],
-    });
-    if (newer !== null) {
+    if ((await newestSignalAfter(order)) !== null) {
       refused('superseded');
       throw heldOrderSuperseded();
     }
@@ -108,6 +97,7 @@ export const createResumeHeldOrder =
           resumedAt: at,
           notAfter: new Date(at.getTime() + ORDER_VALIDITY_MS),
           exchangeFailures: 0,
+          attemptsAtRenewal: order.attempts,
         },
         $unset: { nextAttemptAt: 1, releasedAt: 1, unconfirmedFrom: 1, heldCheckedAt: 1 },
       },
@@ -115,5 +105,17 @@ export const createResumeHeldOrder =
     if (result.modifiedCount !== 1) {
       refused('not_waiting');
       throw heldOrderNotWaiting();
+    }
+    // An alert that came while the decision was being written: put the order back, for that alert to settle. When the worker already took
+    // it (the write misses), the renewal came first and stands.
+    if ((await newestSignalAfter(order)) !== null) {
+      const back = await OrderModel.updateOne(
+        { _id: order._id, status: 'pending', resumedAt: at, attempts: order.attempts },
+        { $set: { status: 'held' }, $unset: { resumedAt: 1 } },
+      );
+      if (back.modifiedCount === 1) {
+        refused('superseded');
+        throw heldOrderSuperseded();
+      }
     }
   };

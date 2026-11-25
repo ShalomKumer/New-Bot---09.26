@@ -197,6 +197,9 @@ describe('a crash or a lost reply never makes a second order', () => {
     advance(NOT_FOUND_PROOF_MS + 1_000);
     await t.run();
     expect(t.exchange.placements).toHaveLength(1);
+    // It waited through a failure of its exchange: it is judged on a step of its own, and sent on the next.
+    await t.run();
+    expect(t.exchange.placements).toHaveLength(1);
     await t.run();
 
     expect(t.exchange.placements).toHaveLength(2);

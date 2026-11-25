@@ -1,6 +1,11 @@
 import { ExchangeAdapterError } from '../../../exchanges/adapter.js';
 import { NOT_FOUND_PROOF_MS, RECHECK_AFTER_MS, UNCONFIRMED_AFTER_MS } from '../engine.constants.js';
-import { hasFailedTooOften, noteExchangeFailure } from '../outage/note-exchange-failure.js';
+import {
+  hasFailedTooOften,
+  noteExchangeFailure,
+  waitAfterFailures,
+} from '../outage/note-exchange-failure.js';
+import { ORDER_MAX_EXCHANGE_FAILURES } from '../engine.constants.js';
 import {
   lastSendOf,
   unconfirmedSince,
@@ -19,6 +24,7 @@ import { settlePlaced } from './settle-placed.js';
 export const couldNotAsk = async (
   order: OrderRecord,
   ctx: Pick<ExecutionContext, 'logger' | 'audit' | 'now'>,
+  recheckAfterMs: number = RECHECK_AFTER_MS,
 ): Promise<void> => {
   const now = ctx.now();
   ctx.logger.warn(
@@ -29,7 +35,7 @@ export const couldNotAsk = async (
     await endUnconfirmed(order, 'could_not_ask', ctx);
     return;
   }
-  await rescheduleOrder(order, 'submitted', new Date(now.getTime() + RECHECK_AFTER_MS));
+  await rescheduleOrder(order, 'submitted', new Date(now.getTime() + recheckAfterMs));
 };
 
 /**
@@ -60,17 +66,24 @@ export const resolveSubmitted = async (
       order.clientOrderId,
     );
   } catch (error) {
-    if (
-      error instanceof ExchangeAdapterError &&
-      error.reason === 'unreachable' &&
-      !hasFailedTooOften(order)
-    ) {
-      await noteExchangeFailure({
-        order,
-        status: 'submitted',
-        retryAfterMs: error.retryAfterMs,
-        ctx,
-      });
+    if (error instanceof ExchangeAdapterError && error.reason === 'unreachable') {
+      if (!hasFailedTooOften(order)) {
+        await noteExchangeFailure({
+          order,
+          status: 'submitted',
+          retryAfterMs: error.retryAfterMs,
+          ctx,
+        });
+        return;
+      }
+      // It counts no more, but a wait the exchange ASKS for is the whole server's, and is always kept.
+      const slow = waitAfterFailures(ORDER_MAX_EXCHANGE_FAILURES);
+      if (error.retryAfterMs !== undefined) {
+        await ctx.market.failed(error.retryAfterMs);
+        await rescheduleOrder(order, 'submitted', new Date(ctx.now().getTime() + slow));
+        return;
+      }
+      await couldNotAsk(order, ctx, slow);
       return;
     }
     await couldNotAsk(order, ctx);

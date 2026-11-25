@@ -1,9 +1,14 @@
 import { Types } from 'mongoose';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { OrderSide } from '@app/shared';
-import { OrderModel } from '../../../platform/db/models.js';
+import { ConnectionModel, OrderModel } from '../../../platform/db/models.js';
 import { orderContextFixture } from '../../../test/engine-fixtures.js';
-import { createTestLogger, createTestEnv, useMemoryMongo } from '../../../test/helpers.js';
+import {
+  connectionAccountFixture,
+  createTestLogger,
+  createTestEnv,
+  useMemoryMongo,
+} from '../../../test/helpers.js';
 import { compactBot, needsSettling } from './compact-bot.js';
 
 useMemoryMongo();
@@ -14,6 +19,14 @@ const BOT = new Types.ObjectId();
 
 beforeEach(async () => {
   await OrderModel.syncIndexes();
+  // The bot the orders were made for, on the account they were made for.
+  await ConnectionModel.create({
+    _id: BOT,
+    userId: new Types.ObjectId(),
+    botId: new Types.ObjectId(),
+    mode: 'auto',
+    account: connectionAccountFixture({ exchangeUid: 'fixture-uid' }),
+  });
 });
 
 /** An order of the bot for the `n`th signal. */
