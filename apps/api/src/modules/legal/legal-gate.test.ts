@@ -34,6 +34,9 @@ const MOUNTS: Readonly<Record<string, Gate>> = {
   '/api/connections': 'per-route',
   // Seeing, approving and skipping what a manual bot is offered: an approved sell is the way out of a position, so it stays open (decided 2026-11-23).
   '/api/proposals': 'open',
+  // Seeing, renewing and giving up an order that waits after its exchange did not answer: like a proposal, a waiting sell may be the way out
+  // of a position (docs/engine.md, ADR-7).
+  '/api/held-orders': 'open',
   '/api/admin/bots': 'closed',
   '/api/admin/users': 'closed',
   '/api/admin/audit': 'closed',
