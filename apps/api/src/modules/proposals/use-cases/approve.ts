@@ -4,6 +4,9 @@ import type { Logger } from '../../../platform/logger.js';
 import { BotModel, ConnectionModel, UserModel } from '../../../platform/db/models.js';
 import type { AuditService } from '../../audit/audit.service.js';
 import { writeOrderOfApproval } from '../../orders/order-from-proposal.js';
+import { exchangeNotAnswering } from '../../exchange-health/exchange-health.errors.js';
+import { healthOf, isInDownSeries } from '../../exchange-health/exchange-health.js';
+import type { ExchangeId, ExchangeNetwork } from '@app/shared';
 import {
   ProposalNotRecordedError,
   proposalExpired,
@@ -30,7 +33,8 @@ export interface ApproveDependencies {
  * finish, under the same unique (signal, bot) index every order has. Nothing here calls the exchange.
  *
  * Before the claim: the person's own proposal (another's reads like a missing one), still waiting, and its bot can still trade it (the facts
- * the worker's cleanup reads; the order's own execution checks the bot and the account again under the lock). The decision is written to
+ * the worker's cleanup reads; the order's own execution checks the bot and the account again under the lock), and its exchange has not failed a
+ * whole series of tries - the order could only wait and come back to them, so it is refused now (docs/engine.md, ADR-7). The decision is written to
  * the security log BEFORE it is made and awaited, so one that cannot be recorded is not made.
  *
  * An approval after the warning time is accepted the same way: the page shows the warning first, and the order's validity counts from here.
@@ -79,6 +83,14 @@ export const createApproveProposal =
     ) {
       fail('not_tradable');
       throw proposalNotTradable();
+    }
+    const market = {
+      exchange: proposal.exchange as ExchangeId,
+      network: proposal.network as ExchangeNetwork,
+    };
+    if (isInDownSeries(await healthOf(market))) {
+      fail('exchange_not_answering');
+      throw exchangeNotAnswering();
     }
 
     try {

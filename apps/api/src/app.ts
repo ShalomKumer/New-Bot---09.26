@@ -64,6 +64,8 @@ import { createConnectionsRouter } from './modules/connections/connection.routes
 import { createConnectionService } from './modules/connections/connection.service.js';
 import { createProposalsRouter } from './modules/proposals/proposal.routes.js';
 import { createProposalService } from './modules/proposals/proposal.service.js';
+import { createHeldOrdersRouter } from './modules/orders/held/held.routes.js';
+import { createHeldOrderService } from './modules/orders/held/held.service.js';
 import {
   createAdminGuidesRouter,
   createGuideImagesRouter,
@@ -345,6 +347,17 @@ export const createApp = ({
     createProposalsRouter({
       env,
       service: createProposalService({ logger, audit: createAuditService(logger) }),
+      requireAuth: requireVerifiedAuth,
+    }),
+  );
+
+  // What waits for its owner after its exchange did not answer, and the owner's answer. Open like the proposals: a waiting sell may be the way
+  // out of a position (`held.routes.ts`).
+  app.use(
+    '/api/held-orders',
+    createHeldOrdersRouter({
+      env,
+      service: createHeldOrderService({ audit: createAuditService(logger) }),
       requireAuth: requireVerifiedAuth,
     }),
   );
