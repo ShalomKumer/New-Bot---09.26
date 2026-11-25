@@ -63,14 +63,3 @@ export const pingDatabase = async (): Promise<void> => {
   }
   await admin.ping();
 };
-
-/**
- * Create every index declared on the registered models.
- *
- * Run explicitly (deploy step or `pnpm db:indexes`) rather than on boot, so
- * production controls exactly when index builds happen. These indexes are not
- * cosmetic - the unique ones are what physically prevent double-trading.
- */
-export const syncIndexes = async (): Promise<void> => {
-  await Promise.all(Object.values(mongoose.models).map((model) => model.syncIndexes()));
-};
