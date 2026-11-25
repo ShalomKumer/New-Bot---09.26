@@ -101,9 +101,16 @@ echo "== The index step is safe to run again, and compose.sh reaches the stack"
 bash "$ROOT/deploy/compose.sh" run --rm --no-deps -T api node apps/api/dist/scripts/db-indexes.js > "$LOG_FILE" 2>&1 \
   || { cat "$LOG_FILE" >&2; fail "the index step failed the second time"; }
 
+echo "== The worker really started (it has no health check: running is not enough)"
+worker_id="$(compose ps -q worker)"
+wait_for "the worker starting" 60 bash -c 'docker logs "$0" 2>&1 | grep -q "Worker started"' "$worker_id"
+
 echo "== What runs is as hardened as the file says"
+for service in api worker caddy; do
+  id="$(compose ps -q "$service")"
+  [ "$(docker inspect --format '{{.HostConfig.ReadonlyRootfs}}' "$id")" = "true" ] || fail "the file system of $service is not read only"
+done
 api_id="$(compose ps -q api)"
-[ "$(docker inspect --format '{{.HostConfig.ReadonlyRootfs}}' "$api_id")" = "true" ] || fail "the API's file system is not read only"
 [ "$(docker inspect --format '{{.Config.User}}' "$api_id")" = "node" ] || fail "the API does not run as the node user"
 [ -z "$(docker inspect --format '{{json .NetworkSettings.Ports}}' "$api_id" | grep -o '"HostPort"' || true)" ] || fail "the API publishes a port"
 

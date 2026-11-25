@@ -30,7 +30,21 @@ export const envSchema = z.object({
   CORS_ORIGINS: z
     .string()
     .transform(commaSeparated)
-    .pipe(z.array(z.string().url()).min(1, 'at least one origin is required'))
+    .pipe(
+      z
+        .array(
+          z
+            .string()
+            .url()
+            // `localhost:3000` and `data:,x` are URLs too, and the origin of such a one is the string "null" - the origin a sandboxed page or a
+            // data: page sends. It must never reach the list, where it would be allowed with credentials.
+            .refine(
+              (origin) => /^https?:\/\//i.test(origin),
+              'every origin must be an http or https address',
+            ),
+        )
+        .min(1, 'at least one origin is required'),
+    )
     // An origin is a scheme, a host and a port: what a browser sends in `Origin`. An entry written with a trailing slash or a path
     // is read as its origin, so it cannot pass validation here and then match no request at all.
     .transform((origins) => origins.map((origin) => new URL(origin).origin)),

@@ -259,7 +259,13 @@ describe('the rehearsal that CI runs', () => {
     );
   });
 
-  it('looks at what runs: a read only file system, a user that is not root, no published port of the API', () => {
+  it('sees the worker start in its log: it has no health check, and running is not the same as started', () => {
+    assert.match(rehearse, /Worker started/);
+    assert.match(rehearse, /compose ps -q worker/);
+  });
+
+  it('looks at what runs: a read only file system for the API, the worker and Caddy, a user that is not root, no published port of the API', () => {
+    assert.match(rehearse, /for service in api worker caddy/);
     assert.match(rehearse, /ReadonlyRootfs/);
     assert.match(rehearse, /\.Config\.User/);
     assert.match(rehearse, /HostPort/);

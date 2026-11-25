@@ -71,6 +71,27 @@ describe('parseEnv', () => {
     expect(env.CORS_ORIGINS).toEqual(['http://localhost:5173', 'https://app.example.com']);
   });
 
+  it('refuses an entry that is a URL but not an http or https origin: its origin would be "null", which a sandboxed page sends', () => {
+    for (const entry of [
+      'localhost:3000',
+      'data:,x',
+      'mailto:a@b.example',
+      'ftp://files.example.com',
+    ]) {
+      let message = '';
+      try {
+        parseEnv({ ...valid, CORS_ORIGINS: `http://localhost:5173,${entry}` });
+      } catch (error) {
+        message = error instanceof Error ? error.message : '';
+      }
+
+      expect(message, entry).toMatch(
+        /CORS_ORIGINS\.\d+: every origin must be an http or https address/,
+      );
+      expect(message).not.toContain(entry);
+    }
+  });
+
   it('refuses to start without an origin allowlist', () => {
     // The old platform defaulted to allowing every origin. That must be impossible now.
     expect(() => parseEnv({})).toThrow(EnvValidationError);
