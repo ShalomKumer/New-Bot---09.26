@@ -330,6 +330,34 @@ describe('Connection', () => {
     ).resolves.toBeDefined();
   });
 
+  it('treats the same uid on the testnet and on the real exchange as two accounts, and refuses it twice on one network', async () => {
+    // The two worlds number their accounts on their own: the identity of a sub-account is the exchange, the network and the id.
+    const user = await makeUser();
+    const botA = await makeBot(user._id);
+    const botB = await makeBot(user._id);
+    const botC = await makeBot(user._id);
+    await makeConnection(user._id, botA._id, { network: 'testnet', exchangeUid: 'uid-1' });
+
+    await expect(
+      makeConnection(user._id, botB._id, { network: 'mainnet', exchangeUid: 'uid-1' }),
+    ).resolves.toBeDefined();
+    await expect(
+      makeConnection(user._id, botC._id, { network: 'mainnet', exchangeUid: 'uid-1' }),
+    ).rejects.toThrow(/E11000/);
+  });
+
+  it('gives a bot made without a network the testnet, and refuses a network that does not exist', async () => {
+    const user = await makeUser();
+    const bot = await makeBot(user._id);
+    const made = await makeConnection(user._id, bot._id, { exchangeUid: 'uid-default' });
+    expect(made.account.network).toBe('testnet');
+
+    const other = await makeBot(user._id);
+    await expect(
+      makeConnection(user._id, other._id, { network: 'live', exchangeUid: 'uid-live' }),
+    ).rejects.toThrow(/network/);
+  });
+
   it('does not treat the typed reference as an identity: two sub-accounts may share it', async () => {
     const user = await makeUser();
     const botA = await makeBot(user._id);

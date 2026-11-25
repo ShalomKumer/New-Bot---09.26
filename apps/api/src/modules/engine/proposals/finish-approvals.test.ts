@@ -58,6 +58,7 @@ describe('writeOrderOfApproval', () => {
       attempts: 0,
       clientOrderId: clientOrderIdFor(signal._id.toString(), bot._id.toString()),
       accountExchangeUid: proposal.accountExchangeUid,
+      network: proposal.network,
       accountLabel: proposal.accountLabel,
     });
     expect(orders[0]?.approvedAt).toEqual(APPROVED_AT);
@@ -93,6 +94,7 @@ describe('writeOrderOfApproval', () => {
       signalReceivedAt: SIGNAL_AT,
       notAfter: new Date(APPROVED_AT.getTime() + ORDER_VALIDITY_MS),
       accountExchangeUid: proposal.accountExchangeUid,
+      network: proposal.network,
       accountLabel: proposal.accountLabel,
       status: 'filled',
     });

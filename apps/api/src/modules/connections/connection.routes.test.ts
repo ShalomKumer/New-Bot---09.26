@@ -59,6 +59,7 @@ let exchangeCalls = 0;
  */
 const fakeBinanceAdapter: ExchangeKeyVerifier = {
   id: 'binance',
+  network: 'testnet',
   verifyApiKey: async ({ apiKey }) => {
     exchangeCalls += 1;
     if (apiKey === 'throws-key') throw new Error('exchange says: nope (raw internal detail)');
@@ -108,6 +109,7 @@ const app = createApp({
  */
 const fakeBybitAdapter: ExchangeKeyVerifier = {
   id: 'bybit',
+  network: 'testnet',
   verifyApiKey: async ({ apiKey }) => {
     exchangeCalls += 1;
     return {
@@ -263,6 +265,7 @@ describe('POST /api/connections - starting a bot', () => {
     expect(res.body.connection).toMatchObject({ botId: bot.id, status: 'active' });
     expect(res.body.connection.account).toEqual({
       exchange: 'binance',
+      network: 'testnet',
       label: 'My BTC sub-account',
       subAccountRef: 'sub-main',
       isUsable: true,
@@ -804,6 +807,7 @@ describe('the summaries inside a connection', () => {
     for (const connection of connections) {
       expect(connection.account).toEqual({
         exchange: 'binance',
+        network: 'testnet',
         label: 'My account',
         subAccountRef: 'sub-main',
         isUsable: true,
@@ -979,6 +983,7 @@ describe('PUT /api/connections/:id/account/key - replacing the key behind a bot'
     expect(res.body.connection.id).toBe(connection.id);
     expect(res.body.connection.account).toEqual({
       exchange: 'binance',
+      network: 'testnet',
       label: 'BTC bot sub-account',
       subAccountRef: connection.account.subAccountRef,
       isUsable: true,
@@ -1472,6 +1477,7 @@ describe('moving a bot to another sub-account - POST .../account/check and PUT .
     const { account, apiKey, apiSecret } = await storedAccount(id);
     expect(account).toMatchObject({
       exchange: 'binance',
+      network: 'testnet',
       label: 'Old sub-account',
       subAccountRef: 'old-sub',
       exchangeUid: OLD_UID,
@@ -1706,6 +1712,7 @@ describe('moving a bot to another sub-account - POST .../account/check and PUT .
       expect(res.body.connection.botId).toBe(bot.id);
       expect(res.body.connection.account).toEqual({
         exchange: 'binance',
+        network: 'testnet',
         label: 'New sub-account',
         subAccountRef: 'new-sub',
         isUsable: true,
@@ -1750,6 +1757,7 @@ describe('moving a bot to another sub-account - POST .../account/check and PUT .
       expect(entry.metadata).toEqual({
         fromExchange: 'binance',
         fromExchangeUid: OLD_UID,
+        network: 'testnet',
         toExchange: 'binance',
         toExchangeUid: 'uid-of-a-key-of-the-new-account',
       });
@@ -2251,6 +2259,7 @@ describe('moving a bot to another sub-account - POST .../account/check and PUT .
       ];
       expect(filter).toMatchObject({
         'account.exchange': 'binance',
+        'account.network': 'testnet',
         'account.exchangeUid': OLD_UID,
         signalLockUntil: { $not: { $gt: expect.any(Date) } },
       });
@@ -2266,6 +2275,7 @@ describe('moving a bot to another sub-account - POST .../account/check and PUT .
         'isUsable',
         'label',
         'lastVerifiedAt',
+        'network',
         'permissions',
         'subAccountRef',
       ]);

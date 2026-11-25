@@ -1,12 +1,13 @@
 import type { QueryFilter, Types } from 'mongoose';
-import type { ExchangeId } from '@app/shared';
+import type { ExchangeId, ExchangeNetwork } from '@app/shared';
 import type { Connection } from '../../../platform/db/models.js';
 import { ConnectionModel } from '../../../platform/db/models.js';
 import { BOT_LOCK_MS } from '../engine.constants.js';
 
-/** The sub-account an order was made for: the bot must still be on it for anything to be sent. */
+/** The sub-account an order was made for: the bot must still be on it - on its exchange, its network and its id - for anything to be sent. */
 export interface LockedAccount {
   readonly exchange: ExchangeId;
+  readonly network: ExchangeNetwork;
   readonly exchangeUid: string;
 }
 
@@ -55,6 +56,7 @@ export const acquireBotLock = async ({
   const filter: QueryFilter<Connection> = {
     _id: connectionId,
     'account.exchange': account.exchange,
+    'account.network': account.network,
     'account.exchangeUid': account.exchangeUid,
     ...(requireActive ? { status: 'active', 'account.isUsable': true } : {}),
     ...(requireAuto ? { mode: 'auto' } : {}),
@@ -91,11 +93,12 @@ export const diagnoseBlockedBot = async ({
   requireAuto = false,
 }: BotRequest): Promise<BlockedReason> => {
   const bot = await ConnectionModel.findById(connectionId)
-    .select('status mode account.exchange account.exchangeUid account.isUsable')
+    .select('status mode account.exchange account.network account.exchangeUid account.isUsable')
     .lean();
   if (bot === null) return 'gone';
   if (
     bot.account.exchange !== account.exchange ||
+    bot.account.network !== account.network ||
     bot.account.exchangeUid !== account.exchangeUid
   ) {
     return 'account_changed';

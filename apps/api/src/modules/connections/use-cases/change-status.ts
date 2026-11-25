@@ -1,4 +1,8 @@
-import { canTransitionConnectionStatus, type ConnectionStatus } from '@app/shared';
+import {
+  canTransitionConnectionStatus,
+  type ConnectionStatus,
+  type ExchangeNetwork,
+} from '@app/shared';
 import { ConflictError } from '../../../platform/http/errors.js';
 import { findOneOrThrow } from '../../../platform/db/find-or-throw.js';
 import type { AuditService } from '../../audit/audit.service.js';
@@ -7,10 +11,15 @@ import { NOT_FOUND_MESSAGE } from '../connection.constants.js';
 import { BotNotActiveError, ExchangeAccountNotUsableError } from '../connection.errors.js';
 import { viewOf } from '../connection.helpers.js';
 import { ConnectionModel } from '../connection.model.js';
+import type { AccountTagger } from '../connection.tag.js';
 import type { ConnectionService } from '../connection.types.js';
+import type { RealMoneyAccess } from '../network/real-money-access.js';
 
 export interface ChangeStatusDependencies {
   readonly audit: AuditService;
+  /** The doors of the real exchange: turning a bot of the real market on is its owner's. */
+  readonly realMoney: RealMoneyAccess;
+  readonly tagOf: AccountTagger;
 }
 
 /**
@@ -18,7 +27,7 @@ export interface ChangeStatusDependencies {
  * and the write is conditioned on what was just checked and checked again after it, so a concurrent change never wins.
  */
 export const createChangeStatus =
-  ({ audit }: ChangeStatusDependencies): ConnectionService['changeStatus'] =>
+  ({ audit, realMoney, tagOf }: ChangeStatusDependencies): ConnectionService['changeStatus'] =>
   async (id, input, userId, meta) => {
     const current = await findOneOrThrow(ConnectionModel, id, { userId }, NOT_FOUND_MESSAGE);
     const from = current.status as ConnectionStatus;
@@ -35,6 +44,22 @@ export const createChangeStatus =
     // always allowed.
     const turningOn = input.status === 'active';
     if (turningOn) {
+      // A bot of the real market is turned on only while its owner is the one the site names (stopping it is always allowed).
+      realMoney.assertOwner({
+        network: current.account.network as ExchangeNetwork,
+        userId,
+        refuse: (reason) =>
+          audit.record({
+            action: 'connection.status_change',
+            outcome: 'failure',
+            actorUserId: userId,
+            targetType: 'connection',
+            targetId: id,
+            ip: meta.ip,
+            userAgent: meta.userAgent,
+            metadata: { reason, to: input.status, network: current.account.network },
+          }),
+      });
       const bot = await BotModel.findById(current.botId).select('status');
       if (bot === null || bot.status !== 'active') throw new BotNotActiveError();
       if (!current.account.isUsable) throw new ExchangeAccountNotUsableError();
@@ -92,5 +117,5 @@ export const createChangeStatus =
       metadata: { from, to: input.status },
     });
 
-    return viewOf(connection);
+    return viewOf(connection, tagOf);
   };

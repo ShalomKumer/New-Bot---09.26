@@ -27,6 +27,7 @@ const scene = async () => {
     connectionId: connection._id,
     userId: user._id,
     exchange: connection.account.exchange,
+    network: connection.account.network,
     exchangeUid: connection.account.exchangeUid,
     accountLabel: connection.account.label,
     mode: 'manual',
@@ -64,6 +65,7 @@ describe('settleProposal - a bot with nothing waiting', () => {
       side: 'buy',
       price: '45000.5',
       accountExchangeUid: bot.exchangeUid,
+      network: bot.network,
       accountLabel: bot.accountLabel,
     });
     expect(proposal?.signalReceivedAt).toEqual(at(0));
@@ -71,6 +73,33 @@ describe('settleProposal - a bot with nothing waiting', () => {
     expect(proposal?.expiresAt).toEqual(new Date(at(0).getTime() + PROPOSAL_EXPIRES_AFTER_MS));
     expect(proposal?.decidedAt).toBeUndefined();
     expect(proposal?.closedBy).toBeUndefined();
+  });
+
+  it('writes the network of the bot on the proposal, so an approval makes an order of the same market', async () => {
+    const { strategy, user, signalAt } = await scene();
+    const real = await seedBot({
+      userId: (await seedUser())._id,
+      strategyId: strategy._id,
+      mode: 'manual',
+      account: { network: 'mainnet' },
+      createdAt: new Date(BASE.getTime() - 3_600_000),
+    });
+    const realBot: EligibleConnection = {
+      connectionId: real._id,
+      userId: real.userId,
+      exchange: real.account.exchange,
+      network: real.account.network,
+      exchangeUid: real.account.exchangeUid,
+      accountLabel: real.account.label,
+      mode: 'manual',
+    };
+    void user;
+
+    await settle(await signalAt(0, 'buy'), realBot);
+
+    expect((await ProposalModel.findOne({ connectionId: real._id }).lean())?.network).toBe(
+      'mainnet',
+    );
   });
 
   it('makes no proposal for a signal that already made an order for the bot (it was made manual after the fan-out first ran)', async () => {
@@ -88,6 +117,7 @@ describe('settleProposal - a bot with nothing waiting', () => {
       signalReceivedAt: signal.receivedAt,
       notAfter: new Date(signal.receivedAt.getTime() + 600_000),
       accountExchangeUid: bot.exchangeUid,
+      network: bot.network,
       accountLabel: bot.accountLabel,
     });
 
@@ -227,6 +257,7 @@ describe('settleProposal - a new signal and the proposal that waits', () => {
       connectionId: other._id,
       userId: other.userId,
       exchange: other.account.exchange,
+      network: other.account.network,
       exchangeUid: other.account.exchangeUid,
       accountLabel: other.account.label,
       mode: 'manual',

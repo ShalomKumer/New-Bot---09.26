@@ -1,4 +1,5 @@
 import { Types } from 'mongoose';
+import { DEFAULT_EXCHANGE_NETWORK, type ExchangeNetwork } from '@app/shared';
 import type { Logger } from '../../../platform/logger.js';
 import { NotFoundError, UnauthorizedError } from '../../../platform/http/errors.js';
 import { isDuplicateKeyOn } from '../../../platform/db/mongo-errors.js';
@@ -15,12 +16,15 @@ import {
 } from '../connection.errors.js';
 import { isSubAccountHeld, toBotSummary, toView } from '../connection.helpers.js';
 import { ConnectionModel } from '../connection.model.js';
+import type { AccountTagger } from '../connection.tag.js';
 import type { ConnectionService } from '../connection.types.js';
 import {
+  assertExchangeAvailable,
   encryptCredentials,
+  keyRefusalReason,
   verifyExchangeKey,
-  WithdrawalPermissionError,
 } from '../exchange-key.js';
+import type { RealMoneyAccess } from '../network/real-money-access.js';
 
 export interface CreateConnectionDependencies {
   readonly adapters: ExchangeAdapterRegistry;
@@ -28,6 +32,9 @@ export interface CreateConnectionDependencies {
   readonly audit: AuditService;
   readonly legal: LegalService;
   readonly encryptionKey: Buffer;
+  /** The doors of the real exchange: who may use it, and the proof asked of them. */
+  readonly realMoney: RealMoneyAccess;
+  readonly tagOf: AccountTagger;
 }
 
 /**
@@ -42,8 +49,24 @@ export const createCreateConnection =
     audit,
     legal,
     encryptionKey,
+    realMoney,
+    tagOf,
   }: CreateConnectionDependencies): ConnectionService['create'] =>
   async (input, userId, meta) => {
+    // The market the bot is on, named by the request. Omitted: the testnet. The real exchange is something a person asks for, by name.
+    const network: ExchangeNetwork = input.network ?? DEFAULT_EXCHANGE_NETWORK;
+    const refuse = (reason: string): void =>
+      audit.record({
+        action: 'connection.create',
+        outcome: 'failure',
+        actorUserId: userId,
+        ip: meta.ip,
+        userAgent: meta.userAgent,
+        metadata: { reason, exchange: input.exchange, network },
+      });
+    // The first thing a request for the real exchange meets: whether this account may ask at all. It costs nothing and asks nothing.
+    realMoney.assertOwner({ network, userId, refuse });
+
     // Everything that does not need the exchange is settled first: a request that cannot
     // succeed never sends the key anywhere. That includes the risk disclosure: a page that showed
     // an old text starts nothing.
@@ -60,25 +83,21 @@ export const createCreateConnection =
     }
     if (alreadyRunning !== null) throw alreadyConnectedToBot();
 
+    // The exchange of this market must exist here, and the owner proves it is them - the password and a code - BEFORE the key goes anywhere.
+    assertExchangeAvailable({ adapters, exchange: input.exchange, network });
+    await realMoney.assertOwnerWithProof({ network, userId, proof: input, refuse });
     let exchangeUid: string;
     try {
       ({ exchangeUid } = await verifyExchangeKey({
         adapters,
         logger,
         exchange: input.exchange,
+        network,
         credentials: { apiKey: input.apiKey, apiSecret: input.apiSecret },
       }));
     } catch (error) {
-      if (error instanceof WithdrawalPermissionError) {
-        audit.record({
-          action: 'connection.create',
-          outcome: 'failure',
-          actorUserId: userId,
-          ip: meta.ip,
-          userAgent: meta.userAgent,
-          metadata: { reason: 'withdrawal_permission', exchange: input.exchange },
-        });
-      }
+      const reason = keyRefusalReason(error);
+      if (reason !== undefined) refuse(reason);
       throw error;
     }
 
@@ -99,14 +118,14 @@ export const createCreateConnection =
         actorUserId: userId,
         ip: meta.ip,
         userAgent: meta.userAgent,
-        metadata: { reason: 'sub_account_already_connected', exchange: input.exchange },
+        metadata: { reason: 'sub_account_already_connected', exchange: input.exchange, network },
       });
       throw exchangeAccountTaken();
     };
 
     // Early, so a start that cannot succeed leaves no proof behind; the unique index still has the
     // last word at the write (a race between two starts).
-    if (await isSubAccountHeld(input.exchange, exchangeUid)) return refuseTakenAccount();
+    if (await isSubAccountHeld(input.exchange, network, exchangeUid)) return refuseTakenAccount();
 
     const _id = new Types.ObjectId();
     const verifiedAt = new Date();
@@ -128,6 +147,7 @@ export const createCreateConnection =
         mode: input.mode,
         account: {
           exchange: input.exchange,
+          network,
           label: input.label,
           subAccountRef: input.subAccountRef,
           exchangeUid,
@@ -149,7 +169,7 @@ export const createCreateConnection =
           actorUserId: userId,
           ip: meta.ip,
           userAgent: meta.userAgent,
-          metadata: { reason: 'account_not_active', exchange: input.exchange },
+          metadata: { reason: 'account_not_active', exchange: input.exchange, network },
         });
         throw new UnauthorizedError();
       }
@@ -164,11 +184,12 @@ export const createCreateConnection =
         metadata: {
           botId: bot._id.toString(),
           exchange: input.exchange,
+          network,
           mode: connection.mode,
         },
       });
 
-      return toView(connection, new Map([[bot._id.toString(), toBotSummary(bot)]]));
+      return toView(connection, new Map([[bot._id.toString(), toBotSummary(bot)]]), tagOf);
     } catch (error) {
       if (isDuplicateKeyOn(error, 'account.exchangeUid')) return refuseTakenAccount();
       // The (user, strategy) index: a second request for the same strategy won the race. Any

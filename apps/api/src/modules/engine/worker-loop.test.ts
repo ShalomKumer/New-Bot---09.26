@@ -10,6 +10,7 @@ import {
   seedUser,
   testEncryptionKey,
 } from '../../test/engine-fixtures.js';
+import { NO_REAL_MONEY } from '../../test/engine-scene.js';
 import { createFakeExchange } from '../../test/fake-exchange.js';
 import { createTestEnv, createTestLogger, useMemoryMongo } from '../../test/helpers.js';
 import type { AuditService } from '../audit/audit.service.js';
@@ -30,6 +31,7 @@ const depsFor = (
   encryptionKey: testEncryptionKey(),
   logger,
   audit,
+  realMoney: NO_REAL_MONEY,
   workerId: 'test-worker',
   now,
 });

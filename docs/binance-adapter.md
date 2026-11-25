@@ -5,13 +5,26 @@
 reads a balance and the rules of a symbol, sends a market buy or sell, and reads an order by our id. Which signal becomes which
 order, and when, belongs to the worker (`docs/engine.md`, ADR-4).
 
+## The two markets (`feature/exchange-mainnet`)
+
+`createBinanceAdapter({ network })` is the adapter of one market: `testnet` (`https://testnet.binance.vision`) or `mainnet` (`https://api.binance.com`). Both hosts are constants of one closed map (`binance-hosts.ts`), never a setting. The registry holds an exchange's adapters by exchange **and network** (`resolve(id, network)`, both always named), so a bot, an order or a proposal of one market never meets the other's adapter. The rules of a symbol are cached per adapter.
+
+A key of the testnet is checked as below (one signed read, the account's own withdrawal flag ignored there). A key of the **real** market is checked by what the key itself may do:
+
+| Read                                   | What it gives                                                                                                                                                                                                                                   |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v3/account`                  | the account's `uid` and whether the account trades on the spot market. Its `canWithdraw` is **not** read: a real account reports `true` and that describes the account, not the key.                                                            |
+| `GET /sapi/v1/account/apiRestrictions` | the key's permissions. Read as an **allowlist**: `ipRestrict`, `enableSpotAndMarginTrading`, `enableWithdrawals`, `enableInternalTransfer` and `permitsUniversalTransfer` must be present booleans (a field that is gone never reads as "off"). |
+
+The key is **kept only when** it trades on the spot market, is locked to an address, and every other permission is off - except reading and FIX read-only. `enableWithdrawals`, `enableInternalTransfer` and `permitsUniversalTransfer` on make it a key that **can withdraw** (`WITHDRAWAL_PERMISSION_DETECTED`); margin, futures, options, portfolio margin, FIX trading, and **any other boolean field of the reply that is on and is not known to be harmless** (so a permission that does not exist yet, whatever it is called) make it **too broad** (`KEY_TOO_BROAD`); `ipRestrict` off is `KEY_NOT_IP_RESTRICTED`. The adapter answers `keyScope: 'verified'` and the connections code refuses a real-market key that does not say so (an adapter that left it out has not checked). Checked against Binance's page on 2026-11-25; the page's own example has the transfer flags on, so it is not a trade-only key. **`enableSpotAndMarginTrading` is ONE permission at Binance** ("Enable Spot & Margin Trading"): a key that has it may also trade margin where the account has a margin account with funds, so the site cannot prove a key is spot-only - it proves the key has no other permission and is locked to an address. **Not verified against a real key** (the walk on the server is the first): if Binance reports `enableMargin: true` for an ordinary trading key, the site would refuse it - `live-check` shows which flag.
+
 ## Switching it on
 
 | `BINANCE_NETWORK`                   | What happens                                                                                                                                                                |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| unset (the default)                 | Binance is off: every key is refused with `503`, as before.                                                                                                                 |
-| `testnet`                           | The adapter is registered (`exchanges/configured-adapters.ts`).                                                                                                             |
-| anything else                       | The API refuses to boot. There is no value that names the real exchange.                                                                                                    |
+| unset (the default)                 | The testnet is off: every key for it is refused with `503`, as before.                                                                                                      |
+| `testnet`                           | The testnet adapter is registered (`exchanges/configured-adapters.ts`).                                                                                                     |
+| anything else                       | The API refuses to boot. The real exchange is not named here: it has `BINANCE_MAINNET`.                                                                                     |
 | `testnet` and `NODE_ENV=production` | The API refuses to boot, **unless** `ALLOW_TESTNET_IN_PRODUCTION=true` is also set: a public server on play money (`docs/deploy.md`). It says so in its log on every start. |
 
 The base URL (`https://testnet.binance.vision`) is a constant in the adapter, not a setting, so a
@@ -96,14 +109,14 @@ with the same text, and is written to the audit log (`connection.create`,
 The uid is not returned to clients. An adapter that returns an empty id is treated as a failed
 verification (`422`), because the whole rule rests on it.
 
-## Why only the testnet
+## Why the real exchange needs more than the testnet
 
 Binance's real exchange offers `GET /sapi/v1/account/apiRestrictions`, which says what a _key_ may
 do (`enableWithdrawals`, `enableInternalTransfer`, `permitsUniversalTransfer`). The testnet has no
 `/sapi` endpoints. The `canWithdraw` the account endpoint returns describes the _account_, not the
-key, so it must not be the only guard on real money. Before the real exchange is added, the adapter
-must call `apiRestrictions` and refuse a key with any of those on, and the key must be tied to our
-server's IP. Until then the environment cannot name the real exchange at all.
+key, so it must not be the only guard on real money. **Built in `feature/exchange-mainnet`:** the adapter of the real market
+calls `apiRestrictions`, refuses a key with any money-moving permission on, and a key that can do more than spot trading
+or that is not locked to an address (above). The environment names the real exchange only through `BINANCE_MAINNET`, in production.
 
 ## Known limits
 

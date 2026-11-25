@@ -1,5 +1,6 @@
+import type { ExchangeNetwork } from '@app/shared';
 import type { ExchangeAdapter } from '../adapter.js';
-import { freeBalance, verifyKey } from './binance-account.js';
+import { freeBalance, verifyKey, verifyRealKey } from './binance-account.js';
 import { createBinanceHttp } from './binance-http.js';
 import { createBinanceOrders } from './binance-orders.js';
 import { createSymbolRulesReader } from './binance-symbol-rules.js';
@@ -7,6 +8,8 @@ import { createSymbolRulesReader } from './binance-symbol-rules.js';
 export { BINANCE_TESTNET_BASE_URL } from './binance-http.js';
 
 export interface BinanceAdapterDependencies {
+  /** The market this adapter is the exchange of. The testnet when not named; the one that is named is the one whose host is reached. */
+  readonly network?: ExchangeNetwork;
   /** Injected so tests can stand in for Binance. */
   readonly fetchImpl?: typeof fetch;
   /** Injected so tests control the clock. */
@@ -23,15 +26,20 @@ export interface BinanceAdapterDependencies {
  * Binance's reply text is ever put on an error, so nothing here can leak into a log.
  */
 export const createBinanceAdapter = ({
+  network = 'testnet',
   fetchImpl = fetch,
   now = Date.now,
 }: BinanceAdapterDependencies = {}): ExchangeAdapter => {
-  const http = createBinanceHttp({ fetchImpl, now });
+  const http = createBinanceHttp({ network, fetchImpl, now });
   const orders = createBinanceOrders(http);
 
   return {
     id: 'binance',
-    verifyApiKey: (credentials) => verifyKey(http, credentials),
+    network,
+    // The testnet has no key permissions to read (and reports the account's withdrawal flag as true for every account); the real exchange has,
+    // and a key of it is checked by what the KEY may do.
+    verifyApiKey: (credentials) =>
+      network === 'mainnet' ? verifyRealKey(http, credentials) : verifyKey(http, credentials),
     getFreeBalance: (credentials, asset) => freeBalance(http, credentials, asset),
     getSymbolRules: createSymbolRulesReader({ http, now }),
     placeMarketBuy: orders.placeMarketBuy,

@@ -3,6 +3,7 @@ import {
   PROPOSAL_EXPIRES_AFTER_MS,
   PROPOSAL_WARN_AFTER_MS,
   type ExchangeId,
+  type ExchangeNetwork,
   type OrderSide,
 } from '@app/shared';
 import {
@@ -35,6 +36,7 @@ export const orderContextFixture = (overrides: Record<string, unknown> = {}) => 
   notAfter: new Date('2026-01-01T10:10:00Z'),
   accountExchangeUid: 'fixture-uid',
   accountLabel: 'BTC sub-account',
+  network: 'testnet' as ExchangeNetwork,
   ...overrides,
 });
 
@@ -133,7 +135,7 @@ export const seedProposal = (
     _id: Types.ObjectId;
     userId: Types.ObjectId;
     botId: Types.ObjectId;
-    account: { exchange: ExchangeId; exchangeUid: string; label: string };
+    account: { exchange: ExchangeId; network: ExchangeNetwork; exchangeUid: string; label: string };
   },
   signal: {
     _id: Types.ObjectId;
@@ -150,6 +152,7 @@ export const seedProposal = (
     userId: connection.userId,
     strategyId: connection.botId,
     exchange: connection.account.exchange,
+    network: connection.account.network,
     symbol: signal.symbol,
     side: signal.action,
     price: signal.price,

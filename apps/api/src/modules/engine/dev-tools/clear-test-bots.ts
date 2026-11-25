@@ -30,7 +30,11 @@ export interface ClearReport {
  * bots are deleted"). Only ids and counts are read: the account of a bot (its keys) is never selected.
  */
 export const planClearTestBots = async (): Promise<ClearReport> => {
-  const bots = await ConnectionModel.find({ mode: { $exists: false } })
+  // Bots of the testnet only, named in the filter: a bot of the real market is never a test bot, whatever else is true of it.
+  const bots = await ConnectionModel.find({
+    mode: { $exists: false },
+    'account.network': 'testnet',
+  })
     .select('_id userId botId createdAt')
     .lean();
   const ids = bots.map((bot) => bot._id);
@@ -69,7 +73,11 @@ export const clearTestBots = async ({ audit }: { audit: AuditService }): Promise
       metadata: { via: 'development_script', reason: 'no_mode' },
     });
     const id = new Types.ObjectId(bot.id);
-    const deleted = await ConnectionModel.deleteOne({ _id: id, mode: { $exists: false } });
+    const deleted = await ConnectionModel.deleteOne({
+      _id: id,
+      mode: { $exists: false },
+      'account.network': 'testnet',
+    });
     // A bot that was given a mode between the plan and now is not a test bot any more: nothing of it is touched.
     if (deleted.deletedCount !== 1) continue;
     await OrderModel.deleteMany({ connectionId: id });

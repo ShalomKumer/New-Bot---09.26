@@ -3,7 +3,7 @@ import { currentUser, idParam } from '../../platform/http/request-helpers.js';
 import { requireJsonBody, validateBody } from '../../platform/http/validate.js';
 import type { Env } from '../../platform/env.js';
 import { metaOf } from '../auth/middleware/request-meta.js';
-import { authRateLimit as limiter } from '../auth/middleware/rate-limit.js';
+import { authRateLimit as limiter, userRateLimit } from '../auth/middleware/rate-limit.js';
 import {
   changeConnectionModeSchema,
   changeConnectionStatusSchema,
@@ -47,6 +47,10 @@ export const createConnectionsRouter = ({
   const router = Router();
   router.use(requireAuth);
 
+  // Every route that asks the exchange with a key shares one count per person (20 in 15 minutes): the site's request weight at the exchange is
+  // everybody's, and a refusal there would hit every order too.
+  const asksTheExchange = userRateLimit(env, 20, 15);
+
   // Only turning a bot ON needs the documents; pausing it never does.
   const resumeNeedsLegal: RequestHandler = (req, res, next) => {
     if ((req.body as ChangeConnectionStatusInput).status === 'active') requireLegal(req, res, next);
@@ -61,6 +65,7 @@ export const createConnectionsRouter = ({
 
   router.post(
     '/',
+    asksTheExchange,
     requireLegal,
     requireJsonBody,
     validateBody(createConnectionSchema),
@@ -89,6 +94,7 @@ export const createConnectionsRouter = ({
 
   router.put(
     '/:id/account/key',
+    asksTheExchange,
     requireLegal,
     requireJsonBody,
     validateBody(replaceConnectionKeySchema),
@@ -108,6 +114,7 @@ export const createConnectionsRouter = ({
   // user confirms moving the bot. POST, because it makes a signed request to the exchange.
   router.post(
     '/:id/account/check',
+    asksTheExchange,
     requireLegal,
     requireJsonBody,
     validateBody(checkConnectionAccountSchema),
@@ -125,6 +132,7 @@ export const createConnectionsRouter = ({
 
   router.put(
     '/:id/account',
+    asksTheExchange,
     requireLegal,
     requireJsonBody,
     validateBody(switchConnectionAccountSchema),

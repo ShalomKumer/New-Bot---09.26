@@ -1,4 +1,5 @@
 import type { HydratedDocument } from 'mongoose';
+import type { ExchangeNetwork } from '@app/shared';
 import type { Logger } from '../../../platform/logger.js';
 import type { ExchangeAdapterRegistry } from '../../../exchanges/adapter.js';
 import { BotModel } from '../../bots/bot.model.js';
@@ -10,7 +11,7 @@ import {
 import { isSubAccountHeld } from '../connection.helpers.js';
 import type { Connection } from '../connection.model.js';
 import type { CheckConnectionAccountInput } from '../connection.schemas.js';
-import { verifyExchangeKey, WithdrawalPermissionError } from '../exchange-key.js';
+import { assertExchangeAvailable, keyRefusalReason, verifyExchangeKey } from '../exchange-key.js';
 
 export interface VerifyNewAccountDependencies {
   readonly adapters: ExchangeAdapterRegistry;
@@ -29,6 +30,12 @@ export const createVerifyNewAccount =
     current: HydratedDocument<Connection>,
     input: CheckConnectionAccountInput,
     failure: (reason: string) => void,
+    /**
+     * Run after every refusal that needs nothing from the exchange (the strategy does not take it, this server has no adapter for it) and
+     * BEFORE the key is sent: what a move of a bot of the real market asks of its owner - the password and a code - so that nothing is spent
+     * on a request that could not have succeeded.
+     */
+    beforeKey?: () => Promise<void>,
   ): Promise<string> => {
     // A strategy that cannot be found cannot say what it supports: closed, like everything here.
     const bot = await BotModel.findById(current.botId).select('supportedExchanges');
@@ -36,6 +43,16 @@ export const createVerifyNewAccount =
       throw new ExchangeNotSupportedByBotError();
     }
 
+    // The market of the bot must have an adapter here, or nothing below is worth asking of the person.
+    assertExchangeAvailable({
+      adapters,
+      exchange: input.exchange,
+      network: current.account.network as ExchangeNetwork,
+    });
+    await beforeKey?.();
+
+    // The new account is on the market the bot is on: a bot never moves from one network to the other (docs/engine.md, 2026-11-25).
+    const network = current.account.network as ExchangeNetwork;
     // The same check as starting a bot, withdrawal rule included: there is one door for keys.
     let exchangeUid: string;
     try {
@@ -43,10 +60,12 @@ export const createVerifyNewAccount =
         adapters,
         logger,
         exchange: input.exchange,
+        network,
         credentials: { apiKey: input.apiKey, apiSecret: input.apiSecret },
       }));
     } catch (error) {
-      if (error instanceof WithdrawalPermissionError) failure('withdrawal_permission');
+      const reason = keyRefusalReason(error);
+      if (reason !== undefined) failure(reason);
       throw error;
     }
 
@@ -60,7 +79,7 @@ export const createVerifyNewAccount =
     }
 
     // Early and friendly; the unique index is what really decides, at the write.
-    if (await isSubAccountHeld(input.exchange, exchangeUid)) {
+    if (await isSubAccountHeld(input.exchange, network, exchangeUid)) {
       failure('sub_account_already_connected');
       throw exchangeAccountTaken();
     }

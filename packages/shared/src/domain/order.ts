@@ -63,6 +63,8 @@ export const orderSkipReasonSchema = z.enum([
   'owner_inactive',
   /** A sell, and the account holds none of the coin (or less than the exchange will sell). */
   'nothing_to_sell',
+  /** An order of the REAL market, and its owner is not the account the site names for real money (none is named, or another is): nothing goes out. */
+  'real_money_not_allowed',
 ]);
 export type OrderSkipReason = z.infer<typeof orderSkipReasonSchema>;
 

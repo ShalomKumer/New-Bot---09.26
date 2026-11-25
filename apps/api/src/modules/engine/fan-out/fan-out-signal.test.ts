@@ -49,6 +49,7 @@ describe('fanOutSignal', () => {
       status: 'pending',
       attempts: 0,
       accountExchangeUid: bot.account.exchangeUid,
+      network: bot.account.network,
       accountLabel: bot.account.label,
       clientOrderId: clientOrderIdFor(signal._id.toString(), bot._id.toString()),
     });

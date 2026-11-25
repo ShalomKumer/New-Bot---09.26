@@ -90,6 +90,20 @@ describe('planClearTestBots', () => {
     expect(text).not.toMatch(/apiKey|apiSecret|ciphertext|@example\.com|exchangeUid/);
   });
 
+  it('never lists a bot of the REAL market, even one with no mode: it is not a test bot, whatever else is true of it', async () => {
+    const strategy = await seedStrategy();
+    const real = await seedBot({
+      userId: (await seedUser())._id,
+      strategyId: strategy._id,
+      account: { network: 'mainnet' },
+    });
+    await ConnectionModel.updateOne({ _id: real._id }, { $unset: { mode: 1 } });
+
+    expect((await planClearTestBots()).bots).toEqual([]);
+    await clearTestBots({ audit });
+    expect(await ConnectionModel.countDocuments({ _id: real._id })).toBe(1);
+  });
+
   it('finds nothing when every bot has a mode', async () => {
     const strategy = await seedStrategy();
     await seedBot({ userId: (await seedUser())._id, strategyId: strategy._id, mode: 'auto' });

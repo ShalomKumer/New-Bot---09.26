@@ -94,11 +94,31 @@ export const envSchema = z.object({
   GOOGLE_REDIRECT_URI: z.string().url().optional(),
 
   /**
-   * Switches Binance on. The only value there is `testnet`: the real exchange needs a check this
-   * build does not have (see docs/binance-adapter.md), so it cannot be named here at all. Unset
-   * keeps Binance off - every key is refused with 503. Not allowed in production.
+   * Switches the Binance TESTNET on - the play-money exchange - and nothing else: the real exchange has its own switch below. Unset keeps
+   * the testnet off - every key for it is refused with 503. Not allowed in production unless `ALLOW_TESTNET_IN_PRODUCTION` is true too.
    */
   BINANCE_NETWORK: z.enum(['testnet']).optional(),
+
+  /**
+   * Switches the REAL Binance exchange on, production only (docs/engine.md, 2026-11-25). It makes the adapter of the real market exist: a bot of
+   * that market can be asked about and its submitted orders resolved. It does NOT say who may send an order there - that is
+   * `REAL_MONEY_OWNER_ID`, and unsetting that one is the kill switch (nothing new goes out, what was sent is still asked about). The testnet
+   * switch above stays: everyone but the owner is on the testnet.
+   */
+  BINANCE_MAINNET: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+
+  /**
+   * The one account of the site that may connect a real key and have orders sent to the real exchange: its id (24 hexadecimal characters).
+   * Needs `BINANCE_MAINNET=true`. Unset means nobody may: orders of the real market are skipped, and what was already sent is still asked about.
+   */
+  REAL_MONEY_OWNER_ID: z
+    .string()
+    .regex(/^[0-9a-fA-F]{24}$/)
+    .transform((value) => value.toLowerCase())
+    .optional(),
 
   /**
    * Lets a PUBLIC server run on the Binance testnet: `BINANCE_NETWORK=testnet` is refused in production unless this is `true`, so the

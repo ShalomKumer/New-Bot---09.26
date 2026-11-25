@@ -16,6 +16,8 @@ const MESSAGES: Readonly<Record<MarkResult, string>> = {
   user_not_found: 'No account has that address.',
   strategy_not_found: 'No strategy has that key.',
   bot_not_found: 'That person has no bot on that strategy: start one on the site first.',
+  real_money_bot:
+    'That bot trades on the REAL exchange. This script skips the password and the code, and is for the testnet only: use the site.',
 };
 
 /**

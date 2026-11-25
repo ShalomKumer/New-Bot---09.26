@@ -1,9 +1,11 @@
 import { MongoMemoryServer } from 'mongodb-memory-server';
-import mongoose from 'mongoose';
+import mongoose, { Types } from 'mongoose';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createLogger } from '../logger.js';
 import { createTestEnv } from '../../test/helpers.js';
+import { NetworkMissingError } from './backfill-network.js';
 import { connectToDatabase, disconnectFromDatabase } from './connection.js';
+import { ConnectionModel, OrderModel, ProposalModel } from './models.js';
 import {
   MissingIndexesError,
   assertIndexes,
@@ -148,5 +150,111 @@ describe('a database that drifted after it was prepared', () => {
     const error = await assertIndexes(logger).catch((caught: unknown) => caught);
 
     expect((error as Error).message).not.toMatch(/mongodb|indexes-test|127\.0\.0\.1/);
+  });
+});
+
+describe('rows from before the network was named on them', () => {
+  /** What an earlier deploy left: written below the models, so nothing of a default is in them. No row says which network it is on. */
+  const writeOldRows = async (uid = 'old-uid') => {
+    await ConnectionModel.collection.insertOne({
+      userId: new Types.ObjectId(),
+      botId: new Types.ObjectId(),
+      status: 'active',
+      account: { exchange: 'binance', exchangeUid: uid, label: 'old', subAccountRef: 'old' },
+    });
+    await OrderModel.collection.insertOne({
+      signalId: new Types.ObjectId(),
+      connectionId: new Types.ObjectId(),
+      status: 'filled',
+      exchange: 'binance',
+    });
+    await ProposalModel.collection.insertOne({
+      signalId: new Types.ObjectId(),
+      connectionId: new Types.ObjectId(),
+      state: 'waiting',
+      exchange: 'binance',
+    });
+  };
+
+  /** The indexes alone, with no backfill: what a deploy that forgot the step would have left. */
+  const syncIndexesOnly = () =>
+    Promise.all(Object.values(mongoose.models).map((model) => model.syncIndexes()));
+
+  it('stop the server and the worker from starting, naming where they are - a bot with no network would read as moved and every order of it would be skipped', async () => {
+    await writeOldRows();
+    await syncIndexesOnly();
+
+    const error = await assertIndexesAtBoot({
+      env: productionEnv('mongodb://unused'),
+      logger,
+    }).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(NetworkMissingError);
+    expect((error as NetworkMissingError).collections).toEqual([
+      'connections',
+      'orders',
+      'proposals',
+    ]);
+    expect((error as Error).message).toContain('db:indexes');
+  });
+
+  it('are given the testnet by the deploy step, which says how many, and the next start accepts them', async () => {
+    await writeOldRows();
+
+    const written = await prepareDatabase();
+
+    expect(written).toEqual({ connections: 1, orders: 1, proposals: 1 });
+    // Read below the models too: what the index sees is what is stored, never a default.
+    expect((await ConnectionModel.collection.findOne({}))?.account.network).toBe('testnet');
+    expect((await OrderModel.collection.findOne({}))?.network).toBe('testnet');
+    expect((await ProposalModel.collection.findOne({}))?.network).toBe('testnet');
+    await expect(
+      assertIndexesAtBoot({ env: productionEnv('mongodb://unused'), logger }),
+    ).resolves.toBeUndefined();
+    await expect(prepareDatabase()).resolves.toEqual({ connections: 0, orders: 0, proposals: 0 });
+  });
+
+  it('are on the same footing as new rows for the unique index: an old bot and a new one on one account are refused, not both kept', async () => {
+    await writeOldRows('shared-uid');
+    await prepareDatabase();
+
+    await expect(
+      ConnectionModel.create({
+        userId: new Types.ObjectId(),
+        botId: new Types.ObjectId(),
+        account: {
+          exchange: 'binance',
+          network: 'testnet',
+          exchangeUid: 'shared-uid',
+          label: 'new',
+          subAccountRef: 'new',
+          apiKeyEncrypted: { v: 1, iv: 'aXY=', ciphertext: 'Y3Q=', tag: 'dGFn' },
+          apiSecretEncrypted: { v: 1, iv: 'aXY=', ciphertext: 'Y3Q=', tag: 'dGFn' },
+          permissions: { canTrade: true, canWithdraw: false },
+        },
+      }),
+    ).rejects.toThrow(/E11000/);
+  });
+
+  it('leave a row that already names its network exactly as it is', async () => {
+    await ConnectionModel.collection.insertOne({
+      userId: new Types.ObjectId(),
+      botId: new Types.ObjectId(),
+      account: { exchange: 'binance', network: 'mainnet', exchangeUid: 'real' },
+    });
+    await OrderModel.collection.insertOne({ network: 'mainnet', status: 'filled' });
+
+    const written = await prepareDatabase();
+
+    expect(written).toEqual({ connections: 0, orders: 0, proposals: 0 });
+    expect((await ConnectionModel.collection.findOne({}))?.account.network).toBe('mainnet');
+    expect((await OrderModel.collection.findOne({}))?.network).toBe('mainnet');
+  });
+
+  it('are given nothing on a database that has none, and the check passes', async () => {
+    await expect(prepareDatabase()).resolves.toEqual({ connections: 0, orders: 0, proposals: 0 });
+    await expect(
+      assertIndexesAtBoot({ env: productionEnv('mongodb://unused'), logger }),
+    ).resolves.toBeUndefined();
   });
 });

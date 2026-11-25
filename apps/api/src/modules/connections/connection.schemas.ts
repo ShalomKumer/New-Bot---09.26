@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { connectionModeSchema, exchangeIdSchema, legalVersionSchema } from '@app/shared';
+import {
+  connectionModeSchema,
+  exchangeIdSchema,
+  exchangeNetworkSchema,
+  legalVersionSchema,
+} from '@app/shared';
 import { currentPasswordSchema } from '../auth/auth.schemas.js';
 import { twoFactorCodeSchema } from '../auth/two-factor/two-factor.schemas.js';
 
@@ -21,6 +26,16 @@ const accountFields = {
 };
 
 /**
+ * What the owner sends to prove it is them at the keyboard, for anything that puts a real key or a real account on a bot: the password and a
+ * two-factor code. Optional in the shape; what the real exchange needs is said by the rule of each schema or, for a bot that already exists, by
+ * the use case that reads which network the bot is on.
+ */
+const realMoneyProofFields = {
+  currentPassword: currentPasswordSchema.optional(),
+  twoFactorCode: twoFactorCodeSchema.optional(),
+};
+
+/**
  * Starting a bot: the strategy and the sub-account it runs on, key included. There is no account
  * without a bot, so the two are created together or not at all. `riskAccepted` is the version of the
  * risk disclosure that was on screen when the person ticked the box for THIS bot.
@@ -33,8 +48,31 @@ export const createConnectionSchema = z
     // How the bot trades. Required: nothing is preselected, and a request that names none starts nothing (docs/engine.md, decision 6 ended with
     // `feature/web-manual-mode`). Required HERE and not in the stored model: bots made before the choice existed have none and are still read.
     mode: connectionModeSchema,
+    // The market the bot is on. Omitted means the testnet (play money): the real exchange is always something a person asked for, by name.
+    network: exchangeNetworkSchema.optional(),
+    ...realMoneyProofFields,
   })
-  .strict();
+  .strict()
+  .superRefine((input, ctx) => {
+    // The real exchange needs the proof in the same request; the testnet takes none, so a password is never sent where it is not needed.
+    const real = input.network === 'mainnet';
+    for (const field of ['currentPassword', 'twoFactorCode'] as const) {
+      if (real && input[field] === undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [field],
+          message: 'is required for the real exchange',
+        });
+      }
+      if (!real && input[field] !== undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [field],
+          message: 'is accepted only for the real exchange',
+        });
+      }
+    }
+  });
 export type CreateConnectionInput = z.infer<typeof createConnectionSchema>;
 
 /**
@@ -44,9 +82,11 @@ export type CreateConnectionInput = z.infer<typeof createConnectionSchema>;
 export const switchConnectionAccountSchema = z
   .object({
     ...accountFields,
-    // The tag of the account the user was shown (`accountTokenOf`): the move is refused if the bot
+    // The tag of the account the user was shown (`createAccountTagger`): the move is refused if the bot
     // is on another one by now.
     expectedAccount: z.string().regex(/^[0-9a-f]{32}$/, 'must be an account tag'),
+    // Read only for a bot of the real market (the bot's own network): the password and a code.
+    ...realMoneyProofFields,
   })
   .strict();
 export type SwitchConnectionAccountInput = z.infer<typeof switchConnectionAccountSchema>;
@@ -70,7 +110,12 @@ export type CheckConnectionAccountInput = z.infer<typeof checkConnectionAccountS
  * read from the exchange, never from the request.
  */
 export const replaceConnectionKeySchema = z
-  .object({ apiKey: apiCredentialSchema, apiSecret: apiCredentialSchema })
+  .object({
+    apiKey: apiCredentialSchema,
+    apiSecret: apiCredentialSchema,
+    // Read only for a bot of the real market (the bot's own network): the password and a code.
+    ...realMoneyProofFields,
+  })
   .strict();
 export type ReplaceConnectionKeyInput = z.infer<typeof replaceConnectionKeySchema>;
 

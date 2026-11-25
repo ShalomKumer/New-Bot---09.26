@@ -5,6 +5,7 @@ import {
   type ExchangeKeyInfo,
 } from '../adapter.js';
 import { isDecimalString, normalizeDecimal } from '../../platform/money/decimal.js';
+import { readKeyRestrictions, scopeOf } from './binance-key-restrictions.js';
 import { readSigned } from './binance-reads.js';
 import { BINANCE_TESTNET_BASE_URL, type BinanceHttp } from './binance-http.js';
 
@@ -74,6 +75,42 @@ export const verifyKey = async (
     // A key that may not use the spot market cannot run a spot strategy.
     canTrade: account.data.canTrade && account.data.permissions.includes('SPOT'),
     canWithdraw: accountCanWithdraw(account.data.canWithdraw, http.baseUrl),
+  };
+};
+
+/**
+ * Asks Binance whose account a REAL key is and what the KEY may do. Two signed reads under one deadline: the account (`/api/v3/account`: the
+ * uid, and whether the account trades on the spot market) and the key's own permissions (`/sapi/v1/account/apiRestrictions`). The withdrawal flag is
+ * read from the KEY - money-moving permissions on - and never from the account, whose own flag is true for an ordinary real account and would
+ * refuse every key. `keyScope` says whether the key is one the site may keep: spot trading, nothing else, locked to an address.
+ */
+export const verifyRealKey = async (
+  http: BinanceHttp,
+  credentials: ExchangeCredentials,
+): Promise<ExchangeKeyInfo> => {
+  if (!hasAcceptableShape(credentials)) throw new ExchangeAdapterError('invalid_credentials');
+
+  const signal = AbortSignal.timeout(VERIFICATION_DEADLINE_MS);
+  const body = await readSigned(
+    http,
+    '/api/v3/account',
+    { omitZeroBalances: 'true' },
+    credentials,
+    signal,
+  );
+  const account = accountSchema.safeParse(body);
+  if (!account.success) throw new ExchangeAdapterError('unknown');
+  const restrictions = await readKeyRestrictions(http, credentials, signal);
+
+  return {
+    accountId: String(account.data.uid),
+    // The account must trade on the spot market AND the key must be allowed to.
+    canTrade:
+      account.data.canTrade &&
+      account.data.permissions.includes('SPOT') &&
+      restrictions.spotTrading,
+    canWithdraw: restrictions.movesFunds.length > 0,
+    keyScope: scopeOf(restrictions),
   };
 };
 

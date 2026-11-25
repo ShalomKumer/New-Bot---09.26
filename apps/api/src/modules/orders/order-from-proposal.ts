@@ -12,6 +12,7 @@ export interface ApprovedProposal {
   readonly userId: Types.ObjectId;
   readonly strategyId: Types.ObjectId;
   readonly exchange: string;
+  readonly network: string;
   readonly symbol: string;
   readonly side: 'buy' | 'sell';
   readonly signalReceivedAt: Date;
@@ -44,6 +45,7 @@ export const writeOrderOfApproval = async (
           userId: proposal.userId,
           strategyId: proposal.strategyId,
           exchange: proposal.exchange,
+          network: proposal.network,
           symbol: proposal.symbol,
           side: proposal.side,
           type: 'market',

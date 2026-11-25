@@ -1,15 +1,12 @@
 import { z } from 'zod';
+import type { ExchangeNetwork } from '@app/shared';
 import { ExchangeAdapterError, type ExchangeCredentials } from '../adapter.js';
 import { errorCodeOf } from './binance-errors.js';
+import { BINANCE_BASE_URLS } from './binance-hosts.js';
 import { signQuery } from './sign.js';
 
-/**
- * The Binance Spot TESTNET, and nothing else. Deliberately a constant and not an option: a
- * mistyped setting must not be able to send an API key and its signature to some other host.
- * Reaching the real exchange is a separate feature (see docs/binance-adapter.md): it needs the
- * key-restrictions endpoint, which the testnet does not have.
- */
-export const BINANCE_TESTNET_BASE_URL = 'https://testnet.binance.vision';
+/** The Binance Spot TESTNET's host. The testnet-only exception for the account's withdrawal flag is tied to this very address. */
+export const BINANCE_TESTNET_BASE_URL = BINANCE_BASE_URLS.testnet;
 
 /** How far our clock may be from Binance's before it refuses a signed request. */
 export const RECV_WINDOW_MS = 5_000;
@@ -65,6 +62,8 @@ export interface BinanceHttp {
 }
 
 export interface BinanceHttpDependencies {
+  /** Which market to talk to: its host comes from the closed map (`binance-hosts.ts`), never from a setting. The testnet when not named. */
+  readonly network?: ExchangeNetwork;
   /** Injected so tests can stand in for Binance. */
   readonly fetchImpl?: typeof fetch;
   /** Injected so tests control the clock. */
@@ -73,9 +72,12 @@ export interface BinanceHttpDependencies {
 
 /** Builds the HTTP side of the adapter: one host, signed requests, one clock retry, and replies read as JSON. */
 export const createBinanceHttp = ({
+  network = 'testnet',
   fetchImpl = fetch,
   now = Date.now,
 }: BinanceHttpDependencies = {}): BinanceHttp => {
+  const baseUrl = BINANCE_BASE_URLS[network];
+
   /**
    * The body as JSON, or `undefined` if what arrived is not JSON. Anything else going wrong while reading it - the deadline
    * passing, the connection dropping mid-reply - is a reply that did not finish arriving, not one we could not understand.
@@ -112,12 +114,7 @@ export const createBinanceHttp = ({
 
   const getPublic: BinanceHttp['getPublic'] = (path, params, signal) => {
     const query = new URLSearchParams(params).toString();
-    return send(
-      `${BINANCE_TESTNET_BASE_URL}${path}${query === '' ? '' : `?${query}`}`,
-      'GET',
-      {},
-      signal,
-    );
+    return send(`${baseUrl}${path}${query === '' ? '' : `?${query}`}`, 'GET', {}, signal);
   };
 
   /** Binance's own time, for the one retry. */
@@ -143,7 +140,7 @@ export const createBinanceHttp = ({
       }).toString();
       const signature = signQuery(query, credentials.apiSecret);
       return send(
-        `${BINANCE_TESTNET_BASE_URL}${path}?${query}&signature=${signature}`,
+        `${baseUrl}${path}?${query}&signature=${signature}`,
         method,
         { 'X-MBX-APIKEY': credentials.apiKey },
         signal,
@@ -156,5 +153,5 @@ export const createBinanceHttp = ({
     return attempt(await serverTime(signal));
   };
 
-  return { baseUrl: BINANCE_TESTNET_BASE_URL, getPublic, signed };
+  return { baseUrl, getPublic, signed };
 };

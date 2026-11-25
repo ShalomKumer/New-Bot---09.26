@@ -202,3 +202,15 @@ Placing orders, balances, symbol filters, and everything else an exchange
 adapter eventually needs belong to the signal-worker feature. The signal worker
 (later) is what reads `botAcceptsSignals`, decrypts a connection's sub-account
 key, and actually trades.
+
+## The network, and the real exchange (`feature/exchange-mainnet`, 2026-11-25)
+
+`POST /api/connections` takes `network` (`testnet` | `mainnet`; omitted means the testnet). The answer's `account.network` says which. A bot never changes it: replacing a key, asking about a new account and moving the bot all stay inside the bot's own network.
+
+For `mainnet` (docs/engine.md, "Decided with the user (2026-11-25, the plan of `feature/exchange-mainnet`)"):
+
+- Only the account `REAL_MONEY_OWNER_ID` names may ask; anyone else gets `403 REAL_MONEY_NOT_ALLOWED` before anything else is looked at (and none is named: nobody). Asking about an account (`POST .../account/check`) and turning a bot on (`PATCH .../status` to `active`) are the owner's too.
+- The request carries `currentPassword` and `twoFactorCode` (the same fields as the change to automatic; a request for the testnet that carries them is refused). The same two are asked for `PUT .../account/key` and `PUT .../account` of a bot on the real market (for a bot on the testnet they are ignored) (`400 REAL_MONEY_PROOF_REQUIRED` without them). Two-factor must be on (`403 REAL_MONEY_TWO_FACTOR_REQUIRED`). The password is claimed on the login lock before it is looked at, the code on its own, and nothing is spent when the server has no adapter for the real market (`503`).
+- A key of the real market that can withdraw is `422 WITHDRAWAL_PERMISSION_DETECTED`, one that can do more than spot trading `422 KEY_TOO_BROAD`, one that is not locked to an address `422 KEY_NOT_IP_RESTRICTED`. Each is in the security log with its reason and the network.
+- Starting a bot, replacing a key, asking about a new account and moving a bot share one count per signed-in person: **20 in 15 minutes** (`429`).
+- The tag in `account.token` is an HMAC under a key derived from `ENCRYPTION_KEY`, and names the network: every tag changes once at the deploy (a switch page open at that moment is refused once).

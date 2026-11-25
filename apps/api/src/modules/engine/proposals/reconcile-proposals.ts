@@ -23,14 +23,14 @@ export const reconcileProposals = async ({ now }: { now: () => Date }): Promise<
   const waiting = await ProposalModel.find({ state: 'waiting' })
     .sort({ _id: 1 })
     .limit(PROPOSALS_PER_TICK)
-    .select('connectionId userId strategyId accountExchangeUid exchange')
+    .select('connectionId userId strategyId accountExchangeUid exchange network')
     .lean();
   if (waiting.length === 0) return 0;
 
   const bots = new Map(
     (
       await ConnectionModel.find({ _id: { $in: waiting.map((p) => p.connectionId) } })
-        .select('status mode account.isUsable account.exchangeUid account.exchange')
+        .select('status mode account.isUsable account.exchangeUid account.exchange account.network')
         .lean()
     ).map((bot) => [bot._id.toString(), bot]),
   );

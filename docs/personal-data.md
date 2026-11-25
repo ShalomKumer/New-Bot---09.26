@@ -263,3 +263,7 @@ another account's rows untouched, a scan of every collection for the person's se
 order, a deletion that is cut off and finished, an account that moves between the checks and the claim) and, in
 `connection.routes.test.ts`, a bot started while the account is being deleted. On the site: `PersonalDataSection.test.tsx`,
 `DataExportPage.test.tsx`, `DeleteAccountSection.test.tsx`, `DeleteAccountPage.test.tsx` and `AccountDeletedPage.test.tsx`.
+
+## The network (`feature/exchange-mainnet`, 2026-11-25)
+
+`account.network` of a bot and `network` of an order and of a proposal (`testnet` or `mainnet`) are classified in the map as the person's own: they are in their copy, and go with the bot when it is deleted. A real-market bot is the owner's; nothing about the real exchange is kept anywhere else.

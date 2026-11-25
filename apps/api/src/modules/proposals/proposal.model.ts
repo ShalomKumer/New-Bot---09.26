@@ -1,5 +1,10 @@
 import { model, Schema, Types, type InferSchemaType, type Model } from 'mongoose';
-import { exchangeIdSchema, orderSideSchema, proposalStateSchema } from '@app/shared';
+import {
+  exchangeIdSchema,
+  exchangeNetworkSchema,
+  orderSideSchema,
+  proposalStateSchema,
+} from '@app/shared';
 
 /**
  * What a MANUAL bot gets for a signal instead of an order: the owner approves or skips it (docs/engine.md, "Manual mode").
@@ -29,6 +34,8 @@ const proposalSchema = new Schema(
      */
     accountExchangeUid: { type: String, required: true, maxlength: 64 },
     accountLabel: { type: String, required: true, maxlength: 80 },
+    /** The market the account is on, as it was: part of the account's identity, and the order made from an approval carries it on. No default (see `Order.network`). */
+    network: { type: String, required: true, enum: exchangeNetworkSchema.options },
 
     /** When the alert came. The warning and the cap are counted from it, and a bot's orders run in the order of it. */
     signalReceivedAt: { type: Date, required: true },

@@ -87,6 +87,7 @@ export const SKIP_REASON_WORDS: Readonly<Record<OrderSkipReason, string>> = {
   mode_changed: 'מצב המסחר של הבוט השתנה',
   owner_inactive: 'החשבון מושעה',
   nothing_to_sell: 'אין בתת-החשבון מה למכור',
+  real_money_not_allowed: 'המסחר בבורסה האמיתית אינו פתוח לחשבון הזה',
 };
 
 /** The sentence about the order of an approval: its state and, for a failure or a skip, the closed reason. */

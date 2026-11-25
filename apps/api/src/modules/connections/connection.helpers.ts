@@ -1,35 +1,16 @@
-import { createHash } from 'node:crypto';
 import type { HydratedDocument } from 'mongoose';
-import type { AuditAction, BotStatus, ExchangeId } from '@app/shared';
+import type { AuditAction, BotStatus, ExchangeId, ExchangeNetwork } from '@app/shared';
 import type { RequestMeta } from '../auth/auth.types.js';
 import type { AuditService } from '../audit/audit.service.js';
 import { BotModel, type Bot } from '../bots/bot.model.js';
 import { BOT_SUMMARY_FIELDS } from './connection.constants.js';
 import { ConnectionModel, type Connection } from './connection.model.js';
+import type { AccountTagger } from './connection.tag.js';
 import type {
   ConnectionAccountSummary,
   ConnectionBotSummary,
   ConnectionView,
 } from './connection.types.js';
-
-/**
- * An opaque tag of WHICH sub-account a bot runs on. It changes when the bot is moved and not when a
- * key is replaced. A page hands it back to say "this is the account I showed
- * the user", so a move confirmed on a stale screen is refused instead of leaving funds behind on an
- * account the user never saw. The exchange's own id is never sent; the tag is a plain hash of it
- * (with the bot's id and the exchange), so it is not secret from whoever holds the bot's id - an
- * exchange id is short and could be guessed back out of it. It is returned only to the bot's
- * owner, who can read that id in their own exchange account. If an exchange id ever becomes
- * sensitive, key this hash (HMAC) with a server secret - see docs/roadmap.md.
- */
-export const accountTokenOf = ({
-  _id,
-  account,
-}: Pick<HydratedDocument<Connection>, '_id' | 'account'>): string =>
-  createHash('sha256')
-    .update(`${_id.toString()}:${account.exchange}:${account.exchangeUid}`)
-    .digest('hex')
-    .slice(0, 32);
 
 /** A lock that is still in the future: a signal is being executed. Missing, null or lapsed is free. */
 export const isLocked = (lockUntil: Date | null | undefined, now: Date): boolean =>
@@ -53,21 +34,24 @@ export const toBotSummary = (
 /** The part of the account its owner sees: a closed list of fields, never the keys (see `ConnectionAccountSummary`). */
 export const toAccountSummary = (
   connection: HydratedDocument<Connection>,
+  tagOf: AccountTagger,
 ): ConnectionAccountSummary => ({
   exchange: connection.account.exchange as ExchangeId,
+  network: connection.account.network as ExchangeNetwork,
   label: connection.account.label,
   subAccountRef: connection.account.subAccountRef,
   isUsable: connection.account.isUsable,
-  token: accountTokenOf(connection),
+  token: tagOf(connection),
 });
 
 /** A connection as the API returns it: its stored link, its account summary and the summary of its bot. */
 export const toView = (
   connection: HydratedDocument<Connection>,
   bots: ReadonlyMap<string, ConnectionBotSummary>,
+  tagOf: AccountTagger,
 ): ConnectionView => ({
   ...connection.toJSON(),
-  account: toAccountSummary(connection),
+  account: toAccountSummary(connection, tagOf),
   bot: bots.get(connection.botId.toString()) ?? null,
 });
 
@@ -81,16 +65,23 @@ export const loadBotSummaries = async (
 };
 
 /** The view of one connection: loads its bot's summary and builds `ConnectionView`. */
-export const viewOf = async (connection: HydratedDocument<Connection>): Promise<ConnectionView> =>
-  toView(connection, await loadBotSummaries([connection]));
+export const viewOf = async (
+  connection: HydratedDocument<Connection>,
+  tagOf: AccountTagger,
+): Promise<ConnectionView> => toView(connection, await loadBotSummaries([connection]), tagOf);
 
-/** Whether a bot already runs on this sub-account - this user's or anyone's. One rule for starting and for moving a bot. */
+/**
+ * Whether a bot already runs on this sub-account - this user's or anyone's. The account is the exchange, the network it is on and the
+ * exchange's own id for it (the same number on the testnet and on the real exchange is two accounts). One rule for starting and for moving a bot.
+ */
 export const isSubAccountHeld = async (
   exchange: ExchangeId,
+  network: ExchangeNetwork,
   exchangeUid: string,
 ): Promise<boolean> =>
   (await ConnectionModel.exists({
     'account.exchange': exchange,
+    'account.network': network,
     'account.exchangeUid': exchangeUid,
   })) !== null;
 
@@ -113,7 +104,8 @@ export const createFailureRecorder =
       targetId: current._id.toString(),
       ip: meta.ip,
       userAgent: meta.userAgent,
-      metadata: { reason, exchange },
+      // The network is the BOT's, never the request's: a refusal says which market the bot was on.
+      metadata: { reason, exchange, network: current.account.network },
     });
 
 /** What `createFailureRecorder` builds: given the request's facts, a function that records one refusal by its reason. */

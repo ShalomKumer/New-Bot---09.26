@@ -53,6 +53,24 @@ export const envSchemaWithRules = envSchema.superRefine((env, ctx) => {
     });
   }
 
+  // Real money is switched on in production and nowhere else: a development machine, a test and a rehearsal can never reach the real exchange.
+  if (env.BINANCE_MAINNET && env.NODE_ENV !== 'production') {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['BINANCE_MAINNET'],
+      message:
+        'is allowed only in production: the real exchange is never switched on anywhere else',
+    });
+  }
+  if (env.REAL_MONEY_OWNER_ID !== undefined && !env.BINANCE_MAINNET) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['REAL_MONEY_OWNER_ID'],
+      message:
+        'needs BINANCE_MAINNET=true: there is no real exchange for the owner to use otherwise',
+    });
+  }
+
   if (env.NODE_ENV === 'production') {
     // The number of proxies is a fact about the server, never a default: a wrong one forges or refuses the webhook's callers.
     if (env.TRUST_PROXY_HOPS === undefined) {

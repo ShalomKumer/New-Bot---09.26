@@ -3,7 +3,9 @@ import {
   connectionModeSchema,
   connectionPauseReasonSchema,
   connectionStatusSchema,
+  DEFAULT_EXCHANGE_NETWORK,
   exchangeIdSchema,
+  exchangeNetworkSchema,
 } from '@app/shared';
 import { encryptedSecretSchema } from '../../platform/db/encrypted-secret-schema.js';
 
@@ -14,6 +16,19 @@ export const EXCHANGE_UID_MAX_LENGTH = 64;
 const exchangeAccountSchema = new Schema(
   {
     exchange: { type: String, required: true, enum: exchangeIdSchema.options },
+
+    /**
+     * Which market the account is on: the play-money testnet or the real exchange. Part of the sub-account's identity (the unique index
+     * below), so a testnet account and a real one that share a number are two accounts. A bot never changes it: only starting a bot names it.
+     * The default is what a row from before this field existed means, and `db:indexes` writes it into those rows (`backfill-network.ts`):
+     * an index sees what is stored, never a default.
+     */
+    network: {
+      type: String,
+      required: true,
+      enum: exchangeNetworkSchema.options,
+      default: DEFAULT_EXCHANGE_NETWORK,
+    },
 
     /** What the user calls it, e.g. "BTC bot sub-account". */
     label: { type: String, required: true, trim: true, maxlength: 80 },
@@ -129,11 +144,15 @@ connectionSchema.index({ userId: 1, botId: 1 }, { unique: true });
  * THE rule that makes "trade 100% of the balance" safe.
  *
  * A sub-account runs exactly one bot - by one user or two. It is identified by the exchange's own
- * id for it, so retyping the reference does not get around this. Two bots on one sub-account would
+ * id for it (on the network it is on: the testnet and the real exchange are two worlds whose numbers can meet), so retyping
+ * the reference does not get around this. Two bots on one sub-account would
  * each try to spend the whole balance, and one of them would silently fail or partially fill.
  * Enforced by the database, not by application code, so no code path can ever bypass it.
  */
-connectionSchema.index({ 'account.exchange': 1, 'account.exchangeUid': 1 }, { unique: true });
+connectionSchema.index(
+  { 'account.exchange': 1, 'account.network': 1, 'account.exchangeUid': 1 },
+  { unique: true },
+);
 
 const WITHDRAWAL_REFUSED = 'Refusing to store an API key that has withdrawal permission';
 

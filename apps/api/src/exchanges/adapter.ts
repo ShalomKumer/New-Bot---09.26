@@ -1,4 +1,4 @@
-import type { ExchangeId } from '@app/shared';
+import type { ExchangeId, ExchangeNetwork } from '@app/shared';
 import type {
   MarketBuyRequest,
   MarketSellRequest,
@@ -12,6 +12,12 @@ export interface ExchangeCredentials {
   readonly apiSecret: string;
 }
 
+/**
+ * What the permissions of a key say, for the adapter of a REAL market: `verified` only for a key that trades on the spot market, can do
+ * nothing else, and is locked to an address; the other two name what is wrong, most serious first.
+ */
+export type ExchangeKeyScope = 'verified' | 'too_broad' | 'not_ip_restricted';
+
 /** What we learn by asking the exchange about a key, before we ever trust it. */
 export interface ExchangeKeyInfo {
   /**
@@ -23,6 +29,12 @@ export interface ExchangeKeyInfo {
   readonly accountId: string;
   readonly canTrade: boolean;
   readonly canWithdraw: boolean;
+  /**
+   * What the key's own permissions say. Set by the adapter of a real market, which reads them; absent for the testnet, which has no key
+   * permissions to read. The connections code refuses a key of a real market that does not say `verified`: an adapter that leaves it out
+   * has not checked, and a key that was not checked is not kept.
+   */
+  readonly keyScope?: ExchangeKeyScope;
 }
 
 /**
@@ -57,6 +69,8 @@ export class ExchangeAdapterError extends Error {
  */
 export interface ExchangeKeyVerifier {
   readonly id: ExchangeId;
+  /** The market this adapter talks to: one adapter, one network. The registry holds an exchange's testnet and its real market apart. */
+  readonly network: ExchangeNetwork;
   verifyApiKey(credentials: ExchangeCredentials): Promise<ExchangeKeyInfo>;
 }
 
@@ -96,27 +110,32 @@ export interface ExchangeTrader {
 export interface ExchangeAdapter extends ExchangeKeyVerifier, ExchangeTrader {}
 
 export interface ExchangeAdapterRegistry<T extends ExchangeKeyVerifier = ExchangeKeyVerifier> {
-  /** `undefined` when no adapter has been wired up for that exchange yet. */
-  resolve(id: ExchangeId): T | undefined;
+  /** `undefined` when no adapter has been wired up for that exchange on that network yet. Both are always named: there is no default market. */
+  resolve(id: ExchangeId, network: ExchangeNetwork): T | undefined;
 }
 
 /**
  * Registers zero or more adapters - the ones a deployment has switched on (see
- * `configured-adapters.ts`). Every `resolve()` returns `undefined` for an exchange that has none. A registry of whole adapters
+ * `configured-adapters.ts`). Every `resolve()` returns `undefined` for an exchange that has none on that network, so a bot of the real
+ * market never meets the testnet's adapter and the reverse. A registry of whole adapters
  * is also a registry of verifiers, so the connections code asks for the narrow type and the worker for the whole one.
  */
 export const createExchangeAdapterRegistry = <T extends ExchangeKeyVerifier>(
   adapters: readonly T[],
 ): ExchangeAdapterRegistry<T> => {
-  const byId = new Map<ExchangeId, T>();
+  const byMarket = new Map<string, T>();
+  const keyOf = (id: ExchangeId, network: ExchangeNetwork): string => `${id}:${network}`;
   for (const adapter of adapters) {
-    if (byId.has(adapter.id)) {
-      throw new Error(`Two adapters were registered for the same exchange: ${adapter.id}`);
+    const key = keyOf(adapter.id, adapter.network);
+    if (byMarket.has(key)) {
+      throw new Error(
+        `Two adapters were registered for the same exchange and network: ${adapter.id} ${adapter.network}`,
+      );
     }
-    byId.set(adapter.id, adapter);
+    byMarket.set(key, adapter);
   }
 
   return {
-    resolve: (id) => byId.get(id),
+    resolve: (id, network) => byMarket.get(keyOf(id, network)),
   };
 };

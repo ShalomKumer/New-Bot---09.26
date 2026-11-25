@@ -1,5 +1,5 @@
 import type { Types } from 'mongoose';
-import { botAcceptsSignals, type ExchangeId } from '@app/shared';
+import { botAcceptsSignals, type ExchangeId, type ExchangeNetwork } from '@app/shared';
 import { BotModel, ConnectionModel, UserModel } from '../../../platform/db/models.js';
 
 /** A bot that may trade a signal, with the part of its account an order records (never a key). */
@@ -7,6 +7,8 @@ export interface EligibleConnection {
   readonly connectionId: Types.ObjectId;
   readonly userId: Types.ObjectId;
   readonly exchange: ExchangeId;
+  /** The market the bot is on: the order and the proposal made for it name it, and the worker sends only to that market. */
+  readonly network: ExchangeNetwork;
   readonly exchangeUid: string;
   readonly accountLabel: string;
   /** How the bot trades: an automatic bot gets an order, a manual bot a proposal. */
@@ -49,7 +51,7 @@ export const findEligibleConnections = async (
     // Strictly before: a bot made at the very moment of the signal was not there for it.
     createdAt: { $lt: signal.receivedAt },
   })
-    .select('userId mode account.exchange account.exchangeUid account.label')
+    .select('userId mode account.exchange account.network account.exchangeUid account.label')
     .lean();
   if (connections.length === 0) return [];
 
@@ -70,6 +72,7 @@ export const findEligibleConnections = async (
               connectionId: connection._id,
               userId: connection.userId,
               exchange: connection.account.exchange,
+              network: connection.account.network,
               exchangeUid: connection.account.exchangeUid,
               accountLabel: connection.account.label,
               mode: connection.mode,

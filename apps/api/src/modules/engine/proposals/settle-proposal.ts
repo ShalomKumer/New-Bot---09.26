@@ -33,6 +33,7 @@ const newProposal = (
   userId: bot.userId,
   strategyId: signal.botId,
   exchange: bot.exchange,
+  network: bot.network,
   symbol: signal.symbol,
   side: signal.action,
   price: signal.price,

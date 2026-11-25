@@ -290,6 +290,11 @@ describe('the rehearsal that CI runs', () => {
     assert.match(rehearse, /ENCRYPTION_KEY=\$\(head -c 32 \/dev\/urandom/);
     assert.doesNotMatch(rehearse, /mongodb\+srv:/);
   });
+
+  it('never switches the real exchange on: a rehearsal that anyone can run touches play money and nothing else', () => {
+    assert.doesNotMatch(rehearse, /BINANCE_MAINNET/);
+    assert.doesNotMatch(rehearse, /REAL_MONEY_OWNER_ID/);
+  });
 });
 
 describe('the deploy script and the examples', () => {
@@ -301,6 +306,24 @@ describe('the deploy script and the examples', () => {
       'the indexes are made before the stack starts',
     );
     assert.match(update, /--wait/);
+  });
+
+  it('stops the API and the worker AFTER the build and BEFORE the index step, only when the release asks for it', () => {
+    const stop = update.indexOf('stop api worker');
+
+    assert.match(update, /STOP_BEFORE_INDEX:-0}" = "1"/);
+    assert.ok(
+      stop > update.indexOf('compose build'),
+      'the build is made while the old stack still serves',
+    );
+    assert.ok(
+      stop < update.indexOf('db-indexes.js'),
+      'nothing that does not know the new field is writing while the index step runs',
+    );
+    // It is a choice of the release, never the default: an ordinary update keeps the old stack up until the new one is healthy.
+    assert.doesNotMatch(update, /^compose stop/m);
+    // When the index step then fails, the operator is told that nothing is serving, instead of finding out from the alerts.
+    assert.match(update, /The API and the worker are STOPPED/);
   });
 
   it('goes back to the last good deploy when the new one does not become healthy', () => {
@@ -357,6 +380,10 @@ describe('the deploy script and the examples', () => {
     assert.match(apiEnvExample, /^TRUST_PROXY_HOPS=1$/m);
     assert.match(apiEnvExample, /^BINANCE_NETWORK=testnet$/m);
     assert.match(apiEnvExample, /^ALLOW_TESTNET_IN_PRODUCTION=true$/m);
+    // The real exchange is described and never switched on in a file that is copied: it is the owner's own line, written on the server.
+    assert.match(apiEnvExample, /^# BINANCE_MAINNET=true$/m);
+    assert.doesNotMatch(apiEnvExample, /^BINANCE_MAINNET=/m);
+    assert.doesNotMatch(apiEnvExample, /^REAL_MONEY_OWNER_ID=.+$/m);
     assert.match(
       apiEnvExample,
       /^TRADINGVIEW_WEBHOOK_IPS=(\d+\.\d+\.\d+\.\d+,){3}\d+\.\d+\.\d+\.\d+$/m,
