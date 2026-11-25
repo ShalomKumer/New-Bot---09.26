@@ -3,7 +3,7 @@ import { OrderModel } from '../../../platform/db/models.js';
 import { isSet } from '../../../platform/is-set.js';
 import type { Logger } from '../../../platform/logger.js';
 import type { AuditService } from '../../audit/audit.service.js';
-import { ORDER_VALIDITY_MS } from '../engine.constants.js';
+import { ORDER_VALIDITY_MS, TROUBLE_REPORT_GRACE_MS } from '../engine.constants.js';
 import type { OrderRecord } from '../execution/execution-context.js';
 import { skipOrder } from '../execution/order-endings.js';
 import { blockerOf } from './blocker-of.js';
@@ -40,14 +40,15 @@ export const isOwnersDecision = (order: Pick<OrderRecord, 'approvedAt' | 'resume
   isSet(order.approvedAt) || isSet(order.resumedAt);
 
 /**
- * An order that was already too old to be sent when the trouble began: the outage did not make it late. An order that was sent began its
- * trouble no later than its send.
+ * An order that was already too old to be sent when the trouble began: the outage did not make it late. The trouble begins with its series (or,
+ * for an order that was sent, the one it waited through) - never with an old send of its own. A failure reported just after the order ran out
+ * still counts: the send that met it was made in time (`TROUBLE_REPORT_GRACE_MS`).
  */
 const wasStaleBefore = (order: OrderRecord, series: Series): boolean => {
-  const began = [series.startedAt, order.outageStartedAt, order.submittedAt]
-    .filter(isSet)
-    .map((at) => at.getTime());
-  return began.length > 0 && order.notAfter.getTime() < Math.min(...began);
+  const began = [series.startedAt, order.outageStartedAt].filter(isSet).map((at) => at.getTime());
+  return (
+    began.length > 0 && order.notAfter.getTime() + TROUBLE_REPORT_GRACE_MS < Math.min(...began)
+  );
 };
 
 /**

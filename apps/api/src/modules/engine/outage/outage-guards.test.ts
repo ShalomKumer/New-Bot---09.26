@@ -509,6 +509,48 @@ describe('the second look of the QA review', () => {
   });
 });
 
+describe('what the code review found', () => {
+  it('does not let an old send make a later stale order look fresh', async () => {
+    const t = await scene();
+    await SignalModel.updateMany({}, { status: 'completed' });
+    // Sent once, long ago, and refused; it went stale later while its market answered.
+    await OrderModel.updateOne(
+      { _id: t.order._id },
+      {
+        attempts: 1,
+        submittedAt: new Date(now().getTime() - HOUR / 2),
+        notAfter: new Date(now().getTime() - 60_000),
+      },
+    );
+
+    await disposeWaiting(
+      (await OrderModel.findById(t.order._id).lean())!,
+      { startedAt: now(), recoveringSince: now() },
+      t.dependencies,
+    );
+
+    expect(await t.reload()).toMatchObject({ status: 'skipped', skipReason: 'stale' });
+  });
+
+  it('asks nothing about each bot when an alert is fanned out in normal operation', async () => {
+    const t = await scene();
+    const found = vi.spyOn(OrderModel, 'find');
+    const one = vi.spyOn(OrderModel, 'findOne');
+    const proposals = vi.spyOn(ProposalModel, 'findOne');
+
+    await settleAfterFanOut({
+      bots: Array.from({ length: 5 }, () => ({ connectionId: t.bot._id, ...TESTNET })),
+      now,
+      logger,
+      signalId: t.signal._id,
+    });
+
+    expect(found).not.toHaveBeenCalled();
+    expect(one).not.toHaveBeenCalled();
+    expect(proposals).not.toHaveBeenCalled();
+  });
+});
+
 describe('the smaller holes', () => {
   it('finishes a pair whose closed half is a proposal, and one whose survivor is a proposal', async () => {
     const t = await scene();

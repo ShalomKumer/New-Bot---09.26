@@ -86,6 +86,12 @@ export const ORDER_MAX_EXCHANGE_FAILURES = 10;
 export const ORDER_MAX_SENDS = 10;
 
 /**
+ * How long after an order's validity ran out the trouble that found it may be reported and still count as having caught it in time: the send
+ * happened while it was valid, and its failure takes at most the request's deadline and the signed window to come back.
+ */
+export const TROUBLE_REPORT_GRACE_MS = 30_000;
+
+/**
  * A check overdue by this much means the series was not watched: the worker was down, or the market was switched off. What happened to the
  * exchange meanwhile is not known, so no order past its usual validity runs by itself after such a series.
  */

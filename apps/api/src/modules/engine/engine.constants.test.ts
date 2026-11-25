@@ -15,6 +15,7 @@ import {
   OUTAGE_SAME_SERIES_WITHIN_MS,
   OUTAGE_TRIES,
   PROBE_CLAIM_MS,
+  TROUBLE_REPORT_GRACE_MS,
   UNCONFIRMED_AFTER_MS,
 } from './engine.constants.js';
 
@@ -53,6 +54,11 @@ describe('the relations between the engine numbers', () => {
   it('carries a series on when it fails again within the checks of a down market, so reads that answer cannot reset it', () => {
     expect(OUTAGE_SAME_SERIES_WITHIN_MS).toBeGreaterThan(DOWN_CHECK_EVERY_MS);
     expect(DOWN_SLOW_CHECK_EVERY_MS).toBeGreaterThan(DOWN_CHECK_EVERY_MS);
+  });
+
+  it('lets a failure that found an order just before it went stale still count as in time', () => {
+    expect(TROUBLE_REPORT_GRACE_MS).toBeGreaterThan(ORDER_DEADLINE_MS + RECV_WINDOW_MS);
+    expect(TROUBLE_REPORT_GRACE_MS).toBeLessThan(ORDER_VALIDITY_MS);
   });
 
   it('keeps a due check to one worker for longer than the check can take', () => {

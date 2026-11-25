@@ -1,11 +1,15 @@
 import { ExchangeAdapterError } from '../../../exchanges/adapter.js';
-import { NOT_FOUND_PROOF_MS, RECHECK_AFTER_MS, UNCONFIRMED_AFTER_MS } from '../engine.constants.js';
+import {
+  NOT_FOUND_PROOF_MS,
+  ORDER_MAX_EXCHANGE_FAILURES,
+  RECHECK_AFTER_MS,
+  UNCONFIRMED_AFTER_MS,
+} from '../engine.constants.js';
 import {
   hasFailedTooOften,
   noteExchangeFailure,
   waitAfterFailures,
 } from '../outage/note-exchange-failure.js';
-import { ORDER_MAX_EXCHANGE_FAILURES } from '../engine.constants.js';
 import {
   lastSendOf,
   unconfirmedSince,

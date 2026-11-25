@@ -204,7 +204,6 @@ export const sendPending = async (order: OrderRecord, ctx: ExecutionContext): Pr
             quantity: decision.quantity,
           });
     await settlePlaced(sent, placed, ctx);
-    await ctx.market.traded();
   } catch (error) {
     if (error instanceof ExchangeOrderError && !error.outcomeUnknown) {
       await handleRefusal(sent, error, ctx);
@@ -229,5 +228,8 @@ export const sendPending = async (order: OrderRecord, ctx: ExecutionContext): Pr
         ctx,
       });
     }
+    return;
   }
+  // The exchange took the order: trading works.
+  await ctx.market.traded();
 };

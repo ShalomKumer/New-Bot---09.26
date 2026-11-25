@@ -1,12 +1,11 @@
 import type { ExchangeId, ExchangeNetwork } from '@app/shared';
-import { BotModel, ConnectionModel, UserModel } from '../../../../platform/db/models.js';
 import type { AuditService } from '../../../audit/audit.service.js';
 import { ORDER_VALIDITY_MS } from '../../../engine/engine.constants.js';
+import { blockerOf } from '../../../engine/outage/blocker-of.js';
 import { newestSignalAfter } from '../../../engine/outage/newer-signals.js';
 import { exchangeNotAnswering } from '../../../exchange-health/exchange-health.errors.js';
 import { healthOf, isInDownSeries } from '../../../exchange-health/exchange-health.js';
 import { OrderModel } from '../../order.model.js';
-import { heldBlocker } from '../held-blocker.js';
 import {
   heldOrderNotTradable,
   heldOrderNotWaiting,
@@ -28,7 +27,7 @@ export interface ResumeDependencies {
  * than send it by itself. Nothing in the request calls the exchange; the worker sends it with every guard an order has (the lock, the account
  * check, the owner of real money, the intent first).
  *
- * Before the claim: it is their own order and waits; its bot can still trade it (`heldBlocker`); its exchange has not failed a whole series of
+ * Before the claim: it is their own order and waits; its bot can still trade it (`blockerOf`); its exchange has not failed a whole series of
  * tries (it could only wait again); and no newer alert of the strategy came since (a newer alert cancels or replaces it). The decision is written
  * to the security log BEFORE it is made and awaited. Open to an owner who has not accepted the newest documents, like an approval: an order that
  * waits may be the way out of a position.
@@ -48,19 +47,7 @@ export const createResumeHeldOrder =
 
     const order = await findOwnHeld(id, userId, refused);
 
-    const [bot, strategy, owner] = await Promise.all([
-      ConnectionModel.findOne({ _id: order.connectionId, userId })
-        .select('status mode account.isUsable account.exchange account.network account.exchangeUid')
-        .lean(),
-      BotModel.findById(order.strategyId).select('status').lean(),
-      UserModel.exists({ _id: userId, status: 'active' }),
-    ]);
-    const blocker = heldBlocker({
-      order,
-      bot,
-      strategyStatus: strategy?.status,
-      ownerActive: owner !== null,
-    });
+    const blocker = await blockerOf(order);
     if (blocker !== null) {
       refused(blocker);
       throw heldOrderNotTradable();

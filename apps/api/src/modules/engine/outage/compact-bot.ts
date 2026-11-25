@@ -119,15 +119,6 @@ export const needsSettling = async (connectionId: Types.ObjectId): Promise<boole
   );
 };
 
-/** The same, for a waiting proposal that is the survivor of a pair cut off half way. */
-export const proposalNeedsSettling = async (connectionId: Types.ObjectId): Promise<boolean> => {
-  // A bot has at most one waiting proposal (its unique index).
-  const waiting = await ProposalModel.findOne({ connectionId, state: 'waiting' })
-    .select('signalId')
-    .lean();
-  return waiting !== null && (await cancelledBy(connectionId, [waiting.signalId])) !== null;
-};
-
 /** The order of the signals: by when they were received, ties by id - the order a bot's orders run in. */
 const bySignal = (a: OpenAction, b: OpenAction): number =>
   a.signalReceivedAt.getTime() - b.signalReceivedAt.getTime() ||
