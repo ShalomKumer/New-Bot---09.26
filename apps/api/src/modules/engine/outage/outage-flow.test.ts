@@ -1,7 +1,7 @@
 import { Types } from 'mongoose';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OUTAGE_RUN_BY_ITSELF_WITHIN_MS } from '@app/shared';
-import { ExchangeAdapterError } from '../../../exchanges/adapter.js';
+import { createExchangeAdapterRegistry, ExchangeAdapterError } from '../../../exchanges/adapter.js';
 import { ExchangeOrderError } from '../../../exchanges/exchange-order.types.js';
 import {
   ConnectionModel,
@@ -11,6 +11,7 @@ import {
 } from '../../../platform/db/models.js';
 import { seedBot, seedSignal, seedUser } from '../../../test/engine-fixtures.js';
 import { createEngineHarness, T0 } from '../../../test/engine-scene.js';
+import { createFakeExchange } from '../../../test/fake-exchange.js';
 import { useMemoryMongo } from '../../../test/helpers.js';
 import { healthOf, reportOutage, type Market } from '../../exchange-health/exchange-health.js';
 import {
@@ -19,6 +20,7 @@ import {
   OUTAGE_TRIES,
   UNCONFIRMED_AFTER_MS,
 } from '../engine.constants.js';
+import { runOrders } from '../execution/run-orders.js';
 import { fanOutSignal } from '../fan-out/fan-out-signal.js';
 
 /**
@@ -572,7 +574,14 @@ describe('the markets do not wait for each other', () => {
     );
     await reportOutage({ market: TESTNET, now: now() });
 
-    await t.run();
+    // This deployment trades on both markets: only the one that does not answer is left out.
+    await runOrders({
+      ...t.dependencies,
+      adapters: createExchangeAdapterRegistry([
+        t.exchange.adapter,
+        createFakeExchange({}, 'testnet').adapter,
+      ]),
+    });
 
     expect((await t.reload())?.status).toBe('filled');
   });
