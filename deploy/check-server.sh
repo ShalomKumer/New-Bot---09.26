@@ -16,7 +16,11 @@ else
 fi
 
 echo "== The exchange"
+# The clock is read around this very request: the exchange answered somewhere between the two readings, so the middle of them is the
+# fair time to compare with (a reading taken after the other requests below would add the time of all of them).
+before_ms="$(date +%s%3N)"
 testnet_body="$(curl -sS --max-time 10 -w '\n%{http_code}' https://testnet.binance.vision/api/v3/time 2>/dev/null || true)"
+after_ms="$(date +%s%3N)"
 testnet_code="$(printf '%s' "$testnet_body" | tail -n 1)"
 if [ "$testnet_code" = "200" ]; then
   say "ok" "testnet answers (200)"
@@ -34,8 +38,8 @@ esac
 echo "== The clock (a signed request is refused when the clocks differ by more than a few seconds)"
 server_time="$(printf '%s' "$testnet_body" | sed -n 's/.*"serverTime":\([0-9]*\).*/\1/p' | head -n 1)"
 if [ -n "$server_time" ]; then
-  now_ms="$(date +%s%3N)"
-  skew=$(( now_ms - server_time ))
+  middle_ms=$(( (before_ms + after_ms) / 2 ))
+  skew=$(( middle_ms - server_time ))
   skew=${skew#-}
   if [ "$skew" -le 1000 ]; then
     say "ok" "difference from the exchange's clock: ${skew} ms"

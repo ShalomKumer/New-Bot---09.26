@@ -224,24 +224,49 @@ describe('the rehearsal that CI runs', () => {
   const rehearse = read('deploy/rehearse.sh');
   const ci = read('.github/workflows/ci.yml');
 
-  it('is a job of CI that builds both images from the Dockerfile and runs the rehearsal', () => {
-    assert.match(ci, /docker build -f deploy\/Dockerfile --target api /);
-    assert.match(ci, /docker build -f deploy\/Dockerfile --target caddy /);
+  it('is a job of CI that runs the rehearsal, which builds the images through the compose file itself', () => {
     assert.match(ci, /bash deploy\/rehearse\.sh/);
-    assert.match(ci, /docker compose -f deploy\/compose\.yaml config/);
+    // The images are the ones the compose file builds: a build of its own in CI would be a stack the server never runs.
+    assert.doesNotMatch(ci, /docker build /);
+    assert.match(rehearse, /compose build/);
   });
 
-  it('starts the server before the indexes, to see it refuse, and only then makes them, twice, and starts it', () => {
-    const refuse = rehearse.indexOf('Indexes are missing');
-    const step = rehearse.indexOf('db-indexes.js');
-    const start = rehearse.indexOf('--name rehearsal-api');
+  it('runs the real compose file with a database added, and the real update.sh: not a copy of what they do', () => {
+    assert.match(rehearse, /COMPOSE_FILE="[^"]*compose\.yaml:[^"]*compose\.rehearsal\.yaml"/);
+    assert.match(rehearse, /bash "\$ROOT\/deploy\/update\.sh"/);
+    const override = read('deploy/compose.rehearsal.yaml');
+    assert.match(override, /^ {2}mongo:/m);
+    assert.match(override, /image: mongo:/);
+    // The server's own stack has no database: that is Atlas.
+    assert.doesNotMatch(compose, /mongo/);
+  });
 
-    assert.ok(refuse > 0 && step > refuse && start > step);
-    assert.equal(rehearse.match(/db-indexes\.js/g)?.length, 2);
+  it('refuses to run where a real deploy’s files are, and removes what it writes', () => {
+    assert.match(rehearse, /for file in stack\.env api\.env \.last-good/);
+    assert.match(rehearse, /rm -f stack\.env api\.env \.last-good/);
+    assert.match(rehearse, /trap cleanup EXIT/);
+  });
+
+  it('starts the server before the indexes, to see it refuse, and only then deploys, which makes them', () => {
+    const refuse = rehearse.indexOf('Indexes are missing');
+    const deploy = rehearse.indexOf('update.sh"');
+
+    assert.ok(refuse > 0 && deploy > refuse);
+    // The step is run by update.sh, and once more by compose.sh to see that it is safe to repeat.
+    assert.match(
+      rehearse,
+      /compose\.sh" run --rm --no-deps -T api node apps\/api\/dist\/scripts\/db-indexes\.js/,
+    );
+  });
+
+  it('looks at what runs: a read only file system, a user that is not root, no published port of the API', () => {
+    assert.match(rehearse, /ReadonlyRootfs/);
+    assert.match(rehearse, /\.Config\.User/);
+    assert.match(rehearse, /HostPort/);
   });
 
   it('runs the smoke test against Caddy with the operator’s side checked', () => {
-    assert.match(rehearse, /scripts\/smoke\.mjs https:\/\/localhost/);
+    assert.match(rehearse, /scripts\/smoke\.mjs" https:\/\/localhost/);
     assert.match(rehearse, /SMOKE_GATE_USER=/);
     assert.match(rehearse, /SMOKE_GATE_PASSWORD=/);
   });
@@ -275,6 +300,35 @@ describe('the deploy script and the examples', () => {
   it('goes back to the last good deploy when the new one does not become healthy', () => {
     assert.match(update, /\.last-good/);
     assert.match(update, /IMAGE_TAG="\$PREVIOUS"/);
+  });
+
+  it('puts the old indexes back before it starts the old images: the new index step dropped what the new code no longer declares', () => {
+    const rollback = update.slice(update.indexOf('Going back to'));
+    const indexStep = rollback.indexOf('db-indexes.js');
+    const start = rollback.indexOf('up -d');
+
+    assert.ok(indexStep > 0 && start > indexStep);
+    assert.match(rollback.slice(0, start), /IMAGE_TAG="\$PREVIOUS" compose run/);
+  });
+
+  it('has a way in for the operator’s own commands, which the compose file would otherwise refuse for want of IMAGE_TAG', () => {
+    const wrapper = read('deploy/compose.sh');
+
+    assert.match(wrapper, /^set -euo pipefail$/m);
+    assert.match(wrapper, /\.last-good/);
+    assert.match(
+      wrapper,
+      /IMAGE_TAG="\$\(cat \.last-good\)" exec docker compose --env-file stack\.env "\$@"/,
+    );
+    // Every command the guide gives is that wrapper, never a bare compose that stops at the missing tag.
+    const guide = read('docs/deploy.md');
+    assert.doesNotMatch(guide, /^\s*docker compose --env-file stack\.env (run|logs|exec|ps)/m);
+    assert.match(
+      guide,
+      /bash deploy\/compose\.sh run --rm --no-deps api node apps\/api\/dist\/scripts\/grant-admin\.js/,
+    );
+    assert.match(guide, /bash deploy\/compose\.sh run --rm --no-deps -e MONGODB_URI=/);
+    assert.match(guide, /bash deploy\/compose\.sh logs/);
   });
 
   it('has no secret in the examples: the keys and passwords are empty', () => {

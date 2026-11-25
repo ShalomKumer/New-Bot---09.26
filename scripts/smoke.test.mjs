@@ -110,11 +110,11 @@ describe('the smoke test of a running site', () => {
       ],
       ['GET https:///api/webhooks/tradingview', 'the alert address by GET is behind the gate'],
       [
-        'GET https:///api/webhooks/tradingview/',
+        'POST https:///api/webhooks/tradingview/',
         'the alert address with a trailing slash is behind the gate',
       ],
       [
-        'GET https:///api/webhooks/tradingview%2F',
+        'POST https:///api/webhooks/tradingview%2F',
         'the alert address with an encoded slash is behind the gate',
       ],
     ]) {

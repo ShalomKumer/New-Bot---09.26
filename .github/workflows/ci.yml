@@ -60,16 +60,5 @@ jobs:
         with:
           node-version: 22
 
-      - name: Check the compose file
-        run: |
-          cp deploy/api.env.example deploy/api.env
-          SITE_ADDRESS=ci.example.test ACME_EMAIL=ci@example.test GATE_USER=ci GATE_PASSWORD_HASH=x IMAGE_TAG=ci \
-            docker compose -f deploy/compose.yaml config --quiet
-
-      - name: Build the images
-        run: |
-          docker build -f deploy/Dockerfile --target api -t trading-api:ci .
-          docker build -f deploy/Dockerfile --target caddy -t trading-caddy:ci .
-
       - name: Rehearse the stack
         run: bash deploy/rehearse.sh

@@ -89,8 +89,16 @@ export const runSmoke = async ({ base, fetchImpl = fetch, gate = null }) => {
     ['the old singular address', '/api/webhook/tradingview', {}],
     ['the alert address by GET', '/api/webhooks/tradingview', {}],
     ['the alert address in capitals', '/API/WEBHOOKS/TRADINGVIEW', { method: 'POST', body: '{}' }],
-    ['the alert address with a trailing slash', '/api/webhooks/tradingview/', {}],
-    ['the alert address with an encoded slash', '/api/webhooks/tradingview%2F', {}],
+    [
+      'the alert address with a trailing slash',
+      '/api/webhooks/tradingview/',
+      { method: 'POST', body: '{}' },
+    ],
+    [
+      'the alert address with an encoded slash',
+      '/api/webhooks/tradingview%2F',
+      { method: 'POST', body: '{}' },
+    ],
   ]) {
     const response = await get(path, init).catch(() => null);
     checks.push(

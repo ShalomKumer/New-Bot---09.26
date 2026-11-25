@@ -1,51 +1,70 @@
 #!/usr/bin/env bash
-# A rehearsal of the whole stack on a machine with Docker (CI runs it on every change, `.github/workflows/ci.yml`): the images that
-# deploy/Dockerfile makes are started the way deploy/compose.yaml starts them - Mongo, the API, the worker, Caddy in front - with
-# production settings and values that open nothing, and the smoke test (`scripts/smoke.mjs`) is run against them. It shows what a
-# unit test cannot: that the image has every file it needs (the shared package, the pictures of the mails, the native password
-# library), that the deploy step works on an EMPTY database, that the server refuses to start without the indexes and does start
-# with them, that the Caddyfile is valid and the gate holds.
+# A rehearsal of the whole stack on a machine with Docker (CI runs it on every change, `.github/workflows/ci.yml`). It runs the REAL files:
+# deploy/compose.yaml (its hardening, health checks and order of start), with a database added by deploy/compose.rehearsal.yaml, and the
+# real deploy/update.sh - with production settings and values that open nothing - and then the smoke test (`scripts/smoke.mjs`) against it.
+# It shows what a unit test cannot: that the images have every file they need (the shared package, the pictures of the mails, the native
+# password library), that they run read only with no capability, that the deploy step works on an EMPTY database, that the server refuses to
+# start without the indexes and starts with them, that update.sh works, that the Caddyfile is valid and the gate holds.
 #
-#   docker build -f deploy/Dockerfile --target api -t trading-api:ci .
-#   docker build -f deploy/Dockerfile --target caddy -t trading-caddy:ci .
 #   bash deploy/rehearse.sh
 #
-# It needs ports 80 and 443 free, and it removes everything it makes. Nothing in it is a secret: the keys are made on the spot or are
-# AWS's documentation examples.
+# It needs ports 80 and 443 free, writes deploy/stack.env and deploy/api.env and removes them (it refuses to run where they exist: they would
+# be a real server's), and removes everything it makes. Nothing in it is a secret: the keys are made on the spot or are AWS's documentation examples.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT/deploy"
 
-API_IMAGE="${API_IMAGE:-trading-api:ci}"
-CADDY_IMAGE="${CADDY_IMAGE:-trading-caddy:ci}"
-NET="rehearsal-$$"
+for file in stack.env api.env .last-good; do
+  [ ! -e "$file" ] || { echo "deploy/$file exists: this is a rehearsal and will not touch the files of a real deploy." >&2; exit 1; }
+done
+
+export COMPOSE_PROJECT_NAME=rehearsal
+export COMPOSE_FILE="$ROOT/deploy/compose.yaml:$ROOT/deploy/compose.rehearsal.yaml"
+export IMAGE_TAG="$(git -C "$ROOT" rev-parse --short=12 HEAD)"
 GATE_USER="rehearsal"
 GATE_PASSWORD="rehearsal-$(head -c 12 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')"
-ENV_FILE="$(mktemp)"
 LOG_FILE="$(mktemp)"
+CA_FILE="$(mktemp)"
+compose() { docker compose --env-file stack.env "$@"; }
 
 cleanup() {
-  docker rm -f rehearsal-api rehearsal-worker rehearsal-caddy rehearsal-mongo >/dev/null 2>&1 || true
-  docker network rm "$NET" >/dev/null 2>&1 || true
-  rm -f "$ENV_FILE" "$LOG_FILE"
+  compose down --volumes --remove-orphans >/dev/null 2>&1 || true
+  rm -f stack.env api.env .last-good "$LOG_FILE" "$CA_FILE"
 }
 trap cleanup EXIT
 
 fail() {
   echo "REHEARSAL FAILED: $1" >&2
-  for name in api worker caddy; do
-    echo "--- the log of $name (last lines)" >&2
-    docker logs --tail 40 "rehearsal-$name" 2>&1 >&2 || true
-  done
+  compose ps --all >&2 || true
+  compose logs --tail 40 >&2 || true
   exit 1
 }
 
-cat > "$ENV_FILE" <<EOF
+# Waits up to $2 seconds for the command $1 to succeed.
+wait_for() {
+  local what="$1" seconds="$2"
+  shift 2
+  for _ in $(seq 1 "$seconds"); do
+    if "$@" >/dev/null 2>&1; then return 0; fi
+    sleep 1
+  done
+  fail "$what did not happen in ${seconds}s"
+}
+
+HASH="$(docker run --rm caddy:2-alpine caddy hash-password --plaintext "$GATE_PASSWORD")"
+cat > stack.env <<EOF
+SITE_ADDRESS=localhost
+ACME_EMAIL=rehearsal@example.test
+GATE_USER=$GATE_USER
+GATE_PASSWORD_HASH='$HASH'
+EOF
+cat > api.env <<EOF
 NODE_ENV=production
 PORT=3000
 LOG_LEVEL=info
 CORS_ORIGINS=https://localhost
 WEB_APP_URL=https://localhost
-MONGODB_URI=mongodb://rehearsal-mongo:27017/rehearsal
+MONGODB_URI=mongodb://mongo:27017/rehearsal
 ENCRYPTION_KEY=$(head -c 32 /dev/urandom | base64 -w0)
 JWT_SECRET=$(head -c 48 /dev/urandom | base64 -w0)
 GOOGLE_CLIENT_ID=rehearsal
@@ -61,57 +80,42 @@ SES_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE
 SES_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
 EOF
 
-# Waits up to $2 seconds for the command $1 to succeed.
-wait_for() {
-  local what="$1" seconds="$2"
-  shift 2
-  for _ in $(seq 1 "$seconds"); do
-    if "$@" >/dev/null 2>&1; then return 0; fi
-    sleep 1
-  done
-  fail "$what did not happen in ${seconds}s"
-}
+echo "== The compose files, merged, and the images"
+compose config --quiet || fail "the compose files do not make a valid stack"
+compose build || fail "the images did not build"
 
 echo "== A database with nothing in it"
-docker network create "$NET" >/dev/null
-docker run -d --name rehearsal-mongo --network "$NET" mongo:7 >/dev/null
-wait_for "Mongo answering" 60 docker exec rehearsal-mongo mongosh --quiet --eval 'db.runCommand({ ping: 1 })'
+compose up -d --wait mongo || fail "Mongo did not become healthy"
 
 echo "== The server refuses to start without the indexes"
-if docker run --rm --network "$NET" --env-file "$ENV_FILE" "$API_IMAGE" node apps/api/dist/server.js > "$LOG_FILE" 2>&1; then
+if compose run --rm --no-deps -T api node apps/api/dist/server.js > "$LOG_FILE" 2>&1; then
   fail "the server started on a database with no indexes"
 fi
 grep -q "Indexes are missing" "$LOG_FILE" || { cat "$LOG_FILE" >&2; fail "the server stopped, but not for the indexes"; }
 
-echo "== The index step, twice (the second finds nothing to do)"
-docker run --rm --network "$NET" --env-file "$ENV_FILE" "$API_IMAGE" node apps/api/dist/scripts/db-indexes.js > "$LOG_FILE" 2>&1 \
-  || { cat "$LOG_FILE" >&2; fail "the index step failed on an empty database"; }
-docker run --rm --network "$NET" --env-file "$ENV_FILE" "$API_IMAGE" node apps/api/dist/scripts/db-indexes.js > "$LOG_FILE" 2>&1 \
+echo "== deploy/update.sh: the index step, the start, the wait for healthy"
+bash "$ROOT/deploy/update.sh" || fail "update.sh failed"
+[ "$(cat .last-good)" = "$IMAGE_TAG" ] || fail "update.sh did not record the deploy it made"
+
+echo "== The index step is safe to run again, and compose.sh reaches the stack"
+bash "$ROOT/deploy/compose.sh" run --rm --no-deps -T api node apps/api/dist/scripts/db-indexes.js > "$LOG_FILE" 2>&1 \
   || { cat "$LOG_FILE" >&2; fail "the index step failed the second time"; }
 
-echo "== The API and the worker start"
-docker run -d --name rehearsal-api --network "$NET" --network-alias api --env-file "$ENV_FILE" "$API_IMAGE" >/dev/null
-wait_for "the API ready" 60 docker exec rehearsal-api node -e \
-  "fetch('http://127.0.0.1:3000/health/ready').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
-docker run -d --name rehearsal-worker --network "$NET" --env-file "$ENV_FILE" "$API_IMAGE" node apps/api/dist/worker.js >/dev/null
-wait_for "the worker starting" 60 bash -c 'docker logs rehearsal-worker 2>&1 | grep -q "Worker started"'
+echo "== What runs is as hardened as the file says"
+api_id="$(compose ps -q api)"
+[ "$(docker inspect --format '{{.HostConfig.ReadonlyRootfs}}' "$api_id")" = "true" ] || fail "the API's file system is not read only"
+[ "$(docker inspect --format '{{.Config.User}}' "$api_id")" = "node" ] || fail "the API does not run as the node user"
+[ -z "$(docker inspect --format '{{json .NetworkSettings.Ports}}' "$api_id" | grep -o '"HostPort"' || true)" ] || fail "the API publishes a port"
 
 echo "== Caddy in front"
-HASH="$(docker run --rm caddy:2-alpine caddy hash-password --plaintext "$GATE_PASSWORD")"
-caddy_env=(-e SITE_ADDRESS=localhost -e ACME_EMAIL=rehearsal@example.test -e "GATE_USER=$GATE_USER" -e "GATE_PASSWORD_HASH=$HASH")
-docker run --rm "${caddy_env[@]}" "$CADDY_IMAGE" caddy validate --config /etc/caddy/Caddyfile >/dev/null 2>&1 \
-  || fail "the Caddyfile is not valid"
-docker run -d --name rehearsal-caddy --network "$NET" -p 80:80 -p 443:443 "${caddy_env[@]}" "$CADDY_IMAGE" >/dev/null
-# For `localhost` Caddy is its own certificate authority. Its root is taken out of the container and trusted by name - the
-# certificate is checked like any other, and no check is switched off.
-CA_FILE="$(mktemp)"
-trap 'cleanup; rm -f "$CA_FILE"' EXIT
-wait_for "Caddy's certificate authority" 60 docker exec rehearsal-caddy test -f /data/caddy/pki/authorities/local/root.crt
-docker cp rehearsal-caddy:/data/caddy/pki/authorities/local/root.crt "$CA_FILE" >/dev/null
+wait_for "Caddy's certificate authority" 60 compose exec -T caddy test -f /data/caddy/pki/authorities/local/root.crt
+# For `localhost` Caddy is its own certificate authority. Its root is taken out of the container and trusted by name - the certificate is
+# checked like any other, and no check is switched off.
+compose cp caddy:/data/caddy/pki/authorities/local/root.crt "$CA_FILE" >/dev/null
 wait_for "Caddy answering" 60 curl -sS --cacert "$CA_FILE" -o /dev/null https://localhost/
 
 echo "== The smoke test, from outside"
 NODE_EXTRA_CA_CERTS="$CA_FILE" SMOKE_GATE_USER="$GATE_USER" SMOKE_GATE_PASSWORD="$GATE_PASSWORD" \
-  node scripts/smoke.mjs https://localhost || fail "the smoke test failed"
+  node "$ROOT/scripts/smoke.mjs" https://localhost || fail "the smoke test failed"
 
 echo "== The rehearsal passed"

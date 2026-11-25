@@ -71,8 +71,8 @@ Run on this machine (Windows, no Docker) with the real files:
   no violation is reported.
 
 **Not run:** the images. There is no Docker on this machine, so `deploy/Dockerfile` and `deploy/compose.yaml` have not been built or started, and
-`deploy/update.sh`, `check-server.sh` and `rehearse.sh` have only been syntax-checked. The first run of all of it is CI's job `images, boot and
-smoke` (`deploy/rehearse.sh`), then the server's. Nothing was sent by SES (it needs the domain and the key). No real exchange key was used.
+`deploy/update.sh`, `compose.sh`, `check-server.sh` and `rehearse.sh` have only been syntax-checked. The first run of all of it is CI's job `images, boot and
+smoke` (`deploy/rehearse.sh`: the real compose file with a database added by `compose.rehearsal.yaml`, and the real `update.sh`, then the smoke test), then the server's. Nothing was sent by SES (it needs the domain and the key). No real exchange key was used.
 
 ## What the person who sets the server up does
 
@@ -147,11 +147,14 @@ Do not remove the last good images.
 
 ### 9. The first admin
 
-Register on the site, then on the server, from `deploy/`:
+Register on the site, then on the server, from the repository:
 
 ```bash
-docker compose --env-file stack.env run --rm --no-deps api node apps/api/dist/scripts/grant-admin.js <email>
+bash deploy/compose.sh run --rm --no-deps api node apps/api/dist/scripts/grant-admin.js <email>
 ```
+
+`deploy/compose.sh` is `docker compose` for the stack that is deployed: the same files and `stack.env`, and the tag of the last good deploy. The compose file refuses to
+start without `IMAGE_TAG`, so a bare `docker compose` in a fresh shell stops at once; every command of this guide goes through the wrapper (it needs one finished deploy).
 
 (Scripts run as `node apps/api/dist/scripts/<name>.js` - the image has no `tsx`. The same for `reset-2fa.js` and `finish-deletions.js`.) An admin needs
 two-factor on, and a Google-only account must add a password first.
@@ -180,14 +183,14 @@ A backup nobody has restored is not yet a backup, and a restore whose keys do no
 
 1. In Atlas, restore the newest snapshot into a **new** cluster (a snapshot of a Flex cluster restores to a Flex or an M10+ cluster).
 2. On the server, with that cluster's connection string and the production `ENCRYPTION_KEY`:
-   `docker compose --env-file stack.env run --rm --no-deps -e MONGODB_URI='<the restored cluster>' api node apps/api/dist/scripts/restore-check.js`
+   `bash deploy/compose.sh run --rm --no-deps -e MONGODB_URI='<the restored cluster>' api node apps/api/dist/scripts/restore-check.js`
 3. It prints how many documents each collection has and how many stored exchange keys open. Exit `0`: every key opened. `1`: a key does not (the
    backup and the key do not belong together). `2`: the database holds no key, so nothing was proven - make a bot first.
 4. Write the date in `docs/compliance.md`, row S8, and delete the new cluster.
 
 ## Updating, and what never to do
 
-- Update: `git pull`, `bash deploy/update.sh`. Logs: `docker compose --env-file stack.env logs -f api` (the compose file keeps five files of 10 MB per service:
+- Update: `git pull`, `bash deploy/update.sh`. Logs: `bash deploy/compose.sh logs -f api` (the compose file keeps five files of 10 MB per service:
   a log is kept for days, not for ever; the retention period is the lawyer's to set).
 - **Never release the static IP.** **Never lose `ENCRYPTION_KEY`.** Never open Atlas to `0.0.0.0/0`. Never put a real exchange key in a `.env` of a machine that
   is not the server. Never publish a port of a service but Caddy's.
@@ -196,8 +199,13 @@ A backup nobody has restored is not yet a backup, and a restore whose keys do no
 
 ## Known limits, said plainly
 
-- The images, `update.sh` and the rehearsal have not run (above). The first CI run may find faults in them.
-- The gate is HTTP basic authentication: a password guess is not counted by anything at Caddy. Use a long random password; the site's own login has its locks.
+- The images, the compose file, `update.sh` and the rehearsal have not run (above). The first CI run may find faults in them.
+- **A release that changes a declared index** and then fails its health check is rolled back by `update.sh` after the old image has put the old indexes back (the new index step
+  dropped what the new code no longer declares, and the old code refuses to start without its own). That path has never run; look at the log before trusting it.
+- Amazon SES is called with one retry of the SDK's own (`maxAttempts` 2): after a timeout that was in fact a success, a single-use mail can arrive twice, with the same link.
+- The gate is HTTP basic authentication: a password guess is not counted by anything at Caddy, and each one costs a bcrypt (cost 14 by default, about a second of one
+  CPU), so a flood of guesses from someone who knows the host name - it is public in the certificate logs - can slow the machine that also runs the worker. Use a long random
+  password. A hash of a lower cost made by another tool works the same (Caddy accepts any bcrypt hash); a real limit needs an edge in front of the site (a later step).
 - One machine, one instance, no monitoring and no alert: the owner watches the site. The connectivity monitor and the durable mail are the last two branches of stage 5.
 - HSTS is sent with `preload`, but the site is not submitted to the browsers' preload list: that is permanent for the domain and the user's decision.
 - **The privacy policy still has blanks** for the hosting provider, the mail provider and the region (`[שם ספק האחסון - למילוי]`, ...). They are filled, with a new

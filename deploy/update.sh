@@ -36,6 +36,10 @@ echo "== The stack did not become healthy." >&2
 if [ -f .last-good ]; then
   PREVIOUS="$(cat .last-good)"
   echo "== Going back to $PREVIOUS" >&2
+  # The index step above made the NEW code's indexes and dropped what the new code no longer declares; the old code refuses to start without
+  # its own, so the old image puts them back first (the same step, run by the image that is about to start).
+  IMAGE_TAG="$PREVIOUS" compose run --rm --no-deps api node apps/api/dist/scripts/db-indexes.js \
+    || echo "== The old index step failed; the last good deploy may not start." >&2
   IMAGE_TAG="$PREVIOUS" compose up -d --wait --wait-timeout 180 || echo "== The last good deploy did not start either." >&2
 else
   echo "== There is no earlier deploy to go back to." >&2
