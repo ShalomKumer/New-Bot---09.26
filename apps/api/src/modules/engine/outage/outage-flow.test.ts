@@ -22,6 +22,7 @@ import {
 } from '../engine.constants.js';
 import { runOrders } from '../execution/run-orders.js';
 import { fanOutSignal } from '../fan-out/fan-out-signal.js';
+import { isSet } from '../../../platform/is-set.js';
 
 /**
  * What happens to people's orders when an exchange does not answer (docs/engine.md, ADR-7): one series of tries for the market, ten tries in
@@ -58,7 +59,7 @@ const comeBack = (t: Scene): void => {
 /** Moves the clock to the market's next check, when it is later than now. */
 const toNextCheck = async (): Promise<void> => {
   const { nextTryAt } = await health();
-  if (nextTryAt != null && nextTryAt > now()) setClock(nextTryAt);
+  if (isSet(nextTryAt) && nextTryAt > now()) setClock(nextTryAt);
 };
 
 /** The first failure, then every check failing until the series is `down`. */
@@ -407,7 +408,7 @@ describe('an order the exchange keeps refusing', () => {
       if (order.status !== 'pending' && order.status !== 'submitted') return;
       const row = await healthOf(TESTNET);
       const waits = [row?.state === 'up' ? null : row?.nextTryAt, order.nextAttemptAt]
-        .filter((at): at is Date => at != null)
+        .filter((at): at is Date => isSet(at))
         .map((at) => at.getTime());
       setClock(new Date(Math.max(now().getTime() + 1_000, ...waits)));
     }

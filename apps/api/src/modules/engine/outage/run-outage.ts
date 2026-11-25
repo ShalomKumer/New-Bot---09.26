@@ -17,6 +17,7 @@ import {
 import { RECOVERY_BATCH } from '../engine.constants.js';
 import { disposeAged, type DisposeContext } from './dispose-waiting.js';
 import { recoverMarket } from './recover-market.js';
+import { isSet } from '../../../platform/is-set.js';
 
 export interface OutageDependencies extends DisposeContext {
   readonly adapters: ExchangeAdapterRegistry<ExchangeAdapter>;
@@ -47,7 +48,7 @@ const probe = async (
   ctx: OutageDependencies,
 ): Promise<void> => {
   const now = ctx.now();
-  if (row.nextTryAt == null || row.nextTryAt > now) return;
+  if (!isSet(row.nextTryAt) || row.nextTryAt > now) return;
   if (!(await claimProbe(row, now))) return;
   try {
     await adapter.checkAvailability();

@@ -1,4 +1,5 @@
 import { botAcceptsSignals, type BotStatus, type OrderSkipReason } from '@app/shared';
+import { isSet } from '../../../platform/is-set.js';
 
 /** What the check needs to know about a held order. */
 export interface HeldOrderFacts {
@@ -48,7 +49,7 @@ export const heldBlocker = ({
   }
   if (bot.status !== 'active') return 'bot_not_active';
   if (!bot.account.isUsable) return 'account_unusable';
-  if (bot.mode !== (order.approvedAt == null ? 'auto' : 'manual')) return 'mode_changed';
+  if (bot.mode !== (isSet(order.approvedAt) ? 'manual' : 'auto')) return 'mode_changed';
   if (strategyStatus === undefined || !botAcceptsSignals(strategyStatus as BotStatus)) {
     return 'bot_not_active';
   }

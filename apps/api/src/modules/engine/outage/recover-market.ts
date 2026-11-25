@@ -4,6 +4,7 @@ import { finishRecovery, type HealthRow } from '../../exchange-health/exchange-h
 import { RECOVERY_BATCH } from '../engine.constants.js';
 import { compactBot } from './compact-bot.js';
 import { disposeWaiting, type DisposeContext } from './dispose-waiting.js';
+import { isSet } from '../../../platform/is-set.js';
 
 /**
  * A market whose check was answered, before anything of it goes out again: every bot's waiting actions are brought up to date by the alerts that
@@ -40,7 +41,7 @@ export const recoverMarket = async (row: HealthRow, ctx: DisposeContext): Promis
   for (const order of left) await disposeWaiting(order, row, ctx);
 
   if (waiting.length === RECOVERY_BATCH) return false;
-  if (row.downSince != null) {
+  if (isSet(row.downSince)) {
     await OrderModel.updateMany(
       { ...market, status: 'submitted', unconfirmedFrom: { $exists: false } },
       { $set: { unconfirmedFrom: ctx.now() } },

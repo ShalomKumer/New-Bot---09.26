@@ -5,6 +5,7 @@ import {
   OUTAGE_RETRY_DELAYS_MS,
   OUTAGE_TRIES,
 } from '../engine/engine.constants.js';
+import { isSet } from '../../platform/is-set.js';
 
 /** Where a series stands after one more failed try, and when it is checked next. */
 export type SeriesStep =
@@ -38,7 +39,7 @@ export const nextSeriesStep = ({
   now: Date;
 }): SeriesStep => {
   const asked = retryAfterMs ?? 0;
-  if (downSince != null || tries >= OUTAGE_TRIES || asked > restOfSeriesMs(tries)) {
+  if (isSet(downSince) || tries >= OUTAGE_TRIES || asked > restOfSeriesMs(tries)) {
     const since = downSince ?? now;
     return {
       state: 'down',

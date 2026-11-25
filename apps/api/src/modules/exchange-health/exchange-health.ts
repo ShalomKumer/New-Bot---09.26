@@ -4,6 +4,7 @@ import { isDuplicateKeyError } from '../../platform/db/mongo-errors.js';
 import { OUTAGE_SAME_SERIES_WITHIN_MS, PROBE_CLAIM_MS } from '../engine/engine.constants.js';
 import { ExchangeHealthModel, type ExchangeHealth } from './exchange-health.model.js';
 import { nextSeriesStep, type SeriesStep } from './outage-schedule.js';
+import { isSet } from '../../platform/is-set.js';
 
 /** One exchange on one network. */
 export interface Market {
@@ -40,12 +41,12 @@ export const healthOf = (market: Market): Promise<HealthRow | null> =>
 
 /** Whether orders of a market with this row go out. */
 export const isAnswering = (row: Pick<ExchangeHealth, 'state'> | null | undefined): boolean =>
-  row == null || row.state === 'up';
+  !isSet(row) || row.state === 'up';
 
 /** Whether a market is in a series that reached `down` and is not over: the action a person asks for now would only wait. */
 export const isInDownSeries = (
   row: Pick<ExchangeHealth, 'state' | 'downSince'> | null | undefined,
-): boolean => !isAnswering(row) && row?.downSince != null;
+): boolean => !isAnswering(row) && isSet(row?.downSince);
 
 /** Makes sure the market has a row, so every change to it can be a compare-and-set. */
 const ensureRow = async (market: Market): Promise<HealthRow> => {
@@ -111,7 +112,7 @@ export const reportOutage = async ({
   for (let round = 0; round < MAX_ROUNDS; round += 1) {
     const row = await ensureRow(market);
     if (row.state !== 'up') {
-      if (retryAfterMs !== undefined && row.nextTryAt != null) {
+      if (retryAfterMs !== undefined && isSet(row.nextTryAt)) {
         const asked = new Date(now.getTime() + retryAfterMs);
         if (asked > row.nextTryAt) await compareAndSet(row, { nextTryAt: asked });
       }
@@ -119,8 +120,8 @@ export const reportOutage = async ({
     }
 
     const carriesOn =
-      row.startedAt != null &&
-      row.recoveredAt != null &&
+      isSet(row.startedAt) &&
+      isSet(row.recoveredAt) &&
       now.getTime() - row.recoveredAt.getTime() < OUTAGE_SAME_SERIES_WITHIN_MS;
     const tries = carriesOn ? row.tries + 1 : 1;
     const downSince = carriesOn ? row.downSince : undefined;

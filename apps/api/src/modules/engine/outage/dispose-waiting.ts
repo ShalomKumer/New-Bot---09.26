@@ -8,6 +8,7 @@ import type { AuditService } from '../../audit/audit.service.js';
 import type { Logger } from '../../../platform/logger.js';
 import { holdOrder } from './hold-order.js';
 import { hasFailedTooOften, waitAfterFailures } from './note-exchange-failure.js';
+import { isSet } from '../../../platform/is-set.js';
 
 export interface DisposeContext {
   readonly logger: Logger;
@@ -23,11 +24,11 @@ export const isTooOldToRunByItself = (
 
 /** Whether the order is the owner's own decision: an approved proposal, or a renewal. */
 export const isOwnersDecision = (order: Pick<OrderRecord, 'approvedAt' | 'resumedAt'>): boolean =>
-  order.approvedAt != null || order.resumedAt != null;
+  isSet(order.approvedAt) || isSet(order.resumedAt);
 
 /** An order that was already too old to be sent when the series began: the outage did not make it late. */
 const wasStaleBefore = (order: OrderRecord, series: Pick<HealthRow, 'startedAt'>): boolean =>
-  series.startedAt != null && order.notAfter < series.startedAt;
+  isSet(series.startedAt) && order.notAfter < series.startedAt;
 
 /**
  * An order that was NOT sent, when its market answers again (docs/engine.md, ADR-7), in this order:
@@ -51,7 +52,7 @@ export const disposeWaiting = async (
     await skipOrder(order, 'pending', 'stale', ctx);
     return;
   }
-  if (series.downSince != null) {
+  if (isSet(series.downSince)) {
     if (isTooOldToRunByItself(order, now)) {
       await holdOrder(order, 'too_old', ctx);
       return;
