@@ -50,11 +50,14 @@ export type ExchangeAdapterFailureReason = 'unreachable' | 'invalid_credentials'
 
 export class ExchangeAdapterError extends Error {
   readonly reason: ExchangeAdapterFailureReason;
+  /** How long the exchange asked us to wait before asking again, when it said. */
+  readonly retryAfterMs?: number;
 
-  constructor(reason: ExchangeAdapterFailureReason, message?: string) {
+  constructor(reason: ExchangeAdapterFailureReason, message?: string, retryAfterMs?: number) {
     super(message ?? `Exchange adapter failed: ${reason}`);
     this.name = 'ExchangeAdapterError';
     this.reason = reason;
+    if (retryAfterMs !== undefined) this.retryAfterMs = retryAfterMs;
   }
 }
 
@@ -81,6 +84,11 @@ export interface ExchangeKeyVerifier {
  * adapter never retries a placement.
  */
 export interface ExchangeTrader {
+  /**
+   * Asks the exchange whether it answers at all: one public request with no key. Resolves when it does and throws an `ExchangeAdapterError`
+   * when it does not. It says nothing about trading: reads can answer while orders are refused (docs/engine.md, ADR-7).
+   */
+  checkAvailability(): Promise<void>;
   /** The free (not locked in an order) amount of an asset, `"0"` when the account holds none. */
   getFreeBalance(credentials: ExchangeCredentials, asset: string): Promise<string>;
   /** The rules of one symbol, or `null` when the exchange does not list it. No key is needed; an adapter may keep the answer for a few minutes. */

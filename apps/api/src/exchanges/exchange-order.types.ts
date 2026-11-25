@@ -78,11 +78,14 @@ export interface MarketSellRequest {
 export class ExchangeOrderError extends Error {
   readonly kind: FailureKind;
   readonly outcomeUnknown: boolean;
+  /** How long the exchange asked us to wait before asking again, when it said. */
+  readonly retryAfterMs?: number;
 
-  constructor(kind: FailureKind, outcomeUnknown: boolean) {
+  constructor(kind: FailureKind, outcomeUnknown: boolean, retryAfterMs?: number) {
     super(`Exchange order failed: ${kind}${outcomeUnknown ? ' (outcome unknown)' : ''}`);
     this.name = 'ExchangeOrderError';
     this.kind = kind;
     this.outcomeUnknown = outcomeUnknown;
+    if (retryAfterMs !== undefined) this.retryAfterMs = retryAfterMs;
   }
 }

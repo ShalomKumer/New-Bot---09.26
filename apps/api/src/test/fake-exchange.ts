@@ -77,6 +77,10 @@ export interface FakeExchange {
   failReads: boolean;
   /** When true, a balance or a rules read cannot be answered. */
   failFacts: boolean;
+  /** When true, the exchange does not answer the question of whether it is there. */
+  failPing: boolean;
+  /** How many times it was asked whether it is there. */
+  pings: number;
   /** The credentials every call was made with. */
   readonly seen: ExchangeCredentials[];
   /** Makes every hidden order visible. */
@@ -105,6 +109,8 @@ export const createFakeExchange = (
     rules: BTCUSDT_RULES,
     failReads: false,
     failFacts: false,
+    failPing: false,
+    pings: 0,
     seen: [],
     reveal: () => hidden.clear(),
     adapter: undefined as unknown as ExchangeAdapter,
@@ -166,6 +172,12 @@ export const createFakeExchange = (
     id: 'binance',
     network,
     verifyApiKey: () => Promise.reject(new Error('not used by the worker')),
+    checkAvailability: () => {
+      fake.pings += 1;
+      return fake.failPing
+        ? Promise.reject(new ExchangeAdapterError('unreachable'))
+        : Promise.resolve();
+    },
     getFreeBalance: (credentials, asset) => {
       fake.seen.push(credentials);
       if (fake.failFacts) return Promise.reject(new ExchangeAdapterError('unreachable'));

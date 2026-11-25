@@ -191,7 +191,7 @@ export const createBinanceOrders = (http: BinanceHttp): BinanceOrderOperations =
 
     if (!answer.ok) {
       const failure = orderFailureOf(answer);
-      throw new ExchangeOrderError(failure.kind, failure.outcomeUnknown);
+      throw new ExchangeOrderError(failure.kind, failure.outcomeUnknown, answer.retryAfterMs);
     }
 
     // A 200 we cannot read as the order we sent is not a failure to place: the order may well exist. That includes one whose fills are

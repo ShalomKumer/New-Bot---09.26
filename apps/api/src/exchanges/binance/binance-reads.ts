@@ -15,7 +15,8 @@ export const bodyOfRead = (answer: HttpAnswer): unknown => {
   const failure = readFailureOf(answer);
   // A clock that is still wrong after the one retry is not the key's fault and not the user's: worth retrying.
   if (failure === 'clock') throw new ExchangeAdapterError('unreachable');
-  if (failure !== undefined) throw new ExchangeAdapterError(failure);
+  if (failure !== undefined)
+    throw new ExchangeAdapterError(failure, undefined, answer.retryAfterMs);
   return answer.body;
 };
 
