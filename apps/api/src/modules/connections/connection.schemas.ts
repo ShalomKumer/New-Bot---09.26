@@ -82,7 +82,7 @@ export type CreateConnectionInput = z.infer<typeof createConnectionSchema>;
 export const switchConnectionAccountSchema = z
   .object({
     ...accountFields,
-    // The tag of the account the user was shown (`accountTokenOf`): the move is refused if the bot
+    // The tag of the account the user was shown (`createAccountTagger`): the move is refused if the bot
     // is on another one by now.
     expectedAccount: z.string().regex(/^[0-9a-f]{32}$/, 'must be an account tag'),
     // Read only for a bot of the real market (the bot's own network): the password and a code.

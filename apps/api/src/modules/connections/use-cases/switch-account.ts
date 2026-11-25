@@ -9,7 +9,8 @@ import {
   exchangeAccountTaken,
   SignalInProgressError,
 } from '../connection.errors.js';
-import { accountTokenOf, isLocked, viewOf, type FailureRecorder } from '../connection.helpers.js';
+import { isLocked, viewOf, type FailureRecorder } from '../connection.helpers.js';
+import type { AccountTagger } from '../connection.tag.js';
 import { ConnectionModel, type Connection } from '../connection.model.js';
 import type { ConnectionService } from '../connection.types.js';
 import { encryptCredentials } from '../exchange-key.js';
@@ -24,6 +25,7 @@ export interface SwitchAccountDependencies {
   readonly failureRecorder: FailureRecorder;
   /** The doors of the real exchange: who may use it, and the proof asked of them. */
   readonly realMoney: RealMoneyAccess;
+  readonly tagOf: AccountTagger;
 }
 
 /**
@@ -37,6 +39,7 @@ export const createSwitchAccount =
     verifyNewAccount,
     failureRecorder,
     realMoney,
+    tagOf,
   }: SwitchAccountDependencies): ConnectionService['switchAccount'] =>
   async (id, input, userId, meta) => {
     const current = await findOneOrThrow(ConnectionModel, id, { userId }, NOT_FOUND_MESSAGE);
@@ -57,7 +60,7 @@ export const createSwitchAccount =
     // from another tab, or by an earlier request whose answer got lost), moving it again would
     // leave whatever is on that account behind without the user ever having seen it. And a
     // signal in flight goes first. The write's filter decides both again, atomically.
-    if (input.expectedAccount !== accountTokenOf(current)) {
+    if (input.expectedAccount !== tagOf(current)) {
       failure('account_changed_concurrently');
       throw accountChanged();
     }
@@ -154,5 +157,5 @@ export const createSwitchAccount =
       },
     });
 
-    return viewOf(connection);
+    return viewOf(connection, tagOf);
   };

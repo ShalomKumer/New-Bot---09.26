@@ -11,6 +11,7 @@ import { NOT_FOUND_MESSAGE } from '../connection.constants.js';
 import { BotNotActiveError, ExchangeAccountNotUsableError } from '../connection.errors.js';
 import { viewOf } from '../connection.helpers.js';
 import { ConnectionModel } from '../connection.model.js';
+import type { AccountTagger } from '../connection.tag.js';
 import type { ConnectionService } from '../connection.types.js';
 import type { RealMoneyAccess } from '../network/real-money-access.js';
 
@@ -18,6 +19,7 @@ export interface ChangeStatusDependencies {
   readonly audit: AuditService;
   /** The doors of the real exchange: turning a bot of the real market on is its owner's. */
   readonly realMoney: RealMoneyAccess;
+  readonly tagOf: AccountTagger;
 }
 
 /**
@@ -25,7 +27,7 @@ export interface ChangeStatusDependencies {
  * and the write is conditioned on what was just checked and checked again after it, so a concurrent change never wins.
  */
 export const createChangeStatus =
-  ({ audit, realMoney }: ChangeStatusDependencies): ConnectionService['changeStatus'] =>
+  ({ audit, realMoney, tagOf }: ChangeStatusDependencies): ConnectionService['changeStatus'] =>
   async (id, input, userId, meta) => {
     const current = await findOneOrThrow(ConnectionModel, id, { userId }, NOT_FOUND_MESSAGE);
     const from = current.status as ConnectionStatus;
@@ -115,5 +117,5 @@ export const createChangeStatus =
       metadata: { from, to: input.status },
     });
 
-    return viewOf(connection);
+    return viewOf(connection, tagOf);
   };

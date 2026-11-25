@@ -16,6 +16,7 @@ import {
 } from '../connection.errors.js';
 import { isSubAccountHeld, toBotSummary, toView } from '../connection.helpers.js';
 import { ConnectionModel } from '../connection.model.js';
+import type { AccountTagger } from '../connection.tag.js';
 import type { ConnectionService } from '../connection.types.js';
 import {
   assertExchangeAvailable,
@@ -33,6 +34,7 @@ export interface CreateConnectionDependencies {
   readonly encryptionKey: Buffer;
   /** The doors of the real exchange: who may use it, and the proof asked of them. */
   readonly realMoney: RealMoneyAccess;
+  readonly tagOf: AccountTagger;
 }
 
 /**
@@ -48,6 +50,7 @@ export const createCreateConnection =
     legal,
     encryptionKey,
     realMoney,
+    tagOf,
   }: CreateConnectionDependencies): ConnectionService['create'] =>
   async (input, userId, meta) => {
     // The market the bot is on, named by the request. Omitted: the testnet. The real exchange is something a person asks for, by name.
@@ -186,7 +189,7 @@ export const createCreateConnection =
         },
       });
 
-      return toView(connection, new Map([[bot._id.toString(), toBotSummary(bot)]]));
+      return toView(connection, new Map([[bot._id.toString(), toBotSummary(bot)]]), tagOf);
     } catch (error) {
       if (isDuplicateKeyOn(error, 'account.exchangeUid')) return refuseTakenAccount();
       // The (user, strategy) index: a second request for the same strategy won the race. Any

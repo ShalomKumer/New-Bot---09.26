@@ -38,7 +38,7 @@ export interface ConnectionAccountSummary {
   readonly label: string;
   readonly subAccountRef: string;
   readonly isUsable: boolean;
-  /** Which sub-account this is, as an opaque tag - see `accountTokenOf`. */
+  /** Which sub-account this is, as an opaque tag - see `createAccountTagger`. */
   readonly token: string;
 }
 

@@ -450,6 +450,20 @@ describe('a bot of the real market that already exists', () => {
     expect(asked).toEqual({ testnet: 0, mainnet: 1 });
   });
 
+  it('answers 503 for a new key when this server has no adapter for the real market - it never falls back to the testnet’s, and the password and the code are not spent', async () => {
+    const bot = await ownerWithBot();
+    const key = await KEY_OF(bot.id);
+    const testnetOnly = appFor(bot.userId, [adapterOf('testnet')]);
+
+    const res = await request(testnetOnly)
+      .put(`/api/connections/${bot.id}/account/key`)
+      .set('Cookie', bot.cookie)
+      .send({ apiKey: key, apiSecret: 'a-brand-new-valid-secret', ...proofOf(bot.secret) });
+
+    expect(res.status).toBe(503);
+    expect(asked).toEqual({ testnet: 0, mainnet: 0 });
+  });
+
   it('does not take a new key from another account, whatever it carries', async () => {
     const bot = await ownerWithBot();
     const key = await KEY_OF(bot.id);

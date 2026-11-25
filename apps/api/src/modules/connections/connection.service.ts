@@ -6,6 +6,7 @@ import { createAuditService } from '../audit/audit.service.js';
 import type { TwoFactorService } from '../auth/two-factor/two-factor.service.js';
 import { createLegalService } from '../legal/legal.service.js';
 import { createFailureRecorder } from './connection.helpers.js';
+import { createAccountTagger } from './connection.tag.js';
 import { createRealMoneyAccess } from './network/real-money-access.js';
 import { createRealMoneyGate } from './network/real-money-gate.js';
 import type { ConnectionService } from './connection.types.js';
@@ -31,7 +32,7 @@ export {
   SameExchangeAccountError,
   SignalInProgressError,
 } from './connection.errors.js';
-export { accountTokenOf } from './connection.helpers.js';
+export { createAccountTagger, type AccountTagger } from './connection.tag.js';
 export type {
   ConnectionAccountSummary,
   ConnectionBotSummary,
@@ -59,6 +60,8 @@ export const createConnectionService = ({
   const audit = createAuditService(logger);
   const legal = createLegalService({ logger });
   const failureRecorder = createFailureRecorder(audit);
+  // The tag of an account is an HMAC under a key of the site: nothing of the exchange's own id can be read back out of it.
+  const tagOf = createAccountTagger(encryptionKey);
   // The one check that both "can this key be the new account" and the move go through, so they cannot disagree.
   const verifyNewAccount = createVerifyNewAccount({ adapters, logger });
   // Who may use the real exchange: the one account the server names, with the password and a code (docs/engine.md, 2026-11-25).
@@ -68,9 +71,17 @@ export const createConnectionService = ({
   });
 
   return {
-    create: createCreateConnection({ adapters, logger, audit, legal, encryptionKey, realMoney }),
-    list: createListConnections(),
-    get: createGetConnection(),
+    create: createCreateConnection({
+      adapters,
+      logger,
+      audit,
+      legal,
+      encryptionKey,
+      realMoney,
+      tagOf,
+    }),
+    list: createListConnections(tagOf),
+    get: createGetConnection(tagOf),
     replaceKey: createReplaceKey({
       adapters,
       logger,
@@ -78,6 +89,7 @@ export const createConnectionService = ({
       encryptionKey,
       failureRecorder,
       realMoney,
+      tagOf,
     }),
     checkAccount: createCheckAccount({ verifyNewAccount, failureRecorder, realMoney }),
     switchAccount: createSwitchAccount({
@@ -86,9 +98,10 @@ export const createConnectionService = ({
       verifyNewAccount,
       failureRecorder,
       realMoney,
+      tagOf,
     }),
-    changeStatus: createChangeStatus({ audit, realMoney }),
-    changeMode: createChangeMode({ audit, twoFactor }),
+    changeStatus: createChangeStatus({ audit, realMoney, tagOf }),
+    changeMode: createChangeMode({ audit, twoFactor, tagOf }),
     remove: createRemoveConnection({ audit }),
   };
 };

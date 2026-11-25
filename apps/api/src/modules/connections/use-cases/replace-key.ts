@@ -8,6 +8,7 @@ import { NOT_FOUND_MESSAGE } from '../connection.constants.js';
 import { accountChanged, ExchangeAccountMismatchError } from '../connection.errors.js';
 import { viewOf, type FailureRecorder } from '../connection.helpers.js';
 import { ConnectionModel } from '../connection.model.js';
+import type { AccountTagger } from '../connection.tag.js';
 import type { ConnectionService } from '../connection.types.js';
 import { encryptCredentials, keyRefusalReason, verifyExchangeKey } from '../exchange-key.js';
 import type { RealMoneyAccess } from '../network/real-money-access.js';
@@ -20,6 +21,7 @@ export interface ReplaceKeyDependencies {
   readonly failureRecorder: FailureRecorder;
   /** The doors of the real exchange: who may use it, and the proof asked of them. */
   readonly realMoney: RealMoneyAccess;
+  readonly tagOf: AccountTagger;
 }
 
 /**
@@ -34,6 +36,7 @@ export const createReplaceKey =
     encryptionKey,
     failureRecorder,
     realMoney,
+    tagOf,
   }: ReplaceKeyDependencies): ConnectionService['replaceKey'] =>
   async (id, input, userId, meta) => {
     // The owner check comes first: a bot that is not the caller's is a 404 before the key goes
@@ -120,5 +123,5 @@ export const createReplaceKey =
       metadata: { exchange },
     });
 
-    return viewOf(connection);
+    return viewOf(connection, tagOf);
   };

@@ -17,11 +17,13 @@ import {
 } from '../connection.errors.js';
 import { viewOf } from '../connection.helpers.js';
 import { ConnectionModel } from '../connection.model.js';
+import type { AccountTagger } from '../connection.tag.js';
 import type { ConnectionService } from '../connection.types.js';
 
 export interface ChangeModeDependencies {
   readonly audit: AuditService;
   readonly twoFactor: TwoFactorService;
+  readonly tagOf: AccountTagger;
 }
 
 /**
@@ -36,7 +38,7 @@ export interface ChangeModeDependencies {
  * automatic is closed by the worker (`engine/proposals/reconcile-proposals.ts`), and the approval refuses it in the meantime.
  */
 export const createChangeMode =
-  ({ audit, twoFactor }: ChangeModeDependencies): ConnectionService['changeMode'] =>
+  ({ audit, twoFactor, tagOf }: ChangeModeDependencies): ConnectionService['changeMode'] =>
   async (id, input, userId, meta: RequestMeta) => {
     const entry = {
       actorUserId: userId,
@@ -93,5 +95,5 @@ export const createChangeMode =
       fail('changed_meanwhile');
       throw modeChangedConcurrently();
     }
-    return viewOf(changed);
+    return viewOf(changed, tagOf);
   };

@@ -14,7 +14,8 @@ import {
   waitForAuditEntry,
 } from '../../test/helpers.js';
 import { UserModel } from '../users/user.model.js';
-import { accountTokenOf } from './connection.helpers.js';
+import { loadEncryptionKey } from '../../platform/crypto/secret-box.js';
+import { createAccountTagger } from './connection.tag.js';
 import { ConnectionModel } from './connection.model.js';
 
 useMemoryMongo();
@@ -111,13 +112,6 @@ const setup = async () => {
   return { cookie, userId, strategy, started, id: started.body.connection.id as string };
 };
 
-/** What a bot of the real market looks like in the database: the same bot, on the other network, with that network's number for its key. */
-const moveToMainnet = (id: string) =>
-  ConnectionModel.updateOne(
-    { _id: id },
-    { $set: { 'account.network': 'mainnet', 'account.exchangeUid': `mainnet-uid-of-${KEY}` } },
-  );
-
 describe('starting a bot names a network', () => {
   it('starts on the testnet when nothing says otherwise, asks only the testnet, and says so everywhere it records the bot', async () => {
     const { started, userId, id } = await setup();
@@ -131,11 +125,9 @@ describe('starting a bot names a network', () => {
 });
 
 describe('a bot stays on the network it was started on', () => {
-  it('asks the adapter of its own network when its key is replaced, and keeps the network', async () => {
+  it('asks the adapter of its own network when its key is replaced, never the real market’s, and keeps the network', async () => {
     const { cookie, id } = await setup();
-    await moveToMainnet(id);
     asked.testnet = 0;
-    asked.mainnet = 0;
 
     const res = await request(app)
       .put(`/api/connections/${id}/account/key`)
@@ -143,18 +135,16 @@ describe('a bot stays on the network it was started on', () => {
       .send({ apiKey: KEY, apiSecret: 'a-brand-new-valid-secret' });
 
     expect(res.status).toBe(200);
-    expect(asked).toEqual({ testnet: 0, mainnet: 1 });
-    expect(res.body.connection.account.network).toBe('mainnet');
-    expect((await ConnectionModel.findById(id).lean())?.account.network).toBe('mainnet');
+    expect(asked).toEqual({ testnet: 1, mainnet: 0 });
+    expect(res.body.connection.account.network).toBe('testnet');
+    expect((await ConnectionModel.findById(id).lean())?.account.network).toBe('testnet');
   });
 
-  it('asks the adapter of its own network when a new account is checked, and moves it to an account of the same network', async () => {
+  it('asks the adapter of its own network when a new account is checked, and moves to an account of the same network - the whole account is written, so the network must be in it', async () => {
     const { cookie, id } = await setup();
-    await moveToMainnet(id);
     const shown = await request(app).get(`/api/connections/${id}`).set('Cookie', cookie);
     const token = shown.body.connection.account.token as string;
     asked.testnet = 0;
-    asked.mainnet = 0;
     const newAccount = {
       exchange: 'binance',
       apiKey: 'another-valid-looking-key',
@@ -166,7 +156,7 @@ describe('a bot stays on the network it was started on', () => {
       .set('Cookie', cookie)
       .send(newAccount);
     expect(checked.status).toBe(200);
-    expect(asked).toEqual({ testnet: 0, mainnet: 1 });
+    expect(asked).toEqual({ testnet: 1, mainnet: 0 });
 
     const moved = await request(app)
       .put(`/api/connections/${id}/account`)
@@ -179,35 +169,14 @@ describe('a bot stays on the network it was started on', () => {
       });
 
     expect(moved.status).toBe(200);
-    expect(asked.testnet).toBe(0);
-    // The whole account is written as one value: the network must be in it, or the move would erase it.
+    expect(asked.mainnet).toBe(0);
+    // The account is written as ONE value: the network must be in it, or the move would erase it from the stored bot.
     const stored = await ConnectionModel.findById(id).lean();
-    expect(stored?.account.network).toBe('mainnet');
-    expect(stored?.account.exchangeUid).toBe('mainnet-uid-of-another-valid-looking-key');
-    expect(moved.body.connection.account.network).toBe('mainnet');
+    expect(stored?.account.network).toBe('testnet');
+    expect(stored?.account.exchangeUid).toBe('testnet-uid-of-another-valid-looking-key');
+    expect(moved.body.connection.account.network).toBe('testnet');
     const entry = await waitForAuditEntry({ action: 'connection.account_switch' });
-    expect(entry.metadata).toMatchObject({ network: 'mainnet' });
-  });
-
-  it('answers that the exchange is not available when the bot’s own network has no adapter - it never falls back to the other market', async () => {
-    const { cookie, id } = await setup();
-    await moveToMainnet(id);
-    const testnetOnly = createApp({
-      env,
-      logger: createTestLogger(env),
-      isDatabaseConnected: () => true,
-      exchangeAdapters: [adapterOf('testnet')],
-    });
-    asked.testnet = 0;
-    asked.mainnet = 0;
-
-    const res = await request(testnetOnly)
-      .put(`/api/connections/${id}/account/key`)
-      .set('Cookie', cookie)
-      .send({ apiKey: KEY, apiSecret: 'a-brand-new-valid-secret' });
-
-    expect(res.status).toBe(503);
-    expect(asked).toEqual({ testnet: 0, mainnet: 0 });
+    expect(entry.metadata).toMatchObject({ network: 'testnet' });
   });
 });
 
@@ -233,7 +202,10 @@ describe('the same number on the two networks', () => {
     ).rejects.toThrow(/E11000/);
 
     const tag = (network: string) =>
-      accountTokenOf({ _id: bot._id, account: { exchange, network, exchangeUid } } as never);
+      createAccountTagger(loadEncryptionKey(env.ENCRYPTION_KEY))({
+        _id: bot._id,
+        account: { exchange, network, exchangeUid },
+      } as never);
     expect(tag('testnet')).not.toBe(tag('mainnet'));
   });
 });
