@@ -34,6 +34,16 @@ export const PANEL_EMPTY = {
 export const PANEL_MANAGE = 'ניהול';
 export const manageLabel = (botName: string): string => `${PANEL_MANAGE} הבוט ${botName}`;
 
+/** The link of a row to the page of that bot (docs/design/data-pages.md): the details, which hold the mode and the proposal. Turning off and deleting stay on the bots page. */
+export const PANEL_DETAILS = 'פרטים';
+export const detailsLabel = (botName: string): string => `${PANEL_DETAILS} על הבוט ${botName}`;
+
+/** The note for proposals that wait: what they are, and that nothing is sent until the person decides. */
+export const waitingNote = (count: number): string =>
+  count === 1
+    ? 'הצעה אחת ממתינה לאישורכם. לא נשלחת לבורסה פקודה בלי אישור, וההצעה פגה אם לא תחליטו.'
+    : `${String(count)} הצעות ממתינות לאישורכם. לא נשלחת לבורסה פקודה בלי אישור, וכל הצעה פגה אם לא תחליטו.`;
+
 /** The text of the link from a note to the bots page. It is its own words, not the section's heading: renaming the one must not rename the other. */
 export const PANEL_TO_BOTS = 'הבוטים שלי';
 

@@ -198,6 +198,7 @@ const startBody = (botId: string, overrides: Record<string, unknown> = {}) => {
     apiKey: `a-valid-looking-key-${keyCounter}`,
     apiSecret: 'a-valid-looking-secret',
     riskAccepted: RISK_ACCEPTED,
+    mode: 'manual',
     ...overrides,
   };
 };
@@ -650,6 +651,8 @@ describe('POST /api/connections - starting a bot', () => {
       { ...startBody(botId), exchangeUid: 'uid-chosen-by-the-client' },
       { ...startBody(botId), permissions: { canWithdraw: false } },
       { ...startBody(botId), status: 'paused' },
+      // The mode is not preselected: a start that names none is not made.
+      { ...startBody(botId), mode: undefined },
     ];
     for (const body of bodies) {
       const res = await request(app).post('/api/connections').set('Cookie', user).send(body);

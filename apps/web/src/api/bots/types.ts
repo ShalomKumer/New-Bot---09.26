@@ -110,7 +110,21 @@ export interface CreateConnectionInput {
   readonly apiSecret: string;
   /** The version of the risk disclosure that was on screen when the box for this bot was ticked. */
   readonly riskAccepted: string;
+  /** How the bot trades: chosen by the person, never preselected, and never absent. */
+  readonly mode: ConnectionMode;
 }
+
+/**
+ * Changing how a bot trades. To `manual` is one press. To `auto` the person proves who they are again: the password, and the code of
+ * two-factor when the account has it.
+ */
+export type ChangeConnectionModeInput =
+  | { readonly mode: 'manual' }
+  | {
+      readonly mode: 'auto';
+      readonly currentPassword: string;
+      readonly twoFactorCode?: string;
+    };
 
 /**
  * A new key for the sub-account a bot already runs on. Nothing else travels with it: the exchange

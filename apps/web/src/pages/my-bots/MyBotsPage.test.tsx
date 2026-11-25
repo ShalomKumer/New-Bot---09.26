@@ -325,12 +325,16 @@ describe('MyBotsPage', () => {
       },
     );
 
-    it('falls back to a generic name when the strategy is gone altogether, and does not send anyone to a page that is gone', async () => {
+    it('falls back to a generic name when the strategy is gone altogether, and does not send anyone to the strategy’s page, which is gone', async () => {
       renderPage(oneBot(null));
       await waitForLoaded();
 
       expect(screen.getByRole('switch', { name: 'אסטרטגיה שהוסרה' })).toBeInTheDocument();
-      expect(screen.queryByRole('link', { name: 'אסטרטגיה שהוסרה' })).not.toBeInTheDocument();
+      // The name leads to the BOT's own page, which stays; never to /strategies/..., which is not there any more.
+      expect(screen.getByRole('link', { name: 'אסטרטגיה שהוסרה' })).toHaveAttribute(
+        'href',
+        '/bots/conn-1',
+      );
     });
 
     it('says nothing about a strategy that is active', async () => {

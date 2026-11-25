@@ -91,6 +91,18 @@ const byCode: Readonly<Record<string, string>> = {
     'חשבון המסחר של הבוט השתנה בינתיים (למשל בלשונית אחרת). בדקו מה מחובר עכשיו ונסו שוב',
   ALREADY_CONNECTED_TO_BOT: 'כבר יש לכם בוט על האסטרטגיה הזו',
 
+  // manual mode: each code has its own words, because the page decides what to do from the code and never from the status
+  PROPOSAL_NOT_WAITING:
+    'ההצעה כבר לא ממתינה: ההחלטה נעשתה בינתיים (אולי בלשונית אחרת), או שאות חדש סגר אותה. לא נשלח דבר ממה שניסיתם עכשיו',
+  PROPOSAL_EXPIRED: 'ההצעה פגה לפני שהאישור הגיע, ולכן לא נשלח דבר',
+  PROPOSAL_NOT_TRADABLE:
+    'הבוט לא יכול לסחור בהצעה הזו כרגע (הוא הושהה, הועבר לחשבון אחר או שהמפתח נדחה). לא נשלח דבר',
+  PROPOSAL_NOT_RECORDED: 'ההחלטה לא בוצעה, כי אי אפשר היה לרשום אותה ביומן האבטחה. אפשר לנסות שוב',
+  MODE_UNCHANGED: 'הבוט כבר במצב הזה',
+  MODE_CHANGED_CONCURRENTLY: 'מצב הבוט השתנה בינתיים. בדקו אותו ונסו שוב',
+  MODE_CHANGE_NOT_RECORDED:
+    'המצב לא שונה, כי אי אפשר היה לרשום את השינוי ביומן האבטחה. אפשר לנסות שוב',
+
   // connection guide
   GUIDE_VERSION_CONFLICT: 'המדריך שונה בינתיים על ידי מישהו אחר. טענו אותו מחדש ונסו שוב',
   GUIDE_IMAGE_UNKNOWN: 'אחת התמונות במדריך כבר לא קיימת. הוסיפו אותה מחדש',

@@ -164,6 +164,7 @@ describe('App routing', () => {
 
   it.each([
     '/bots',
+    '/bots/conn-1',
     '/bots/conn-1/switch-account',
     '/strategies',
     '/strategies/bot-1',
@@ -180,6 +181,22 @@ describe('App routing', () => {
     renderAt('/bots', client);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'בוטים' })).toBeVisible();
+  });
+
+  it('serves the page of one bot to a verified user, and to one with documents to accept: seeing, deciding and stopping are never closed', async () => {
+    const botsClient = createFakeBotsClient();
+    botsClient.getConnection.mockResolvedValue(sampleConnection({ id: 'conn-1', mode: 'manual' }));
+    for (const legalPending of [[], ['privacy' as const]]) {
+      const client = createFakeAuthClient();
+      client.me.mockResolvedValue(sampleUser({ emailVerified: true, legalPending }));
+
+      const { unmount } = renderAppRoutes('/bots/conn-1', { client, botsClient });
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'BTC 1D · אסטרטגיה 1' }),
+      ).toBeVisible();
+      unmount();
+    }
   });
 
   it('serves the account page to a verified user', async () => {
@@ -376,17 +393,14 @@ describe('App routing', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'התחלת מסחר' })).toBeVisible();
   });
 
-  it.each(['/connections', '/bots/bot-1'])(
-    'no longer serves the retired route %s',
-    async (path) => {
-      const client = createFakeAuthClient();
-      client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
+  it.each(['/connections'])('no longer serves the retired route %s', async (path) => {
+    const client = createFakeAuthClient();
+    client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
 
-      renderAt(path, client);
+    renderAt(path, client);
 
-      expect(await screen.findByRole('heading', { level: 1, name: 'הדף לא נמצא' })).toBeVisible();
-    },
-  );
+    expect(await screen.findByRole('heading', { level: 1, name: 'הדף לא נמצא' })).toBeVisible();
+  });
 
   it('keeps the new-strategy page behind sign-in', async () => {
     renderAt('/strategies/new');

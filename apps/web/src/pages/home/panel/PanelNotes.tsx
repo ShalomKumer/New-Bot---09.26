@@ -1,11 +1,17 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { Connection } from '../../../api/botsClient.js';
-import { AlertTriangleIcon } from '../../../dna/icons/icons.js';
+import { useWaitingProposals } from '../../../contexts/WaitingProposalsContext.js';
+import { AlertCircleIcon, AlertTriangleIcon } from '../../../dna/icons/icons.js';
 import { buttonClassName, textActionClassName } from '../../../dna/ui/buttons/buttonStyles.js';
 import { Alert } from '../../../dna/ui/feedback/Alert.js';
 import { HOME_PENDING_LINK, HOME_PENDING_NOTICE } from '../../../home/content.js';
-import { manageLabel, PANEL_MANAGE, PANEL_TO_BOTS } from '../../../home/panelContent.js';
+import {
+  manageLabel,
+  PANEL_MANAGE,
+  PANEL_TO_BOTS,
+  waitingNote,
+} from '../../../home/panelContent.js';
 import { isLinkLost, isStrategyOff, strategyCameBack } from '../../../lib/bots/botState.js';
 import {
   LOST_LINK_SUMMARY,
@@ -30,6 +36,8 @@ interface NoteWithLinkProps {
   readonly linkLabel: string;
   /** What the link is called when its visible word is not enough (it names the bot); the visible word is inside it. */
   readonly linkName?: string;
+  /** Where the link goes: the bots page, unless the note is about one bot's page. */
+  readonly to?: string;
 }
 
 /**
@@ -37,11 +45,11 @@ interface NoteWithLinkProps {
  * action centres itself in a flex column, and the link then sat in the middle of the note (found in the browser walk). The negative start
  * margin takes back the link's own padding, so its words line up with the sentence above.
  */
-const NoteWithLink = ({ children, linkLabel, linkName }: NoteWithLinkProps) => (
+const NoteWithLink = ({ children, linkLabel, linkName, to = '/bots' }: NoteWithLinkProps) => (
   <div>
     <p className="text-pretty">{children}</p>
     <Link
-      to="/bots"
+      to={to}
       {...(linkName === undefined ? {} : { 'aria-label': linkName })}
       className={textActionClassName('link', '-ms-2.5')}
     >
@@ -63,6 +71,8 @@ const NoteWithLink = ({ children, linkLabel, linkName }: NoteWithLinkProps) => (
  * each is said once. The empty region takes back the gap the column leaves after it (`panelLayout.ts`), so it leaves no hole.
  */
 export const PanelNotes = ({ documentsPending, connections }: PanelNotesProps) => {
+  const { count: waiting, connectionIds } = useWaitingProposals();
+  const onlyWaiting = waiting === 1 ? [...connectionIds][0] : undefined;
   const switchedOff = connections?.filter(isStrategyOff) ?? [];
   const lostLink = connections?.some(isLinkLost) ?? false;
   const cameBack = connections?.some(strategyCameBack) ?? false;
@@ -80,6 +90,17 @@ export const PanelNotes = ({ documentsPending, connections }: PanelNotesProps) =
         </Alert>
       )}
       <div role="status" className={`flex flex-col gap-2.5 ${EMPTY_REGION_TAKES_ITS_GAP_BACK}`}>
+        {/* What waits for a decision is where the person already is, in words and not only a number (rule 27 of docs/design/data-pages.md). */}
+        {waiting > 0 && (
+          <Alert tone="info" silent icon={AlertCircleIcon}>
+            <NoteWithLink
+              linkLabel={PANEL_TO_BOTS}
+              {...(onlyWaiting === undefined ? {} : { to: `/bots/${onlyWaiting}` })}
+            >
+              {waitingNote(waiting)}
+            </NoteWithLink>
+          </Alert>
+        )}
         {switchedOff.length >= GROUPED_FROM ? (
           <Alert tone="error" silent icon={AlertTriangleIcon}>
             <NoteWithLink linkLabel={PANEL_TO_BOTS}>

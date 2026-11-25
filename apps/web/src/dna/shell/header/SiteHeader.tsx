@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import { useAuth } from '../../../contexts/AuthContext.js';
 import { useUnreadCount } from '../../../contexts/UnreadCountContext.js';
+import { useWaitingProposals } from '../../../contexts/WaitingProposalsContext.js';
 import { useBarLinks } from '../../../hooks/useBarLinks.js';
 import { useMenuDisclosure } from '../../../hooks/useMenuDisclosure.js';
 import { SIGN_OUT_FAILED_MESSAGE } from '../../../hooks/useSignOut.js';
+import { waitingSignWords } from '../../../lib/bots/proposalWords.js';
 import { signWords } from '../../../lib/signWords.js';
 import { Menu2Icon, XIcon } from '../../icons/icons.js';
 import { Alert } from '../../ui/feedback/Alert.js';
 import { AccountLink } from './AccountLink.js';
 import { BrandLink } from './BrandLink.js';
 import { CountBadge } from './CountSign.js';
-import { HeaderLinks } from './HeaderLinks.js';
+import { HeaderLinks, type BarSigns } from './HeaderLinks.js';
 import { HeaderMenu } from './HeaderMenu.js';
 import { iconButton, PLACE, placeOf } from './headerStyles.js';
 import { SignOutButton } from './SignOutButton.js';
@@ -27,7 +29,19 @@ export const SiteHeader = () => {
   const links = useBarLinks();
   const { user } = useAuth();
   const { count, kind } = useUnreadCount();
-  const sign = { count, words: signWords(kind, count) };
+  const waiting = useWaitingProposals();
+  const signs: BarSigns = {
+    messages: { count, words: signWords(kind, count) },
+    proposals: { count: waiting.count, words: waitingSignWords(waiting.count) },
+  };
+  // On a narrow screen the links are in the menu, and the menu button carries both numbers as ONE: their sum, and the words of each.
+  const menuCount = count + waiting.count;
+  const menuWords = [
+    count > 0 ? signs.messages.words : null,
+    waiting.count > 0 ? signs.proposals.words : null,
+  ]
+    .filter((words) => words !== null)
+    .join(', ');
   const place = links === null ? 'regular' : placeOf(links.length);
   const { open, toggle, barRef, buttonRef } = useMenuDisclosure();
   const [signOutFailed, setSignOutFailed] = useState(false);
@@ -38,7 +52,7 @@ export const SiteHeader = () => {
         <div className="flex min-h-16 items-center justify-between gap-2">
           <BrandLink />
           <div className="flex min-w-0 items-center gap-1">
-            {links !== null && <HeaderLinks links={links} place={place} sign={sign} />}
+            {links !== null && <HeaderLinks links={links} place={place} signs={signs} />}
             <AccountLink place={place} />
             <SignOutButton onFailed={setSignOutFailed} />
             <ThemeButton />
@@ -49,11 +63,11 @@ export const SiteHeader = () => {
                 onClick={toggle}
                 aria-expanded={open}
                 aria-controls="mobile-menu"
-                aria-label={count === 0 ? 'תפריט' : `תפריט, ${sign.words}`}
+                aria-label={menuCount === 0 ? 'תפריט' : `תפריט, ${menuWords}`}
                 className={`${iconButton} relative ${PLACE[place].menuButton}`}
               >
                 {open ? <XIcon /> : <Menu2Icon />}
-                <CountBadge count={count} />
+                <CountBadge count={menuCount} />
               </button>
             )}
           </div>
@@ -67,7 +81,7 @@ export const SiteHeader = () => {
           <HeaderMenu
             links={links}
             place={place}
-            sign={sign}
+            signs={signs}
             withAccount={user?.emailVerified === true}
           />
         )}

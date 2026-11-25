@@ -1,7 +1,7 @@
 import { NavLink } from 'react-router';
 import type { BarLink } from '../../../hooks/useBarLinks.js';
 import { CountSign } from './CountSign.js';
-import type { BarSign } from './HeaderLinks.js';
+import type { BarSigns } from './HeaderLinks.js';
 import { menuRow, PLACE } from './headerStyles.js';
 
 /**
@@ -13,12 +13,12 @@ import { menuRow, PLACE } from './headerStyles.js';
 export const HeaderMenu = ({
   links,
   place,
-  sign,
+  signs,
   withAccount,
 }: {
   readonly links: readonly BarLink[];
   readonly place: keyof typeof PLACE;
-  readonly sign: BarSign;
+  readonly signs: BarSigns;
   readonly withAccount: boolean;
 }) => {
   const firstAdmin = links.findIndex((link) => link.to.startsWith('/admin'));
@@ -32,7 +32,9 @@ export const HeaderMenu = ({
         >
           <NavLink to={link.to} className={menuRow}>
             {link.label}
-            {link.sign === true && <CountSign count={sign.count} words={sign.words} />}
+            {link.sign !== undefined && (
+              <CountSign count={signs[link.sign].count} words={signs[link.sign].words} />
+            )}
           </NavLink>
         </li>
       ))}

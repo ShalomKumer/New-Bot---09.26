@@ -30,8 +30,8 @@ is legal advice.
 
 **Not in this stage**
 
-- Mainnet and real money: stage 7, after the release conditions.
-- Real TradingView alerts: in stage 7, once the server is hosted at a real address. In stage 5 a local script sends them (below).
+- Mainnet and real money: stage 7, after the release conditions - except the owner's own account, capped, in `feature/exchange-mainnet` (decided 2026-11-24, "The order to real money").
+- Real TradingView alerts: in stage 7, once the server is hosted at a real address. In stage 5 a local script sends them (below); since 2026-11-24 the first public server comes earlier, with `chore/staging-environment` ("The order to real money").
 - Choosing the size of a trade, short selling and limit orders. A bot is long-only: a buy spends all the dollars in its sub-account and a
   sell sells all the coin, each as a market order.
 - The pages of numbers (a bot's balance, its trades, a strategy's history): stage 6.
@@ -66,7 +66,7 @@ Each of these was the recommendation, chosen from options the user was shown. La
    every bot has the choice. They are deleted in `feature/engine-manual-api`, with the user's yes for the deletion itself, and until then
    a bot with no mode is never traded. (First decided as "existing bots are manual".)
 6. **Between the merge of the manual API and the merge of its pages,** a start request with no mode starts a manual bot. This is
-   temporary: a test marks it, and `feature/web-manual-mode` makes the mode required.
+   temporary: a test marks it, and `feature/web-manual-mode` makes the mode required. _Ended 2026-11-24:_ `mode` is required to start a bot.
 
 **The alert (the reminder of 2026-10-27):**
 
@@ -76,7 +76,7 @@ Each of these was the recommendation, chosen from options the user was shown. La
 9. **Only TradingView's published IP addresses are accepted.** The list is configuration, not code, and it is off in development and in
    the tests. A refused alert is written to the security log.
 10. **In stage 5 a local script sends the alerts.** It sends a TradingView-shaped alert to the local server, against the testnet, so
-    nothing is opened to the internet.
+    nothing is opened to the internet. _Amended 2026-11-24:_ `chore/staging-environment` opens a public server (still on the testnet) once the pages of manual mode are built.
 
 **The map:**
 
@@ -105,6 +105,19 @@ Each of these was the recommendation, chosen from options the user was shown.
 3. **Approving a proposal is open to an owner who has not accepted the newest documents.** An approved sell is the way out of a position, and the owner of an automatic bot keeps trading in the same case (decision 1 of 2026-11-23). Turning a bot to automatic does need the documents. The lawyer confirms.
 4. **The cap of a waiting proposal is 24 hours** (`PROPOSAL_EXPIRES_AFTER_MS`), counted from the alert; the warning is from 30 minutes (`PROPOSAL_WARN_AFTER_MS`).
 5. **The branch is measured as 3 points, not 2** (the plan said so and the user approved it): the map is 17 points.
+
+## The order to real money (decided 2026-11-24)
+
+The user asked to put the site on a server outside their machine, to test the connection to real trading accounts, and to reach production as early as it can be done safely. The testnet is not a real account (it reports a withdrawal flag for every account, decision 11), and a public server shows what a laptop cannot: HTTPS, a mail provider, Google's redirect, TradingView reaching the webhook, the number of proxies. The order, approved by the user:
+
+1. **`feature/web-manual-mode`.** Without its pages nothing can be approved, or switched, from a browser.
+2. **`chore/staging-environment`:** a public server under the production rules, with no money. `NODE_ENV` is only `development`, `test` or `production` today. Production refuses `BINANCE_NETWORK`, so every key is refused; development accepts an empty webhook allowlist and a console mailer. A public server can be neither, so the plan adds a staging mode that keeps every production rule and allows the testnet. The address of the site is chosen there, before any alert exists: the name of the site is a brand in three places of the code and is cheap to change, but every TradingView alert holds the webhook's address.
+3. **`feature/exchange-mainnet`:** the real Binance adapter. `GET /sapi/v1/account/apiRestrictions` refuses a key that can withdraw or transfer and requires spot trading (a release condition, `docs/roadmap.md`), the user decides how to allowlist our address, and the testnet and mainnet uids are kept apart. It is **gated**: only the owner's own account may connect a real key, and every order has a hard cap; everyone else stays on the testnet. Planned on Opus, with the advisor and a QA agent.
+4. **`feature/engine-connectivity` and `feature/engine-durable-mail`,** after the first real walk. Until the monitor exists a rejected account is marked unusable and written to the log, and the owner is not told; with one owner, they watch it themselves.
+
+Never skipped, even on the fast road: `NODE_ENV=production` (or the staging mode) on the server, `pnpm db:indexes` before the first start, one restore of a backup tried, and the advisor and a QA agent on the mainnet branch. What belongs to opening to the public stays in stage 7: the real business details, the lawyer on the texts (and on whether trading the owner's own account alone is enough - not claimed here), the retention periods, the contact form's captcha and mail, the alerts on the operator's window.
+
+**Points.** `chore/staging-environment` and `feature/exchange-mainnet` are measured in their own plans and count toward stage 7 ("Ready for real money": hosting and deploy), which keeps its own map until it opens. The stage 5 map below keeps seven branches and is 18 points since `feature/web-manual-mode` was measured as 3; the stage stays open until its last two branches are done.
 
 ## The alert contract
 
@@ -310,6 +323,16 @@ the alert:
 - **Known limits, kept on purpose:** the cleanup reads at most 500 waiting proposals a tick (`PROPOSALS_PER_TICK`); a proposal is closed by the worker within a tick, and until then the approval's own check refuses it; the list shows `waiting` proposals only (the history is stage 6); no size is stored, because an order is always the whole balance; nothing tells the owner by mail that a proposal waits (the site is the channel, built in `feature/web-manual-mode`; a mail would come with the outbox); a start with no mode is manual until the start page asks for the choice, and a test marks it; `pnpm bot:auto` still skips the password, for the testnet only. An approval whose order the request could not write waits for the worker: if the worker is down for more than ten minutes the order ends `skipped` as stale while the proposal reads `approved` - the page of `feature/web-manual-mode` must show the order's outcome beside the approval. A proposal being settled at the very moment its bot is deleted can leave a closed (`replaced` or `cancelled_out`) row of the gone bot until the account is erased; the cleanup removes orphans in the waiting state only. The QA agent and both reviews found nothing else (no blocker, no major).
 - **Tested by removing each rule once** (about forty-five): each unique index, the documents gate for automatic, the password, the code, the code's first place, the condition on the mode read, the same-mode refusal, the same-side and other-side rules, the guard on every close, the cut-off finish of both pairs, the older-signal rule, the retry on the one-waiting index, the idempotency check, the gate before a proposal, the attempt given back, who holds a signal, the claim's wait, the cap by the database's clock, every row of the lifecycle table, the order's validity from the approval, the finished-approvals filter, the record-first of an approval, a skip and a deletion, and the script's selection.
 
+### What `feature/web-manual-mode` built (2026-11-24)
+
+- **Where:** the web app (`apps/web/src/pages/bot/` - the page `/bots/:id`; `trading/ModeChoice.tsx` and `GuideFlow`'s mode step; `dna/ui/fields/RadioCards.tsx`; `contexts/WaitingProposalsContext.tsx`; `api/proposals/`; `lib/bots/modeWords.ts` and `proposalWords.ts`), and two small changes of the API: `mode` is REQUIRED to start a bot (in the create schema only - the stored field stays optional, because the bots made before the choice existed are still read, and `pnpm bots:clear-test` deletes them), and `GET /api/proposals/last?connectionId=`, the newest decision of one of the person's own bots within a day with the `status`, the `skipReason` and the `failureKind` of the order an approval made (a strict shared view: never the exchange's text, an amount or an id; another's bot reads like a missing one; the index `{connectionId, decidedAt}` is in `pnpm db:indexes`).
+- **The mode step.** It sits right after the exchange: two radio cards, each saying what it does and what it costs, nothing chosen. The choice lives in the page's memory and NEVER in the address: until one is made the mode's step is the only screen, so a link or a refresh at a later step lands on it (and the address is brought back with a replace, so choosing a card does not move the person on). The dots after it are `aria-disabled`, with the reason in their names. The mode travels with the key, in the one request that starts the bot. The path that moves a bot has no such step: the bot keeps its mode.
+- **The bot's page** (`/bots/:id`, open while documents wait): the strategy, the pair, the exchange, the two flags (what the bot is doing and how it trades) and "שינוי מצב המסחר". For a manual bot the proposal card: the act and its size, the alert's price, and three moments in absolute time (the alert, the hour the price may have changed from, the cap) - never a countdown; the one filled button is "אישור הפקודה", beside the outline "דילוג על ההצעה". A decision is ONE request even when pressed twice in one tick (a ref, not only the state). The approval is closed while the bot cannot trade; skipping never is. After a decision the page reads the proposal and the last decision again and shows what became of the ORDER - never just "approved". It is said from closed lists, an order that may have been sent (`unconfirmed`) is never "no trade", and an approval whose order is not written yet says so in its own words.
+- **The dialog that changes the mode:** to manual, one press; to automatic, the password (and the code with two-factor) in a form the confirming button submits (`ConfirmDialog` got an additive `formId`: Enter does what the button does and never cancels). The password is dropped from memory the moment the request is answered, whatever the answer; a Google-only account is told to add a password first; a mode that is not what the page showed (another tab) closes the question and says so.
+- **The number of proposals that wait:** on "בוטים" (words for a screen reader, the digit hidden, never a live region), as the SUM with the conversations' number on the phone's menu button (its name says both), as a flag and a note on the signed-in home, and as a flag on the bots page. It is read when a page loads, and only for an account with a verified address.
+- **Decided by me, for the user to see** (the approved sketch could not show them): the card always prints the hour from which the price may have changed - the page does not update, so a card loaded at minute 29 and approved at 45 never showed the warning; after an approval the announcer says "האישור התקבל, הפקודה ממתינה לשליחה לבורסה" and not "נשלחה" (the worker sends it, H1); the menu button's number is a sum; the dialog's first choice for a bot with no mode is manual (the safe one).
+- **Known limits, kept on purpose:** no live update (a proposal that arrives while a page is open does not appear; the sign is read on load, as the design says); only the last decision of the past day is shown (the history is stage 6); the page does not follow an order to its end; the editor of the guide is a page of its own, so an operator who edits a guide in the middle of the start path chooses the mode again; **the start path, the bot's page and the dialog were not walked in a signed-in browser** (the pane is not signed in, and no test account was made on the user's development database) - the radio cards were walked in the development gallery, and the rest is covered by tests through the DOM.
+
 ## The account monitor
 
 1. **A key that stops working pauses its bot.** Each connected account is checked on a period, through `ExchangeAdapter.verifyApiKey`.
@@ -334,7 +357,7 @@ the alert:
 
 ## Rules every branch keeps
 
-1. **Testnet only.** Production refuses `BINANCE_NETWORK`, and nothing in this stage names mainnet.
+1. **Testnet only, until `feature/exchange-mainnet`.** Production refuses `BINANCE_NETWORK`, and nothing in this stage names mainnet. _Amended 2026-11-24:_ `chore/staging-environment` adds a staging mode that keeps every production rule and allows the testnet; `feature/exchange-mainnet` lifts this rule for the owner's own account alone, with a cap on every order.
 2. **Money is a string end to end.** Arithmetic on an amount follows the exchange's rounding rules and uses a decimal library under an
    allow-listed licence (C4) if one is needed; never `Number`.
 3. **One order per signal per bot.** The unique index, a deterministic `clientOrderId`, and a question to the exchange before anything is
@@ -489,7 +512,7 @@ The worker can die at any moment, and the exchange's replies can be lost after i
 - **Harder:** a person who looks at an order sees states they have to be told about; stage 6 words them. A sent order of a bot that moved cannot be resolved.
 - **Revisit:** the numbers (`engine.constants.ts`) with real traffic; whether an `unconfirmed` order should pause its bot (it needs the pause reason of `feature/engine-connectivity`).
 
-## The map (17 points)
+## The map (18 points)
 
 In this order; each branch is planned and approved on its own, and the map changes only with the user's yes. Sizes count 1 / 2 / 3.
 
@@ -499,7 +522,7 @@ In this order; each branch is planned and approved on its own, and the map chang
 | 2   | `feature/exchange-orders`     | 2      | The adapter learns to trade on the testnet: balances, the symbol's rules (step, minimum), market buy by amount and sell by quantity, an order read by our id; the testnet-only exception (decision 11); the walk the user asked for on 2026-09-20 (start a bot, pause and resume it, delete it, against the real testnet) | C4 (if a library)      | Yes (money)          |
 | 3   | `feature/engine-worker`       | 3      | The worker process: claim, fan-out, the order kept per bot, the swap lock, execution, the reaper, the cap; automatic bots trade end to end on the testnet from the local sender                                                                                                                                           | L8 (order fields)      | Yes (money, indexes) |
 | 4   | `feature/engine-manual-api`   | 3      | The mode, the proposals and their two indexes, approval and skip, the lifecycle table, the mode change with the password or the code, the personal-data map and the privacy policy's version                                                                                                                              | L1, L8, L9, S3         | Yes (money, auth)    |
-| 5   | `feature/web-manual-mode`     | 2      | The mode step of the start-trading path, the proposal card, the mode dialog and the sign on "בוטים", from `docs/design/data-pages.md`; the mode becomes required                                                                                                                                                          | A1, A3, A4, A5, H1, S9 | No (pages)           |
+| 5   | `feature/web-manual-mode`     | 3      | The mode step of the start-trading path, `/bots/:id` (the bot's page, without numbers) with the proposal card and the mode dialog, and the sign on "בוטים", from `docs/design/data-pages.md`; the mode becomes required                                                                                                   | A1, A3, A4, A5, H1, S9 | No (pages)           |
 | 6   | `feature/engine-connectivity` | 2      | The account monitor and its pause reason, the way back to `paused`, the notice and the mail                                                                                                                                                                                                                               | L8                     | Decided in its plan  |
 | 7   | `feature/engine-durable-mail` | 2      | The outbox with retries for every mail the engine sends, classified and erased with the account                                                                                                                                                                                                                           | L8, L9                 | No                   |
 
@@ -508,7 +531,8 @@ Why this order:
 - the intake first, so that signals exist;
 - the adapter's orders before the worker, so that the worker has something to call;
 - automatic trading before manual, because manual trades through the same path;
-- the monitor and the outbox last, because they only make the earlier branches safer and change nothing they built.
+- the monitor and the outbox last, because they only make the earlier branches safer and change nothing they built;
+- since 2026-11-24, between the pages of manual mode and the monitor, the road to real money: a staging server, then the owner's own real account with a cap ("The order to real money", above; those two branches count toward stage 7 and are not rows of this table).
 
 ## Open for the user and the lawyer
 

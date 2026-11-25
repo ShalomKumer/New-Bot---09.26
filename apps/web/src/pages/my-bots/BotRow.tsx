@@ -1,8 +1,12 @@
 import { Link } from 'react-router';
+import { useWaitingProposals } from '../../contexts/WaitingProposalsContext.js';
 import { EXCHANGE_NAMES } from '@app/shared';
 import { Num } from '../../dna/ui/Num.js';
+import { Flag } from '../../dna/ui/feedback/Flag.js';
+import { modeWordsOf } from '../../lib/bots/modeWords.js';
+import { WAITING_FLAG } from '../../lib/bots/proposalWords.js';
 import { TextButton } from '../../dna/ui/buttons/TextButton.js';
-import { textActionClassName } from '../../dna/ui/buttons/buttonStyles.js';
+import { inlineLinkClassName, textActionClassName } from '../../dna/ui/buttons/buttonStyles.js';
 import { ConfirmDialog } from '../../dna/ui/dialog/ConfirmDialog.js';
 import { Alert } from '../../dna/ui/feedback/Alert.js';
 import { SeriousNote } from '../../dna/ui/feedback/SeriousNote.js';
@@ -66,6 +70,7 @@ export const BotRow = (props: BotRowProps) => {
   } = useBotRow(props);
 
   const name = strategy?.name ?? UNKNOWN_STRATEGY_NAME;
+  const proposalWaits = useWaitingProposals().connectionIds.has(connection.id);
   const blocked = heldNote !== null || confirming || confirmingOff || editing;
   // A blocked switch says why in words tied to it (`aria-describedby`): the note of the bot, or the form that is open.
   const reasonId = heldNote !== null || editing ? noteId : undefined;
@@ -76,7 +81,9 @@ export const BotRow = (props: BotRowProps) => {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 id={nameId} className="text-field font-semibold">
-              {name}
+              <Link to={`/bots/${connection.id}`} className={inlineLinkClassName}>
+                {name}
+              </Link>
             </h2>
             <p className="text-small text-muted">
               {strategy !== null && (
@@ -84,10 +91,13 @@ export const BotRow = (props: BotRowProps) => {
                   <Num>{strategy.symbol}</Num> · <Num>{strategy.timeframe}</Num> ·{' '}
                 </>
               )}
-              {EXCHANGE_NAMES[account.exchange]} · {account.label}
+              {EXCHANGE_NAMES[account.exchange]} · {account.label} · {modeWordsOf(connection.mode)}
             </p>
           </div>
-          <BotStatePill state={state} />
+          <div className="flex flex-wrap items-center gap-2">
+            <BotStatePill state={state} />
+            {proposalWaits && <Flag kind="notice">{WAITING_FLAG}</Flag>}
+          </div>
         </div>
 
         {connection.status === 'disabled' && connection.disabledReason !== undefined && (

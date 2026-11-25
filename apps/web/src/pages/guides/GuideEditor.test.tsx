@@ -80,8 +80,17 @@ const renderEditor = async (client = setup(), route = '/guides/binance/edit') =>
   return client;
 };
 
-/** The path that starts a bot, which holds the guide and the link to its editor. */
-const renderFlow = (client: ReturnType<typeof setup>, role: 'admin' | 'user') => {
+/**
+ * The flow begins with the mode, and the mode lives in the page's memory, so every way into the guide - and the way back from the editor,
+ * which is a page of its own - passes the mode's step first.
+ */
+const chooseModeAndGoOn = async () => {
+  await userEvent.click(await screen.findByRole('radio', { name: /^מסחר ידני/ }));
+  await userEvent.click(screen.getByRole('button', { name: 'הבא' }));
+};
+
+/** The path that starts a bot, which holds the guide and the link to its editor: rendered, and taken past the mode's step. */
+const renderFlow = async (client: ReturnType<typeof setup>, role: 'admin' | 'user') => {
   const auth = createFakeAuthClient();
   auth.me.mockResolvedValue(
     sampleUser({ role, emailVerified: true, twoFactorEnabled: role === 'admin' }),
@@ -92,13 +101,14 @@ const renderFlow = (client: ReturnType<typeof setup>, role: 'admin' | 'user') =>
       <Route path="/guides/:exchange/edit" element={<GuideEditPage />} />
       <Route path="/verify-email" element={<p>verify page</p>} />
     </Routes>,
-    { route: '/strategies/bot-1/start?exchange=binance&step=1', botsClient: client, client: auth },
+    { route: '/strategies/bot-1/start?exchange=binance', botsClient: client, client: auth },
   );
+  await chooseModeAndGoOn();
 };
 
 /** Opens the editor the way an operator does: from the guide itself, by the link to the editor's own page. */
 const openFromGuide = async (client = setup()) => {
-  renderFlow(client, 'admin');
+  await renderFlow(client, 'admin');
   await userEvent.click(await screen.findByRole('link', { name: /עריכת המדריך|כתיבת המדריך/ }));
   await screen.findByRole('heading', TITLE);
   await screen.findByRole('button', { name: 'שמירת המדריך' });
@@ -123,13 +133,13 @@ const saved = (client: ReturnType<typeof setup>) => client.admin.saveGuide.mock.
 describe('GuideEditor', () => {
   describe('who sees it', () => {
     it('is offered to an admin, on the guide', async () => {
-      renderFlow(setup(), 'admin');
+      await renderFlow(setup(), 'admin');
       expect(await screen.findByRole('link', { name: 'עריכת המדריך' })).toBeInTheDocument();
     });
 
     it('is never offered to a regular user, who never reaches the admin API', async () => {
       const client = setup();
-      renderFlow(client, 'user');
+      await renderFlow(client, 'user');
 
       await screen.findByRole('heading', { level: 2, name: 'פתיחת תת-חשבון' });
       expect(
@@ -140,7 +150,7 @@ describe('GuideEditor', () => {
     });
 
     it('invites an admin to write a guide that does not exist yet', async () => {
-      renderFlow(setup([]), 'admin');
+      await renderFlow(setup([]), 'admin');
       expect(await screen.findByRole('link', { name: 'כתיבת המדריך' })).toBeInTheDocument();
     });
   });
@@ -212,6 +222,8 @@ describe('GuideEditor', () => {
         expectedVersion: 1,
         steps: edited,
       });
+      // Back at the flow, whose mode was in the memory of the page the editor replaced: the mode again, then the guide as it was saved.
+      await chooseModeAndGoOn();
       expect(
         await screen.findByRole('heading', { level: 2, name: 'פתיחת תת-חשבון חדש' }),
       ).toBeInTheDocument();
@@ -609,7 +621,7 @@ describe('GuideEditor', () => {
 
     it('writes a first guide against version 0', async () => {
       const client = setup([]);
-      renderFlow(client, 'admin');
+      await renderFlow(client, 'admin');
       await userEvent.click(await screen.findByRole('link', { name: 'כתיבת המדריך' }));
       client.admin.saveGuide.mockResolvedValue(sampleGuide({ version: 1 }));
 
@@ -641,6 +653,7 @@ describe('GuideEditor', () => {
       await openFromGuide();
 
       await userEvent.click(screen.getByRole('button', { name: 'ביטול' }));
+      await chooseModeAndGoOn();
 
       expect(await screen.findByRole('link', { name: 'עריכת המדריך' })).toBeInTheDocument();
       expect(screen.queryByRole('alertdialog')).toBeNull();
@@ -648,10 +661,11 @@ describe('GuideEditor', () => {
 
     it('puts focus on the editor’s own heading when it opens, and leaves it for the page it came from when it closes', async () => {
       // Through the whole app: the focus of a route change is `RouteFocus`'s, which lands on the h1 of the page.
-      renderAppRoutes('/strategies/bot-1/start?exchange=binance&step=1', {
+      renderAppRoutes('/strategies/bot-1/start?exchange=binance', {
         client: adminAuth(),
         botsClient: setup(),
       });
+      await chooseModeAndGoOn();
       await userEvent.click(await screen.findByRole('link', { name: 'עריכת המדריך' }));
 
       const editorHeading = await screen.findByRole('heading', TITLE);
@@ -659,13 +673,12 @@ describe('GuideEditor', () => {
 
       await userEvent.click(await screen.findByRole('button', { name: 'ביטול' }));
 
-      expect(await screen.findByRole('link', { name: 'עריכת המדריך' })).toBeInTheDocument();
+      // The page it came from: the flow, which opens again at its first step after the exchange - the mode, as the memory of the page is gone.
       expect(screen.queryByRole('heading', TITLE)).toBeNull();
-      const guideHeading = await screen.findByRole('heading', {
-        level: 2,
-        name: 'פתיחת תת-חשבון',
-      });
-      await waitFor(() => expect(guideHeading).toHaveFocus());
+      const flowHeading = await screen.findByRole('heading', { level: 2, name: 'מצב המסחר' });
+      await waitFor(() => expect(flowHeading).toHaveFocus());
+      await chooseModeAndGoOn();
+      expect(await screen.findByRole('link', { name: 'עריכת המדריך' })).toBeInTheDocument();
     });
 
     it('asks before throwing away changes, and can go back to them', async () => {
@@ -683,6 +696,7 @@ describe('GuideEditor', () => {
 
       await userEvent.click(screen.getByRole('button', { name: 'ביטול' }));
       await userEvent.click(await screen.findByRole('button', { name: 'ביטול השינויים' }));
+      await chooseModeAndGoOn();
 
       expect(
         await screen.findByRole('heading', { level: 2, name: 'פתיחת תת-חשבון' }),
@@ -856,7 +870,7 @@ describe('GuideEditor', () => {
   it('keeps an admin on the guide when it cannot be loaded', async () => {
     const client = setup();
     client.getGuide.mockRejectedValue(new ApiError(500, 'INTERNAL_ERROR', 'x'));
-    renderFlow(client, 'admin');
+    await renderFlow(client, 'admin');
 
     const alert = await screen.findByRole('alert');
     expect(within(alert).queryByRole('button')).not.toBeInTheDocument();

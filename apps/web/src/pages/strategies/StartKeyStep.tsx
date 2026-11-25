@@ -1,5 +1,5 @@
 import { EXCHANGE_NAMES } from '@app/shared';
-import type { ExchangeId } from '@app/shared';
+import type { ConnectionMode, ExchangeId } from '@app/shared';
 import type { CatalogBot } from '../../api/botsClient.js';
 import { Button } from '../../dna/ui/buttons/Button.js';
 import { Alert } from '../../dna/ui/feedback/Alert.js';
@@ -10,6 +10,8 @@ import { StartNotice } from './StartNotice.js';
 export interface StartKeyStepProps extends KeyStepProps {
   readonly bot: CatalogBot;
   readonly exchange: ExchangeId;
+  /** How the bot will trade, chosen on the step before: it is sent with the key, in the one request that starts the bot. */
+  readonly mode: ConnectionMode;
 }
 
 /**
@@ -20,6 +22,7 @@ export interface StartKeyStepProps extends KeyStepProps {
 export const StartKeyStep = ({
   bot,
   exchange,
+  mode,
   guideIsEmpty,
   onBack,
   busy,
@@ -32,7 +35,7 @@ export const StartKeyStep = ({
       הרשאת מסחר בלבד. מפתח שמאפשר משיכת כספים יידחה.
     </p>
     <StartNotice />
-    <StartBotForm botId={bot.id} exchange={exchange} onBusyChange={onBusyChange} />
+    <StartBotForm botId={bot.id} exchange={exchange} mode={mode} onBusyChange={onBusyChange} />
     <div>
       <Button variant="outline" disabled={busy} onClick={onBack}>
         הקודם

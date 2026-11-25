@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { AdminMessagesClientProvider } from '../contexts/AdminMessagesClientContext.js';
+import { ProposalsClientProvider } from '../contexts/ProposalsClientContext.js';
 import { ThreadsClientProvider } from '../contexts/ThreadsClientContext.js';
 import { UnreadCountProvider } from '../contexts/UnreadCountContext.js';
+import { WaitingProposalsProvider } from '../contexts/WaitingProposalsContext.js';
 import { createFakeAdminMessagesClient } from './fakeAdminMessagesClient.js';
+import { createFakeProposalsClient } from './fakeProposalsClient.js';
 import { createFakeThreadsClient } from './fakeThreadsClient.js';
 
 /**
@@ -14,10 +17,15 @@ import { createFakeThreadsClient } from './fakeThreadsClient.js';
 export const BarProviders = ({ children }: { readonly children: ReactNode }) => {
   const [adminMessages] = useState(() => createFakeAdminMessagesClient());
   const [threads] = useState(() => createFakeThreadsClient());
+  const [proposals] = useState(() => createFakeProposalsClient());
   return (
     <AdminMessagesClientProvider client={adminMessages}>
       <ThreadsClientProvider client={threads}>
-        <UnreadCountProvider>{children}</UnreadCountProvider>
+        <ProposalsClientProvider client={proposals}>
+          <UnreadCountProvider>
+            <WaitingProposalsProvider>{children}</WaitingProposalsProvider>
+          </UnreadCountProvider>
+        </ProposalsClientProvider>
       </ThreadsClientProvider>
     </AdminMessagesClientProvider>
   );

@@ -138,3 +138,43 @@ describe('StepTimeline - the targets of a phone', () => {
     expect(lists[1]?.parentElement?.className).toContain('max-[639px]:hidden');
   });
 });
+
+describe('StepTimeline - the reason a step is locked', () => {
+  const reasonOf = (index: number) => (index >= 2 ? 'צריך לבחור קודם מצב' : undefined);
+
+  it('says it in the name of a locked step that has a reason, and leaves the others as they were', () => {
+    renderTimeline(1, { isLocked: (index: number) => index >= 2, lockReason: reasonOf });
+
+    const nav = screen.getByRole('navigation', { name: 'שלבי התחלת המסחר' });
+    expect(
+      within(nav)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual([
+      'שלב 1 מתוך 4: בחירת בורסה',
+      'שלב 2 מתוך 4: יצירת תת-חשבון',
+      'שלב 3 מתוך 4: יצירת מפתח (צריך לבחור קודם מצב)',
+      'שלב 4 מתוך 4: חיבור המפתח (צריך לבחור קודם מצב)',
+    ]);
+  });
+
+  it('says nothing for a step that has a reason but is not locked', () => {
+    renderTimeline(1, { isLocked: () => false, lockReason: reasonOf });
+
+    const nav = screen.getByRole('navigation', { name: 'שלבי התחלת המסחר' });
+    expect(within(nav).getByRole('button', { name: /שלב 3 מתוך 4/ })).toHaveAttribute(
+      'aria-label',
+      'שלב 3 מתוך 4: יצירת מפתח',
+    );
+  });
+
+  it('keeps the plain name of a locked step that has no reason', () => {
+    renderTimeline(1, { isLocked: (index: number) => index === 3 });
+
+    const nav = screen.getByRole('navigation', { name: 'שלבי התחלת המסחר' });
+    expect(within(nav).getByRole('button', { name: /שלב 4 מתוך 4/ })).toHaveAttribute(
+      'aria-label',
+      'שלב 4 מתוך 4: חיבור המפתח',
+    );
+  });
+});

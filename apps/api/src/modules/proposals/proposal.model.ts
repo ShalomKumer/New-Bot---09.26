@@ -71,6 +71,8 @@ proposalSchema.index(
 /** The worker's scans: waiting proposals by the time they expire, and the person's own list. */
 proposalSchema.index({ state: 1, expiresAt: 1 });
 proposalSchema.index({ userId: 1, state: 1, createdAt: -1 });
+/** The last decision of one bot (`GET /api/proposals/last`): its newest closed proposal. */
+proposalSchema.index({ connectionId: 1, decidedAt: -1 });
 
 /** The step that finishes an approval whose order was never written. */
 proposalSchema.index({ state: 1, orderWrittenAt: 1 });

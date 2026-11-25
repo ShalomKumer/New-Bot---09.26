@@ -21,6 +21,8 @@ export interface StepTimelineProps {
   readonly onJump: (index: number) => void;
   /** A step that cannot be jumped to yet (the confirmation, before a key was checked): it is shown and said unavailable, never hidden. */
   readonly isLocked?: (index: number) => boolean;
+  /** Why a locked step is locked, said in its name ("שלב 3 מתוך 5: ... (צריך לבחור קודם מצב מסחר)"); a locked step with none keeps its plain name. */
+  readonly lockReason?: (index: number) => string | undefined;
 }
 
 const DOT =
@@ -45,7 +47,14 @@ export const stepCaption = (current: number, steps: readonly string[]): string =
  * בורסה"), because the name under it is not on a phone. A flow of more than eight steps - on a phone, more than five - is a bar that opens
  * into the list. A step that cannot be used yet is `aria-disabled` and stays in the order, never `disabled`.
  */
-export const StepTimeline = ({ label, steps, current, onJump, isLocked }: StepTimelineProps) => {
+export const StepTimeline = ({
+  label,
+  steps,
+  current,
+  onJump,
+  isLocked,
+  lockReason,
+}: StepTimelineProps) => {
   const [open, setOpen] = useState(false);
   const listId = useId();
   const total = steps.length;
@@ -58,7 +67,11 @@ export const StepTimeline = ({ label, steps, current, onJump, isLocked }: StepTi
     setOpen(false);
     onJump(index);
   };
-  const nameOf = (index: number): string => `שלב ${index + 1} מתוך ${total}: ${steps[index] ?? ''}`;
+  const nameOf = (index: number): string => {
+    const reason = locked(index) ? lockReason?.(index) : undefined;
+    const name = `שלב ${index + 1} מתוך ${total}: ${steps[index] ?? ''}`;
+    return reason === undefined ? name : `${name} (${reason})`;
+  };
 
   const stepButton = (index: number, withName: boolean) => {
     const here = index === current;

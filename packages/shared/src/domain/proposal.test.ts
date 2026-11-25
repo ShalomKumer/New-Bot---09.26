@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   PROPOSAL_EXPIRES_AFTER_MS,
   PROPOSAL_WARN_AFTER_MS,
+  lastProposalViewSchema,
+  proposalOrderViewSchema,
   proposalPhaseOf,
   proposalStateSchema,
   proposalViewSchema,
@@ -75,5 +77,54 @@ describe('proposalViewSchema', () => {
     for (const extra of ['size', 'accountExchangeUid', 'rawPayload', 'userId']) {
       expect(proposalViewSchema.safeParse({ ...view, [extra]: 'x' }).success, extra).toBe(false);
     }
+  });
+});
+
+describe('proposalOrderViewSchema', () => {
+  it('is three words and nothing else: no error text, no exchange answer, no amount', () => {
+    expect(
+      proposalOrderViewSchema.safeParse({
+        status: 'failed',
+        skipReason: null,
+        failureKind: 'unknown',
+      }).success,
+    ).toBe(true);
+    for (const extra of ['error', 'exchangeResponse', 'executedQuantity', 'averagePrice', 'id']) {
+      expect(
+        proposalOrderViewSchema.safeParse({
+          status: 'filled',
+          skipReason: null,
+          failureKind: null,
+          [extra]: 'x',
+        }).success,
+        extra,
+      ).toBe(false);
+    }
+  });
+
+  it('takes only the closed lists of statuses, reasons and kinds', () => {
+    expect(
+      proposalOrderViewSchema.safeParse({ status: 'done', skipReason: null, failureKind: null })
+        .success,
+    ).toBe(false);
+    expect(
+      proposalOrderViewSchema.safeParse({
+        status: 'skipped',
+        skipReason: 'tired',
+        failureKind: null,
+      }).success,
+    ).toBe(false);
+    expect(
+      proposalOrderViewSchema.safeParse({ status: 'failed', skipReason: null, failureKind: 'oops' })
+        .success,
+    ).toBe(false);
+  });
+});
+
+describe('lastProposalViewSchema', () => {
+  it('is the proposal view plus its order, and no other key', () => {
+    expect(Object.keys(lastProposalViewSchema.shape).sort()).toEqual(
+      [...Object.keys(proposalViewSchema.shape), 'order'].sort(),
+    );
   });
 });

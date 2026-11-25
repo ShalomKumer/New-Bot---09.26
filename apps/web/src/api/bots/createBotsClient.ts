@@ -110,6 +110,11 @@ export const createBotsClient = ({ http }: BotsClientOptions): BotsClient => {
         method: 'PATCH',
         body: { status },
       }).then((p) => p.connection),
+    changeConnectionMode: (id, input) =>
+      request<{ connection: Connection }>(`/api/connections/${id}/mode`, {
+        method: 'PUT',
+        body: input,
+      }).then((p) => p.connection),
     deleteConnection: (id) => request<void>(`/api/connections/${id}`, { method: 'DELETE' }),
   };
 };

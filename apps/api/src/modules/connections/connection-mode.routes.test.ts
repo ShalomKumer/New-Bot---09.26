@@ -17,7 +17,6 @@ import {
 import { AuditLogModel } from '../audit/audit-log.model.js';
 import { UserModel } from '../users/user.model.js';
 import { MAX_FAILED_LOGINS } from '../auth/password/lockout.js';
-import { DEFAULT_MODE_WHEN_NOT_CHOSEN } from './connection.constants.js';
 import { ConnectionModel } from './connection.model.js';
 
 useMemoryMongo();
@@ -97,6 +96,7 @@ const startBot = (cookie: string, botId: string, overrides: Record<string, unkno
       apiKey: `a-valid-looking-key-${keyCounter}`,
       apiSecret: 'a-valid-looking-secret',
       riskAccepted: RISK_ACCEPTED,
+      mode: 'manual',
       ...overrides,
     });
 };
@@ -122,15 +122,24 @@ const failedPasswords = async (userId: string) =>
   (await UserModel.findById(userId).select('+failedLoginCount').lean())?.failedLoginCount ?? 0;
 
 describe('starting a bot with a mode', () => {
-  it('starts MANUAL when the request names no mode - temporary, until the start page asks for the choice', async () => {
+  it('starts nothing when the request names no mode: the choice is the person’s, never a default', async () => {
     const strategy = await createActiveStrategy();
     const { cookie } = await registerUser('shalom@example.com');
 
-    const res = await startBot(cookie, strategy.id);
+    const res = await startBot(cookie, strategy.id, { mode: undefined });
+
+    expect(res.status).toBe(400);
+    expect(await ConnectionModel.countDocuments()).toBe(0);
+  });
+
+  it('starts manual when the request says manual', async () => {
+    const strategy = await createActiveStrategy();
+    const { cookie } = await registerUser('shalom@example.com');
+
+    const res = await startBot(cookie, strategy.id, { mode: 'manual' });
 
     expect(res.status).toBe(201);
     expect(res.body.connection.mode).toBe('manual');
-    expect(DEFAULT_MODE_WHEN_NOT_CHOSEN).toBe('manual');
   });
 
   it('starts in the mode the request names, automatic too, without a password', async () => {
