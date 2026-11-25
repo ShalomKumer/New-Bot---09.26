@@ -21,7 +21,8 @@
     "testnet:try": "tsx src/scripts/testnet-try.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest",
-    "test:run": "vitest run --passWithNoTests"
+    "test:run": "vitest run --passWithNoTests",
+    "restore:check": "tsx src/scripts/restore-check.ts"
   },
   "dependencies": {
     "@app/shared": "workspace:*",
