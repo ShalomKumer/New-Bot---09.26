@@ -11,6 +11,15 @@ export interface RestoreReport {
 }
 
 /**
+ * The exit code of the check: 0 when every stored key opened, 1 when one did not (the backup and the key do not belong together, or a row is
+ * damaged), 2 when the database holds no key at all, so nothing was proven about the key.
+ */
+export const exitCodeFor = ({ keys }: RestoreReport): 0 | 1 | 2 => {
+  if (keys.notOpened > 0) return 1;
+  return keys.total === 0 ? 2 : 0;
+};
+
+/**
  * Proves a database that was restored from a backup is a database this deployment can use (docs/deploy.md, "A restore, tried"):
  * it counts what is in every collection, and opens every stored exchange key with the encryption key - the proof that the backup and
  * the key belong together, since a key that was lost or changed makes every stored credential unreadable (docs/database.md).
@@ -25,7 +34,8 @@ export const checkRestore = async ({
 }): Promise<RestoreReport> => {
   const counts: Record<string, number> = {};
   for (const model of Object.values(mongoose.models)) {
-    counts[model.modelName] = await model.estimatedDocumentCount();
+    // Exact, not the collection's own estimate: right after a snapshot restore the metadata is what is least to be trusted.
+    counts[model.modelName] = await model.countDocuments();
   }
 
   const ids = await ConnectionModel.find().select('_id').lean();

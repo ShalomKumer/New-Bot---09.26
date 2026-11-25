@@ -30,7 +30,10 @@ export const envSchema = z.object({
   CORS_ORIGINS: z
     .string()
     .transform(commaSeparated)
-    .pipe(z.array(z.string().url()).min(1, 'at least one origin is required')),
+    .pipe(z.array(z.string().url()).min(1, 'at least one origin is required'))
+    // An origin is a scheme, a host and a port: what a browser sends in `Origin`. An entry written with a trailing slash or a path
+    // is read as its origin, so it cannot pass validation here and then match no request at all.
+    .transform((origins) => origins.map((origin) => new URL(origin).origin)),
 
   /** MongoDB connection string. No default - a wrong database is worse than none. */
   MONGODB_URI: z

@@ -159,7 +159,7 @@ describe('createSesMailer', () => {
     expect(written()).not.toContain('boom');
   });
 
-  it('does not retry by itself: one failed call is one request, and the caller decides', async () => {
+  it('makes one call to its sender and does not loop on a failure: the one retry is the client’s own (maxAttempts, below)', async () => {
     const sender = recordingSender(new Error('down'));
     const { logger } = capturingLogger();
 

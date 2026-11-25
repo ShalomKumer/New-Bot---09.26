@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { checkRestore } from '../modules/connections/restore-check.js';
+import { checkRestore, exitCodeFor } from '../modules/connections/restore-check.js';
 import { loadEncryptionKey } from '../platform/crypto/secret-box.js';
 import { connectToDatabase, disconnectFromDatabase } from '../platform/db/connection.js';
 import { parseEnv } from '../platform/env.js';
@@ -17,7 +17,9 @@ import { createLogger } from '../platform/logger.js';
 const main = async (): Promise<number> => {
   const env = parseEnv(process.env);
   const logger = createLogger({ ...env, LOG_LEVEL: 'silent' });
-  await connectToDatabase({ env, logger });
+  // Read only whatever NODE_ENV is: outside production the driver would create collections and build indexes on the database it is
+  // pointed at, and this one is a restore that is being looked at, not worked on.
+  await connectToDatabase({ env: { ...env, NODE_ENV: 'production' }, logger });
   try {
     const report = await checkRestore({ encryptionKey: loadEncryptionKey(env.ENCRYPTION_KEY) });
     console.warn('Documents per collection:');
@@ -28,20 +30,19 @@ const main = async (): Promise<number> => {
     console.warn(
       `\nExchange keys: ${String(total)} stored, ${String(opened)} opened, ${String(notOpened)} not opened.`,
     );
-    if (notOpened > 0) {
+    const code = exitCodeFor(report);
+    if (code === 1) {
       console.error(
         'Some keys do not open: this database and this ENCRYPTION_KEY do not belong together.',
       );
-      return 1;
-    }
-    if (total === 0) {
+    } else if (code === 2) {
       console.warn(
         'No key is stored, so nothing was proven about the encryption key: restore a database that has a bot.',
       );
-      return 2;
+    } else {
+      console.warn('Every stored key opens with this encryption key.');
     }
-    console.warn('Every stored key opens with this encryption key.');
-    return 0;
+    return code;
   } finally {
     await disconnectFromDatabase();
   }

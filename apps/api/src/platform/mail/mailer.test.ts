@@ -28,12 +28,20 @@ describe('console mailer', () => {
 
   it('refuses to be created in production', () => {
     const { logger } = fakeLogger();
+    // A complete production environment, which now has a mail provider (SES): the console mailer still refuses to exist there.
     const env = createTestEnv({
       NODE_ENV: 'production',
+      CORS_ORIGINS: 'https://api.example.com',
+      WEB_APP_URL: 'https://api.example.com',
       GOOGLE_CLIENT_ID: 'id',
       GOOGLE_CLIENT_SECRET: 'secret',
       GOOGLE_REDIRECT_URI: 'https://api.example.com/api/auth/google/callback',
       TRADINGVIEW_WEBHOOK_IPS: '52.89.214.238',
+      TRUST_PROXY_HOPS: '1',
+      MAIL_FROM: 'no-reply@example.test',
+      SES_REGION: 'eu-central-1',
+      SES_ACCESS_KEY_ID: 'AKIAIOSFODNN7EXAMPLE',
+      SES_SECRET_ACCESS_KEY: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
     });
 
     expect(() => createConsoleMailer({ env, logger })).toThrow(/production/);

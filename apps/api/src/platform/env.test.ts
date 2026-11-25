@@ -62,6 +62,15 @@ describe('parseEnv', () => {
     expect(env.CORS_ORIGINS).toEqual(['http://localhost:5173', 'https://app.example.com']);
   });
 
+  it('reads an origin written with a trailing slash, a path or capitals as the origin a browser sends', () => {
+    const env = parseEnv({
+      ...valid,
+      CORS_ORIGINS: 'http://localhost:5173/, HTTPS://App.Example.com/some/path?x=1',
+    });
+
+    expect(env.CORS_ORIGINS).toEqual(['http://localhost:5173', 'https://app.example.com']);
+  });
+
   it('refuses to start without an origin allowlist', () => {
     // The old platform defaulted to allowing every origin. That must be impossible now.
     expect(() => parseEnv({})).toThrow(EnvValidationError);

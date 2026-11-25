@@ -1,4 +1,3 @@
-import { Types } from 'mongoose';
 import { describe, expect, it } from 'vitest';
 import { loadEncryptionKey } from '../../platform/crypto/secret-box.js';
 import { ConnectionModel } from '../../platform/db/models.js';
@@ -10,7 +9,7 @@ import {
   testEncryptionKey,
 } from '../../test/engine-fixtures.js';
 import { useMemoryMongo } from '../../test/helpers.js';
-import { checkRestore } from './restore-check.js';
+import { checkRestore, exitCodeFor } from './restore-check.js';
 
 useMemoryMongo();
 
@@ -110,6 +109,25 @@ describe('checkRestore', () => {
     expect(text).not.toContain(userId.toString());
     expect(text).not.toMatch(/@example\.com/);
     expect(Object.values(report.counts).every((count) => Number.isInteger(count))).toBe(true);
-    expect(new Types.ObjectId().toString()).not.toBe(text);
+  });
+});
+
+describe('exitCodeFor', () => {
+  const report = (total: number, opened: number) => ({
+    counts: {},
+    keys: { total, opened, notOpened: total - opened },
+  });
+
+  it('is 0 when every stored key opened', () => {
+    expect(exitCodeFor(report(3, 3))).toBe(0);
+  });
+
+  it('is 1 when any key did not open, however many did', () => {
+    expect(exitCodeFor(report(3, 2))).toBe(1);
+    expect(exitCodeFor(report(3, 0))).toBe(1);
+  });
+
+  it('is 2 when there is no key at all: nothing was proven, which is not a pass', () => {
+    expect(exitCodeFor(report(0, 0))).toBe(2);
   });
 });

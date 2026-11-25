@@ -147,6 +147,6 @@ describe('a database that drifted after it was prepared', () => {
 
     const error = await assertIndexes(logger).catch((caught: unknown) => caught);
 
-    expect((error as Error).message).not.toMatch(/mongodb:\/\//);
+    expect((error as Error).message).not.toMatch(/mongodb|indexes-test|127\.0\.0\.1/);
   });
 });

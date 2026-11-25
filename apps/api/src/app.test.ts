@@ -129,6 +129,24 @@ describe('cors', () => {
     expect(response.headers['access-control-allow-origin']).toBeUndefined();
   });
 
+  it('allows the site’s own origin even when it was written with a trailing slash in the environment', async () => {
+    const written = createApp({
+      env: createTestEnv({
+        CORS_ORIGINS: 'https://site.example.com/',
+        WEB_APP_URL: 'https://site.example.com',
+      }),
+      logger: createLogger(env),
+      isDatabaseConnected: () => true,
+    });
+
+    const response = await request(written)
+      .get('/health')
+      .set('Origin', 'https://site.example.com');
+
+    expect(response.status).toBe(200);
+    expect(response.headers['access-control-allow-origin']).toBe('https://site.example.com');
+  });
+
   it('refuses an unknown origin with a 403 and a code of its own, never a system error (iron rule S4)', async () => {
     for (const send of [
       () => request(app).get('/health').set('Origin', 'https://evil.example.com'),
