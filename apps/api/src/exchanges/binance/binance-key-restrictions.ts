@@ -10,7 +10,8 @@ import { readSigned } from './binance-reads.js';
  * What a REAL Binance key may do (`GET /sapi/v1/account/apiRestrictions`, which the testnet does not have). The account's own flags
  * (`canWithdraw` of `/api/v3/account`) describe the account and are true for ordinary real accounts, so they decide nothing about a key: this
  * does. The answer is read as an ALLOWLIST (docs/engine.md, 2026-11-25): a permission is refused unless it is one we know to be harmless, so a
- * permission Binance adds one day is refused until somebody decides it is not dangerous.
+ * permission Binance adds one day is refused until somebody decides it is not dangerous - whatever the new field is called: ANY boolean of
+ * the reply that is on and is not listed here counts, not only the names that look like `enable...`.
  */
 
 /** The flags that move money out of the account or between accounts: any of them on makes the key one that "can withdraw". */
@@ -34,8 +35,11 @@ const REQUIRED_FLAGS = [
   ...FUNDS_FLAGS,
 ] as const satisfies readonly string[];
 
-/** The name of a permission field of Binance: kept in our own report only when it has the shape of one. */
+/** A field that is named like a permission (`enable...`, `permits...`): its value must be a boolean, or the reply is not read at all. */
 const PERMISSION_NAME = /^(enable|permits)[A-Za-z]{1,40}$/;
+
+/** The name of a field, kept in our own report only when it has the shape of a plain name: anything else is reported as one unnamed permission. */
+const REPORTABLE_NAME = /^[A-Za-z][A-Za-z0-9_]{0,60}$/;
 
 export interface KeyRestrictions {
   /** The key can only be used from the addresses it names (our server's). */
@@ -64,11 +68,17 @@ export const parseKeyRestrictions = (body: unknown): KeyRestrictions => {
   const movesFunds: string[] = [];
   const tooBroad: string[] = [];
   for (const [name, value] of Object.entries(body)) {
-    if (!PERMISSION_NAME.test(name)) continue;
-    if (typeof value !== 'boolean') throw new ExchangeAdapterError('unknown');
+    if (typeof value !== 'boolean') {
+      // A field that is called a permission and is not a boolean cannot be read; any other kind of field (a time, a text) is not a permission.
+      if (PERMISSION_NAME.test(name)) throw new ExchangeAdapterError('unknown');
+      continue;
+    }
     if (!value) continue;
     if (FUNDS_FLAGS.has(name)) movesFunds.push(name);
-    else if (!HARMLESS_FLAGS.has(name)) tooBroad.push(name);
+    // `ipRestrict` on is what we ask of a key; it is read below. Every other boolean that is on and not known to be harmless is a permission.
+    else if (name !== 'ipRestrict' && !HARMLESS_FLAGS.has(name)) {
+      tooBroad.push(REPORTABLE_NAME.test(name) ? name : 'unnamedPermission');
+    }
   }
 
   return {

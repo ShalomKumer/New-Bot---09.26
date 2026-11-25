@@ -180,6 +180,54 @@ describe('a bot stays on the network it was started on', () => {
   });
 });
 
+describe('the network of a bot is never taken from a request', () => {
+  it.each([
+    [
+      'replacing the key',
+      'put',
+      '/account/key',
+      { apiKey: KEY, apiSecret: 'a-brand-new-valid-secret' },
+    ],
+    [
+      'moving the bot',
+      'put',
+      '/account',
+      {
+        exchange: 'binance',
+        label: 'x',
+        subAccountRef: 'y',
+        apiKey: 'another-valid-key',
+        apiSecret: 'another-secret',
+        expectedAccount: 'a'.repeat(32),
+      },
+    ],
+    [
+      'asking about an account',
+      'post',
+      '/account/check',
+      { exchange: 'binance', apiKey: 'another-valid-key', apiSecret: 'another-secret' },
+    ],
+    ['changing the status', 'patch', '/status', { status: 'paused' }],
+    ['changing the mode', 'put', '/mode', { mode: 'manual' }],
+  ] as const)(
+    'is refused in the body of %s, and the bot stays on the testnet',
+    async (_name, verb, path, body) => {
+      const { cookie, id } = await setup();
+      asked.testnet = 0;
+
+      const res = await request(app)
+        [verb](`/api/connections/${id}${path}`)
+        .set('Cookie', cookie)
+        .send({ ...body, network: 'mainnet' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+      expect(asked).toEqual({ testnet: 0, mainnet: 0 });
+      expect((await ConnectionModel.findById(id).lean())?.account.network).toBe('testnet');
+    },
+  );
+});
+
 describe('the same number on the two networks', () => {
   it('is two accounts: a bot of the real market may hold the number a testnet bot holds, a second bot of the same market may not, and the tag tells them apart', async () => {
     const { id, userId } = await setup();

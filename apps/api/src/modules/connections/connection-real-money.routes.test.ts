@@ -458,10 +458,22 @@ describe('a bot of the real market that already exists', () => {
     const res = await request(testnetOnly)
       .put(`/api/connections/${bot.id}/account/key`)
       .set('Cookie', bot.cookie)
-      .send({ apiKey: key, apiSecret: 'a-brand-new-valid-secret', ...proofOf(bot.secret) });
+      .send({
+        apiKey: key,
+        apiSecret: 'a-brand-new-valid-secret',
+        // A WRONG password: had the proof been looked at first, it would be counted on the login lock.
+        ...proofOf(bot.secret, 'a wrong password'),
+      });
 
     expect(res.status).toBe(503);
     expect(asked).toEqual({ testnet: 0, mainnet: 0 });
+    expect(await failedPasswords(bot.userId)).toBe(0);
+    // ...and the code is still good: it was never claimed.
+    const retry = await request(bot.app)
+      .put(`/api/connections/${bot.id}/account/key`)
+      .set('Cookie', bot.cookie)
+      .send({ apiKey: key, apiSecret: 'a-brand-new-valid-secret', ...proofOf(bot.secret) });
+    expect(retry.status).toBe(200);
   });
 
   it('does not take a new key from another account, whatever it carries', async () => {
@@ -539,6 +551,120 @@ describe('a bot of the real market that already exists', () => {
     expect(done.status).toBe(200);
     expect((await ConnectionModel.findById(bot.id).lean())?.account.network).toBe('mainnet');
     expect(asked.testnet).toBe(0);
+  });
+
+  describe('moving a bot of the real market', () => {
+    /** A move that is well formed, for the bot, with the tag of the account it was shown. */
+    const moveOf = async (bot: Awaited<ReturnType<typeof ownerWithBot>>) => {
+      const shown = await request(bot.app)
+        .get(`/api/connections/${bot.id}`)
+        .set('Cookie', bot.cookie);
+      return {
+        exchange: 'binance',
+        label: 'Another sub-account',
+        subAccountRef: 'sub-other',
+        apiKey: 'another-valid-key',
+        apiSecret: 'another-secret',
+        expectedAccount: shown.body.connection.account.token as string,
+      };
+    };
+    const move = (
+      app: ReturnType<typeof appFor>,
+      bot: Awaited<ReturnType<typeof ownerWithBot>>,
+      body: Record<string, unknown>,
+    ) =>
+      request(app).put(`/api/connections/${bot.id}/account`).set('Cookie', bot.cookie).send(body);
+
+    it('is refused to every account but the owner, with the proof or without it, and nothing is asked', async () => {
+      const bot = await ownerWithBot();
+      const body = { ...(await moveOf(bot)), ...proofOf(bot.secret) };
+      const elsewhere = appFor(new Types.ObjectId().toString());
+
+      const res = await move(elsewhere, bot, body);
+
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe('REAL_MONEY_NOT_ALLOWED');
+      expect(asked).toEqual({ testnet: 0, mainnet: 0 });
+      expect((await ConnectionModel.findById(bot.id).lean())?.account.subAccountRef).not.toBe(
+        'sub-other',
+      );
+    });
+
+    it('refuses a wrong password (counted on the login lock) and a wrong code, and asks the exchange of neither', async () => {
+      const bot = await ownerWithBot();
+      const base = await moveOf(bot);
+
+      const password = await move(bot.app, bot, {
+        ...base,
+        ...proofOf(bot.secret, 'a wrong password'),
+      });
+      expect(password.status).toBe(400);
+      expect(password.body.error.code).toBe('INCORRECT_PASSWORD');
+      expect(await failedPasswords(bot.userId)).toBe(1);
+
+      await forgetUsedCodes(bot.userId);
+      const wrong = totpNow(bot.secret) === '000000' ? '000001' : '000000';
+      const code = await move(bot.app, bot, {
+        ...base,
+        currentPassword: PASSWORD,
+        twoFactorCode: wrong,
+      });
+      expect(code.status).toBe(400);
+      expect(code.body.error.code).toBe('INVALID_TWO_FACTOR_CODE');
+      expect(asked).toEqual({ testnet: 0, mainnet: 0 });
+    });
+
+    it('is refused for a key that is too broad, with its own code, and leaves the bot where it was', async () => {
+      const bot = await ownerWithBot();
+      const base = await moveOf(bot);
+      const before = (await ConnectionModel.findById(bot.id).lean())?.account.exchangeUid;
+
+      const res = await move(bot.app, bot, {
+        ...base,
+        apiKey: 'too-broad-key-of-the-new-account',
+        ...proofOf(bot.secret),
+      });
+
+      expect(res.status).toBe(422);
+      expect(res.body.error.code).toBe('KEY_TOO_BROAD');
+      expect((await ConnectionModel.findById(bot.id).lean())?.account.exchangeUid).toBe(before);
+      const entry = await waitForAuditEntry({
+        action: 'connection.account_switch',
+        actorUserId: bot.userId,
+        outcome: 'failure',
+      });
+      expect(entry.metadata).toMatchObject({ reason: 'key_too_broad', network: 'mainnet' });
+    });
+
+    it('costs no password and no code when the strategy does not take the exchange: the cheap refusals come first', async () => {
+      const bot = await ownerWithBot();
+      const base = await moveOf(bot);
+
+      const res = await move(bot.app, bot, {
+        ...base,
+        exchange: 'bybit',
+        ...proofOf(bot.secret, 'a wrong password'),
+      });
+
+      expect(res.status).toBe(422);
+      expect(res.body.error.code).toBe('EXCHANGE_NOT_SUPPORTED_BY_BOT');
+      expect(await failedPasswords(bot.userId)).toBe(0);
+    });
+
+    it('answers 503, and spends no password and no code, when this server has no adapter for the real market', async () => {
+      const bot = await ownerWithBot();
+      const base = await moveOf(bot);
+      const testnetOnly = appFor(bot.userId, [adapterOf('testnet')]);
+
+      const res = await move(testnetOnly, bot, {
+        ...base,
+        ...proofOf(bot.secret, 'a wrong password'),
+      });
+
+      expect(res.status).toBe(503);
+      expect(await failedPasswords(bot.userId)).toBe(0);
+      expect(asked).toEqual({ testnet: 0, mainnet: 0 });
+    });
   });
 
   it('is turned on again by its owner and by nobody else, while turning it off is always allowed', async () => {

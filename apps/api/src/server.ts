@@ -35,9 +35,12 @@ const start = async (): Promise<void> => {
   }
   if (env.BINANCE_MAINNET) {
     // Said just as loudly the other way: real money is switched on. Whether anyone may use it is the owner variable (unset: nobody).
+    const ownerSet = env.REAL_MONEY_OWNER_ID !== undefined;
     logger.warn(
-      { ownerSet: env.REAL_MONEY_OWNER_ID !== undefined },
-      'The REAL Binance exchange is switched on: the owner of the site may trade real money',
+      { ownerSet },
+      ownerSet
+        ? 'The REAL Binance exchange is switched on: the owner of the site may trade real money'
+        : 'The REAL Binance exchange is switched on, and the site names no owner: nobody may trade real money',
     );
   }
   const exchangeAdapters = configuredExchangeAdapters(env);

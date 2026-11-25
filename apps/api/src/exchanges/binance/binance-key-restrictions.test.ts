@@ -103,6 +103,23 @@ describe('a key that can do more than spot trading', () => {
     ]);
   });
 
+  it('is too broad for a new permission whatever it is called: it need not look like `enable...`', () => {
+    expect(parseKeyRestrictions(goodKey({ canTradeFutures: true })).tooBroad).toEqual([
+      'canTradeFutures',
+    ]);
+    expect(parseKeyRestrictions(goodKey({ allow_x: true })).tooBroad).toEqual(['allow_x']);
+    expect(scopeOf(parseKeyRestrictions(goodKey({ somethingElse: true })))).toBe('too_broad');
+  });
+
+  it('does not take a field that is not a permission for one: a time, a text, a number', () => {
+    const restrictions = parseKeyRestrictions(
+      goodKey({ createTime: 1623840271000, note: 'x', tradingAuthorityExpirationTime: 1 }),
+    );
+
+    expect(restrictions.tooBroad).toEqual([]);
+    expect(scopeOf(restrictions)).toBe('verified');
+  });
+
   it('does not mind a new permission that is off', () => {
     expect(scopeOf(parseKeyRestrictions(goodKey({ enableSomethingNew: false })))).toBe('verified');
   });
@@ -177,7 +194,7 @@ describe('a reply that cannot be read', () => {
 });
 
 describe('what is reported', () => {
-  it('is only the names of fields that have the shape of a permission, never anything else the reply carried', () => {
+  it('is only plain names of fields, and never a value or a name of any other shape the reply carried', () => {
     const restrictions = parseKeyRestrictions(
       goodKey({
         enableMargin: true,
@@ -189,6 +206,7 @@ describe('what is reported', () => {
 
     expect(JSON.stringify(restrictions)).not.toContain('LEAK');
     expect(JSON.stringify(restrictions)).not.toContain('DROP');
-    expect(restrictions.tooBroad).toEqual(['enableMargin']);
+    // The odd name is still a permission that is on, so the key is too broad - but it is reported without its name.
+    expect(restrictions.tooBroad).toEqual(['enableMargin', 'unnamedPermission']);
   });
 });

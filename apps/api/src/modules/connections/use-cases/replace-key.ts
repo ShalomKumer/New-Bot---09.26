@@ -10,7 +10,12 @@ import { viewOf, type FailureRecorder } from '../connection.helpers.js';
 import { ConnectionModel } from '../connection.model.js';
 import type { AccountTagger } from '../connection.tag.js';
 import type { ConnectionService } from '../connection.types.js';
-import { encryptCredentials, keyRefusalReason, verifyExchangeKey } from '../exchange-key.js';
+import {
+  assertExchangeAvailable,
+  encryptCredentials,
+  keyRefusalReason,
+  verifyExchangeKey,
+} from '../exchange-key.js';
 import type { RealMoneyAccess } from '../network/real-money-access.js';
 
 export interface ReplaceKeyDependencies {
@@ -48,7 +53,9 @@ export const createReplaceKey =
 
     const failure = failureRecorder('connection.key_replace', current, userId, meta, exchange);
 
-    // A bot of the real market takes a new key from its owner only, with the password and a code, before the key goes anywhere.
+    // A bot of the real market takes a new key from its owner only, with the password and a code, before the key goes anywhere - and only when
+    // this server has an adapter for the market, so nothing is spent on a request that could not succeed.
+    assertExchangeAvailable({ adapters, exchange, network });
     await realMoney.assertOwnerWithProof({ network, userId, proof: input, refuse: failure });
 
     // The same check as starting a bot, withdrawal rule included: there is one door for keys.
@@ -120,7 +127,7 @@ export const createReplaceKey =
       targetId: connection._id.toString(),
       ip: meta.ip,
       userAgent: meta.userAgent,
-      metadata: { exchange },
+      metadata: { exchange, network },
     });
 
     return viewOf(connection, tagOf);

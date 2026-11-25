@@ -118,7 +118,7 @@ export const createCreateConnection =
         actorUserId: userId,
         ip: meta.ip,
         userAgent: meta.userAgent,
-        metadata: { reason: 'sub_account_already_connected', exchange: input.exchange },
+        metadata: { reason: 'sub_account_already_connected', exchange: input.exchange, network },
       });
       throw exchangeAccountTaken();
     };
@@ -169,7 +169,7 @@ export const createCreateConnection =
           actorUserId: userId,
           ip: meta.ip,
           userAgent: meta.userAgent,
-          metadata: { reason: 'account_not_active', exchange: input.exchange },
+          metadata: { reason: 'account_not_active', exchange: input.exchange, network },
         });
         throw new UnauthorizedError();
       }

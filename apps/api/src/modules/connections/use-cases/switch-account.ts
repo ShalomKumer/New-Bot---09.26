@@ -69,11 +69,11 @@ export const createSwitchAccount =
       throw new SignalInProgressError();
     }
 
-    // The password and a code, for a bot of the real market - after the local refusals, so a stale screen costs no code, and before the key goes anywhere.
-    await realMoney.assertOwnerWithProof({ network, userId, proof: input, refuse: failure });
-
-    // Verified again, here: "already checked" from the browser is never taken on trust.
-    const exchangeUid = await verifyNewAccount(current, input, failure);
+    // Verified again, here: "already checked" from the browser is never taken on trust. For a bot of the real market the password and a code are
+    // asked INSIDE it, after its own local refusals and before the key goes anywhere, so a request that could not succeed costs no code.
+    const exchangeUid = await verifyNewAccount(current, input, failure, () =>
+      realMoney.assertOwnerWithProof({ network, userId, proof: input, refuse: failure }),
+    );
 
     const now = new Date();
     // The whole account, written as one value: nothing of the old one - key, secret, uid, a

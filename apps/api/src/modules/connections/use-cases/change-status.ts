@@ -57,7 +57,7 @@ export const createChangeStatus =
             targetId: id,
             ip: meta.ip,
             userAgent: meta.userAgent,
-            metadata: { reason, to: input.status },
+            metadata: { reason, to: input.status, network: current.account.network },
           }),
       });
       const bot = await BotModel.findById(current.botId).select('status');

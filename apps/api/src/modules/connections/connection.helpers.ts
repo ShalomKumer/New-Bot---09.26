@@ -104,7 +104,8 @@ export const createFailureRecorder =
       targetId: current._id.toString(),
       ip: meta.ip,
       userAgent: meta.userAgent,
-      metadata: { reason, exchange },
+      // The network is the BOT's, never the request's: a refusal says which market the bot was on.
+      metadata: { reason, exchange, network: current.account.network },
     });
 
 /** What `createFailureRecorder` builds: given the request's facts, a function that records one refusal by its reason. */

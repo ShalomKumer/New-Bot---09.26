@@ -1,15 +1,18 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createExchangeAdapterRegistry } from '../../../exchanges/adapter.js';
 import { ConnectionModel, OrderModel } from '../../../platform/db/models.js';
+import { ExchangeOrderError } from '../../../exchanges/exchange-order.types.js';
+import { TEST_CREDENTIALS } from '../../../test/engine-fixtures.js';
 import { createFakeExchange } from '../../../test/fake-exchange.js';
 import { createEngineHarness, NO_REAL_MONEY } from '../../../test/engine-scene.js';
 import { createRealMoneyGate } from '../../connections/network/real-money-gate.js';
 import { useMemoryMongo } from '../../../test/helpers.js';
+import { handleRefusal } from './handle-refusal.js';
 import { runOrders } from './run-orders.js';
 
 useMemoryMongo();
 
-const { scene, reset } = createEngineHarness();
+const { scene, reset, logger, audit, now } = createEngineHarness();
 beforeEach(reset);
 
 describe('the market of an order', () => {
@@ -155,5 +158,30 @@ describe('who may send an order to the real market', () => {
     });
 
     expect(await t.reload()).toMatchObject({ status: 'filled', network: 'testnet' });
+  });
+});
+
+describe('the exchange refusing a key', () => {
+  it('marks the bot unusable only for the account the order was made for: an order of the other market leaves it alone', async () => {
+    const t = await scene({ network: 'mainnet' });
+    const order = (await OrderModel.findById(t.order._id).lean())!;
+    const context = {
+      adapter: t.exchange.adapter,
+      credentials: TEST_CREDENTIALS,
+      logger,
+      audit,
+      realMoney: NO_REAL_MONEY,
+      now,
+      lockMsLeft: () => 60_000,
+    };
+    const refusal = new ExchangeOrderError('invalid_credentials', false);
+
+    // The same order, as if it were of the testnet: the bot is on the real market, so it is not the account that was refused.
+    await handleRefusal({ ...order, network: 'testnet' }, 1, refusal, context);
+    expect((await t.reloadBot())?.account.isUsable).toBe(true);
+
+    // Its own network marks it.
+    await handleRefusal(order, 1, refusal, context);
+    expect((await t.reloadBot())?.account.isUsable).toBe(false);
   });
 });
