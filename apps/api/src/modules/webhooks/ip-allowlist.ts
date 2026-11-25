@@ -35,7 +35,7 @@ export const subnetKeyOf = (ip: string | undefined): string => {
 /**
  * Refuses a request from an address that is not on the list, before its body is read. With no list the check
  * is off. It reads `req.ip`, which is right only while `trust proxy` equals the real number of proxies in front of
- * the API (a stage-7 deploy check).
+ * the API: production reads that number from `TRUST_PROXY_HOPS` and refuses to start without it (the deploy checks it is true).
  */
 export const createIpAllowlist =
   (allowed: ReadonlySet<string>): RequestHandler =>

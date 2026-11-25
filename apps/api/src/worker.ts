@@ -6,6 +6,7 @@ import { createAuditService } from './modules/audit/audit.service.js';
 import { createEngineLoop, runTick } from './modules/engine/worker-loop.js';
 import { loadEncryptionKey } from './platform/crypto/secret-box.js';
 import { connectToDatabase, disconnectFromDatabase } from './platform/db/connection.js';
+import { assertIndexesAtBoot } from './platform/db/indexes.js';
 import './platform/db/models.js';
 import { parseEnv } from './platform/env.js';
 import { createLogger } from './platform/logger.js';
@@ -20,6 +21,8 @@ const start = async (): Promise<void> => {
   const logger = createLogger(env).child({ process: 'worker' });
 
   await connectToDatabase({ env, logger });
+  // The worker is the one that writes the orders: without the unique indexes it would be the one to trade twice.
+  await assertIndexesAtBoot({ env, logger });
   const adapters = createExchangeAdapterRegistry(configuredExchangeAdapters(env));
   if (env.BINANCE_NETWORK === undefined) {
     logger.warn(

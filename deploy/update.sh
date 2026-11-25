@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Deploys the commit that is checked out on this machine (docs/deploy.md, "Updating"):
+#   1. builds the images, tagged with the commit;
+#   2. runs the index step against the database - the API and the worker refuse to start without the indexes;
+#   3. starts the stack and waits until every service is healthy;
+#   4. when it does not become healthy, starts the images of the last good deploy again and exits with a failure.
+# Needs Docker with Compose, and the two files stack.env and api.env made from their examples. Run it from anywhere.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+[ -f stack.env ] || { echo "stack.env is missing: copy stack.env.example and fill it in." >&2; exit 1; }
+[ -f api.env ] || { echo "api.env is missing: copy api.env.example and fill it in." >&2; exit 1; }
+if [ -n "$(git status --porcelain)" ]; then
+  echo "The working tree is not clean: deploy a commit, not a state of the files." >&2
+  exit 1
+fi
+
+TAG="$(git rev-parse --short=12 HEAD)"
+compose() { docker compose --env-file stack.env "$@"; }
+export IMAGE_TAG="$TAG"
+
+echo "== Building $TAG"
+compose build
+
+echo "== Index step (the unique indexes keep a signal and an order written once)"
+compose run --rm --no-deps -T api node apps/api/dist/scripts/db-indexes.js
+
+echo "== Starting"
+if compose up -d --wait --wait-timeout 180; then
+  echo "$TAG" > .last-good
+  echo "== Deployed $TAG"
+  exit 0
+fi
+
+echo "== The stack did not become healthy." >&2
+if [ -f .last-good ]; then
+  PREVIOUS="$(cat .last-good)"
+  echo "== Going back to $PREVIOUS" >&2
+  # The index step above made the NEW code's indexes and dropped what the new code no longer declares; the old code refuses to start without
+  # its own, so the old image puts them back first (the same step, run by the image that is about to start).
+  IMAGE_TAG="$PREVIOUS" compose run --rm --no-deps -T api node apps/api/dist/scripts/db-indexes.js \
+    || echo "== The old index step failed; the last good deploy may not start." >&2
+  IMAGE_TAG="$PREVIOUS" compose up -d --wait --wait-timeout 180 || echo "== The last good deploy did not start either." >&2
+else
+  echo "== There is no earlier deploy to go back to." >&2
+fi
+exit 1

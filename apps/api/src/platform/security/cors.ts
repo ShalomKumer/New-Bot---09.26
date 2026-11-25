@@ -1,5 +1,6 @@
 import type { CorsOptions } from 'cors';
 import type { Env } from '../env.js';
+import { AppError } from '../http/errors.js';
 
 /**
  * Decide whether a browser origin may talk to this API.
@@ -23,7 +24,9 @@ export const createCorsOptions = (env: Env): CorsOptions => ({
       callback(null, true);
       return;
     }
-    callback(new Error('Origin not allowed'));
+    // A refusal the caller can read, not a system error: the request stops here, before any route, with a code of its own. The origin
+    // that was sent is not echoed back.
+    callback(new AppError('This origin is not allowed', 403, 'ORIGIN_NOT_ALLOWED'));
   },
   credentials: true,
   methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],

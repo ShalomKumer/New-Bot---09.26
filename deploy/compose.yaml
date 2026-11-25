@@ -1,0 +1,93 @@
+# The site on one machine (docs/deploy.md): the API, the worker and Caddy. The database is Atlas, outside this file.
+#
+#   docker compose --env-file stack.env up -d --wait        (deploy/update.sh does this, and the index step before it)
+#
+# Only Caddy publishes a port. A port Docker publishes goes around a firewall of the host (ufw), so nothing else may have `ports:` -
+# a test (`scripts/deploy-files.test.mjs`) fails for any other service that does.
+name: trading
+
+x-hardened: &hardened
+  restart: unless-stopped
+  # A process that gets an init reaps what it starts and receives the stop signal as it should.
+  init: true
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  # A log is kept for a few days, not for ever: the privacy policy's retention is the lawyer's to set (docs/deploy.md, "Logs").
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: '5'
+
+services:
+  api:
+    <<: *hardened
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: api
+    image: trading-api:${IMAGE_TAG:?IMAGE_TAG is not set}
+    env_file: api.env
+    # A little over the server's own 10 s for letting requests finish.
+    stop_grace_period: 20s
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/health/ready').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  worker:
+    <<: *hardened
+    image: trading-api:${IMAGE_TAG:?IMAGE_TAG is not set}
+    pull_policy: never
+    command: ['node', 'apps/api/dist/worker.js']
+    env_file: api.env
+    # The step in progress finishes before the worker stops (a send is one request with a 10 s deadline, and a read is another):
+    # Docker's default ten seconds could cut a send in half. After this it is killed, and the order is safe all the same - the
+    # next worker reads the exchange for it before it sends it again.
+    stop_grace_period: 90s
+    depends_on:
+      api:
+        condition: service_healthy
+
+  caddy:
+    <<: *hardened
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: caddy
+    image: trading-caddy:${IMAGE_TAG:?IMAGE_TAG is not set}
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?SITE_ADDRESS is not set}
+      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL is not set}
+      GATE_USER: ${GATE_USER:?GATE_USER is not set}
+      GATE_PASSWORD_HASH: ${GATE_PASSWORD_HASH:?GATE_PASSWORD_HASH is not set}
+    # IPv4 only, written out: a bare `80:80` is published on IPv6 too.
+    ports:
+      - '0.0.0.0:80:80'
+      - '0.0.0.0:443:443'
+    cap_add:
+      - NET_BIND_SERVICE
+    volumes:
+      # The certificate and its account: losing them is a new certificate, and the issuer's limits are low.
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  caddy-data:
+  caddy-config:

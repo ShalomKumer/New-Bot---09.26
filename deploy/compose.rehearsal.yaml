@@ -1,0 +1,15 @@
+# Only for the rehearsal (deploy/rehearse.sh): adds a database to the stack, so the real compose file - its hardening, its health checks and its
+# order of start - runs in CI with nothing outside it. The server's own stack has no database service: that is Atlas.
+services:
+  mongo:
+    image: mongo:7
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', 'db.runCommand({ ping: 1 })']
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  api:
+    depends_on:
+      mongo:
+        condition: service_healthy

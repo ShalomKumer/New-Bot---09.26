@@ -8,6 +8,7 @@ import {
   disconnectFromDatabase,
   isDatabaseConnected,
 } from './platform/db/connection.js';
+import { assertIndexesAtBoot } from './platform/db/indexes.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -20,7 +21,16 @@ const start = async (): Promise<void> => {
   // Connect before listening: a process that accepts trading requests it
   // cannot persist is worse than one that is briefly unavailable.
   await connectToDatabase({ env, logger });
+  // The unique indexes are what keeps a signal and an order written once: a server without them does not accept a request.
+  await assertIndexesAtBoot({ env, logger });
 
+  if (env.NODE_ENV === 'production' && env.BINANCE_NETWORK !== undefined) {
+    // Said on every start, so nobody reading the log of a public server takes its orders for real ones.
+    logger.warn(
+      { binanceNetwork: env.BINANCE_NETWORK },
+      'This public server trades on the Binance TESTNET: play money only',
+    );
+  }
   const exchangeAdapters = configuredExchangeAdapters(env);
   logger.info(
     {

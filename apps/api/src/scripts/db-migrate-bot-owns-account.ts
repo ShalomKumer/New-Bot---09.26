@@ -2,11 +2,8 @@ import 'dotenv/config';
 import mongoose from 'mongoose';
 import { parseEnv } from '../platform/env.js';
 import { createLogger } from '../platform/logger.js';
-import {
-  connectToDatabase,
-  disconnectFromDatabase,
-  syncIndexes,
-} from '../platform/db/connection.js';
+import { connectToDatabase, disconnectFromDatabase } from '../platform/db/connection.js';
+import { prepareDatabase } from '../platform/db/indexes.js';
 
 /**
  * One-time move to "the sub-account lives inside the bot" (docs/bots-connections.md).
@@ -62,7 +59,7 @@ const main = async (): Promise<void> => {
   }
 
   console.warn('Synchronising indexes...');
-  await syncIndexes();
+  await prepareDatabase();
   const indexes = await db.collection('connections').indexes();
   for (const index of indexes) {
     const keys = Object.keys(index.key).join(', ');

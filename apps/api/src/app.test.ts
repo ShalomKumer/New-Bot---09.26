@@ -15,6 +15,41 @@ const appWithoutDatabase = createApp({
   isDatabaseConnected: () => false,
 });
 
+describe('the proxies in front of the API', () => {
+  const appFor = (overrides: Record<string, string>) =>
+    createApp({
+      env: createTestEnv(overrides),
+      logger: createLogger(env),
+      isDatabaseConnected: () => true,
+    });
+
+  /** Express's own reading of the setting: whether the hop that many steps back from the socket is a proxy it trusts. */
+  const trusts = (app: ReturnType<typeof appFor>, hop: number): boolean =>
+    (app.get('trust proxy fn') as (address: string, hop: number) => boolean)('10.0.0.1', hop);
+
+  it('trusts exactly the number of proxies the environment gives', () => {
+    const twoHops = appFor({ TRUST_PROXY_HOPS: '2' });
+
+    expect([trusts(twoHops, 0), trusts(twoHops, 1), trusts(twoHops, 2)]).toEqual([
+      true,
+      true,
+      false,
+    ]);
+  });
+
+  it('trusts no forwarded address when there are no proxies', () => {
+    const noProxy = appFor({ TRUST_PROXY_HOPS: '0' });
+
+    expect(trusts(noProxy, 0)).toBe(false);
+  });
+
+  it('keeps one hop when nothing says, as before', () => {
+    const unset = appFor({});
+
+    expect([trusts(unset, 0), trusts(unset, 1)]).toEqual([true, false]);
+  });
+});
+
 describe('GET /health', () => {
   it('reports that the service is alive', async () => {
     const response = await request(app).get('/health');
@@ -92,6 +127,53 @@ describe('cors', () => {
   it('does not grant access to an unknown origin', async () => {
     const response = await request(app).get('/health').set('Origin', 'https://evil.example.com');
     expect(response.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
+  it('allows the site’s own origin even when it was written with a trailing slash in the environment', async () => {
+    const written = createApp({
+      env: createTestEnv({
+        CORS_ORIGINS: 'https://site.example.com/',
+        WEB_APP_URL: 'https://site.example.com',
+      }),
+      logger: createLogger(env),
+      isDatabaseConnected: () => true,
+    });
+
+    const response = await request(written)
+      .get('/health')
+      .set('Origin', 'https://site.example.com');
+
+    expect(response.status).toBe(200);
+    expect(response.headers['access-control-allow-origin']).toBe('https://site.example.com');
+  });
+
+  it('refuses an unknown origin with a 403 and a code of its own, never a system error (iron rule S4)', async () => {
+    for (const send of [
+      () => request(app).get('/health').set('Origin', 'https://evil.example.com'),
+      () => request(app).post('/api/auth/login').set('Origin', 'https://evil.example.com').send({}),
+      () =>
+        request(app)
+          .options('/api/auth/login')
+          .set('Origin', 'https://evil.example.com')
+          .set('Access-Control-Request-Method', 'POST'),
+    ]) {
+      const response = await send();
+
+      expect(response.status).toBe(403);
+      expect(response.body.error.code).toBe('ORIGIN_NOT_ALLOWED');
+      expect(JSON.stringify(response.body)).not.toContain('evil.example.com');
+      expect(response.headers['access-control-allow-origin']).toBeUndefined();
+    }
+  });
+
+  it('does not run the route of a request from an unknown origin: nothing is written for a site that is not ours', async () => {
+    const response = await request(app)
+      .post('/api/auth/register')
+      .set('Origin', 'https://evil.example.com')
+      .send({ email: 'x@example.test' });
+
+    expect(response.status).toBe(403);
+    expect(response.body.error.code).toBe('ORIGIN_NOT_ALLOWED');
   });
 });
 

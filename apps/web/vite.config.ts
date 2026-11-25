@@ -4,6 +4,11 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    // Vite writes an asset under 4 kB into the page as a `data:` address by default. The page runs under a content security policy
+    // that allows images and fonts from the site only, so every asset stays a file (`src/theme-script.test.ts` reads this line).
+    assetsInlineLimit: 0,
+  },
   server: {
     port: 5173,
     strictPort: true,

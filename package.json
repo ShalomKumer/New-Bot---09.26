@@ -19,7 +19,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:run && pnpm scripts:test && pnpm licenses:check",
-    "scripts:test": "node --test scripts/dev-processes.test.mjs",
+    "scripts:test": "node --test scripts/dev-processes.test.mjs scripts/smoke.test.mjs scripts/deploy-files.test.mjs",
     "licenses:check": "node --test scripts/check-licenses.test.mjs && pnpm licenses list --prod --json | node scripts/check-licenses.mjs",
     "db:ping": "pnpm --filter @app/api db:ping",
     "db:indexes": "pnpm --filter @app/api db:indexes",
@@ -29,7 +29,8 @@
     "signal:send": "pnpm --filter @app/api signal:send",
     "bot:auto": "pnpm --filter @app/api bot:auto",
     "bots:clear-test": "pnpm --filter @app/api bots:clear-test",
-    "testnet:try": "pnpm --filter @app/api testnet:try"
+    "testnet:try": "pnpm --filter @app/api testnet:try",
+    "restore:check": "pnpm --filter @app/api restore:check"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",

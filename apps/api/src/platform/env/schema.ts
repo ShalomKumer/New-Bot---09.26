@@ -1,0 +1,154 @@
+import { z } from 'zod';
+
+/** AES-256 requires a 32-byte key. */
+const ENCRYPTION_KEY_BYTES = 32;
+
+/** Split a comma-separated env value into trimmed, non-empty entries. */
+const commaSeparated = (value: string): string[] =>
+  value
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
+
+/**
+ * Every environment variable the API needs, with no unsafe fallbacks.
+ * Security rule: secrets never get a default value. A missing secret must stop
+ * the process, not silently downgrade it to a development placeholder.
+ */
+export const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+
+  PORT: z.coerce.number().int().positive().max(65535).default(3000),
+
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+
+  /**
+   * Explicit allowlist of browser origins. Deliberately required: an empty or
+   * missing value must fail loudly rather than fall back to "allow everything",
+   * which is what went wrong in the previous version of this platform.
+   */
+  CORS_ORIGINS: z
+    .string()
+    .transform(commaSeparated)
+    .pipe(
+      z
+        .array(
+          z
+            .string()
+            .url()
+            // `localhost:3000` and `data:,x` are URLs too, and the origin of such a one is the string "null" - the origin a sandboxed page or a
+            // data: page sends. It must never reach the list, where it would be allowed with credentials.
+            .refine(
+              (origin) => /^https?:\/\//i.test(origin),
+              'every origin must be an http or https address',
+            ),
+        )
+        .min(1, 'at least one origin is required'),
+    )
+    // An origin is a scheme, a host and a port: what a browser sends in `Origin`. An entry written with a trailing slash or a path
+    // is read as its origin, so it cannot pass validation here and then match no request at all.
+    .transform((origins) => origins.map((origin) => new URL(origin).origin)),
+
+  /** MongoDB connection string. No default - a wrong database is worse than none. */
+  MONGODB_URI: z
+    .string()
+    .min(1)
+    .refine(
+      (uri) => uri.startsWith('mongodb://') || uri.startsWith('mongodb+srv://'),
+      'must start with mongodb:// or mongodb+srv://',
+    ),
+
+  /**
+   * Master key for encrypting exchange API credentials at rest.
+   * Base64-encoded 32 bytes (AES-256). Generate with:
+   *   node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+   */
+  ENCRYPTION_KEY: z
+    .string()
+    .min(1)
+    .refine(
+      (value) => Buffer.from(value, 'base64').length === ENCRYPTION_KEY_BYTES,
+      `must be base64 that decodes to exactly ${ENCRYPTION_KEY_BYTES} bytes`,
+    ),
+
+  /**
+   * Signs access tokens. At least 32 characters of real randomness - a short or
+   * guessable value lets anyone forge a session for any user. No default. Generate:
+   *   node -e "console.log(require('crypto').randomBytes(48).toString('base64'))"
+   */
+  JWT_SECRET: z.string().min(32, 'must be at least 32 characters'),
+
+  /**
+   * Where the browser app lives. The ONLY place OAuth callbacks may redirect
+   * to - never a value from the request, which is how open redirects happen.
+   * Must be one of CORS_ORIGINS (enforced below).
+   */
+  WEB_APP_URL: z.string().url(),
+
+  /**
+   * Google sign-in. All three or none: a half-configured provider must fail at
+   * boot, not at the first login attempt. Required in production.
+   */
+  GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+  GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+  GOOGLE_REDIRECT_URI: z.string().url().optional(),
+
+  /**
+   * Switches Binance on. The only value there is `testnet`: the real exchange needs a check this
+   * build does not have (see docs/binance-adapter.md), so it cannot be named here at all. Unset
+   * keeps Binance off - every key is refused with 503. Not allowed in production.
+   */
+  BINANCE_NETWORK: z.enum(['testnet']).optional(),
+
+  /**
+   * Lets a PUBLIC server run on the Binance testnet: `BINANCE_NETWORK=testnet` is refused in production unless this is `true`, so the
+   * play-money exchange is never reached by an oversight. The server that opens to the public before the real exchange is built sets
+   * both (docs/deploy.md); the branch that builds the real exchange replaces this switch.
+   */
+  ALLOW_TESTNET_IN_PRODUCTION: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+
+  /**
+   * How many proxies stand between the internet and this API (`trust proxy`). The webhook's address check and the limits read the
+   * caller's address from it: too high and anyone can forge the address of TradingView, too low and every caller looks like the proxy.
+   * Required in production, where nobody may leave it to a default; elsewhere unset means one hop.
+   */
+  TRUST_PROXY_HOPS: z
+    .enum(['0', '1', '2', '3'])
+    .transform((value) => Number(value))
+    .optional(),
+
+  /**
+   * Email delivery through Amazon SES (docs/deploy.md). All four or none: a half-configured provider must fail at boot, not at the
+   * first mail. Required in production, where the console mailer refuses to exist; elsewhere none of them means the mails are written
+   * to the log. The names carry `SES_` so a shell that has AWS variables for another purpose is never read as these. `MAIL_FROM` is an
+   * address of a domain verified in SES; the key belongs to an IAM user that may send mail and nothing else.
+   */
+  MAIL_FROM: z.string().email().optional(),
+  SES_REGION: z
+    .string()
+    .regex(/^[a-z]{2}(-[a-z]+)+-\d$/)
+    .optional(),
+  SES_ACCESS_KEY_ID: z
+    .string()
+    .regex(/^[A-Z0-9]{16,128}$/)
+    .optional(),
+  SES_SECRET_ACCESS_KEY: z.string().min(20).optional(),
+
+  /**
+   * The addresses TradingView sends webhook alerts from (it publishes four; docs/engine.md, "The alert
+   * contract"), comma-separated. Only these may reach `/api/webhooks/tradingview`. Unset or empty switches
+   * the check off, which only development and the tests may do: production refuses to boot without it.
+   * It reads `req.ip`, so `trust proxy` must equal the real number of proxies in front of the API
+   * (`TRUST_PROXY_HOPS`, required in production).
+   */
+  TRADINGVIEW_WEBHOOK_IPS: z
+    .string()
+    .transform(commaSeparated)
+    .pipe(z.array(z.string().ip()))
+    .optional(),
+});
+
+export type Env = Readonly<z.infer<typeof envSchema>>;

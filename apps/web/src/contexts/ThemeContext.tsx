@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 
 export type Theme = 'light' | 'dark';
 
-/** Mirrored by the inline script in index.html that applies the class before React loads. */
+/** Mirrored by `public/theme.js`, the script in index.html that applies the class before React loads (a test ties the two). */
 export const THEME_STORAGE_KEY = 'theme';
 
 interface ThemeContextValue {

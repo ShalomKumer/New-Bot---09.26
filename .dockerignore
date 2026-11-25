@@ -1,0 +1,23 @@
+# What never enters the build context of an image (deploy/Dockerfile): the machine's own secrets and notes, the history, and what the
+# build makes itself. A file that is not sent cannot be copied into an image by a careless COPY.
+.git
+**/node_modules
+**/dist
+**/coverage
+graphify-out
+
+# Secrets and local notes
+.env
+.env.*
+**/.env
+**/.env.*
+deploy/*.env
+deploy/.last-good
+DB USER.txt
+_reference
+.claude
+
+# Not part of what runs
+docs
+**/*.test.ts
+**/*.test.tsx

@@ -7,12 +7,12 @@ order, and when, belongs to the worker (`docs/engine.md`, ADR-4).
 
 ## Switching it on
 
-| `BINANCE_NETWORK`                   | What happens                                                             |
-| ----------------------------------- | ------------------------------------------------------------------------ |
-| unset (the default)                 | Binance is off: every key is refused with `503`, as before.              |
-| `testnet`                           | The adapter is registered (`exchanges/configured-adapters.ts`).          |
-| anything else                       | The API refuses to boot. There is no value that names the real exchange. |
-| `testnet` and `NODE_ENV=production` | The API refuses to boot. Production never runs on a test exchange.       |
+| `BINANCE_NETWORK`                   | What happens                                                                                                                                                                |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| unset (the default)                 | Binance is off: every key is refused with `503`, as before.                                                                                                                 |
+| `testnet`                           | The adapter is registered (`exchanges/configured-adapters.ts`).                                                                                                             |
+| anything else                       | The API refuses to boot. There is no value that names the real exchange.                                                                                                    |
+| `testnet` and `NODE_ENV=production` | The API refuses to boot, **unless** `ALLOW_TESTNET_IN_PRODUCTION=true` is also set: a public server on play money (`docs/deploy.md`). It says so in its log on every start. |
 
 The base URL (`https://testnet.binance.vision`) is a constant in the adapter, not a setting, so a
 typo in configuration cannot send an API key and its signature to another host. Keys are created at

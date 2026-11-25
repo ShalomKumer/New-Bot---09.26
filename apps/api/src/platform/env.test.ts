@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EnvValidationError, googleOAuthConfig, parseEnv } from './env.js';
+import { EnvValidationError, googleOAuthConfig, parseEnv, sesConfig } from './env.js';
 
 const valid = {
   CORS_ORIGINS: 'http://localhost:5173',
@@ -20,6 +20,32 @@ const tradingView = {
   TRADINGVIEW_WEBHOOK_IPS: '52.89.214.238,34.212.75.30,54.218.53.128,52.32.178.7',
 } satisfies NodeJS.ProcessEnv;
 
+/** What production asks on top of the rest: every address https, and the number of proxies in front of the API. */
+const publicSite = {
+  CORS_ORIGINS: 'https://app.example.com',
+  WEB_APP_URL: 'https://app.example.com',
+  GOOGLE_REDIRECT_URI: 'https://app.example.com/api/auth/google/callback',
+  TRUST_PROXY_HOPS: '1',
+} satisfies NodeJS.ProcessEnv;
+
+/** The mail provider: Amazon SES, all four together (the key is AWS's own documentation example, which opens nothing). */
+const mail = {
+  MAIL_FROM: 'no-reply@app.example.com',
+  SES_REGION: 'eu-central-1',
+  SES_ACCESS_KEY_ID: 'AKIAIOSFODNN7EXAMPLE',
+  SES_SECRET_ACCESS_KEY: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
+} satisfies NodeJS.ProcessEnv;
+
+/** A complete production environment: the others spread over it change one thing each. */
+const production = {
+  ...valid,
+  ...google,
+  ...tradingView,
+  ...publicSite,
+  ...mail,
+  NODE_ENV: 'production',
+} satisfies NodeJS.ProcessEnv;
+
 describe('parseEnv', () => {
   it('applies safe defaults for optional settings', () => {
     const env = parseEnv({ ...valid });
@@ -34,6 +60,36 @@ describe('parseEnv', () => {
       CORS_ORIGINS: 'http://localhost:5173, https://app.example.com ',
     });
     expect(env.CORS_ORIGINS).toEqual(['http://localhost:5173', 'https://app.example.com']);
+  });
+
+  it('reads an origin written with a trailing slash, a path or capitals as the origin a browser sends', () => {
+    const env = parseEnv({
+      ...valid,
+      CORS_ORIGINS: 'http://localhost:5173/, HTTPS://App.Example.com/some/path?x=1',
+    });
+
+    expect(env.CORS_ORIGINS).toEqual(['http://localhost:5173', 'https://app.example.com']);
+  });
+
+  it('refuses an entry that is a URL but not an http or https origin: its origin would be "null", which a sandboxed page sends', () => {
+    for (const entry of [
+      'localhost:3000',
+      'data:,x',
+      'mailto:a@b.example',
+      'ftp://files.example.com',
+    ]) {
+      let message = '';
+      try {
+        parseEnv({ ...valid, CORS_ORIGINS: `http://localhost:5173,${entry}` });
+      } catch (error) {
+        message = error instanceof Error ? error.message : '';
+      }
+
+      expect(message, entry).toMatch(
+        /CORS_ORIGINS\.\d+: every origin must be an http or https address/,
+      );
+      expect(message).not.toContain(entry);
+    }
   });
 
   it('refuses to start without an origin allowlist', () => {
@@ -184,9 +240,7 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ ...valid, ...tradingView, NODE_ENV: 'production' })).toThrow(
       /GOOGLE_CLIENT_ID/,
     );
-    expect(parseEnv({ ...valid, ...google, ...tradingView, NODE_ENV: 'production' }).NODE_ENV).toBe(
-      'production',
-    );
+    expect(parseEnv(production).NODE_ENV).toBe('production');
   });
 
   it('keeps the TradingView address check off unless addresses are given', () => {
@@ -215,14 +269,19 @@ describe('parseEnv', () => {
   });
 
   it('refuses to run in production without the TradingView addresses', () => {
-    const production = { ...valid, ...google, NODE_ENV: 'production' };
-    expect(() => parseEnv(production)).toThrow(
+    const withoutAddresses = { ...production, TRADINGVIEW_WEBHOOK_IPS: undefined };
+    expect(() => parseEnv(withoutAddresses)).toThrow(
       /TRADINGVIEW_WEBHOOK_IPS: is required in production/,
     );
     expect(() => parseEnv({ ...production, TRADINGVIEW_WEBHOOK_IPS: '' })).toThrow(
       /TRADINGVIEW_WEBHOOK_IPS: is required in production/,
     );
-    expect(parseEnv({ ...production, ...tradingView }).NODE_ENV).toBe('production');
+    expect(parseEnv(production).NODE_ENV).toBe('production');
+  });
+
+  it('returns a frozen object so config cannot be mutated at runtime', () => {
+    const env = parseEnv({ ...valid });
+    expect(Object.isFrozen(env)).toBe(true);
   });
 
   it('keeps Binance off unless it is switched on', () => {
@@ -238,24 +297,194 @@ describe('parseEnv', () => {
     }
   });
 
-  it('refuses to run the Binance testnet in production', () => {
+  it('refuses the Binance testnet in production unless the public server says it is meant to', () => {
+    expect(() => parseEnv({ ...production, BINANCE_NETWORK: 'testnet' })).toThrow(
+      /BINANCE_NETWORK: is not allowed in production/,
+    );
     expect(() =>
-      parseEnv({
-        ...valid,
-        ...google,
-        ...tradingView,
-        NODE_ENV: 'production',
-        BINANCE_NETWORK: 'testnet',
-      }),
+      parseEnv({ ...production, BINANCE_NETWORK: 'testnet', ALLOW_TESTNET_IN_PRODUCTION: 'false' }),
     ).toThrow(/BINANCE_NETWORK: is not allowed in production/);
-    // Without it, production boots as before.
-    expect(parseEnv({ ...valid, ...google, ...tradingView, NODE_ENV: 'production' }).NODE_ENV).toBe(
-      'production',
+    // Without a network, production boots as before - the switch alone changes nothing.
+    expect(parseEnv(production).BINANCE_NETWORK).toBeUndefined();
+    expect(parseEnv({ ...production, ALLOW_TESTNET_IN_PRODUCTION: 'true' }).BINANCE_NETWORK).toBe(
+      undefined,
     );
   });
 
-  it('returns a frozen object so config cannot be mutated at runtime', () => {
-    const env = parseEnv({ ...valid });
-    expect(Object.isFrozen(env)).toBe(true);
+  it('lets a public server run on the testnet when both variables say so', () => {
+    const env = parseEnv({
+      ...production,
+      BINANCE_NETWORK: 'testnet',
+      ALLOW_TESTNET_IN_PRODUCTION: 'true',
+    });
+
+    expect(env.BINANCE_NETWORK).toBe('testnet');
+    expect(env.ALLOW_TESTNET_IN_PRODUCTION).toBe(true);
+  });
+
+  it('reads the switch as exactly true or false, and false when it is not there', () => {
+    expect(parseEnv({ ...valid }).ALLOW_TESTNET_IN_PRODUCTION).toBe(false);
+    for (const value of ['yes', '1', 'TRUE', 'True', '', ' true']) {
+      expect(() => parseEnv({ ...valid, ALLOW_TESTNET_IN_PRODUCTION: value }), value).toThrow(
+        /ALLOW_TESTNET_IN_PRODUCTION: must be one of: true, false/,
+      );
+    }
+  });
+
+  it('keeps the testnet out of production for a development setting that is only copied over', () => {
+    // A development .env carries BINANCE_NETWORK=testnet; copying it to a server must not be enough.
+    expect(() =>
+      parseEnv({
+        ...production,
+        BINANCE_NETWORK: 'testnet',
+        ALLOW_TESTNET_IN_PRODUCTION: undefined,
+      }),
+    ).toThrow(/BINANCE_NETWORK/);
+  });
+});
+
+describe('the mail provider', () => {
+  it('is not configured in development without the four variables, and the mails go to the log', () => {
+    expect(sesConfig(parseEnv({ ...valid }))).toBeNull();
+  });
+
+  it('reads the four together as one configuration', () => {
+    expect(sesConfig(parseEnv({ ...valid, ...mail }))).toEqual({
+      from: 'no-reply@app.example.com',
+      region: 'eu-central-1',
+      accessKeyId: 'AKIAIOSFODNN7EXAMPLE',
+      secretAccessKey: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
+    });
+  });
+
+  it('refuses a half of it, naming each variable that is missing', () => {
+    for (const missing of Object.keys(mail)) {
+      const partial = { ...valid, ...mail, [missing]: undefined };
+      expect(() => parseEnv(partial), `missing ${missing}`).toThrow(
+        new RegExp(`${missing}: is required when any mail variable is set`),
+      );
+    }
+    expect(() => parseEnv({ ...valid, MAIL_FROM: 'no-reply@app.example.com' })).toThrow(
+      /SES_REGION: is required when any mail variable is set/,
+    );
+  });
+
+  it('is required in production, where the console mailer cannot exist', () => {
+    const withoutMail = {
+      ...production,
+      MAIL_FROM: undefined,
+      SES_REGION: undefined,
+      SES_ACCESS_KEY_ID: undefined,
+      SES_SECRET_ACCESS_KEY: undefined,
+    };
+
+    for (const key of Object.keys(mail)) {
+      expect(() => parseEnv(withoutMail), key).toThrow(
+        new RegExp(`${key}: is required in production`),
+      );
+    }
+    expect(parseEnv(production).NODE_ENV).toBe('production');
+  });
+
+  it('reads each variable in the shape it has: an address, a region, a key id, a secret of a real length', () => {
+    for (const [key, bad] of [
+      ['MAIL_FROM', 'not-an-address'],
+      ['MAIL_FROM', ''],
+      ['SES_REGION', 'EU-CENTRAL-1'],
+      ['SES_REGION', 'eu-central'],
+      ['SES_REGION', 'europe'],
+      ['SES_ACCESS_KEY_ID', 'akiaiosfodnn7example'],
+      ['SES_ACCESS_KEY_ID', 'AKIA'],
+      ['SES_SECRET_ACCESS_KEY', 'too-short'],
+    ] as const) {
+      expect(() => parseEnv({ ...valid, ...mail, [key]: bad }), `${key}=${bad}`).toThrow(
+        new RegExp(key),
+      );
+    }
+    for (const region of ['eu-central-1', 'il-central-1', 'us-east-1', 'us-gov-west-1']) {
+      expect(parseEnv({ ...valid, ...mail, SES_REGION: region }).SES_REGION).toBe(region);
+    }
+  });
+
+  it('never writes a value it refused: not the key, not the secret, not the address', () => {
+    let message = '';
+    try {
+      parseEnv({
+        ...valid,
+        MAIL_FROM: 'SENTINEL-address',
+        SES_REGION: 'SENTINEL-region',
+        SES_ACCESS_KEY_ID: 'sentinel-key-id',
+        SES_SECRET_ACCESS_KEY: 'SENTINEL',
+      });
+    } catch (error) {
+      message = error instanceof Error ? error.message : '';
+    }
+
+    expect(message).toMatch(/MAIL_FROM/);
+    expect(message.toLowerCase()).not.toContain('sentinel');
+  });
+});
+
+describe('what production asks of a public server', () => {
+  it('needs the number of proxies in front of the API, with no default', () => {
+    const withoutHops = { ...production, TRUST_PROXY_HOPS: undefined };
+
+    expect(() => parseEnv(withoutHops)).toThrow(/TRUST_PROXY_HOPS: is required in production/);
+    for (const hops of ['0', '1', '2', '3']) {
+      expect(parseEnv({ ...production, TRUST_PROXY_HOPS: hops }).TRUST_PROXY_HOPS).toBe(
+        Number(hops),
+      );
+    }
+  });
+
+  it('reads the number of proxies as a whole number from 0 to 3 and nothing else - an empty value is not zero', () => {
+    for (const bad of ['', ' ', '-1', '4', '1.5', 'one', '01', '10']) {
+      expect(() => parseEnv({ ...production, TRUST_PROXY_HOPS: bad }), bad).toThrow(
+        /TRUST_PROXY_HOPS/,
+      );
+    }
+  });
+
+  it('leaves the number of proxies unset outside production, where the app uses one hop', () => {
+    expect(parseEnv({ ...valid }).TRUST_PROXY_HOPS).toBeUndefined();
+    expect(parseEnv({ ...valid, TRUST_PROXY_HOPS: '2' }).TRUST_PROXY_HOPS).toBe(2);
+  });
+
+  it('accepts only https addresses, each named by its variable', () => {
+    expect(() => parseEnv({ ...production, WEB_APP_URL: 'http://app.example.com' })).toThrow(
+      /WEB_APP_URL: must be https in production/,
+    );
+    expect(() =>
+      parseEnv({ ...production, CORS_ORIGINS: 'https://app.example.com,http://other.example.com' }),
+    ).toThrow(/CORS_ORIGINS: every origin must be https in production/);
+    expect(() =>
+      parseEnv({
+        ...production,
+        GOOGLE_REDIRECT_URI: 'http://app.example.com/api/auth/google/callback',
+      }),
+    ).toThrow(/GOOGLE_REDIRECT_URI: must be https in production/);
+    expect(parseEnv(production).WEB_APP_URL).toBe('https://app.example.com');
+  });
+
+  it('does not ask for https outside production: development runs on localhost over http', () => {
+    expect(parseEnv({ ...valid }).WEB_APP_URL).toBe('http://localhost:5173');
+  });
+
+  it('never writes an address it refused: the message names the variable and what is wrong', () => {
+    const secret = 'SENTINEL-host-123';
+    let message = '';
+    try {
+      parseEnv({
+        ...production,
+        WEB_APP_URL: `http://${secret}.example.com`,
+        CORS_ORIGINS: `https://app.example.com,http://${secret}.example.com`,
+        GOOGLE_REDIRECT_URI: `http://${secret}.example.com/cb`,
+      });
+    } catch (error) {
+      message = error instanceof Error ? error.message : '';
+    }
+
+    expect(message).toMatch(/must be https in production/);
+    expect(message).not.toContain(secret);
   });
 });
