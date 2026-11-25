@@ -289,7 +289,7 @@ describe('parseEnv', () => {
     expect(parseEnv({ ...valid, BINANCE_NETWORK: 'testnet' }).BINANCE_NETWORK).toBe('testnet');
   });
 
-  it('only knows the Binance testnet: the real exchange cannot be named', () => {
+  it('names only the testnet: the real exchange has a switch of its own, never a value of this one', () => {
     for (const value of ['mainnet', 'live', 'production', 'TESTNET', 'testnet ', '']) {
       expect(() => parseEnv({ ...valid, BINANCE_NETWORK: value }), value).toThrow(
         /BINANCE_NETWORK/,
@@ -340,6 +340,88 @@ describe('parseEnv', () => {
         ALLOW_TESTNET_IN_PRODUCTION: undefined,
       }),
     ).toThrow(/BINANCE_NETWORK/);
+  });
+});
+
+describe('the real exchange', () => {
+  const OWNER = 'a1b2c3d4e5f60718293a4b5c';
+
+  it('is off unless it is switched on, and reads the switch as exactly true or false', () => {
+    expect(parseEnv({ ...production }).BINANCE_MAINNET).toBe(false);
+    expect(parseEnv({ ...production, BINANCE_MAINNET: 'false' }).BINANCE_MAINNET).toBe(false);
+    for (const value of ['yes', '1', 'TRUE', ' true', '']) {
+      expect(() => parseEnv({ ...production, BINANCE_MAINNET: value }), value).toThrow(
+        /BINANCE_MAINNET: must be one of: true, false/,
+      );
+    }
+  });
+
+  it('is switched on in production only: a development machine, a test and a rehearsal can never reach it', () => {
+    expect(() => parseEnv({ ...valid, BINANCE_MAINNET: 'true' })).toThrow(
+      /BINANCE_MAINNET: is allowed only in production/,
+    );
+    expect(() => parseEnv({ ...valid, NODE_ENV: 'test', BINANCE_MAINNET: 'true' })).toThrow(
+      /BINANCE_MAINNET: is allowed only in production/,
+    );
+    expect(parseEnv({ ...production, BINANCE_MAINNET: 'true' }).BINANCE_MAINNET).toBe(true);
+  });
+
+  it('does not need the testnet, and does not switch it on: the two switches are independent', () => {
+    const env = parseEnv({ ...production, BINANCE_MAINNET: 'true' });
+    expect(env.BINANCE_NETWORK).toBeUndefined();
+
+    const both = parseEnv({
+      ...production,
+      BINANCE_MAINNET: 'true',
+      BINANCE_NETWORK: 'testnet',
+      ALLOW_TESTNET_IN_PRODUCTION: 'true',
+    });
+    expect(both.BINANCE_MAINNET).toBe(true);
+    expect(both.BINANCE_NETWORK).toBe('testnet');
+  });
+
+  it('names the owner by an id of 24 hexadecimal characters, only when the real exchange is on', () => {
+    const env = parseEnv({
+      ...production,
+      BINANCE_MAINNET: 'true',
+      REAL_MONEY_OWNER_ID: OWNER.toUpperCase(),
+    });
+    expect(env.REAL_MONEY_OWNER_ID).toBe(OWNER);
+
+    expect(() => parseEnv({ ...production, REAL_MONEY_OWNER_ID: OWNER })).toThrow(
+      /REAL_MONEY_OWNER_ID: needs BINANCE_MAINNET=true/,
+    );
+    expect(() => parseEnv({ ...valid, REAL_MONEY_OWNER_ID: OWNER })).toThrow(
+      /REAL_MONEY_OWNER_ID: needs BINANCE_MAINNET=true/,
+    );
+  });
+
+  it('leaves the owner unset by default, which is the kill switch: the real exchange is on and nobody may send', () => {
+    expect(
+      parseEnv({ ...production, BINANCE_MAINNET: 'true' }).REAL_MONEY_OWNER_ID,
+    ).toBeUndefined();
+  });
+
+  it('refuses an owner that is not an id, and never writes the value it was given', () => {
+    for (const value of [
+      '',
+      'owner@example.com',
+      OWNER.slice(1),
+      `${OWNER}0`,
+      `${OWNER.slice(1)}g`,
+    ]) {
+      const failure = (() => {
+        try {
+          parseEnv({ ...production, BINANCE_MAINNET: 'true', REAL_MONEY_OWNER_ID: value });
+          return null;
+        } catch (error) {
+          return error as Error;
+        }
+      })();
+      expect(failure, value).not.toBeNull();
+      expect(failure?.message).toMatch(/REAL_MONEY_OWNER_ID/);
+      if (value !== '') expect(failure?.message).not.toContain(value);
+    }
   });
 });
 

@@ -27,6 +27,34 @@ export class WithdrawalPermissionError extends AppError {
   }
 }
 
+/**
+ * The key of a REAL market can do more than trade on the spot market (margin, futures, options, portfolio margin, FIX trading, or a permission
+ * that did not exist when this was written): a key the site does not keep, because whoever got hold of it could do more than the bot does.
+ */
+export class KeyTooBroadError extends AppError {
+  constructor() {
+    super('This key can do more than trade on the spot market', 422, 'KEY_TOO_BROAD');
+  }
+}
+
+/** The key of a REAL market is not locked to an address: anyone who got hold of it could use it from anywhere. */
+export class KeyNotIpRestrictedError extends AppError {
+  constructor() {
+    super('This key is not limited to the address of the site', 422, 'KEY_NOT_IP_RESTRICTED');
+  }
+}
+
+/**
+ * Why a key was refused for what the key itself may do, in the words the security log keeps (never the exchange's), or `undefined` when it
+ * was refused for anything else. The one list, so that starting a bot, replacing a key and moving a bot record the same reasons.
+ */
+export const keyRefusalReason = (error: unknown): string | undefined => {
+  if (error instanceof WithdrawalPermissionError) return 'withdrawal_permission';
+  if (error instanceof KeyTooBroadError) return 'key_too_broad';
+  if (error instanceof KeyNotIpRestrictedError) return 'key_not_ip_restricted';
+  return undefined;
+};
+
 /** Turns whatever an adapter threw into the right HTTP-facing error, safely. */
 const toVerificationError = (error: unknown): AppError => {
   if (error instanceof ExchangeAdapterError && error.reason === 'unreachable') {
@@ -86,6 +114,15 @@ export const verifyExchangeKey = async ({
   const canWithdraw: unknown = keyInfo.canWithdraw;
   if (canWithdraw !== false) throw new WithdrawalPermissionError();
   if (!keyInfo.canTrade) throw new ExchangeKeyRejectedError();
+
+  // A key of a REAL market is held to what the key itself may do, and fails closed: only an adapter that says `verified` has read the key's
+  // permissions, and one that left it out has not checked - so the key is not kept. (The testnet has no key permissions to read.)
+  if (network === 'mainnet') {
+    const scope: unknown = keyInfo.keyScope;
+    if (scope === 'too_broad') throw new KeyTooBroadError();
+    if (scope === 'not_ip_restricted') throw new KeyNotIpRestrictedError();
+    if (scope !== 'verified') throw new ExchangeKeyRejectedError();
+  }
 
   // The id the whole "one sub-account, one bot" rule rests on. An adapter that cannot say
   // whose key this is has not verified anything.

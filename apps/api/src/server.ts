@@ -28,7 +28,16 @@ const start = async (): Promise<void> => {
     // Said on every start, so nobody reading the log of a public server takes its orders for real ones.
     logger.warn(
       { binanceNetwork: env.BINANCE_NETWORK },
-      'This public server trades on the Binance TESTNET: play money only',
+      env.BINANCE_MAINNET
+        ? 'This public server serves the Binance TESTNET (play money) to everyone but the owner'
+        : 'This public server trades on the Binance TESTNET: play money only',
+    );
+  }
+  if (env.BINANCE_MAINNET) {
+    // Said just as loudly the other way: real money is switched on. Whether anyone may use it is the owner variable (unset: nobody).
+    logger.warn(
+      { ownerSet: env.REAL_MONEY_OWNER_ID !== undefined },
+      'The REAL Binance exchange is switched on: the owner of the site may trade real money',
     );
   }
   const exchangeAdapters = configuredExchangeAdapters(env);

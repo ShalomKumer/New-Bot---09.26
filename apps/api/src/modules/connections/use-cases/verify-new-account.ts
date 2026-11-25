@@ -11,7 +11,7 @@ import {
 import { isSubAccountHeld } from '../connection.helpers.js';
 import type { Connection } from '../connection.model.js';
 import type { CheckConnectionAccountInput } from '../connection.schemas.js';
-import { verifyExchangeKey, WithdrawalPermissionError } from '../exchange-key.js';
+import { keyRefusalReason, verifyExchangeKey } from '../exchange-key.js';
 
 export interface VerifyNewAccountDependencies {
   readonly adapters: ExchangeAdapterRegistry;
@@ -50,7 +50,8 @@ export const createVerifyNewAccount =
         credentials: { apiKey: input.apiKey, apiSecret: input.apiSecret },
       }));
     } catch (error) {
-      if (error instanceof WithdrawalPermissionError) failure('withdrawal_permission');
+      const reason = keyRefusalReason(error);
+      if (reason !== undefined) failure(reason);
       throw error;
     }
 

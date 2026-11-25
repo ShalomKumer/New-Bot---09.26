@@ -9,11 +9,7 @@ import { accountChanged, ExchangeAccountMismatchError } from '../connection.erro
 import { viewOf, type FailureRecorder } from '../connection.helpers.js';
 import { ConnectionModel } from '../connection.model.js';
 import type { ConnectionService } from '../connection.types.js';
-import {
-  encryptCredentials,
-  verifyExchangeKey,
-  WithdrawalPermissionError,
-} from '../exchange-key.js';
+import { encryptCredentials, keyRefusalReason, verifyExchangeKey } from '../exchange-key.js';
 
 export interface ReplaceKeyDependencies {
   readonly adapters: ExchangeAdapterRegistry;
@@ -56,7 +52,8 @@ export const createReplaceKey =
         credentials: { apiKey: input.apiKey, apiSecret: input.apiSecret },
       }));
     } catch (error) {
-      if (error instanceof WithdrawalPermissionError) failure('withdrawal_permission');
+      const reason = keyRefusalReason(error);
+      if (reason !== undefined) failure(reason);
       throw error;
     }
 

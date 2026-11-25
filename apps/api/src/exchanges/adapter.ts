@@ -12,6 +12,12 @@ export interface ExchangeCredentials {
   readonly apiSecret: string;
 }
 
+/**
+ * What the permissions of a key say, for the adapter of a REAL market: `verified` only for a key that trades on the spot market, can do
+ * nothing else, and is locked to an address; the other two name what is wrong, most serious first.
+ */
+export type ExchangeKeyScope = 'verified' | 'too_broad' | 'not_ip_restricted';
+
 /** What we learn by asking the exchange about a key, before we ever trust it. */
 export interface ExchangeKeyInfo {
   /**
@@ -23,6 +29,12 @@ export interface ExchangeKeyInfo {
   readonly accountId: string;
   readonly canTrade: boolean;
   readonly canWithdraw: boolean;
+  /**
+   * What the key's own permissions say. Set by the adapter of a real market, which reads them; absent for the testnet, which has no key
+   * permissions to read. The connections code refuses a key of a real market that does not say `verified`: an adapter that leaves it out
+   * has not checked, and a key that was not checked is not kept.
+   */
+  readonly keyScope?: ExchangeKeyScope;
 }
 
 /**

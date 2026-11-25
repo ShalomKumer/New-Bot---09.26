@@ -23,10 +23,11 @@ const start = async (): Promise<void> => {
   await connectToDatabase({ env, logger });
   // The worker is the one that writes the orders: without the unique indexes it would be the one to trade twice.
   await assertIndexesAtBoot({ env, logger });
-  const adapters = createExchangeAdapterRegistry(configuredExchangeAdapters(env));
-  if (env.BINANCE_NETWORK === undefined) {
+  const configured = configuredExchangeAdapters(env);
+  const adapters = createExchangeAdapterRegistry(configured);
+  if (env.BINANCE_NETWORK === undefined && !env.BINANCE_MAINNET) {
     logger.warn(
-      'No exchange is switched on (BINANCE_NETWORK): signals are fanned out, but no order is sent',
+      'No exchange is switched on (BINANCE_NETWORK, BINANCE_MAINNET): signals are fanned out, but no order is sent',
     );
   }
 
@@ -40,7 +41,13 @@ const start = async (): Promise<void> => {
   };
   const loop = createEngineLoop({ tick: () => runTick(deps), logger });
   loop.start();
-  logger.info({ nodeEnv: env.NODE_ENV, network: env.BINANCE_NETWORK ?? 'none' }, 'Worker started');
+  logger.info(
+    {
+      nodeEnv: env.NODE_ENV,
+      markets: configured.map((adapter) => adapter.network),
+    },
+    'Worker started',
+  );
 
   let shuttingDown = false;
   const shutdown = (signal: string): void => {

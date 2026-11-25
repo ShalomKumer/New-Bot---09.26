@@ -31,7 +31,13 @@ const adapterOf = (network: 'testnet' | 'mainnet'): ExchangeKeyVerifier => ({
   verifyApiKey: async ({ apiKey }) => {
     asked[network] += 1;
     // Each market numbers its accounts on its own, so the same key names a different account on each.
-    return { accountId: `${network}-uid-of-${apiKey}`, canTrade: true, canWithdraw: false };
+    return {
+      accountId: `${network}-uid-of-${apiKey}`,
+      canTrade: true,
+      canWithdraw: false,
+      // The real market's adapter reads the key's own permissions; a key it did not verify is not kept.
+      ...(network === 'mainnet' ? { keyScope: 'verified' as const } : {}),
+    };
   },
 });
 

@@ -17,11 +17,7 @@ import {
 import { isSubAccountHeld, toBotSummary, toView } from '../connection.helpers.js';
 import { ConnectionModel } from '../connection.model.js';
 import type { ConnectionService } from '../connection.types.js';
-import {
-  encryptCredentials,
-  verifyExchangeKey,
-  WithdrawalPermissionError,
-} from '../exchange-key.js';
+import { encryptCredentials, keyRefusalReason, verifyExchangeKey } from '../exchange-key.js';
 
 export interface CreateConnectionDependencies {
   readonly adapters: ExchangeAdapterRegistry;
@@ -73,14 +69,15 @@ export const createCreateConnection =
         credentials: { apiKey: input.apiKey, apiSecret: input.apiSecret },
       }));
     } catch (error) {
-      if (error instanceof WithdrawalPermissionError) {
+      const reason = keyRefusalReason(error);
+      if (reason !== undefined) {
         audit.record({
           action: 'connection.create',
           outcome: 'failure',
           actorUserId: userId,
           ip: meta.ip,
           userAgent: meta.userAgent,
-          metadata: { reason: 'withdrawal_permission', exchange: input.exchange },
+          metadata: { reason, exchange: input.exchange, network },
         });
       }
       throw error;
