@@ -25,6 +25,7 @@
   },
   "dependencies": {
     "@app/shared": "workspace:*",
+    "@aws-sdk/client-sesv2": "3.1156.0",
     "@node-rs/argon2": "^2.2.1",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",

@@ -221,7 +221,15 @@ describe('the deploy script and the examples', () => {
   });
 
   it('has no secret in the examples: the keys and passwords are empty', () => {
-    for (const name of ['ENCRYPTION_KEY', 'JWT_SECRET', 'GOOGLE_CLIENT_SECRET', 'MONGODB_URI']) {
+    for (const name of [
+      'ENCRYPTION_KEY',
+      'JWT_SECRET',
+      'GOOGLE_CLIENT_SECRET',
+      'MONGODB_URI',
+      'MAIL_FROM',
+      'SES_ACCESS_KEY_ID',
+      'SES_SECRET_ACCESS_KEY',
+    ]) {
       assert.match(apiEnvExample, new RegExp(`^${name}=$`, 'm'), `${name} must be empty`);
     }
     assert.match(stackEnvExample, /^GATE_PASSWORD_HASH=''$/m);

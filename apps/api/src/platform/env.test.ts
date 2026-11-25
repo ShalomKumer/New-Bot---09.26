@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EnvValidationError, googleOAuthConfig, parseEnv } from './env.js';
+import { EnvValidationError, googleOAuthConfig, parseEnv, sesConfig } from './env.js';
 
 const valid = {
   CORS_ORIGINS: 'http://localhost:5173',
@@ -28,12 +28,21 @@ const publicSite = {
   TRUST_PROXY_HOPS: '1',
 } satisfies NodeJS.ProcessEnv;
 
+/** The mail provider: Amazon SES, all four together (the key is AWS's own documentation example, which opens nothing). */
+const mail = {
+  MAIL_FROM: 'no-reply@app.example.com',
+  SES_REGION: 'eu-central-1',
+  SES_ACCESS_KEY_ID: 'AKIAIOSFODNN7EXAMPLE',
+  SES_SECRET_ACCESS_KEY: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
+} satisfies NodeJS.ProcessEnv;
+
 /** A complete production environment: the others spread over it change one thing each. */
 const production = {
   ...valid,
   ...google,
   ...tradingView,
   ...publicSite,
+  ...mail,
   NODE_ENV: 'production',
 } satisfies NodeJS.ProcessEnv;
 
@@ -301,6 +310,88 @@ describe('parseEnv', () => {
         ALLOW_TESTNET_IN_PRODUCTION: undefined,
       }),
     ).toThrow(/BINANCE_NETWORK/);
+  });
+});
+
+describe('the mail provider', () => {
+  it('is not configured in development without the four variables, and the mails go to the log', () => {
+    expect(sesConfig(parseEnv({ ...valid }))).toBeNull();
+  });
+
+  it('reads the four together as one configuration', () => {
+    expect(sesConfig(parseEnv({ ...valid, ...mail }))).toEqual({
+      from: 'no-reply@app.example.com',
+      region: 'eu-central-1',
+      accessKeyId: 'AKIAIOSFODNN7EXAMPLE',
+      secretAccessKey: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
+    });
+  });
+
+  it('refuses a half of it, naming each variable that is missing', () => {
+    for (const missing of Object.keys(mail)) {
+      const partial = { ...valid, ...mail, [missing]: undefined };
+      expect(() => parseEnv(partial), `missing ${missing}`).toThrow(
+        new RegExp(`${missing}: is required when any mail variable is set`),
+      );
+    }
+    expect(() => parseEnv({ ...valid, MAIL_FROM: 'no-reply@app.example.com' })).toThrow(
+      /SES_REGION: is required when any mail variable is set/,
+    );
+  });
+
+  it('is required in production, where the console mailer cannot exist', () => {
+    const withoutMail = {
+      ...production,
+      MAIL_FROM: undefined,
+      SES_REGION: undefined,
+      SES_ACCESS_KEY_ID: undefined,
+      SES_SECRET_ACCESS_KEY: undefined,
+    };
+
+    for (const key of Object.keys(mail)) {
+      expect(() => parseEnv(withoutMail), key).toThrow(
+        new RegExp(`${key}: is required in production`),
+      );
+    }
+    expect(parseEnv(production).NODE_ENV).toBe('production');
+  });
+
+  it('reads each variable in the shape it has: an address, a region, a key id, a secret of a real length', () => {
+    for (const [key, bad] of [
+      ['MAIL_FROM', 'not-an-address'],
+      ['MAIL_FROM', ''],
+      ['SES_REGION', 'EU-CENTRAL-1'],
+      ['SES_REGION', 'eu-central'],
+      ['SES_REGION', 'europe'],
+      ['SES_ACCESS_KEY_ID', 'akiaiosfodnn7example'],
+      ['SES_ACCESS_KEY_ID', 'AKIA'],
+      ['SES_SECRET_ACCESS_KEY', 'too-short'],
+    ] as const) {
+      expect(() => parseEnv({ ...valid, ...mail, [key]: bad }), `${key}=${bad}`).toThrow(
+        new RegExp(key),
+      );
+    }
+    for (const region of ['eu-central-1', 'il-central-1', 'us-east-1', 'us-gov-west-1']) {
+      expect(parseEnv({ ...valid, ...mail, SES_REGION: region }).SES_REGION).toBe(region);
+    }
+  });
+
+  it('never writes a value it refused: not the key, not the secret, not the address', () => {
+    let message = '';
+    try {
+      parseEnv({
+        ...valid,
+        MAIL_FROM: 'SENTINEL-address',
+        SES_REGION: 'SENTINEL-region',
+        SES_ACCESS_KEY_ID: 'sentinel-key-id',
+        SES_SECRET_ACCESS_KEY: 'SENTINEL',
+      });
+    } catch (error) {
+      message = error instanceof Error ? error.message : '';
+    }
+
+    expect(message).toMatch(/MAIL_FROM/);
+    expect(message.toLowerCase()).not.toContain('sentinel');
   });
 });
 

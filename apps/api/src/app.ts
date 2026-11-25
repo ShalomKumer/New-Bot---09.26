@@ -4,7 +4,8 @@ import { pinoHttp } from 'pino-http';
 import { googleOAuthConfig, type Env } from './platform/env.js';
 import type { Logger } from './platform/logger.js';
 import { createLetterMailer } from './platform/mail/letter/letter-mailer.js';
-import { createConsoleMailer, type Mailer } from './platform/mail/mailer.js';
+import type { Mailer } from './platform/mail/mailer.js';
+import { resolveMailer } from './platform/mail/resolve-mailer.js';
 import { createErrorHandler, notFoundHandler } from './platform/http/error-handler.js';
 import { noStore } from './platform/http/no-store.js';
 import { requestForLog } from './platform/http/request-log.js';
@@ -100,13 +101,6 @@ const resolveGoogleClient = (
 };
 
 /**
- * Until a real provider is wired in, emails go to the log - which the console
- * mailer itself refuses to do in production, so a production boot fails loudly.
- */
-const resolveMailer = (env: Env, logger: Logger, injected: Mailer | undefined): Mailer =>
-  injected ?? createConsoleMailer({ env, logger });
-
-/**
  * Builds the HTTP application. Everything it needs is injected, so tests can
  * construct an app with their own config and logger without touching process.env.
  *
@@ -135,7 +129,7 @@ export const createApp = ({
   app.use(noStore);
   app.use(createCorsMiddleware(env));
 
-  const appMailer = resolveMailer(env, logger, mailer);
+  const appMailer = resolveMailer({ env, logger, injected: mailer });
   // Every mail is content; this puts it in the letter (docs/design/emails.md) with the site's own address in its links.
   const letters = createLetterMailer({ mailer: appMailer, webAppUrl: env.WEB_APP_URL });
 

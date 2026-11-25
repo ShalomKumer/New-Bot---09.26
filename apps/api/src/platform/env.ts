@@ -6,6 +6,7 @@ import type { Env } from './env/schema.js';
 export { envSchema, type Env } from './env/schema.js';
 export { EnvValidationError } from './env/errors.js';
 export { googleOAuthConfig, type GoogleOAuthConfig } from './env/google.js';
+export { sesConfig, type SesConfig } from './env/mail.js';
 
 /**
  * Validate raw environment values.

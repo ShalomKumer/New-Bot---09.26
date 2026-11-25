@@ -2,6 +2,12 @@ import { z } from 'zod';
 import { envSchema } from './schema.js';
 
 const GOOGLE_KEYS = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REDIRECT_URI'] as const;
+const MAIL_KEYS = [
+  'MAIL_FROM',
+  'SES_REGION',
+  'SES_ACCESS_KEY_ID',
+  'SES_SECRET_ACCESS_KEY',
+] as const;
 
 /** The origin (scheme, host and port) of a URL, or null when it is not a URL. */
 const originOf = (url: string): string | null => {
@@ -92,6 +98,28 @@ export const envSchemaWithRules = envSchema.superRefine((env, ctx) => {
       path: ['TRADINGVIEW_WEBHOOK_IPS'],
       message: 'is required in production',
     });
+  }
+
+  // The mail provider: all four or none, and production has no way to send without it (the console mailer refuses to exist there).
+  const mailPresent = MAIL_KEYS.filter((key) => env[key] !== undefined);
+  if (mailPresent.length === 0 && env.NODE_ENV === 'production') {
+    for (const key of MAIL_KEYS) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [key],
+        message: 'is required in production',
+      });
+    }
+  } else if (mailPresent.length > 0 && mailPresent.length < MAIL_KEYS.length) {
+    for (const key of MAIL_KEYS) {
+      if (env[key] === undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [key],
+          message: 'is required when any mail variable is set',
+        });
+      }
+    }
   }
 
   const present = GOOGLE_KEYS.filter((key) => env[key] !== undefined);

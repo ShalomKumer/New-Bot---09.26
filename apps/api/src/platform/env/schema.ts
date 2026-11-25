@@ -104,6 +104,23 @@ export const envSchema = z.object({
     .optional(),
 
   /**
+   * Email delivery through Amazon SES (docs/deploy.md). All four or none: a half-configured provider must fail at boot, not at the
+   * first mail. Required in production, where the console mailer refuses to exist; elsewhere none of them means the mails are written
+   * to the log. The names carry `SES_` so a shell that has AWS variables for another purpose is never read as these. `MAIL_FROM` is an
+   * address of a domain verified in SES; the key belongs to an IAM user that may send mail and nothing else.
+   */
+  MAIL_FROM: z.string().email().optional(),
+  SES_REGION: z
+    .string()
+    .regex(/^[a-z]{2}(-[a-z]+)+-\d$/)
+    .optional(),
+  SES_ACCESS_KEY_ID: z
+    .string()
+    .regex(/^[A-Z0-9]{16,128}$/)
+    .optional(),
+  SES_SECRET_ACCESS_KEY: z.string().min(20).optional(),
+
+  /**
    * The addresses TradingView sends webhook alerts from (it publishes four; docs/engine.md, "The alert
    * contract"), comma-separated. Only these may reach `/api/webhooks/tradingview`. Unset or empty switches
    * the check off, which only development and the tests may do: production refuses to boot without it.
