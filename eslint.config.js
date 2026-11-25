@@ -44,5 +44,13 @@ export default tseslint.config(
       globals: { ...globals.browser },
     },
   },
+  {
+    // The one script the page loads before React (the saved theme): a plain browser script, not a module.
+    files: ['apps/web/public/**/*.js'],
+    languageOptions: {
+      sourceType: 'script',
+      globals: { ...globals.browser },
+    },
+  },
   prettier,
 );
