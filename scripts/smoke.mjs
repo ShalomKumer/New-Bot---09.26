@@ -37,8 +37,13 @@ const headerChecks = (label, response) => [
   ),
   result(
     `${label}: no server name`,
-    !response.headers.has('server') && !response.headers.has('x-powered-by'),
-    response.headers.get('server') ?? response.headers.get('x-powered-by') ?? 'none',
+    !response.headers.has('server') &&
+      !response.headers.has('x-powered-by') &&
+      !response.headers.has('via'),
+    response.headers.get('server') ??
+      response.headers.get('x-powered-by') ??
+      response.headers.get('via') ??
+      'none',
   ),
 ];
 
@@ -155,7 +160,8 @@ export const runSmoke = async ({ base, fetchImpl = fetch, gate = null }) => {
           me.status === 401 &&
           typeof meBody?.error?.code === 'string' &&
           /no-store/.test(me.headers.get('cache-control') ?? '') &&
-          !me.headers.has('x-powered-by'),
+          !me.headers.has('x-powered-by') &&
+          !me.headers.has('via'),
         me === null ? 'no answer' : `${me.status} ${me.headers.get('cache-control') ?? ''}`.trim(),
       ),
     );

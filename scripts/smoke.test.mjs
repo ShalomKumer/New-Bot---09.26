@@ -199,6 +199,26 @@ describe('the smoke test of a running site', () => {
     );
   });
 
+  it('fails when an answer of the API names the proxy that passed it on', async () => {
+    const named = () =>
+      json(
+        401,
+        { error: { code: 'UNAUTHORIZED' } },
+        { 'cache-control': 'no-store', via: '1.1 Caddy' },
+      );
+    const checks = await runSmoke({
+      base: 'https://site.test',
+      fetchImpl: site({ 'GET https:///api/auth/me': named }),
+      gate,
+    });
+
+    assert.ok(
+      failures(checks).includes(
+        'the API answers a stranger with a code and nothing else, and nothing is kept of it',
+      ),
+    );
+  });
+
   it('does not fall over when the site does not answer at all', async () => {
     const checks = await runSmoke({
       base: 'https://site.test',

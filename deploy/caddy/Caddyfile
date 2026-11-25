@@ -10,10 +10,18 @@
 	# IPv4 only: the API's limits count an IPv6 caller per address, so a client with a whole network could start a new count with each
 	# one. No AAAA record is made either (docs/deploy.md).
 	default_bind 0.0.0.0
+	servers {
+		# HTTP/1.1 and HTTP/2 over TCP only: only TCP 443 is published (deploy/compose.yaml), and HTTP/3 would be advertised and fail.
+		protocols h1 h2
+	}
 }
 
-{$SITE_ADDRESS} {
+# The headers of every answer. They are a snippet because Caddy drops what the site's own `header` set when a handler fails - the
+# gate's 401 is such an answer - so the error handler below imports the same lines (found by running this file, not by reading it).
+(security) {
 	header {
+		# Applied last, so they replace what the API sent and take out what the proxy adds (`Via`): only a deferred header is removed.
+		defer
 		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "no-referrer"
@@ -22,6 +30,16 @@
 		# Scripts, styles, fonts, images and requests from the site's own address only: no inline script, no third party.
 		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
 		-Server
+		-Via
+	}
+}
+
+{$SITE_ADDRESS} {
+	import security
+
+	# An answer that is an error - the gate's refusal, a proxy that cannot reach the API - carries the same headers.
+	handle_errors {
+		import security
 	}
 
 	# What an access log may hold: the path and the status, never the query string (an address that was searched for, a one-time

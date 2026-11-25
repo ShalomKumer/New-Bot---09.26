@@ -153,6 +153,22 @@ describe('the Caddyfile', () => {
     assert.doesNotMatch(policy, /unsafe-inline|unsafe-eval|\*|data:|blob:|https?:/);
   });
 
+  it('puts the security headers on error answers too, and last: the gate’s 401 and a proxy that cannot reach the API', () => {
+    // Caddy drops what the site's own `header` set when a handler fails: the same snippet is imported into the error handler.
+    assert.match(caddyfile, /^\(security\) \{/m);
+    assert.equal(caddyfile.match(/^\s*import security$/gm)?.length, 2);
+    assert.match(caddyfile, /handle_errors \{\s*import security\s*\}/);
+    // Deferred, so they win over the API's own and so `Via`, which the proxy adds, can be taken out at all.
+    const snippet = /\(security\) \{([\s\S]*?)\n\}/.exec(caddyfile)?.[1] ?? '';
+    assert.match(snippet, /^\s*defer$/m);
+    assert.match(snippet, /^\s*-Via$/m);
+    assert.match(snippet, /^\s*-Server$/m);
+  });
+
+  it('speaks HTTP/1.1 and HTTP/2 over TCP only: HTTP/3 would be advertised on a port that is not published', () => {
+    assert.match(caddyfile, /protocols h1 h2/);
+  });
+
   it('writes no query string, cookie or password to the access log', () => {
     assert.match(caddyfile, /request>uri regexp "\\\?\.\*" ""/);
     assert.match(caddyfile, /request>headers>Authorization delete/);
