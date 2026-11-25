@@ -188,7 +188,20 @@ export const probeFailed = async ({
 
 /** The check was answered: the waiting orders are dealt with before anything of this market goes out. */
 export const probeAnswered = (row: HealthRow, now: Date): Promise<boolean> =>
-  compareAndSet(row, { state: 'recovering', recoveringSince: now }, ['nextTryAt']);
+  compareAndSet(row, { state: 'recovering', recoveringSince: now, lastRecoveryPassAt: now }, [
+    'nextTryAt',
+  ]);
+
+/** A pass of a recovery over the waiting orders. */
+export const markRecoveryPass = (row: HealthRow, now: Date): Promise<boolean> =>
+  compareAndSet(row, { lastRecoveryPassAt: now });
+
+/**
+ * A recovery found after a long silence (the worker was away in the middle of it): nobody watched the exchange, so every waiting order, the ones
+ * it already released included, is judged again as part of a series nobody watched.
+ */
+export const restartRecoveryUnwatched = (row: HealthRow, now: Date): Promise<boolean> =>
+  compareAndSet(row, { recoveringSince: now, lastRecoveryPassAt: now, unwatched: true });
 
 /** Every waiting order was dealt with: the market answers again. The series is kept for a while (`OUTAGE_SAME_SERIES_WITHIN_MS`). */
 export const finishRecovery = (row: HealthRow, now: Date): Promise<boolean> =>

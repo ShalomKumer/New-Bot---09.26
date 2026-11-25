@@ -30,6 +30,8 @@ const exchangeHealthSchema = new Schema(
     unwatched: { type: Boolean },
     /** When the exchange answered again and the waiting orders began to be dealt with; it names that one recovery. */
     recoveringSince: { type: Date },
+    /** The last pass of a recovery over the waiting orders: a long silence means the worker was away. */
+    lastRecoveryPassAt: { type: Date },
     recoveredAt: { type: Date },
   },
   { timestamps: true },

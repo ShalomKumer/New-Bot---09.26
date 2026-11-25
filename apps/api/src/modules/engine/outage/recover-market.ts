@@ -1,7 +1,12 @@
 import type { Types } from 'mongoose';
 import { OrderModel } from '../../../platform/db/models.js';
-import { finishRecovery, type HealthRow } from '../../exchange-health/exchange-health.js';
-import { RECOVERY_BATCH, UNWATCHED_AFTER_MS } from '../engine.constants.js';
+import {
+  finishRecovery,
+  markRecoveryPass,
+  restartRecoveryUnwatched,
+  type HealthRow,
+} from '../../exchange-health/exchange-health.js';
+import { ORDER_VALIDITY_MS, RECOVERY_BATCH, UNWATCHED_AFTER_MS } from '../engine.constants.js';
 import { compactBot } from './compact-bot.js';
 import { disposeWaiting, type DisposeContext } from './dispose-waiting.js';
 import { isSet } from '../../../platform/is-set.js';
@@ -18,6 +23,12 @@ export const recoverMarket = async (row: HealthRow, ctx: DisposeContext): Promis
   const market = { exchange: row.exchange, network: row.network };
   // Written together with the state, so a row that is recovering has it.
   const recovery = row.recoveringSince ?? new Date(0);
+  const lastPass = row.lastRecoveryPassAt ?? recovery;
+  if (ctx.now().getTime() - lastPass.getTime() >= UNWATCHED_AFTER_MS) {
+    await restartRecoveryUnwatched(row, ctx.now());
+    return false;
+  }
+  await markRecoveryPass(row, ctx.now());
   const waiting = await OrderModel.find({
     ...market,
     status: 'pending',
@@ -39,12 +50,10 @@ export const recoverMarket = async (row: HealthRow, ctx: DisposeContext): Promis
     _id: { $in: waiting.map((order) => order._id) },
     status: 'pending',
   }).lean();
-  // A recovery that was itself left alone for long (the worker died in it) was not watched either.
-  const unwatched =
-    row.unwatched === true || ctx.now().getTime() - recovery.getTime() >= UNWATCHED_AFTER_MS;
+  const unwatched = row.unwatched === true;
   let deferred = 0;
   for (const order of left) {
-    if ((await disposeWaiting(order, { ...row, unwatched }, ctx)) === 'deferred') deferred += 1;
+    if ((await disposeWaiting(order, row, ctx)) === 'deferred') deferred += 1;
   }
 
   if (deferred > 0 || waiting.length === RECOVERY_BATCH) return false;
@@ -58,6 +67,12 @@ export const recoverMarket = async (row: HealthRow, ctx: DisposeContext): Promis
       $min: { outageStartedAt: row.startedAt ?? recovery },
       ...(Object.keys(sent).length === 0 ? {} : { $set: sent }),
     },
+  );
+  // What this recovery released earlier could not be sent while it lasted (it may have waited for another strategy's signal): it is good
+  // again for the usual validity from now. The 24 hours are still asked at the send.
+  await OrderModel.updateMany(
+    { ...market, status: 'pending', releasedAt: recovery },
+    { $set: { notAfter: new Date(ctx.now().getTime() + ORDER_VALIDITY_MS) } },
   );
   const done = await finishRecovery(row, ctx.now());
   if (done) ctx.logger.info(market, 'An exchange answers again');

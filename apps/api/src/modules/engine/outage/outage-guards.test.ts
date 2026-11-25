@@ -10,7 +10,14 @@ import {
   ProposalModel,
   SignalModel,
 } from '../../../platform/db/models.js';
-import { seedProposal, seedSignal } from '../../../test/engine-fixtures.js';
+import {
+  seedBot,
+  seedProposal,
+  seedSignal,
+  seedStrategy,
+  seedUser,
+} from '../../../test/engine-fixtures.js';
+import { createHeldOrderService } from '../../orders/held/held.service.js';
 import { createEngineHarness, T0 } from '../../../test/engine-scene.js';
 import { useMemoryMongo } from '../../../test/helpers.js';
 import { healthOf, reportOutage, type Market } from '../../exchange-health/exchange-health.js';
@@ -359,6 +366,146 @@ describe('an alert still being fanned out when the exchange answers', () => {
     expect(t.exchange.placements).toHaveLength(0);
     expect((await t.reload())?.skipReason).toBe('cancelled_out');
     expect((await orderOf(sell._id)).skipReason).toBe('cancelled_out');
+  });
+});
+
+describe('the second look of the QA review', () => {
+  const renew = (t: Scene) =>
+    createHeldOrderService({ audit: t.dependencies.audit, now }).resume(
+      t.order._id.toString(),
+      t.user._id.toString(),
+      { ip: undefined, userAgent: undefined },
+    );
+
+  it('sends a renewed order that was once sent, proved absent after a down outage, and held', async () => {
+    const t = await scene();
+    await approved(t);
+    await SignalModel.updateMany({}, { status: 'completed' });
+    t.exchange.script = [{ type: 'never_placed' }];
+    await t.run();
+    t.exchange.failPing = true;
+    await failTheRestOfTheSeries(t);
+    await answerNextCheck(t);
+    for (let i = 0; i < 3; i += 1) {
+      advance(60_000);
+      await t.run();
+    }
+    expect((await t.reload())?.status).toBe('held');
+
+    await renew(t);
+    await t.run();
+
+    expect((await t.reload())?.status).toBe('filled');
+  });
+
+  it('does not close a held order by a later alert while an earlier one is still being fanned out', async () => {
+    const t = await scene();
+    await SignalModel.updateMany({}, { status: 'completed' });
+    await OrderModel.updateOne({ _id: t.order._id }, { status: 'held', heldAt: now() });
+    const second = await signalAt(t, 'buy', new Date(t.signal.receivedAt.getTime() + 10_000));
+    const third = await fanned(t, 'sell', 20);
+    await SignalModel.updateOne({ _id: third._id }, { status: 'completed' });
+    // A whole tick of the worker between the two fan-outs, with the second still open.
+    await t.run();
+    expect((await t.reload())?.status).toBe('held');
+
+    await fanOutSignal({ signal: second, now });
+    await SignalModel.updateMany({}, { status: 'completed' });
+    await t.run();
+    await t.run();
+
+    expect(await t.reload()).toMatchObject({ status: 'skipped', skipReason: 'replaced' });
+    expect(t.exchange.placements.map((p) => p.side)).toEqual(['buy', 'sell']);
+  });
+
+  it('does not cancel an order of the new account by closing one of the account the bot left', async () => {
+    const t = await scene({ side: 'buy' });
+    await SignalModel.updateMany({}, { status: 'completed' });
+    await untilDown(t);
+    await ConnectionModel.updateOne({ _id: t.bot._id }, { 'account.exchangeUid': 'new-account' });
+    const sell = await fanned(t, 'sell', 30);
+    await SignalModel.updateMany({}, { status: 'completed' });
+
+    await answerNextCheck(t);
+
+    expect(await t.reload()).toMatchObject({ status: 'skipped', skipReason: 'account_changed' });
+    expect((await orderOf(sell._id)).skipReason).not.toBe('cancelled_out');
+  });
+
+  it('closes an approved order whose bot was made automatic while it waited, even after a short failure', async () => {
+    const t = await scene();
+    await approved(t);
+    await SignalModel.updateMany({}, { status: 'completed' });
+    goQuiet(t);
+    await t.run();
+    await ConnectionModel.updateOne({ _id: t.bot._id }, { mode: 'auto' });
+    comeBack(t);
+    await toNextCheck();
+
+    // The recovery alone, before the check of the waiting orders could close it.
+    await t.outage();
+    await runOrders(t.dependencies);
+
+    expect(t.exchange.placements).toHaveLength(0);
+    expect(await t.reload()).toMatchObject({ status: 'skipped', skipReason: 'mode_changed' });
+  });
+
+  /** A second strategy with a bot and an order, whose strategy has an alert that is not fanned out yet. */
+  const otherStrategyStuck = async (t: Scene) => {
+    const strategy = await seedStrategy();
+    const user = await seedUser();
+    await seedBot({
+      userId: user._id,
+      strategyId: strategy._id,
+      createdAt: new Date(T0.getTime() - HOUR),
+    });
+    const first = await seedSignal(strategy._id, {
+      receivedAt: new Date(t.signal.receivedAt.getTime() + 1_000),
+      status: 'processing',
+    });
+    await fanOutSignal({ signal: first, now });
+    await SignalModel.updateMany({ _id: first._id }, { status: 'completed' });
+    return seedSignal(strategy._id, {
+      receivedAt: new Date(t.signal.receivedAt.getTime() + 2_000),
+      status: 'pending',
+    });
+  };
+
+  it('does not drop a released order while the recovery waits long for another strategy', async () => {
+    const t = await scene();
+    await SignalModel.updateMany({}, { status: 'completed' });
+    const stuck = await otherStrategyStuck(t);
+    await untilDown(t);
+    await answerNextCheck(t);
+    // The worker keeps ticking for twelve minutes while the other strategy's alert stays open.
+    for (let i = 0; i < 24; i += 1) {
+      advance(30_000);
+      await t.run();
+    }
+    expect((await health()).state).toBe('recovering');
+
+    await SignalModel.updateOne({ _id: stuck._id }, { status: 'failed' });
+    await t.run();
+    await t.run();
+
+    expect((await t.reload())?.status).toBe('filled');
+  });
+
+  it('judges again what a recovery released before the worker stopped for long', async () => {
+    const t = await scene();
+    await SignalModel.updateMany({}, { status: 'completed' });
+    const stuck = await otherStrategyStuck(t);
+    await untilDown(t);
+    await answerNextCheck(t);
+    advance(2 * HOUR);
+    await SignalModel.updateOne({ _id: stuck._id }, { status: 'failed' });
+
+    await t.run();
+    await t.run();
+    await t.run();
+
+    expect(t.exchange.placements).toHaveLength(0);
+    expect((await t.reload())?.status).toBe('held');
   });
 });
 

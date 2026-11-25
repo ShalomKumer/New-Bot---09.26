@@ -99,7 +99,15 @@ export const createResumeHeldOrder =
           exchangeFailures: 0,
           attemptsAtRenewal: order.attempts,
         },
-        $unset: { nextAttemptAt: 1, releasedAt: 1, unconfirmedFrom: 1, heldCheckedAt: 1 },
+        $unset: {
+          nextAttemptAt: 1,
+          releasedAt: 1,
+          unconfirmedFrom: 1,
+          heldCheckedAt: 1,
+          outageStartedAt: 1,
+          outageWentDown: 1,
+          outageUnwatched: 1,
+        },
       },
     );
     if (result.modifiedCount !== 1) {

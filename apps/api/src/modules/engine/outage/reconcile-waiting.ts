@@ -5,7 +5,7 @@ import { heldBlocker } from '../../orders/held/held-blocker.js';
 import { HELD_PER_TICK } from '../engine.constants.js';
 import { skipOrder } from '../execution/order-endings.js';
 import type { DisposeContext } from './dispose-waiting.js';
-import { newestSettledSignalAfter } from './newer-signals.js';
+import { supersedingSignal } from './superseding-signal.js';
 
 /** The orders that wait: for their owner, or not sent while their market does not answer. */
 const waitingFilter = async () => {
@@ -77,7 +77,7 @@ export const reconcileWaiting = async (ctx: DisposeContext): Promise<number> => 
       if (await skipOrder(order, from, reason, ctx)) closed += 1;
       continue;
     }
-    const newer = from === 'held' ? await newestSettledSignalAfter(order) : null;
+    const newer = from === 'held' ? await supersedingSignal(order) : null;
     if (newer !== null) {
       const by = newer.action === order.side ? 'replaced' : 'cancelled_out';
       if (await skipOrder(order, from, by, ctx, newer._id)) closed += 1;

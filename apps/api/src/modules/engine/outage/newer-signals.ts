@@ -21,15 +21,9 @@ const after = ({ strategyId, signalId, signalReceivedAt }: SignalPlace) => ({
 export const newestSignalAfter = (place: SignalPlace) =>
   SignalModel.findOne(after(place)).sort({ receivedAt: -1, _id: -1 }).select('action').lean();
 
-/**
- * The newest signal after this one whose fan-out is over (`completed`, or `failed` for good), or null. Its orders and proposals are written, so
- * an older action it wrote nothing against can be judged by it.
- */
-export const newestSettledSignalAfter = (place: SignalPlace) =>
-  SignalModel.findOne({ ...after(place), status: { $in: ['completed', 'failed'] } })
-    .sort({ receivedAt: -1, _id: -1 })
-    .select('action')
-    .lean();
+/** The signal of the strategy that came right after this one, or null. */
+export const nextSignalAfter = (place: SignalPlace) =>
+  SignalModel.findOne(after(place)).sort({ receivedAt: 1, _id: 1 }).select('action').lean();
 
 /**
  * The earliest signal of a strategy whose fan-out is not over yet (`pending` or `processing`), or null; `except` names the one being fanned out

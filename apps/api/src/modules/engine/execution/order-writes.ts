@@ -114,7 +114,15 @@ export const holdPendingOrder = async (order: OrderRef, now: Date): Promise<bool
   wrote(
     await OrderModel.updateOne(guard(order, 'pending'), {
       $set: { status: 'held', heldAt: now },
-      $unset: { nextAttemptAt: 1, releasedAt: 1 },
+      // What it waited through is over: a renewal starts afresh, and must not be judged by it again.
+      $unset: {
+        nextAttemptAt: 1,
+        releasedAt: 1,
+        unconfirmedFrom: 1,
+        outageStartedAt: 1,
+        outageWentDown: 1,
+        outageUnwatched: 1,
+      },
     }),
   );
 

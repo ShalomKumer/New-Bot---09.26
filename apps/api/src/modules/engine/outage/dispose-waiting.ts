@@ -6,9 +6,11 @@ import type { AuditService } from '../../audit/audit.service.js';
 import { ORDER_VALIDITY_MS } from '../engine.constants.js';
 import type { OrderRecord } from '../execution/execution-context.js';
 import { skipOrder } from '../execution/order-endings.js';
+import { blockerOf } from './blocker-of.js';
 import { holdOrder } from './hold-order.js';
-import { earliestOpenSignal, newestSettledSignalAfter } from './newer-signals.js';
+import { earliestOpenSignal } from './newer-signals.js';
 import { hasFailedTooOften, waitAfterFailures } from './note-exchange-failure.js';
+import { supersedingSignal } from './superseding-signal.js';
 
 export interface DisposeContext {
   readonly logger: Logger;
@@ -51,15 +53,17 @@ const wasStaleBefore = (order: OrderRecord, series: Series): boolean => {
 /**
  * An order that was NOT sent, when its market answers again (docs/engine.md, ADR-7), in this order:
  * 1. it was stale before the trouble began - skipped, as any stale order;
- * 2. a signal of its strategy is still being fanned out - looked at again after it;
- * 3. a newer alert came and wrote nothing that settled it (its bot was paused then, say) - closed by that alert: cancelled by the other side,
- *    replaced by the same one;
- * 4. it failed against the exchange, or was sent, too often - it waits for its owner;
- * 5. nobody watched the exchange for a while, and it is past its usual validity - it waits for its owner;
- * 6. not the owner's own decision, and the alert is 24 hours old or more - it waits for its owner;
- * 7. the series reached `down` and it is the owner's own decision - it waits for its owner. A series that never reached `down` (the exchange
+ * 2. its bot cannot trade it any more (paused, moved, another mode, a rejected key...) - skipped with that reason, BEFORE any alert is asked:
+ *    an order of an account the bot left must not close one of its new account;
+ * 3. a signal of its strategy is still being fanned out - looked at again after it;
+ * 4. the next alert wrote nothing that can settle it with it (its bot was paused then, say) - closed by that alert: cancelled by the other
+ *    side, replaced by the same one (`supersedingSignal`);
+ * 5. it failed against the exchange, or was sent, too often - it waits for its owner;
+ * 6. nobody watched the exchange for a while, and it is past its usual validity - it waits for its owner;
+ * 7. not the owner's own decision, and the alert is 24 hours old or more - it waits for its owner;
+ * 8. the series reached `down` and it is the owner's own decision - it waits for its owner. A series that never reached `down` (the exchange
  *    answered within about eight minutes) holds no decision of the owner's;
- * 8. otherwise it is released: good again for the usual validity, counted from now.
+ * 9. otherwise it is released: good again for the usual validity, counted from now.
  * An order that was sent and proved not to exist carries what it waited through (`outage...`), which counts as the series' own.
  */
 export const disposeWaiting = async (
@@ -72,8 +76,13 @@ export const disposeWaiting = async (
     await skipOrder(order, 'pending', 'stale', ctx);
     return 'done';
   }
+  const blocker = await blockerOf(order);
+  if (blocker !== null) {
+    await skipOrder(order, 'pending', blocker, ctx);
+    return 'done';
+  }
   if ((await earliestOpenSignal(order.strategyId, order.signalId)) !== null) return 'deferred';
-  const newer = await newestSettledSignalAfter(order);
+  const newer = await supersedingSignal(order);
   if (newer !== null) {
     const reason = newer.action === order.side ? 'replaced' : 'cancelled_out';
     await skipOrder(order, 'pending', reason, ctx, newer._id);
