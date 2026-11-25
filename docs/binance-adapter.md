@@ -77,6 +77,12 @@ order is never open for long, so the question to the exchange is the guard, not 
 on 2026-11-22 (public, no key). They show `MARKET_LOT_SIZE` with step 0 (use `LOT_SIZE`'s), a minimum notional of 5 applied to
 market orders, and 8 digits of quote precision.
 
+## When Binance does not answer (`feature/engine-connectivity`)
+
+- **`checkAvailability`** is `GET /api/v3/ping` (weight 1, no key, on both markets). Only an answer it can read says the exchange is there: a page that is not JSON does not.
+- **Binance's busy and broken codes** (`-1001`, `-1003`, `-1006`, `-1007`, `-1008`) read as "unreachable" whatever status carries them; on an order they keep "outcome unknown" where they did before, and `-1008` (server overloaded) joins them.
+- **`Retry-After`** on a `429` or a `418` is read in whole seconds, capped at three days (Binance's longest ban), and travels on the error, so the engine waits at least that long. Binance counts its limits by the address, not by key (its documentation, read 2026-11-25).
+
 ## Trying it against the real testnet (`pnpm testnet:try`)
 
 A walk of the adapter through the whole path the engine will use, with play money. The user makes the key and runs it; the assistant
