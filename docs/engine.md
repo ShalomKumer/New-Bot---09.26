@@ -106,12 +106,22 @@ Each of these was the recommendation, chosen from options the user was shown.
 4. **The cap of a waiting proposal is 24 hours** (`PROPOSAL_EXPIRES_AFTER_MS`), counted from the alert; the warning is from 30 minutes (`PROPOSAL_WARN_AFTER_MS`).
 5. **The branch is measured as 3 points, not 2** (the plan said so and the user approved it): the map is 17 points.
 
+## Decided with the user (2026-11-25, the plan of `chore/staging-environment`)
+
+Each of these was the recommendation, chosen from options the user was shown, except the second, which is the user's own statement.
+
+1. **The plan was approved with four recommendations:** AWS Lightsail in Frankfurt with a static IP for the server, MongoDB Atlas Flex for the database, Amazon SES in `eu-central-1` for the mail, and one QA agent on the finished diff. The user is the one who opens the accounts; the privacy policy's blanks for them are filled when the facts are true, with a new version.
+2. **There is one site** (the user: "I have no money server - the site receives the alert from TradingView and sends the buy or sell to every user and bot"). So the address of the site is the final one, there is no `staging.` name, and the real exchange comes to the same site for the owner's own account (`docs/deploy.md`, ADR-6).
+3. **A new dependency, `@aws-sdk/client-sesv2` 3.1156.0** (Apache-2.0, 23 packages, all on the licence allow-list), instead of a signature written by hand: the request is signed by code AWS tests.
+4. **Caddy was downloaded to a temporary folder** (2.11.9, 17.5 MB, its SHA-512 checked against the release's checksums) to run the real Caddyfile on this machine; it is deleted afterwards.
+5. **Open, the user's:** what becomes of the old site at `api.skm-signal.com` and of the alerts that hold its address, before that name is pointed at this server.
+
 ## The order to real money (decided 2026-11-24)
 
 The user asked to put the site on a server outside their machine, to test the connection to real trading accounts, and to reach production as early as it can be done safely. The testnet is not a real account (it reports a withdrawal flag for every account, decision 11), and a public server shows what a laptop cannot: HTTPS, a mail provider, Google's redirect, TradingView reaching the webhook, the number of proxies. The order, approved by the user:
 
 1. **`feature/web-manual-mode`.** Without its pages nothing can be approved, or switched, from a browser.
-2. **`chore/staging-environment`:** a public server under the production rules, with no money. `NODE_ENV` is only `development`, `test` or `production` today. Production refuses `BINANCE_NETWORK`, so every key is refused; development accepts an empty webhook allowlist and a console mailer. A public server can be neither, so the plan adds a staging mode that keeps every production rule and allows the testnet. The address of the site is chosen there, before any alert exists: the name of the site is a brand in three places of the code and is cheap to change, but every TradingView alert holds the webhook's address.
+2. **`chore/staging-environment`:** a public server under the production rules, with no money. `NODE_ENV` is only `development`, `test` or `production` today. Production refuses `BINANCE_NETWORK`, so every key is refused; development accepts an empty webhook allowlist and a console mailer. A public server can be neither. _Built 2026-11-25 (`docs/deploy.md`, ADR-6):_ `NODE_ENV=production` stays, and the testnet is allowed by two variables that must both be there, `BINANCE_NETWORK=testnet` and `ALLOW_TESTNET_IN_PRODUCTION=true` (a new value of `NODE_ENV` was rejected: ten places test `=== 'production'`); the mail goes through Amazon SES, which production requires; every address production is given is https; the number of proxies is required. **There is one site** (the user, 2026-11-25: no second server for real money - the site receives the alert and sends the order to every bot), so the real exchange comes to the same site, for the owner's own account. The address of the site is chosen there, before any alert exists: the name of the site is a brand in three places of the code and is cheap to change, but every TradingView alert holds the webhook's address.
 3. **`feature/exchange-mainnet`:** the real Binance adapter. `GET /sapi/v1/account/apiRestrictions` refuses a key that can withdraw or transfer and requires spot trading (a release condition, `docs/roadmap.md`), the user decides how to allowlist our address, and the testnet and mainnet uids are kept apart. It is **gated**: only the owner's own account may connect a real key, and every order has a hard cap; everyone else stays on the testnet. Planned on Opus, with the advisor and a QA agent.
 4. **`feature/engine-connectivity` and `feature/engine-durable-mail`,** after the first real walk. Until the monitor exists a rejected account is marked unusable and written to the log, and the owner is not told; with one owner, they watch it themselves.
 
@@ -152,7 +162,7 @@ the alert:
 6. **The stored alert has no secret.** `rawPayload` is kept without the `secret` field.
 7. **The IP allowlist is configuration.** An environment variable (named in the intake's plan) holds the list, and it is off in
    development and the tests. It reads `req.ip`, which is right only while `trust proxy` equals the real number of proxies in front of
-   the API. That number is a stage-7 deploy check: too high and anyone can forge the address, too low and TradingView is refused.
+   the API. That number is `TRUST_PROXY_HOPS`, required in production since 2026-11-25 (`docs/deploy.md`): too high and anyone can forge the address, too low and TradingView is refused.
 8. **The webhook has its own limit, counted per strategy.** TradingView's four addresses are shared by every strategy, and at a candle's
    close many strategies fire at once, so a per-IP limit would refuse real signals. The route is therefore left out of the global
    per-IP limiter (mounted before it, or skipped by it).
@@ -357,7 +367,7 @@ the alert:
 
 ## Rules every branch keeps
 
-1. **Testnet only, until `feature/exchange-mainnet`.** Production refuses `BINANCE_NETWORK`, and nothing in this stage names mainnet. _Amended 2026-11-24:_ `chore/staging-environment` adds a staging mode that keeps every production rule and allows the testnet; `feature/exchange-mainnet` lifts this rule for the owner's own account alone, with a cap on every order.
+1. **Testnet only, until `feature/exchange-mainnet`.** Production refuses `BINANCE_NETWORK`, and nothing in this stage names mainnet. _Amended 2026-11-24, built 2026-11-25:_ `chore/staging-environment` lets a public server run on the testnet when `BINANCE_NETWORK=testnet` and `ALLOW_TESTNET_IN_PRODUCTION=true` are both set (production refuses it with only the first); `feature/exchange-mainnet` lifts this rule for the owner's own account alone, with a cap on every order.
 2. **Money is a string end to end.** Arithmetic on an amount follows the exchange's rounding rules and uses a decimal library under an
    allow-listed licence (C4) if one is needed; never `Number`.
 3. **One order per signal per bot.** The unique index, a deterministic `clientOrderId`, and a question to the exchange before anything is
@@ -532,7 +542,7 @@ Why this order:
 - the adapter's orders before the worker, so that the worker has something to call;
 - automatic trading before manual, because manual trades through the same path;
 - the monitor and the outbox last, because they only make the earlier branches safer and change nothing they built;
-- since 2026-11-24, between the pages of manual mode and the monitor, the road to real money: a staging server, then the owner's own real account with a cap ("The order to real money", above; those two branches count toward stage 7 and are not rows of this table).
+- since 2026-11-24, between the pages of manual mode and the monitor, the road to real money: a public server (`docs/deploy.md`; built, in review), then the owner's own real account with a cap ("The order to real money", above; those two branches count toward stage 7 and are not rows of this table).
 
 ## Open for the user and the lawyer
 

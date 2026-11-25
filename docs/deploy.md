@@ -1,0 +1,205 @@
+# Putting the site on a server
+
+`chore/staging-environment` (2026-11-25; counts toward stage 7, "Ready for real money"). The files are in `deploy/`; this page says what they
+are for, what the person who sets the server up does and in which order, what was checked and what was not, and what is still open.
+
+**There is one site.** The user's own words (2026-11-25): there is no second server for real money - the site receives the alert from TradingView
+and sends the order to every user's bot. This branch puts that one site on a public server, on the Binance **testnet** (play money) under every
+rule of production. `feature/exchange-mainnet` later lets the owner's own account trade real money on the same site, with a cap on every
+order. So the address the site gets now is the address every TradingView alert will hold: choose it once.
+
+## What runs where
+
+```
+internet ──443──▶ Caddy ──▶ the web build (files)
+                    │   └─▶ /api/* ──▶ API (:3000, not published) ──▶ MongoDB Atlas
+                    │                          ▲
+                    │   POST /api/webhooks/tradingview (the only thing the gate lets through)
+                    ▼
+              the gate: one user and password for the whole site
+                                       worker ──▶ MongoDB Atlas, and the exchange (testnet)
+```
+
+| Part     | What it is                                                                                  | Where it is written                                   |
+| -------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Caddy    | The certificate, http to https, the gate, the security headers, the web build, `/api` proxy | `deploy/caddy/Caddyfile`                              |
+| API      | The Express app, the same image as the worker, no published port                            | `deploy/Dockerfile` (target `api`)                    |
+| Worker   | Claims signals, fans them out, sends orders; its own process (ADR-3 of `docs/engine.md`)    | `deploy/compose.yaml`                                 |
+| Database | MongoDB Atlas, outside the machine                                                          | `docs/database.md`                                    |
+| Mail     | Amazon SES, through `platform/mail/ses-mailer.ts`                                           | `docs/email-verification.md`                          |
+| Update   | Build by commit, index step, start, wait for healthy, go back if not                        | `deploy/update.sh`                                    |
+| Checks   | Step zero of a server; a rehearsal in CI; a smoke test from outside                         | `check-server.sh`, `rehearse.sh`, `scripts/smoke.mjs` |
+
+## Decisions (ADR-6)
+
+1. **Production stays production.** `NODE_ENV=production` is set on the server. A new value of `NODE_ENV` was rejected: about ten places test
+   `=== 'production'` (the `Secure` flag of every cookie, HSTS, `autoIndex`, the console mailer, the development scripts), and a third value would
+   have switched each of them off by a missed comparison. The testnet is allowed by **two** variables that must both be there:
+   `BINANCE_NETWORK=testnet` and `ALLOW_TESTNET_IN_PRODUCTION=true`. A development `.env` copied to a server is still refused. The server writes
+   on every start that it trades play money. The real exchange branch replaces this switch.
+2. **The number of proxies is a fact, not a default.** `TRUST_PROXY_HOPS` (0 to 3) is required in production. Caddy is the one proxy: 1. The webhook's
+   address check and every limit read the caller's address from it; too high and anyone can forge TradingView's address, too low and TradingView
+   is refused. Caddy trusts no forwarded header it is sent (no `trusted_proxies`) and sets `X-Forwarded-For` to the address it saw.
+3. **HTTPS only.** Production refuses a `WEB_APP_URL`, a `CORS_ORIGINS` entry or a `GOOGLE_REDIRECT_URI` that is not `https`.
+4. **A gate around everything but the alert.** HTTP basic authentication, one user and password, for the whole site. The one request let through
+   is `POST` on exactly `/api/webhooks/tradingview` (a case, a trailing slash, an encoded slash or a dot segment is not it), and the API checks the
+   caller's address (TradingView's four) and the alert's secret itself. The gate is not the login of the site: it keeps strangers off a site whose
+   legal texts are drafts and whose registration is open, until the operator decides to open it (`docs/legal.md`, "Before launch").
+5. **IPv4 only.** The API's limits count an IPv6 caller per address, so a client with a whole network could start a new count with each one. Caddy
+   listens on `0.0.0.0`, the compose file publishes `0.0.0.0:80` and `0.0.0.0:443`, and no AAAA record is made. TradingView calls from IPv4 addresses.
+6. **No second copy of Mongo, no Docker socket, one published port pair.** Only Caddy has `ports:`; a port Docker publishes goes around a host
+   firewall such as `ufw`. A test fails for any other service that has one.
+7. **A page under a content security policy.** Scripts, styles, fonts, images and requests from the site's own address only. The one script the
+   page needed before React, the saved theme, is `apps/web/public/theme.js` (a plain blocking script in the head); Vite writes no asset into the page.
+8. **One machine, one instance.** The rate limiters keep their counts in memory, so a second API instance needs a shared store first
+   (`docs/compliance.md`, S3). Not built; not needed for one owner.
+
+## What was run, and what was not
+
+Run on this machine (Windows, no Docker) with the real files:
+
+- The compiled API, the index step and the worker, on an **empty** database, with the production settings: the index step ended cleanly twice, the
+  server refused to start before it and started after it, `/health/ready` answered, the worker started.
+- The real `Caddyfile` (Caddy 2.11.9, downloaded to a temporary folder with the user's yes, size and SHA-512 checked against the release's checksums,
+  deleted afterwards) in front of the compiled API and the built web app, with `scripts/smoke.mjs` and with `curl`: the gate holds for the API,
+  the old singular address, `GET` on the alert address, capitals, a trailing slash, an encoded slash, raw and encoded dot segments; the alert
+  gets through and the API refuses it for a stranger; a forged `X-Forwarded-For` does not make a stranger TradingView; the API never sees the gate's
+  `Authorization` header; Caddy's access log has no query string and no credential. This found three faults in the first version of the file (the
+  gate's own 401 had no security headers, `Via` was added to API answers, HTTP/3 was advertised on a port nobody published); they are fixed and
+  pinned by tests. The same walk found a fourth, older fault in the API: a request from an origin that is not in `CORS_ORIGINS` was answered with a `500`; it is a `403` with the code `ORIGIN_NOT_ALLOWED` now, and a test.
+- The built site in a browser under the real policy: the page, the fonts and `theme.js` load, the saved dark theme is applied before the first paint,
+  no violation is reported.
+
+**Not run:** the images. There is no Docker on this machine, so `deploy/Dockerfile` and `deploy/compose.yaml` have not been built or started, and
+`deploy/update.sh`, `check-server.sh` and `rehearse.sh` have only been syntax-checked. The first run of all of it is CI's job `images, boot and
+smoke` (`deploy/rehearse.sh`), then the server's. Nothing was sent by SES (it needs the domain and the key). No real exchange key was used.
+
+## What the person who sets the server up does
+
+Everything with a password, a payment or a verification code is done by the user; none of it is done by a session. In this order:
+
+### 0. Decide
+
+- **The address of the site** - it goes into every TradingView alert. A name the user owns; the host name only, with no scheme.
+- **`skm-signal.com`.** The alert the user showed on 2026-11-25 points at `https://api.skm-signal.com/api/webhook/tradingview` (the old platform: the
+  path is singular, and the message has `strategyKey`, `symbol` and `timestamp`). Before that name is pointed at this server, decide what happens
+  to the old site, and to the alerts that still hold its address. An alert of this platform is different in three ways: the path
+  (`/api/webhooks/tradingview`), the fields (`key`, `ticker`, `time`, `price`, `action`, `secret`) and the secret; the create page of a strategy shows
+  the exact message to paste. The `ticker` must be the strategy's own symbol, so an alert on a `ADAUSD` chart does not fit an `ADAUSDT` strategy.
+  The old alert's message in the screenshot held a secret in full: if it is still valid on the old server, replace it there.
+
+### 1. Accounts
+
+AWS (Lightsail and SES), MongoDB Atlas, Google Cloud (the OAuth client), the registrar of the domain, TradingView. Where a provider has a choice,
+the recommendation that the user approved on 2026-11-25:
+
+| What     | Recommendation                                                         | Why                                                                                                                                                                     |
+| -------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Server   | AWS Lightsail, Frankfurt, Linux, 2 GB, a static IP (about $12 a month) | A fixed address is required (below). AWS's terms name mining only; Hetzner's written terms name mining too, but the company said in 2022 that trading is not permitted. |
+| Database | Atlas Flex, an AWS region next to the server ($8 to $30 a month)       | Daily snapshots, 8 kept, restorable to a Flex or an M10+ cluster. The free M0 has no Atlas backup at all.                                                               |
+| Mail     | Amazon SES, `eu-central-1`                                             | No open or click tracking unless a configuration set asks for it (the mailer names none). Resend keeps account data in the US.                                          |
+
+Prices and terms change: check them on the provider's page at the time.
+
+### 2. The server (Lightsail)
+
+1. Create the instance in Frankfurt, attach a **static IP** and never release it: the Binance key of the real-exchange branch is allowlisted to it
+   (a key with no IP restriction is read-only for trading).
+2. The firewall of the provider: 22 from the user's own address only, 80 and 443 from anywhere. No other port. Switch IPv6 off for the instance.
+3. Install Docker with Compose and git. Clone the repository.
+4. `bash deploy/check-server.sh` - **step zero.** It prints the address Binance sees, whether the testnet and the real exchange answer from it
+   (a `451` means the place is refused: choose another), the clock difference from the exchange, and the tools. Do not go on with a `FAIL`.
+
+### 3. The name
+
+An `A` record to the static IP. **No `AAAA` record.**
+
+### 4. The database (Atlas)
+
+A Flex cluster. A database user with `readWrite` on the application's database only, never `atlasAdmin`. **Network Access: the server's static IP and
+nothing else - never `0.0.0.0/0`** (`docs/database.md`). Copy the connection string, with the database name before the `?`.
+
+### 5. Mail (SES)
+
+1. Verify the domain (the DKIM records), in `eu-central-1`. `MAIL_FROM` is an address of that domain.
+2. While the account is in the SES sandbox, mail goes only to addresses verified in SES - enough for the owner alone. Moving out of the sandbox is a
+   request to AWS, and is needed before anyone else registers.
+3. An IAM user that may send mail and nothing else: the action `ses:SendEmail`, with the condition `ses:FromAddress` equal to `MAIL_FROM`. Its key is
+   `SES_ACCESS_KEY_ID` and `SES_SECRET_ACCESS_KEY`.
+
+### 6. Google sign-in
+
+A **separate** OAuth client for this address (`docs/google-oauth.md`): the authorised origin `https://<the host>` and the redirect
+`https://<the host>/api/auth/google/callback`.
+
+### 7. The two files
+
+In `deploy/`: `stack.env` from `stack.env.example` and `api.env` from `api.env.example`. Both are ignored by git. Generate the secrets on the
+server. **Keep a copy of `ENCRYPTION_KEY` somewhere that is not this machine**: without it every stored exchange key is unreadable. The gate's
+password is a long random one; its hash is made with `docker run --rm -it caddy:2-alpine caddy hash-password` and pasted **in single quotes**.
+
+### 8. Deploy
+
+`bash deploy/update.sh`. It refuses a working tree that is not clean, builds the images tagged with the commit, runs the index step on the database
+(the server and the worker refuse to start in production until the indexes exist), starts the stack, waits until every service is healthy, and
+records the commit as the last good one. When the new stack does not become healthy it starts the last good one again and exits with a failure.
+Do not remove the last good images.
+
+### 9. The first admin
+
+Register on the site, then on the server, from `deploy/`:
+
+```bash
+docker compose --env-file stack.env run --rm --no-deps api node apps/api/dist/scripts/grant-admin.js <email>
+```
+
+(Scripts run as `node apps/api/dist/scripts/<name>.js` - the image has no `tsx`. The same for `reset-2fa.js` and `finish-deletions.js`.) An admin needs
+two-factor on, and a Google-only account must add a password first.
+
+### 10. The smoke test, from the user's own machine
+
+```powershell
+$env:SMOKE_GATE_USER = '...'; $env:SMOKE_GATE_PASSWORD = '...'; node scripts/smoke.mjs https://<the host>
+```
+
+It checks, from outside, what a stranger and the operator see: http sent to https, the gate, the variants of the alert address, the headers, the
+cache rules. It does not send an alert that is accepted - from the user's machine the address check refuses it, which is what it asserts.
+A raw dot segment cannot be written in a URL a script builds; check it with `curl --path-as-is -X POST https://<host>/api/webhooks/tradingview/../auth/me`
+(it must answer `401`).
+
+### 11. The first alert
+
+On the create page of a strategy: the message to paste, the secret (shown once). The alert's webhook URL is `https://<the host>/api/webhooks/tradingview`,
+on port 443, from a Pine **strategy** (`{{strategy.order.action}}` exists only there). TradingView waits only seconds for an answer and sends from
+four IPv4 addresses (`TRADINGVIEW_WEBHOOK_IPS`; copy the current list from TradingView's page before use). `pnpm signal:send` and the other development scripts
+refuse production, on purpose: the first real alert is the first test of the route from outside.
+
+### 12. A restore, tried (iron rule S8)
+
+A backup nobody has restored is not yet a backup, and a restore whose keys do not open is worse than none. Before anyone else uses the site:
+
+1. In Atlas, restore the newest snapshot into a **new** cluster (a snapshot of a Flex cluster restores to a Flex or an M10+ cluster).
+2. On the server, with that cluster's connection string and the production `ENCRYPTION_KEY`:
+   `docker compose --env-file stack.env run --rm --no-deps -e MONGODB_URI='<the restored cluster>' api node apps/api/dist/scripts/restore-check.js`
+3. It prints how many documents each collection has and how many stored exchange keys open. Exit `0`: every key opened. `1`: a key does not (the
+   backup and the key do not belong together). `2`: the database holds no key, so nothing was proven - make a bot first.
+4. Write the date in `docs/compliance.md`, row S8, and delete the new cluster.
+
+## Updating, and what never to do
+
+- Update: `git pull`, `bash deploy/update.sh`. Logs: `docker compose --env-file stack.env logs -f api` (the compose file keeps five files of 10 MB per service:
+  a log is kept for days, not for ever; the retention period is the lawyer's to set).
+- **Never release the static IP.** **Never lose `ENCRYPTION_KEY`.** Never open Atlas to `0.0.0.0/0`. Never put a real exchange key in a `.env` of a machine that
+  is not the server. Never publish a port of a service but Caddy's.
+- **Pinning:** the base images are floating tags (`node:22-bookworm-slim`, `caddy:2-alpine`). Pin them by digest from the machine that builds them once
+  the first build has been seen to work, and update the digests on purpose.
+
+## Known limits, said plainly
+
+- The images, `update.sh` and the rehearsal have not run (above). The first CI run may find faults in them.
+- The gate is HTTP basic authentication: a password guess is not counted by anything at Caddy. Use a long random password; the site's own login has its locks.
+- One machine, one instance, no monitoring and no alert: the owner watches the site. The connectivity monitor and the durable mail are the last two branches of stage 5.
+- HSTS is sent with `preload`, but the site is not submitted to the browsers' preload list: that is permanent for the domain and the user's decision.
+- **The privacy policy still has blanks** for the hosting provider, the mail provider and the region (`[שם ספק האחסון - למילוי]`, ...). They are filled, with a new
+  version of the policy (everyone is asked again), when the accounts exist and the facts are true - not before (iron rule H1). Likewise the operator's own details (L11).
+- Not decided here: whether trading the owner's own account alone is enough in law. That is the lawyer's call (`docs/legal.md`, "Before launch").

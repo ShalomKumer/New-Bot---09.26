@@ -105,7 +105,9 @@ trip was this one, so it ends the session and goes to `/login?error=invalid_stat
    `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, plus `WEB_APP_URL`).
    Never paste them anywhere else.
 5. For production, create a **separate** client with the real domain, and
-   move the consent screen out of Testing.
+   move the consent screen out of Testing. The authorised origin and the redirect
+   are `https://<the host>` and `https://<the host>/api/auth/google/callback`
+   (production refuses an address that is not https); `docs/deploy.md`, 6.
 
 ## Manual check
 

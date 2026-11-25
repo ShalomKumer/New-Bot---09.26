@@ -16,8 +16,11 @@ In development Vite proxies `/api` to `http://localhost:3000`, so the browser
 sees one origin: auth cookies are first-party and CORS is never involved. The
 API's `WEB_APP_URL` and `CORS_ORIGINS` already point at `http://localhost:5173`.
 
-In production either serve the built `dist/` behind the same host as the API,
-or set `VITE_API_URL` (the API origin) at build time and let CORS do its job.
+In production the built `dist/` is served by Caddy on the same host as the API (`docs/deploy.md`), under a content security policy: scripts, styles, fonts, images
+and requests from the site's own address only. So **nothing in the page may be inline** - no `<script>` with a body, no `<style>`, no event-handler attribute (a test
+reads `index.html`: `src/theme-script.test.ts`). The saved theme is applied before the first paint by `public/theme.js`, a plain blocking script in the head
+(no `defer`, no `type="module"`); Vite is told never to write an asset into the page as a `data:` address (`assetsInlineLimit: 0`). Set `VITE_API_URL` only for
+a deployment that serves the API from another origin - then `CSP connect-src` must name it.
 
 ## Folders
 

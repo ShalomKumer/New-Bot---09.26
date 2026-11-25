@@ -156,7 +156,14 @@ send through that letter mailer; `platform/mail/mailer.ts` defines the
 `Mailer` interface under it, the provider. In development the
 **console mailer** writes each email's plain text to the log, so the link can
 be copied from the terminal (`pnpm --filter @app/api dev`, look for
-`"Email written to the log"`). It refuses to start in `NODE_ENV=production`:
-a real provider (planned: Resend over HTTPS) must be wired in `app.ts` before
-the first production deploy, and it must send the letter's picture as an
-inline attachment by its `cid`.
+`"Email written to the log"`). It refuses to start in `NODE_ENV=production`.
+
+**In production the provider is Amazon SES** (`platform/mail/ses-mailer.ts`, chosen by `platform/mail/resolve-mailer.ts` when the environment
+configures it; `docs/deploy.md`). `MAIL_FROM`, `SES_REGION`, `SES_ACCESS_KEY_ID` and `SES_SECRET_ACCESS_KEY` are all four or none, and required in
+production, so a production boot without a provider fails at the environment, before anything is sent. A mail is its text, its HTML, and Or's picture
+as an **inline attachment by its `cid`** - nothing is fetched from anywhere. **No configuration set is named**, and tracking of opens and clicks
+lives in a configuration set, so a single-use link never passes through a redirect of the provider's (iron rule L6). A failure is logged by the
+provider's name for it (`MessageRejected`, `TooManyRequestsException`, ...) and thrown as `MailDeliveryError` carrying that name and nothing
+else - no address, subject, text or link; the caller decides whether a mail that was not sent matters. One more try is SES's own, for what it calls
+retryable; the deadline is 10 seconds. Until the SES account leaves its sandbox, mail goes only to addresses verified in SES. **Not yet run against SES:**
+the first real send needs the domain and the key, which are the owner's (`docs/deploy.md`, 5).

@@ -104,17 +104,26 @@ cause the process to be killed and restarted.
 
 ## Backups
 
-Not yet implemented — to be built before the platform handles real users.
+The plan (`docs/deploy.md`, 12):
 
-The plan:
+- **Atlas Flex** (decided 2026-11-25): automatic daily snapshots, the last 8 kept, restorable to a new Flex cluster or an M10+ cluster; no on-demand
+  snapshot. The free M0 has no Atlas backup at all, so it is not used for a site with real users.
+- **A restore, tried:** `pnpm restore:check` against a cluster restored from a snapshot, with the production `ENCRYPTION_KEY`: it counts the
+  documents of every collection and opens every stored exchange key (numbers only; exit 0 means every key opened). The date of the first one goes
+  in `docs/compliance.md`, row S8.
+- A scheduled `mongodump` exported to Google Drive as an independent second copy, so a problem inside Atlas cannot take the backups with it - **not
+  built**; a second copy of the key (`ENCRYPTION_KEY`) kept away from the server is, for now, the owner's.
 
-- Atlas automated snapshots (available on paid tiers) for point-in-time
-  recovery.
-- A scheduled `mongodump` exported to Google Drive as an independent second
-  copy, so a problem inside Atlas cannot take the backups with it.
-
-> **Do not run with real users until backups are in place.** Losing the database
+> **Do not run with real users until a restore has been tried.** Losing the database
 > without a backup is what ended the previous version of this project.
+
+## On a database with nothing in it
+
+In production `autoCreate` and `autoIndex` are off, so a new database has no index until `pnpm db:indexes` runs (`deploy/update.sh` runs it as
+`node apps/api/dist/scripts/db-indexes.js`). It ends cleanly on an empty database - it used to end with a failure on a model whose collection was
+never made - and **the server and the worker refuse to start in production when a declared index is missing** (`platform/db/indexes.ts`;
+an index that exists and that no model declares is only logged). Anything that changes an index needs the step before the deploy, and the deploy
+script does it for you.
 
 ## The encryption key
 

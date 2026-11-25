@@ -23,7 +23,9 @@ the look is the approved DNA of `docs/design.md` (a clean product with stickers 
 - `pnpm dev` — API on :3000, the worker (its own process, `apps/api/src/worker.ts`) and web on :5173; the web dev server proxies `/api` to the API.
 - `pnpm bot:auto -- --email <address> --strategy <key>` — development only (testnet, never production): makes one person's bot automatic WITHOUT the password the real mode change (`PUT /api/connections/:id/mode`) asks for, so a walk on the testnet needs no sign-in.
 - `pnpm bots:clear-test` — development only (testnet, never production): shows the bots made before a mode existed, with their orders, and `-- --confirm` deletes them.
-- `pnpm db:ping` / `pnpm db:indexes` — verify the DB connection / create the money-safety indexes.
+- `pnpm db:ping` / `pnpm db:indexes` — verify the DB connection / create the money-safety indexes (production's server and worker refuse to start without them; on a server it runs as `node apps/api/dist/scripts/db-indexes.js`, `docs/deploy.md`).
+- `pnpm restore:check` — read only: counts the documents of a restored database and opens every stored exchange key with `ENCRYPTION_KEY` (numbers only); how a restore is tried (iron rule S8).
+- `node scripts/smoke.mjs https://<the site>` — what a stranger and the operator see of a running site: the gate, the headers, the variants of the alert address (`docs/deploy.md`, 10); its tests and the tripwire tests over `deploy/` run in `pnpm verify`.
 - `pnpm admin:grant -- <email>` — the only way an account becomes an admin (nothing in the product does it).
 - `pnpm admin:finish-deletions` — finishes the erasure of an account whose deletion was cut off (`closing`); safe to run twice.
 
@@ -85,7 +87,7 @@ The user's full Git standards (2026-11-02) are `docs/git.md`; read it when a tas
 - Exchange keys: AES-256-GCM via `platform/crypto/secret-box`, bound to their owner. Reject any
   key with withdrawal permission (the one exception: the testnet adapter ignores the flag the testnet reports for every
   account - the user's decision of 2026-11-22, `docs/binance-adapter.md`; mainnet checks the key's own restrictions). Dev talks to Binance **testnet only** (`BINANCE_NETWORK=testnet`;
-  the real exchange cannot be named, and production refuses to boot with it).
+  the real exchange cannot be named, and production refuses to boot with it - unless `ALLOW_TESTNET_IN_PRODUCTION=true` is set too, which a public server on play money does, `docs/deploy.md`).
 - One exchange sub-account per bot; one order per signal per connection — enforced by unique
   indexes (run `db:indexes` on deploy). A key is verified through an `ExchangeAdapter` (empty
   registry unless `BINANCE_NETWORK` switches one on — 503 until then) and refused if it can
@@ -341,6 +343,7 @@ Check the session's skill list at the start of every session for their exact ski
 - `docs/personal-data.md` — the map of the personal data the site holds (the base of data export and account deletion), the copy a person can download, and how an account is deleted.
 - `docs/web.md` — web app: dev proxy, routes and guards, API client, forms, test helpers.
 - `docs/design.md` — the approved DNA (palette with measured contrast, type, shape, the character, the rules), the look of the whole site; `docs/design/mascot.svg` is the character, and `docs/design/<area>.md` records each approved area (`auth.md`: the sign-in pages and the rules they set for the pages after them; `foundations.md`: how the DNA enters the code, stage 4).
+- `docs/deploy.md` — putting the site on a server (stage 7, pulled forward): the files of `deploy/`, ADR-6 (one site, the testnet allowed by two variables, the gate, IPv4 only), what was run and what was not, the steps the owner does in order, the restore that is tried, the known limits.
 - `docs/engine.md` — the engine (stage 5): the decisions of 2026-11-22, the alert contract, the path from a signal to an order, manual mode and its proposals, the rules every branch keeps, ADR-3 (the queue in MongoDB, the worker its own process) and the map of the stage's branches.
 - `docs/bots-connections.md` — strategies and users' bots (each with its own sub-account): routes, rules, the decision, error codes.
 - `docs/connection-guide.md` — start-trading flow, per-exchange guide and screenshots, adding an exchange.
