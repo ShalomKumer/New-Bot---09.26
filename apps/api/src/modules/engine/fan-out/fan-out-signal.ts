@@ -2,6 +2,8 @@ import { clientOrderIdFor } from '../../orders/client-order-id.js';
 import { OrderModel, SignalModel } from '../../../platform/db/models.js';
 import { ORDER_VALIDITY_MS } from '../engine.constants.js';
 import { hasEarlierOpenSignal } from '../execution/signal-order-gate.js';
+import { settleAfterFanOut } from '../outage/settle-after-fan-out.js';
+import type { Logger } from '../../../platform/logger.js';
 import { settleProposal } from '../proposals/settle-proposal.js';
 import {
   findEligibleConnections,
@@ -85,16 +87,22 @@ export interface FanOutResult {
  * it must be made after every earlier signal of the strategy has made its own. While an earlier signal is open, the signal is put back for a
  * moment (`requeueSignal`) and the orders already written stay written, so nothing is lost and nothing is written twice. A bot whose proposal
  * could not be settled does not hold the others back: they are all tried, and the signal is left for the reaper if any failed.
+ *
+ * Where an older action of a bot waits (for its owner, or because its market does not answer), the new alert settles it before the signal is
+ * completed (`settleAfterFanOut`, docs/engine.md, ADR-7).
  */
 export const fanOutSignal = async ({
   signal,
   now,
   workerId,
+  logger,
 }: {
   signal: FanOutSignal;
   now: () => Date;
   /** The worker holding the signal; defaults to the one named on the claimed signal. */
   workerId?: string;
+  /** Where a closed waiting action is logged. */
+  logger?: Logger;
 }): Promise<FanOutResult> => {
   const eligible = await findEligibleConnections(signal);
   const ordersCreated = await writeOrders(
@@ -129,6 +137,8 @@ export const fanOutSignal = async ({
     // Every bot was tried; the signal stays `processing` and the reaper gives it back, and the settling is safe to run again.
     if (failures.length > 0) throw failures[0];
   }
+
+  await settleAfterFanOut({ bots: eligible, now, logger });
 
   await SignalModel.updateOne(
     { _id: signal._id, status: 'processing' },

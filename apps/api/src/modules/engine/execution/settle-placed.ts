@@ -1,7 +1,7 @@
 import type { PlacedOrder } from '../../../exchanges/exchange-order.types.js';
 import { ConnectionModel } from '../../../platform/db/models.js';
 import { RECHECK_AFTER_MS, UNCONFIRMED_AFTER_MS } from '../engine.constants.js';
-import { lastSendOf, type ExecutionContext, type OrderRecord } from './execution-context.js';
+import { unconfirmedSince, type ExecutionContext, type OrderRecord } from './execution-context.js';
 import { auditOrderEnded } from './order-audit.js';
 import { endUnconfirmed } from './order-endings.js';
 import { rescheduleOrder, settleOrder, statusOfPlaced } from './order-writes.js';
@@ -20,7 +20,7 @@ export const settlePlaced = async (
   const status = statusOfPlaced(placed);
 
   if (status === null) {
-    if (now.getTime() - lastSendOf(order).getTime() >= UNCONFIRMED_AFTER_MS) {
+    if (now.getTime() - unconfirmedSince(order).getTime() >= UNCONFIRMED_AFTER_MS) {
       await endUnconfirmed(order, 'still_open', ctx);
       return;
     }

@@ -7,10 +7,18 @@ import {
 } from '@app/shared';
 import type { ExchangeAdapter, ExchangeAdapterRegistry } from '../../../exchanges/adapter.js';
 import { OrderModel, UserModel } from '../../../platform/db/models.js';
+import {
+  healthOf,
+  isAnswering,
+  marketKey,
+  readHealth,
+} from '../../exchange-health/exchange-health.js';
 import type { Logger } from '../../../platform/logger.js';
 import type { AuditService } from '../../audit/audit.service.js';
 import type { RealMoneyGate } from '../../connections/network/real-money-gate.js';
 import { BOTS_PER_TICK } from '../engine.constants.js';
+import { compactBot, needsSettling } from '../outage/compact-bot.js';
+import { createMarketReporter } from '../outage/market-reporter.js';
 import {
   acquireBotLock,
   diagnoseBlockedBot,
@@ -93,11 +101,19 @@ const handleBot = async (
   connectionId: Types.ObjectId,
   deps: OrderRunDependencies,
 ): Promise<void> => {
+  // What waits for its owner, and a pair of opposite actions cut off half way, are settled BEFORE the head is chosen: a newer order never goes
+  // out past an older one that waits, nor the survivor of a pair alone. (Its market answers: only such bots reach here.)
+  if (await needsSettling(connectionId)) {
+    await compactBot({ connectionId, marketAnswers: true, now: deps.now(), logger: deps.logger });
+  }
   const head = await findHead(connectionId);
   if (head === null || !isDue(head, deps.now())) return;
   // The adapter of the network the order was made for, and no other: an order of one market never meets the other's adapter.
   const adapter = deps.adapters.resolve(head.exchange, head.network);
   if (adapter === undefined) return;
+  // Asked again for every bot: the first failure of this tick stops every other bot of the same market.
+  const market = { exchange: head.exchange, network: head.network };
+  if (!isAnswering(await healthOf(market))) return;
 
   const request = {
     connectionId,
@@ -147,6 +163,7 @@ const handleBot = async (
       audit: deps.audit,
       realMoney: deps.realMoney,
       now: deps.now,
+      market: createMarketReporter({ market, logger: deps.logger, now: deps.now }),
       lockMsLeft: () => lock.until.getTime() - Date.now(),
     });
   } finally {
@@ -161,10 +178,13 @@ const handleBot = async (
  */
 export const runOrders = async (deps: OrderRunDependencies): Promise<{ bots: number }> => {
   const now = deps.now();
-  // Every exchange and network this deployment has an adapter for: an order of another market is left alone.
+  // Every exchange and network this deployment has an adapter for, and that answers: an order of another market is left alone, and one of a
+  // market that does not answer waits for the outage stage. Kept out of the query, so their old orders cannot fill the tick and starve the rest.
+  const health = await readHealth();
   const markets = exchangeIdSchema.options.flatMap((exchange) =>
     exchangeNetworkSchema.options
       .filter((network) => deps.adapters.resolve(exchange, network) !== undefined)
+      .filter((network) => isAnswering(health.get(marketKey({ exchange, network }))))
       .map((network) => ({ exchange, network })),
   );
   if (markets.length === 0) return { bots: 0 };

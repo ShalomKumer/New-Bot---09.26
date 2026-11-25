@@ -3,8 +3,8 @@ import type { ExecutionContext, OrderRecord } from './execution-context.js';
 import { auditOrderEnded } from './order-audit.js';
 import { endOrder } from './order-writes.js';
 
-/** The two states an order can end from. */
-type From = 'pending' | 'submitted';
+/** The states an order can end from. */
+type From = 'pending' | 'submitted' | 'held';
 
 /** Whether the ending was written (false: the order was moved or erased meanwhile, and nothing more is done for it). */
 type Written = boolean;

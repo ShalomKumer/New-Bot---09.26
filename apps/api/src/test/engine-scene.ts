@@ -4,6 +4,7 @@ import { createRealMoneyGate } from '../modules/connections/network/real-money-g
 import type { AuditEntry, AuditService } from '../modules/audit/audit.service.js';
 import { fanOutSignal } from '../modules/engine/fan-out/fan-out-signal.js';
 import { runOrders } from '../modules/engine/execution/run-orders.js';
+import { runOutageStage } from '../modules/engine/outage/run-outage.js';
 import { ConnectionModel, OrderModel } from '../platform/db/models.js';
 import { createLogger } from '../platform/logger.js';
 import {
@@ -90,7 +91,13 @@ export const createEngineHarness = () => {
       signal,
       order,
       dependencies,
-      run: () => runOrders(dependencies),
+      /** The worker's work on orders in one tick: first the markets that do not answer (their due check, a recovery), then the orders. */
+      run: async () => {
+        await runOutageStage(dependencies);
+        return runOrders(dependencies);
+      },
+      /** The part of a tick about markets that do not answer: the check, and the recovery of one that answered. */
+      outage: () => runOutageStage(dependencies),
       reload: () => OrderModel.findById(order._id).lean(),
       reloadBot: () => ConnectionModel.findById(bot._id).lean(),
     };

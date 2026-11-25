@@ -13,7 +13,12 @@ import {
 import { createFakeExchange } from '../../../test/fake-exchange.js';
 import { createEngineHarness, NO_REAL_MONEY, T0 } from '../../../test/engine-scene.js';
 import { useMemoryMongo } from '../../../test/helpers.js';
-import { NOT_FOUND_PROOF_MS, ORDER_MAX_ATTEMPTS, RECHECK_AFTER_MS } from '../engine.constants.js';
+import {
+  NOT_FOUND_PROOF_MS,
+  ORDER_MAX_EXCHANGE_FAILURES,
+  RECHECK_AFTER_MS,
+} from '../engine.constants.js';
+import { createMarketReporter } from '../outage/market-reporter.js';
 import { fanOutSignal } from '../fan-out/fan-out-signal.js';
 import { runOrders } from './run-orders.js';
 import { sendPending } from './send-pending.js';
@@ -36,6 +41,11 @@ const contextFor = (
   audit,
   realMoney: NO_REAL_MONEY,
   now,
+  market: createMarketReporter({
+    market: { exchange: 'binance', network: 'testnet' },
+    logger,
+    now,
+  }),
   lockMsLeft: () => 60_000,
   ...overrides,
 });
@@ -152,28 +162,25 @@ describe('the earlier-signal gate', () => {
   });
 });
 
-describe('an order that has used all its sends', () => {
-  it('is not sent a sixth time: once the exchange is shown to have none it fails as exhausted', async () => {
+describe('an order that has failed against the exchange as often as one may', () => {
+  it('is not sent again: once the exchange is shown to have none it waits for its owner, and is never failed', async () => {
     const t = await scene();
     await OrderModel.updateOne(
       { _id: t.order._id },
       {
         status: 'submitted',
         submittedAt: new Date(T0.getTime() - 40_000),
-        attempts: ORDER_MAX_ATTEMPTS,
+        attempts: 3,
+        exchangeFailures: ORDER_MAX_EXCHANGE_FAILURES,
       },
     );
 
-    // The first step proves the exchange has none and returns the order to pending; the next one refuses to send a sixth time.
+    // The first step proves the exchange has none and returns the order to pending; the next one hands it to its owner.
     await t.run();
     await t.run();
 
     expect(t.exchange.placements).toHaveLength(0);
-    expect(await t.reload()).toMatchObject({
-      status: 'failed',
-      failureKind: 'transient',
-      error: 'attempts_exhausted',
-    });
+    expect((await t.reload())?.status).toBe('held');
   });
 });
 

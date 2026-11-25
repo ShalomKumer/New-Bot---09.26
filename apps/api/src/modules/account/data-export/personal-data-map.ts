@@ -243,6 +243,17 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
       // The time the owner approved the proposal the order came from: the person's own decision.
       approvedAt: yes,
       nextAttemptAt: no('internal scheduling: when the worker looks at the order again'),
+      // The order waited for the person (since when), and the person renewed it (when): what happened to them, and their own decision.
+      heldAt: yes,
+      resumedAt: yes,
+      exchangeFailures: no(
+        'internal count that bounds how often one order is tried against the exchange',
+      ),
+      // The signal that closed it while it waited, like `signalId`.
+      closedBy: yes,
+      releasedAt: no('internal marker of the recovery that released the order'),
+      unconfirmedFrom: no('internal scheduling: from when the wait for a confirmation counts'),
+      heldCheckedAt: no('internal scheduling: when the bot of a waiting order was last checked'),
       skipReason: yes,
       // The account the order was made for, as it was: the same values the bot's account holds (and the person's own data like it).
       accountExchangeUid: yes,
@@ -508,6 +519,11 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
     kind: 'operator',
     why: "the operator's list of time frames that a strategy's select offers",
     authoredBy: ['updatedBy'],
+  },
+  ExchangeHealth: {
+    kind: 'operator',
+    why: "the platform's own state: whether an exchange answers on a network; nothing about a person",
+    authoredBy: [],
   },
   Signal: {
     kind: 'operator',
