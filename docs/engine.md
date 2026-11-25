@@ -30,7 +30,7 @@ is legal advice.
 
 **Not in this stage**
 
-- Mainnet and real money: stage 7, after the release conditions - except the owner's own account, capped, in `feature/exchange-mainnet` (decided 2026-11-24, "The order to real money").
+- Mainnet and real money: stage 7, after the release conditions - except the owner's own account, in `feature/exchange-mainnet` (decided 2026-11-24, "The order to real money"; **with no cap on an order**, decided 2026-11-25).
 - Real TradingView alerts: in stage 7, once the server is hosted at a real address. In stage 5 a local script sends them (below); since 2026-11-24 the first public server comes earlier, with `chore/staging-environment` ("The order to real money").
 - Choosing the size of a trade, short selling and limit orders. A bot is long-only: a buy spends all the dollars in its sub-account and a
   sell sells all the coin, each as a market order.
@@ -116,13 +116,24 @@ Each of these was the recommendation, chosen from options the user was shown, ex
 4. **Caddy was downloaded to a temporary folder** (2.11.9, 17.5 MB, its SHA-512 checked against the release's checksums) to run the real Caddyfile on this machine; it is deleted afterwards.
 5. **Open, the user's:** what becomes of the old site at `api.skm-signal.com` and of the alerts that hold its address, before that name is pointed at this server.
 
+## Decided with the user (2026-11-25, the plan of `feature/exchange-mainnet`)
+
+Each of these is the user's own statement in answer to the questions of the plan, except the last two, which were the recommendation.
+
+1. **No cap on an order.** The user: the order "does not depend on how much money is in the account, between a dollar and a billion dollars"; what matters is that it is 100% of the sub-account. A bot buys with all the free USDT of its sub-account (the base currency of the account is USDT now and may be another one later) and sells all of the strategy's coin in it. This replaces "a hard cap on every order" of 2026-11-24. No maximum position, no "sell only what the bot bought", no maximum in the code or in the environment.
+2. **No allowlist of sub-account ids.** Binance does not say whether a key belongs to a main account or to a sub-account, and the site does not guess. The user: following the guide to make the key of a dedicated sub-account is the user's responsibility; a main-account key pasted by mistake is that user's mistake. The guide and the key step say so in so many words (`feature/web-mainnet`); nothing in the server checks it.
+3. **The product, in the user's words:** a TradingView alert arrives at the site, and the site sends it to every bot connected to the strategy, each on its own, adapted to the bot's own exchange (Binance now; Bybit and Interactive Brokers are other adapters later).
+4. **Two branches:** `feature/exchange-mainnet` (the server, the engine and the proofs) and then `feature/web-mainnet` (the pages). Until the second is merged a real-money connection cannot be made from a browser: the API takes it, the existing pages never send it.
+5. **The owner only.** A real key is accepted from one account, named by `REAL_MONEY_OWNER_ID` on the server, with two-factor on, and only with the password and a code in the same request; everyone else stays on the testnet.
+6. **The network is on every bot, order and proposal**, `testnet` by default, and a bot never moves from one network to the other (the key check, the replacement of a key and the move to another account all stay inside the bot's network; only starting a bot chooses it).
+
 ## The order to real money (decided 2026-11-24)
 
 The user asked to put the site on a server outside their machine, to test the connection to real trading accounts, and to reach production as early as it can be done safely. The testnet is not a real account (it reports a withdrawal flag for every account, decision 11), and a public server shows what a laptop cannot: HTTPS, a mail provider, Google's redirect, TradingView reaching the webhook, the number of proxies. The order, approved by the user:
 
 1. **`feature/web-manual-mode`.** Without its pages nothing can be approved, or switched, from a browser.
 2. **`chore/staging-environment`:** a public server under the production rules, with no money. `NODE_ENV` is only `development`, `test` or `production` today. Production refuses `BINANCE_NETWORK`, so every key is refused; development accepts an empty webhook allowlist and a console mailer. A public server can be neither. _Built 2026-11-25 (`docs/deploy.md`, ADR-6):_ `NODE_ENV=production` stays, and the testnet is allowed by two variables that must both be there, `BINANCE_NETWORK=testnet` and `ALLOW_TESTNET_IN_PRODUCTION=true` (a new value of `NODE_ENV` was rejected: ten places test `=== 'production'`); the mail goes through Amazon SES, which production requires; every address production is given is https; the number of proxies is required. **There is one site** (the user, 2026-11-25: no second server for real money - the site receives the alert and sends the order to every bot), so the real exchange comes to the same site, for the owner's own account. The address of the site is chosen there, before any alert exists: the name of the site is a brand in three places of the code and is cheap to change, but every TradingView alert holds the webhook's address.
-3. **`feature/exchange-mainnet`:** the real Binance adapter. `GET /sapi/v1/account/apiRestrictions` refuses a key that can withdraw or transfer and requires spot trading (a release condition, `docs/roadmap.md`), the user decides how to allowlist our address, and the testnet and mainnet uids are kept apart. It is **gated**: only the owner's own account may connect a real key, and every order has a hard cap; everyone else stays on the testnet. Planned on Opus, with the advisor and a QA agent.
+3. **`feature/exchange-mainnet`:** the real Binance adapter. `GET /sapi/v1/account/apiRestrictions` refuses a key that can withdraw or transfer and requires spot trading (a release condition, `docs/roadmap.md`), the user decides how to allowlist our address, and the testnet and mainnet uids are kept apart. It is **gated**: only the owner's own account may connect a real key; everyone else stays on the testnet. **No cap on an order** (the user, 2026-11-25), and the allowlist of sub-account ids was dropped (below). Planned on Opus, with the advisor and a QA agent; split in two on 2026-11-25: the server and the engine first, then `feature/web-mainnet`.
 4. **`feature/engine-connectivity` and `feature/engine-durable-mail`,** after the first real walk. Until the monitor exists a rejected account is marked unusable and written to the log, and the owner is not told; with one owner, they watch it themselves.
 
 Never skipped, even on the fast road: `NODE_ENV=production` (or the staging mode) on the server, `pnpm db:indexes` before the first start, one restore of a backup tried, and the advisor and a QA agent on the mainnet branch. What belongs to opening to the public stays in stage 7: the real business details, the lawyer on the texts (and on whether trading the owner's own account alone is enough - not claimed here), the retention periods, the contact form's captcha and mail, the alerts on the operator's window.
@@ -367,7 +378,7 @@ the alert:
 
 ## Rules every branch keeps
 
-1. **Testnet only, until `feature/exchange-mainnet`.** Production refuses `BINANCE_NETWORK`, and nothing in this stage names mainnet. _Amended 2026-11-24, built 2026-11-25:_ `chore/staging-environment` lets a public server run on the testnet when `BINANCE_NETWORK=testnet` and `ALLOW_TESTNET_IN_PRODUCTION=true` are both set (production refuses it with only the first); `feature/exchange-mainnet` lifts this rule for the owner's own account alone, with a cap on every order.
+1. **Testnet only, until `feature/exchange-mainnet`.** Production refuses `BINANCE_NETWORK`, and nothing in this stage names mainnet. _Amended 2026-11-24, built 2026-11-25:_ `chore/staging-environment` lets a public server run on the testnet when `BINANCE_NETWORK=testnet` and `ALLOW_TESTNET_IN_PRODUCTION=true` are both set (production refuses it with only the first); `feature/exchange-mainnet` lifts this rule for the owner's own account alone (no cap on an order, decision 1 of 2026-11-25): the testnet stays on for everyone else, and every bot, order and proposal names its network.
 2. **Money is a string end to end.** Arithmetic on an amount follows the exchange's rounding rules and uses a decimal library under an
    allow-listed licence (C4) if one is needed; never `Number`.
 3. **One order per signal per bot.** The unique index, a deterministic `clientOrderId`, and a question to the exchange before anything is

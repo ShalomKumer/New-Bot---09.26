@@ -5,8 +5,8 @@ are for, what the person who sets the server up does and in which order, what wa
 
 **There is one site.** The user's own words (2026-11-25): there is no second server for real money - the site receives the alert from TradingView
 and sends the order to every user's bot. This branch puts that one site on a public server, on the Binance **testnet** (play money) under every
-rule of production. `feature/exchange-mainnet` later lets the owner's own account trade real money on the same site, with a cap on every
-order. So the address the site gets now is the address every TradingView alert will hold: choose it once.
+rule of production. `feature/exchange-mainnet` later lets the owner's own account trade real money on the same site (no cap on an order: a bot
+trades all of its sub-account, whatever the amount). So the address the site gets now is the address every TradingView alert will hold: choose it once.
 
 ## What runs where
 
