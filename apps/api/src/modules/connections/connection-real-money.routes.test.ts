@@ -498,6 +498,20 @@ describe('a bot of the real market that already exists', () => {
     expect(entry.metadata).toMatchObject({ reason: 'real_money_not_allowed' });
   });
 
+  it('tells an account that is not the owner the same refusal whether or not the real market is switched on', async () => {
+    const bot = await ownerWithBot();
+    const key = await KEY_OF(bot.id);
+    const notOwnerNoMarket = appFor(new Types.ObjectId().toString(), [adapterOf('testnet')]);
+
+    const res = await request(notOwnerNoMarket)
+      .put(`/api/connections/${bot.id}/account/key`)
+      .set('Cookie', bot.cookie)
+      .send({ apiKey: key, apiSecret: 'a-brand-new-valid-secret', ...proofOf(bot.secret) });
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('REAL_MONEY_NOT_ALLOWED');
+  });
+
   it('is asked about a new account by its owner alone, with no password (nothing is written), and not at all by anyone else', async () => {
     const bot = await ownerWithBot();
     const newAccount = {

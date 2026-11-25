@@ -308,6 +308,24 @@ describe('the deploy script and the examples', () => {
     assert.match(update, /--wait/);
   });
 
+  it('stops the API and the worker AFTER the build and BEFORE the index step, only when the release asks for it', () => {
+    const stop = update.indexOf('stop api worker');
+
+    assert.match(update, /STOP_BEFORE_INDEX:-0}" = "1"/);
+    assert.ok(
+      stop > update.indexOf('compose build'),
+      'the build is made while the old stack still serves',
+    );
+    assert.ok(
+      stop < update.indexOf('db-indexes.js'),
+      'nothing that does not know the new field is writing while the index step runs',
+    );
+    // It is a choice of the release, never the default: an ordinary update keeps the old stack up until the new one is healthy.
+    assert.doesNotMatch(update, /^compose stop/m);
+    // When the index step then fails, the operator is told that nothing is serving, instead of finding out from the alerts.
+    assert.match(update, /The API and the worker are STOPPED/);
+  });
+
   it('goes back to the last good deploy when the new one does not become healthy', () => {
     assert.match(update, /\.last-good/);
     assert.match(update, /IMAGE_TAG="\$PREVIOUS"/);

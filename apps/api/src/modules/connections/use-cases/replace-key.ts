@@ -54,7 +54,9 @@ export const createReplaceKey =
     const failure = failureRecorder('connection.key_replace', current, userId, meta, exchange);
 
     // A bot of the real market takes a new key from its owner only, with the password and a code, before the key goes anywhere - and only when
-    // this server has an adapter for the market, so nothing is spent on a request that could not succeed.
+    // this server has an adapter for the market, so nothing is spent on a request that could not succeed. The owner is asked about first: anyone
+    // else hears the same refusal whether or not the market is switched on.
+    realMoney.assertOwner({ network, userId, refuse: failure });
     assertExchangeAvailable({ adapters, exchange, network });
     await realMoney.assertOwnerWithProof({ network, userId, proof: input, refuse: failure });
 
