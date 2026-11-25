@@ -1,0 +1,68 @@
+import { z } from 'zod';
+import { envSchema } from './schema.js';
+
+const GOOGLE_KEYS = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REDIRECT_URI'] as const;
+
+/** The origin (scheme, host and port) of a URL, or null when it is not a URL. */
+const originOf = (url: string): string | null => {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return null;
+  }
+};
+
+/** Cross-field rules that a single Zod field cannot express. */
+export const envSchemaWithRules = envSchema.superRefine((env, ctx) => {
+  const allowedOrigins = env.CORS_ORIGINS.map(originOf);
+  if (!allowedOrigins.includes(originOf(env.WEB_APP_URL))) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['WEB_APP_URL'],
+      message: 'must be one of the origins listed in CORS_ORIGINS',
+    });
+  }
+
+  // Production must never run on a test exchange: keys saved there would be checked against the
+  // wrong exchange, and orders would go to play money.
+  if (env.NODE_ENV === 'production' && env.BINANCE_NETWORK !== undefined) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['BINANCE_NETWORK'],
+      message: 'is not allowed in production: only the Binance testnet is built so far',
+    });
+  }
+
+  // An empty allowlist means "accept alerts from anywhere": fine on a developer's machine, never in production.
+  if (
+    env.NODE_ENV === 'production' &&
+    (env.TRADINGVIEW_WEBHOOK_IPS === undefined || env.TRADINGVIEW_WEBHOOK_IPS.length === 0)
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['TRADINGVIEW_WEBHOOK_IPS'],
+      message: 'is required in production',
+    });
+  }
+
+  const present = GOOGLE_KEYS.filter((key) => env[key] !== undefined);
+  if (present.length === 0 && env.NODE_ENV === 'production') {
+    for (const key of GOOGLE_KEYS) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [key],
+        message: 'is required in production',
+      });
+    }
+  } else if (present.length > 0 && present.length < GOOGLE_KEYS.length) {
+    for (const key of GOOGLE_KEYS) {
+      if (env[key] === undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [key],
+          message: 'is required when any GOOGLE_* variable is set',
+        });
+      }
+    }
+  }
+});

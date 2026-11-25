@@ -1,0 +1,100 @@
+import { z } from 'zod';
+
+/** AES-256 requires a 32-byte key. */
+const ENCRYPTION_KEY_BYTES = 32;
+
+/** Split a comma-separated env value into trimmed, non-empty entries. */
+const commaSeparated = (value: string): string[] =>
+  value
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
+
+/**
+ * Every environment variable the API needs, with no unsafe fallbacks.
+ * Security rule: secrets never get a default value. A missing secret must stop
+ * the process, not silently downgrade it to a development placeholder.
+ */
+export const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+
+  PORT: z.coerce.number().int().positive().max(65535).default(3000),
+
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+
+  /**
+   * Explicit allowlist of browser origins. Deliberately required: an empty or
+   * missing value must fail loudly rather than fall back to "allow everything",
+   * which is what went wrong in the previous version of this platform.
+   */
+  CORS_ORIGINS: z
+    .string()
+    .transform(commaSeparated)
+    .pipe(z.array(z.string().url()).min(1, 'at least one origin is required')),
+
+  /** MongoDB connection string. No default - a wrong database is worse than none. */
+  MONGODB_URI: z
+    .string()
+    .min(1)
+    .refine(
+      (uri) => uri.startsWith('mongodb://') || uri.startsWith('mongodb+srv://'),
+      'must start with mongodb:// or mongodb+srv://',
+    ),
+
+  /**
+   * Master key for encrypting exchange API credentials at rest.
+   * Base64-encoded 32 bytes (AES-256). Generate with:
+   *   node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+   */
+  ENCRYPTION_KEY: z
+    .string()
+    .min(1)
+    .refine(
+      (value) => Buffer.from(value, 'base64').length === ENCRYPTION_KEY_BYTES,
+      `must be base64 that decodes to exactly ${ENCRYPTION_KEY_BYTES} bytes`,
+    ),
+
+  /**
+   * Signs access tokens. At least 32 characters of real randomness - a short or
+   * guessable value lets anyone forge a session for any user. No default. Generate:
+   *   node -e "console.log(require('crypto').randomBytes(48).toString('base64'))"
+   */
+  JWT_SECRET: z.string().min(32, 'must be at least 32 characters'),
+
+  /**
+   * Where the browser app lives. The ONLY place OAuth callbacks may redirect
+   * to - never a value from the request, which is how open redirects happen.
+   * Must be one of CORS_ORIGINS (enforced below).
+   */
+  WEB_APP_URL: z.string().url(),
+
+  /**
+   * Google sign-in. All three or none: a half-configured provider must fail at
+   * boot, not at the first login attempt. Required in production.
+   */
+  GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+  GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+  GOOGLE_REDIRECT_URI: z.string().url().optional(),
+
+  /**
+   * Switches Binance on. The only value there is `testnet`: the real exchange needs a check this
+   * build does not have (see docs/binance-adapter.md), so it cannot be named here at all. Unset
+   * keeps Binance off - every key is refused with 503. Not allowed in production.
+   */
+  BINANCE_NETWORK: z.enum(['testnet']).optional(),
+
+  /**
+   * The addresses TradingView sends webhook alerts from (it publishes four; docs/engine.md, "The alert
+   * contract"), comma-separated. Only these may reach `/api/webhooks/tradingview`. Unset or empty switches
+   * the check off, which only development and the tests may do: production refuses to boot without it.
+   * It reads `req.ip`, so `trust proxy` must equal the real number of proxies in front of the API (a
+   * stage-7 deploy check).
+   */
+  TRADINGVIEW_WEBHOOK_IPS: z
+    .string()
+    .transform(commaSeparated)
+    .pipe(z.array(z.string().ip()))
+    .optional(),
+});
+
+export type Env = Readonly<z.infer<typeof envSchema>>;
