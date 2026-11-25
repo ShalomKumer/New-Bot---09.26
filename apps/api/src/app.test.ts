@@ -128,6 +128,35 @@ describe('cors', () => {
     const response = await request(app).get('/health').set('Origin', 'https://evil.example.com');
     expect(response.headers['access-control-allow-origin']).toBeUndefined();
   });
+
+  it('refuses an unknown origin with a 403 and a code of its own, never a system error (iron rule S4)', async () => {
+    for (const send of [
+      () => request(app).get('/health').set('Origin', 'https://evil.example.com'),
+      () => request(app).post('/api/auth/login').set('Origin', 'https://evil.example.com').send({}),
+      () =>
+        request(app)
+          .options('/api/auth/login')
+          .set('Origin', 'https://evil.example.com')
+          .set('Access-Control-Request-Method', 'POST'),
+    ]) {
+      const response = await send();
+
+      expect(response.status).toBe(403);
+      expect(response.body.error.code).toBe('ORIGIN_NOT_ALLOWED');
+      expect(JSON.stringify(response.body)).not.toContain('evil.example.com');
+      expect(response.headers['access-control-allow-origin']).toBeUndefined();
+    }
+  });
+
+  it('does not run the route of a request from an unknown origin: nothing is written for a site that is not ours', async () => {
+    const response = await request(app)
+      .post('/api/auth/register')
+      .set('Origin', 'https://evil.example.com')
+      .send({ email: 'x@example.test' });
+
+    expect(response.status).toBe(403);
+    expect(response.body.error.code).toBe('ORIGIN_NOT_ALLOWED');
+  });
 });
 
 describe('unknown routes', () => {
