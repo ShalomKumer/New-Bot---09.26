@@ -58,6 +58,7 @@ export const LAST_STATE_WORDS: Readonly<Record<ProposalState, string>> = {
 export const ORDER_STATUS_WORDS: Readonly<Record<OrderStatus, string>> = {
   pending: 'הפקודה ממתינה לשליחה לבורסה',
   submitted: 'הפקודה נשלחה לבורסה, ועוד לא התקבלה תשובה',
+  held: 'הפקודה לא נשלחה כי הבורסה לא ענתה, והיא מחכה להחלטה שלכם',
   filled: 'הפקודה בוצעה במלואה',
   partially_filled: 'הפקודה בוצעה חלקית',
   rejected: 'הבורסה דחתה את הפקודה',
@@ -88,6 +89,9 @@ export const SKIP_REASON_WORDS: Readonly<Record<OrderSkipReason, string>> = {
   owner_inactive: 'החשבון מושעה',
   nothing_to_sell: 'אין בתת-החשבון מה למכור',
   real_money_not_allowed: 'המסחר בבורסה האמיתית אינו פתוח לחשבון הזה',
+  cancelled_out: 'הגיע אות הפוך בזמן ההמתנה, ושתי הפעולות בוטלו',
+  replaced: 'הגיע אות חדש מאותו צד בזמן ההמתנה, והוא החליף אותה',
+  dismissed_by_owner: 'ויתרתם עליה',
 };
 
 /** The sentence about the order of an approval: its state and, for a failure or a skip, the closed reason. */
