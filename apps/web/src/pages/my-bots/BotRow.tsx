@@ -3,6 +3,7 @@ import { useWaitingDecisions } from '../../contexts/WaitingDecisionsContext.js';
 import { EXCHANGE_NAMES } from '@app/shared';
 import { Num } from '../../dna/ui/Num.js';
 import { Flag } from '../../dna/ui/feedback/Flag.js';
+import { HELD_FLAG } from '../../lib/bots/heldOrderWords.js';
 import { modeWordsOf } from '../../lib/bots/modeWords.js';
 import { WAITING_FLAG } from '../../lib/bots/proposalWords.js';
 import { TextButton } from '../../dna/ui/buttons/TextButton.js';
@@ -70,7 +71,9 @@ export const BotRow = (props: BotRowProps) => {
   } = useBotRow(props);
 
   const name = strategy?.name ?? UNKNOWN_STRATEGY_NAME;
-  const proposalWaits = useWaitingDecisions().proposalBotIds.has(connection.id);
+  const { proposalBotIds, heldBotIds } = useWaitingDecisions();
+  const proposalWaits = proposalBotIds.has(connection.id);
+  const orderWaits = heldBotIds.has(connection.id);
   const blocked = heldNote !== null || confirming || confirmingOff || editing;
   // A blocked switch says why in words tied to it (`aria-describedby`): the note of the bot, or the form that is open.
   const reasonId = heldNote !== null || editing ? noteId : undefined;
@@ -97,6 +100,7 @@ export const BotRow = (props: BotRowProps) => {
           <div className="flex flex-wrap items-center gap-2">
             <BotStatePill state={state} />
             {proposalWaits && <Flag kind="notice">{WAITING_FLAG}</Flag>}
+            {orderWaits && <Flag kind="notice">{HELD_FLAG}</Flag>}
           </div>
         </div>
 

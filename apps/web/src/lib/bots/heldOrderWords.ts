@@ -10,6 +10,9 @@ export const HELD_NO_LIMIT =
 
 export const HELD_SINCE = 'מחכה להחלטה מאז';
 
+/** The flag on the row of a bot whose order waits. Its own words: a held order is not a proposal, and has no time limit. */
+export const HELD_FLAG = 'פקודה מחכה לכם';
+
 export const RESUME_LABEL = 'שליחת הפקודה עכשיו';
 export const DISMISS_LABEL = 'ויתור על הפקודה';
 

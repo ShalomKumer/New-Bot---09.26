@@ -27,6 +27,7 @@ import {
   NO_MODE_NOTE,
   REFRESH_FAILED,
 } from './botPageWords.js';
+import { BotExchangeNote } from './BotExchangeNote.js';
 import { BotHeader } from './BotHeader.js';
 import { HeldOrderCard } from './HeldOrderCard.js';
 import { LastDecision } from './LastDecision.js';
@@ -112,6 +113,15 @@ export const BotPage = () => {
             {state !== 'running' && <SeriousNote>{MANAGE_YOURSELF}</SeriousNote>}
             {page.refreshFailed && <Alert tone="error">{REFRESH_FAILED}</Alert>}
             {staleNote !== null && <Alert tone="error">{staleNote}</Alert>}
+
+            {ready !== null && ready.outage !== null && (
+              <BotExchangeNote
+                outage={ready.outage}
+                connectionId={connection.id}
+                mode={mode}
+                running={state === 'running'}
+              />
+            )}
 
             {ready?.held.map((order) => (
               <HeldOrderCard

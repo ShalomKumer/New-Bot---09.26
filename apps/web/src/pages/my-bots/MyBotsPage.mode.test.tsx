@@ -4,20 +4,29 @@ import { describe, expect, it } from 'vitest';
 import type { Connection } from '../../api/botsClient.js';
 import { createFakeAuthClient, sampleUser } from '../../test/fakeAuthClient.js';
 import { createFakeBotsClient, sampleConnection } from '../../test/fakeBotsClient.js';
+import { createFakeHeldOrdersClient, sampleHeldOrder } from '../../test/fakeHeldOrdersClient.js';
 import { createFakeProposalsClient, sampleProposal } from '../../test/fakeProposalsClient.js';
 import { waitForLoaded } from '../../test/loading.js';
 import { renderApp } from '../../test/render.js';
 import { MyBotsPage } from './MyBotsPage.js';
 
 // What manual mode adds to the bots page (docs/design/data-pages.md): the name of a bot leads to its own page, its card says how it trades,
-// and a bot with a proposal waiting carries the flag "הצעה לאישור" beside its state.
+// and a bot with a proposal waiting carries the flag "הצעה לאישור" beside its state - one with an order that waits carries "פקודה מחכה לכם".
 
-const renderPage = (bots: readonly Connection[], waitingFor: readonly string[] = []) => {
+const renderPage = (
+  bots: readonly Connection[],
+  waitingFor: readonly string[] = [],
+  heldFor: readonly string[] = [],
+) => {
   const botsClient = createFakeBotsClient();
   botsClient.listConnections.mockResolvedValue([...bots]);
   const proposalsClient = createFakeProposalsClient();
   proposalsClient.listWaiting.mockResolvedValue(
     waitingFor.map((connectionId) => sampleProposal({ id: `p-${connectionId}`, connectionId })),
+  );
+  const heldOrdersClient = createFakeHeldOrdersClient();
+  heldOrdersClient.list.mockResolvedValue(
+    heldFor.map((connectionId) => sampleHeldOrder({ id: `o-${connectionId}`, connectionId })),
   );
   const client = createFakeAuthClient();
   client.me.mockResolvedValue(sampleUser({ emailVerified: true }));
@@ -26,7 +35,7 @@ const renderPage = (bots: readonly Connection[], waitingFor: readonly string[] =
       <Route path="/bots" element={<MyBotsPage />} />
       <Route path="/bots/:id" element={<p>bot page</p>} />
     </Routes>,
-    { route: '/bots', botsClient, proposalsClient, client },
+    { route: '/bots', botsClient, proposalsClient, heldOrdersClient, client },
   );
 };
 
@@ -73,5 +82,22 @@ describe('MyBotsPage - manual mode', () => {
 
     expect(await within(cardOf('BTC 1D · אסטרטגיה 1')).findByText('הצעה לאישור')).toBeVisible();
     expect(within(cardOf('ETH 4h')).queryByText('הצעה לאישור')).not.toBeInTheDocument();
+  });
+
+  it('flags the card of a bot whose order waits, in its own words, and no other card', async () => {
+    const waiting = sampleConnection({ id: 'c1', mode: 'auto' });
+    const quiet = sampleConnection({
+      id: 'c2',
+      mode: 'auto',
+      botId: 'bot-2',
+      bot: { ...sampleConnection().bot!, id: 'bot-2', name: 'ETH 4h' },
+    });
+    renderPage([waiting, quiet], [], ['c1']);
+    await waitForLoaded();
+
+    const card = cardOf('BTC 1D · אסטרטגיה 1');
+    expect(await within(card).findByText('פקודה מחכה לכם')).toBeVisible();
+    expect(within(card).queryByText('הצעה לאישור')).not.toBeInTheDocument();
+    expect(within(cardOf('ETH 4h')).queryByText('פקודה מחכה לכם')).not.toBeInTheDocument();
   });
 });
