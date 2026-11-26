@@ -21,15 +21,16 @@ import {
   SKIP_LABEL,
   WARN_FROM,
 } from '../../lib/bots/proposalWords.js';
-import { CANNOT_APPROVE_NOW } from './botPageWords.js';
 import { useProposalCard, type Decision } from './useProposalCard.js';
 
 export interface ProposalCardProps {
   readonly proposal: ProposalView;
-  /** False while the bot cannot trade (paused, its strategy off, no link): the approval is closed, skipping never is. */
-  readonly canApprove: boolean;
+  /** Why the approval is closed now (the bot cannot trade, or its exchange is not working), or `null`. Skipping never is. */
+  readonly closedReason: string | null;
   readonly onDecided: (decision: Decision) => void;
   readonly onStale: () => void;
+  /** The API said the exchange is not answering: the page reads which exchange is not working. */
+  readonly onExchangeSilent: () => void;
 }
 
 /**
@@ -40,13 +41,20 @@ export interface ProposalCardProps {
  * buttons are `aria-disabled`, never `disabled`; a refusal is an alert with the focus back on the button. The warning that the price has
  * changed comes from the server's clock (`phase`), and the hour it starts is always printed, since a card loaded earlier does not update.
  */
-export const ProposalCard = ({ proposal, canApprove, onDecided, onStale }: ProposalCardProps) => {
+export const ProposalCard = ({
+  proposal,
+  closedReason,
+  onDecided,
+  onStale,
+  onExchangeSilent,
+}: ProposalCardProps) => {
   const headingId = useId();
   const closedNoteId = useId();
   const { sending, error, approveButton, skipButton, approve, skip } = useProposalCard({
     proposal,
     onDecided,
     onStale,
+    onExchangeSilent,
   });
   const busy = sending !== null;
 
@@ -79,10 +87,10 @@ export const ProposalCard = ({ proposal, canApprove, onDecided, onStale }: Propo
           {PRICE_MAY_HAVE_CHANGED}
         </Alert>
       )}
-      {!canApprove && (
+      {closedReason !== null && (
         <div id={closedNoteId}>
           <Alert tone="info" silent>
-            {CANNOT_APPROVE_NOW}
+            {closedReason}
           </Alert>
         </div>
       )}
@@ -92,9 +100,9 @@ export const ProposalCard = ({ proposal, canApprove, onDecided, onStale }: Propo
         <Button
           ref={approveButton}
           // The reason the approval is closed is read with the button, not only seen above it.
-          aria-describedby={canApprove ? undefined : closedNoteId}
+          aria-describedby={closedReason === null ? undefined : closedNoteId}
           loading={sending === 'approve'}
-          disabled={!canApprove || busy}
+          disabled={closedReason !== null || busy}
           onClick={() => void approve()}
         >
           {APPROVE_LABEL}

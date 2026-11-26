@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -194,8 +194,11 @@ describe('BotPage - the page of one bot', () => {
       proposalsClient.listWaiting.mockResolvedValue([]);
       proposalsClient.last.mockResolvedValue(sampleLastProposal());
 
-      fireEvent.click(approve);
-      fireEvent.click(approve);
+      // Two presses before the page can render the first as sending: only the guard in the hook can hold the second (a `fireEvent` renders in between).
+      act(() => {
+        approve.click();
+        approve.click();
+      });
 
       expect(await screen.findByRole('region', { name: 'ההחלטה האחרונה' })).toBeInTheDocument();
       expect(proposalsClient.approve).toHaveBeenCalledTimes(1);

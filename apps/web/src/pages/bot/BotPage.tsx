@@ -12,19 +12,32 @@ import {
   strategyCameBack,
 } from '../../lib/bots/botState.js';
 import { STRATEGY_OFF_NOTE, UNKNOWN_STRATEGY_NAME } from '../../lib/bots/botWords.js';
+import {
+  CANNOT_SEND_NOW,
+  OUTAGE_BLOCKS_APPROVAL,
+  OUTAGE_BLOCKS_SENDING,
+} from '../../lib/bots/heldOrderWords.js';
 import { NO_PROPOSAL } from '../../lib/bots/proposalWords.js';
 import { CONNECTIVITY_NOTE, MANAGE_YOURSELF, STRATEGY_BACK_NOTE } from '../my-bots/botNotes.js';
 import { NotFoundPage } from '../system/NotFoundPage.js';
-import { AUTO_LINE, BOT_PAGE_TITLE, NO_MODE_NOTE, REFRESH_FAILED } from './botPageWords.js';
+import {
+  AUTO_LINE,
+  BOT_PAGE_TITLE,
+  CANNOT_APPROVE_NOW,
+  NO_MODE_NOTE,
+  REFRESH_FAILED,
+} from './botPageWords.js';
 import { BotHeader } from './BotHeader.js';
+import { HeldOrderCard } from './HeldOrderCard.js';
 import { LastDecision } from './LastDecision.js';
 import { ModeDialog } from './ModeDialog.js';
 import { ProposalCard } from './ProposalCard.js';
 import { useBotPage } from './useBotPage.js';
 
 /**
- * One bot's page (docs/design/data-pages.md, "The bot page"; the numbers and the trades are stage 6): who the bot is, how it trades, and
- * for a manual bot the proposal that waits - the one filled button of the page is its approval - and what became of the last decision. The
+ * One bot's page (docs/design/data-pages.md, "The bot page"; the numbers and the trades are stage 6): who the bot is, how it trades, the orders
+ * that wait for the person after their exchange did not answer (of a manual bot and of an automatic one), for a manual bot the proposal that
+ * waits, and what became of the last decision. What waits has the page's filled button: sending the order, or approving the proposal. The
  * link "שינוי מצב המסחר" opens the dialog; the page is open to an account that has not accepted the newest documents (seeing, deciding
  * and stopping are never closed to the owner; only turning a bot to automatic is, and the answer says so).
  */
@@ -33,6 +46,7 @@ export const BotPage = () => {
   const { load } = page;
   const modeFlag = useRef<HTMLSpanElement>(null);
   const decisionLine = useRef<HTMLParagraphElement>(null);
+  const heldLine = useRef<HTMLParagraphElement>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   // What the page says when the mode was not as it showed it (another tab changed it): the question closes, and this stays.
   const [staleNote, setStaleNote] = useState<string | null>(null);
@@ -45,6 +59,10 @@ export const BotPage = () => {
   useEffect(() => {
     if (decisionLine.current !== null && takeDecisionFocus()) decisionLine.current.focus();
   }, [load, takeDecisionFocus]);
+  const heldDecisions = page.heldOutcome?.count ?? 0;
+  useEffect(() => {
+    if (heldDecisions > 0) heldLine.current?.focus();
+  }, [heldDecisions]);
 
   if (page.id === undefined || load.status === 'not-found') return <NotFoundPage />;
 
@@ -61,6 +79,9 @@ export const BotPage = () => {
   const mode = connection?.mode;
   // The mode the dialog changes to: the other one - and for a bot with no mode, the safe one (manual), from which automatic is a step away.
   const toMode = mode === 'manual' ? 'auto' : 'manual';
+  // Why what waits cannot go ahead now: the bot cannot trade, or its exchange is not working (the API refuses then too).
+  const closedFor = (botCannot: string, exchangeCannot: string): string | null =>
+    state !== 'running' ? botCannot : (ready?.outage ?? null) !== null ? exchangeCannot : null;
 
   return (
     <PageShell title={BOT_PAGE_TITLE}>
@@ -92,6 +113,22 @@ export const BotPage = () => {
             {page.refreshFailed && <Alert tone="error">{REFRESH_FAILED}</Alert>}
             {staleNote !== null && <Alert tone="error">{staleNote}</Alert>}
 
+            {ready?.held.map((order) => (
+              <HeldOrderCard
+                key={order.id}
+                order={order}
+                closedReason={closedFor(CANNOT_SEND_NOW, OUTAGE_BLOCKS_SENDING)}
+                onDecided={(decision) => page.heldDecided(order.id, decision)}
+                onStale={() => void page.refresh()}
+                onExchangeSilent={() => void page.readOutage()}
+              />
+            ))}
+            {page.heldOutcome !== null && (
+              <p ref={heldLine} tabIndex={-1} className="outline-none">
+                {page.heldOutcome.words}
+              </p>
+            )}
+
             {mode === undefined && <Alert tone="info">{NO_MODE_NOTE}</Alert>}
             {mode === 'auto' && <p className="text-muted">{AUTO_LINE}</p>}
             {mode === 'manual' &&
@@ -99,9 +136,10 @@ export const BotPage = () => {
                 <ProposalCard
                   key={ready.proposal.id}
                   proposal={ready.proposal}
-                  canApprove={state === 'running'}
+                  closedReason={closedFor(CANNOT_APPROVE_NOW, OUTAGE_BLOCKS_APPROVAL)}
                   onDecided={page.decided}
                   onStale={() => void page.refresh()}
+                  onExchangeSilent={() => void page.readOutage()}
                 />
               ) : (
                 <p className="text-muted">{NO_PROPOSAL}</p>
