@@ -143,6 +143,16 @@ answers to the plan's questions and to the two the advisor raised; each was the 
 5. **An action that failed against the exchange ten times itself waits for its owner.** It is never marked failed. This bounds one order that the exchange
    refuses again and again while it answers everyone else: it cannot be sent for a day, nor keep stopping the other bots of that market.
 
+## Decided with the user (2026-11-26, the plan of `feature/web-connectivity`)
+
+1. **The site says that an exchange does not answer,** not only what waits for the owner. For this the API gets one small read, `GET /api/exchange-status`
+   (the exchanges of the person's own bots whose series reached `down`, since when, and the person's orders on them; no amounts). The branch grew from 2 to 3
+   points and the map from 23 to 24.
+2. **The card of an order that waits looks like the card of a proposal:** no round of designs.
+3. **One number on the link "בוטים"** counts the proposals and the orders that wait, together.
+4. **Sending an order that waited asks no second question,** like approving a proposal: the card is the confirmation. The price may be far from the alert's;
+   the user knows, and the card says the order is a market order that may fill at another price.
+
 ## The order to real money (decided 2026-11-24)
 
 The user asked to put the site on a server outside their machine, to test the connection to real trading accounts, and to reach production as early as it can be done safely. The testnet is not a real account (it reports a withdrawal flag for every account, decision 11), and a public server shows what a laptop cannot: HTTPS, a mail provider, Google's redirect, TradingView reaching the webhook, the number of proxies. The order, approved by the user:
@@ -618,7 +628,7 @@ The worker can die at any moment, and the exchange's replies can be lost after i
 - **Harder:** a person who looks at an order sees states they have to be told about; stage 6 words them. A sent order of a bot that moved cannot be resolved.
 - **Revisit:** the numbers (`engine.constants.ts`) with real traffic; whether an `unconfirmed` order should pause its bot (it needs the pause reason of `feature/engine-account-monitor`).
 
-## The map (23 points)
+## The map (24 points)
 
 In this order; each branch is planned and approved on its own, and the map changes only with the user's yes. Sizes count 1 / 2 / 3.
 
@@ -630,7 +640,7 @@ In this order; each branch is planned and approved on its own, and the map chang
 | 4   | `feature/engine-manual-api`      | 3      | The mode, the proposals and their two indexes, approval and skip, the lifecycle table, the mode change with the password or the code, the personal-data map and the privacy policy's version                                                                                                                              | L1, L8, L9, S3             | Yes (money, auth)    |
 | 5   | `feature/web-manual-mode`        | 3      | The mode step of the start-trading path, `/bots/:id` (the bot's page, without numbers) with the proposal card and the mode dialog, and the sign on "בוטים", from `docs/design/data-pages.md`; the mode becomes required                                                                                                   | A1, A3, A4, A5, H1, S9     | No (pages)           |
 | 6   | `feature/engine-connectivity`    | 3      | What happens when an exchange does not answer: one series of tries for each exchange and network, the actions that wait, the 24-hour rule, the cancel of opposite actions, and the API to renew or give up (ADR-7)                                                                                                        | L1, L8, L9, S1, S3, S4, H1 | Yes (money)          |
-| 7   | `feature/web-connectivity`       | 2      | The pages of the branch above: what waits for the exchange and what waits for its owner, renew and give up                                                                                                                                                                                                                | A1, A3, A4, A5, H1, S9     | No (pages)           |
+| 7   | `feature/web-connectivity`       | 3      | The pages of the branch above: what waits for the exchange and what waits for its owner, renew and give up; and a read of which exchange of the person's bots does not answer (`GET /api/exchange-status`)                                                                                                                | A1, A3, A4, A5, H1, S3, S9 | No (pages, one read) |
 | 8   | `feature/engine-account-monitor` | 2      | The check of each key on a period and its pause reason, the way back to `paused`, the notice on the site                                                                                                                                                                                                                  | L8                         | Decided in its plan  |
 | 9   | `feature/engine-durable-mail`    | 2      | The outbox with retries for every mail the engine sends, classified and erased with the account                                                                                                                                                                                                                           | L8, L9                     | No                   |
 
@@ -640,7 +650,7 @@ Why this order:
 - the adapter's orders before the worker, so that the worker has something to call;
 - automatic trading before manual, because manual trades through the same path;
 - the monitor and the outbox last, because they only make the earlier branches safer and change nothing they built;
-- since 2026-11-24, between the pages of manual mode and the monitor, the road to real money: a public server (`docs/deploy.md`; built, in review), then the owner's own real account with a cap ("The order to real money", above; those two branches count toward stage 7 and are not rows of this table).
+- since 2026-11-24, between the pages of manual mode and the monitor, the road to real money: a public server (`docs/deploy.md`; merged), then the owner's own real account with a cap ("The order to real money", above; those two branches count toward stage 7 and are not rows of this table).
 
 ## Open for the user and the lawyer
 
