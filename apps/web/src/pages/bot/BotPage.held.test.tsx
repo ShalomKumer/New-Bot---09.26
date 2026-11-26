@@ -105,7 +105,11 @@ describe('BotPage - an order that waits for its owner', () => {
       await waitForLoaded();
 
       expect(card()).toBeInTheDocument();
-      expect(screen.getByText(/הבוט סוחר אוטומטית/)).toBeInTheDocument();
+      // The rule comes before the card that is its exception, so the two never read as a contradiction.
+      expect(
+        screen.getByText(/הבוט סוחר אוטומטית/).compareDocumentPosition(card()) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
       expect(filledOnes()).toEqual([within(card()).getByRole('button', SEND)]);
     });
 
@@ -295,9 +299,12 @@ describe('BotPage - an order that waits for its owner', () => {
       expect(screen.getByRole('button', DISMISS)).not.toHaveAttribute('aria-disabled');
     });
 
-    it.each(['down', 'recovering'] as const)(
+    it.each([
+      ['down', /תקלה בקשר עם הבורסה.*אי אפשר לשלוח/s],
+      ['recovering', /הקשר עם הבורסה חוזר.*אי אפשר לשלוח/s],
+    ] as const)(
       'closes sending while the exchange of this bot is %s, with the reason on the button, and gives up stays open',
-      async (state) => {
+      async (state, reason) => {
         const { heldOrdersClient } = renderBot({
           outages: [sampleOutage({ state, connectionIds: [ID] })],
         });
@@ -305,7 +312,9 @@ describe('BotPage - an order that waits for its owner', () => {
 
         const send = screen.getByRole('button', SEND);
         expect(send).toHaveAttribute('aria-disabled', 'true');
-        expect(send).toHaveAccessibleDescription(/תקלה בקשר עם הבורסה.*אי אפשר לשלוח/s);
+        expect(send).toHaveAccessibleDescription(reason);
+        // While the connection comes back, nothing says the exchange is still not answering.
+        if (state === 'recovering') expect(send).not.toHaveAccessibleDescription(/תקלה/);
         await userEvent.click(send);
         expect(heldOrdersClient.resume).not.toHaveBeenCalled();
         expect(screen.getByRole('button', DISMISS)).not.toHaveAttribute('aria-disabled');

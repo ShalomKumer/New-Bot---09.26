@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { ExchangeOutageState } from '@app/shared';
 import { PageShell } from '../../dna/shell/PageShell.js';
 import { LoadingState } from '../../dna/system/LoadingState.js';
 import { COLUMN_OPENS_FOR_LOAD_ERROR } from '../../dna/system/loadErrorLayout.js';
@@ -81,8 +82,14 @@ export const BotPage = () => {
   // The mode the dialog changes to: the other one - and for a bot with no mode, the safe one (manual), from which automatic is a step away.
   const toMode = mode === 'manual' ? 'auto' : 'manual';
   // Why what waits cannot go ahead now: the bot cannot trade, or its exchange is not working (the API refuses then too).
-  const closedFor = (botCannot: string, exchangeCannot: string): string | null =>
-    state !== 'running' ? botCannot : (ready?.outage ?? null) !== null ? exchangeCannot : null;
+  const outageState = ready?.outage?.state;
+  const closedFor = (
+    botCannot: string,
+    exchangeCannot: Readonly<Record<ExchangeOutageState, string>>,
+  ): string | null => {
+    if (state !== 'running') return botCannot;
+    return outageState === undefined ? null : exchangeCannot[outageState];
+  };
 
   return (
     <PageShell title={BOT_PAGE_TITLE}>
@@ -123,6 +130,9 @@ export const BotPage = () => {
               />
             )}
 
+            {/* The rule of an automatic bot first, so that a card asking for a decision under it reads as the exception. */}
+            {mode === 'auto' && <p className="text-muted">{AUTO_LINE}</p>}
+
             {ready?.held.map((order) => (
               <HeldOrderCard
                 key={order.id}
@@ -140,7 +150,6 @@ export const BotPage = () => {
             )}
 
             {mode === undefined && <Alert tone="info">{NO_MODE_NOTE}</Alert>}
-            {mode === 'auto' && <p className="text-muted">{AUTO_LINE}</p>}
             {mode === 'manual' &&
               (ready !== null && ready.proposal !== null ? (
                 <ProposalCard
