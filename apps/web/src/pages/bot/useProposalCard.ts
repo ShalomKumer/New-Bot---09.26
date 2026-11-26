@@ -11,7 +11,7 @@ export interface UseProposalCardInput {
   /** The decision was made and the API answered: the page reads what became of it. */
   readonly onDecided: (decision: Decision) => void;
   /** The proposal is not what the page showed (decided elsewhere, expired, its bot cannot trade it): the page reads it again. */
-  readonly onStale: () => void;
+  readonly onStale: (words: string) => void;
   /** The API said the exchange is not answering: the page reads which exchange is not working. */
   readonly onExchangeSilent: () => void;
 }

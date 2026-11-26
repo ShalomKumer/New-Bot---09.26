@@ -28,7 +28,7 @@ export interface ProposalCardProps {
   /** Why the approval is closed now (the bot cannot trade, or its exchange is not working), or `null`. Skipping never is. */
   readonly closedReason: string | null;
   readonly onDecided: (decision: Decision) => void;
-  readonly onStale: () => void;
+  readonly onStale: (words: string) => void;
   /** The API said the exchange is not answering: the page reads which exchange is not working. */
   readonly onExchangeSilent: () => void;
 }

@@ -247,8 +247,44 @@ describe('BotPage - an order that waits for its owner', () => {
         await waitFor(() =>
           expect(screen.queryByRole('region', { name: /פקודה שמחכה/ })).not.toBeInTheDocument(),
         );
+        // The card took its alert with it: the reason stays on the page, where whoever sees it reads it, and the focus is not lost.
+        const line = screen.getByText(/^השליחה לא בוצעה\./, { selector: 'main p' });
+        await waitFor(() => expect(line).toHaveFocus());
       },
     );
+
+    it('adds no second line when the card is still there after the reread: its own alert says why', async () => {
+      const { heldOrdersClient } = renderBot();
+      await waitForLoaded();
+      heldOrdersClient.resume.mockRejectedValue(new ApiError(409, 'HELD_ORDER_NOT_TRADABLE', 'x'));
+      const before = heldOrdersClient.list.mock.calls.length;
+
+      await userEvent.click(screen.getByRole('button', SEND));
+
+      await waitFor(() => expect(heldOrdersClient.list.mock.calls.length).toBeGreaterThan(before));
+      expect(await within(card()).findByRole('alert')).toHaveTextContent(/הבוט לא יכול לבצע/);
+      expect(
+        [...document.querySelectorAll('main p')].filter(
+          (p) =>
+            p.textContent?.startsWith('השליחה לא בוצעה.') === true && p.closest('section') === null,
+        ),
+      ).toEqual([]);
+      expect(screen.getByRole('button', SEND)).toHaveFocus();
+    });
+
+    it('never says a decision was saved when the reread after a refusal fails', async () => {
+      const { heldOrdersClient } = renderBot();
+      await waitForLoaded();
+      heldOrdersClient.resume.mockRejectedValue(new ApiError(409, 'HELD_ORDER_SUPERSEDED', 'x'));
+      heldOrdersClient.list.mockRejectedValue(new ApiError(500, 'INTERNAL_ERROR', 'x'));
+
+      await userEvent.click(screen.getByRole('button', SEND));
+
+      expect(await screen.findByText(/לא הצלחנו לרענן את הדף/)).toBeVisible();
+      expect(document.querySelector('main')?.textContent).not.toContain('ההחלטה נשמרה');
+      const line = screen.getByText(/^השליחה לא בוצעה\./, { selector: 'main p' });
+      await waitFor(() => expect(line).toHaveFocus());
+    });
 
     it.each([
       ['ORDER_DECISION_NOT_RECORDED', 503, /לא בוצעה, כי אי אפשר היה לרשום/],

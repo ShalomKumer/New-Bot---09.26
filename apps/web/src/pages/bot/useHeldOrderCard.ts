@@ -10,7 +10,7 @@ export interface UseHeldOrderCardInput {
   readonly order: HeldOrderView;
   readonly onDecided: (decision: HeldDecision) => void;
   /** The order is not what the page showed (decided elsewhere, closed by a newer signal, its bot cannot trade it). */
-  readonly onStale: () => void;
+  readonly onStale: (words: string) => void;
   /** The API said the exchange is not answering: the page reads which exchange is not working. */
   readonly onExchangeSilent: () => void;
 }

@@ -27,6 +27,7 @@ import {
   CANNOT_APPROVE_NOW,
   NO_MODE_NOTE,
   REFRESH_FAILED,
+  REFRESH_FAILED_AFTER_DECISION,
 } from './botPageWords.js';
 import { BotExchangeNote } from './BotExchangeNote.js';
 import { BotHeader } from './BotHeader.js';
@@ -48,7 +49,7 @@ export const BotPage = () => {
   const { load } = page;
   const modeFlag = useRef<HTMLSpanElement>(null);
   const decisionLine = useRef<HTMLParagraphElement>(null);
-  const heldLine = useRef<HTMLParagraphElement>(null);
+  const keptLine = useRef<HTMLParagraphElement>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   // What the page says when the mode was not as it showed it (another tab changed it): the question closes, and this stays.
   const [staleNote, setStaleNote] = useState<string | null>(null);
@@ -61,10 +62,10 @@ export const BotPage = () => {
   useEffect(() => {
     if (decisionLine.current !== null && takeDecisionFocus()) decisionLine.current.focus();
   }, [load, takeDecisionFocus]);
-  const heldDecisions = page.heldOutcome?.count ?? 0;
+  const linesShown = page.line?.count ?? 0;
   useEffect(() => {
-    if (heldDecisions > 0) heldLine.current?.focus();
-  }, [heldDecisions]);
+    if (linesShown > 0) keptLine.current?.focus();
+  }, [linesShown]);
 
   if (page.id === undefined || load.status === 'not-found') return <NotFoundPage />;
 
@@ -118,7 +119,13 @@ export const BotPage = () => {
               <p className="text-small text-muted">{heldNote ?? infoNote}</p>
             )}
             {state !== 'running' && <SeriousNote>{MANAGE_YOURSELF}</SeriousNote>}
-            {page.refreshFailed && <Alert tone="error">{REFRESH_FAILED}</Alert>}
+            {page.refreshFailed !== null && (
+              <Alert tone="error">
+                {page.refreshFailed === 'after-decision'
+                  ? REFRESH_FAILED_AFTER_DECISION
+                  : REFRESH_FAILED}
+              </Alert>
+            )}
             {staleNote !== null && <Alert tone="error">{staleNote}</Alert>}
 
             {ready !== null && ready.outage !== null && (
@@ -139,13 +146,17 @@ export const BotPage = () => {
                 order={order}
                 closedReason={closedFor(CANNOT_SEND_NOW, OUTAGE_BLOCKS_SENDING)}
                 onDecided={(decision) => page.heldDecided(order.id, decision)}
-                onStale={() => void page.refresh()}
+                onStale={(words) =>
+                  void page.cardWentStale(words, (data) =>
+                    data.held.some((still) => still.id === order.id),
+                  )
+                }
                 onExchangeSilent={() => void page.readOutage()}
               />
             ))}
-            {page.heldOutcome !== null && (
-              <p ref={heldLine} tabIndex={-1} className="outline-none">
-                {page.heldOutcome.words}
+            {page.line !== null && (
+              <p ref={keptLine} tabIndex={-1} className="outline-none">
+                {page.line.words}
               </p>
             )}
 
@@ -157,7 +168,10 @@ export const BotPage = () => {
                   proposal={ready.proposal}
                   closedReason={closedFor(CANNOT_APPROVE_NOW, OUTAGE_BLOCKS_APPROVAL)}
                   onDecided={page.decided}
-                  onStale={() => void page.refresh()}
+                  onStale={(words) => {
+                    const shownId = ready.proposal?.id;
+                    void page.cardWentStale(words, (data) => data.proposal?.id === shownId);
+                  }}
                   onExchangeSilent={() => void page.readOutage()}
                 />
               ) : (

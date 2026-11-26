@@ -22,7 +22,7 @@ export interface HeldOrderCardProps {
   /** Why sending is closed now (the bot cannot trade, or its exchange is not working), or `null`. Giving up is never closed. */
   readonly closedReason: string | null;
   readonly onDecided: (decision: HeldDecision) => void;
-  readonly onStale: () => void;
+  readonly onStale: (words: string) => void;
   readonly onExchangeSilent: () => void;
 }
 

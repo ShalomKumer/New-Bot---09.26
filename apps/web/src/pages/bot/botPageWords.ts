@@ -21,9 +21,11 @@ export const CANNOT_APPROVE_NOW = 'הבוט לא פעיל כרגע, ולכן א�
 export const LAST_DECISION_HEADING = 'ההחלטה האחרונה';
 export const LAST_DECISION_AT = 'בשעה';
 
-/** After a decision whose result the page could not read again: it says so, and what to do. */
-export const REFRESH_FAILED =
-  'ההחלטה נשמרה, אבל לא הצלחנו לרענן את מצב ההצעות. רעננו את הדף כדי לראות מה קרה.';
+/** After a decision that was taken, whose result the page could not read again: it says so, and what to do. */
+export const REFRESH_FAILED_AFTER_DECISION =
+  'ההחלטה נשמרה, אבל לא הצלחנו לרענן את הדף. רעננו אותו כדי לראות מה קרה.';
+/** Any other reread that failed (after a refusal, say): nothing was saved, so nothing says it was. */
+export const REFRESH_FAILED = 'לא הצלחנו לרענן את הדף. רעננו אותו כדי לראות את המצב העדכני.';
 
 /** Said to a screen reader after a decision (the card is gone by then): the same words as the status line. */
 export const APPROVED_ANNOUNCEMENT = 'האישור התקבל, הפקודה ממתינה לשליחה לבורסה';

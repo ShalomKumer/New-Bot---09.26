@@ -314,6 +314,19 @@ describe('BotPage - the page of one bot', () => {
       },
     );
 
+    it('keeps the reason on the page, with the focus on it, when the proposal is gone after a refusal', async () => {
+      const { proposalsClient } = waitingOne();
+      proposalsClient.approve.mockRejectedValue(new ApiError(409, 'PROPOSAL_NOT_WAITING', 'raw'));
+      const approve = await screen.findByRole('button', APPROVE);
+      proposalsClient.listWaiting.mockResolvedValue([]);
+
+      await userEvent.click(approve);
+
+      await waitFor(() => expect(screen.queryByRole('button', APPROVE)).not.toBeInTheDocument());
+      const line = screen.getByText(/^האישור לא בוצע\./, { selector: 'main p' });
+      await waitFor(() => expect(line).toHaveFocus());
+    });
+
     it('closes the approval, but never the skip, while the bot cannot trade', async () => {
       const { proposalsClient } = renderBot({
         connection: sampleConnection({ id: ID, mode: 'manual', status: 'paused' }),

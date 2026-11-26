@@ -14,7 +14,8 @@ export interface UseCardDecisionInput<D extends string> {
   readonly isStale: (failure: unknown) => boolean;
   /** The decision was made and the API answered: the page reads what became of it. */
   readonly onDecided: (decision: D) => void;
-  readonly onStale: () => void;
+  /** Told the words of the refusal, which the page keeps if the card goes. */
+  readonly onStale: (words: string) => void;
   /** Any refusal, for what the page may need to read again (the state of the exchange, say). */
   readonly onRefused?: ((failure: unknown) => void) | undefined;
 }
@@ -65,7 +66,7 @@ export const useCardDecision = <D extends string>({
         if (isStale(failure)) {
           // The card may be gone in a moment: a screen reader hears the words once more from the announcer.
           announce(words);
-          onStale();
+          onStale(words);
         }
       }
     } finally {
