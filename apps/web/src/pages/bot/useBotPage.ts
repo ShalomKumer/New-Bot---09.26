@@ -6,7 +6,7 @@ import type { LastProposalView, ProposalView } from '../../api/proposalsClient.j
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useProposalsClient } from '../../contexts/ProposalsClientContext.js';
-import { useWaitingProposals } from '../../contexts/WaitingProposalsContext.js';
+import { useWaitingDecisions } from '../../contexts/WaitingDecisionsContext.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
 import { MODE_CHANGED_ANNOUNCEMENT } from '../../lib/bots/modeWords.js';
 import { APPROVED_ANNOUNCEMENT, SKIPPED_ANNOUNCEMENT } from './botPageWords.js';
@@ -36,7 +36,7 @@ export const useBotPage = () => {
   const { id } = useParams<{ id: string }>();
   const bots = useBotsClient();
   const proposals = useProposalsClient();
-  const waitingSign = useWaitingProposals();
+  const waitingSign = useWaitingDecisions();
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
   const announce = useAnnounce();
 

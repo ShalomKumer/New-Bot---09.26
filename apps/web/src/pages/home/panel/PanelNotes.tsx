@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { Connection } from '../../../api/botsClient.js';
-import { useWaitingProposals } from '../../../contexts/WaitingProposalsContext.js';
+import { useWaitingDecisions } from '../../../contexts/WaitingDecisionsContext.js';
 import { AlertCircleIcon, AlertTriangleIcon } from '../../../dna/icons/icons.js';
 import { buttonClassName, textActionClassName } from '../../../dna/ui/buttons/buttonStyles.js';
 import { Alert } from '../../../dna/ui/feedback/Alert.js';
@@ -71,8 +71,8 @@ const NoteWithLink = ({ children, linkLabel, linkName, to = '/bots' }: NoteWithL
  * each is said once. The empty region takes back the gap the column leaves after it (`panelLayout.ts`), so it leaves no hole.
  */
 export const PanelNotes = ({ documentsPending, connections }: PanelNotesProps) => {
-  const { count: waiting, connectionIds } = useWaitingProposals();
-  const onlyWaiting = waiting === 1 ? [...connectionIds][0] : undefined;
+  const { proposalCount: waiting, proposalBotIds } = useWaitingDecisions();
+  const onlyWaiting = waiting === 1 ? [...proposalBotIds][0] : undefined;
   const switchedOff = connections?.filter(isStrategyOff) ?? [];
   const lostLink = connections?.some(isLinkLost) ?? false;
   const cameBack = connections?.some(strategyCameBack) ?? false;

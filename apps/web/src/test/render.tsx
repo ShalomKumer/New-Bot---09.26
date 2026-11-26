@@ -11,6 +11,8 @@ import type { AuthClient } from '../api/authClient.js';
 import type { BotsClient } from '../api/botsClient.js';
 import type { ContactClient } from '../api/contactClient.js';
 import type { ProposalsClient } from '../api/proposalsClient.js';
+import type { HeldOrdersClient } from '../api/heldOrdersClient.js';
+import type { ExchangeStatusClient } from '../api/exchangeStatusClient.js';
 import type { ThreadsClient } from '../api/threadsClient.js';
 import type { SessionSync } from '../lib/sessionSync.js';
 import { AdminAuditClientProvider } from '../contexts/AdminAuditClientContext.js';
@@ -25,7 +27,9 @@ import { ProposalsClientProvider } from '../contexts/ProposalsClientContext.js';
 import { ThemeProvider } from '../contexts/ThemeContext.js';
 import { ThreadsClientProvider } from '../contexts/ThreadsClientContext.js';
 import { UnreadCountProvider } from '../contexts/UnreadCountContext.js';
-import { WaitingProposalsProvider } from '../contexts/WaitingProposalsContext.js';
+import { WaitingDecisionsProvider } from '../contexts/WaitingDecisionsContext.js';
+import { HeldOrdersClientProvider } from '../contexts/HeldOrdersClientContext.js';
+import { ExchangeStatusClientProvider } from '../contexts/ExchangeStatusClientContext.js';
 import { createFakeAdminAuditClient } from './fakeAdminAuditClient.js';
 import { createFakeAdminConsentsClient } from './fakeAdminConsentsClient.js';
 import { createFakeAdminMessagesClient } from './fakeAdminMessagesClient.js';
@@ -34,6 +38,8 @@ import { createFakeAuthClient } from './fakeAuthClient.js';
 import { createFakeBotsClient } from './fakeBotsClient.js';
 import { createFakeContactClient } from './fakeContactClient.js';
 import { createFakeProposalsClient } from './fakeProposalsClient.js';
+import { createFakeHeldOrdersClient } from './fakeHeldOrdersClient.js';
+import { createFakeExchangeStatusClient } from './fakeExchangeStatusClient.js';
 import { createFakeThreadsClient } from './fakeThreadsClient.js';
 
 export interface RenderAppOptions {
@@ -47,6 +53,8 @@ export interface RenderAppOptions {
   readonly contactClient?: ContactClient;
   readonly threadsClient?: ThreadsClient;
   readonly proposalsClient?: ProposalsClient;
+  readonly heldOrdersClient?: HeldOrdersClient;
+  readonly exchangeStatusClient?: ExchangeStatusClient;
   /** The line to the other tabs; nobody by default. */
   readonly sessionSync?: SessionSync;
 }
@@ -65,6 +73,8 @@ export const renderApp = (
     contactClient = createFakeContactClient(),
     threadsClient = createFakeThreadsClient(),
     proposalsClient = createFakeProposalsClient(),
+    heldOrdersClient = createFakeHeldOrdersClient(),
+    exchangeStatusClient = createFakeExchangeStatusClient(),
     sessionSync,
   }: RenderAppOptions = {},
 ): RenderResult => {
@@ -79,11 +89,15 @@ export const renderApp = (
                   <ContactClientProvider client={contactClient}>
                     <ThreadsClientProvider client={threadsClient}>
                       <ProposalsClientProvider client={proposalsClient}>
-                        <UnreadCountProvider>
-                          <WaitingProposalsProvider>
-                            <AnnouncerProvider>{ui}</AnnouncerProvider>
-                          </WaitingProposalsProvider>
-                        </UnreadCountProvider>
+                        <HeldOrdersClientProvider client={heldOrdersClient}>
+                          <ExchangeStatusClientProvider client={exchangeStatusClient}>
+                            <UnreadCountProvider>
+                              <WaitingDecisionsProvider>
+                                <AnnouncerProvider>{ui}</AnnouncerProvider>
+                              </WaitingDecisionsProvider>
+                            </UnreadCountProvider>
+                          </ExchangeStatusClientProvider>
+                        </HeldOrdersClientProvider>
                       </ProposalsClientProvider>
                     </ThreadsClientProvider>
                   </ContactClientProvider>

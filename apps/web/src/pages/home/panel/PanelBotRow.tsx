@@ -1,7 +1,7 @@
 import { EXCHANGE_NAMES } from '@app/shared';
 import { Link } from 'react-router';
 import type { Connection } from '../../../api/botsClient.js';
-import { useWaitingProposals } from '../../../contexts/WaitingProposalsContext.js';
+import { useWaitingDecisions } from '../../../contexts/WaitingDecisionsContext.js';
 import { Flag } from '../../../dna/ui/feedback/Flag.js';
 import { textActionClassName } from '../../../dna/ui/buttons/buttonStyles.js';
 import { Num } from '../../../dna/ui/Num.js';
@@ -22,8 +22,8 @@ import { BotStatePill } from '../../../trading/BotStatePill.js';
 export const PanelBotRow = ({ connection }: { readonly connection: Connection }) => {
   const name = connection.bot?.name ?? UNKNOWN_STRATEGY_NAME;
   const { exchange, label } = connection.account;
-  const { connectionIds } = useWaitingProposals();
-  const proposalWaits = connectionIds.has(connection.id);
+  const { proposalBotIds } = useWaitingDecisions();
+  const proposalWaits = proposalBotIds.has(connection.id);
 
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-t border-line px-4.5 py-3.5 first:border-t-0 min-[720px]:grid-cols-[minmax(0,1fr)_auto_auto]">

@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { useWaitingProposals } from '../../contexts/WaitingProposalsContext.js';
+import { useWaitingDecisions } from '../../contexts/WaitingDecisionsContext.js';
 import { EXCHANGE_NAMES } from '@app/shared';
 import { Num } from '../../dna/ui/Num.js';
 import { Flag } from '../../dna/ui/feedback/Flag.js';
@@ -70,7 +70,7 @@ export const BotRow = (props: BotRowProps) => {
   } = useBotRow(props);
 
   const name = strategy?.name ?? UNKNOWN_STRATEGY_NAME;
-  const proposalWaits = useWaitingProposals().connectionIds.has(connection.id);
+  const proposalWaits = useWaitingDecisions().proposalBotIds.has(connection.id);
   const blocked = heldNote !== null || confirming || confirmingOff || editing;
   // A blocked switch says why in words tied to it (`aria-describedby`): the note of the bot, or the form that is open.
   const reasonId = heldNote !== null || editing ? noteId : undefined;

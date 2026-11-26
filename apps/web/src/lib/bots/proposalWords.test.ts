@@ -11,7 +11,6 @@ import {
   ORDER_STATUS_WORDS,
   SKIP_REASON_WORDS,
   orderOutcomeWords,
-  waitingSignWords,
 } from './proposalWords.js';
 
 describe('the words about a proposal and its order', () => {
@@ -67,10 +66,5 @@ describe('the words about a proposal and its order', () => {
     expect(orderOutcomeWords({ status: 'failed', skipReason: null, failureKind: null })).toBe(
       ORDER_STATUS_WORDS.failed,
     );
-  });
-
-  it('says one proposal in words, and the number for several', () => {
-    expect(waitingSignWords(1)).toBe('הצעה אחת ממתינה לאישורכם');
-    expect(waitingSignWords(3)).toBe('3 הצעות ממתינות לאישורכם');
   });
 });

@@ -3,20 +3,23 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { createFakeAuthClient, sampleUser } from '../../../test/fakeAuthClient.js';
+import { createFakeHeldOrdersClient, sampleHeldOrder } from '../../../test/fakeHeldOrdersClient.js';
 import { createFakeProposalsClient, sampleProposal } from '../../../test/fakeProposalsClient.js';
 import { createFakeThreadsClient } from '../../../test/fakeThreadsClient.js';
 import { renderApp } from '../../../test/render.js';
 import { SiteHeader } from './SiteHeader.js';
 
-// The number of proposals that wait, on the link "בוטים" (docs/design/data-pages.md, rule 27 and 23): the number alone and words for a
-// screen reader, a badge on the menu button on a narrow screen that adds it to the conversations' number, never a live region.
+// The number of actions that wait for the person (proposals, and orders that wait after their exchange did not answer), on the link "בוטים"
+// (docs/design/data-pages.md, rule 27 and 23): the number alone and words for a screen reader, a badge on the menu button on a narrow screen that adds it to the conversations' number, never a live region.
 
 const renderBar = ({
   waiting = 0,
+  held = 0,
   newAnswers = 0,
   user = sampleUser({ emailVerified: true }),
 }: {
   waiting?: number;
+  held?: number;
   newAnswers?: number;
   user?: ReturnType<typeof sampleUser>;
 } = {}) => {
@@ -28,25 +31,31 @@ const renderBar = ({
       sampleProposal({ id: `p${String(index)}`, connectionId: `c${String(index)}` }),
     ),
   );
+  const heldOrdersClient = createFakeHeldOrdersClient();
+  heldOrdersClient.list.mockResolvedValue(
+    Array.from({ length: held }, (_, index) =>
+      sampleHeldOrder({ id: `o${String(index)}`, connectionId: `h${String(index)}` }),
+    ),
+  );
   const threadsClient = createFakeThreadsClient({ newCount: () => Promise.resolve(newAnswers) });
   renderApp(
     <Routes>
       <Route path="/" element={<SiteHeader />} />
     </Routes>,
-    { client, proposalsClient, threadsClient },
+    { client, proposalsClient, heldOrdersClient, threadsClient },
   );
   return proposalsClient;
 };
 
-describe('the number of proposals on "בוטים"', () => {
+describe('the number of what waits on "בוטים"', () => {
   it('is the number alone, with words for a screen reader and the digit hidden from it, so it is said once', async () => {
     renderBar({ waiting: 1 });
 
-    const link = await screen.findByRole('link', { name: 'בוטים הצעה אחת ממתינה לאישורכם' });
+    const link = await screen.findByRole('link', { name: 'בוטים פעולה אחת ממתינה להחלטתכם' });
     expect(link).toHaveAttribute('href', '/bots');
     const digit = within(link).getByText('1');
     expect(digit.closest('[aria-hidden="true"]')).not.toBeNull();
-    expect(within(link).getByText('הצעה אחת ממתינה לאישורכם')).toHaveClass('sr-only');
+    expect(within(link).getByText('פעולה אחת ממתינה להחלטתכם')).toHaveClass('sr-only');
     expect(link.querySelector('svg')).toBeNull();
   });
 
@@ -54,7 +63,23 @@ describe('the number of proposals on "בוטים"', () => {
     renderBar({ waiting: 3 });
 
     expect(
-      await screen.findByRole('link', { name: 'בוטים 3 הצעות ממתינות לאישורכם' }),
+      await screen.findByRole('link', { name: 'בוטים 3 פעולות ממתינות להחלטתכם' }),
+    ).toBeInTheDocument();
+  });
+
+  it('counts the proposals and the orders that wait as one number', async () => {
+    renderBar({ waiting: 1, held: 2 });
+
+    expect(
+      await screen.findByRole('link', { name: 'בוטים 3 פעולות ממתינות להחלטתכם' }),
+    ).toBeInTheDocument();
+  });
+
+  it('counts an order that waits when there is no proposal', async () => {
+    renderBar({ held: 1 });
+
+    expect(
+      await screen.findByRole('link', { name: 'בוטים פעולה אחת ממתינה להחלטתכם' }),
     ).toBeInTheDocument();
   });
 
@@ -70,7 +95,7 @@ describe('the number of proposals on "בוטים"', () => {
     renderBar({ waiting: 2, newAnswers: 1 });
 
     expect(
-      await screen.findByRole('link', { name: 'בוטים 2 הצעות ממתינות לאישורכם' }),
+      await screen.findByRole('link', { name: 'בוטים 2 פעולות ממתינות להחלטתכם' }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'הפניות שלי פנייה אחת עם תשובה חדשה' }),
@@ -84,14 +109,14 @@ describe('the number of proposals on "בוטים"', () => {
     });
 
     expect(
-      await screen.findByRole('link', { name: 'בוטים הצעה אחת ממתינה לאישורכם' }),
+      await screen.findByRole('link', { name: 'בוטים פעולה אחת ממתינה להחלטתכם' }),
     ).toBeInTheDocument();
   });
 
   it('is not a live region: it is read when a page loads and never announced', async () => {
     renderBar({ waiting: 2 });
 
-    const link = await screen.findByRole('link', { name: /2 הצעות ממתינות לאישורכם/ });
+    const link = await screen.findByRole('link', { name: /2 פעולות ממתינות להחלטתכם/ });
     const bar = link.closest('nav') as HTMLElement;
     expect(bar.querySelector('[aria-live], [role="status"], [role="alert"]')).toBeNull();
   });
@@ -108,16 +133,16 @@ describe('the number of proposals on "בוטים"', () => {
       renderBar({ waiting: 2, newAnswers: 1 });
 
       const button = await screen.findByRole('button', {
-        name: 'תפריט, פנייה אחת עם תשובה חדשה, 2 הצעות ממתינות לאישורכם',
+        name: 'תפריט, פנייה אחת עם תשובה חדשה, 2 פעולות ממתינות להחלטתכם',
       });
       expect(within(button).getByText('3')).toBeInTheDocument();
     });
 
-    it('says the proposals alone when no conversation has a new answer', async () => {
+    it('says what waits alone when no conversation has a new answer', async () => {
       renderBar({ waiting: 1 });
 
       const button = await screen.findByRole('button', {
-        name: 'תפריט, הצעה אחת ממתינה לאישורכם',
+        name: 'תפריט, פעולה אחת ממתינה להחלטתכם',
       });
       expect(within(button).getByText('1')).toBeInTheDocument();
     });
@@ -136,7 +161,7 @@ describe('the number of proposals on "בוטים"', () => {
 
       const menu = document.getElementById('mobile-menu') as HTMLElement;
       expect(
-        within(menu).getByRole('link', { name: 'בוטים הצעה אחת ממתינה לאישורכם' }),
+        within(menu).getByRole('link', { name: 'בוטים פעולה אחת ממתינה להחלטתכם' }),
       ).toBeInTheDocument();
     });
   });

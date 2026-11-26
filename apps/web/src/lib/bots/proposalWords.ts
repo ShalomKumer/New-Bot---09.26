@@ -113,7 +113,4 @@ export const orderOutcomeWords = (order: {
 /** An approval whose order the worker has not written yet: said in its own words, never as a sent order. */
 export const ORDER_NOT_WRITTEN_YET = 'הפקודה עוד לא נרשמה. היא תרשם ותישלח בקרוב';
 
-/** The sign on the link "בוטים" and the badge on the menu button: read once, said in words. */
-export const waitingSignWords = (count: number): string =>
-  count === 1 ? 'הצעה אחת ממתינה לאישורכם' : `${String(count)} הצעות ממתינות לאישורכם`;
 export const WAITING_FLAG = 'הצעה לאישור';
