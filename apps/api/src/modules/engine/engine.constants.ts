@@ -48,11 +48,58 @@ export const LOCK_MARGIN_BEFORE_SEND_MS = 20_000;
  */
 export const NOT_FOUND_PROOF_MS = 30_000;
 
-/** How many times an order is sent before a run of proved, transient refusals ends it `failed`. */
-export const ORDER_MAX_ATTEMPTS = 5;
+/**
+ * An exchange that does not answer (docs/engine.md, ADR-7). The first failure starts a SERIES for that exchange and network; these are the waits
+ * between its tries, ten tries in about eight minutes (the user's rule of 2026-11-25). While the series lasts, nothing of that market is sent or
+ * asked but the one check. After the tenth failed try the exchange is `down`: the owners of what waits are due a notice, and it is checked
+ * less often.
+ */
+export const OUTAGE_RETRY_DELAYS_MS: readonly number[] = [
+  5_000, 10_000, 20_000, 30_000, 60_000, 60_000, 90_000, 90_000, 120_000,
+];
+export const OUTAGE_TRIES = OUTAGE_RETRY_DELAYS_MS.length + 1;
 
-/** The wait before send number 2, 3, 4 and 5 after a refusal that proves no order exists and is worth another try (a busy exchange). */
-export const TRANSIENT_RETRY_DELAYS_MS: readonly number[] = [5_000, 15_000, 45_000, 120_000];
+/** How often a `down` exchange is checked: every minute for the first hour, then every five minutes. */
+export const DOWN_CHECK_EVERY_MS = 60_000;
+export const DOWN_SLOW_AFTER_MS = 60 * 60_000;
+export const DOWN_SLOW_CHECK_EVERY_MS = 5 * 60_000;
+
+/**
+ * A failure this soon after the exchange answered again, with no order accepted by it since, carries the SAME series on: an exchange that answers
+ * the check and refuses the orders still reaches `down`, instead of starting a new series from one every time.
+ */
+export const OUTAGE_SAME_SERIES_WITHIN_MS = 5 * 60_000;
+
+/** How long one worker keeps a due check to itself; longer than the check's own deadline. */
+export const PROBE_CLAIM_MS = 30_000;
+
+/**
+ * How many times ONE order's own step may fail against the exchange before it waits for its owner (docs/engine.md, decision 5 of the plan of
+ * `feature/engine-connectivity`). It bounds an order the exchange refuses again and again while it answers everyone else.
+ */
+export const ORDER_MAX_EXCHANGE_FAILURES = 10;
+
+/**
+ * How many times ONE order is sent for one decision of its owner (or of the system), whatever the failures are: the bound that does not depend on
+ * how a failure was classified. At it the order waits for its owner.
+ */
+export const ORDER_MAX_SENDS = 10;
+
+/**
+ * How long after an order's validity ran out the trouble that found it may be reported and still count as having caught it in time: the send
+ * happened while it was valid, and its failure takes at most the request's deadline and the signed window to come back.
+ */
+export const TROUBLE_REPORT_GRACE_MS = 30_000;
+
+/**
+ * A check overdue by this much means the series was not watched: the worker was down, or the market was switched off. What happened to the
+ * exchange meanwhile is not known, so no order past its usual validity runs by itself after such a series.
+ */
+export const UNWATCHED_AFTER_MS = ORDER_VALIDITY_MS;
+
+/** How many waiting orders one tick releases or holds after an exchange answered again, and how many held ones it re-checks. */
+export const RECOVERY_BATCH = 200;
+export const HELD_PER_TICK = 200;
 
 /** How soon the exchange is asked again when it could not be asked, or says an order is still open. */
 export const RECHECK_AFTER_MS = 15_000;

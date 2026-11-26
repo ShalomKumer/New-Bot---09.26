@@ -1,12 +1,14 @@
+import { ExchangeAdapterError } from '../../../exchanges/adapter.js';
 import { ExchangeOrderError, type SymbolRules } from '../../../exchanges/exchange-order.types.js';
 import { UserModel } from '../../../platform/db/models.js';
-import {
-  LOCK_MARGIN_BEFORE_SEND_MS,
-  ORDER_MAX_ATTEMPTS,
-  RECHECK_AFTER_MS,
-} from '../engine.constants.js';
+import { LOCK_MARGIN_BEFORE_SEND_MS, RECHECK_AFTER_MS } from '../engine.constants.js';
+import { holdOrder } from '../outage/hold-order.js';
+import { hasFailedTooOften, noteExchangeFailure } from '../outage/note-exchange-failure.js';
+import { isOwnersDecision, isTooOldToRunByItself } from '../outage/dispose-waiting.js';
+import { settleReturned } from '../outage/settle-returned.js';
+import { isSet } from '../../../platform/is-set.js';
 import type { ExecutionContext, OrderRecord } from './execution-context.js';
-import { handleRefusal } from './handle-refusal.js';
+import { handleRefusal, rejectKey } from './handle-refusal.js';
 import { failOrder, skipOrder } from './order-endings.js';
 import { rescheduleOrder, writeIntent } from './order-writes.js';
 import { settlePlaced } from './settle-placed.js';
@@ -17,6 +19,8 @@ import { balanceAssetFor, sizeOrder } from './size-order.js';
 type TradingFacts =
   | { readonly kind: 'ready'; readonly rules: SymbolRules; readonly freeBalance: string }
   | { readonly kind: 'unlisted' }
+  | { readonly kind: 'not_answering'; readonly retryAfterMs?: number | undefined }
+  | { readonly kind: 'key_rejected' }
   | { readonly kind: 'could_not_ask' };
 
 /** Reads the facts the order is sized from. Nothing is sent here, so a failure to ask costs nothing but a later try. */
@@ -32,7 +36,14 @@ const readTradingFacts = async (
       balanceAssetFor(order.side, rules),
     );
     return { kind: 'ready', rules, freeBalance };
-  } catch {
+  } catch (error) {
+    if (error instanceof ExchangeAdapterError && error.reason === 'unreachable') {
+      return { kind: 'not_answering', retryAfterMs: error.retryAfterMs };
+    }
+    // A key the exchange rejects is the key's problem and not the market's: waiting would never help.
+    if (error instanceof ExchangeAdapterError && error.reason === 'invalid_credentials') {
+      return { kind: 'key_rejected' };
+    }
     return { kind: 'could_not_ask' };
   }
 };
@@ -52,8 +63,23 @@ export const sendPending = async (order: OrderRecord, ctx: ExecutionContext): Pr
   const now = ctx.now();
   const orderId = order._id.toString();
 
+  // Sent, waited through an outage, and proved not to exist: judged like every order that waited, before it is ever sent again.
+  if (isSet(order.outageStartedAt)) {
+    await settleReturned(order, ctx);
+    return;
+  }
+  // An order that failed against the exchange, or was sent, as often as one may waits for its owner: it is not sent again.
+  if (hasFailedTooOften(order)) {
+    await holdOrder(order, 'exchange_failures', ctx);
+    return;
+  }
   if (now.getTime() > order.notAfter.getTime()) {
     await skipOrder(order, 'pending', 'stale', ctx);
+    return;
+  }
+  // The 24 hours hold at the SEND too: an order released just before them whose turn comes after them waits for its owner.
+  if (isSet(order.releasedAt) && !isOwnersDecision(order) && isTooOldToRunByItself(order, now)) {
+    await holdOrder(order, 'too_old', ctx);
     return;
   }
   if (
@@ -80,6 +106,19 @@ export const sendPending = async (order: OrderRecord, ctx: ExecutionContext): Pr
   }
 
   const facts = await readTradingFacts(order, ctx);
+  if (facts.kind === 'not_answering') {
+    await noteExchangeFailure({
+      order,
+      status: 'pending',
+      retryAfterMs: facts.retryAfterMs,
+      ctx,
+    });
+    return;
+  }
+  if (facts.kind === 'key_rejected') {
+    await rejectKey({ order, from: 'pending', reason: 'invalid_credentials', ctx });
+    return;
+  }
   if (facts.kind === 'could_not_ask') {
     ctx.logger.warn(
       { orderId, reason: 'could_not_ask' },
@@ -106,16 +145,6 @@ export const sendPending = async (order: OrderRecord, ctx: ExecutionContext): Pr
     await failOrder(order, 'pending', { status: 'failed', failureKind: decision.failure }, ctx);
     return;
   }
-  if (order.attempts >= ORDER_MAX_ATTEMPTS) {
-    await failOrder(
-      order,
-      'pending',
-      { status: 'failed', failureKind: 'transient', error: 'attempts_exhausted' },
-      ctx,
-    );
-    return;
-  }
-
   // A step that stalled (a database failover, a machine that slept) may hold a lock that is about to lapse, or already has: another worker
   // could take the bot and send. So nothing is sent unless the lock has time to cover the request and its answer.
   if (ctx.lockMsLeft() < LOCK_MARGIN_BEFORE_SEND_MS) {
@@ -177,7 +206,7 @@ export const sendPending = async (order: OrderRecord, ctx: ExecutionContext): Pr
     await settlePlaced(sent, placed, ctx);
   } catch (error) {
     if (error instanceof ExchangeOrderError && !error.outcomeUnknown) {
-      await handleRefusal(sent, sent.attempts, error, ctx);
+      await handleRefusal(sent, error, ctx);
       return;
     }
     // The outcome is unknown, or the failure is not one we can classify: the order MAY exist. It stays `submitted`, and the next step asks
@@ -190,5 +219,17 @@ export const sendPending = async (order: OrderRecord, ctx: ExecutionContext): Pr
       },
       'An order was sent and its outcome is not known',
     );
+    // The exchange did not answer (a timeout, a 5xx): the market is told, and the order is asked about once it answers.
+    if (error instanceof ExchangeOrderError && error.kind === 'transient') {
+      await noteExchangeFailure({
+        order: sent,
+        status: 'submitted',
+        retryAfterMs: error.retryAfterMs,
+        ctx,
+      });
+    }
+    return;
   }
+  // The exchange took the order: trading works.
+  await ctx.market.traded();
 };

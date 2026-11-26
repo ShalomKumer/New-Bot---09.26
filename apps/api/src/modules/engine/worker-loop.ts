@@ -7,6 +7,8 @@ import { runOrders } from './execution/run-orders.js';
 import { claimNextSignal } from './fan-out/claim-signal.js';
 import { fanOutSignal } from './fan-out/fan-out-signal.js';
 import { reapStuckSignals } from './fan-out/signal-reaper.js';
+import { reconcileWaiting } from './outage/reconcile-waiting.js';
+import { runOutageStage } from './outage/run-outage.js';
 import { expireProposals } from './proposals/expire-proposals.js';
 import { finishApprovals } from './proposals/finish-approvals.js';
 import { reconcileProposals } from './proposals/reconcile-proposals.js';
@@ -30,7 +32,8 @@ const errorName = (error: unknown): string => (error instanceof Error ? error.na
 /**
  * One pass of the worker, in this order: give back the signals whose worker went quiet; fan out the signals that are waiting, oldest first
  * (each into one order per automatic bot and one proposal per manual bot that may trade it); finish the approvals whose order was not written,
- * close the proposals that can no longer be traded and the ones whose cap passed; then work on the bots whose orders are due. A signal that cannot be fanned out is logged
+ * close the proposals that can no longer be traded and the ones whose cap passed; check the markets that do not answer and recover the ones
+ * that do (docs/engine.md, ADR-7), and close the waiting orders that can no longer be traded; then work on the bots whose orders are due. A signal that cannot be fanned out is logged
  * by the error's name only and left `processing`: the reaper gives it back after its lock, and the fan-out is safe to run again.
  */
 export const runTick = async (
@@ -54,7 +57,12 @@ export const runTick = async (
     }
     if (signal === null) break;
     try {
-      const result = await fanOutSignal({ signal, now: deps.now, workerId: deps.workerId });
+      const result = await fanOutSignal({
+        signal,
+        now: deps.now,
+        workerId: deps.workerId,
+        logger: deps.logger,
+      });
       // A signal put back to wait for an earlier one of its strategy is not done: it is claimed again after a moment.
       if (!result.deferred) signals += 1;
     } catch (error) {
@@ -76,6 +84,18 @@ export const runTick = async (
     } catch (error) {
       deps.logger.error({ error: errorName(error) }, `The worker could not ${stage}`);
     }
+  }
+
+  // Markets that do not answer, before the orders: an order released now is worked on in this very tick.
+  try {
+    await runOutageStage(deps);
+  } catch (error) {
+    deps.logger.error({ error: errorName(error) }, 'The outage stage failed');
+  }
+  try {
+    await reconcileWaiting(deps);
+  } catch (error) {
+    deps.logger.error({ error: errorName(error) }, 'The check of the waiting orders failed');
   }
 
   const { bots } = await runOrders(deps);

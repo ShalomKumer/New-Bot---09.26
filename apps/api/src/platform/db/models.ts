@@ -16,6 +16,10 @@ export {
 export { SignalModel, type Signal } from '../../modules/signals/signal.model.js';
 export { OrderModel, type Order } from '../../modules/orders/order.model.js';
 export { ProposalModel, type Proposal } from '../../modules/proposals/proposal.model.js';
+export {
+  ExchangeHealthModel,
+  type ExchangeHealth,
+} from '../../modules/exchange-health/exchange-health.model.js';
 export { AuditLogModel, type AuditLog } from '../../modules/audit/audit-log.model.js';
 export {
   RefreshSessionModel,

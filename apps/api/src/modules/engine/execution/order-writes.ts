@@ -13,6 +13,9 @@ import { isZero } from '../../../platform/money/decimal.js';
  */
 type Unfinished = 'pending' | 'submitted';
 
+/** The states an order can be ended from: the two unfinished ones, and `held` (it waits for its owner). */
+type Open = Unfinished | 'held';
+
 /** An order as the worker knows it: enough to name the exact state it read. */
 interface OrderRef {
   readonly _id: Types.ObjectId;
@@ -22,7 +25,7 @@ interface OrderRef {
 }
 
 /** The filter that matches the order only while it is still in the state the worker read: its status, its count of sends and, when sent, the time of the send. */
-const guard = (order: OrderRef, status: Unfinished) => ({
+const guard = (order: OrderRef, status: Open) => ({
   _id: order._id,
   status,
   attempts: order.attempts,
@@ -59,7 +62,14 @@ export const writeIntent = async ({
     const result = await OrderModel.updateOne(guard(order, 'pending'), {
       $set: { status: 'submitted', submittedAt: now, ...requested },
       $inc: { attempts: 1 },
-      $unset: { nextAttemptAt: 1 },
+      // A new send starts afresh: what it waited through before says nothing about this one.
+      $unset: {
+        nextAttemptAt: 1,
+        unconfirmedFrom: 1,
+        outageStartedAt: 1,
+        outageWentDown: 1,
+        outageUnwatched: 1,
+      },
     });
     return wrote(result) ? 'written' : 'lost';
   } catch (error) {
@@ -92,14 +102,34 @@ export const returnToPending = async (order: OrderRef, at?: Date): Promise<boole
 
 /** How an order ends without the exchange's reply: the status, and our own words for why (never the exchange's text). */
 export type Ending =
-  | { status: 'skipped'; skipReason: OrderSkipReason }
+  | { status: 'skipped'; skipReason: OrderSkipReason; closedBy?: Types.ObjectId }
   | { status: 'failed' | 'rejected'; failureKind: FailureKind; error?: string }
   | { status: 'unconfirmed'; error: string };
+
+/**
+ * Hands an order that was never sent to its owner: `held`, which the worker never reads again. The one way into `held`, and only from `pending` -
+ * an order that may exist on the exchange is asked about, never put aside.
+ */
+export const holdPendingOrder = async (order: OrderRef, now: Date): Promise<boolean> =>
+  wrote(
+    await OrderModel.updateOne(guard(order, 'pending'), {
+      $set: { status: 'held', heldAt: now },
+      // What it waited through is over: a renewal starts afresh, and must not be judged by it again.
+      $unset: {
+        nextAttemptAt: 1,
+        releasedAt: 1,
+        unconfirmedFrom: 1,
+        outageStartedAt: 1,
+        outageWentDown: 1,
+        outageUnwatched: 1,
+      },
+    }),
+  );
 
 /** Ends an order that was in state `from`. */
 export const endOrder = async (
   order: OrderRef,
-  from: Unfinished,
+  from: Open,
   ending: Ending,
   now: Date,
 ): Promise<boolean> =>

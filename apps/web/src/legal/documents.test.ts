@@ -45,6 +45,11 @@ const PUBLISHED: Readonly<Record<LegalDocument, readonly { version: string; sha2
       version: '2026-11-24',
       sha256: '5668c64e5c1119afc2342a286815dd42beb7c8971097c5303c6b91754fa89b26',
     },
+    // An order that waits while its exchange does not answer, and what the person decided about it - iron rule L1.
+    {
+      version: '2026-11-25',
+      sha256: 'ebbe834f76f955918c4d97e9371ca293c4b048644b51ef492c522957f960d3d8',
+    },
   ],
   risk: [
     {

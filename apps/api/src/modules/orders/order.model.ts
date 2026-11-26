@@ -37,6 +37,36 @@ const orderSchema = new Schema(
     /** The earliest the worker works on this order again (a retry, or the pause before "the exchange has no such order" counts). Absent means now. */
     nextAttemptAt: { type: Date },
 
+    /** Since when it waits for its owner (`held`): the moment its owner is due a notice that the action did not happen (docs/engine.md, ADR-7). */
+    heldAt: { type: Date },
+    /**
+     * When its owner renewed it. Apart from `approvedAt` (a proposal approved), which also says the order was made for a MANUAL bot; either one
+     * makes the order the owner's own decision.
+     */
+    resumedAt: { type: Date },
+    /**
+     * How many times THIS order's own step failed against the exchange (docs/engine.md, ADR-7). At `ORDER_MAX_EXCHANGE_FAILURES` it waits for its
+     * owner; a renewal starts the count again.
+     */
+    exchangeFailures: { type: Number, min: 0 },
+    /** The count of sends when its owner last renewed it: what `ORDER_MAX_SENDS` counts from. */
+    attemptsAtRenewal: { type: Number, min: 0 },
+    /**
+     * Set on a SENT order when its market recovers: the series it waited through (when it began, whether it reached `down`, whether nobody watched
+     * it). If the exchange then proves it has no such order, those facts decide what happens to it. A new send clears them.
+     */
+    outageStartedAt: { type: Date },
+    outageWentDown: { type: Boolean },
+    outageUnwatched: { type: Boolean },
+    /** The signal that closed it while it waited (`cancelled_out`, `replaced`): written in the same update, so a close cut off half way is finished. */
+    closedBy: { type: Types.ObjectId, ref: 'Signal' },
+    /** The recovery of its market that released it to be sent, so one recovery deals with each waiting order once. */
+    releasedAt: { type: Date },
+    /** From when the "never confirmed" hour of a sent order counts, when its exchange was down: the hour is not spent while nothing can answer. */
+    unconfirmedFrom: { type: Date },
+    /** When a held order's bot was last checked: the check goes round the oldest first, so no held order is never looked at. */
+    heldCheckedAt: { type: Date },
+
     /**
      * When the owner approved the proposal this order was made from. Absent for an automatic bot's order. The time between the signal
      * and the approval is this minus `signalReceivedAt`, and `notAfter` is counted from here, not from the signal.
@@ -129,6 +159,15 @@ orderSchema.index(
     name: 'one_submitted_order_per_connection',
   },
 );
+
+/** What waits on one market, in the order of the signals: what a recovery and a `down` market walk. */
+orderSchema.index({ exchange: 1, network: 1, status: 1, signalReceivedAt: 1 });
+
+/** The check of the held orders, the one looked at longest ago first. */
+orderSchema.index({ status: 1, heldCheckedAt: 1 });
+
+/** Whether a signal cancelled out an order of a bot: how a pair closed half way is finished. */
+orderSchema.index({ connectionId: 1, closedBy: 1 });
 
 /** History views: a user's orders, newest first. */
 orderSchema.index({ userId: 1, createdAt: -1 });

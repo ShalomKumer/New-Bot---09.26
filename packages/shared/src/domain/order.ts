@@ -16,6 +16,10 @@ export type OrderType = z.infer<typeof orderTypeSchema>;
  * - `submitted`: sent, or about to be - the order MAY EXIST on the exchange. Only the exchange's own answer to "do you have the order
  *   with our id?" moves it: never the clock, a retry cap or the reaper. (An order the exchange is proved NOT to have goes back to `pending`.)
  *
+ * One state waits for the OWNER, and blocks nothing:
+ * - `held`: the exchange did not answer, so the order was not sent and now waits for its owner to renew it or give it up. No order exists on the
+ *   exchange. The worker never sends it; a newer signal, a pause or a change of the bot closes it (docs/engine.md, ADR-7).
+ *
  * The rest are final:
  * - `filled`, `partially_filled`: it traded (`partially_filled`: an order the exchange closed with part of it filled);
  * - `rejected`: the exchange refused it, or closed it with nothing filled - no trade;
@@ -26,6 +30,7 @@ export type OrderType = z.infer<typeof orderTypeSchema>;
 export const orderStatusSchema = z.enum([
   'pending',
   'submitted',
+  'held',
   'filled',
   'partially_filled',
   'rejected',
@@ -41,9 +46,9 @@ export const UNFINISHED_ORDER_STATUSES = [
   'submitted',
 ] as const satisfies readonly OrderStatus[];
 
-/** True once an order will not be worked on any more. */
+/** True once nothing will happen to an order any more: neither the worker nor its owner. A `held` order is not finished: its owner can renew it. */
 export const isFinishedOrderStatus = (status: OrderStatus): boolean =>
-  !(UNFINISHED_ORDER_STATUSES as readonly OrderStatus[]).includes(status);
+  status !== 'held' && !(UNFINISHED_ORDER_STATUSES as readonly OrderStatus[]).includes(status);
 
 /** Why an order that never ran was `skipped`. One list: the record, the log and the page that shows it use these words. */
 export const orderSkipReasonSchema = z.enum([
@@ -65,6 +70,12 @@ export const orderSkipReasonSchema = z.enum([
   'nothing_to_sell',
   /** An order of the REAL market, and its owner is not the account the site names for real money (none is named, or another is): nothing goes out. */
   'real_money_not_allowed',
+  /** It waited for the exchange (or for its owner) and a signal of the OTHER side arrived: the two cancel each other and neither is traded. */
+  'cancelled_out',
+  /** It waited for the exchange (or for its owner) and a newer signal of the SAME side took its place. */
+  'replaced',
+  /** It waited for its owner, who gave it up. */
+  'dismissed_by_owner',
 ]);
 export type OrderSkipReason = z.infer<typeof orderSkipReasonSchema>;
 

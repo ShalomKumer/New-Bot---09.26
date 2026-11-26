@@ -1,6 +1,7 @@
 import type { ExchangeNetwork } from '@app/shared';
 import type { ExchangeAdapter } from '../adapter.js';
 import { freeBalance, verifyKey, verifyRealKey } from './binance-account.js';
+import { checkAvailability } from './binance-availability.js';
 import { createBinanceHttp } from './binance-http.js';
 import { createBinanceOrders } from './binance-orders.js';
 import { createSymbolRulesReader } from './binance-symbol-rules.js';
@@ -40,6 +41,7 @@ export const createBinanceAdapter = ({
     // and a key of it is checked by what the KEY may do.
     verifyApiKey: (credentials) =>
       network === 'mainnet' ? verifyRealKey(http, credentials) : verifyKey(http, credentials),
+    checkAvailability: () => checkAvailability(http),
     getFreeBalance: (credentials, asset) => freeBalance(http, credentials, asset),
     getSymbolRules: createSymbolRulesReader({ http, now }),
     placeMarketBuy: orders.placeMarketBuy,

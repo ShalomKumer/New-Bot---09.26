@@ -11,8 +11,11 @@ const CLOCK_ERROR_CODE = -1021;
 export const UNKNOWN_ORDER_CODE = -2013;
 /** "Invalid symbol". */
 export const INVALID_SYMBOL_CODE = -1121;
-/** `-1001` internal error, `-1006` unexpected reply, `-1007` timeout waiting for the backend: Binance itself says the execution status is unknown. */
-const STATUS_UNKNOWN_CODES: ReadonlySet<number> = new Set([-1001, -1006, -1007]);
+/**
+ * `-1001` internal error, `-1006` unexpected reply, `-1007` timeout waiting for the backend, `-1008` server overloaded: Binance does not say what
+ * became of the request, so an order may exist.
+ */
+const STATUS_UNKNOWN_CODES: ReadonlySet<number> = new Set([-1001, -1006, -1007, -1008]);
 /** `-1003`: too many requests. */
 const RATE_LIMIT_CODE = -1003;
 /** `-2010`: a new order was rejected; the reason is in the message. */
@@ -47,6 +50,10 @@ export const readFailureOf = (answer: HttpAnswer): ReadFailure | undefined => {
   const code = errorCodeOf(answer);
   if (code === CLOCK_ERROR_CODE) return 'clock';
   if (code !== undefined && CREDENTIAL_ERROR_CODES.has(code)) return 'invalid_credentials';
+  // Binance's own servers, busy or broken, and our own rate limit: the exchange is not answering us, whatever status carries it.
+  if (code !== undefined && (STATUS_UNKNOWN_CODES.has(code) || code === RATE_LIMIT_CODE)) {
+    return 'unreachable';
+  }
 
   if (answer.status === 401) return 'invalid_credentials';
   // None of this says anything about the key.

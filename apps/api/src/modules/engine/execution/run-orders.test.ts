@@ -9,15 +9,14 @@ import {
   TEST_CREDENTIALS,
   testEncryptionKey,
 } from '../../../test/engine-fixtures.js';
-import { createFakeExchange, type Behaviour } from '../../../test/fake-exchange.js';
+import { createFakeExchange } from '../../../test/fake-exchange.js';
 import { createEngineHarness, NO_REAL_MONEY, T0 } from '../../../test/engine-scene.js';
 import { useMemoryMongo } from '../../../test/helpers.js';
 import {
   NOT_FOUND_PROOF_MS,
-  ORDER_MAX_ATTEMPTS,
   ORDER_VALIDITY_MS,
   RECHECK_AFTER_MS,
-  TRANSIENT_RETRY_DELAYS_MS,
+  OUTAGE_RETRY_DELAYS_MS,
   UNCONFIRMED_AFTER_MS,
 } from '../engine.constants.js';
 import { fanOutSignal } from '../fan-out/fan-out-signal.js';
@@ -178,7 +177,7 @@ describe('a crash or a lost reply never makes a second order', () => {
     expect(t.exchange.placements).toHaveLength(1);
     expect((await t.reload())?.status).toBe('submitted');
 
-    advance(1_000);
+    advance(OUTAGE_RETRY_DELAYS_MS[0]!);
     await t.run();
 
     expect(t.exchange.placements).toHaveLength(1);
@@ -196,6 +195,9 @@ describe('a crash or a lost reply never makes a second order', () => {
     expect(t.exchange.placements).toHaveLength(1);
 
     advance(NOT_FOUND_PROOF_MS + 1_000);
+    await t.run();
+    expect(t.exchange.placements).toHaveLength(1);
+    // It waited through a failure of its exchange: it is judged on a step of its own, and sent on the next.
     await t.run();
     expect(t.exchange.placements).toHaveLength(1);
     await t.run();
@@ -269,36 +271,24 @@ describe('what the exchange says when it refuses', () => {
     },
   );
 
-  it('a busy exchange: it tries again after waits that grow, with the same id, and gives up after the cap', async () => {
+  it('a busy exchange: the order goes back to pending and is never failed for it; its market waits and nothing more is sent', async () => {
     const t = await scene();
-    t.exchange.script = Array.from({ length: ORDER_MAX_ATTEMPTS }, (): Behaviour => ({
-      type: 'refuse',
-      kind: 'transient',
-    }));
+    t.exchange.script = [{ type: 'refuse', kind: 'transient' }];
 
-    for (let attempt = 1; attempt < ORDER_MAX_ATTEMPTS; attempt += 1) {
-      await t.run();
-      const waiting = await t.reload();
-      expect(waiting).toMatchObject({ status: 'pending', attempts: attempt });
-      const wait = TRANSIENT_RETRY_DELAYS_MS[attempt - 1]!;
-      expect(waiting?.nextAttemptAt).toEqual(new Date(now().getTime() + wait));
-      // Not before its time.
-      advance(wait - 1);
-      await t.run();
-      expect(t.exchange.placements).toHaveLength(attempt);
-      advance(1);
-    }
+    await t.run();
     await t.run();
 
-    expect(t.exchange.placements).toHaveLength(ORDER_MAX_ATTEMPTS);
+    expect(t.exchange.placements).toHaveLength(1);
+    expect(await t.reload()).toMatchObject({ status: 'pending', attempts: 1, exchangeFailures: 1 });
+    expect(audits.map((entry) => entry.action)).not.toContain('connection.order_failed');
+
+    // Its check answers after the first wait, and the same order goes again with the same id.
+    advance(OUTAGE_RETRY_DELAYS_MS[0]!);
+    await t.run();
+
+    expect(t.exchange.placements).toHaveLength(2);
     expect(new Set(t.exchange.placements.map((p) => p.clientOrderId)).size).toBe(1);
-    expect(await t.reload()).toMatchObject({
-      status: 'failed',
-      failureKind: 'transient',
-      error: 'attempts_exhausted',
-      attempts: ORDER_MAX_ATTEMPTS,
-    });
-    expect(audits.map((entry) => entry.action)).toContain('connection.order_failed');
+    expect(await t.reload()).toMatchObject({ status: 'filled', attempts: 2 });
   });
 
   it('an order the exchange closes with part of it filled is partially filled', async () => {
@@ -345,6 +335,8 @@ describe('an order the exchange still has open, or cannot be asked about', () =>
     const t = await scene();
     await sentLongAgo(t.order._id, 5);
     t.exchange.failReads = true;
+    // An answer we cannot read says nothing about the exchange: it is not an outage.
+    t.exchange.failureReason = 'unknown';
 
     await t.run();
     const waiting = await t.reload();
@@ -361,6 +353,7 @@ describe('an order the exchange still has open, or cannot be asked about', () =>
   it('before a first send, a failure to read the rules or the balance costs nothing: nothing is sent, and it tries again soon', async () => {
     const t = await scene();
     t.exchange.failFacts = true;
+    t.exchange.failureReason = 'unknown';
 
     await t.run();
 
@@ -533,18 +526,22 @@ describe("the order of one bot's signals", () => {
       status: 'processing',
     });
     await fanOutSignal({ signal: sellSignal, now });
-    t.exchange.script = [{ type: 'refuse', kind: 'transient' }];
+    // The buy waits for a retry that is not about the exchange (a reply that cannot be read).
+    t.exchange.failFacts = true;
+    t.exchange.failureReason = 'unknown';
 
+    await t.run();
+    await t.run();
+    expect(t.exchange.placements).toHaveLength(0);
+
+    t.exchange.failFacts = false;
+    advance(RECHECK_AFTER_MS);
     await t.run();
     expect(t.exchange.placements.map((p) => p.side)).toEqual(['buy']);
-
-    advance(TRANSIENT_RETRY_DELAYS_MS[0]!);
-    await t.run();
-    expect(t.exchange.placements.map((p) => p.side)).toEqual(['buy', 'buy']);
     expect((await t.reload())?.status).toBe('filled');
 
     await t.run();
-    expect(t.exchange.placements.map((p) => p.side)).toEqual(['buy', 'buy', 'sell']);
+    expect(t.exchange.placements.map((p) => p.side)).toEqual(['buy', 'sell']);
     const sell = await OrderModel.findOne({ signalId: sellSignal._id });
     expect(sell?.status).toBe('filled');
   });
@@ -560,14 +557,14 @@ describe("the order of one bot's signals", () => {
     const signal = await SignalModel.findById(t.signal._id);
     await SignalModel.updateOne({ _id: signal!._id }, { status: 'processing' });
     await fanOutSignal({ signal: signal!, now });
-    // The first bot's order is refused as busy; the other bot's goes through in the same tick.
-    t.exchange.script = [{ type: 'refuse', kind: 'transient' }];
+    // The first bot's order is refused for its own sake; the other bot's goes through in the same tick.
+    t.exchange.script = [{ type: 'refuse', kind: 'insufficient_balance' }];
 
     await t.run();
 
     const orders = await OrderModel.find({ signalId: t.signal._id }).lean();
     const byBot = new Map(orders.map((order) => [order.connectionId.toString(), order.status]));
-    expect([...byBot.values()].sort()).toEqual(['filled', 'pending']);
+    expect([...byBot.values()].sort()).toEqual(['filled', 'rejected']);
     expect(byBot.size).toBe(2);
     expect(other).toBeDefined();
   });

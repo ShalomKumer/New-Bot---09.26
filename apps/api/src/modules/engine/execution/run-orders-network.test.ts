@@ -7,12 +7,14 @@ import { createFakeExchange } from '../../../test/fake-exchange.js';
 import { createEngineHarness, NO_REAL_MONEY } from '../../../test/engine-scene.js';
 import { createRealMoneyGate } from '../../connections/network/real-money-gate.js';
 import { useMemoryMongo } from '../../../test/helpers.js';
+import { OUTAGE_RETRY_DELAYS_MS } from '../engine.constants.js';
+import { createMarketReporter } from '../outage/market-reporter.js';
 import { handleRefusal } from './handle-refusal.js';
 import { runOrders } from './run-orders.js';
 
 useMemoryMongo();
 
-const { scene, reset, logger, audit, now } = createEngineHarness();
+const { scene, advance, reset, logger, audit, now } = createEngineHarness();
 beforeEach(reset);
 
 describe('the market of an order', () => {
@@ -141,7 +143,9 @@ describe('who may send an order to the real market', () => {
     expect(await t.reload()).toMatchObject({ status: 'submitted' });
     expect(t.exchange.fills).toHaveLength(1);
 
-    // The kill switch is pulled: the owner is no longer named.
+    // The kill switch is pulled: the owner is no longer named. (The lost reply made the market wait: its check passes after the first wait.)
+    advance(OUTAGE_RETRY_DELAYS_MS[0]!);
+    await t.outage();
     await runOrders({ ...t.dependencies, realMoney: NO_REAL_MONEY });
 
     expect(await t.reload()).toMatchObject({ status: 'filled', network: 'mainnet' });
@@ -172,16 +176,21 @@ describe('the exchange refusing a key', () => {
       audit,
       realMoney: NO_REAL_MONEY,
       now,
+      market: createMarketReporter({
+        market: { exchange: 'binance', network: 'mainnet' },
+        logger,
+        now,
+      }),
       lockMsLeft: () => 60_000,
     };
     const refusal = new ExchangeOrderError('invalid_credentials', false);
 
     // The same order, as if it were of the testnet: the bot is on the real market, so it is not the account that was refused.
-    await handleRefusal({ ...order, network: 'testnet' }, 1, refusal, context);
+    await handleRefusal({ ...order, network: 'testnet' }, refusal, context);
     expect((await t.reloadBot())?.account.isUsable).toBe(true);
 
     // Its own network marks it.
-    await handleRefusal(order, 1, refusal, context);
+    await handleRefusal(order, refusal, context);
     expect((await t.reloadBot())?.account.isUsable).toBe(false);
   });
 });

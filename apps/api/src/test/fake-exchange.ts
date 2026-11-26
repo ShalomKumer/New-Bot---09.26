@@ -2,6 +2,7 @@ import type { ExchangeNetwork, FailureKind, OrderSide } from '@app/shared';
 import {
   ExchangeAdapterError,
   type ExchangeAdapter,
+  type ExchangeAdapterFailureReason,
   type ExchangeCredentials,
 } from '../exchanges/adapter.js';
 import {
@@ -77,6 +78,12 @@ export interface FakeExchange {
   failReads: boolean;
   /** When true, a balance or a rules read cannot be answered. */
   failFacts: boolean;
+  /** Why a failed read failed: by default the exchange is not answering. */
+  failureReason: ExchangeAdapterFailureReason;
+  /** When true, the exchange does not answer the question of whether it is there. */
+  failPing: boolean;
+  /** How many times it was asked whether it is there. */
+  pings: number;
   /** The credentials every call was made with. */
   readonly seen: ExchangeCredentials[];
   /** Makes every hidden order visible. */
@@ -105,6 +112,9 @@ export const createFakeExchange = (
     rules: BTCUSDT_RULES,
     failReads: false,
     failFacts: false,
+    failureReason: 'unreachable',
+    failPing: false,
+    pings: 0,
     seen: [],
     reveal: () => hidden.clear(),
     adapter: undefined as unknown as ExchangeAdapter,
@@ -166,13 +176,19 @@ export const createFakeExchange = (
     id: 'binance',
     network,
     verifyApiKey: () => Promise.reject(new Error('not used by the worker')),
+    checkAvailability: () => {
+      fake.pings += 1;
+      return fake.failPing
+        ? Promise.reject(new ExchangeAdapterError('unreachable'))
+        : Promise.resolve();
+    },
     getFreeBalance: (credentials, asset) => {
       fake.seen.push(credentials);
-      if (fake.failFacts) return Promise.reject(new ExchangeAdapterError('unreachable'));
+      if (fake.failFacts) return Promise.reject(new ExchangeAdapterError(fake.failureReason));
       return Promise.resolve(fake.balances.get(asset) ?? '0');
     },
     getSymbolRules: () => {
-      if (fake.failFacts) return Promise.reject(new ExchangeAdapterError('unreachable'));
+      if (fake.failFacts) return Promise.reject(new ExchangeAdapterError(fake.failureReason));
       return Promise.resolve(fake.rules);
     },
     placeMarketBuy: (credentials, request) => {
@@ -191,7 +207,7 @@ export const createFakeExchange = (
     },
     getOrderByClientId: (credentials, _symbol, clientOrderId) => {
       fake.seen.push(credentials);
-      if (fake.failReads) return Promise.reject(new ExchangeAdapterError('unreachable'));
+      if (fake.failReads) return Promise.reject(new ExchangeAdapterError(fake.failureReason));
       if (hidden.has(clientOrderId)) return Promise.resolve(null);
       return Promise.resolve(fake.orders.get(clientOrderId) ?? null);
     },

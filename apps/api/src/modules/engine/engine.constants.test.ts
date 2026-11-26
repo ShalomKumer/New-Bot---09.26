@@ -5,11 +5,17 @@ import {
   BOT_LOCK_MS,
   LOCK_MARGIN_BEFORE_SEND_MS,
   NOT_FOUND_PROOF_MS,
-  ORDER_MAX_ATTEMPTS,
+  DOWN_CHECK_EVERY_MS,
+  DOWN_SLOW_CHECK_EVERY_MS,
+  ORDER_MAX_EXCHANGE_FAILURES,
   ORDER_VALIDITY_MS,
   SIGNAL_LOCK_MS,
   SIGNAL_REQUEUE_DELAY_MS,
-  TRANSIENT_RETRY_DELAYS_MS,
+  OUTAGE_RETRY_DELAYS_MS,
+  OUTAGE_SAME_SERIES_WITHIN_MS,
+  OUTAGE_TRIES,
+  PROBE_CLAIM_MS,
+  TROUBLE_REPORT_GRACE_MS,
   UNCONFIRMED_AFTER_MS,
 } from './engine.constants.js';
 
@@ -31,14 +37,33 @@ describe('the relations between the engine numbers', () => {
     expect(LOCK_MARGIN_BEFORE_SEND_MS).toBeLessThan(BOT_LOCK_MS);
   });
 
-  it('keeps an order good through every retry round, and no longer than a few minutes of price movement', () => {
-    const wholeSchedule = TRANSIENT_RETRY_DELAYS_MS.reduce((sum, delay) => sum + delay, 0);
-    expect(ORDER_VALIDITY_MS).toBeGreaterThan(wholeSchedule);
+  it('keeps an order good through the whole series of tries, and no longer than a few minutes of price movement', () => {
+    const wholeSeries = OUTAGE_RETRY_DELAYS_MS.reduce((sum, delay) => sum + delay, 0);
+    expect(ORDER_VALIDITY_MS).toBeGreaterThan(wholeSeries);
     expect(ORDER_VALIDITY_MS).toBeLessThanOrEqual(15 * 60_000);
   });
 
-  it('has a delay for every send after the first, and no send past the cap', () => {
-    expect(TRANSIENT_RETRY_DELAYS_MS).toHaveLength(ORDER_MAX_ATTEMPTS - 1);
+  it('has a wait for every try after the first', () => {
+    expect(OUTAGE_RETRY_DELAYS_MS).toHaveLength(OUTAGE_TRIES - 1);
+  });
+
+  it('gives an order alone on its market the whole series before it is put aside for its owner', () => {
+    expect(ORDER_MAX_EXCHANGE_FAILURES).toBeGreaterThanOrEqual(OUTAGE_TRIES);
+  });
+
+  it('carries a series on when it fails again within the checks of a down market, so reads that answer cannot reset it', () => {
+    expect(OUTAGE_SAME_SERIES_WITHIN_MS).toBeGreaterThan(DOWN_CHECK_EVERY_MS);
+    expect(DOWN_SLOW_CHECK_EVERY_MS).toBeGreaterThan(DOWN_CHECK_EVERY_MS);
+  });
+
+  it('lets a failure that found an order just before it went stale still count as in time', () => {
+    expect(TROUBLE_REPORT_GRACE_MS).toBeGreaterThan(ORDER_DEADLINE_MS + RECV_WINDOW_MS);
+    expect(TROUBLE_REPORT_GRACE_MS).toBeLessThan(ORDER_VALIDITY_MS);
+  });
+
+  it('keeps a due check to one worker for longer than the check can take', () => {
+    // The adapter gives up on its check after 10 s (`binance-availability.ts`).
+    expect(PROBE_CLAIM_MS).toBeGreaterThan(10_000);
   });
 
   it('gives a stuck signal back only well after a fan-out of hundreds of bots could finish', () => {

@@ -16,12 +16,26 @@ const CLOCK_ERROR_CODE = -1021;
 
 const serverTimeSchema = z.object({ serverTime: z.number().int().positive().safe() });
 
+/** The longest ban Binance gives an address ("from 2 minutes to 3 days"): a longer wait it asks for is not believed. */
+export const MAX_RETRY_AFTER_MS = 3 * 24 * 60 * 60_000;
+
 /** What Binance answered: the status, and the body as JSON (`undefined` when it was not JSON). */
 export interface HttpAnswer {
   readonly status: number;
   readonly ok: boolean;
   readonly body: unknown;
+  /** How long Binance asks us to wait before asking again: its `Retry-After` header on a `429` (too many requests) or a `418` (the address is banned). */
+  readonly retryAfterMs?: number;
 }
+
+/** `Retry-After` in milliseconds, or nothing: only whole seconds above zero, only on the two statuses that carry it, and never more than the longest ban. */
+const retryAfterOf = (response: Response): number | undefined => {
+  if (response.status !== 429 && response.status !== 418) return undefined;
+  const header = response.headers.get('retry-after');
+  if (header === null || !/^\d{1,9}$/.test(header)) return undefined;
+  const wait = Number(header) * 1_000;
+  return wait > 0 ? Math.min(wait, MAX_RETRY_AFTER_MS) : undefined;
+};
 
 /**
  * The request did not complete: the connection failed, the deadline passed, or the reply stopped arriving. Whether Binance acted
@@ -109,7 +123,13 @@ export const createBinanceHttp = ({
     } catch {
       throw new TransportError();
     }
-    return { status: response.status, ok: response.ok, body: await readJson(response) };
+    const retryAfterMs = retryAfterOf(response);
+    return {
+      status: response.status,
+      ok: response.ok,
+      body: await readJson(response),
+      ...(retryAfterMs === undefined ? {} : { retryAfterMs }),
+    };
   };
 
   const getPublic: BinanceHttp['getPublic'] = (path, params, signal) => {

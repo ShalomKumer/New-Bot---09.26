@@ -264,6 +264,10 @@ order, a deletion that is cut off and finished, an account that moves between th
 `connection.routes.test.ts`, a bot started while the account is being deleted. On the site: `PersonalDataSection.test.tsx`,
 `DataExportPage.test.tsx`, `DeleteAccountSection.test.tsx`, `DeleteAccountPage.test.tsx` and `AccountDeletedPage.test.tsx`.
 
+## An order that waits (`feature/engine-connectivity`, 2026-11-25)
+
+An order whose exchange did not answer can wait for its owner. The copy of a person holds since when it waits (`heldAt`), when they renewed it (`resumedAt`) and the signal that closed it (`closedBy`); the counters and markers the worker keeps for itself (`exchangeFailures`, `attemptsAtRenewal`, `releasedAt`, `unconfirmedFrom`, `heldCheckedAt`, `outageStartedAt`, `outageWentDown`, `outageUnwatched`) are left out with the reason in the map. All of it is erased with the account like every order. `ExchangeHealth` is the platform's own state (whether an exchange answers) and holds nothing about a person. The privacy policy names what is kept (version 2026-11-25).
+
 ## The network (`feature/exchange-mainnet`, 2026-11-25)
 
 `account.network` of a bot and `network` of an order and of a proposal (`testnet` or `mainnet`) are classified in the map as the person's own: they are in their copy, and go with the bot when it is deleted. A real-market bot is the owner's; nothing about the real exchange is kept anywhere else.

@@ -13,10 +13,10 @@ describe('the state of an order', () => {
     expect([...UNFINISHED_ORDER_STATUSES].sort()).toEqual(['pending', 'submitted']);
   });
 
-  it('names every other state a final one, so a bot queue is blocked only by an unfinished order', () => {
+  it('names every other state a final one but `held`, so a bot queue is blocked only by an unfinished order', () => {
     for (const status of orderStatusSchema.options) {
       expect(isFinishedOrderStatus(status)).toBe(
-        !UNFINISHED_ORDER_STATUSES.includes(status as never),
+        status !== 'held' && !UNFINISHED_ORDER_STATUSES.includes(status as never),
       );
     }
     for (const final of [
@@ -34,6 +34,12 @@ describe('the state of an order', () => {
     expect(isFinishedOrderStatus('submitted')).toBe(false);
   });
 
+  it('has a state that waits for the owner, which blocks no queue and is not over either', () => {
+    expect(orderStatusSchema.options).toContain('held');
+    expect(UNFINISHED_ORDER_STATUSES as readonly string[]).not.toContain('held');
+    expect(isFinishedOrderStatus('held')).toBe(false);
+  });
+
   it('keeps "the order never ran" (skipped) and "we never learned what happened" (unconfirmed) apart', () => {
     expect(orderStatusSchema.options).toContain('skipped');
     expect(orderStatusSchema.options).toContain('unconfirmed');
@@ -47,6 +53,9 @@ describe('the state of an order', () => {
         'owner_inactive',
         'nothing_to_sell',
         'real_money_not_allowed',
+        'cancelled_out',
+        'replaced',
+        'dismissed_by_owner',
       ]),
     );
   });

@@ -3,8 +3,8 @@ import type { ExecutionContext, OrderRecord } from './execution-context.js';
 import { auditOrderEnded } from './order-audit.js';
 import { endOrder } from './order-writes.js';
 
-/** The two states an order can end from. */
-type From = 'pending' | 'submitted';
+/** The states an order can end from. */
+type From = 'pending' | 'submitted' | 'held';
 
 /** Whether the ending was written (false: the order was moved or erased meanwhile, and nothing more is done for it). */
 type Written = boolean;
@@ -18,8 +18,15 @@ export const skipOrder = async (
   from: From,
   reason: OrderSkipReason,
   ctx: Pick<ExecutionContext, 'logger' | 'now'>,
+  /** The signal that closed it, for an order that waited (`cancelled_out`, `replaced`). */
+  closedBy?: OrderRecord['signalId'],
 ): Promise<Written> => {
-  const written = await endOrder(order, from, { status: 'skipped', skipReason: reason }, ctx.now());
+  const written = await endOrder(
+    order,
+    from,
+    { status: 'skipped', skipReason: reason, ...(closedBy === undefined ? {} : { closedBy }) },
+    ctx.now(),
+  );
   if (written) ctx.logger.info({ orderId: order._id.toString(), reason }, 'Order skipped');
   return written;
 };
