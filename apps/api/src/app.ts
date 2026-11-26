@@ -66,6 +66,8 @@ import { createProposalsRouter } from './modules/proposals/proposal.routes.js';
 import { createProposalService } from './modules/proposals/proposal.service.js';
 import { createHeldOrdersRouter } from './modules/orders/held/held.routes.js';
 import { createHeldOrderService } from './modules/orders/held/held.service.js';
+import { createExchangeStatusRouter } from './modules/exchange-health/exchange-status.routes.js';
+import { createListOwnOutages } from './modules/exchange-health/use-cases/list-own-outages.js';
 import {
   createAdminGuidesRouter,
   createGuideImagesRouter,
@@ -358,6 +360,15 @@ export const createApp = ({
     createHeldOrdersRouter({
       env,
       service: createHeldOrderService({ audit: createAuditService(logger) }),
+      requireAuth: requireVerifiedAuth,
+    }),
+  );
+
+  // Which exchange of the person's own bots is not working. A read, open like the orders that wait (`exchange-status.routes.ts`).
+  app.use(
+    '/api/exchange-status',
+    createExchangeStatusRouter({
+      listOwnOutages: createListOwnOutages(),
       requireAuth: requireVerifiedAuth,
     }),
   );
