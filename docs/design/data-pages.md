@@ -103,6 +103,9 @@ account (`docs/design/trading.md`) does not show it: the bot keeps its mode.
     result says nothing about a future one.
 27. **A thing that waits for a decision and expires is shown where the person already is, in absolute time.** A note on the page, and the sign of rule 23 on the link of the bar; the
     card shows the time it expires, never a countdown (a count that is not live turns false on a page that stays open, and a live one is a chat the design does not make).
+    **Amended 2026-11-26 (`feature/web-connectivity`):** the sign on "בוטים" counts everything that waits for a decision - proposals, and
+    orders held after an exchange did not work - with words that name neither and promise no expiry. A held order has no time limit, so its
+    card and its note print since when it waits and never an expiry.
 28. **A decision about money is made on a screen of its own and is never preselected.** Radio cards in a fieldset, an error tied to the group. A dot of a path (rule 12) after a required
     decision that is still open is locked (`aria-disabled`, with the reason in its name) and unlocks when it is made.
 

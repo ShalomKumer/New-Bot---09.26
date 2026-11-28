@@ -58,7 +58,7 @@ export const LAST_STATE_WORDS: Readonly<Record<ProposalState, string>> = {
 export const ORDER_STATUS_WORDS: Readonly<Record<OrderStatus, string>> = {
   pending: 'הפקודה ממתינה לשליחה לבורסה',
   submitted: 'הפקודה נשלחה לבורסה, ועוד לא התקבלה תשובה',
-  held: 'הפקודה לא נשלחה כי הבורסה לא ענתה, והיא מחכה להחלטה שלכם',
+  held: 'הפקודה לא בוצעה בגלל תקלה בקשר עם הבורסה, והיא מחכה להחלטה שלכם',
   filled: 'הפקודה בוצעה במלואה',
   partially_filled: 'הפקודה בוצעה חלקית',
   rejected: 'הבורסה דחתה את הפקודה',
@@ -113,7 +113,4 @@ export const orderOutcomeWords = (order: {
 /** An approval whose order the worker has not written yet: said in its own words, never as a sent order. */
 export const ORDER_NOT_WRITTEN_YET = 'הפקודה עוד לא נרשמה. היא תרשם ותישלח בקרוב';
 
-/** The sign on the link "בוטים" and the badge on the menu button: read once, said in words. */
-export const waitingSignWords = (count: number): string =>
-  count === 1 ? 'הצעה אחת ממתינה לאישורכם' : `${String(count)} הצעות ממתינות לאישורכם`;
 export const WAITING_FLAG = 'הצעה לאישור';

@@ -1,12 +1,14 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { Connection } from '../../../api/botsClient.js';
-import { useWaitingProposals } from '../../../contexts/WaitingProposalsContext.js';
+import { useWaitingDecisions } from '../../../contexts/WaitingDecisionsContext.js';
 import { AlertCircleIcon, AlertTriangleIcon } from '../../../dna/icons/icons.js';
 import { buttonClassName, textActionClassName } from '../../../dna/ui/buttons/buttonStyles.js';
+import { useOutages } from '../../../hooks/useOutages.js';
 import { Alert } from '../../../dna/ui/feedback/Alert.js';
 import { HOME_PENDING_LINK, HOME_PENDING_NOTICE } from '../../../home/content.js';
 import {
+  heldNote,
   manageLabel,
   PANEL_MANAGE,
   PANEL_TO_BOTS,
@@ -20,6 +22,7 @@ import {
   UNKNOWN_STRATEGY_NAME,
 } from '../../../lib/bots/botWords.js';
 import { GroupedOffNote } from './GroupedOffNote.js';
+import { OutageNote } from './OutageNote.js';
 import { GROUPED_FROM, summarizeOffStrategies } from './offStrategies.js';
 import { EMPTY_REGION_TAKES_ITS_GAP_BACK } from './panelLayout.js';
 
@@ -60,7 +63,8 @@ const NoteWithLink = ({ children, linkLabel, linkName, to = '/bots' }: NoteWithL
 
 /**
  * What needs attention, above the statistics (docs/design/home.md, "The control panel"): the documents waiting, with the one orange
- * button that has no other place; a note for a strategy an admin switched off, naming its bot (from two bots on, ONE note for all of
+ * button that has no other place; what waits for a decision (proposals, and orders held after their exchange did not answer, which are two
+ * notes because only a proposal expires); an exchange of the person's bots that is not working; a note for a strategy an admin switched off, naming its bot (from two bots on, ONE note for all of
  * them, with the names and one link: decided 2026-11-22, `offStrategies.ts`); one note when a link to a sub-account is lost; one when
  * a strategy came back and its bots stay off. A problem is the plain alert with a warning icon, never only a colour. Nothing here is
  * a switch.
@@ -71,8 +75,11 @@ const NoteWithLink = ({ children, linkLabel, linkName, to = '/bots' }: NoteWithL
  * each is said once. The empty region takes back the gap the column leaves after it (`panelLayout.ts`), so it leaves no hole.
  */
 export const PanelNotes = ({ documentsPending, connections }: PanelNotesProps) => {
-  const { count: waiting, connectionIds } = useWaitingProposals();
-  const onlyWaiting = waiting === 1 ? [...connectionIds][0] : undefined;
+  const { proposalCount: waiting, proposalBotIds, heldCount, heldBotIds } = useWaitingDecisions();
+  const outages = useOutages();
+  const onlyWaiting = waiting === 1 ? [...proposalBotIds][0] : undefined;
+  // Several orders of one bot still lead straight to its page.
+  const onlyHeld = heldBotIds.size === 1 ? [...heldBotIds][0] : undefined;
   const switchedOff = connections?.filter(isStrategyOff) ?? [];
   const lostLink = connections?.some(isLinkLost) ?? false;
   const cameBack = connections?.some(strategyCameBack) ?? false;
@@ -101,6 +108,33 @@ export const PanelNotes = ({ documentsPending, connections }: PanelNotesProps) =
             </NoteWithLink>
           </Alert>
         )}
+        {heldCount > 0 && (
+          <Alert tone="info" silent icon={AlertCircleIcon}>
+            <NoteWithLink
+              linkLabel={PANEL_TO_BOTS}
+              {...(onlyHeld === undefined ? {} : { to: `/bots/${onlyHeld}` })}
+            >
+              {heldNote(heldCount)}
+            </NoteWithLink>
+          </Alert>
+        )}
+        {outages.map((outage) => (
+          <Alert
+            key={`${outage.exchange}-${outage.network}`}
+            tone="info"
+            silent
+            icon={AlertTriangleIcon}
+          >
+            <NoteWithLink
+              linkLabel={PANEL_TO_BOTS}
+              {...(outage.connectionIds.length === 1
+                ? { to: `/bots/${outage.connectionIds[0]}` }
+                : {})}
+            >
+              <OutageNote outage={outage} />
+            </NoteWithLink>
+          </Alert>
+        ))}
         {switchedOff.length >= GROUPED_FROM ? (
           <Alert tone="error" silent icon={AlertTriangleIcon}>
             <NoteWithLink linkLabel={PANEL_TO_BOTS}>

@@ -44,6 +44,12 @@ export const waitingNote = (count: number): string =>
     ? 'הצעה אחת ממתינה לאישורכם. לא נשלחת לבורסה פקודה בלי אישור, וההצעה פגה אם לא תחליטו.'
     : `${String(count)} הצעות ממתינות לאישורכם. לא נשלחת לבורסה פקודה בלי אישור, וכל הצעה פגה אם לא תחליטו.`;
 
+/** The note for orders that wait for their owner after the exchange did not answer: nothing is sent until they decide, and they do not expire. */
+export const heldNote = (count: number): string =>
+  count === 1
+    ? 'פקודה אחת מחכה להחלטה שלכם, כי לא בוצעה בגלל תקלה בקשר עם הבורסה. בלי החלטה לא יישלח דבר.'
+    : `${String(count)} פקודות מחכות להחלטה שלכם, כי לא בוצעו בגלל תקלה בקשר עם הבורסה. בלי החלטה לא יישלח דבר.`;
+
 /** The text of the link from a note to the bots page. It is its own words, not the section's heading: renaming the one must not rename the other. */
 export const PANEL_TO_BOTS = 'הבוטים שלי';
 

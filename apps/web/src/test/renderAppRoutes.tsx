@@ -12,6 +12,8 @@ import { createFakeAuthClient } from './fakeAuthClient.js';
 import { createFakeBotsClient } from './fakeBotsClient.js';
 import { createFakeContactClient } from './fakeContactClient.js';
 import { createFakeProposalsClient } from './fakeProposalsClient.js';
+import { createFakeHeldOrdersClient } from './fakeHeldOrdersClient.js';
+import { createFakeExchangeStatusClient } from './fakeExchangeStatusClient.js';
 import { createFakeThreadsClient } from './fakeThreadsClient.js';
 
 /** The app's own props with a fake of every client; what a test names is used instead. */
@@ -25,6 +27,8 @@ export const fakeAppProps = (overrides: Partial<AppProps> = {}): AppProps => ({
   contactClient: createFakeContactClient(),
   threadsClient: createFakeThreadsClient(),
   proposalsClient: createFakeProposalsClient(),
+  heldOrdersClient: createFakeHeldOrdersClient(),
+  exchangeStatusClient: createFakeExchangeStatusClient(),
   ...overrides,
 });
 

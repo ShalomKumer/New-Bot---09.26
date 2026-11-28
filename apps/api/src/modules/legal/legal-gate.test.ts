@@ -37,6 +37,8 @@ const MOUNTS: Readonly<Record<string, Gate>> = {
   // Seeing, renewing and giving up an order that waits after its exchange did not answer: like a proposal, a waiting sell may be the way out
   // of a position (docs/engine.md, ADR-7).
   '/api/held-orders': 'open',
+  // Which exchange of the person's own bots is not working: it is why those orders wait.
+  '/api/exchange-status': 'open',
   '/api/admin/bots': 'closed',
   '/api/admin/users': 'closed',
   '/api/admin/audit': 'closed',

@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -194,8 +194,11 @@ describe('BotPage - the page of one bot', () => {
       proposalsClient.listWaiting.mockResolvedValue([]);
       proposalsClient.last.mockResolvedValue(sampleLastProposal());
 
-      fireEvent.click(approve);
-      fireEvent.click(approve);
+      // Two presses before the page can render the first as sending: only the guard in the hook can hold the second (a `fireEvent` renders in between).
+      act(() => {
+        approve.click();
+        approve.click();
+      });
 
       expect(await screen.findByRole('region', { name: 'ההחלטה האחרונה' })).toBeInTheDocument();
       expect(proposalsClient.approve).toHaveBeenCalledTimes(1);
@@ -310,6 +313,19 @@ describe('BotPage - the page of one bot', () => {
         expect(announcement()).toHaveTextContent(words);
       },
     );
+
+    it('keeps the reason on the page, with the focus on it, when the proposal is gone after a refusal', async () => {
+      const { proposalsClient } = waitingOne();
+      proposalsClient.approve.mockRejectedValue(new ApiError(409, 'PROPOSAL_NOT_WAITING', 'raw'));
+      const approve = await screen.findByRole('button', APPROVE);
+      proposalsClient.listWaiting.mockResolvedValue([]);
+
+      await userEvent.click(approve);
+
+      await waitFor(() => expect(screen.queryByRole('button', APPROVE)).not.toBeInTheDocument());
+      const line = screen.getByText(/^האישור לא בוצע\./, { selector: 'main p' });
+      await waitFor(() => expect(line).toHaveFocus());
+    });
 
     it('closes the approval, but never the skip, while the bot cannot trade', async () => {
       const { proposalsClient } = renderBot({

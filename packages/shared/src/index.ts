@@ -2,6 +2,7 @@ export * from './domain/exchange.js';
 export * from './domain/signal.js';
 export * from './domain/order.js';
 export * from './domain/held-order.js';
+export * from './domain/exchange-status.js';
 export * from './domain/proposal.js';
 export * from './domain/user.js';
 export * from './domain/bot.js';
