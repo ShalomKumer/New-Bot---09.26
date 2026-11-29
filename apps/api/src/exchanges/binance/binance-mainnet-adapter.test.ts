@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
+import { replyWriting } from '../../test/binance-kit.js';
 import { ExchangeAdapterError, type ExchangeAdapterFailureReason } from '../adapter.js';
 import { BINANCE_BASE_URLS } from './binance-hosts.js';
 import { createBinanceAdapter } from './binance-adapter.js';
@@ -112,6 +113,17 @@ describe('a good key of the real market', () => {
       canTrade: true,
       canWithdraw: false,
       keyScope: 'verified',
+    });
+  });
+
+  it('reads an account id of 19 digits digit for digit, as it does on the testnet', async () => {
+    const { adapter } = fakeRealBinance({
+      ...goodRoutes(),
+      '/api/v3/account': () => replyWriting(account(), 'uid', '1234567890123456789'),
+    });
+
+    await expect(adapter.verifyApiKey(credentials)).resolves.toMatchObject({
+      accountId: '1234567890123456789',
     });
   });
 

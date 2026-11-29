@@ -3,6 +3,7 @@ import type { ExchangeNetwork } from '@app/shared';
 import { ExchangeAdapterError, type ExchangeCredentials } from '../adapter.js';
 import { errorCodeOf } from './binance-errors.js';
 import { BINANCE_BASE_URLS } from './binance-hosts.js';
+import { parseExchangeJson } from './binance-json.js';
 import { signQuery } from './sign.js';
 
 /** The Binance Spot TESTNET's host. The testnet-only exception for the account's withdrawal flag is tied to this very address. */
@@ -93,15 +94,21 @@ export const createBinanceHttp = ({
   const baseUrl = BINANCE_BASE_URLS[network];
 
   /**
-   * The body as JSON, or `undefined` if what arrived is not JSON. Anything else going wrong while reading it - the deadline
-   * passing, the connection dropping mid-reply - is a reply that did not finish arriving, not one we could not understand.
+   * The body as JSON (a long id keeps every digit, `binance-json`), or `undefined` if what arrived cannot be read as JSON. A failure
+   * while the text is still arriving - the deadline passing, the connection dropping mid-reply - is a reply that did not finish
+   * arriving, not one we could not understand.
    */
   const readJson = async (response: Response): Promise<unknown> => {
+    let text: string;
     try {
-      return await response.json();
-    } catch (error) {
-      if (error instanceof SyntaxError) return undefined;
+      text = await response.text();
+    } catch {
       throw new TransportError();
+    }
+    try {
+      return parseExchangeJson(text);
+    } catch {
+      return undefined;
     }
   };
 

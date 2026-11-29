@@ -50,6 +50,23 @@ is not sent to that endpoint.
 **Nothing from the request or from Binance's reply text ever reaches an error or a log.** Errors
 carry a static reason only; the service logs the reason, never the caught error.
 
+**Ids keep every digit (`binance-json.ts`, `binance-id.ts`).** Binance's ids are signed 64-bit whole numbers, and a
+JavaScript number holds a whole number exactly only up to 2^53, so `JSON.parse` alone can read two ids as one. Every
+reply is parsed with a reviver that turns a whole number past that range into a `bigint` with the digits it was written
+with (the source text Node gives a reviver). Every other value is read as before, and where no source text is given the
+number stays and is refused. An account's `uid` and an order's `orderId` take a safe number or such a `bigint`, up to
+2^63−1 (`uid` from 1, `orderId` from 0), and come out as their digits, which is what the site keeps and compares (one
+bot per sub-account rests on the `uid`). Digits in a string, a number that is not whole, a number written as a power
+past the exact range, and anything past 64 bits are refused as `unknown`. A whole number of more than 19 digits is never
+turned into a `bigint`, and a reply that arrived but cannot be parsed (not JSON, or nested too deeply for the reviver)
+has no body, while one that stopped arriving is "unreachable". Found on the first walk against the real testnet
+(2026-11-28): its `uid` is written with 19 digits, so every such key was refused at this check; the tests had used a
+9-digit one. What the real exchange writes has not been seen. No stored row changes: an id the site had read before was
+an exact number, and its digits are the same. With the fix, `pnpm testnet:try` then ran to the end against the testnet
+with the user's key (2026-11-28), and a bot connected on the site with the same key then bought and sold through the
+worker (2026-11-29). The testnet's order ids in that walk had 6 digits, so a long order id has been read by the tests
+only.
+
 ## What it does besides `verifyApiKey` (`feature/exchange-orders`)
 
 | Operation                  | The request                                                                                                                  | It returns                                                                                                                                                    |
