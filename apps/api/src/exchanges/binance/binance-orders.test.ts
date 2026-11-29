@@ -10,6 +10,7 @@ import {
   fakeBinance,
   jsonResponse,
   orderReply,
+  replyWriting,
   stalledResponse,
 } from '../../test/binance-kit.js';
 import { signQuery } from './sign.js';
@@ -60,6 +61,21 @@ describe('a market buy', () => {
     const signed = `symbol=ADAUSDT&side=BUY&type=MARKET&quoteOrderQty=10&newClientOrderId=${ID}&newOrderRespType=FULL&recvWindow=5000&timestamp=${NOW}`;
     expect(call.url.search.slice(1)).toBe(`${signed}&signature=${signQuery(signed, API_SECRET)}`);
     expect(call.init.redirect).toBe('error');
+  });
+
+  // An order's number has the same limit as the account id: past a JavaScript number it must still be read digit for digit.
+  it('reads an order number of 19 digits digit for digit', async () => {
+    const { adapter } = fakeBinance(replyWriting(orderReply(), 'orderId', '1234567890123456789'));
+
+    await expect(adapter.placeMarketBuy(credentials, buy)).resolves.toMatchObject({
+      exchangeOrderId: '1234567890123456789',
+    });
+  });
+
+  it('says the order may exist when its number is past 64 bits and cannot be trusted', async () => {
+    const { adapter } = fakeBinance(replyWriting(orderReply(), 'orderId', '9223372036854775808'));
+
+    await expectOrderError(adapter.placeMarketBuy(credentials, buy), 'unknown', true);
   });
 
   it('never puts the secret anywhere in the request', async () => {
@@ -347,6 +363,13 @@ describe('when the order may exist, so the outcome is unknown', () => {
     expect(impl).toHaveBeenCalledTimes(1);
   });
 
+  it('calls a reply that stops arriving after its status a passing trouble, and the order possibly there', async () => {
+    const { adapter, impl } = fakeBinance(stalledResponse(200));
+
+    await expectOrderError(adapter.placeMarketBuy(credentials, buy), 'transient', true);
+    expect(impl).toHaveBeenCalledTimes(1);
+  });
+
   it('is unknown when the connection fails or the deadline passes after the request was sent, and is not retried', async () => {
     for (const failure of [
       new TypeError('fetch failed'),
@@ -488,6 +511,18 @@ describe('asking for an order by our id', () => {
     expect(calls[0]?.url.searchParams.get('origClientOrderId')).toBe(ID);
     expect(calls[0]?.url.searchParams.get('symbol')).toBe('ADAUSDT');
     expect(calls[1]?.url.searchParams.get('orderId')).toBe('28');
+  });
+
+  it('asks for the trades of an order by its number, digit for digit', async () => {
+    const { adapter, calls } = fakeBinance(
+      replyWriting(found(), 'orderId', '1234567890123456789'),
+      jsonResponse(trades),
+    );
+
+    const placed = await adapter.getOrderByClientId(credentials, 'ADAUSDT', ID);
+
+    expect(placed?.exchangeOrderId).toBe('1234567890123456789');
+    expect(calls[1]?.url.searchParams.get('orderId')).toBe('1234567890123456789');
   });
 
   it('does not ask for trades when nothing was executed', async () => {

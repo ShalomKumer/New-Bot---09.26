@@ -20,6 +20,7 @@ import {
 import { hasAcceptableShape } from './binance-account.js';
 import { UNKNOWN_ORDER_CODE, errorCodeOf, orderFailureOf } from './binance-errors.js';
 import { ClockSyncError, type BinanceHttp, type QueryParams } from './binance-http.js';
+import { binanceId } from './binance-id.js';
 import { answerOfSigned, bodyOfRead } from './binance-reads.js';
 import { SYMBOL_SHAPE } from './binance-symbol-rules.js';
 
@@ -49,7 +50,7 @@ const commissionLineSchema = z.object({
 // Only the fields we rely on. A field that is missing or of the wrong type fails the order as unreadable, never guessed at.
 const orderSchema = z.object({
   symbol: z.string(),
-  orderId: z.number().int().nonnegative().safe(),
+  orderId: binanceId({ atLeast: 0n }),
   clientOrderId: z.string(),
   executedQty: decimalString,
   cummulativeQuoteQty: decimalString,
@@ -109,7 +110,7 @@ const placedOrderOf = (
   const executedQuantity = normalizeDecimal(order.executedQty);
   const executedQuoteAmount = normalizeDecimal(order.cummulativeQuoteQty);
   return {
-    exchangeOrderId: String(order.orderId),
+    exchangeOrderId: order.orderId,
     clientOrderId: order.clientOrderId,
     symbol: order.symbol,
     side: SIDES[order.side],
@@ -256,7 +257,7 @@ export const createBinanceOrders = (http: BinanceHttp): BinanceOrderOperations =
         const tradesAnswer = await answerOfSigned(
           http,
           '/api/v3/myTrades',
-          { symbol, orderId: String(parsed.data.orderId), limit: String(MY_TRADES_LIMIT) },
+          { symbol, orderId: parsed.data.orderId, limit: String(MY_TRADES_LIMIT) },
           credentials,
           signal,
         );

@@ -5,6 +5,7 @@ import {
   type ExchangeKeyInfo,
 } from '../adapter.js';
 import { isDecimalString, normalizeDecimal } from '../../platform/money/decimal.js';
+import { binanceId } from './binance-id.js';
 import { readKeyRestrictions, scopeOf } from './binance-key-restrictions.js';
 import { readSigned } from './binance-reads.js';
 import { BINANCE_TESTNET_BASE_URL, type BinanceHttp } from './binance-http.js';
@@ -33,7 +34,7 @@ const ASSET_SHAPE = /^[A-Z0-9]{1,20}$/;
 const accountSchema = z.object({
   canTrade: z.boolean(),
   canWithdraw: z.boolean(),
-  uid: z.number().int().positive().safe(),
+  uid: binanceId({ atLeast: 1n }),
   permissions: z.array(z.string()),
 });
 
@@ -71,7 +72,7 @@ export const verifyKey = async (
   if (!account.success) throw new ExchangeAdapterError('unknown');
 
   return {
-    accountId: String(account.data.uid),
+    accountId: account.data.uid,
     // A key that may not use the spot market cannot run a spot strategy.
     canTrade: account.data.canTrade && account.data.permissions.includes('SPOT'),
     canWithdraw: accountCanWithdraw(account.data.canWithdraw, http.baseUrl),
@@ -103,7 +104,7 @@ export const verifyRealKey = async (
   const restrictions = await readKeyRestrictions(http, credentials, signal);
 
   return {
-    accountId: String(account.data.uid),
+    accountId: account.data.uid,
     // The account must trade on the spot market AND the key must be allowed to.
     canTrade:
       account.data.canTrade &&

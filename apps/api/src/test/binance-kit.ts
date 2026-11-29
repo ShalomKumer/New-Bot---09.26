@@ -17,6 +17,22 @@ export const NOW = 1_700_000_000_000;
 export const jsonResponse = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
+/**
+ * A reply in which one number is written exactly as given, digit for digit: a big number written as a literal in a test would have
+ * lost digits before the test ran, so it is put into the reply's TEXT.
+ */
+export const replyWriting = (
+  body: Record<string, unknown>,
+  field: string,
+  written: string,
+): Response => {
+  const text = JSON.stringify({ ...body, [field]: '__written__' }).replace(
+    '"__written__"',
+    () => written,
+  );
+  return new Response(text, { status: 200, headers: { 'content-type': 'application/json' } });
+};
+
 export interface Call {
   readonly url: URL;
   readonly init: RequestInit;
@@ -45,7 +61,7 @@ export const stalledResponse = (status = 200): Response =>
   ({
     status,
     ok: status >= 200 && status < 300,
-    json: async () => {
+    text: async () => {
       throw new Error('socket hang up');
     },
   }) as unknown as Response;

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { replyWriting } from '../../test/binance-kit.js';
 import { ExchangeAdapterError, type ExchangeAdapterFailureReason } from '../adapter.js';
 import { BINANCE_TESTNET_BASE_URL, createBinanceAdapter } from './binance-adapter.js';
 import { signQuery } from './sign.js';
@@ -72,6 +73,30 @@ describe('createBinanceAdapter', () => {
         canTrade: true,
         canWithdraw: false,
       });
+    });
+
+    // The testnet writes an account id with 19 digits, more than a JavaScript number holds (found 2026-11-28).
+    it.each(['9007199254740991', '9007199254740993', '1234567890123456789', '9223372036854775807'])(
+      'reads the account id %s digit for digit',
+      async (uid) => {
+        const { adapter } = fakeBinance(replyWriting(account(), 'uid', uid));
+
+        await expect(adapter.verifyApiKey(credentials)).resolves.toMatchObject({ accountId: uid });
+      },
+    );
+
+    // One bot per sub-account rests on this id: two accounts must never read as one.
+    it('keeps two accounts whose ids differ only in the last digit apart', async () => {
+      const ids = ['1234567890123456788', '1234567890123456789'];
+      expect(Number(ids[0])).toBe(Number(ids[1]));
+
+      const read = await Promise.all(
+        ids.map((uid) =>
+          fakeBinance(replyWriting(account(), 'uid', uid)).adapter.verifyApiKey(credentials),
+        ),
+      );
+
+      expect(read.map((info) => info.accountId)).toEqual(ids);
     });
 
     it('asks the testnet, and only the testnet, with a signed read-only request', async () => {
@@ -253,7 +278,7 @@ describe('createBinanceAdapter', () => {
 
     it('treats a reply that stalls while it is being read as unreachable', async () => {
       const stalled = Object.assign(new Response('', { status: 200 }), {
-        json: () => Promise.reject(new DOMException('The operation timed out', 'TimeoutError')),
+        text: () => Promise.reject(new DOMException('The operation timed out', 'TimeoutError')),
       });
       const { adapter } = fakeBinance(stalled);
 
@@ -262,7 +287,7 @@ describe('createBinanceAdapter', () => {
 
     it('treats a connection that drops in the middle of a reply as unreachable', async () => {
       const dropped = Object.assign(new Response('', { status: 200 }), {
-        json: () => Promise.reject(new TypeError('terminated')),
+        text: () => Promise.reject(new TypeError('terminated')),
       });
       const { adapter } = fakeBinance(dropped);
 
@@ -296,6 +321,16 @@ describe('createBinanceAdapter', () => {
       );
     });
 
+    // A reply that arrived whole but cannot be parsed is one we could not understand, never one that did not arrive.
+    it('does not take a reply nested too deeply to parse for a reply that never arrived', async () => {
+      const deep = `${'['.repeat(100_000)}${']'.repeat(100_000)}`;
+
+      await expectFailure(
+        fakeBinance(new Response(deep, { status: 200 })).adapter.verifyApiKey(credentials),
+        'unknown',
+      );
+    });
+
     const malformed: [string, () => Response][] = [
       ['not JSON', () => new Response('<html>', { status: 200 })],
       ['an empty body', () => new Response('', { status: 200 })],
@@ -306,7 +341,8 @@ describe('createBinanceAdapter', () => {
       ['a uid of zero', () => jsonResponse(account({ uid: 0 }))],
       ['a negative uid', () => jsonResponse(account({ uid: -5 }))],
       ['a fractional uid', () => jsonResponse(account({ uid: 1.5 }))],
-      ['a uid too large to be exact', () => jsonResponse(account({ uid: 2 ** 60 }))],
+      ['a uid past 64 bits', () => replyWriting(account(), 'uid', '9223372036854775808')],
+      ['a big uid written as a power', () => replyWriting(account(), 'uid', '1.2e19')],
       [
         'no canWithdraw (never assumed false)',
         () => jsonResponse(account({ canWithdraw: undefined })),
