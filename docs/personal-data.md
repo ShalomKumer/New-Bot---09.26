@@ -271,3 +271,7 @@ An order whose exchange did not answer can wait for its owner. The copy of a per
 ## The network (`feature/exchange-mainnet`, 2026-11-25)
 
 `account.network` of a bot and `network` of an order and of a proposal (`testnet` or `mainnet`) are classified in the map as the person's own: they are in their copy, and go with the bot when it is deleted. A real-market bot is the owner's; nothing about the real exchange is kept anywhere else.
+
+## The account check (`feature/engine-account-monitor`, 2026-12-02)
+
+`account.lastCheckedAt` of a bot (when the daily check of its key last took the bot) is classified as the person's own: it is in their copy and goes with the bot when it is deleted. The new `pauseReason` value `key_rejected` is a value of a field that was already classified. The check stores no answer of the exchange, and the mail about a stopped bot is not kept. The privacy policy already says that the site checks the key with the exchange and what it reads (the sub-account's id and the key's permissions); how often is not in its text, and a lawyer may want it there before launch.

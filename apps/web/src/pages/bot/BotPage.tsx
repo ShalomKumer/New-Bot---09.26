@@ -6,12 +6,7 @@ import { COLUMN_OPENS_FOR_LOAD_ERROR } from '../../dna/system/loadErrorLayout.js
 import { PageLoadError } from '../../dna/system/PageLoadError.js';
 import { Alert } from '../../dna/ui/feedback/Alert.js';
 import { SeriousNote } from '../../dna/ui/feedback/SeriousNote.js';
-import {
-  botStateOf,
-  isLinkLost,
-  isStrategyOff,
-  strategyCameBack,
-} from '../../lib/bots/botState.js';
+import { botStateOf, isLinkLost, isStrategyOff } from '../../lib/bots/botState.js';
 import { STRATEGY_OFF_NOTE, UNKNOWN_STRATEGY_NAME } from '../../lib/bots/botWords.js';
 import {
   CANNOT_SEND_NOW,
@@ -19,7 +14,8 @@ import {
   OUTAGE_BLOCKS_SENDING,
 } from '../../lib/bots/heldOrderWords.js';
 import { NO_PROPOSAL } from '../../lib/bots/proposalWords.js';
-import { CONNECTIVITY_NOTE, MANAGE_YOURSELF, STRATEGY_BACK_NOTE } from '../my-bots/botNotes.js';
+import { CONNECTIVITY_NOTE, MANAGE_YOURSELF } from '../my-bots/botNotes.js';
+import { infoNoteOf } from '../my-bots/infoNote.js';
 import { NotFoundPage } from '../system/NotFoundPage.js';
 import {
   AUTO_LINE,
@@ -75,10 +71,7 @@ export const BotPage = () => {
   const strategyOff = connection !== undefined && isStrategyOff(connection);
   const linkLost = connection !== undefined && isLinkLost(connection);
   const heldNote = strategyOff ? STRATEGY_OFF_NOTE : linkLost ? CONNECTIVITY_NOTE : null;
-  const infoNote =
-    heldNote === null && connection !== undefined && strategyCameBack(connection)
-      ? STRATEGY_BACK_NOTE
-      : null;
+  const infoNote = heldNote === null && connection !== undefined ? infoNoteOf(connection) : null;
   const mode = connection?.mode;
   // The mode the dialog changes to: the other one - and for a bot with no mode, the safe one (manual), from which automatic is a step away.
   const toMode = mode === 'manual' ? 'auto' : 'manual';

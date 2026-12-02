@@ -55,22 +55,3 @@ export const auditOrderHeld = ({
     metadata: { orderId: order._id.toString(), signalId: order.signalId.toString(), reason },
   });
 };
-
-/** The exchange rejected the bot's key: its account is marked unusable, and that is on the record. */
-export const auditKeyRejected = ({
-  audit,
-  order,
-  reason,
-}: {
-  audit: AuditService;
-  order: AuditedOrder;
-  reason: string;
-}): void => {
-  audit.record({
-    action: 'connection.key_rejected',
-    outcome: 'failure',
-    targetType: 'connection',
-    targetId: order.connectionId.toString(),
-    metadata: { orderId: order._id.toString(), reason },
-  });
-};

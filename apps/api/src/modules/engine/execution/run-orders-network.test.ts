@@ -4,7 +4,7 @@ import { ConnectionModel, OrderModel } from '../../../platform/db/models.js';
 import { ExchangeOrderError } from '../../../exchanges/exchange-order.types.js';
 import { TEST_CREDENTIALS } from '../../../test/engine-fixtures.js';
 import { createFakeExchange } from '../../../test/fake-exchange.js';
-import { createEngineHarness, NO_REAL_MONEY } from '../../../test/engine-scene.js';
+import { createEngineHarness, NO_KEY_NOTICE, NO_REAL_MONEY } from '../../../test/engine-scene.js';
 import { createRealMoneyGate } from '../../connections/network/real-money-gate.js';
 import { useMemoryMongo } from '../../../test/helpers.js';
 import { OUTAGE_RETRY_DELAYS_MS } from '../engine.constants.js';
@@ -182,6 +182,7 @@ describe('the exchange refusing a key', () => {
         now,
       }),
       lockMsLeft: () => 60_000,
+      notifyKeyRejected: NO_KEY_NOTICE,
     };
     const refusal = new ExchangeOrderError('invalid_credentials', false);
 

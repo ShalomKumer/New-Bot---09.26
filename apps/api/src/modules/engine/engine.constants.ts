@@ -109,3 +109,13 @@ export const RECHECK_AFTER_MS = 15_000;
  * Long, because ending it frees the bot's next order: the next sell is sized from the balance, so it is safe either way.
  */
 export const UNCONFIRMED_AFTER_MS = 60 * 60_000;
+
+/**
+ * The account monitor (docs/engine.md, "The account monitor"): each running bot's key is asked about once a day, at most
+ * `MONITOR_CHECKS_PER_MINUTE` bots a minute (a check is one signed read of the account, a weight of 20 of the 6,000 an address may spend a
+ * minute on Binance, so 20 checks are about 7% of it), one bot every `MONITOR_TICK_MS` in a loop of its own, so a slow exchange never makes
+ * a signal or an order wait.
+ */
+export const MONITOR_CHECK_EVERY_MS = 24 * 60 * 60_000;
+export const MONITOR_CHECKS_PER_MINUTE = 20;
+export const MONITOR_TICK_MS = 3_000;

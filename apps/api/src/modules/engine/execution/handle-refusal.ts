@@ -1,14 +1,13 @@
 import type { ExchangeOrderError } from '../../../exchanges/exchange-order.types.js';
-import { ConnectionModel } from '../../../platform/db/models.js';
 import { noteExchangeFailure } from '../outage/note-exchange-failure.js';
 import type { ExecutionContext, OrderRecord } from './execution-context.js';
-import { auditKeyRejected } from './order-audit.js';
 import { failOrder } from './order-endings.js';
 import { returnToPending } from './order-writes.js';
+import { pauseForRejectedKey } from './pause-for-rejected-key.js';
 
 /**
- * The exchange rejected the bot's key, or it may not trade: the bot's account is marked unusable (the owner is told by the account monitor,
- * a later branch) and the order ends `rejected`.
+ * The exchange rejected the bot's key, or it may not trade: the bot is stopped the way the account monitor stops one (`pauseForRejectedKey`:
+ * paused for `key_rejected`, its account unusable, audited, its owner told) and the order ends `rejected`.
  */
 export const rejectKey = async ({
   order,
@@ -21,16 +20,22 @@ export const rejectKey = async ({
   reason: 'invalid_credentials' | 'permission_denied';
   ctx: ExecutionContext;
 }): Promise<void> => {
-  // Guarded by the account the order was made for: a bot that moved on since is not marked for the old account's key.
-  await ConnectionModel.updateOne(
-    {
-      _id: order.connectionId,
-      'account.network': order.network,
-      'account.exchangeUid': order.accountExchangeUid,
+  // Guarded by the account the order was made for: a bot that moved on since is not stopped for the old account's key.
+  await pauseForRejectedKey({
+    target: {
+      connectionId: order.connectionId,
+      network: order.network,
+      exchangeUid: order.accountExchangeUid,
+      ...(ctx.keyIv !== undefined ? { keyIv: ctx.keyIv } : {}),
     },
-    { $set: { 'account.isUsable': false, 'account.lastErrorAt': ctx.now() } },
-  );
-  auditKeyRejected({ audit: ctx.audit, order, reason });
+    reason,
+    source: 'order',
+    orderId: order._id,
+    audit: ctx.audit,
+    logger: ctx.logger,
+    now: ctx.now,
+    notify: ctx.notifyKeyRejected,
+  });
   await failOrder(order, from, { status: 'rejected', failureKind: reason }, ctx);
 };
 
@@ -39,7 +44,7 @@ export const rejectKey = async ({
  * decide what comes next without asking the exchange first:
  * - the exchange is not taking requests (`transient`: busy, too many, our clock): the order goes back to `pending` and its market is told - it
  *   waits for the exchange like every order of that market, and is never failed for it (docs/engine.md, ADR-7);
- * - a key the exchange rejects, or one that may not trade, marks the bot's account unusable and ends the order `rejected` (`rejectKey`);
+ * - a key the exchange rejects, or one that may not trade, stops the bot and ends the order `rejected` (`rejectKey`);
  * - anything else ends the order `rejected` with the kind - no dollars, a symbol that does not trade - and the bot stays on; the exchange
  *   took the request and judged it, so trading works.
  */

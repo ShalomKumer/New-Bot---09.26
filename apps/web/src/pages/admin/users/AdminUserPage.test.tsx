@@ -194,6 +194,29 @@ describe('AdminUserPage', () => {
     expect(gone).not.toHaveTextContent('אין קישוריות');
   });
 
+  it('says in words that the exchange rejected the key of a bot the system stopped for it', async () => {
+    renderPage(
+      createFakeAdminUsersClient({
+        getUser: () =>
+          Promise.resolve(
+            sampleAdminUserDetail({
+              bots: [
+                sampleAdminBot({
+                  status: 'paused',
+                  pauseReason: 'key_rejected',
+                  accountUsable: false,
+                }),
+              ],
+            }),
+          ),
+      }),
+    );
+
+    const bots = await waitFor(() => section('בוטים'));
+    expect(within(bots).getByText('בדיקת המפתח נכשלה')).toBeVisible();
+    expect(within(bots).queryByText('key_rejected')).not.toBeInTheDocument();
+  });
+
   it('leads from the events to the whole log of the account, and to who looked at it', async () => {
     renderPage();
     await waitFor(() => section('אירועי אבטחה אחרונים'));

@@ -4,6 +4,7 @@ import {
   type ExchangeAdapter,
   type ExchangeAdapterFailureReason,
   type ExchangeCredentials,
+  type ExchangeKeyInfo,
 } from '../exchanges/adapter.js';
 import {
   ExchangeOrderError,
@@ -86,6 +87,12 @@ export interface FakeExchange {
   pings: number;
   /** The credentials every call was made with. */
   readonly seen: ExchangeCredentials[];
+  /** The credentials of every question about a key (what the account monitor asks), in order. */
+  readonly keyChecks: ExchangeCredentials[];
+  /** What the next questions about a key answer, one entry each (an `Error` is thrown): when it is empty, `keyInfo` answers. */
+  keyScript: (ExchangeKeyInfo | Error)[];
+  /** The ordinary answer about a key: one that trades, cannot withdraw and belongs to `accountId`. */
+  keyInfo: ExchangeKeyInfo;
   /** Makes every hidden order visible. */
   reveal(): void;
 }
@@ -116,6 +123,9 @@ export const createFakeExchange = (
     failPing: false,
     pings: 0,
     seen: [],
+    keyChecks: [],
+    keyScript: [],
+    keyInfo: { accountId: 'fixture-uid', canTrade: true, canWithdraw: false },
     reveal: () => hidden.clear(),
     adapter: undefined as unknown as ExchangeAdapter,
   };
@@ -175,7 +185,11 @@ export const createFakeExchange = (
   (fake as { adapter: ExchangeAdapter }).adapter = {
     id: 'binance',
     network,
-    verifyApiKey: () => Promise.reject(new Error('not used by the worker')),
+    verifyApiKey: (credentials) => {
+      fake.keyChecks.push(credentials);
+      const answer = fake.keyScript.shift() ?? fake.keyInfo;
+      return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
+    },
     checkAvailability: () => {
       fake.pings += 1;
       return fake.failPing

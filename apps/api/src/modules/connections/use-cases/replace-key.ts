@@ -5,8 +5,12 @@ import { findOneOrThrow } from '../../../platform/db/find-or-throw.js';
 import type { ExchangeAdapterRegistry } from '../../../exchanges/adapter.js';
 import type { AuditService } from '../../audit/audit.service.js';
 import { NOT_FOUND_MESSAGE } from '../connection.constants.js';
-import { accountChanged, ExchangeAccountMismatchError } from '../connection.errors.js';
-import { viewOf, type FailureRecorder } from '../connection.helpers.js';
+import {
+  accountChanged,
+  ExchangeAccountMismatchError,
+  SignalInProgressError,
+} from '../connection.errors.js';
+import { isLocked, viewOf, type FailureRecorder } from '../connection.helpers.js';
 import { ConnectionModel } from '../connection.model.js';
 import type { AccountTagger } from '../connection.tag.js';
 import type { ConnectionService } from '../connection.types.js';
@@ -31,7 +35,13 @@ export interface ReplaceKeyDependencies {
 
 /**
  * Replaces the key of the account the bot already runs on. The key goes through the one door for keys (the withdrawal
- * rule included) and must belong to the same sub-account; both keys are written in one update.
+ * rule included) and must belong to the same sub-account; both keys are written in one update, and only while no signal
+ * is being executed for the bot (the worker holds the bot's lock while it trades with the old key, and a refusal of
+ * that key must not stop a bot that has just been given a good one).
+ *
+ * A bot the system stopped for its key is NEVER turned back on by this: it stays `paused` with its reason, and only its
+ * owner turns it on (docs/engine.md, "The account monitor"). A bot that is still `active` with an account marked
+ * unusable (what a refused order left before the monitor existed) is stopped the same way first.
  */
 export const createReplaceKey =
   ({
@@ -58,6 +68,12 @@ export const createReplaceKey =
     // else hears the same refusal whether or not the market is switched on.
     realMoney.assertOwner({ network, userId, refuse: failure });
     assertExchangeAvailable({ adapters, exchange, network });
+    // A signal in flight goes first, and the key goes nowhere for it: a refusal that needs nothing from the exchange is decided before the
+    // owner is asked for a code. The write's filter decides it again, atomically.
+    if (isLocked(current.signalLockUntil, new Date())) {
+      failure('signal_in_progress');
+      throw new SignalInProgressError();
+    }
     await realMoney.assertOwnerWithProof({ network, userId, proof: input, refuse: failure });
 
     // The same check as starting a bot, withdrawal rule included: there is one door for keys.
@@ -85,20 +101,32 @@ export const createReplaceKey =
 
     const verifiedAt = new Date();
     const secrets = encryptCredentials(encryptionKey, current._id.toString(), input);
+    const account = {
+      _id: id,
+      userId,
+      'account.exchange': exchange,
+      'account.network': network,
+      'account.exchangeUid': exchangeUid,
+    };
+    // A bot that is still `active` with an unusable account was refused its key by an order before the monitor existed: nothing stopped it.
+    // It is stopped now, BEFORE the new key makes its account usable again - the other order would let it trade the moment the key lands.
+    // (A healthy bot costs no extra write: the one below is its only one.)
+    const leftOver = current.status === 'active' && !current.account.isUsable;
+    const stopped = leftOver
+      ? await ConnectionModel.updateOne(
+          { ...account, status: 'active', 'account.isUsable': false },
+          { $set: { status: 'paused', pauseReason: 'key_rejected' } },
+        )
+      : null;
     // One update for everything: a reader sees the old pair or the new pair, never a key from
     // one and a secret from the other. The bot's own status is not touched - a paused bot stays
-    // paused, and only its owner turns it on. `isUsable` comes back because the exchange has
-    // just accepted this key. The exchange and the uid are in the filter so the key can only
-    // ever land on the account it was verified against - a bot can be moved to another account
-    // (even one with the same uid on another exchange) while the exchange is being asked.
+    // paused (with the reason the system gave it), and only its owner turns it on. `isUsable` comes
+    // back because the exchange has just accepted this key. The exchange and the uid are in the
+    // filter so the key can only ever land on the account it was verified against - a bot can be
+    // moved to another account (even one with the same uid on another exchange) while the
+    // exchange is being asked - and the lock is in it so the key never lands under a trade in flight.
     const connection = await ConnectionModel.findOneAndUpdate(
-      {
-        _id: id,
-        userId,
-        'account.exchange': exchange,
-        'account.network': network,
-        'account.exchangeUid': exchangeUid,
-      },
+      { ...account, signalLockUntil: { $not: { $gt: verifiedAt } } },
       {
         $set: {
           'account.apiKeyEncrypted': secrets.apiKeyEncrypted,
@@ -112,14 +140,23 @@ export const createReplaceKey =
       },
       { returnDocument: 'after' },
     );
-    // Nothing matched: the bot was deleted while the exchange was being asked, or it was moved to
-    // another account. Say which.
+    // Nothing matched: the bot was deleted while the exchange was being asked, it was moved to another account, or a signal
+    // began to be executed for it. Say which.
     if (connection === null) {
-      if ((await ConnectionModel.exists({ _id: current._id, userId })) !== null) {
+      const latest = await ConnectionModel.findOne({ _id: current._id, userId }).select(
+        'account.exchange account.network account.exchangeUid',
+      );
+      if (latest === null) throw new NotFoundError(NOT_FOUND_MESSAGE);
+      if (
+        latest.account.exchange !== exchange ||
+        latest.account.network !== network ||
+        latest.account.exchangeUid !== exchangeUid
+      ) {
         failure('account_changed_concurrently');
         throw accountChanged();
       }
-      throw new NotFoundError(NOT_FOUND_MESSAGE);
+      failure('signal_in_progress');
+      throw new SignalInProgressError();
     }
 
     audit.record({
@@ -129,7 +166,7 @@ export const createReplaceKey =
       targetId: connection._id.toString(),
       ip: meta.ip,
       userAgent: meta.userAgent,
-      metadata: { exchange, network },
+      metadata: { exchange, network, ...(stopped?.modifiedCount === 1 ? { paused: true } : {}) },
     });
 
     return viewOf(connection, tagOf);

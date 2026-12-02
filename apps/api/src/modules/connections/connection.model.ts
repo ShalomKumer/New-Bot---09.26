@@ -68,6 +68,11 @@ const exchangeAccountSchema = new Schema(
     isUsable: { type: Boolean, required: true, default: true },
     lastVerifiedAt: { type: Date },
     lastErrorAt: { type: Date },
+    /**
+     * When the account monitor last took this bot to ask the exchange whether its key still works (docs/engine.md, "The account
+     * monitor"). Written when the check is claimed, so two workers never check one bot at once; a bot with none is due at once.
+     */
+    lastCheckedAt: { type: Date },
   },
   { _id: false },
 );
@@ -153,6 +158,9 @@ connectionSchema.index(
   { 'account.exchange': 1, 'account.network': 1, 'account.exchangeUid': 1 },
   { unique: true },
 );
+
+// The account monitor's two questions: which bot is due for a check (the oldest check first), and how many were taken in the last minute.
+connectionSchema.index({ 'account.lastCheckedAt': 1 });
 
 const WITHDRAWAL_REFUSED = 'Refusing to store an API key that has withdrawal permission';
 

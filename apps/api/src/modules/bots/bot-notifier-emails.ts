@@ -8,7 +8,7 @@ export interface StrategyRecipient {
 }
 
 /** Said whenever a bot stops running: from then on the sub-account is the owner's to manage. */
-const MANAGE_YOURSELF =
+export const MANAGE_YOURSELF =
   'מעתה האתר לא יבצע עבורך כניסות ויציאות מפוזיציות, וניהול תת-החשבון, כולל כל פוזיציה פתוחה, הוא באחריותך.';
 
 /** Why both mails came. */

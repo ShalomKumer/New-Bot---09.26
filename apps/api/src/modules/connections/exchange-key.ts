@@ -7,7 +7,7 @@ import {
   type ExchangeAdapterRegistry,
   type ExchangeCredentials,
 } from '../../exchanges/adapter.js';
-import { EXCHANGE_UID_MAX_LENGTH } from './connection.model.js';
+import { judgeKeyInfo, type KeyRefusal } from './key-judgement.js';
 
 export class ExchangeKeyRejectedError extends AppError {
   constructor() {
@@ -123,31 +123,24 @@ export const verifyExchangeKey = async ({
     throw toVerificationError(error);
   }
 
-  // Fail closed: only an adapter that says, in so many words, that the key cannot withdraw gets
-  // past this. One that leaves the answer out has not verified the rule.
-  const canWithdraw: unknown = keyInfo.canWithdraw;
-  if (canWithdraw !== false) throw new WithdrawalPermissionError();
-  if (!keyInfo.canTrade) throw new ExchangeKeyRejectedError();
-
-  // A key of a REAL market is held to what the key itself may do, and fails closed: only an adapter that says `verified` has read the key's
-  // permissions, and one that left it out has not checked - so the key is not kept. (The testnet has no key permissions to read.)
-  if (network === 'mainnet') {
-    const scope: unknown = keyInfo.keyScope;
-    if (scope === 'too_broad') throw new KeyTooBroadError();
-    if (scope === 'not_ip_restricted') throw new KeyNotIpRestrictedError();
-    if (scope !== 'verified') throw new ExchangeKeyRejectedError();
-  }
-
-  // The id the whole "one sub-account, one bot" rule rests on. An adapter that cannot say
-  // whose key this is has not verified anything.
-  const reportedId: unknown = keyInfo.accountId;
-  const exchangeUid = typeof reportedId === 'string' ? reportedId.trim() : '';
-  if (exchangeUid === '' || exchangeUid.length > EXCHANGE_UID_MAX_LENGTH) {
+  // The one judge of the answer (`key-judgement.ts`), failing closed: an answer that does not say, in so many words, that the key cannot
+  // withdraw, may trade, is of the kind the market allows and names its account, is not a key we keep.
+  const judgement = judgeKeyInfo(keyInfo, network);
+  if (judgement.kind === 'accepted') return { exchangeUid: judgement.exchangeUid };
+  if (judgement.kind === 'refused') throw refusalError(judgement.refusal);
+  if (judgement.what === 'withdrawal') throw new WithdrawalPermissionError();
+  if (judgement.what === 'uid') {
     logger.error({ exchange }, 'Exchange adapter returned no usable account id');
-    throw new ExchangeKeyRejectedError();
   }
+  throw new ExchangeKeyRejectedError();
+};
 
-  return { exchangeUid };
+/** The error a clear refusal of a key becomes (the one list of them, `keyRefusalReason` is its twin for the log). */
+const refusalError = (refusal: KeyRefusal): AppError => {
+  if (refusal === 'withdrawal_permission') return new WithdrawalPermissionError();
+  if (refusal === 'key_too_broad') return new KeyTooBroadError();
+  if (refusal === 'key_not_ip_restricted') return new KeyNotIpRestrictedError();
+  return new ExchangeKeyRejectedError();
 };
 
 type SecretField = 'apiKeyEncrypted' | 'apiSecretEncrypted';

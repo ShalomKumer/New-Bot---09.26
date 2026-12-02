@@ -3,13 +3,9 @@ import type { Connection, ReplaceConnectionKeyInput } from '../../api/botsClient
 import { describeError } from '../../api/messages.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
-import {
-  botStateOf,
-  isLinkLost,
-  isStrategyOff,
-  strategyCameBack,
-} from '../../lib/bots/botState.js';
-import { STRATEGY_OFF_NOTE, CONNECTIVITY_NOTE, STRATEGY_BACK_NOTE } from './botNotes.js';
+import { botStateOf, isLinkLost, isStrategyOff } from '../../lib/bots/botState.js';
+import { STRATEGY_OFF_NOTE, CONNECTIVITY_NOTE } from './botNotes.js';
+import { infoNoteOf } from './infoNote.js';
 
 export interface BotRowProps {
   readonly connection: Connection;
@@ -54,11 +50,10 @@ export const useBotRow = ({ connection, onToggleStatus, onReplaceKey, onDelete }
   // nothing - so it must never read "פעיל".
   const state = botStateOf(connection);
   const isOn = state === 'running';
-  const strategyBack = strategyCameBack(connection);
 
   // The one reason the switch cannot be used right now. Turning a bot OFF is otherwise free.
   const heldNote = strategyOff ? STRATEGY_OFF_NOTE : connectivityLost ? CONNECTIVITY_NOTE : null;
-  const infoNote = heldNote === null && strategyBack ? STRATEGY_BACK_NOTE : null;
+  const infoNote = heldNote === null ? infoNoteOf(connection) : null;
 
   const runAction = async (action: () => Promise<void>) => {
     setBusy(true);

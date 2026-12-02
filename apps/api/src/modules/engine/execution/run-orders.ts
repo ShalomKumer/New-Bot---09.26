@@ -27,7 +27,8 @@ import {
 } from './bot-lock.js';
 import { executeOrder } from './execute-order.js';
 import type { ExecutionContext, OrderRecord } from './execution-context.js';
-import { loadCredentials } from './load-credentials.js';
+import { loadKeyedCredentials } from './load-credentials.js';
+import type { KeyRejectedNotice } from './pause-for-rejected-key.js';
 import { endUnconfirmed, failOrder, skipOrder } from './order-endings.js';
 import { couldNotAsk } from './resolve-submitted.js';
 
@@ -39,6 +40,8 @@ export interface OrderRunDependencies {
   /** Who may send an order to the real market. */
   readonly realMoney: RealMoneyGate;
   readonly now: () => Date;
+  /** Tells a bot's owner that the bot was stopped because the exchange refused its key. Never rejects. */
+  readonly notifyKeyRejected: KeyRejectedNotice;
 }
 
 /**
@@ -143,8 +146,8 @@ const handleBot = async (
     // order, which is only asked about.
     if (order.status === 'pending' && (await needsSettling(connectionId))) return;
 
-    const credentials = await loadCredentials({ connectionId, encryptionKey: deps.encryptionKey });
-    if (credentials === null) {
+    const keyed = await loadKeyedCredentials({ connectionId, encryptionKey: deps.encryptionKey });
+    if (keyed === null) {
       // Our fault, not the exchange's: the key will not open. Nothing is sent, and a sent order cannot be asked about.
       deps.logger.error({ orderId: order._id.toString() }, 'A bot key could not be opened');
       if (order.status === 'pending') {
@@ -161,13 +164,15 @@ const handleBot = async (
     }
     await executeOrder(order, {
       adapter,
-      credentials,
+      credentials: keyed.credentials,
+      keyIv: keyed.keyIv,
       logger: deps.logger,
       audit: deps.audit,
       realMoney: deps.realMoney,
       now: deps.now,
       market: createMarketReporter({ market, logger: deps.logger, now: deps.now }),
       lockMsLeft: () => lock.until.getTime() - Date.now(),
+      notifyKeyRejected: deps.notifyKeyRejected,
     });
   } finally {
     await releaseBotLock(lock);

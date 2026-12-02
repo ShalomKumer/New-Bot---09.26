@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createExchangeAdapterRegistry } from '../../../exchanges/adapter.js';
+import { ExchangeOrderError } from '../../../exchanges/exchange-order.types.js';
 import { ConnectionModel, OrderModel, SignalModel } from '../../../platform/db/models.js';
 import {
   seedBot,
@@ -10,7 +11,12 @@ import {
   testEncryptionKey,
 } from '../../../test/engine-fixtures.js';
 import { createFakeExchange } from '../../../test/fake-exchange.js';
-import { createEngineHarness, NO_REAL_MONEY, T0 } from '../../../test/engine-scene.js';
+import {
+  createEngineHarness,
+  NO_KEY_NOTICE,
+  NO_REAL_MONEY,
+  T0,
+} from '../../../test/engine-scene.js';
 import { useMemoryMongo } from '../../../test/helpers.js';
 import {
   NOT_FOUND_PROOF_MS,
@@ -24,8 +30,19 @@ import { runOrders } from './run-orders.js';
 
 useMemoryMongo();
 
-const { scene, sentLongAgo, lines, audits, logger, audit, now, advance, setClock, reset } =
-  createEngineHarness();
+const {
+  scene,
+  sentLongAgo,
+  lines,
+  audits,
+  keyNotices,
+  logger,
+  audit,
+  now,
+  advance,
+  setClock,
+  reset,
+} = createEngineHarness();
 beforeEach(reset);
 
 describe('an automatic buy', () => {
@@ -252,7 +269,7 @@ describe('what the exchange says when it refuses', () => {
   });
 
   it.each(['invalid_credentials', 'permission_denied'] as const)(
-    'a key the exchange rejects (%s) marks the account unusable, ends the order and is on the record',
+    'a key the exchange rejects (%s) stops the bot for its key, ends the order, tells the owner once and is on the record',
     async (kind) => {
       const t = await scene();
       t.exchange.script = [{ type: 'refuse', kind }];
@@ -263,13 +280,46 @@ describe('what the exchange says when it refuses', () => {
       const bot = await t.reloadBot();
       expect(bot?.account.isUsable).toBe(false);
       expect(bot?.account.lastErrorAt).toEqual(now());
-      expect(bot?.status).toBe('active');
+      // The bot is stopped, not just marked: replacing the key must not make it trade again by itself.
+      expect(bot?.status).toBe('paused');
+      expect(bot?.pauseReason).toBe('key_rejected');
+      expect(keyNotices).toEqual([t.bot._id.toString()]);
       expect(audits.map((entry) => entry.action).sort()).toEqual([
         'connection.key_rejected',
         'connection.order_failed',
       ]);
+      expect(audits.find((entry) => entry.action === 'connection.key_rejected')).toMatchObject({
+        outcome: 'failure',
+        targetId: t.bot._id.toString(),
+        metadata: { source: 'order', reason: kind, paused: true, orderId: t.order._id.toString() },
+      });
     },
   );
+
+  it('a key the exchange refused is not held against a bot that has a new key by then: the order ends, the bot keeps running, nobody is told', async () => {
+    const t = await scene();
+    // The owner replaces the key while the order is on its way to the exchange; the refusal that comes back is the old key's.
+    vi.spyOn(t.exchange.adapter, 'placeMarketBuy').mockImplementation(async () => {
+      await ConnectionModel.collection.updateOne(
+        { _id: t.bot._id },
+        { $set: { 'account.apiKeyEncrypted.iv': 'bmV3LWtleS1pdg==' } },
+      );
+      throw new ExchangeOrderError('invalid_credentials', false);
+    });
+
+    await t.run();
+
+    expect(await t.reload()).toMatchObject({
+      status: 'rejected',
+      failureKind: 'invalid_credentials',
+    });
+    const bot = await t.reloadBot();
+    expect(bot).toMatchObject({ status: 'active' });
+    expect(bot?.pauseReason).toBeUndefined();
+    expect(bot?.account.isUsable).toBe(true);
+    expect(keyNotices).toEqual([]);
+    expect(audits.map((entry) => entry.action)).not.toContain('connection.key_rejected');
+  });
 
   it('a busy exchange: the order goes back to pending and is never failed for it; its market waits and nothing more is sent', async () => {
     const t = await scene();
@@ -689,6 +739,7 @@ describe('a bot with no mode, or a manual one', () => {
       logger,
       audit,
       realMoney: NO_REAL_MONEY,
+      notifyKeyRejected: NO_KEY_NOTICE,
       now,
     });
 
@@ -706,6 +757,7 @@ describe('a bot with no mode, or a manual one', () => {
       logger,
       audit,
       realMoney: NO_REAL_MONEY,
+      notifyKeyRejected: NO_KEY_NOTICE,
       now,
     });
 

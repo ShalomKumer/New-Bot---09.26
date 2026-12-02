@@ -297,7 +297,7 @@ the alert:
   - The move-to-another-account check of the API reads the bot's lock with the API's own clock, while the worker writes it with the database's. The difference is seconds against a two-minute lock, and the worker's margin before a send covers the end of the lock; moving the filter to the database's clock is a small change for the connections code, left for its own branch.
   - The lock's time left is measured with the worker's wall clock against a value the database wrote, so a worker clock far ahead of the database's (more than the margin) would refuse to send, with a warning each tick; the wall clock is the right one for a machine that slept. Machines run time sync.
   - The testnet resets its balances from time to time; a reset shows as "no dollars" or "nothing to sell" and not as a failure of the worker.
-  - The mail about a bot the exchange rejected (the owner is told on the site and by mail) comes with `feature/engine-account-monitor`; until then the account is marked unusable and the operator sees it in the log.
+  - _Closed by `feature/engine-account-monitor`:_ a refused key now pauses the bot (`key_rejected`), the owner is mailed and the operator's view says why ("The account monitor").
 - **Tested by removing each rule once** (about twenty): a resend before the proof time, a lock that does not check the bot is free or that it is on, a release that frees another worker's lock, a sent order that needs an active bot, a missing earlier-signal gate (or one that ignores a signal the reaper gave back), an unknown outcome treated as a refusal, an intent that does not mark the order as sent, an open order called filled, no stale check, no owner check, a rejected key that is not marked unusable, a write that does not name the send it belongs to, no margin before a send, a head that does not prefer the order in flight, ties broken by the wrong id, no cap on sends, a failing stage that skips the orders, and a fan-out that hides a real failure: each makes a named test fail. The fake exchange keeps every order it accepts in a list, so "one order" is counted and not read from a map that a second order with the same id would overwrite.
 
 ## Manual mode
@@ -463,15 +463,69 @@ Two forces shape the design. Binance counts its limits by the **address of the s
 
 ## The account monitor
 
-1. **A key that stops working pauses its bot.** Each connected account is checked on a period, through `ExchangeAdapter.verifyApiKey`.
-   The check also confirms that the key still belongs to the same `exchangeUid`. On a failure:
+1. **A key that stops working pauses its bot.** Each running bot's key is checked once a day through `ExchangeAdapter.verifyApiKey`.
+   The check also confirms that the key still belongs to the same `exchangeUid`. On a clear refusal:
    - the account becomes unusable;
-   - the bot is paused with a pause reason of its own, so it does not start again by itself when the link comes back;
-   - the event is audited;
+   - the bot is paused with a pause reason of its own (`key_rejected`), so it does not start again by itself when the link comes back;
+   - the event is audited (`connection.key_rejected`, with where it was met and why);
    - the owner is told on the site ("אין קישוריות", built) and by mail.
 2. **The owner turns the bot back on.** A bot the system stopped, for a bad key or for this reason, returns to `paused` after a verified
    replacement of its key, and never straight to `active` (the rule of a strategy that comes back, `docs/roadmap.md`, "After that").
-3. **The checks keep within the exchange's request weight.** The period and the spread of the checks are set in the branch's plan.
+3. **The checks keep within the exchange's request weight.** One check a day for each bot, and no more than 20 checks a minute for the
+   whole site (about 7% of Binance's weight for one IP), counted from the database so a restart or a second worker cannot double it.
+
+### What `feature/engine-account-monitor` built (2026-12-02)
+
+The decisions of the plan (the user, 2026-12-02): a check once a day (first planned as hourly; the user moved it to daily on 2026-12-02 - an order refused for its key stops the bot at once, so a daily look is enough for a key that breaks while nothing trades); a pause on the first DEFINITE refusal and never on a doubt; the QA
+agent once on the finished diff; measured as 3 points.
+
+- **One judge of what an exchange says about a key** (`connections/key-judgement.ts`), used by starting a bot, replacing a key and the
+  monitor, so the three can never disagree. A key is refused when it can withdraw, cannot trade, or - on the real market - is no longer
+  restricted to an address or is broader than spot trading; an answer that is not a clear yes or no (a flag of another type, a scope that
+  was not read, an unusable account id) is _unreadable_, which is never a refusal.
+- **One pause for a refused key** (`engine/execution/pause-for-rejected-key.ts`), used by both places that meet a refusal: an order the
+  exchange turned down for its key, and the monitor. Two writes, each conditioned on what was read: a bot that is `active` is paused for
+  `key_rejected` with its account marked unusable - audited and mailed, once, by whoever wins the write; any other bot (paused by its
+  owner, disabled by the system) only has its account marked and nothing else changes. The monitor's write names the very key it asked
+  about (the base64 iv of the sealed key, `loadKeyedCredentials`), so a key the owner replaced meanwhile is never paused for the old
+  one's refusal. _This also closes a gap of stage 5's first branches: an order's refusal used to leave the bot `active`, so replacing the
+  key started it again._
+- **The monitor** (`engine/account-monitor/`) is a second loop of the worker process, one bot a tick (3 s), so a slow exchange costs one
+  wait and signals and orders never wait for a check: `claim-due-account.ts` takes the running bot (automatic or manual, on a market with an
+  adapter whose health row is `up`) whose check is longest overdue, in one atomic update that stamps `account.lastCheckedAt`;
+  `check-account-key.ts` asks and says `fine`, `refused` or `unclear`; `run-account-monitor.ts` acts. A refusal pauses; an exchange that
+  did not answer is told to its market's health row (so a ban or a Retry-After is kept by the whole engine) and the bot waits for its next
+  turn; an answer that cannot be read is logged by kind and changes nothing.
+- **What counts as a refusal** (and so pauses): the exchange rejects the key (`invalid_credentials`); the key can withdraw; the key cannot
+  trade; a real-market key whose scope is no longer verified (`too_broad`, `not_ip_restricted`); the key names another account. Never:
+  unreachable, 429/418, `unknown`, any plain error, a key that will not open with our own `ENCRYPTION_KEY`, an answer we cannot read.
+- **Replacing a key** (`connections/use-cases/replace-key.ts`) never starts a bot: a bot stopped for its key stays `paused` with its reason
+  (the site then says that the new key is fine and the bot stays off); a bot that is still `active` with an unusable account (what a
+  refused order left before this branch) is stopped first, before the key makes the account usable. The write lands only while no signal
+  is being executed for the bot (the lock a move to another account honours), so a refusal of the old key cannot stop a bot that has just
+  been given a good one. The lock is read once, before the key is sent to the exchange, and is compared with the API's clock (the worker
+  writes it with the database's, like the move to another account): the guard that holds is the filter of the write, not that first look.
+  The error is `409 SIGNAL_IN_PROGRESS`. A refusal is written only to the key that was refused (`KeyedCredentials.keyIv`, for an order
+  as for the monitor), so a key replaced a moment ago is never paused for the old one's refusal.
+- **The words** (they wait for the user's yes, and say no more than the site knows - the exchange may have accepted a key that the
+  site's own rule refused): the mail is row 21 of `docs/design/emails.md`; the site says "המפתח החדש עבר בדיקה. הבוט שלך נשאר כבוי
+  עד שתפעיל אותו בעצמך." on the bot's card and page, and the operator's view of a person labels the reason "בדיקת המפתח נכשלה".
+- **Known limits, kept on purpose:**
+  - A key can stay refused for up to a day before the monitor sees it; an order meets it sooner and stops the bot the same way, at once.
+  - A server whose address changes on the real market makes Binance refuse every restricted key: every bot of the real market is paused,
+    and every owner is mailed. That is the rule working; the owner of the site is the only owner of real money today.
+  - The mail is fire-and-forget until `feature/engine-durable-mail`: it is started after the stop is written and never waited for (an
+    order's refusal runs under the bot's lock, and a slow mail provider must not hold the bots after it); the site's note is the reliable
+    channel.
+  - A refusal that is systematic pauses every bot it touches, one by one: a signing bug (`-1022`), a new permission flag of Binance that
+    counts as `tooBroad`, or a change of the server's address. There is no circuit breaker; each stop is on the record and mailed.
+  - A bot that is `active` with an unusable account (a legacy of the order path before this branch) is checked like any other and paused
+    when its key is refused, but a good check never makes its account usable again: only replacing its key does.
+  - Marking the account of a bot that is not running and stopping a bot its owner turns on at that very moment are two writes, tried twice:
+    the second round stops the bot rather than leave it `active` with an account that never trades.
+  - A bot whose market is down is not asked about (the market's own check goes first), and one whose key will not open is logged, not paused.
+  - The check stamps `lastCheckedAt` when it takes a bot, so a check that came to nothing waits a day, like one that went well.
+  - `account.lastCheckedAt` has an index: `pnpm db:indexes` runs before the production worker restarts.
 
 ## Mail
 
@@ -619,7 +673,7 @@ The worker can die at any moment, and the exchange's replies can be lost after i
 - **Nothing is sent under a lock that is about to lapse:** the intent is written, and the request made, only while at least `LOCK_MARGIN_BEFORE_SEND_MS` (20 s: the request's deadline plus the signed window, with room) of the lock is left, measured just before the intent and again right after it (the write can stall too; the order is then left `submitted` and asked about). The time of the send is taken right before the intent too, after the reads that came before it, so the proof time counts from the real send.
 - **At most one `submitted` order per bot, in the database:** a partial unique index. A bug in the lock logic cannot send two orders to one account; the second write fails.
 - **An order that was never sent is good for 10 minutes** from its signal. A transient refusal that proves no order exists is tried again after 5 s, 15 s, 45 s and 2 minutes, up to 5 sends, then `failed`. _Replaced by ADR-7 (2026-11-25):_ a failure that is the exchange's starts a series for its market; the order is never `failed` for it, and its validity does not run out while its market does not answer.
-- **A refusal that proves no order exists** (`outcomeUnknown` false) is decided at once: a rejected or non-trading key marks the account unusable and is on the record (`connection.key_rejected`), anything else ends the order `rejected` with the kind. Any other failure, including one we cannot classify, leaves the order `submitted` and asked about; only its kind is logged, never the error.
+- **A refusal that proves no order exists** (`outcomeUnknown` false) is decided at once: a rejected or non-trading key stops the bot (`paused`, `key_rejected`, the account unusable - since `feature/engine-account-monitor`; before it only the account was marked) and is on the record (`connection.key_rejected`), anything else ends the order `rejected` with the kind. Any other failure, including one we cannot classify, leaves the order `submitted` and asked about; only its kind is logged, never the error.
 - **A sent order that cannot be asked about, or is still open, is asked again** every 15 s and ends `unconfirmed` after an hour.
 - **An order whose bot AND owner are gone is erased,** not skipped: it was written in the instant between an account's deletion sweeps and holds a deleted person's data. A bot deleted by an owner who is still here keeps its orders as skipped.
 - **Orders need no reaper.** No process holds an order: the bot's lock expires by itself, and a `submitted` order is picked up again when its time comes. Only signals have one.
@@ -638,9 +692,9 @@ The worker can die at any moment, and the exchange's replies can be lost after i
 
 - **Easier:** every guarantee is an index or an atomic filter, tested in memory with a fake exchange that loses replies, delays orders and refuses; a second worker is safe.
 - **Harder:** a person who looks at an order sees states they have to be told about; stage 6 words them. A sent order of a bot that moved cannot be resolved.
-- **Revisit:** the numbers (`engine.constants.ts`) with real traffic; whether an `unconfirmed` order should pause its bot (it needs the pause reason of `feature/engine-account-monitor`).
+- **Revisit:** the numbers (`engine.constants.ts`) with real traffic; whether an `unconfirmed` order should pause its bot (the pause reason `key_rejected` exists since `feature/engine-account-monitor`, but an `unconfirmed` order says nothing about the key).
 
-## The map (24 points)
+## The map (25 points)
 
 In this order; each branch is planned and approved on its own, and the map changes only with the user's yes. Sizes count 1 / 2 / 3.
 
@@ -653,7 +707,7 @@ In this order; each branch is planned and approved on its own, and the map chang
 | 5   | `feature/web-manual-mode`        | 3      | The mode step of the start-trading path, `/bots/:id` (the bot's page, without numbers) with the proposal card and the mode dialog, and the sign on "בוטים", from `docs/design/data-pages.md`; the mode becomes required                                                                                                   | A1, A3, A4, A5, H1, S9     | No (pages)           |
 | 6   | `feature/engine-connectivity`    | 3      | What happens when an exchange does not answer: one series of tries for each exchange and network, the actions that wait, the 24-hour rule, the cancel of opposite actions, and the API to renew or give up (ADR-7)                                                                                                        | L1, L8, L9, S1, S3, S4, H1 | Yes (money)          |
 | 7   | `feature/web-connectivity`       | 3      | The pages of the branch above: what waits for the exchange and what waits for its owner, renew and give up; and a read of which exchange of the person's bots does not answer (`GET /api/exchange-status`)                                                                                                                | A1, A3, A4, A5, H1, S3, S9 | No (pages, one read) |
-| 8   | `feature/engine-account-monitor` | 2      | The check of each key on a period and its pause reason, the way back to `paused`, the notice on the site                                                                                                                                                                                                                  | L8                         | Decided in its plan  |
+| 8   | `feature/engine-account-monitor` | 3      | The check of each key once a day and its pause reason, the way back to `paused`, the notice on the site                                                                                                                                                                                                                   | L8                         | Decided in its plan  |
 | 9   | `feature/engine-durable-mail`    | 2      | The outbox with retries for every mail the engine sends, classified and erased with the account                                                                                                                                                                                                                           | L8, L9                     | No                   |
 
 Why this order:

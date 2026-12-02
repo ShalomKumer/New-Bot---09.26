@@ -11,7 +11,12 @@ import {
   testEncryptionKey,
 } from '../../../test/engine-fixtures.js';
 import { createFakeExchange } from '../../../test/fake-exchange.js';
-import { createEngineHarness, NO_REAL_MONEY, T0 } from '../../../test/engine-scene.js';
+import {
+  createEngineHarness,
+  NO_KEY_NOTICE,
+  NO_REAL_MONEY,
+  T0,
+} from '../../../test/engine-scene.js';
 import { useMemoryMongo } from '../../../test/helpers.js';
 import {
   NOT_FOUND_PROOF_MS,
@@ -47,6 +52,7 @@ const contextFor = (
     now,
   }),
   lockMsLeft: () => 60_000,
+  notifyKeyRejected: NO_KEY_NOTICE,
   ...overrides,
 });
 
@@ -137,6 +143,7 @@ describe('the head of a bot queue', () => {
       logger,
       audit,
       realMoney: NO_REAL_MONEY,
+      notifyKeyRejected: NO_KEY_NOTICE,
       now,
     });
 

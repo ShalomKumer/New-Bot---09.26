@@ -21,6 +21,9 @@ import { createTestEnv } from './helpers.js';
 /** A site that names no owner of real money: the testnet is the only market anything is sent to. */
 export const NO_REAL_MONEY = createRealMoneyGate({ ownerId: undefined });
 
+/** The notice to an owner whose bot was stopped for its key, for a test that does not look at it. */
+export const NO_KEY_NOTICE = (): Promise<void> => Promise.resolve();
+
 /** The moment every scene starts at. A test moves the clock; it never waits. */
 export const T0 = new Date('2026-06-01T12:00:00Z');
 
@@ -32,6 +35,8 @@ export const createEngineHarness = () => {
   let clock = T0;
   const lines: string[] = [];
   const audits: AuditEntry[] = [];
+  /** The bots whose owners were told that the bot was stopped for its key, in order. */
+  const keyNotices: string[] = [];
 
   const logger = createLogger(createTestEnv({ LOG_LEVEL: 'debug' }), {
     write: (line: string) => void lines.push(line),
@@ -44,6 +49,10 @@ export const createEngineHarness = () => {
     },
   };
   const now = (): Date => clock;
+  const notifyKeyRejected = (connectionId: { toString(): string }): Promise<void> => {
+    keyNotices.push(connectionId.toString());
+    return Promise.resolve();
+  };
 
   /** A strategy, a person with an automatic bot on it (older than the signal), a signal, and the order its fan-out wrote. */
   const scene = async ({
@@ -83,6 +92,7 @@ export const createEngineHarness = () => {
           ? createRealMoneyGate({ ownerId: user._id.toString() })
           : NO_REAL_MONEY,
       now,
+      notifyKeyRejected,
     };
     return {
       exchange,
@@ -122,6 +132,8 @@ export const createEngineHarness = () => {
     sentLongAgo,
     lines,
     audits,
+    keyNotices,
+    notifyKeyRejected,
     logger,
     audit,
     now,
@@ -135,6 +147,7 @@ export const createEngineHarness = () => {
       clock = T0;
       lines.length = 0;
       audits.length = 0;
+      keyNotices.length = 0;
     },
   };
 };
