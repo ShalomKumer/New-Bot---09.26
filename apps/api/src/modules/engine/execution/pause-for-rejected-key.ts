@@ -9,7 +9,7 @@ import type { KeyRefusal } from '../../connections/key-judgement.js';
 export type KeyRejection =
   'invalid_credentials' | 'permission_denied' | KeyRefusal | 'other_account';
 
-/** Where the refusal was met: an order the exchange turned down, or the hourly check of the account monitor. */
+/** Where the refusal was met: an order the exchange turned down, or the daily check of the account monitor. */
 export type KeyRejectionSource = 'order' | 'monitor';
 
 /**

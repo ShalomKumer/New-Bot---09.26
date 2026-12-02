@@ -463,7 +463,7 @@ Two forces shape the design. Binance counts its limits by the **address of the s
 
 ## The account monitor
 
-1. **A key that stops working pauses its bot.** Each running bot's key is checked once an hour through `ExchangeAdapter.verifyApiKey`.
+1. **A key that stops working pauses its bot.** Each running bot's key is checked once a day through `ExchangeAdapter.verifyApiKey`.
    The check also confirms that the key still belongs to the same `exchangeUid`. On a clear refusal:
    - the account becomes unusable;
    - the bot is paused with a pause reason of its own (`key_rejected`), so it does not start again by itself when the link comes back;
@@ -471,12 +471,12 @@ Two forces shape the design. Binance counts its limits by the **address of the s
    - the owner is told on the site ("אין קישוריות", built) and by mail.
 2. **The owner turns the bot back on.** A bot the system stopped, for a bad key or for this reason, returns to `paused` after a verified
    replacement of its key, and never straight to `active` (the rule of a strategy that comes back, `docs/roadmap.md`, "After that").
-3. **The checks keep within the exchange's request weight.** One check an hour for each bot, and no more than 20 checks a minute for the
+3. **The checks keep within the exchange's request weight.** One check a day for each bot, and no more than 20 checks a minute for the
    whole site (about 7% of Binance's weight for one IP), counted from the database so a restart or a second worker cannot double it.
 
 ### What `feature/engine-account-monitor` built (2026-12-02)
 
-The decisions of the plan (the user, 2026-12-02): a check once an hour; a pause on the first DEFINITE refusal and never on a doubt; the QA
+The decisions of the plan (the user, 2026-12-02): a check once a day (first planned as hourly; the user moved it to daily on 2026-12-02 - an order refused for its key stops the bot at once, so a daily look is enough for a key that breaks while nothing trades); a pause on the first DEFINITE refusal and never on a doubt; the QA
 agent once on the finished diff; measured as 3 points.
 
 - **One judge of what an exchange says about a key** (`connections/key-judgement.ts`), used by starting a bot, replacing a key and the
@@ -511,7 +511,7 @@ agent once on the finished diff; measured as 3 points.
   site's own rule refused): the mail is row 21 of `docs/design/emails.md`; the site says "המפתח החדש עבר בדיקה. הבוט שלך נשאר כבוי
   עד שתפעיל אותו בעצמך." on the bot's card and page, and the operator's view of a person labels the reason "בדיקת המפתח נכשלה".
 - **Known limits, kept on purpose:**
-  - A key can stay refused for up to an hour before the monitor sees it; an order meets it sooner and stops the bot the same way.
+  - A key can stay refused for up to a day before the monitor sees it; an order meets it sooner and stops the bot the same way, at once.
   - A server whose address changes on the real market makes Binance refuse every restricted key: every bot of the real market is paused,
     and every owner is mailed. That is the rule working; the owner of the site is the only owner of real money today.
   - The mail is fire-and-forget until `feature/engine-durable-mail`: it is started after the stop is written and never waited for (an
@@ -524,7 +524,7 @@ agent once on the finished diff; measured as 3 points.
   - Marking the account of a bot that is not running and stopping a bot its owner turns on at that very moment are two writes, tried twice:
     the second round stops the bot rather than leave it `active` with an account that never trades.
   - A bot whose market is down is not asked about (the market's own check goes first), and one whose key will not open is logged, not paused.
-  - The check stamps `lastCheckedAt` when it takes a bot, so a check that came to nothing waits an hour, like one that went well.
+  - The check stamps `lastCheckedAt` when it takes a bot, so a check that came to nothing waits a day, like one that went well.
   - `account.lastCheckedAt` has an index: `pnpm db:indexes` runs before the production worker restarts.
 
 ## Mail
@@ -707,7 +707,7 @@ In this order; each branch is planned and approved on its own, and the map chang
 | 5   | `feature/web-manual-mode`        | 3      | The mode step of the start-trading path, `/bots/:id` (the bot's page, without numbers) with the proposal card and the mode dialog, and the sign on "בוטים", from `docs/design/data-pages.md`; the mode becomes required                                                                                                   | A1, A3, A4, A5, H1, S9     | No (pages)           |
 | 6   | `feature/engine-connectivity`    | 3      | What happens when an exchange does not answer: one series of tries for each exchange and network, the actions that wait, the 24-hour rule, the cancel of opposite actions, and the API to renew or give up (ADR-7)                                                                                                        | L1, L8, L9, S1, S3, S4, H1 | Yes (money)          |
 | 7   | `feature/web-connectivity`       | 3      | The pages of the branch above: what waits for the exchange and what waits for its owner, renew and give up; and a read of which exchange of the person's bots does not answer (`GET /api/exchange-status`)                                                                                                                | A1, A3, A4, A5, H1, S3, S9 | No (pages, one read) |
-| 8   | `feature/engine-account-monitor` | 3      | The check of each key once an hour and its pause reason, the way back to `paused`, the notice on the site                                                                                                                                                                                                                 | L8                         | Decided in its plan  |
+| 8   | `feature/engine-account-monitor` | 3      | The check of each key once a day and its pause reason, the way back to `paused`, the notice on the site                                                                                                                                                                                                                   | L8                         | Decided in its plan  |
 | 9   | `feature/engine-durable-mail`    | 2      | The outbox with retries for every mail the engine sends, classified and erased with the account                                                                                                                                                                                                                           | L8, L9                     | No                   |
 
 Why this order:

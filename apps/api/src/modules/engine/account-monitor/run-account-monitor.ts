@@ -51,7 +51,7 @@ const answeringMarkets = async (
  * exchange whether its key still works, and acts on the answer:
  * - a clear refusal stops the bot (`pauseForRejectedKey`: paused for `key_rejected`, audited, its owner told);
  * - an exchange that did not answer is told to its market (so a ban or a wait it asked for is kept by every part of the engine, this one
- *   included) and the bot is asked about again at its next turn, an hour on;
+ *   included) and the bot is asked about again at its next turn, a day on;
  * - anything else changes nothing: an answer we cannot read is not a key that was rejected.
  *
  * One bot a step, so a slow exchange costs one wait, and it runs in a loop of its own - signals and orders never wait for a check.

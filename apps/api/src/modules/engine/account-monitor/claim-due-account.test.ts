@@ -61,7 +61,7 @@ describe('claimDueAccount', () => {
     expect(taken.filter((due) => due !== null)).toHaveLength(1);
   });
 
-  it('leaves a bot alone until an hour after its check, and takes it then', async () => {
+  it('leaves a bot alone until a day after its check, and takes it then', async () => {
     const bot = await aBot();
     await ConnectionModel.updateOne({ _id: bot._id }, { 'account.lastCheckedAt': T0 });
     const justBefore = new Date(T0.getTime() + MONITOR_CHECK_EVERY_MS - 1);
@@ -77,9 +77,10 @@ describe('claimDueAccount', () => {
     const older = await aBot();
     const newer = await aBot();
     const never = await aBot();
-    const hoursAgo = (hours: number) => new Date(T0.getTime() - hours * MONITOR_CHECK_EVERY_MS);
-    await ConnectionModel.updateOne({ _id: older._id }, { 'account.lastCheckedAt': hoursAgo(5) });
-    await ConnectionModel.updateOne({ _id: newer._id }, { 'account.lastCheckedAt': hoursAgo(2) });
+    const periodsAgo = (periods: number) =>
+      new Date(T0.getTime() - periods * MONITOR_CHECK_EVERY_MS);
+    await ConnectionModel.updateOne({ _id: older._id }, { 'account.lastCheckedAt': periodsAgo(5) });
+    await ConnectionModel.updateOne({ _id: newer._id }, { 'account.lastCheckedAt': periodsAgo(2) });
 
     const order = [
       (await claimDueAccount({ markets: [TESTNET], now: T0 }))?.connectionId,

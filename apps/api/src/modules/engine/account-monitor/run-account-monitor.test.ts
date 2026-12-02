@@ -89,7 +89,7 @@ describe('the account monitor: a key that still works', () => {
     expect(audits).toEqual([]);
   });
 
-  it('asks about a bot once an hour: not before, and again after', async () => {
+  it('asks about a bot once a day: not before, and again after', async () => {
     const bot = await aBot();
     const exchange = exchangeFor(bot);
     const run = monitorFor(exchange);
@@ -107,8 +107,10 @@ describe('the account monitor: a key that still works', () => {
     const old = await aBot();
     const never = await aBot();
     const recent = await aBot();
-    const checkedAgo = (hours: number) => ({
-      $set: { 'account.lastCheckedAt': new Date(now().getTime() - hours * MONITOR_CHECK_EVERY_MS) },
+    const checkedAgo = (periods: number) => ({
+      $set: {
+        'account.lastCheckedAt': new Date(now().getTime() - periods * MONITOR_CHECK_EVERY_MS),
+      },
     });
     await ConnectionModel.updateOne({ _id: old._id }, checkedAgo(3));
     await ConnectionModel.updateOne({ _id: recent._id }, checkedAgo(2));
@@ -208,7 +210,7 @@ describe('the account monitor: an answer that is not a refusal', () => {
   it.each([
     ['an exchange failure it cannot name', new ExchangeAdapterError('unknown')],
     ['a plain error', new Error('socket hang up')],
-  ])('never stops a bot for %s, and asks again next hour', async (_name, error) => {
+  ])('never stops a bot for %s, and asks again the next day', async (_name, error) => {
     const bot = await aBot();
     const exchange = exchangeFor(bot);
     exchange.keyScript = [error];
