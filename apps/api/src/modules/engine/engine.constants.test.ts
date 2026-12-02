@@ -17,6 +17,9 @@ import {
   PROBE_CLAIM_MS,
   TROUBLE_REPORT_GRACE_MS,
   UNCONFIRMED_AFTER_MS,
+  MONITOR_CHECKS_PER_MINUTE,
+  MONITOR_CHECK_EVERY_MS,
+  MONITOR_TICK_MS,
 } from './engine.constants.js';
 
 /** The relations the engine's safety rests on: moving one number on its own can break a rule another number depends on. */
@@ -77,5 +80,11 @@ describe('the relations between the engine numbers', () => {
   it('puts a signal back for a moment only: long enough not to spin, far shorter than the lock a stuck signal is held for', () => {
     expect(SIGNAL_REQUEUE_DELAY_MS).toBeGreaterThan(0);
     expect(SIGNAL_REQUEUE_DELAY_MS).toBeLessThan(SIGNAL_LOCK_MS / 10);
+  });
+
+  it('keeps the loop of the account monitor inside its own budget, and its period far longer than the minute the budget counts', () => {
+    // One bot a tick: a loop that ticks faster than the budget allows would be stopped by the budget alone, never by its own pace.
+    expect(60_000 / MONITOR_TICK_MS).toBeLessThanOrEqual(MONITOR_CHECKS_PER_MINUTE);
+    expect(MONITOR_CHECK_EVERY_MS).toBeGreaterThan(60_000);
   });
 });

@@ -5,6 +5,7 @@ import type { Order } from '../../../platform/db/models.js';
 import type { AuditService } from '../../audit/audit.service.js';
 import type { RealMoneyGate } from '../../connections/network/real-money-gate.js';
 import type { MarketReporter } from '../outage/market-reporter.js';
+import type { KeyRejectedNotice } from './pause-for-rejected-key.js';
 
 /** An order as the worker reads it (a plain object, with its id). */
 export type OrderRecord = Order & { _id: Types.ObjectId };
@@ -25,6 +26,8 @@ export interface ExecutionContext {
   readonly market: MarketReporter;
   /** How long the bot's lock still has to run, by the real clock (the lock itself is written by the database's). */
   readonly lockMsLeft: () => number;
+  /** Tells a bot's owner that the bot was stopped because the exchange refused its key. Never rejects. */
+  readonly notifyKeyRejected: KeyRejectedNotice;
 }
 
 /** The time of the order's last send: the intent's own time, or - for an order that has none - the time of its signal. */

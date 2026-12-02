@@ -10,7 +10,12 @@ import {
   testEncryptionKey,
 } from '../../../test/engine-fixtures.js';
 import { createFakeExchange } from '../../../test/fake-exchange.js';
-import { createEngineHarness, NO_REAL_MONEY, T0 } from '../../../test/engine-scene.js';
+import {
+  createEngineHarness,
+  NO_KEY_NOTICE,
+  NO_REAL_MONEY,
+  T0,
+} from '../../../test/engine-scene.js';
 import { useMemoryMongo } from '../../../test/helpers.js';
 import {
   NOT_FOUND_PROOF_MS,
@@ -24,8 +29,19 @@ import { runOrders } from './run-orders.js';
 
 useMemoryMongo();
 
-const { scene, sentLongAgo, lines, audits, logger, audit, now, advance, setClock, reset } =
-  createEngineHarness();
+const {
+  scene,
+  sentLongAgo,
+  lines,
+  audits,
+  keyNotices,
+  logger,
+  audit,
+  now,
+  advance,
+  setClock,
+  reset,
+} = createEngineHarness();
 beforeEach(reset);
 
 describe('an automatic buy', () => {
@@ -252,7 +268,7 @@ describe('what the exchange says when it refuses', () => {
   });
 
   it.each(['invalid_credentials', 'permission_denied'] as const)(
-    'a key the exchange rejects (%s) marks the account unusable, ends the order and is on the record',
+    'a key the exchange rejects (%s) stops the bot for its key, ends the order, tells the owner once and is on the record',
     async (kind) => {
       const t = await scene();
       t.exchange.script = [{ type: 'refuse', kind }];
@@ -263,11 +279,19 @@ describe('what the exchange says when it refuses', () => {
       const bot = await t.reloadBot();
       expect(bot?.account.isUsable).toBe(false);
       expect(bot?.account.lastErrorAt).toEqual(now());
-      expect(bot?.status).toBe('active');
+      // The bot is stopped, not just marked: replacing the key must not make it trade again by itself.
+      expect(bot?.status).toBe('paused');
+      expect(bot?.pauseReason).toBe('key_rejected');
+      expect(keyNotices).toEqual([t.bot._id.toString()]);
       expect(audits.map((entry) => entry.action).sort()).toEqual([
         'connection.key_rejected',
         'connection.order_failed',
       ]);
+      expect(audits.find((entry) => entry.action === 'connection.key_rejected')).toMatchObject({
+        outcome: 'failure',
+        targetId: t.bot._id.toString(),
+        metadata: { source: 'order', reason: kind, paused: true, orderId: t.order._id.toString() },
+      });
     },
   );
 
@@ -689,6 +713,7 @@ describe('a bot with no mode, or a manual one', () => {
       logger,
       audit,
       realMoney: NO_REAL_MONEY,
+      notifyKeyRejected: NO_KEY_NOTICE,
       now,
     });
 
@@ -706,6 +731,7 @@ describe('a bot with no mode, or a manual one', () => {
       logger,
       audit,
       realMoney: NO_REAL_MONEY,
+      notifyKeyRejected: NO_KEY_NOTICE,
       now,
     });
 

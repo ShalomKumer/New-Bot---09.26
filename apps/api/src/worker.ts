@@ -4,6 +4,9 @@ import { createExchangeAdapterRegistry } from './exchanges/adapter.js';
 import { configuredExchangeAdapters } from './exchanges/configured-adapters.js';
 import { createAuditService } from './modules/audit/audit.service.js';
 import { createRealMoneyGate } from './modules/connections/network/real-money-gate.js';
+import { createKeyRejectedNotice } from './modules/engine/account-monitor/notify-key-rejected.js';
+import { runAccountMonitor } from './modules/engine/account-monitor/run-account-monitor.js';
+import { MONITOR_TICK_MS } from './modules/engine/engine.constants.js';
 import { createEngineLoop, runTick } from './modules/engine/worker-loop.js';
 import { loadEncryptionKey } from './platform/crypto/secret-box.js';
 import { connectToDatabase, disconnectFromDatabase } from './platform/db/connection.js';
@@ -11,11 +14,16 @@ import { assertIndexesAtBoot } from './platform/db/indexes.js';
 import './platform/db/models.js';
 import { parseEnv } from './platform/env.js';
 import { createLogger } from './platform/logger.js';
+import { createLetterMailer } from './platform/mail/letter/letter-mailer.js';
+import { resolveMailer } from './platform/mail/resolve-mailer.js';
 
 /**
  * Entry point for the background worker (docs/engine.md, ADR-3): its own process, separate from the API, so that a heavy fan-out never
  * slows the website and a crash in one does not take down the other. It claims signals, fans each out into one order per bot that may trade
  * it, and sends the orders that are due - on the exchanges this deployment has switched on (`BINANCE_NETWORK`). One instance runs.
+ *
+ * It also runs the account monitor (docs/engine.md, "The account monitor") in a loop of its own, so a slow check of a key never makes a signal
+ * or an order wait; both loops stop together, each after the step it is in.
  */
 const start = async (): Promise<void> => {
   const env = parseEnv(process.env);
@@ -32,17 +40,38 @@ const start = async (): Promise<void> => {
     );
   }
 
+  const now = (): Date => new Date();
+  // The mail about a bot stopped for its key: the same mailer and the same letter as the site's (docs/design/emails.md).
+  const notifyKeyRejected = createKeyRejectedNotice({
+    logger,
+    mailer: createLetterMailer({
+      mailer: resolveMailer({ env, logger }),
+      webAppUrl: env.WEB_APP_URL,
+    }),
+    webAppUrl: env.WEB_APP_URL,
+    now,
+  });
+  const encryptionKey = loadEncryptionKey(env.ENCRYPTION_KEY);
+  const audit = createAuditService(logger);
   const deps = {
     adapters,
-    encryptionKey: loadEncryptionKey(env.ENCRYPTION_KEY),
+    encryptionKey,
     logger,
-    audit: createAuditService(logger),
+    audit,
     realMoney: createRealMoneyGate({ ownerId: env.REAL_MONEY_OWNER_ID }),
     workerId: `${hostname()}-${String(process.pid)}`,
-    now: () => new Date(),
+    now,
+    notifyKeyRejected,
   };
   const loop = createEngineLoop({ tick: () => runTick(deps), logger });
   loop.start();
+  const monitorLoop = createEngineLoop({
+    tick: () =>
+      runAccountMonitor({ adapters, encryptionKey, logger, audit, now, notifyKeyRejected }),
+    intervalMs: MONITOR_TICK_MS,
+    logger,
+  });
+  monitorLoop.start();
   logger.info(
     {
       nodeEnv: env.NODE_ENV,
@@ -60,7 +89,7 @@ const start = async (): Promise<void> => {
     void (async () => {
       try {
         // The step in progress finishes first, so a shutdown never abandons a half-done send.
-        await loop.stop();
+        await Promise.all([loop.stop(), monitorLoop.stop()]);
         await disconnectFromDatabase();
       } catch (error) {
         logger.error(

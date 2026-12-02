@@ -3,6 +3,7 @@ import type { Logger } from '../../platform/logger.js';
 import type { AuditService } from '../audit/audit.service.js';
 import type { RealMoneyGate } from '../connections/network/real-money-gate.js';
 import { POLL_INTERVAL_MS, SIGNALS_PER_TICK } from './engine.constants.js';
+import type { KeyRejectedNotice } from './execution/pause-for-rejected-key.js';
 import { runOrders } from './execution/run-orders.js';
 import { claimNextSignal } from './fan-out/claim-signal.js';
 import { fanOutSignal } from './fan-out/fan-out-signal.js';
@@ -24,6 +25,8 @@ export interface EngineDependencies {
   /** Names this worker on the signals it claims, so a stuck signal says who held it. */
   readonly workerId: string;
   readonly now: () => Date;
+  /** Tells a bot's owner that the bot was stopped because the exchange refused its key. Never rejects. */
+  readonly notifyKeyRejected: KeyRejectedNotice;
 }
 
 /** The name of an error, and nothing else of it: its message and fields can carry a signed request. */

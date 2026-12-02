@@ -28,6 +28,7 @@ import {
 import { executeOrder } from './execute-order.js';
 import type { ExecutionContext, OrderRecord } from './execution-context.js';
 import { loadCredentials } from './load-credentials.js';
+import type { KeyRejectedNotice } from './pause-for-rejected-key.js';
 import { endUnconfirmed, failOrder, skipOrder } from './order-endings.js';
 import { couldNotAsk } from './resolve-submitted.js';
 
@@ -39,6 +40,8 @@ export interface OrderRunDependencies {
   /** Who may send an order to the real market. */
   readonly realMoney: RealMoneyGate;
   readonly now: () => Date;
+  /** Tells a bot's owner that the bot was stopped because the exchange refused its key. Never rejects. */
+  readonly notifyKeyRejected: KeyRejectedNotice;
 }
 
 /**
@@ -168,6 +171,7 @@ const handleBot = async (
       now: deps.now,
       market: createMarketReporter({ market, logger: deps.logger, now: deps.now }),
       lockMsLeft: () => lock.until.getTime() - Date.now(),
+      notifyKeyRejected: deps.notifyKeyRejected,
     });
   } finally {
     await releaseBotLock(lock);
