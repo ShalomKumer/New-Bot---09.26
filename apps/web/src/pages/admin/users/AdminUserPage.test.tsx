@@ -213,7 +213,7 @@ describe('AdminUserPage', () => {
     );
 
     const bots = await waitFor(() => section('בוטים'));
-    expect(within(bots).getByText('הבורסה דחתה את המפתח')).toBeVisible();
+    expect(within(bots).getByText('בדיקת המפתח נכשלה')).toBeVisible();
     expect(within(bots).queryByText('key_rejected')).not.toBeInTheDocument();
   });
 

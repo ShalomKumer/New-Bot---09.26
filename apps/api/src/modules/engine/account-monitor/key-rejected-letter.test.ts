@@ -15,7 +15,7 @@ describe('keyRejectedEmail', () => {
   it('says in the subject which strategy the bot is on and that it was stopped for its key', () => {
     const mail = render();
 
-    expect(mail.subject).toBe('הבוט על "BTC יומי" הופסק: הבורסה לא מקבלת את המפתח');
+    expect(mail.subject).toBe('הבוט על "BTC יומי" הופסק בגלל המפתח של תת-החשבון');
     expect(mail.to).toBe('owner@example.com');
   });
 
@@ -50,7 +50,7 @@ describe('keyRejectedEmail', () => {
   it('keeps a name or a label that holds line breaks on one line, and never as markup', () => {
     const mail = render('BTC\n<b>יומי</b>', 'חשבון\r\nשני');
 
-    expect(mail.subject).toBe('הבוט על "BTC <b>יומי</b>" הופסק: הבורסה לא מקבלת את המפתח');
+    expect(mail.subject).toBe('הבוט על "BTC <b>יומי</b>" הופסק בגלל המפתח של תת-החשבון');
     expect(mail.subject).not.toMatch(/[\r\n]/);
     expect(mail.html).not.toContain('<b>יומי</b>');
     expect(mail.html).toContain('&lt;b&gt;');

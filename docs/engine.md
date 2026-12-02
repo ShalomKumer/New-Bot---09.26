@@ -502,15 +502,27 @@ agent once on the finished diff; measured as 3 points.
 - **Replacing a key** (`connections/use-cases/replace-key.ts`) never starts a bot: a bot stopped for its key stays `paused` with its reason
   (the site then says that the new key is fine and the bot stays off); a bot that is still `active` with an unusable account (what a
   refused order left before this branch) is stopped first, before the key makes the account usable. The write lands only while no signal
-  is being executed for the bot (the lock a move to another account honours): the key never leaves for the exchange while the bot is
-  locked, and a refusal of the old key cannot stop a bot that has just been given a good one. The error is `409 SIGNAL_IN_PROGRESS`.
-- **The words:** the mail is row 21 of `docs/design/emails.md`; the site says "הבורסה מקבלת את המפתח החדש. הבוט שלך נשאר כבוי עד שתפעיל
-  אותו בעצמך." on the bot's card and page, and the operator's view of a person labels the reason "הבורסה דחתה את המפתח".
+  is being executed for the bot (the lock a move to another account honours), so a refusal of the old key cannot stop a bot that has just
+  been given a good one. The lock is read once, before the key is sent to the exchange, and is compared with the API's clock (the worker
+  writes it with the database's, like the move to another account): the guard that holds is the filter of the write, not that first look.
+  The error is `409 SIGNAL_IN_PROGRESS`. A refusal is written only to the key that was refused (`KeyedCredentials.keyIv`, for an order
+  as for the monitor), so a key replaced a moment ago is never paused for the old one's refusal.
+- **The words** (they wait for the user's yes, and say no more than the site knows - the exchange may have accepted a key that the
+  site's own rule refused): the mail is row 21 of `docs/design/emails.md`; the site says "המפתח החדש עבר בדיקה. הבוט שלך נשאר כבוי
+  עד שתפעיל אותו בעצמך." on the bot's card and page, and the operator's view of a person labels the reason "בדיקת המפתח נכשלה".
 - **Known limits, kept on purpose:**
   - A key can stay refused for up to an hour before the monitor sees it; an order meets it sooner and stops the bot the same way.
   - A server whose address changes on the real market makes Binance refuse every restricted key: every bot of the real market is paused,
     and every owner is mailed. That is the rule working; the owner of the site is the only owner of real money today.
-  - The mail is fire-and-forget until `feature/engine-durable-mail`; the site's note is the reliable channel.
+  - The mail is fire-and-forget until `feature/engine-durable-mail`: it is started after the stop is written and never waited for (an
+    order's refusal runs under the bot's lock, and a slow mail provider must not hold the bots after it); the site's note is the reliable
+    channel.
+  - A refusal that is systematic pauses every bot it touches, one by one: a signing bug (`-1022`), a new permission flag of Binance that
+    counts as `tooBroad`, or a change of the server's address. There is no circuit breaker; each stop is on the record and mailed.
+  - A bot that is `active` with an unusable account (a legacy of the order path before this branch) is checked like any other and paused
+    when its key is refused, but a good check never makes its account usable again: only replacing its key does.
+  - Marking the account of a bot that is not running and stopping a bot its owner turns on at that very moment are two writes, tried twice:
+    the second round stops the bot rather than leave it `active` with an account that never trades.
   - A bot whose market is down is not asked about (the market's own check goes first), and one whose key will not open is logged, not paused.
   - The check stamps `lastCheckedAt` when it takes a bot, so a check that came to nothing waits an hour, like one that went well.
   - `account.lastCheckedAt` has an index: `pnpm db:indexes` runs before the production worker restarts.

@@ -24,15 +24,15 @@ export const keyRejectedEmail = (
   const name = singleLine(strategyName);
   return {
     to: user.email,
-    subject: `הבוט על "${name}" הופסק: הבורסה לא מקבלת את המפתח`,
+    subject: `הבוט על "${name}" הופסק בגלל המפתח של תת-החשבון`,
     preheader: 'הבוט לא יסחור עד שתחליף את המפתח ותפעיל אותו בעצמך.',
     heading: 'הבוט הופסק',
     greet: user.displayName,
     lines: [
       line(
-        'הבורסה לא מקבלת יותר את המפתח של תת-החשבון ',
+        'בדיקת המפתח של תת-החשבון ',
         strong(`"${singleLine(accountLabel)}"`),
-        ', ולכן הבוט שלך על האסטרטגיה ',
+        ' נכשלה: הבורסה לא מקבלת אותו, או שההרשאות שלו או החשבון שלו כבר לא מתאימים למה שהאתר דורש. לכן הבוט שלך על האסטרטגיה ',
         strong(`"${name}"`),
         ' הופסק אוטומטית.',
       ),

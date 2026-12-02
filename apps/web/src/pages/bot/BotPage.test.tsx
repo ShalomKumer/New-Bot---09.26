@@ -455,9 +455,7 @@ describe('BotPage - the page of one bot', () => {
       });
 
       expect(
-        await screen.findByText(
-          'הבורסה מקבלת את המפתח החדש. הבוט שלך נשאר כבוי עד שתפעיל אותו בעצמך.',
-        ),
+        await screen.findByText('המפתח החדש עבר בדיקה. הבוט שלך נשאר כבוי עד שתפעיל אותו בעצמך.'),
       ).toBeVisible();
       expect(screen.getByRole('note')).toHaveTextContent('באחריותך');
     });

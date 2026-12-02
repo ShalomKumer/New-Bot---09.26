@@ -26,7 +26,7 @@ export const STRATEGY_BACK_NOTE =
   'האסטרטגיה חזרה לפעילות. הבוט שלך נשאר כבוי עד שתפעיל אותו בעצמך.';
 
 /** Said beside a bot the system stopped for its key, after the key was replaced: the new one is fine, and the bot stays off. */
-export const KEY_BACK_NOTE = 'הבורסה מקבלת את המפתח החדש. הבוט שלך נשאר כבוי עד שתפעיל אותו בעצמך.';
+export const KEY_BACK_NOTE = 'המפתח החדש עבר בדיקה. הבוט שלך נשאר כבוי עד שתפעיל אותו בעצמך.';
 
 /** Said whenever a bot is not running: the site does not trade for them, so the sub-account is theirs. */
 export const MANAGE_YOURSELF =
