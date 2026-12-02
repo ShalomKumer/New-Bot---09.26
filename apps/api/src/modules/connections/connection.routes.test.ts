@@ -1058,7 +1058,7 @@ describe('PUT /api/connections/:id/account/key - replacing the key behind a bot'
     const marked = new Date('2026-01-01T00:00:00Z');
     await ConnectionModel.updateOne(
       { _id: connection.id },
-      { $set: { 'account.isUsable': false, 'account.lastErrorAt': marked } },
+      { $set: { status: 'paused', 'account.isUsable': false, 'account.lastErrorAt': marked } },
     );
 
     const res = await replace(user, connection.id);
@@ -1068,8 +1068,72 @@ describe('PUT /api/connections/:id/account/key - replacing the key behind a bot'
     const after = await ConnectionModel.findById(connection.id);
     expect(after?.account.isUsable).toBe(true);
     expect(after?.account.lastVerifiedAt?.getTime()).toBeGreaterThan(marked.getTime());
-    // The bot's own status is not touched.
-    expect(after?.status).toBe('active');
+    // The bot's own status is not touched: whoever paused it turns it on.
+    expect(after?.status).toBe('paused');
+  });
+
+  describe('a bot the system stopped for its key stays off', () => {
+    it('keeps a bot stopped for its key paused, with its reason, once the new key is accepted', async () => {
+      const { user, connection } = await setupBotWithKey();
+      await ConnectionModel.updateOne(
+        { _id: connection.id },
+        { $set: { status: 'paused', pauseReason: 'key_rejected', 'account.isUsable': false } },
+      );
+
+      const res = await replace(user, connection.id);
+
+      expect(res.status).toBe(200);
+      expect(res.body.connection.status).toBe('paused');
+      expect(res.body.connection.pauseReason).toBe('key_rejected');
+      const after = await ConnectionModel.findById(connection.id);
+      expect(after).toMatchObject({ status: 'paused', pauseReason: 'key_rejected' });
+      expect(after?.account.isUsable).toBe(true);
+    });
+
+    it('stops a bot that is still active with its account marked unusable - what a refused order left before - and does not let the new key start it', async () => {
+      const { user, userId, connection } = await setupBotWithKey();
+      await ConnectionModel.updateOne(
+        { _id: connection.id },
+        { $set: { 'account.isUsable': false } },
+      );
+
+      const res = await replace(user, connection.id);
+
+      expect(res.status).toBe(200);
+      const after = await ConnectionModel.findById(connection.id);
+      expect(after).toMatchObject({ status: 'paused', pauseReason: 'key_rejected' });
+      expect(after?.account.isUsable).toBe(true);
+      await waitForAuditEntry({
+        action: 'connection.key_replace',
+        actorUserId: userId,
+        targetId: connection.id,
+        'metadata.paused': true,
+      });
+    });
+
+    it('leaves a healthy active bot active, with no pause reason', async () => {
+      const { user, connection } = await setupBotWithKey();
+
+      const res = await replace(user, connection.id);
+
+      expect(res.status).toBe(200);
+      const after = await ConnectionModel.findById(connection.id);
+      expect(after?.status).toBe('active');
+      expect(after?.pauseReason).toBeUndefined();
+    });
+
+    it('leaves a disabled bot disabled', async () => {
+      const { user, connection } = await setupBotWithKey();
+      await ConnectionModel.updateOne(
+        { _id: connection.id },
+        { $set: { status: 'disabled', 'account.isUsable': false } },
+      );
+
+      const res = await replace(user, connection.id);
+
+      expect(res.status).toBe(200);
+      expect((await ConnectionModel.findById(connection.id))?.status).toBe('disabled');
+    });
   });
 
   it('does not make a still-failing key look fixed: a refused key leaves an unusable account unusable', async () => {
@@ -1262,6 +1326,60 @@ describe('PUT /api/connections/:id/account/key - replacing the key behind a bot'
 
       expect(res.status).toBe(415);
       await expectOldKeyKept(connection.id);
+    });
+
+    describe('a signal being executed right now goes first', () => {
+      const lockUntil = (id: string, value: Date | null) =>
+        ConnectionModel.updateOne({ _id: id }, { $set: { signalLockUntil: value } });
+
+      it('waits: 409 SIGNAL_IN_PROGRESS, the key never leaves, the old key stays and it is recorded', async () => {
+        const { user, userId, connection } = await setupBotWithKey();
+        await lockUntil(connection.id, new Date(Date.now() + 60_000));
+
+        const res = await expectNoExchangeCall(() => replace(user, connection.id));
+
+        expect(res.status).toBe(409);
+        expect(res.body.error.code).toBe('SIGNAL_IN_PROGRESS');
+        await expectOldKeyKept(connection.id);
+        await waitForAuditEntry({
+          action: 'connection.key_replace',
+          outcome: 'failure',
+          actorUserId: userId,
+          'metadata.reason': 'signal_in_progress',
+        });
+      });
+
+      it.each([
+        ['has expired', () => new Date(Date.now() - 60_000)],
+        ['was cleared', () => null],
+      ])('does not wait for a lock that %s', async (_name, value) => {
+        const { user, connection } = await setupBotWithKey();
+        await lockUntil(connection.id, value());
+
+        const res = await replace(user, connection.id);
+
+        expect(res.status).toBe(200);
+      });
+
+      it('writes nothing when the worker took the bot while the exchange was being asked', async () => {
+        const { user, userId, connection } = await setupBotWithKey();
+        vi.spyOn(fakeBinanceAdapter, 'verifyApiKey').mockImplementationOnce(async () => {
+          await lockUntil(connection.id, new Date(Date.now() + 60_000));
+          return { accountId: 'uid-of-a-valid-looking-key', canTrade: true, canWithdraw: false };
+        });
+
+        const res = await replace(user, connection.id);
+
+        expect(res.status).toBe(409);
+        expect(res.body.error.code).toBe('SIGNAL_IN_PROGRESS');
+        await expectOldKeyKept(connection.id);
+        await waitForAuditEntry({
+          action: 'connection.key_replace',
+          outcome: 'failure',
+          actorUserId: userId,
+          'metadata.reason': 'signal_in_progress',
+        });
+      });
     });
   });
 
