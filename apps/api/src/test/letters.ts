@@ -26,6 +26,7 @@ import {
   strategyDeactivatedEmail,
   strategyReactivatedEmail,
 } from '../modules/bots/bot-notifier-emails.js';
+import { keyRejectedEmail } from '../modules/engine/account-monitor/key-rejected-letter.js';
 import { alertRefusedEmail } from '../modules/webhooks/alert-refused-email.js';
 import type { Letter, OrFace } from '../platform/mail/letter/letter.types.js';
 
@@ -64,7 +65,7 @@ const HOUR_LATER = new Date('2026-11-02T13:32:00Z');
 const DAY_LATER = new Date('2026-11-03T12:32:00Z');
 const WEEK_LATER = new Date('2026-11-09T12:32:00Z');
 
-/** The twenty mails the site sends, in the order of the table, for the given people. */
+/** The twenty-one mails the site sends, in the order of the table, for the given people. */
 export const everyLetter = (people: CatalogPeople = ORDINARY): readonly CatalogEntry[] => {
   const to = { email: people.oldAddress, displayName: people.name };
   const user: PublicUser = {
@@ -257,6 +258,14 @@ export const everyLetter = (people: CatalogPeople = ORDINARY): readonly CatalogE
       row: 20,
       name: 'an alert for a strategy was refused',
       letter: alertRefusedEmail(to, people.strategy, 'wrong_secret', link('/admin/audit'), AT),
+      or: null,
+      button: 'outline',
+      linkDies: false,
+    },
+    {
+      row: 21,
+      name: 'a bot was stopped because the exchange refused its key',
+      letter: keyRejectedEmail(to, people.strategy, 'חשבון משני', link('/bots'), AT),
       or: null,
       button: 'outline',
       linkDies: false,
