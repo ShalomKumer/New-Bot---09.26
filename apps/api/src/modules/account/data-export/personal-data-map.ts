@@ -214,6 +214,7 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
       'account.isUsable': yes,
       'account.lastVerifiedAt': yes,
       'account.lastErrorAt': yes,
+      'account.lastCheckedAt': yes,
       'account.apiKeyEncrypted': no(
         'an exchange credential, sealed under the server key: never leaves',
       ),

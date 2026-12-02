@@ -84,8 +84,10 @@ export const connectionIsLive = (status: ConnectionStatus): boolean => status ==
  * Why a connection is `paused` when its owner did not do it. Absent means the owner paused
  * it (or it was never paused). `strategy_deactivated`: an admin switched the strategy off
  * and the system stopped the bot - it stays stopped until the owner turns it on again.
+ * `key_rejected`: the exchange refused the bot's key (docs/engine.md, "The account monitor"); it stays stopped through
+ * the replacement of the key, and only its owner turns it on.
  */
-export const connectionPauseReasonSchema = z.enum(['strategy_deactivated']);
+export const connectionPauseReasonSchema = z.enum(['strategy_deactivated', 'key_rejected']);
 export type ConnectionPauseReason = z.infer<typeof connectionPauseReasonSchema>;
 
 /**
