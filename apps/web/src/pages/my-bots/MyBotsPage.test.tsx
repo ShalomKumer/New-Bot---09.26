@@ -48,6 +48,7 @@ const CONNECTIVITY_NOTE =
   'האתר לא מצליח להתחבר לתת-החשבון (ייתכן שהמפתח שונה, בוטל או שההרשאות הוסרו), ולכן הבוט לא יכול לפעול. בדקו את המפתח וההרשאות אצל הבורסה, או החליפו את המפתח של הבוט.';
 const KEY_REPLACED_NOTE = 'המפתח הוחלף. המפתח הישן עדיין תקף בבורסה - מחקו אותו שם.';
 const STRATEGY_BACK_NOTE = 'האסטרטגיה חזרה לפעילות. הבוט שלך נשאר כבוי עד שתפעיל אותו בעצמך.';
+const KEY_BACK_NOTE = 'הבורסה מקבלת את המפתח החדש. הבוט שלך נשאר כבוי עד שתפעיל אותו בעצמך.';
 const MANAGE_YOURSELF =
   'מעתה האתר לא מבצע עבורך כניסות ויציאות מפוזיציות, וניהול תת-החשבון, כולל כל פוזיציה פתוחה, הוא באחריותך.';
 
@@ -367,6 +368,45 @@ describe('MyBotsPage', () => {
       await waitForLoaded();
 
       expect(screen.queryByText(STRATEGY_BACK_NOTE)).not.toBeInTheDocument();
+    });
+  });
+
+  describe('a bot the system stopped for its key', () => {
+    const stopped = { status: 'paused', pauseReason: 'key_rejected' } as const;
+
+    it('says that the new key is fine and that the bot stays off, once the exchange accepts the key again - and lets its owner turn it on', async () => {
+      const client = oneBot(strategy(), stopped);
+      client.changeConnectionStatus.mockResolvedValue(
+        withStrategy(strategy(), { status: 'active' }),
+      );
+      renderPage(client);
+      await waitForLoaded();
+
+      expect(screen.getByText(KEY_BACK_NOTE)).toBeInTheDocument();
+      expect(screen.queryByText(STRATEGY_BACK_NOTE)).not.toBeInTheDocument();
+      await userEvent.click(switchOf('BTC 1D'));
+
+      expect(client.changeConnectionStatus).toHaveBeenCalledWith('conn-1', 'active');
+    });
+
+    it('says the words of a lost link, not the good news, while the exchange still does not accept the key', async () => {
+      renderPage(
+        oneBot(strategy(), {
+          ...stopped,
+          account: sampleConnectionAccount({ isUsable: false }),
+        }),
+      );
+      await waitForLoaded();
+
+      expect(screen.getByText(CONNECTIVITY_NOTE)).toBeInTheDocument();
+      expect(screen.queryByText(KEY_BACK_NOTE)).not.toBeInTheDocument();
+    });
+
+    it('says nothing of a key to a person who paused their own bot', async () => {
+      renderPage(oneBot(strategy(), { status: 'paused' }));
+      await waitForLoaded();
+
+      expect(screen.queryByText(KEY_BACK_NOTE)).not.toBeInTheDocument();
     });
   });
 

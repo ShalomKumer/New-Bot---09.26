@@ -443,5 +443,23 @@ describe('BotPage - the page of one bot', () => {
       expect(await screen.findByText(/האתר לא מצליח להתחבר לתת-החשבון/)).toBeVisible();
       expect(screen.getByRole('note')).toHaveTextContent('באחריותך');
     });
+
+    it('says that the new key is fine and that the bot stays off, for a bot the system stopped for its key', async () => {
+      renderBot({
+        connection: sampleConnection({
+          id: ID,
+          mode: 'manual',
+          status: 'paused',
+          pauseReason: 'key_rejected',
+        }),
+      });
+
+      expect(
+        await screen.findByText(
+          'הבורסה מקבלת את המפתח החדש. הבוט שלך נשאר כבוי עד שתפעיל אותו בעצמך.',
+        ),
+      ).toBeVisible();
+      expect(screen.getByRole('note')).toHaveTextContent('באחריותך');
+    });
   });
 });

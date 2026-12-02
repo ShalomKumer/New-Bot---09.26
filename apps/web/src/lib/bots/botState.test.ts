@@ -5,6 +5,7 @@ import {
   botStateOf,
   isLinkLost,
   isStrategyOff,
+  keyCameBack,
   strategyCameBack,
   type BotState,
 } from './botState.js';
@@ -59,7 +60,7 @@ describe('botStateOf', () => {
 
   it('names exactly one of the five states for every combination', () => {
     const states = new Set<BotState>(['running', 'off', 'strategy-off', 'no-link', 'disabled']);
-    expect(EVERY_BOT).toHaveLength(3 * 5 * 2 * 2);
+    expect(EVERY_BOT).toHaveLength(3 * 5 * 2 * 3);
     for (const connection of EVERY_BOT) expect(states.has(botStateOf(connection))).toBe(true);
   });
 
@@ -98,5 +99,22 @@ describe('strategyCameBack', () => {
     expect(strategyCameBack(bot('paused', 'active', true))).toBe(false);
     expect(strategyCameBack(bot('active', 'active', true, 'strategy_deactivated'))).toBe(false);
     expect(strategyCameBack(bot('paused', null, true, 'strategy_deactivated'))).toBe(false);
+  });
+});
+
+describe('keyCameBack', () => {
+  it('is true only for a bot the system stopped for its key, whose account the exchange accepts again', () => {
+    expect(keyCameBack(bot('paused', 'active', true, 'key_rejected'))).toBe(true);
+    // The link is still down: it reads "no link", with the words of a lost link.
+    expect(keyCameBack(bot('paused', 'active', false, 'key_rejected'))).toBe(false);
+    expect(keyCameBack(bot('paused', 'active', true))).toBe(false);
+    expect(keyCameBack(bot('paused', 'active', true, 'strategy_deactivated'))).toBe(false);
+    expect(keyCameBack(bot('active', 'active', true, 'key_rejected'))).toBe(false);
+  });
+
+  it('is never true together with the strategy coming back: one sentence of good news a bot', () => {
+    for (const connection of EVERY_BOT) {
+      expect(keyCameBack(connection) && strategyCameBack(connection)).toBe(false);
+    }
   });
 });

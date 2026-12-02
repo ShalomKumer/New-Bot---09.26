@@ -26,6 +26,7 @@ const BOT_STATUS_LABELS: Readonly<Record<string, string>> = {
 
 const PAUSE_REASON_LABELS: Readonly<Record<string, string>> = {
   strategy_deactivated: 'האסטרטגיה כובתה',
+  key_rejected: 'הבורסה דחתה את המפתח',
 };
 
 /** A document of the consents in words; one this page has no words for is shown as it came. */

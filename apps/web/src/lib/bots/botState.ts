@@ -24,6 +24,16 @@ export const strategyCameBack = (connection: Connection): boolean =>
   connection.pauseReason === 'strategy_deactivated';
 
 /**
+ * The exchange refused the bot's key and the system stopped the bot; its owner has since replaced the key and the exchange accepted the new
+ * one. The bot stays off until its owner turns it on, so the person is told that the new key is fine and nothing more will happen by itself.
+ * (While the account is still unusable the bot reads "no link", with the words of a lost link.)
+ */
+export const keyCameBack = (connection: Connection): boolean =>
+  connection.status === 'paused' &&
+  connection.pauseReason === 'key_rejected' &&
+  connection.account.isUsable;
+
+/**
  * The state of one bot. A bot reads `running` only when its owner, its strategy and its link are all on: one that trades nothing must
  * never read "פעיל". The order is the order of the reasons a bot is stopped: the strategy first, then the link, then the system.
  */
