@@ -640,7 +640,7 @@ The worker can die at any moment, and the exchange's replies can be lost after i
 - **Harder:** a person who looks at an order sees states they have to be told about; stage 6 words them. A sent order of a bot that moved cannot be resolved.
 - **Revisit:** the numbers (`engine.constants.ts`) with real traffic; whether an `unconfirmed` order should pause its bot (it needs the pause reason of `feature/engine-account-monitor`).
 
-## The map (24 points)
+## The map (25 points)
 
 In this order; each branch is planned and approved on its own, and the map changes only with the user's yes. Sizes count 1 / 2 / 3.
 
@@ -653,7 +653,7 @@ In this order; each branch is planned and approved on its own, and the map chang
 | 5   | `feature/web-manual-mode`        | 3      | The mode step of the start-trading path, `/bots/:id` (the bot's page, without numbers) with the proposal card and the mode dialog, and the sign on "בוטים", from `docs/design/data-pages.md`; the mode becomes required                                                                                                   | A1, A3, A4, A5, H1, S9     | No (pages)           |
 | 6   | `feature/engine-connectivity`    | 3      | What happens when an exchange does not answer: one series of tries for each exchange and network, the actions that wait, the 24-hour rule, the cancel of opposite actions, and the API to renew or give up (ADR-7)                                                                                                        | L1, L8, L9, S1, S3, S4, H1 | Yes (money)          |
 | 7   | `feature/web-connectivity`       | 3      | The pages of the branch above: what waits for the exchange and what waits for its owner, renew and give up; and a read of which exchange of the person's bots does not answer (`GET /api/exchange-status`)                                                                                                                | A1, A3, A4, A5, H1, S3, S9 | No (pages, one read) |
-| 8   | `feature/engine-account-monitor` | 2      | The check of each key on a period and its pause reason, the way back to `paused`, the notice on the site                                                                                                                                                                                                                  | L8                         | Decided in its plan  |
+| 8   | `feature/engine-account-monitor` | 3      | The check of each key once an hour and its pause reason, the way back to `paused`, the notice on the site                                                                                                                                                                                                                 | L8                         | Decided in its plan  |
 | 9   | `feature/engine-durable-mail`    | 2      | The outbox with retries for every mail the engine sends, classified and erased with the account                                                                                                                                                                                                                           | L8, L9                     | No                   |
 
 Why this order:

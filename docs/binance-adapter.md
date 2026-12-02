@@ -64,8 +64,10 @@ has no body, while one that stopped arriving is "unreachable". Found on the firs
 9-digit one. What the real exchange writes has not been seen. No stored row changes: an id the site had read before was
 an exact number, and its digits are the same. With the fix, `pnpm testnet:try` then ran to the end against the testnet
 with the user's key (2026-11-28), and a bot connected on the site with the same key then bought and sold through the
-worker (2026-11-29). The testnet's order ids in that walk had 6 digits, so a long order id has been read by the tests
-only.
+worker (2026-11-29). The rest of the bot walk ran the same night (2026-11-29, one manual bot, then the same bot automatic): a signal to a paused bot made
+nothing and nothing came back at resume; a skipped proposal made no order; an automatic buy and sell were each filled at the first
+attempt; a deleted bot took its proposals with it and kept its orders. The testnet's order ids in that walk had 6 digits, so a long
+order id has been read by the tests only; an exchange that does not answer and the held orders were not walked either.
 
 ## What it does besides `verifyApiKey` (`feature/exchange-orders`)
 
