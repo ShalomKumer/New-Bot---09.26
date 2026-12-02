@@ -26,6 +26,7 @@ export const rejectKey = async ({
       connectionId: order.connectionId,
       network: order.network,
       exchangeUid: order.accountExchangeUid,
+      ...(ctx.keyIv !== undefined ? { keyIv: ctx.keyIv } : {}),
     },
     reason,
     source: 'order',

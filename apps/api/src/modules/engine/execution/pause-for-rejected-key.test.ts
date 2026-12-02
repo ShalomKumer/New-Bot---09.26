@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConnectionModel } from '../../../platform/db/models.js';
 import { seedBot, seedStrategy, seedUser } from '../../../test/engine-fixtures.js';
 import { createEngineHarness } from '../../../test/engine-scene.js';
@@ -10,6 +10,7 @@ useMemoryMongo();
 const { audits, keyNotices, lines, logger, audit, now, notifyKeyRejected, reset } =
   createEngineHarness();
 beforeEach(reset);
+afterEach(() => vi.restoreAllMocks());
 
 const aBot = async (overrides: Record<string, unknown> = {}) => {
   const strategy = await seedStrategy();
@@ -149,8 +150,60 @@ describe('pauseForRejectedKey', () => {
 
     expect(outcome).toBe('paused');
     expect((await ConnectionModel.findById(bot._id).lean())?.status).toBe('paused');
-    const logged = lines.join(' ');
-    expect(logged).toContain('The notice of a bot stopped for its key threw');
-    expect(logged).not.toContain('someone@example.com');
+    // The notice runs in the background, so its failure is logged a moment after the stop is answered.
+    await vi.waitFor(() =>
+      expect(lines.join(' ')).toContain('The notice of a bot stopped for its key threw'),
+    );
+    expect(lines.join(' ')).not.toContain('someone@example.com');
+  });
+
+  it('does not wait for the notice: a mail provider that never answers cannot hold the step that stopped the bot', async () => {
+    const bot = await aBot();
+
+    const outcome = await pauseForRejectedKey({
+      target: {
+        connectionId: bot._id,
+        network: 'testnet',
+        exchangeUid: bot.account.exchangeUid,
+      },
+      reason: 'invalid_credentials',
+      source: 'order',
+      audit,
+      logger,
+      now,
+      notify: () => new Promise<void>(() => undefined),
+    });
+
+    expect(outcome).toBe('paused');
+    expect((await ConnectionModel.findById(bot._id).lean())?.status).toBe('paused');
+  });
+
+  it('stops a bot its owner turned on between the two writes, instead of leaving it active with an account that never trades', async () => {
+    const bot = await aBot({ status: 'paused' });
+    const original = ConnectionModel.updateOne.bind(ConnectionModel) as unknown as (
+      ...args: unknown[]
+    ) => Promise<unknown>;
+    let calls = 0;
+    // The first write finds the bot paused and misses; the owner turns it on before the second one is made.
+    vi.spyOn(ConnectionModel, 'updateOne').mockImplementation(((...args: unknown[]) => {
+      calls += 1;
+      if (calls !== 1) return original(...args);
+      return original(...args).then(async (result) => {
+        await ConnectionModel.collection.updateOne(
+          { _id: bot._id },
+          { $set: { status: 'active' } },
+        );
+        return result;
+      });
+    }) as never);
+
+    expect(await pause(bot)).toBe('paused');
+
+    const stored = await ConnectionModel.findById(bot._id).lean();
+    expect(stored).toMatchObject({ status: 'paused', pauseReason: 'key_rejected' });
+    expect(stored?.account.isUsable).toBe(false);
+    expect(keyNotices).toEqual([bot._id.toString()]);
+    expect(audits).toHaveLength(1);
+    expect(audits[0]?.metadata).toMatchObject({ paused: true });
   });
 });

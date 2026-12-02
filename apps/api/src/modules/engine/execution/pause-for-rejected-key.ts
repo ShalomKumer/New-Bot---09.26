@@ -14,7 +14,7 @@ export type KeyRejectionSource = 'order' | 'monitor';
 
 /**
  * Tells the owner that their bot was stopped because the exchange refused its key. It NEVER rejects: the pause is already written, and a mail
- * that cannot go (the provider is down, the owner has no address left) must not undo it or stop the worker's step.
+ * that cannot go (the provider is down, the owner has no address left) must not undo it or stop the worker's step. It is started, not awaited.
  */
 export type KeyRejectedNotice = (connectionId: Types.ObjectId) => Promise<void>;
 
@@ -25,8 +25,8 @@ export interface RejectedKeyTarget {
   readonly exchangeUid: string;
   /**
    * Which key was refused (`KeyedCredentials.keyIv`). When given, the write lands only while the bot still holds that very key, so a key the
-   * owner has just replaced is never paused for the old one's refusal. An order's refusal leaves it out: a key cannot be replaced while the
-   * worker holds the bot (the replacement is refused for it), and the order was made for this account.
+   * owner has just replaced is never paused for the old one's refusal - the replacement is refused while the worker holds the bot, but a
+   * step that runs past its lock must not stop a bot for a key it no longer has. A caller that has no key to name leaves it out.
    */
   readonly keyIv?: string;
 }
@@ -79,24 +79,35 @@ export const pauseForRejectedKey = async ({
   };
   const at = now();
 
-  const paused = await ConnectionModel.updateOne(
-    { ...account, status: 'active' },
-    {
-      $set: {
-        status: 'paused',
-        pauseReason: 'key_rejected',
-        'account.isUsable': false,
-        'account.lastErrorAt': at,
+  // Two writes, in rounds: a bot its owner turns on between the two (they may, while the account is still usable) is caught by the second round
+  // and stopped, instead of being left `active` with an account that never trades.
+  let wasRunning = false;
+  let matched = false;
+  for (let round = 0; round < 2 && !matched; round += 1) {
+    const paused = await ConnectionModel.updateOne(
+      { ...account, status: 'active' },
+      {
+        $set: {
+          status: 'paused',
+          pauseReason: 'key_rejected',
+          'account.isUsable': false,
+          'account.lastErrorAt': at,
+        },
       },
-    },
-  );
-  const wasRunning = paused.modifiedCount === 1;
-  const marked = wasRunning
-    ? null
-    : await ConnectionModel.updateOne(account, {
-        $set: { 'account.isUsable': false, 'account.lastErrorAt': at },
-      });
-  if (!wasRunning && marked?.matchedCount !== 1) return 'unchanged';
+    );
+    if (paused.modifiedCount === 1) {
+      wasRunning = true;
+      matched = true;
+      break;
+    }
+    // Not running: only the account is marked, and never a bot that turned `active` since the first write (the next round stops that one).
+    const marked = await ConnectionModel.updateOne(
+      { ...account, status: { $ne: 'active' } },
+      { $set: { 'account.isUsable': false, 'account.lastErrorAt': at } },
+    );
+    matched = marked.matchedCount === 1;
+  }
+  if (!matched) return 'unchanged';
 
   audit.record({
     action: 'connection.key_rejected',
@@ -112,17 +123,21 @@ export const pauseForRejectedKey = async ({
   });
   if (!wasRunning) return 'marked';
 
-  // The stop is written and on the record: whatever the notice does, the caller goes on (an order's refusal still has to end the order).
-  try {
-    await notify(target.connectionId);
-  } catch (error) {
-    logger.error(
-      {
-        connectionId: target.connectionId.toString(),
-        error: error instanceof Error ? error.name : 'unknown',
-      },
-      'The notice of a bot stopped for its key threw',
-    );
-  }
+  // The stop is written and on the record. The owner is told in the background and never waited for: a slow mail provider must not hold the
+  // step that called this (an order's refusal runs under the bot's lock, one bot after another), and a mail that fails does not undo the stop.
+  const tell = async (): Promise<void> => {
+    try {
+      await notify(target.connectionId);
+    } catch (error) {
+      logger.error(
+        {
+          connectionId: target.connectionId.toString(),
+          error: error instanceof Error ? error.name : 'unknown',
+        },
+        'The notice of a bot stopped for its key threw',
+      );
+    }
+  };
+  void tell();
   return 'paused';
 };

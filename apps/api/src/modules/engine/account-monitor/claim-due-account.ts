@@ -33,7 +33,8 @@ export const claimDueAccount = async ({
   if (markets.length === 0) return null;
 
   const taken = await ConnectionModel.countDocuments({
-    'account.lastCheckedAt': { $gt: new Date(now.getTime() - MINUTE_MS) },
+    // A stamp ahead of the clock (a clock that jumped and was set back) is not a check made in the last minute.
+    'account.lastCheckedAt': { $gt: new Date(now.getTime() - MINUTE_MS), $lte: now },
   });
   if (taken >= MONITOR_CHECKS_PER_MINUTE) return null;
 

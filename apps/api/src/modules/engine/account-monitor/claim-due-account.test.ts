@@ -112,4 +112,18 @@ describe('claimDueAccount', () => {
     const later = new Date(T0.getTime() + 61_000);
     expect((await claimDueAccount({ markets: [TESTNET], now: later }))?.connectionId).toBeDefined();
   });
+
+  it('does not count a stamp ahead of the clock as a check of the last minute', async () => {
+    // A clock that jumped forward and was set back leaves stamps in the future: they are no checks made just now.
+    for (let i = 0; i < MONITOR_CHECKS_PER_MINUTE; i += 1) await aBot();
+    await ConnectionModel.updateMany(
+      {},
+      { $set: { 'account.lastCheckedAt': new Date(T0.getTime() + 3_600_000) } },
+    );
+    const fresh = await aBot();
+
+    expect((await claimDueAccount({ markets: [TESTNET], now: T0 }))?.connectionId).toEqual(
+      fresh._id,
+    );
+  });
 });

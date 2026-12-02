@@ -17,6 +17,8 @@ export type OrderRecord = Order & { _id: Types.ObjectId };
 export interface ExecutionContext {
   readonly adapter: ExchangeAdapter;
   readonly credentials: ExchangeCredentials;
+  /** Names which key `credentials` was opened from (`KeyedCredentials.keyIv`), so a refusal is written only to a bot that still holds it. A test that builds a context by hand may leave it out. */
+  readonly keyIv?: string;
   readonly logger: Logger;
   readonly audit: AuditService;
   /** Who may send an order to the REAL market: asked only before an order is sent, never when an order that was already sent is asked about. */
