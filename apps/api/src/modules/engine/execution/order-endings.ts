@@ -1,4 +1,5 @@
 import type { FailureKind, OrderSkipReason } from '@app/shared';
+import { enqueueMail } from '../../mail-outbox/enqueue-mail.js';
 import type { ExecutionContext, OrderRecord } from './execution-context.js';
 import { auditOrderEnded } from './order-audit.js';
 import { endOrder } from './order-writes.js';
@@ -33,7 +34,8 @@ export const skipOrder = async (
 
 /**
  * An order that ended without trading, with a failure kind of ours: `failed` (we did not send it, or ran out of tries) or `rejected` (the
- * exchange refused it). Logged and put on the record.
+ * exchange refused it). Logged and put on the record. A BUY that failed for lack of dollars is also told to its owner, by a mail put in the
+ * outbox (docs/engine.md, ADR-8): the signal was real, and the bot did not buy. A sell never is - an account with no coin to sell has lost nothing.
  */
 export const failOrder = async (
   order: OrderRecord,
@@ -41,7 +43,8 @@ export const failOrder = async (
   ending: { status: 'failed' | 'rejected'; failureKind: FailureKind; error?: string },
   ctx: Pick<ExecutionContext, 'logger' | 'audit' | 'now'>,
 ): Promise<Written> => {
-  const written = await endOrder(order, from, ending, ctx.now());
+  const at = ctx.now();
+  const written = await endOrder(order, from, ending, at);
   if (written) {
     ctx.logger.warn(
       { orderId: order._id.toString(), status: ending.status, kind: ending.failureKind },
@@ -54,6 +57,13 @@ export const failOrder = async (
       status: ending.status,
       reason: ending.error ?? ending.failureKind,
     });
+    // Written once: only the step that wrote the ending gets here, and the mail's key is the order, so a repeat is no second mail.
+    if (ending.failureKind === 'insufficient_balance' && order.side === 'buy') {
+      await enqueueMail(
+        { kind: 'buy_failed_no_funds', userId: order.userId, orderId: order._id, occurredAt: at },
+        { logger: ctx.logger },
+      );
+    }
   }
   return written;
 };

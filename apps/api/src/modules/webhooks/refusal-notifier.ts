@@ -1,9 +1,9 @@
-import type { Env } from '../../platform/env.js';
 import type { Logger } from '../../platform/logger.js';
-import type { LetterMailer } from '../../platform/mail/letter/letter-mailer.js';
 import { BotModel } from '../bots/bot.model.js';
+import { enqueueMails } from '../mail-outbox/enqueue-mail.js';
+import type { MailRequest } from '../mail-outbox/outbox-kinds.js';
 import { UserModel } from '../users/user.model.js';
-import { alertRefusedEmail, isMailedReason } from './alert-refused-email.js';
+import { isMailedReason } from './alert-refused-email.js';
 import type { WebhookRefusal } from './webhook-refusal.js';
 
 /** At most one mail per strategy in this long. */
@@ -19,23 +19,20 @@ export interface RefusalNotifier {
 }
 
 export interface RefusalNotifierDependencies {
-  readonly env: Env;
   readonly logger: Logger;
-  readonly mailer: LetterMailer;
   /** The clock; tests move it. */
   readonly now?: () => Date;
 }
 
-/** Builds the notifier of refused alerts: an hourly throttle claimed in one atomic update, then one mail per active admin. */
+/**
+ * Builds the notifier of refused alerts: an hourly throttle claimed in one atomic update, then one mail per active admin put in the outbox
+ * (docs/engine.md, ADR-8) - the worker sends it, with retries, and the letter is built then from the admin's account as it is then. The throttle
+ * stays here, in the API: it decides WHETHER there is an event, the outbox only carries it.
+ */
 export const createRefusalNotifier = ({
-  env,
   logger,
-  mailer,
   now = () => new Date(),
 }: RefusalNotifierDependencies): RefusalNotifier => {
-  /** Always our own web app - never a host taken from a request. */
-  const auditUrl = `${env.WEB_APP_URL.replace(/\/+$/, '')}/admin/audit`;
-
   return {
     refused: async (refusal) => {
       try {
@@ -63,28 +60,24 @@ export const createRefusalNotifier = ({
           role: 'admin',
           status: 'active',
           emailVerified: true,
-        }).select('email displayName');
-        let failed = 0;
-        let firstFailure = '';
-        for (const admin of admins) {
-          try {
-            await mailer.send(
-              alertRefusedEmail(admin, strategy.name, refusal.reason, auditUrl, at),
-            );
-          } catch (error) {
-            failed += 1;
-            // Only the kind of failure: a provider error can quote the address.
-            if (firstFailure === '') firstFailure = error instanceof Error ? error.name : 'unknown';
-          }
-        }
-        if (failed > 0) {
-          logger.error(
-            { botId: strategy._id.toString(), failed, total: admins.length, reason: firstFailure },
-            'Some refused-alert emails could not be sent',
-          );
-        }
+        })
+          .select('_id')
+          .lean();
+        const reason = refusal.reason;
+        const requests = admins.map((admin): MailRequest => ({
+          kind: 'alert_refused',
+          userId: admin._id,
+          strategyId: strategy._id,
+          strategyName: strategy.name,
+          reason,
+          occurredAt: at,
+        }));
+        await enqueueMails(requests, { logger, now });
       } catch (error) {
-        logger.error({ err: error }, 'Could not send the refused-alert emails');
+        logger.error(
+          { error: error instanceof Error ? error.name : 'unknown' },
+          'Could not queue the refused-alert emails',
+        );
       }
     },
   };

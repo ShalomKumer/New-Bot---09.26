@@ -1,5 +1,6 @@
 import type { Logger } from '../../../platform/logger.js';
 import type { AuditService } from '../../audit/audit.service.js';
+import { enqueueMail } from '../../mail-outbox/enqueue-mail.js';
 import type { OrderRecord } from '../execution/execution-context.js';
 import { auditOrderHeld } from '../execution/order-audit.js';
 import { holdPendingOrder } from '../execution/order-writes.js';
@@ -16,17 +17,23 @@ export type HoldReason = 'too_old' | 'owner_decides' | 'exchange_failures' | 'un
 /**
  * Hands an order that was not sent to its owner: it becomes `held`, and the worker never sends it. Only a `pending` order can be held - one
  * that may exist on the exchange is asked about, never put aside. It is on the record, because the system changed what will happen to
- * someone's bot. False: the order was moved or erased meanwhile, and nothing was done.
+ * someone's bot, and its owner is told by a mail put in the outbox (docs/engine.md, ADR-8) - only by the step that wrote the hold, so an order
+ * is told once per time it is held. False: the order was moved or erased meanwhile, and nothing was done.
  */
 export const holdOrder = async (
   order: OrderRecord,
   reason: HoldReason,
   ctx: { readonly logger: Logger; readonly audit: AuditService; readonly now: () => Date },
 ): Promise<boolean> => {
-  const written = await holdPendingOrder(order, ctx.now());
+  const at = ctx.now();
+  const written = await holdPendingOrder(order, at);
   if (written) {
     ctx.logger.info({ orderId: order._id.toString(), reason }, 'An order waits for its owner');
     auditOrderHeld({ audit: ctx.audit, order, reason });
+    await enqueueMail(
+      { kind: 'order_held', userId: order.userId, orderId: order._id, reason, occurredAt: at },
+      { logger: ctx.logger },
+    );
   }
   return written;
 };

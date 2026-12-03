@@ -4,7 +4,9 @@ import { createApp } from '../../app.js';
 import { createLogger } from '../../platform/logger.js';
 import { createMemoryMailer } from '../../platform/mail/mailer.js';
 import { createTestEnv, useMemoryMongo } from '../../test/helpers.js';
+import { drainOutbox } from '../../test/outbox.js';
 import { WEBHOOK_SECRET, alertBody, makeStrategy } from '../../test/webhook-fixtures.js';
+import { MailOutboxModel } from '../mail-outbox/outbox.model.js';
 import { UserModel } from '../users/user.model.js';
 
 useMemoryMongo();
@@ -36,6 +38,14 @@ const makeAdmin = () =>
     googleId: 'google-operator',
   });
 
+/** The notifier queues a moment after the answer, and the worker's loop sends: wait until `count` mails are sent. */
+const sentAfterQueue = async (mailer: ReturnType<typeof buildApp>['mailer'], count: number) => {
+  await vi.waitFor(async () => {
+    await drainOutbox({ mailer });
+    expect(mailer.sent).toHaveLength(count);
+  });
+};
+
 describe('the operator is told when an alert for a strategy is refused', () => {
   it('mails the admins once an hour for a strategy, and the answer to TradingView is the same one', async () => {
     const { app, mailer } = buildApp();
@@ -48,9 +58,10 @@ describe('the operator is told when an alert for a strategy is refused', () => {
     expect(first.status).toBe(400);
     expect(second.status).toBe(400);
     expect(second.body).toEqual(first.body);
-    await vi.waitFor(() => expect(mailer.sent).toHaveLength(1));
+    await sentAfterQueue(mailer, 1);
     // Give a second mail the time it would have taken, then count again.
     await new Promise((resolve) => setTimeout(resolve, 150));
+    await drainOutbox({ mailer });
     expect(mailer.sent).toHaveLength(1);
     expect(mailer.sent[0]?.to).toBe('operator@example.test');
     expect(mailer.sent[0]?.text).toContain('הסוד שבהתראה אינו הסוד של האסטרטגיה');
@@ -63,7 +74,7 @@ describe('the operator is told when an alert for a strategy is refused', () => {
 
     await send(app, alertBody({ secret: 'the-wrong-secret-SENTINEL-0000', price: '0.45120' }));
 
-    await vi.waitFor(() => expect(mailer.sent).toHaveLength(1));
+    await sentAfterQueue(mailer, 1);
     const everything = JSON.stringify(mailer.sent);
     expect(everything).not.toContain('SENTINEL');
     expect(everything).not.toContain(WEBHOOK_SECRET);
@@ -78,7 +89,7 @@ describe('the operator is told when an alert for a strategy is refused', () => {
     const res = await send(app, alertBody({ action: '{{strategy.order.action}}' }));
 
     expect(res.status).toBe(400);
-    await vi.waitFor(() => expect(mailer.sent).toHaveLength(1));
+    await sentAfterQueue(mailer, 1);
     expect(mailer.sent[0]?.text).toContain('placeholder');
   });
 
@@ -94,11 +105,13 @@ describe('the operator is told when an alert for a strategy is refused', () => {
       .set('Content-Type', 'application/json')
       .send('{"key": "ichimoku-ada-usdt-4h"');
     await new Promise((resolve) => setTimeout(resolve, 200));
+    await drainOutbox({ mailer });
 
     expect(mailer.sent).toHaveLength(0);
+    expect(await MailOutboxModel.countDocuments({})).toBe(0);
   });
 
-  it('does not slow the answer to TradingView: a mail that fails changes nothing', async () => {
+  it('does not slow the answer to TradingView: a mail that fails changes nothing, and is kept for the next try', async () => {
     const { app, mailer } = buildApp();
     await makeStrategy(env);
     await makeAdmin();
@@ -110,5 +123,9 @@ describe('the operator is told when an alert for a strategy is refused', () => {
     expect(res.body).toEqual({
       error: { code: 'WEBHOOK_REFUSED', message: 'The alert was refused' },
     });
+    await vi.waitFor(async () => expect(await MailOutboxModel.countDocuments({})).toBe(1));
+    const failed = await drainOutbox({ mailer });
+    expect(failed.retried).toBe(1);
+    expect(await MailOutboxModel.countDocuments({ status: 'queued' })).toBe(1);
   });
 });

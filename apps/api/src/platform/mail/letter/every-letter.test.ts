@@ -5,7 +5,7 @@ import { NEVER_ASKED, OPERATOR_LINE } from './letter-words.js';
 import { renderLetter } from './render-letter.js';
 
 /**
- * The twenty-one mails of the site against `docs/design/emails.md`: its table (Or, the button, the time) and its rules 29 to 33.
+ * The twenty-three mails of the site against `docs/design/emails.md`: its table (Or, the button, the time) and its rules 29 to 33.
  * A new mail, or a mail that leaves the letter, fails here.
  */
 const SITE = { webAppUrl: CATALOG_SITE };
@@ -33,6 +33,8 @@ const SUBJECTS: Readonly<Record<number, string>> = {
   19: 'האסטרטגיה "מומנטום ביטקוין 4 שעות" חזרה לפעילות',
   20: 'התראה מ-TradingView נדחתה: "מומנטום ביטקוין 4 שעות"',
   21: 'הבוט על "מומנטום ביטקוין 4 שעות" הופסק בגלל המפתח של תת-החשבון',
+  22: 'הקנייה של הבוט על "מומנטום ביטקוין 4 שעות" לא בוצעה: אין מספיק דולרים',
+  23: 'פקודה של הבוט על "מומנטום ביטקוין 4 שעות" מחכה להחלטה שלך',
 };
 
 /** The table's button labels: a verb that names the act. */
@@ -52,6 +54,8 @@ const LABELS: Readonly<Record<number, string>> = {
   19: 'להפעלת הבוט מחדש',
   20: 'לצפייה ביומן האבטחה',
   21: 'לצפייה בבוטים שלי',
+  22: 'לצפייה בבוט',
+  23: 'לצפייה בבוט',
 };
 
 /** A countdown is "remaining" with a number and a unit of time; "נשארו 7 קודי גיבוי" and "בתוך 60 דקות" are not (rule 32). */
@@ -73,17 +77,17 @@ const visibleWords = (html: string): string =>
 
 const rendered = (entry: CatalogEntry) => ({ entry, email: renderLetter(entry.letter, SITE) });
 
-describe('the twenty-one mails, as the table of docs/design/emails.md has them', () => {
+describe('the twenty-three mails, as the table of docs/design/emails.md has them', () => {
   const all = everyLetter().map(rendered);
 
-  it('are twenty-one, one per row, with one happy Or, thirteen calm and seven without', () => {
+  it('are twenty-three, one per row, with one happy Or, thirteen calm and nine without', () => {
     expect(all.map(({ entry }) => entry.row)).toEqual(
-      Array.from({ length: 21 }, (_, at) => at + 1),
+      Array.from({ length: 23 }, (_, at) => at + 1),
     );
     const faces = all.map(({ entry }) => entry.or);
     expect(faces.filter((face) => face === 'happy')).toHaveLength(1);
     expect(faces.filter((face) => face === 'calm')).toHaveLength(13);
-    expect(faces.filter((face) => face === null)).toHaveLength(7);
+    expect(faces.filter((face) => face === null)).toHaveLength(9);
   });
 
   describe.each(all)('row $entry.row: $entry.name', ({ entry, email }) => {

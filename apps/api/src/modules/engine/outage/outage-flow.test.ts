@@ -23,6 +23,7 @@ import {
 import { runOrders } from '../execution/run-orders.js';
 import { fanOutSignal } from '../fan-out/fan-out-signal.js';
 import { isSet } from '../../../platform/is-set.js';
+import { MailOutboxModel } from '../../mail-outbox/outbox.model.js';
 
 /**
  * What happens to people's orders when an exchange does not answer (docs/engine.md, ADR-7): one series of tries for the market, ten tries in
@@ -117,6 +118,15 @@ const heldReasons = () =>
     .filter((entry) => entry.action === 'connection.order_held')
     .map((entry) => entry.metadata?.['reason']);
 
+/** The mails the owners of held orders are owed, as the outbox keeps them: the reason and the moment of the hold, never an address. */
+const heldMails = async () =>
+  (await MailOutboxModel.find({ kind: 'order_held' }).sort({ createdAt: 1 }).lean()).map((row) => ({
+    userId: row.userId,
+    subjectId: row.subjectId,
+    reason: row.reason,
+    occurredAt: row.occurredAt,
+  }));
+
 describe('an exchange that does not answer', () => {
   it('is asked once: the first failure stops every other bot of its market, and one check follows', async () => {
     const t = await scene();
@@ -173,6 +183,7 @@ describe('an exchange that does not answer', () => {
     expect(await t.reload()).toMatchObject({ status: 'filled' });
     expect(t.exchange.placements).toHaveLength(1);
     expect(heldReasons()).toEqual([]);
+    expect(await heldMails()).toEqual([]);
   });
 
   it('does not let an order go stale while it waits: it is sent after more than its ten minutes', async () => {
@@ -221,6 +232,14 @@ describe('after the exchange was down', () => {
     expect(await t.reload()).toMatchObject({ status: 'held' });
     expect(t.exchange.placements).toHaveLength(0);
     expect(heldReasons()).toEqual(['owner_decides']);
+    expect(await heldMails()).toEqual([
+      {
+        userId: t.order.userId,
+        subjectId: t.order._id,
+        reason: 'owner_decides',
+        occurredAt: (await t.reload())?.heldAt,
+      },
+    ]);
   });
 
   it('hands every order to its owner once the alert is 24 hours old, even while the exchange is still down', async () => {
@@ -239,6 +258,10 @@ describe('after the exchange was down', () => {
     expect((await t.reload())?.heldAt).toEqual(edge);
     expect(heldReasons()).toEqual(['too_old']);
     expect((await health()).state).toBe('down');
+    // The mail says when the order was handed over, not when it is sent: the exchange may be down for hours more.
+    expect(await heldMails()).toEqual([
+      { userId: t.order.userId, subjectId: t.order._id, reason: 'too_old', occurredAt: edge },
+    ]);
   });
 
   it('never sends a held order by itself, however many times the worker looks', async () => {
@@ -254,6 +277,8 @@ describe('after the exchange was down', () => {
 
     expect(t.exchange.placements).toHaveLength(0);
     expect((await t.reload())?.status).toBe('held');
+    // Looking again at a held order tells its owner nothing new: one hold, one mail.
+    expect(await heldMails()).toHaveLength(1);
   });
 
   it('sends a renewed order whose alert is old when the exchange fails only briefly: a short failure holds nothing', async () => {
@@ -441,6 +466,7 @@ describe('an order the exchange keeps refusing', () => {
     });
     expect(t.exchange.placements).toHaveLength(ORDER_MAX_EXCHANGE_FAILURES);
     expect(heldReasons()).toEqual(['exchange_failures']);
+    expect((await heldMails()).map((mail) => mail.reason)).toEqual(['exchange_failures']);
     // The series the ten failures made reached "down": its owner is told like any other.
     expect((await health()).tries).toBeGreaterThanOrEqual(OUTAGE_TRIES);
   });

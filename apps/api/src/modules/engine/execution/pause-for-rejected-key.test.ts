@@ -150,15 +150,14 @@ describe('pauseForRejectedKey', () => {
 
     expect(outcome).toBe('paused');
     expect((await ConnectionModel.findById(bot._id).lean())?.status).toBe('paused');
-    // The notice runs in the background, so its failure is logged a moment after the stop is answered.
-    await vi.waitFor(() =>
-      expect(lines.join(' ')).toContain('The notice of a bot stopped for its key threw'),
-    );
+    expect(lines.join(' ')).toContain('The notice of a bot stopped for its key threw');
     expect(lines.join(' ')).not.toContain('someone@example.com');
   });
 
-  it('does not wait for the notice: a mail provider that never answers cannot hold the step that stopped the bot', async () => {
+  it('waits for the notice - it only writes a row in the outbox - and hands it the moment of the stop, so the letter prints when the bot stopped and not when it was sent', async () => {
     const bot = await aBot();
+    const told: Array<[string, Date]> = [];
+    let finished = false;
 
     const outcome = await pauseForRejectedKey({
       target: {
@@ -171,11 +170,16 @@ describe('pauseForRejectedKey', () => {
       audit,
       logger,
       now,
-      notify: () => new Promise<void>(() => undefined),
+      notify: async (connectionId, at) => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        told.push([connectionId.toString(), at]);
+        finished = true;
+      },
     });
 
     expect(outcome).toBe('paused');
-    expect((await ConnectionModel.findById(bot._id).lean())?.status).toBe('paused');
+    expect(finished).toBe(true);
+    expect(told).toEqual([[bot._id.toString(), now()]]);
   });
 
   it('stops a bot its owner turned on between the two writes, instead of leaving it active with an account that never trades', async () => {

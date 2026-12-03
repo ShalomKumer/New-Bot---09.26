@@ -25,6 +25,7 @@ import {
   OUTAGE_RETRY_DELAYS_MS,
   UNCONFIRMED_AFTER_MS,
 } from '../engine.constants.js';
+import { MailOutboxModel } from '../../mail-outbox/outbox.model.js';
 import { fanOutSignal } from '../fan-out/fan-out-signal.js';
 import { runOrders } from './run-orders.js';
 
@@ -98,6 +99,58 @@ describe('an automatic buy', () => {
     });
     expect(audits.map((entry) => entry.action)).toContain('connection.order_failed');
     expect((await t.reloadBot())?.status).toBe('active');
+  });
+
+  it('tells its owner, by a mail in the outbox, that the buy failed for lack of dollars - once, with the moment it failed', async () => {
+    const t = await scene({ balances: { USDT: '0', BTC: '0' } });
+
+    await t.run();
+    advance(60_000);
+    await t.run();
+    await t.run();
+
+    const rows = await MailOutboxModel.find({}).lean();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      kind: 'buy_failed_no_funds',
+      status: 'queued',
+      userId: t.order.userId,
+      subjectId: t.order._id,
+      occurredAt: T0,
+    });
+  });
+
+  it('tells its owner too when the exchange is the one that refused the buy for lack of dollars', async () => {
+    const t = await scene();
+    t.exchange.script = [{ type: 'refuse', kind: 'insufficient_balance' }];
+
+    await t.run();
+
+    expect(await t.reload()).toMatchObject({
+      status: 'rejected',
+      failureKind: 'insufficient_balance',
+    });
+    expect(await MailOutboxModel.countDocuments({ kind: 'buy_failed_no_funds' })).toBe(1);
+  });
+
+  it('tells nobody about a sell that the exchange refused for lack of the coin, nor about a failure of another kind', async () => {
+    const sell = await scene({ side: 'sell', balances: { USDT: '0', BTC: '2' } });
+    sell.exchange.script = [{ type: 'refuse', kind: 'insufficient_balance' }];
+    await sell.run();
+    expect(await sell.reload()).toMatchObject({ status: 'rejected' });
+
+    await OrderModel.deleteMany({});
+    await SignalModel.deleteMany({});
+    await ConnectionModel.deleteMany({});
+    const unsupported = await scene();
+    unsupported.exchange.rules = null;
+    await unsupported.run();
+    expect(await unsupported.reload()).toMatchObject({
+      status: 'failed',
+      failureKind: 'symbol_unsupported',
+    });
+
+    expect(await MailOutboxModel.countDocuments({})).toBe(0);
   });
 
   it('fails as unsupported for a symbol the exchange does not list', async () => {

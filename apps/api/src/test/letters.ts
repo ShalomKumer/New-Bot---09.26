@@ -27,6 +27,7 @@ import {
   strategyReactivatedEmail,
 } from '../modules/bots/bot-notifier-emails.js';
 import { keyRejectedEmail } from '../modules/engine/account-monitor/key-rejected-letter.js';
+import { buyFailedNoFundsEmail, orderHeldEmail } from '../modules/mail-outbox/order-letters.js';
 import { alertRefusedEmail } from '../modules/webhooks/alert-refused-email.js';
 import type { Letter, OrFace } from '../platform/mail/letter/letter.types.js';
 
@@ -65,7 +66,7 @@ const HOUR_LATER = new Date('2026-11-02T13:32:00Z');
 const DAY_LATER = new Date('2026-11-03T12:32:00Z');
 const WEEK_LATER = new Date('2026-11-09T12:32:00Z');
 
-/** The twenty-one mails the site sends, in the order of the table, for the given people. */
+/** The twenty-three mails the site sends, in the order of the table, for the given people. */
 export const everyLetter = (people: CatalogPeople = ORDINARY): readonly CatalogEntry[] => {
   const to = { email: people.oldAddress, displayName: people.name };
   const user: PublicUser = {
@@ -266,6 +267,43 @@ export const everyLetter = (people: CatalogPeople = ORDINARY): readonly CatalogE
       row: 21,
       name: 'a bot was stopped because the exchange refused its key',
       letter: keyRejectedEmail(to, people.strategy, 'חשבון משני', link('/bots'), AT),
+      or: null,
+      button: 'outline',
+      linkDies: false,
+    },
+    {
+      row: 22,
+      name: 'a buy failed for lack of dollars',
+      letter: buyFailedNoFundsEmail(
+        to,
+        {
+          strategyName: people.strategy,
+          accountLabel: 'חשבון משני',
+          symbol: 'BTCUSDT',
+          side: 'buy',
+        },
+        link('/bots/0123456789abcdef01234567'),
+        AT,
+      ),
+      or: null,
+      button: 'outline',
+      linkDies: false,
+    },
+    {
+      row: 23,
+      name: 'an order waits for its owner',
+      letter: orderHeldEmail(
+        to,
+        {
+          strategyName: people.strategy,
+          accountLabel: 'חשבון משני',
+          symbol: 'BTCUSDT',
+          side: 'buy',
+        },
+        'too_old',
+        link('/bots/0123456789abcdef01234567'),
+        AT,
+      ),
       or: null,
       button: 'outline',
       linkDies: false,

@@ -11,7 +11,9 @@ import {
   ACCEPTED_LEGAL,
   waitForAuditCount,
 } from '../../test/helpers.js';
+import { drainOutbox } from '../../test/outbox.js';
 import { ConnectionModel } from '../connections/connection.model.js';
+import { MailOutboxModel } from '../mail-outbox/outbox.model.js';
 import { UserModel } from '../users/user.model.js';
 import { BotModel } from './bot.model.js';
 
@@ -556,7 +558,10 @@ describe('switching a strategy off', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.bot.status).toBe('paused');
-    await vi.waitFor(() => expect(mailer.sent).toHaveLength(2));
+    // The mails wait in the outbox for the worker (ADR-8): the step queues them a moment after it answers, and the worker's loop sends them.
+    await vi.waitFor(async () => expect(await MailOutboxModel.countDocuments({})).toBe(2));
+    expect(mailer.sent).toEqual([]);
+    await drainOutbox({ mailer });
     expect(mailer.sent.map((mail) => mail.to).sort()).toEqual([
       'alice@example.com',
       'bob@example.com',
@@ -564,7 +569,7 @@ describe('switching a strategy off', () => {
     expect(mailer.sent[0]?.subject).toContain('BTC 1D · Strategy 1');
   });
 
-  it('still switches it off, and answers 200, when every email fails', async () => {
+  it('still switches it off, and answers 200, when every email fails - and keeps the mails for the next try', async () => {
     const { cookie: adminCookie } = await registerAdmin();
     const bot = (await createBot(adminCookie)).body.bot;
     await activate(adminCookie, bot.id);
@@ -578,6 +583,10 @@ describe('switching a strategy off', () => {
       expect(res.status).toBe(200);
       const stored = await BotModel.findById(bot.id);
       expect(stored?.status).toBe('paused');
+      await vi.waitFor(async () => expect(await MailOutboxModel.countDocuments({})).toBe(1));
+      const failed = await drainOutbox({ mailer });
+      expect(failed.retried).toBe(1);
+      expect(await MailOutboxModel.countDocuments({ status: 'queued' })).toBe(1);
     } finally {
       mailer.failWith(null);
     }
