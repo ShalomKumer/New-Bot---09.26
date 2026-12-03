@@ -493,6 +493,12 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
     why: 'a single-use sign-in step that lasts minutes; holds nothing about the person',
   },
 
+  MailOutbox: {
+    kind: 'security-state',
+    ownedBy: 'userId',
+    why: 'a mail the engine owes the person, or sent to them within the last week (docs/engine.md, ADR-8): its kind, the id of what it is about, the moment of the event and the state of its delivery. No address and no words of the person - the letter is built when it is sent - and nothing the mail itself does not already say. It goes after a week, and with the account',
+  },
+
   ClosedAccount: {
     kind: 'evidence',
     ownedBy: 'userId',

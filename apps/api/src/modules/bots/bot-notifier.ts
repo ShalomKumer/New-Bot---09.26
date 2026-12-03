@@ -1,15 +1,8 @@
-import type { Env } from '../../platform/env.js';
+import { Types, type QueryFilter } from 'mongoose';
 import type { Logger } from '../../platform/logger.js';
-import type { LetterMailer } from '../../platform/mail/letter/letter-mailer.js';
-import type { Letter } from '../../platform/mail/letter/letter.types.js';
-import type { QueryFilter } from 'mongoose';
 import { ConnectionModel, type Connection } from '../connections/connection.model.js';
-import { UserModel } from '../users/user.model.js';
-import {
-  strategyDeactivatedEmail,
-  strategyReactivatedEmail,
-  type StrategyRecipient,
-} from './bot-notifier-emails.js';
+import { enqueueMails } from '../mail-outbox/enqueue-mail.js';
+import type { MailRequest } from '../mail-outbox/outbox-kinds.js';
 
 export interface NotifiedStrategy {
   readonly id: string;
@@ -21,7 +14,8 @@ export interface BotNotifier {
    * Tells every user who has a bot on this strategy that an admin switched it off, that
    * their bot was stopped, and that managing the sub-account is now theirs. Runs after the
    * change is already saved and NEVER rejects: the switch-off is the emergency stop, so a
-   * mail outage must not be able to undo or fail it.
+   * mail outage must not be able to undo or fail it. It only puts the mails in the outbox
+   * (docs/engine.md, ADR-8); the worker sends them, with retries.
    */
   strategyDeactivated(strategy: NotifiedStrategy): Promise<void>;
   /**
@@ -32,74 +26,62 @@ export interface BotNotifier {
 }
 
 export interface BotNotifierDependencies {
-  readonly env: Env;
   readonly logger: Logger;
-  readonly mailer: LetterMailer;
 }
 
-/** Builds the notifier that mails the users of a strategy when it is switched off or back on. One mail per user, and a failure is logged, never thrown. */
-export const createBotNotifier = ({
-  env,
-  logger,
-  mailer,
-}: BotNotifierDependencies): BotNotifier => {
-  /** Always our own web app - never a host taken from a request. */
-  const botsUrl = `${env.WEB_APP_URL.replace(/\/+$/, '')}/bots`;
-
-  /** One email per user, each addressed to that user alone; never rejects. */
-  const mailUsersOf = async (
+/**
+ * Builds the notifier that queues a mail for every user of a strategy when it is switched off or back on. One mail per user: the letter - the
+ * address, the link to the bots page - is built when it is sent, so nothing of a person is stored here, only the strategy's name as the owner saw
+ * it. A failure is logged, never thrown.
+ */
+export const createBotNotifier = ({ logger }: BotNotifierDependencies): BotNotifier => {
+  /** One queued mail per user of the matching bots; never rejects. */
+  const queueForUsersOf = async (
     connectionFilter: QueryFilter<Connection>,
     strategy: NotifiedStrategy,
-    build: (user: StrategyRecipient, name: string, url: string, at: Date) => Letter,
+    kind: 'strategy_deactivated' | 'strategy_reactivated',
     what: string,
   ): Promise<void> => {
     try {
       // The moment of the change, the same in every mail of it.
       const at = new Date();
-      const connections = await ConnectionModel.find(connectionFilter).select('userId');
+      const connections = await ConnectionModel.find(connectionFilter).select('userId').lean();
       const userIds = [...new Set(connections.map((connection) => connection.userId.toString()))];
       if (userIds.length === 0) return;
 
-      const users = await UserModel.find({ _id: { $in: userIds } }).select('email displayName');
-      let failed = 0;
-      let firstFailure = '';
-      for (const user of users) {
-        try {
-          await mailer.send(build(user, strategy.name, botsUrl, at));
-        } catch (error) {
-          failed += 1;
-          // Only the kind of failure: a provider error can quote the address.
-          if (firstFailure === '') firstFailure = error instanceof Error ? error.name : 'unknown';
-        }
-      }
-
-      if (failed > 0) {
-        logger.error(
-          { botId: strategy.id, failed, total: users.length, reason: firstFailure },
-          `Some ${what} emails could not be sent`,
-        );
-      }
+      const strategyId = new Types.ObjectId(strategy.id);
+      const requests = userIds.map((userId): MailRequest => ({
+        kind,
+        userId: new Types.ObjectId(userId),
+        strategyId,
+        strategyName: strategy.name,
+        occurredAt: at,
+      }));
+      await enqueueMails(requests, { logger });
     } catch (error) {
-      logger.error({ err: error, botId: strategy.id }, `Could not send the ${what} emails`);
+      logger.error(
+        { botId: strategy.id, error: error instanceof Error ? error.name : 'unknown' },
+        `Could not queue the ${what} emails`,
+      );
     }
   };
 
   return {
     /** Tells the users who run a bot on the strategy that it was switched off. */
     strategyDeactivated: (strategy) =>
-      mailUsersOf(
+      queueForUsersOf(
         { botId: strategy.id },
         strategy,
-        strategyDeactivatedEmail,
+        'strategy_deactivated',
         'strategy-deactivated',
       ),
 
     /** Tells the users whose bot was paused with the strategy that it is back. */
     strategyReactivated: (strategy) =>
-      mailUsersOf(
+      queueForUsersOf(
         { botId: strategy.id, pauseReason: 'strategy_deactivated' },
         strategy,
-        strategyReactivatedEmail,
+        'strategy_reactivated',
         'strategy-reactivated',
       ),
   };

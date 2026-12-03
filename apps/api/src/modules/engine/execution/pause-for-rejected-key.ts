@@ -13,10 +13,11 @@ export type KeyRejection =
 export type KeyRejectionSource = 'order' | 'monitor';
 
 /**
- * Tells the owner that their bot was stopped because the exchange refused its key. It NEVER rejects: the pause is already written, and a mail
- * that cannot go (the provider is down, the owner has no address left) must not undo it or stop the worker's step. It is started, not awaited.
+ * Tells the owner that their bot was stopped because the exchange refused its key, `at` the moment of the stop: it puts the mail in the outbox
+ * (docs/engine.md, ADR-8), a plain write to the database, and the worker's outbox loop sends it with retries. It NEVER rejects: the pause is
+ * already written, and a mail that cannot be queued must not undo it or stop the worker's step.
  */
-export type KeyRejectedNotice = (connectionId: Types.ObjectId) => Promise<void>;
+export type KeyRejectedNotice = (connectionId: Types.ObjectId, at: Date) => Promise<void>;
 
 /** The bot's account as the refusal was met on it. A refusal is written only to the account it was met on. */
 export interface RejectedKeyTarget {
@@ -123,21 +124,18 @@ export const pauseForRejectedKey = async ({
   });
   if (!wasRunning) return 'marked';
 
-  // The stop is written and on the record. The owner is told in the background and never waited for: a slow mail provider must not hold the
-  // step that called this (an order's refusal runs under the bot's lock, one bot after another), and a mail that fails does not undo the stop.
-  const tell = async (): Promise<void> => {
-    try {
-      await notify(target.connectionId);
-    } catch (error) {
-      logger.error(
-        {
-          connectionId: target.connectionId.toString(),
-          error: error instanceof Error ? error.name : 'unknown',
-        },
-        'The notice of a bot stopped for its key threw',
-      );
-    }
-  };
-  void tell();
+  // The stop is written and on the record. The owner's mail goes in the outbox: a write to the database, never a call to a mail provider, so
+  // waiting for it holds nothing (an order's refusal runs under the bot's lock) - and a notice that fails does not undo the stop.
+  try {
+    await notify(target.connectionId, at);
+  } catch (error) {
+    logger.error(
+      {
+        connectionId: target.connectionId.toString(),
+        error: error instanceof Error ? error.name : 'unknown',
+      },
+      'The notice of a bot stopped for its key threw',
+    );
+  }
   return 'paused';
 };

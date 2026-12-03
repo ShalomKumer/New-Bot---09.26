@@ -6,6 +6,8 @@ import { createAuditService } from './modules/audit/audit.service.js';
 import { createRealMoneyGate } from './modules/connections/network/real-money-gate.js';
 import { createKeyRejectedNotice } from './modules/engine/account-monitor/notify-key-rejected.js';
 import { runAccountMonitor } from './modules/engine/account-monitor/run-account-monitor.js';
+import { MAIL_TICK_MS } from './modules/mail-outbox/outbox.constants.js';
+import { sendDueMails } from './modules/mail-outbox/send-due-mails.js';
 import { MONITOR_TICK_MS } from './modules/engine/engine.constants.js';
 import { createEngineLoop, runTick } from './modules/engine/worker-loop.js';
 import { loadEncryptionKey } from './platform/crypto/secret-box.js';
@@ -23,7 +25,8 @@ import { resolveMailer } from './platform/mail/resolve-mailer.js';
  * it, and sends the orders that are due - on the exchanges this deployment has switched on (`BINANCE_NETWORK`). One instance runs.
  *
  * It also runs the account monitor (docs/engine.md, "The account monitor") in a loop of its own, so a slow check of a key never makes a signal
- * or an order wait; both loops stop together, each after the step it is in.
+ * or an order wait, and the outbox of the engine's mails (ADR-8) in a third: the mails are written to the database by whoever changed something,
+ * and only this loop talks to the mail provider. The loops stop together, each after the step it is in.
  */
 const start = async (): Promise<void> => {
   const env = parseEnv(process.env);
@@ -41,16 +44,13 @@ const start = async (): Promise<void> => {
   }
 
   const now = (): Date => new Date();
-  // The mail about a bot stopped for its key: the same mailer and the same letter as the site's (docs/design/emails.md).
-  const notifyKeyRejected = createKeyRejectedNotice({
-    logger,
-    mailer: createLetterMailer({
-      mailer: resolveMailer({ env, logger }),
-      webAppUrl: env.WEB_APP_URL,
-    }),
+  // The mails of the engine leave from here and only from here: the same mailer and the same letter as the site's (docs/design/emails.md).
+  const letters = createLetterMailer({
+    mailer: resolveMailer({ env, logger }),
     webAppUrl: env.WEB_APP_URL,
-    now,
   });
+  // A bot stopped for its key: its owner's mail is put in the outbox, which the third loop below empties.
+  const notifyKeyRejected = createKeyRejectedNotice({ logger });
   const encryptionKey = loadEncryptionKey(env.ENCRYPTION_KEY);
   const audit = createAuditService(logger);
   const deps = {
@@ -72,6 +72,12 @@ const start = async (): Promise<void> => {
     logger,
   });
   monitorLoop.start();
+  const mailLoop = createEngineLoop({
+    tick: () => sendDueMails({ mailer: letters, logger, webAppUrl: env.WEB_APP_URL, now }),
+    intervalMs: MAIL_TICK_MS,
+    logger,
+  });
+  mailLoop.start();
   logger.info(
     {
       nodeEnv: env.NODE_ENV,
@@ -89,7 +95,7 @@ const start = async (): Promise<void> => {
     void (async () => {
       try {
         // The step in progress finishes first, so a shutdown never abandons a half-done send.
-        await Promise.all([loop.stop(), monitorLoop.stop()]);
+        await Promise.all([loop.stop(), monitorLoop.stop(), mailLoop.stop()]);
         await disconnectFromDatabase();
       } catch (error) {
         logger.error(

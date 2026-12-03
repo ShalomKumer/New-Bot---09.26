@@ -94,7 +94,7 @@ Each of these was the recommendation, chosen from options the user was shown.
 1. **An owner who has not accepted the newest documents keeps trading.** The fan-out does not ask about consent (`requireLegalConsent` closes the product routes, but seeing, pausing and deleting a bot stay open, and stopping a bot by itself would drop the exit of an open position). The site keeps asking for the acceptance. The lawyer confirms.
 2. **The bot's mode field exists now.** `mode` (`auto` | `manual`) is optional with no default; only `auto` is traded, and a bot with no mode never is (decision 5 above). A development helper, `pnpm bot:auto -- --email <address> --strategy <key>`, marks one bot automatic: it refuses production and any machine that is not on the testnet, and the change is in the security log (`connection.mode_change`). The real mode change, with the password or the code, comes with `feature/engine-manual-api`.
 3. **An order that was never sent is good for 10 minutes** from the signal's own time (`ORDER_VALIDITY_MS`); after that it is skipped as `stale`. It covers every retry round with room. It never applies to an order that was sent: that one is asked about. _Amended 2026-11-25 (ADR-7):_ the ten minutes still hold while the exchange answers; an order whose exchange does not answer waits instead.
-4. **The mail to the owner about a buy that failed for lack of dollars comes with the outbox** (`feature/engine-durable-mail`). Until then the failure is on the order and in the security log (`connection.order_failed`).
+4. **The mail to the owner about a buy that failed for lack of dollars came with the outbox** (`feature/engine-durable-mail`, row 22 of `docs/design/emails.md`; its words wait for the user's yes). Before it the failure was on the order and in the security log (`connection.order_failed`), and it still is.
 
 ## Decided with the user (2026-11-23, the plan of `feature/engine-manual-api`)
 
@@ -152,6 +152,15 @@ answers to the plan's questions and to the two the advisor raised; each was the 
 3. **One number on the link "בוטים"** counts the proposals and the orders that wait, together.
 4. **Sending an order that waited asks no second question,** like approving a proposal: the card is the confirmation. The price may be far from the alert's;
    the user knows, and the card says the order is a market order that may fill at another price.
+
+## Decided with the user (2026-12-03, the plan of `feature/engine-durable-mail`)
+
+1. **The branch is 3 points and the map 26** (it was 2): the outbox is 2, and 1 is for two mails the engine did not send before - a buy that failed for lack
+   of dollars (decision 4 of 2026-11-23) and an order that waits for its owner (what ADR-7 calls "the owner is told"). The words of both wait for the user's
+   yes (rows 22 and 23 of `docs/design/emails.md`).
+2. **A mail that was sent, or given up, stays in the outbox for seven days** and is then erased by the database. A row names the person by id and never holds an
+   address or any text of theirs: the address is read from the account at the moment of sending.
+3. **The privacy policy does not change** (its version stays): the outbox is the delivery of mails the policy already names. The lawyer's list has it.
 
 ## The order to real money (decided 2026-11-24)
 
@@ -223,7 +232,7 @@ the alert:
 - **The signal:** `dedupeKey` is `<strategy id>:<action>:<the alert's time as an ISO string>`, so the same moment written two ways is one alert; the price is a string on the signal (`Signal.price`), the pair is the strategy's own; `rawPayload` holds the alert without the secret.
 - **The secret:** opened under the strategy's own id, both sides hashed with SHA-256, compared with `timingSafeEqual`; an unknown key spends a comparison of the same cost; a secret that cannot be opened is our fault, logged, and refused like a wrong one.
 - **The security log:** every refusal is a `webhook.refused` entry (failure, the address, the browser string, the strategy when it was found, `metadata.reason` from the closed list) and never the body. The operator's filter has an area for it.
-- **The mail to the operator** (`docs/design/emails.md`, row 20): to every active admin, for a refusal that names a strategy that exists - a wrong secret, a strategy that is not active, the wrong pair, a stale or future time, or a message of the right key whose shape is broken (the usual mistake of an indicator, sent without the secret being checked) - at most once an hour per strategy: the claim is one atomic update of `Bot.lastRefusalAlertAt` (hidden from the API's answers), so two refusals at once send one mail. A stranger's address, an unknown key and a body that is not JSON are in the log only. Fire and forget until `feature/engine-durable-mail`: the hour is spent even when the mail fails.
+- **The mail to the operator** (`docs/design/emails.md`, row 20): to every active admin, for a refusal that names a strategy that exists - a wrong secret, a strategy that is not active, the wrong pair, a stale or future time, or a message of the right key whose shape is broken (the usual mistake of an indicator, sent without the secret being checked) - at most once an hour per strategy: the claim is one atomic update of `Bot.lastRefusalAlertAt` (hidden from the API's answers), so two refusals at once send one mail. A stranger's address, an unknown key and a body that is not JSON are in the log only. Since `feature/engine-durable-mail` the mail goes through the outbox (ADR-8): the API claims the hour and puts one row for each admin, and the worker sends it with retries, so the hour is no longer spent on a mail that was lost.
 - **The sender:** `SIGNAL_SECRET=<secret> pnpm signal:send -- --key <key> --action buy|sell --ticker <PAIR> --price <price>`. It reads the secret from the environment only (the arguments have no option for it), builds the alert with the same schema, sends only to this machine (`http://localhost`, `127.0.0.1`, `[::1]`) and never runs in production.
 - **Checked against TradingView's page (2026-11-22):** the four addresses; `application/json` only for a message that is valid JSON, `text/plain` for anything else; ports 80 and 443 only; a request that takes over three seconds is cancelled; no IPv6; webhook alerts need two-factor on the TradingView account. **Not confirmed by that page:** the placeholders `{{strategy.order.action}}` and `{{timenow}}` and the format of the latter (the schema needs UTC with a `Z`), and what TradingView does after a failed request (the page says only that a webhook may occasionally fail). The first real alert in stage 7 settles both: if `{{timenow}}` arrives in another shape the intake refuses every alert as `invalid_alert`, and the operator's mail says so.
 - **A cost the user chose to keep:** TradingView's own page advises against credentials in an alert message, and it has no header to carry one. The secret stays in the body (decision 8); the page that shows the message says who can see it, and replacing the secret is the answer to an exposure.
@@ -403,7 +412,7 @@ Planned on Opus, approved by the user, built on Sonnet; one advisor call before 
 - **Approving a proposal** of a market whose series reached `down` is refused (`409 EXCHANGE_NOT_ANSWERING`), like a renewal: the order could only wait and come back.
 - **A rejected key at a read** (the balance, before a send) now marks the account unusable and ends the order `rejected`, as a refused send did. Before this branch it looked like an exchange that could not be asked, and was tried until the order went stale.
 - **The web app** has only the words for the new state, the new skip reasons, the new codes and the new log actions. There is no page for a held order yet. _(The pages came with `feature/web-connectivity`, below.)_
-- **Known limits, said plainly:** no mail tells the owner that an order waits (the outbox is `feature/engine-durable-mail`; the pages came with `feature/web-connectivity`); renewing an order of the real market asks no password or code, like approving a proposal; an order with no time limit can be renewed days later at the price of that moment (the page must show the alert's time); the check is a public ping, so an exchange that answers it and refuses orders is found only by the orders themselves (the series carries on, and each order is held after ten failures of its own); while a market is failing, orders already sent are not asked about until its check passes; only the worker reports to a market's health (a ban the API meets while checking a key is not seen by it until the worker meets it); a held sell is cancelled by a newer buy even when its owner still holds the coin (the exception for a skipped sell belongs to the branch where proposals stop expiring); a recovery waits for any signal of a waiting order's strategy that is still being fanned out, so one stuck signal keeps its whole market `recovering` until the reaper ends it (about ten minutes: five tries of two minutes); with two workers, a `Retry-After` reported while the market is `recovering`, or late while it is `retrying`, may not be kept; a step that keeps throwing for one order keeps its market's recovery from finishing (it is logged at error level).
+- **Known limits, said plainly:** an order that waits only because its exchange does not answer (still `pending`) is told to its owner on the site alone - the mail of `feature/engine-durable-mail` goes when it becomes `held`; renewing an order of the real market asks no password or code, like approving a proposal; an order with no time limit can be renewed days later at the price of that moment (the page must show the alert's time); the check is a public ping, so an exchange that answers it and refuses orders is found only by the orders themselves (the series carries on, and each order is held after ten failures of its own); while a market is failing, orders already sent are not asked about until its check passes; only the worker reports to a market's health (a ban the API meets while checking a key is not seen by it until the worker meets it); a held sell is cancelled by a newer buy even when its owner still holds the coin (the exception for a skipped sell belongs to the branch where proposals stop expiring); a recovery waits for any signal of a waiting order's strategy that is still being fanned out, so one stuck signal keeps its whole market `recovering` until the reaper ends it (about ten minutes: five tries of two minutes); with two workers, a `Retry-After` reported while the market is `recovering`, or late while it is `retrying`, may not be kept; a step that keeps throwing for one order keeps its market's recovery from finishing (it is logged at error level).
 
 ### What `feature/web-connectivity` built (2026-11-26)
 
@@ -415,7 +424,7 @@ Planned on Opus, approved by the user, built on Sonnet; one advisor call before 
 - **Why the words are what they are:** an order is held for more than one reason (the exchange did not answer, nobody watched it, it failed ten times itself), so the card says there was trouble with the connection and not that the exchange did not answer; no interval of the check is named, because an exchange may ask to be left alone for longer; an automatic order only "may" run by itself; after a renewal it waits to be sent; `EXCHANGE_NOT_ANSWERING` was reworded because the refusal also holds while the connection comes back, which has words of its own.
 - **Seen in a browser:** the real app with made-up data on a temporary page that was then deleted (1280 and 375 px, light and dark, the keyboard). It found two things, both fixed: an automatic bot's line "every signal becomes an order without approval" read as a contradiction under a card asking for a decision, and while the connection came back a closed button still said there was trouble. Left as it is: a closed orange button looks pressed more than closed (the DNA's rule), and on a phone the exchange note pushes the card below the first screen.
 - **Reviews:** `/code-review` found two, both fixed with a test: a refused decision whose card went took its reason with it and left the focus on the page body (also true of a proposal until now), and a failed reread said a decision was saved when none had been. `/security-review` found nothing.
-- **Known limits, said plainly:** the pages read when they load, so what arrives while one is open does not appear (rule 27 of `docs/design/data-pages.md`), and a closed button opens only after the page is read again (its words say so); no mail tells the owner that an order waits (`feature/engine-durable-mail`); renewing an order of the real market asks no password or code, like approving a proposal; not seen with a signed-in account against the real API, nor with a screen reader or a phone.
+- **Known limits, said plainly:** the pages read when they load, so what arrives while one is open does not appear (rule 27 of `docs/design/data-pages.md`), and a closed button opens only after the page is read again (its words say so); the owner is mailed when an order becomes `held` (`feature/engine-durable-mail`), not while it only waits for the exchange; renewing an order of the real market asks no password or code, like approving a proposal; not seen with a signed-in account against the real API, nor with a screen reader or a phone.
 
 ## ADR-7: an exchange that does not answer (`feature/engine-connectivity`)
 
@@ -457,9 +466,74 @@ Two forces shape the design. Binance counts its limits by the **address of the s
 
 ### Consequences
 
+_Amended 2026-12-03 (`feature/engine-durable-mail`):_ "the owner is told" is the site's note while an order only waits (`pending` on a market that does not answer), and a mail through the outbox when the order becomes `held` - it is the hold that changes what will happen to the bot. No mail goes at `down` for an order that is still trying.
+
 - **Easier:** an outage costs the exchange one request for each check, however many people it touches; what waited and why is on each order and in the security log.
 - **Harder:** there is one more state to word on a page, and two more numbers a person may meet (ten tries, 24 hours); a market's pause also delays the question about sent orders until its check passes.
 - **Revisit:** the numbers with real traffic; whether the check should also look at the exchange's own system status on mainnet (`/sapi/v1/system/status`, not on the testnet); the mail of an action that waits (the outbox).
+
+## ADR-8: the outbox of the engine's mails (`feature/engine-durable-mail`)
+
+**Status:** Accepted (the plan of `feature/engine-durable-mail`, approved by the user on 2026-12-03, with the advisor's points and the user's three answers). **Deciders:** the user.
+
+### Context
+
+Until this branch the engine's mails were fire and forget: a mail started in the process that wrote the change, and lost when the provider did not answer or the process stopped in the middle. That was
+a known loss while the notice on the site was the reliable channel (the mail of a bot stopped for its key, of a strategy switched off or back on, and of a refused alert to the operator). Two more mails are due and cannot be lost
+either: a buy that failed for lack of dollars, and an order that waits for its owner.
+
+### Decision
+
+- **One collection, `MailOutbox`.** A row is one mail to one person: its kind (a closed list, `outbox-kinds.ts`), the person's id, the facts of the event (ids, a closed reason, a time - each kind has its own strict shape),
+  the moment the event happened (`occurredAt`), a key, and the delivery's own state (`queued`, `sent`, `given_up`, the tries, the next try, a lease, the name of the last failure).
+- **No address and no words of a person in a row.** What the letter says is built at the moment of sending from the account and the order as they are THEN (the address, the name, the label of the sub-account, the
+  strategy's name), but the time it prints is the event's own `occurredAt`, so a mail that went three hours late still says when it happened. A person whose account is gone, closing or suspended (and an operator who is
+  no longer an active, verified admin) gets nothing, and the row is deleted at once, not kept for seven days.
+- **The key names the event, not only its subject,** under a unique index: a bot paused for its key twice, an order held, renewed and held again, a strategy switched off, on and off within the week each make two mails. The same event
+  twice makes one row.
+- **Enqueueing is a plain database write** that never fails the step that called it (it is logged by the name of the error only). Who is mailed is decided then (the owners of a strategy's bots as they are; the active
+  verified admins, after the hourly claim of a refused alert, which stays where it is); whether and where is decided when it is sent. An order's mail is written only when the write that moved the order succeeded, and the mail of a
+  failed buy only for a buy.
+- **The worker is the one that sends,** in a loop of its own beside the signals and the monitor. It takes a mail with one atomic `findOneAndUpdate` and a lease longer than the timeout of the provider, at most 20 in a tick, in the
+  order of their next try. A failed try is tried again after 1, 2, 4 ... up to 60 minutes, and a mail is given up 24 hours after the event, with the name of the failure on the row and in the log (never the address).
+  The delivery is **at least once**: a worker that stops after the provider took a mail sends it again when the lease ends. A mail twice is better than none.
+- **Only the engine's mails go through it.** A mail that carries a single-use link (verification, reset, an address change, a deletion, a copy of the data) stays a direct send: the outbox would hold a content the database must
+  never keep, and a person waiting for a link wants the answer at once.
+- **Seven days after it was sent or given up a row is erased** by a TTL on `doneAt` (set on those two states only, so a waiting row can never expire). The collection is in the personal-data map and goes with the account.
+
+### Options considered
+
+| Option                                           | Why not                                                                                                                                             |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Retries inside the process that wrote the change | A process that stops loses every mail it was holding, and a slow provider holds the step that called it (an order refusal runs under the bot lock). |
+| A queue library or a message service             | One more thing to run and secure, for a few mails a day; ADR-3 already decided that the queue is MongoDB.                                           |
+| The rendered letter in the row                   | The address and the body would sit in the database for days: personal data that exists nowhere else, and a text that may be stale when it goes.     |
+| The address in the row                           | An address changed or a deletion during the wait would still be mailed; the outbox would be a second copy of an address to find and erase.          |
+| A row kept for ever                              | Nobody reads the history, and L8 asks for only what is needed.                                                                                      |
+
+### Consequences
+
+- **Easier:** a provider that is down for an hour loses nothing; every mail has a record of whether it left (a row, a try count, a failure name); the step that stops a bot or holds an order never waits for a mail.
+- **Harder:** a mail may arrive twice, and up to a minute after the event; one more collection to classify, index and erase; the tests drain the outbox with a helper where they used to read what was sent.
+- **Not built, said plainly:** an order that waits only because its exchange does not answer (still `pending`) gets no mail - the notice at `down` is the site, and the mail goes when the order becomes `held`. The bounces and complaints of a real provider are stage 7.
+- **Revisit:** the seven days and the 24 hours with real traffic; a digest instead of one mail for each order when many are held at once.
+
+### What `feature/engine-durable-mail` built (2026-12-03)
+
+- **The outbox** (`apps/api/src/modules/mail-outbox/`): `outbox.model.ts` (`MailOutbox`, four indexes, the TTL on `doneAt`), `outbox-kinds.ts` (the closed list of six kinds, the request shape of each, the key
+  of an event), `enqueue-mail.ts` (a plain write that never rejects; `enqueueMails` for the owners of a strategy), `claim-due-mail.ts` (one atomic claim with a 60-second lease), `send-due-mails.ts` (the tick: at most 20
+  mails, the retry schedule of `retry-schedule.ts`, the give-up after 24 hours, a row of a person who is gone deleted at once), `build-outbox-letter.ts` (the letter of each kind from the account and the order as they are
+  now, with the time of the event) and `order-letters.ts` (the two new letters). The worker runs it as a third loop (`MAIL_TICK_MS`, five seconds) beside the signals and the monitor, through the same letter mailer.
+- **The three senders now only queue:** `createKeyRejectedNotice` (the seam is `(connectionId, at)` and `pauseForRejectedKey` awaits it - it is a database write), `createBotNotifier` (one row for each user of the strategy,
+  one moment for the whole change) and `createRefusalNotifier` (the hourly claim stays in the API, one row for each active, verified admin). Their `mailer` option is gone.
+- **The two new mails:** `failOrder` queues the mail of a buy that failed for lack of dollars (a buy only, once for each order: its key is the order), and `holdOrder` queues the mail of an order that waits for its owner,
+  only when the write that held it succeeded. Rows 22 and 23 of `docs/design/emails.md`; **their words wait for the user's yes.**
+- **Personal data:** `MailOutbox` is in the map as `security-state`, owned by `userId`, erased with the account (the deletion test seeds a row for the account and for a stranger). The privacy policy is unchanged (the lawyer's list has it).
+- **Tests:** the outbox's own (claim, retries, give-up, the time of the event printed and not the time of sending - mutation-checked, a worker that stops, a gone or suspended person, a hostile name), the three notifiers,
+  the two new mails in `run-orders` and `outage-flow`, the catalog of twenty-three letters, and the routes that used to read what was sent (they drain the outbox with `test/outbox.ts`).
+- **For the owner of the site:** run `pnpm db:indexes` before the production worker restarts (new indexes, the TTL among them), and restart the worker and `pnpm dev`; the worker gets its mail settings from the same `api.env` as the API.
+- **Known limits, said plainly:** a mail may arrive twice (at least once) and up to a minute late; an order that only waits for its exchange is told on the site and not by mail; the order's letter says what the order is
+  when the mail is sent, so an order that was closed meanwhile has no mail (the row is deleted); the bounces and complaints of a real provider are stage 7; the words of rows 21, 22 and 23 wait for the user.
 
 ## The account monitor
 
@@ -468,7 +542,7 @@ Two forces shape the design. Binance counts its limits by the **address of the s
    - the account becomes unusable;
    - the bot is paused with a pause reason of its own (`key_rejected`), so it does not start again by itself when the link comes back;
    - the event is audited (`connection.key_rejected`, with where it was met and why);
-   - the owner is told on the site ("אין קישוריות", built) and by mail.
+   - the owner is told on the site ("אין קישוריות", built) and by mail (through the outbox, ADR-8).
 2. **The owner turns the bot back on.** A bot the system stopped, for a bad key or for this reason, returns to `paused` after a verified
    replacement of its key, and never straight to `active` (the rule of a strategy that comes back, `docs/roadmap.md`, "After that").
 3. **The checks keep within the exchange's request weight.** One check a day for each bot, and no more than 20 checks a minute for the
@@ -514,9 +588,10 @@ agent once on the finished diff; measured as 3 points.
   - A key can stay refused for up to a day before the monitor sees it; an order meets it sooner and stops the bot the same way, at once.
   - A server whose address changes on the real market makes Binance refuse every restricted key: every bot of the real market is paused,
     and every owner is mailed. That is the rule working; the owner of the site is the only owner of real money today.
-  - The mail is fire-and-forget until `feature/engine-durable-mail`: it is started after the stop is written and never waited for (an
-    order's refusal runs under the bot's lock, and a slow mail provider must not hold the bots after it); the site's note is the reliable
-    channel.
+  - The mail goes through the outbox (`feature/engine-durable-mail`, ADR-8): after the stop is written, one row is put in `MailOutbox` - a plain
+    database write that is awaited and never fails the step (an order's refusal runs under the bot's lock, and a slow mail provider must not hold the
+    bots after it, which is why the provider is the worker's loop and not this step) - and the worker sends it with retries; the letter prints the moment
+    of the stop. The site's note stays the other channel.
   - A refusal that is systematic pauses every bot it touches, one by one: a signing bug (`-1022`), a new permission flag of Binance that
     counts as `tooBroad`, or a change of the server's address. There is no circuit breaker; each stop is on the record and mailed.
   - A bot that is `active` with an unusable account (a legacy of the order path before this branch) is checked like any other and paused
@@ -529,13 +604,14 @@ agent once on the finished diff; measured as 3 points.
 
 ## Mail
 
-- **Until `feature/engine-durable-mail`, the engine's mails are fire-and-forget**, like the mail of a strategy that was switched off
-  today. They are: an order that failed for lack of dollars, a bot paused by the monitor, a strategy switched off or back on. A process
-  that dies in the middle of sending loses them, and the notice on the site is the reliable channel. This is a known loss, and no worse
-  than today.
-- **The outbox comes with that branch.** It is a collection of mails to send, with retries. It holds addresses, so it is personal data
-  (L8, L9): it is classified in the map, erased with the account, and a sent row is removed after a period set in the branch's plan. In
-  development the console mailer still prints the mails; a real provider is stage 7.
+- **The engine's mails go through the outbox** (`feature/engine-durable-mail`, ADR-8): a bot stopped for its key, a strategy switched off or back on, a
+  refused alert to the operator, a buy that failed for lack of dollars, and an order that waits for its owner. The step that decides puts a row in
+  `MailOutbox`; the worker's mail loop sends it with retries (1, 2, 4 ... 60 minutes, given up 24 hours after the event). A process that dies in the middle
+  loses nothing; a mail may arrive twice.
+- **The row holds no address and no word of a person** (L8, L9): it is classified in the map as `security-state`, erased with the account, and erased by the
+  database seven days after it was sent or given up. The address, the name and the label are read from the account when the mail is sent.
+- **A mail with a single-use link is not here.** Verification, reset, an address change, the copy of the data and the deletion are sent at once by the request
+  that asks for them. In development the console mailer still prints the mails; a real provider (bounces, complaints) is stage 7.
 
 ## Rules every branch keeps
 
@@ -694,7 +770,7 @@ The worker can die at any moment, and the exchange's replies can be lost after i
 - **Harder:** a person who looks at an order sees states they have to be told about; stage 6 words them. A sent order of a bot that moved cannot be resolved.
 - **Revisit:** the numbers (`engine.constants.ts`) with real traffic; whether an `unconfirmed` order should pause its bot (the pause reason `key_rejected` exists since `feature/engine-account-monitor`, but an `unconfirmed` order says nothing about the key).
 
-## The map (25 points)
+## The map (26 points)
 
 In this order; each branch is planned and approved on its own, and the map changes only with the user's yes. Sizes count 1 / 2 / 3.
 
@@ -708,7 +784,7 @@ In this order; each branch is planned and approved on its own, and the map chang
 | 6   | `feature/engine-connectivity`    | 3      | What happens when an exchange does not answer: one series of tries for each exchange and network, the actions that wait, the 24-hour rule, the cancel of opposite actions, and the API to renew or give up (ADR-7)                                                                                                        | L1, L8, L9, S1, S3, S4, H1 | Yes (money)          |
 | 7   | `feature/web-connectivity`       | 3      | The pages of the branch above: what waits for the exchange and what waits for its owner, renew and give up; and a read of which exchange of the person's bots does not answer (`GET /api/exchange-status`)                                                                                                                | A1, A3, A4, A5, H1, S3, S9 | No (pages, one read) |
 | 8   | `feature/engine-account-monitor` | 3      | The check of each key once a day and its pause reason, the way back to `paused`, the notice on the site                                                                                                                                                                                                                   | L8                         | Decided in its plan  |
-| 9   | `feature/engine-durable-mail`    | 2      | The outbox with retries for every mail the engine sends, classified and erased with the account                                                                                                                                                                                                                           | L8, L9                     | No                   |
+| 9   | `feature/engine-durable-mail`    | 3      | The outbox with retries for every mail the engine sends (ADR-8), classified and erased with the account, and two mails the engine did not send before: a buy that failed for lack of dollars and an order that waits for its owner                                                                                        | L1, L8, L9, H1, A4         | No                   |
 
 Why this order:
 
@@ -727,6 +803,6 @@ Why this order:
   - ~~the freshness window of an alert~~ and ~~the limits of the webhook~~ (settled in the intake's plan, above);
   - the limits of approval and of the mode change;
   - the monitor's period;
-  - how long a sent mail stays in the outbox.
+  - ~~how long a sent mail stays in the outbox~~ (seven days, settled in the plan of `feature/engine-durable-mail`, above).
 - **A release condition, not a stage-5 task:** nothing checks that a key belongs to a sub-account and not to the main account
   (`docs/roadmap.md`, "Release conditions").

@@ -1,0 +1,113 @@
+import type { OrderSide } from '@app/shared';
+import type { Letter, Line } from '../../platform/mail/letter/letter.types.js';
+import { line, ltr, singleLine, strong } from '../../platform/mail/letter/runs.js';
+import type { OrderHeldReason } from './outbox-kinds.js';
+
+/** Who an order's mail goes to: the bot's owner. */
+export interface OrderMailRecipient {
+  readonly email: string;
+  readonly displayName: string;
+}
+
+/** What an order's mail says about the order: the owner's own words (the label), the operator's (the strategy) and the pair. */
+export interface OrderMailFacts {
+  readonly strategyName: string;
+  readonly accountLabel: string;
+  readonly symbol: string;
+  readonly side: OrderSide;
+}
+
+/** Why both mails came. */
+const BECAUSE_A_BOT = 'קיבלת את ההודעה כי יש לך בוט על האסטרטגיה הזו.';
+
+const SIDE_WORDS: Readonly<Record<OrderSide, string>> = { buy: 'קנייה', sell: 'מכירה' };
+
+/** Why an order waits for its owner, in our own words: never the exchange's. */
+const HELD_REASON_WORDS: Readonly<Record<OrderHeldReason, Line>> = {
+  too_old: line('ההתראה בת יותר מ-24 שעות, ולכן המערכת לא שולחת אותה מעצמה.'),
+  exchange_failures: line('הבורסה לא ענתה לניסיונות החוזרים לשלוח אותה.'),
+  owner_decides: line('ההחלטה לשלוח אותה היא שלך, והבורסה לא ענתה כשניסינו לשלוח.'),
+  unwatched: line('המערכת לא עקבה אחרי הבורסה זמן מה, והפקודה כבר ישנה מדי כדי שתישלח מעצמה.'),
+};
+
+/**
+ * To the owner of a bot whose BUY ended because the sub-account had too few dollars (row 22 of `docs/design/emails.md`). Nothing was bought, the bot
+ * goes on, and the order is final: the next alert is judged on its own. Said about money, so the button is an outline one and there is no Or. The
+ * strategy's name is the operator's text and the label the owner's: each kept on one line and never markup. The words wait for the user's yes.
+ */
+export const buyFailedNoFundsEmail = (
+  user: OrderMailRecipient,
+  facts: OrderMailFacts,
+  botUrl: string,
+  at: Date,
+): Letter => {
+  const name = singleLine(facts.strategyName);
+  return {
+    to: user.email,
+    subject: `הקנייה של הבוט על "${name}" לא בוצעה: אין מספיק דולרים`,
+    preheader: 'לא נקנה דבר, והבוט נשאר פועל.',
+    heading: 'הקנייה לא בוצעה',
+    greet: user.displayName,
+    lines: [
+      line(
+        'הבוט שלך על האסטרטגיה ',
+        strong(`"${name}"`),
+        ' ניסה לקנות ',
+        ltr(facts.symbol),
+        ' בתת-החשבון ',
+        strong(`"${singleLine(facts.accountLabel)}"`),
+        ', ולא היו שם מספיק דולרים לקנייה.',
+      ),
+      line('לא נקנה דבר, והבוט נשאר פועל.'),
+    ],
+    note: line('הפקודה הזו לא תישלח שוב. ההתראה הבאה של האסטרטגיה תיבדק מחדש מול היתרה.'),
+    action: { label: 'לצפייה בבוט', url: botUrl, kind: 'outline' },
+    times: [{ kind: 'done', verb: 'נכשלה', at }],
+    reason: BECAUSE_A_BOT,
+    or: null,
+  };
+};
+
+/**
+ * To the owner of a bot with an order that was not sent and now waits for them (row 23): they send it or give it up on the bot's card. Said about
+ * money, so the button is an outline one and the note says that a market order may fill at another price than the alert's. No Or. The words wait
+ * for the user's yes.
+ */
+export const orderHeldEmail = (
+  user: OrderMailRecipient,
+  facts: OrderMailFacts,
+  reason: OrderHeldReason,
+  botUrl: string,
+  at: Date,
+): Letter => {
+  const name = singleLine(facts.strategyName);
+  return {
+    to: user.email,
+    subject: `פקודה של הבוט על "${name}" מחכה להחלטה שלך`,
+    preheader: 'היא לא נשלחה לבורסה. אפשר לשלוח אותה או לוותר עליה.',
+    heading: 'פקודה מחכה לך',
+    greet: user.displayName,
+    lines: [
+      line(
+        `פקודת ${SIDE_WORDS[facts.side]} `,
+        ltr(facts.symbol),
+        ' של הבוט שלך על האסטרטגיה ',
+        strong(`"${name}"`),
+        ' בתת-החשבון ',
+        strong(`"${singleLine(facts.accountLabel)}"`),
+        ' לא נשלחה לבורסה, והיא מחכה להחלטה שלך.',
+      ),
+      HELD_REASON_WORDS[reason],
+    ],
+    note: line('זו פקודת שוק: אם תשלח אותה, היא עלולה להתמלא במחיר שונה מזה שבהתראה.'),
+    action: { label: 'לצפייה בבוט', url: botUrl, kind: 'outline' },
+    after: [
+      line(
+        'בכרטיס הבוט אפשר לשלוח את הפקודה או לוותר עליה. התראה חדשה של האסטרטגיה עשויה לסגור אותה, ואז היא לא תוצע יותר.',
+      ),
+    ],
+    times: [{ kind: 'done', verb: 'נעצרה', at }],
+    reason: BECAUSE_A_BOT,
+    or: null,
+  };
+};

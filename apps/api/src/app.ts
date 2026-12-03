@@ -139,7 +139,7 @@ export const createApp = ({
 
   // The webhook TradingView calls. Mounted BEFORE the global limiter and parser on purpose: it has its own limits (per strategy,
   // not per address - TradingView's four addresses carry every strategy) and its own parser (docs/engine.md, "The alert contract").
-  const refusalNotifier = createRefusalNotifier({ env, logger, mailer: letters });
+  const refusalNotifier = createRefusalNotifier({ logger });
   app.use(
     '/api/webhooks',
     createWebhookRouter({
@@ -312,7 +312,7 @@ export const createApp = ({
   const botService = createBotService({
     env,
     logger,
-    notifier: createBotNotifier({ env, logger, mailer: letters }),
+    notifier: createBotNotifier({ logger }),
   });
   app.use(
     '/api/admin/bots',
