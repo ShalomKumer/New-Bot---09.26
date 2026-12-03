@@ -28,6 +28,7 @@ import { BotModel } from '../../bots/bot.model.js';
 import { ConnectionModel } from '../../connections/connection.model.js';
 import { ContactMessageModel } from '../../contact/contact-message.model.js';
 import { ContactReplyModel } from '../../contact/contact-reply.model.js';
+import { MailOutboxModel } from '../../mail-outbox/outbox.model.js';
 import { ConsentModel } from '../../legal/consent.model.js';
 import { OrderModel } from '../../orders/order.model.js';
 import { ProposalModel } from '../../proposals/proposal.model.js';
@@ -678,6 +679,16 @@ describe('what is erased, and what is kept', () => {
       tokenHash: hash(`t${tag}`),
       sessionVersion: 0,
       expiresAt: soon(),
+    });
+    // A mail the engine owes this person (ADR-8): it names them by id and holds no address, and it goes with the account.
+    await MailOutboxModel.create({
+      kind: 'strategy_reactivated',
+      userId,
+      key: `strategy_reactivated:${new Types.ObjectId().toString()}:${tag}`,
+      subjectId: new Types.ObjectId(),
+      strategyName: 'a strategy',
+      occurredAt: new Date(),
+      nextAttemptAt: new Date(),
     });
     await DeleteAccountTokenModel.create({
       userId,
