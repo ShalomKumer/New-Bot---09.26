@@ -481,6 +481,25 @@ describe('the letter of each kind is built from what is true when it is sent', (
       expect(memory.sent[0]?.text).toContain('לא נקנה דבר');
     });
 
+    it('that waits for its owner is dropped once the order no longer waits: renewed, closed by a newer alert, or sent', async () => {
+      const memory = createMemoryMailer();
+      for (const status of ['pending', 'skipped', 'filled'] as const) {
+        const { order, user } = await anOrder({ status });
+        await queue({
+          kind: 'order_held',
+          userId: user._id,
+          orderId: order._id,
+          reason: 'too_old',
+          occurredAt: T0,
+        });
+      }
+
+      const result = await drainOutbox({ mailer: memory, now });
+
+      expect(result).toMatchObject({ sent: 0, dropped: 3 });
+      expect(memory.sent).toEqual([]);
+    });
+
     it('is dropped when the order is gone, or is not that person’s', async () => {
       const memory = createMemoryMailer();
       const mine = await anOrder();

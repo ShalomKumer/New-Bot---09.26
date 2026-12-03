@@ -71,9 +71,11 @@ export const buildOutboxLetter = async (
     case 'buy_failed_no_funds':
     case 'order_held': {
       const order = await OrderModel.findOne({ _id: row.subjectId, userId: row.userId })
-        .select('connectionId strategyId accountLabel symbol side')
+        .select('connectionId strategyId accountLabel symbol side status')
         .lean();
       if (order === null) return null;
+      // An order that was renewed, closed by a newer alert or sent meanwhile no longer waits: the mail would tell its owner to decide about nothing.
+      if (row.kind === 'order_held' && order.status !== 'held') return null;
       const name = await strategyName(order.strategyId);
       if (name === null) return null;
       const facts = {

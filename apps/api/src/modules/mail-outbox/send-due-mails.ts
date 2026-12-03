@@ -96,30 +96,41 @@ export const sendDueMails = async ({
     } catch (error) {
       const name = error instanceof Error ? error.name : 'unknown';
       const failedAt = now();
-      if (isTooOld(mail.occurredAt, failedAt)) {
-        await finish(mail, 'given_up', failedAt, name);
-        givenUp += 1;
+      try {
+        if (isTooOld(mail.occurredAt, failedAt)) {
+          await finish(mail, 'given_up', failedAt, name);
+          givenUp += 1;
+          logger.error(
+            { kind: mail.kind, attempts: mail.attempts, error: name },
+            'A mail was given up after its last try failed',
+          );
+          continue;
+        }
+        await MailOutboxModel.updateOne(
+          { _id: mail._id, status: 'queued' },
+          {
+            $set: {
+              nextAttemptAt: new Date(failedAt.getTime() + retryDelayMs(mail.attempts)),
+              lastError: name,
+            },
+            $unset: { leaseUntil: 1 },
+          },
+        );
+        retried += 1;
         logger.error(
           { kind: mail.kind, attempts: mail.attempts, error: name },
-          'A mail was given up after its last try failed',
+          'A mail could not be sent; it will be tried again',
         );
-        continue;
-      }
-      await MailOutboxModel.updateOne(
-        { _id: mail._id, status: 'queued' },
-        {
-          $set: {
-            nextAttemptAt: new Date(failedAt.getTime() + retryDelayMs(mail.attempts)),
-            lastError: name,
+      } catch (writeError) {
+        // The outcome could not be written: the lease runs out and the mail is tried again; the rest of the tick still goes.
+        logger.error(
+          {
+            kind: mail.kind,
+            error: writeError instanceof Error ? writeError.name : 'unknown',
           },
-          $unset: { leaseUntil: 1 },
-        },
-      );
-      retried += 1;
-      logger.error(
-        { kind: mail.kind, attempts: mail.attempts, error: name },
-        'A mail could not be sent; it will be tried again',
-      );
+          'The outcome of a mail could not be recorded',
+        );
+      }
     }
   }
 
