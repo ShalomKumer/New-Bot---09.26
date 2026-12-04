@@ -65,7 +65,7 @@ export const createEngineHarness = () => {
     /** The market the bot is on, and the one the fake exchange is the exchange of. */
     network?: ExchangeNetwork;
   } = {}) => {
-    const exchange = createFakeExchange(balances, network);
+    const exchange = createFakeExchange(balances, network, now);
     const strategy = await seedStrategy();
     const user = await seedUser();
     const bot = await seedBot({

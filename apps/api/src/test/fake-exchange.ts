@@ -8,6 +8,7 @@ import {
 } from '../exchanges/adapter.js';
 import {
   ExchangeOrderError,
+  type AccountTrade,
   type PlacedOrder,
   type SymbolRules,
 } from '../exchanges/exchange-order.types.js';
@@ -32,6 +33,18 @@ export type Behaviour =
   | { type: 'never_placed' }
   | { type: 'hidden' }
   | { type: 'plain_error' };
+
+/** One trade the exchange holds for the account: what a fill leaves behind, stamped with the test's clock. */
+export interface HeldTrade extends AccountTrade {
+  readonly symbol: string;
+  readonly at: Date;
+}
+
+/** One call to the trades read, as the exchange saw it. */
+export interface TradesRead {
+  readonly symbol: string;
+  readonly since: Date;
+}
 
 /** One call to a placement method, as the exchange saw it. */
 export interface Placement {
@@ -79,6 +92,17 @@ export interface FakeExchange {
   failReads: boolean;
   /** When true, a balance or a rules read cannot be answered. */
   failFacts: boolean;
+  /**
+   * The trades the account holds. EVERY fill leaves one - an order whose reply was lost or whose lookup is hidden too - stamped with the
+   * test's clock; a test may add one of its own (a trade the owner made by hand) or take them away.
+   */
+  trades: HeldTrade[];
+  /** When true, the question "what did the account trade?" cannot be answered (with the reason of `failureReason`). */
+  failTrades: boolean;
+  /** When true, the trades answer says it may be only part of them (a full page). */
+  tradesIncomplete: boolean;
+  /** Every call to the trades read, in order. */
+  readonly tradeReads: TradesRead[];
   /** Why a failed read failed: by default the exchange is not answering. */
   failureReason: ExchangeAdapterFailureReason;
   /** When true, the exchange does not answer the question of whether it is there. */
@@ -108,6 +132,8 @@ export const createFakeExchange = (
   balances: Record<string, string> = { USDT: '100', BTC: '0' },
   /** The market this stand-in is the exchange of: the registry resolves it only for a bot and an order of that market. */
   network: ExchangeNetwork = 'testnet',
+  /** The test's clock, which stamps the trades. */
+  now: () => Date = () => new Date(),
 ): FakeExchange => {
   const hidden = new Set<string>();
   const fake: FakeExchange = {
@@ -119,6 +145,10 @@ export const createFakeExchange = (
     rules: BTCUSDT_RULES,
     failReads: false,
     failFacts: false,
+    trades: [],
+    failTrades: false,
+    tradesIncomplete: false,
+    tradeReads: [],
     failureReason: 'unreachable',
     failPing: false,
     pings: 0,
@@ -168,6 +198,14 @@ export const createFakeExchange = (
     };
     fake.orders.set(request.clientOrderId, order);
     fake.fills.push(order);
+    if (Number(order.executedQuantity) > 0) {
+      fake.trades.push({
+        symbol: request.symbol,
+        exchangeOrderId: order.exchangeOrderId,
+        side,
+        at: now(),
+      });
+    }
     if (order.state === 'filled' || order.state === 'closed') {
       const [spent, got] = side === 'buy' ? (['USDT', 'BTC'] as const) : (['BTC', 'USDT'] as const);
       fake.balances.set(spent, subtract(fake.balances.get(spent) ?? '0', order.executedQuantity));
@@ -224,6 +262,17 @@ export const createFakeExchange = (
       if (fake.failReads) return Promise.reject(new ExchangeAdapterError(fake.failureReason));
       if (hidden.has(clientOrderId)) return Promise.resolve(null);
       return Promise.resolve(fake.orders.get(clientOrderId) ?? null);
+    },
+    getTradesSince: (credentials, symbol, since) => {
+      fake.seen.push(credentials);
+      fake.tradeReads.push({ symbol, since });
+      if (fake.failTrades) return Promise.reject(new ExchangeAdapterError(fake.failureReason));
+      return Promise.resolve({
+        trades: fake.trades
+          .filter((trade) => trade.symbol === symbol && trade.at.getTime() >= since.getTime())
+          .map(({ exchangeOrderId, side }) => ({ exchangeOrderId, side })),
+        complete: !fake.tradesIncomplete,
+      });
     },
   };
   return fake;

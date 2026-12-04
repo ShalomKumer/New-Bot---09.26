@@ -5,6 +5,7 @@ import { checkAvailability } from './binance-availability.js';
 import { createBinanceHttp } from './binance-http.js';
 import { createBinanceOrders } from './binance-orders.js';
 import { createSymbolRulesReader } from './binance-symbol-rules.js';
+import { createBinanceTrades } from './binance-trades.js';
 
 export { BINANCE_TESTNET_BASE_URL } from './binance-http.js';
 
@@ -21,7 +22,8 @@ export interface BinanceAdapterDependencies {
  * The Binance Spot adapter (testnet): it checks a key (`GET /api/v3/account`, signed) and it trades - a balance, the rules of a symbol,
  * a market buy or sell and an order read by our id. It only puts the pieces together; each is in its own file: the HTTP and the one
  * clock retry (`binance-http.ts`), the reading of Binance's errors (`binance-errors.ts`), the account (`binance-account.ts`), the
- * symbol rules (`binance-symbol-rules.ts`) and the orders (`binance-orders.ts`, which never retries a placement).
+ * symbol rules (`binance-symbol-rules.ts`), the orders (`binance-orders.ts`, which never retries a placement) and the account's trades
+ * (`binance-trades.ts`, the read that follows "no such order" after a lost answer).
  *
  * Errors carry only a static classification. Nothing from the request (key, signature) or from
  * Binance's reply text is ever put on an error, so nothing here can leak into a log.
@@ -47,5 +49,6 @@ export const createBinanceAdapter = ({
     placeMarketBuy: orders.placeMarketBuy,
     placeMarketSell: orders.placeMarketSell,
     getOrderByClientId: orders.getOrderByClientId,
+    getTradesSince: createBinanceTrades({ http, now }),
   };
 };

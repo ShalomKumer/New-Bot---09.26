@@ -55,6 +55,26 @@ export interface PlacedOrder {
   readonly commissions: readonly OrderCommission[];
 }
 
+/**
+ * One trade of the account, as far as the engine needs it: which order of the exchange it belongs to, and which way it went. Nothing else is
+ * kept - not the price, the quantity or the time - so a trade can never reach a record or a log by accident (docs/engine.md, ADR-9).
+ */
+export interface AccountTrade {
+  /** The exchange's own id of the order the trade belongs to, as a decimal string (an id may have 19 digits: never a number). */
+  readonly exchangeOrderId: string;
+  readonly side: OrderSide;
+}
+
+/** What the exchange says about the account's trades of one symbol from a moment on. */
+export interface AccountTrades {
+  readonly trades: readonly AccountTrade[];
+  /**
+   * False when the answer may be only part of the trades of that time (a full page): a caller that cannot rule a trade out treats the
+   * answer as having one. The adapter never cuts a list down in silence.
+   */
+  readonly complete: boolean;
+}
+
 /** Spend `quoteAmount` of the quote asset at the market. The amount is already floored to the symbol's quote decimals. */
 export interface MarketBuyRequest {
   readonly symbol: string;
