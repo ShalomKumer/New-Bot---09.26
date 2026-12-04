@@ -49,7 +49,7 @@ alerts, and real TradingView connects in stage 7.
 ## Where we stopped
 
 A snapshot, not a history: read it at the start of a session (`CLAUDE.md`, "Working style") and refresh it in the last
-docs commit of every feature, together with the stage report. Last update: 2026-12-04 (stage 5 closed; `feature/engine-unknown-outcome` planned, approved and being built). The history of each branch is in `docs/engine.md`, "What `<branch>` built", and in git.
+docs commit of every feature, together with the stage report. Last update: 2026-12-04 (stage 5 closed; `feature/engine-unknown-outcome` built and reviewed, waiting for the user's `/ship`). The history of each branch is in `docs/engine.md`, "What `<branch>` built", and in git.
 
 - **Stage 5, the engine (testnet), is CLOSED by the user on 2026-12-04: 26 of 26 points (100%).** Opened on 2026-11-22; nine branches, all merged:
   `feature/engine-intake` (PR #91), `feature/exchange-orders` (PR #92), `feature/engine-worker` (PR #95), `feature/engine-manual-api` (PR #96),
@@ -62,13 +62,16 @@ docs commit of every feature, together with the stage report. Last update: 2026-
 - **The road to real money (counts toward stage 7, not stage 5):** `chore/staging-environment` (PR #98) and `feature/exchange-mainnet` (PR #99, the owner's own
   account only, no cap on an order) are merged. **Nothing has run against the real exchange**: the first run is the owner's, on the server, with
   `live-check` (`docs/deploy.md`, 11b). `feature/web-mainnet` (the pages for it) comes only after that walk.
-- **Now: `feature/engine-unknown-outcome`** (about 2 points; counts toward stage 7), cut from `dev` at `a3f8c6d`, planned on Opus and approved by the user on
+- **Now: `feature/engine-unknown-outcome` - BUILT, local only, not pushed** (about 2 points; counts toward stage 7), cut from `dev` at `a3f8c6d`, planned on Opus and approved by the user on
   2026-12-04 with every recommendation of the plan. It is part (b) of the user's decision of 2026-12-02: an order whose outcome is unknown is never resent
   while the sub-account holds a trade that may be it. After "the exchange has no such order" (and the proof time), the account's recent trades are read
   (same symbol, same side, after the send); a match ends the order `unconfirmed` (`possible_trade`) and mails its owner to check on the exchange; no match
   sends it again, as before; a read that fails sends nothing. **The user chose `unconfirmed` with a mail over `held`** (a held buy would be cancelled by the
-  opposite alert together with the sell that is the way out). Built in chunks, each a local commit; QA agent once, `/code-review` and `/security-review`
-  before any push (`docs/engine.md`, ADR-9, when written).
+  opposite alert together with the sell that is the way out). Built in chunks, each a local commit (the adapter's trades read, the engine, the mail, the
+  catalog, the docs, the QA's fixes). `pnpm verify` is green (api 3469 tests, web 2962, shared 166); the QA agent ran once (no blocker; its one real finding -
+  a recorded order's number accounting for a trade of another symbol or of a reset testnet - is fixed and pinned by a mutation); `/code-review` found
+  only nits and one pre-existing item, `/security-review` nothing. **Before `/ship`:** the user sees the words of the new mail's reason lines
+  (`docs/design/emails.md`, row 24). The design is `docs/engine.md`, ADR-9.
 - **Next, only on the user's yes, each with its own plan on Opus:** (a) of the decision of 2026-12-02 - an order refused because of the key waits for its
   owner as a held order instead of ending `rejected`; a proposal that never expires by time; `feature/web-mainnet`; the statistics of every bot (stage 6);
   `feature/exchange-bybit` and `feature/exchange-interactive-brokers`; a direct mail from the operator to a user; a limit on NEW contact threads (15 in 24
