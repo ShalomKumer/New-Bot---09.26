@@ -75,12 +75,15 @@ docs commit of every feature, together with the stage report. Last update: 2026-
   or give it up) instead of ending `rejected`, **only when that refusal is what paused the bot** (otherwise it ends `rejected`, as today). The held order
   stays while the bot is paused for its key and is closed by every other blocker as before; sending it needs the key replaced and the bot turned on. A new
   stored `heldReason` on the order (no index reads it); a fifth reason, `key_rejected`, in the `order_held` mail and on the held card. The design is
-  `docs/engine.md`, ADR-10 (written in this branch). Built in chunks, each a local commit; not yet verified, reviewed or pushed. **Before `/ship`, two things for the
-  user:** the words of the new mail reason (`docs/design/emails.md`, row 23), and one decision - the privacy policy's line about an order that waits names only
-  the exchange not answering (L1): saying the key too moves the policy's version and asks everyone again.
+  `docs/engine.md`, ADR-10 (written in this branch). Built in chunks, each a local commit; `pnpm verify` green (api 3516 tests), the QA agent ran once, both reviews found nothing that blocks (three
+  notes, all in ADR-10). **Decided by the user on 2026-12-04:** ship as it is - the privacy policy's line about an order that waits still names only the
+  exchange not answering (L1, an open gap on purpose: saying the key too moves the policy's version and asks everyone again, so it goes in with the
+  lawyer's pass over the policy, before launch). The words of the new mail reason (`docs/design/emails.md`, row 23) wait for the user's yes with rows 21 and 22.
 - **Next, only on the user's yes, each with its own plan on Opus:** a proposal that never expires by time; `feature/web-mainnet`; the statistics of every bot (stage 6);
   `feature/exchange-bybit` and `feature/exchange-interactive-brokers`; a direct mail from the operator to a user; a limit on NEW contact threads (15 in 24
   hours, 30 in 48, 50 a week). The list with its details is "Committed next", below.
+- **Open on purpose, before launch (L1):** the privacy policy's line about an order that waits must also name the refused key; the new version is asked of
+  everyone once, together with the lawyer's pass over the texts (`apps/web/src/legal/privacy.ts`, `docs/compliance.md` L1).
 - **Left for the user:** before the production worker restarts, `pnpm db:indexes` (the index on `account.lastCheckedAt`, the outbox's and the unknown-outcome
   one; it has run on the dev database, a real server's `deploy/update.sh` runs it); `pnpm dev` restarts to pick up the loops; the server (the accounts, the address, the files, the first deploy, the restore, and what becomes of the old site at `api.skm-signal.com`,
   `docs/deploy.md`); the first real run with `live-check`; the walk of the signed-in pages in a browser. **Not walked on the testnet:** an exchange that
