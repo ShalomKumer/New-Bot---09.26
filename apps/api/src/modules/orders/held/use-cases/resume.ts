@@ -91,6 +91,8 @@ export const createResumeHeldOrder =
           releasedAt: 1,
           unconfirmedFrom: 1,
           heldCheckedAt: 1,
+          // The reason it waited is over with the wait; a hold of this order writes its own.
+          heldReason: 1,
           outageStartedAt: 1,
           outageWentDown: 1,
           outageUnwatched: 1,
@@ -106,7 +108,14 @@ export const createResumeHeldOrder =
     if ((await newestSignalAfter(order)) !== null) {
       const back = await OrderModel.updateOne(
         { _id: order._id, status: 'pending', resumedAt: at, attempts: order.attempts },
-        { $set: { status: 'held' }, $unset: { resumedAt: 1 } },
+        {
+          // Back as it was: the reason it waited is part of what its owner sees on it.
+          $set: {
+            status: 'held',
+            ...(order.heldReason === undefined ? {} : { heldReason: order.heldReason }),
+          },
+          $unset: { resumedAt: 1 },
+        },
       );
       if (back.modifiedCount === 1) {
         refused('superseded');

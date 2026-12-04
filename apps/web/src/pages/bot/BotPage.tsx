@@ -6,9 +6,11 @@ import { COLUMN_OPENS_FOR_LOAD_ERROR } from '../../dna/system/loadErrorLayout.js
 import { PageLoadError } from '../../dna/system/PageLoadError.js';
 import { Alert } from '../../dna/ui/feedback/Alert.js';
 import { SeriousNote } from '../../dna/ui/feedback/SeriousNote.js';
+import type { HeldOrderView } from '../../api/heldOrdersClient.js';
 import { botStateOf, isLinkLost, isStrategyOff } from '../../lib/bots/botState.js';
 import { STRATEGY_OFF_NOTE, UNKNOWN_STRATEGY_NAME } from '../../lib/bots/botWords.js';
 import {
+  CANNOT_SEND_KEY_NOW,
   CANNOT_SEND_NOW,
   OUTAGE_BLOCKS_APPROVAL,
   OUTAGE_BLOCKS_SENDING,
@@ -84,6 +86,11 @@ export const BotPage = () => {
     if (state !== 'running') return botCannot;
     return outageState === undefined ? null : exchangeCannot[outageState];
   };
+  // An order the exchange refused the key for says what to do first while the key is not replaced; every other case is the general words.
+  const heldClosedFor = (order: HeldOrderView): string | null =>
+    order.reason === 'key_rejected' && state === 'no-link'
+      ? CANNOT_SEND_KEY_NOW
+      : closedFor(CANNOT_SEND_NOW, OUTAGE_BLOCKS_SENDING);
 
   return (
     <PageShell title={BOT_PAGE_TITLE}>
@@ -137,7 +144,7 @@ export const BotPage = () => {
               <HeldOrderCard
                 key={order.id}
                 order={order}
-                closedReason={closedFor(CANNOT_SEND_NOW, OUTAGE_BLOCKS_SENDING)}
+                closedReason={heldClosedFor(order)}
                 onDecided={(decision) => page.heldDecided(order.id, decision)}
                 onStale={(words) =>
                   void page.cardWentStale(words, (data) =>

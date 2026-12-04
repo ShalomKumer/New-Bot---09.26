@@ -28,6 +28,17 @@ const HELD_REASON_WORDS: Readonly<Record<OrderHeldReason, Line>> = {
   exchange_failures: line('הבורסה לא ענתה לניסיונות החוזרים לשלוח אותה.'),
   owner_decides: line('ההחלטה לשלוח אותה היא שלך, והבורסה לא ענתה כשניסינו לשלוח.'),
   unwatched: line('המערכת לא עקבה אחרי הבורסה זמן מה, והפקודה כבר ישנה מדי כדי שתישלח מעצמה.'),
+  key_rejected: line('הבורסה דחתה את המפתח של הבוט, ולכן הבוט נעצר.'),
+};
+
+/** What can be done with a waiting order. With a key the exchange refused, sending needs the key replaced and the bot turned on first. */
+const HELD_AFTER_WORDS: Readonly<Record<'outage' | 'key', Line>> = {
+  outage: line(
+    'בכרטיס הבוט אפשר לשלוח את הפקודה או לוותר עליה. התראה חדשה של האסטרטגיה עשויה לסגור אותה, ואז היא לא תוצע יותר.',
+  ),
+  key: line(
+    'כדי לשלוח אותה צריך להחליף את המפתח ולהפעיל את הבוט מחדש; לוותר עליה אפשר בכרטיס הבוט כבר עכשיו. התראה חדשה של האסטרטגיה עשויה לסגור אותה, ואז היא לא תוצע יותר.',
+  ),
 };
 
 /** Why an order's result was never learned, in our own words: never the exchange's. */
@@ -93,7 +104,10 @@ export const orderHeldEmail = (
   return {
     to: user.email,
     subject: `פקודה של הבוט על "${name}" מחכה להחלטה שלך`,
-    preheader: 'היא לא נשלחה לבורסה. אפשר לשלוח אותה או לוותר עליה.',
+    preheader:
+      reason === 'key_rejected'
+        ? 'היא לא בוצעה, והבוט נעצר בגלל המפתח.'
+        : 'היא לא נשלחה לבורסה. אפשר לשלוח אותה או לוותר עליה.',
     heading: 'פקודה מחכה לך',
     greet: user.displayName,
     lines: [
@@ -104,17 +118,16 @@ export const orderHeldEmail = (
         strong(`"${name}"`),
         ' בתת-החשבון ',
         strong(`"${singleLine(facts.accountLabel)}"`),
-        ' לא נשלחה לבורסה, והיא מחכה להחלטה שלך.',
+        // With a refused key the request may have reached the exchange (and been refused there): "not done" is true for every reason, "not sent" is not.
+        reason === 'key_rejected'
+          ? ' לא בוצעה, והיא מחכה להחלטה שלך.'
+          : ' לא נשלחה לבורסה, והיא מחכה להחלטה שלך.',
       ),
       HELD_REASON_WORDS[reason],
     ],
     note: line('זו פקודת שוק: אם תשלח אותה, היא עלולה להתמלא במחיר שונה מזה שבהתראה.'),
     action: { label: 'לצפייה בבוט', url: botUrl, kind: 'outline' },
-    after: [
-      line(
-        'בכרטיס הבוט אפשר לשלוח את הפקודה או לוותר עליה. התראה חדשה של האסטרטגיה עשויה לסגור אותה, ואז היא לא תוצע יותר.',
-      ),
-    ],
+    after: [HELD_AFTER_WORDS[reason === 'key_rejected' ? 'key' : 'outage']],
     times: [{ kind: 'done', verb: 'נעצרה', at }],
     reason: BECAUSE_A_BOT,
     or: null,

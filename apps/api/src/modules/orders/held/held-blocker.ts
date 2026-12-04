@@ -8,11 +8,15 @@ export interface HeldOrderFacts {
   readonly accountExchangeUid: string;
   /** Set for an order made from an approved proposal: it was made for a MANUAL bot. */
   readonly approvedAt?: Date | null | undefined;
+  /** Why it waits for its owner (`heldReasonSchema`); absent on an order held before the reason was stored. */
+  readonly heldReason?: string | null | undefined;
 }
 
 /** What the check needs to know about its bot. */
 export interface HeldOrderBot {
   readonly status: string;
+  /** Why the bot is paused, when it is (`key_rejected` after the exchange refused its key). */
+  readonly pauseReason?: string | null | undefined;
   readonly mode?: string | null | undefined;
   readonly account: {
     readonly isUsable: boolean;
@@ -55,4 +59,35 @@ export const heldBlocker = ({
   }
   if (!ownerActive) return 'owner_inactive';
   return null;
+};
+
+/**
+ * Why the check of the waiting orders (`reconcileWaiting`) closes an order, or null when it stays. The same rules as `heldBlocker`, with ONE
+ * exception: an order held because the exchange refused the bot's key (`heldReason` `key_rejected`, docs/engine.md, ADR-10) stays while its bot
+ * is paused for that very key - the stop is the reason it waits, so it cannot also be the reason it is closed. The exception waives exactly the
+ * two things the refusal itself caused (the bot is not on, its account is not usable) and nothing else: the account, the mode, the strategy and
+ * the owner are still judged as they are. It keys on the bot's own `pauseReason`, never on the account being unusable - a replaced key makes the
+ * account usable while the bot is still paused, and the order must stay then too.
+ *
+ * Only the check closes by this predicate. Renewing an order (`blockerOf`) still uses `heldBlocker`, so a key-held order cannot be sent while its
+ * bot is off: it can be sent once the key is replaced and the owner turns the bot on.
+ */
+export const closingReason = (input: {
+  order: HeldOrderFacts;
+  bot: HeldOrderBot | null | undefined;
+  strategyStatus: string | undefined;
+  ownerActive: boolean;
+}): OrderSkipReason | null => {
+  const { order, bot } = input;
+  const keepsForItsKey =
+    bot !== null &&
+    bot !== undefined &&
+    order.heldReason === 'key_rejected' &&
+    bot.status === 'paused' &&
+    bot.pauseReason === 'key_rejected';
+  if (!keepsForItsKey) return heldBlocker(input);
+  return heldBlocker({
+    ...input,
+    bot: { ...bot, status: 'active', account: { ...bot.account, isUsable: true } },
+  });
 };

@@ -1,5 +1,5 @@
 import type { Types } from 'mongoose';
-import type { FailureKind, OrderSkipReason, OrderStatus } from '@app/shared';
+import type { FailureKind, HeldReason, OrderSkipReason, OrderStatus } from '@app/shared';
 import type { PlacedOrder } from '../../../exchanges/exchange-order.types.js';
 import { OrderModel } from '../../../platform/db/models.js';
 import { isZero } from '../../../platform/money/decimal.js';
@@ -107,14 +107,18 @@ export type Ending =
   | { status: 'unconfirmed'; error: string };
 
 /**
- * Hands an order that was never sent to its owner: `held`, which the worker never reads again. The one way into `held`, and only from `pending` -
- * an order that may exist on the exchange is asked about, never put aside.
+ * Hands an order from `from` to its owner: `held`, which the worker never reads again, with the reason written in the same update. What it
+ * waited through is over - a renewal starts afresh, and must not be judged by it again.
  */
-export const holdPendingOrder = async (order: OrderRef, now: Date): Promise<boolean> =>
+const holdFrom = async (
+  order: OrderRef,
+  from: Unfinished,
+  reason: HeldReason,
+  now: Date,
+): Promise<boolean> =>
   wrote(
-    await OrderModel.updateOne(guard(order, 'pending'), {
-      $set: { status: 'held', heldAt: now },
-      // What it waited through is over: a renewal starts afresh, and must not be judged by it again.
+    await OrderModel.updateOne(guard(order, from), {
+      $set: { status: 'held', heldAt: now, heldReason: reason },
       $unset: {
         nextAttemptAt: 1,
         releasedAt: 1,
@@ -125,6 +129,27 @@ export const holdPendingOrder = async (order: OrderRef, now: Date): Promise<bool
       },
     }),
   );
+
+/**
+ * Hands an order that was never sent to its owner because of an exchange that did not answer: only from `pending` - an order that may exist
+ * on the exchange is asked about, never put aside (docs/engine.md, ADR-7). The reason is one of the four of the outage, never the key's.
+ */
+export const holdPendingOrder = async (
+  order: OrderRef,
+  reason: Exclude<HeldReason, 'key_rejected'>,
+  now: Date,
+): Promise<boolean> => holdFrom(order, 'pending', reason, now);
+
+/**
+ * Hands an order the exchange REFUSED because of the bot's key to its owner (docs/engine.md, ADR-10): from `pending` (the key was refused
+ * before anything was sent) or from `submitted` (it was sent and refused, which proves no order exists). The one way a sent order is held, and
+ * the one place the reason `key_rejected` is written.
+ */
+export const holdRefusedOrder = async (
+  order: OrderRef,
+  from: Unfinished,
+  now: Date,
+): Promise<boolean> => holdFrom(order, from, 'key_rejected', now);
 
 /** Ends an order that was in state `from`. */
 export const endOrder = async (

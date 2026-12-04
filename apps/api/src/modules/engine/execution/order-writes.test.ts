@@ -6,6 +6,8 @@ import { orderContextFixture } from '../../../test/engine-fixtures.js';
 import { useMemoryMongo } from '../../../test/helpers.js';
 import {
   endOrder,
+  holdPendingOrder,
+  holdRefusedOrder,
   rescheduleOrder,
   returnToPending,
   settleOrder,
@@ -211,5 +213,96 @@ describe('a write for an order that was erased writes nothing', () => {
       ),
     ).toBe(false);
     expect(await OrderModel.countDocuments({})).toBe(0);
+  });
+});
+
+describe('handing an order to its owner writes why, in the same update', () => {
+  it.each(['too_old', 'owner_decides', 'exchange_failures', 'unwatched'] as const)(
+    'holds a pending order for %s and clears what it waited through',
+    async (reason) => {
+      const order = await makeOrder({
+        nextAttemptAt: LATER,
+        releasedAt: LATER,
+        unconfirmedFrom: LATER,
+        outageStartedAt: FIRST_SEND,
+        outageWentDown: true,
+        outageUnwatched: true,
+      });
+
+      expect(await holdPendingOrder(order, reason, LATER)).toBe(true);
+
+      const after = (await OrderModel.findById(order._id))!.toObject();
+      expect(after).toMatchObject({ status: 'held', heldAt: LATER, heldReason: reason });
+      expect(after.nextAttemptAt).toBeUndefined();
+      expect(after.releasedAt).toBeUndefined();
+      expect(after.unconfirmedFrom).toBeUndefined();
+      expect(after.outageStartedAt).toBeUndefined();
+      expect(after.outageWentDown).toBeUndefined();
+      expect(after.outageUnwatched).toBeUndefined();
+    },
+  );
+
+  it('does not hold a sent order for an exchange that did not answer: only a pending one', async () => {
+    const order = await makeOrder({ status: 'submitted', attempts: 1, submittedAt: FIRST_SEND });
+
+    expect(await holdPendingOrder(order, 'exchange_failures', LATER)).toBe(false);
+
+    expect((await OrderModel.findById(order._id))?.status).toBe('submitted');
+  });
+
+  it('holds a pending order the exchange refused for its key, with the key as the reason', async () => {
+    const order = await makeOrder();
+
+    expect(await holdRefusedOrder(order, 'pending', LATER)).toBe(true);
+
+    expect((await OrderModel.findById(order._id))!.toObject()).toMatchObject({
+      status: 'held',
+      heldAt: LATER,
+      heldReason: 'key_rejected',
+    });
+  });
+
+  it('holds a SENT order the exchange refused for its key: the refusal proves no order exists', async () => {
+    const order = await makeOrder({
+      status: 'submitted',
+      attempts: 1,
+      submittedAt: FIRST_SEND,
+      nextAttemptAt: LATER,
+      outageStartedAt: FIRST_SEND,
+    });
+
+    expect(await holdRefusedOrder(order, 'submitted', LATER)).toBe(true);
+
+    const after = (await OrderModel.findById(order._id))!.toObject();
+    expect(after).toMatchObject({ status: 'held', heldReason: 'key_rejected', attempts: 1 });
+    expect(after.nextAttemptAt).toBeUndefined();
+    expect(after.outageStartedAt).toBeUndefined();
+  });
+
+  it('holds nothing when the order is not in the state the worker read', async () => {
+    const sent = await makeOrder({ status: 'submitted', attempts: 1, submittedAt: FIRST_SEND });
+    const finished = await makeOrder({ status: 'filled', attempts: 1, submittedAt: FIRST_SEND });
+    const newerSend = await makeOrder({
+      status: 'submitted',
+      attempts: 2,
+      submittedAt: SECOND_SEND,
+    });
+
+    // Read as `pending`, but it was sent meanwhile.
+    expect(await holdRefusedOrder(sent, 'pending', LATER)).toBe(false);
+    // Already over.
+    expect(await holdRefusedOrder(finished, 'submitted', LATER)).toBe(false);
+    // A worker that read the first send cannot hold the second one.
+    expect(
+      await holdRefusedOrder(
+        { _id: newerSend._id, attempts: 2, submittedAt: FIRST_SEND },
+        'submitted',
+        LATER,
+      ),
+    ).toBe(false);
+
+    expect((await OrderModel.findById(sent._id))?.status).toBe('submitted');
+    expect((await OrderModel.findById(finished._id))?.status).toBe('filled');
+    expect((await OrderModel.findById(newerSend._id))?.status).toBe('submitted');
   });
 });

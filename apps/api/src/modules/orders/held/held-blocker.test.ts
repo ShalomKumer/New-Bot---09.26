@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { heldBlocker, type HeldOrderBot, type HeldOrderFacts } from './held-blocker.js';
+import {
+  closingReason,
+  heldBlocker,
+  type HeldOrderBot,
+  type HeldOrderFacts,
+} from './held-blocker.js';
 
 const order: HeldOrderFacts = {
   exchange: 'binance',
@@ -51,5 +56,81 @@ describe('whether an order that waits for its owner can still be renewed', () =>
     expect(blocker({ bot: { ...bot, account: { ...bot.account, [field]: value } } })).toBe(
       'account_changed',
     );
+  });
+});
+
+describe('whether the check of the waiting orders closes one', () => {
+  const keyHeld: HeldOrderFacts = { ...order, heldReason: 'key_rejected' };
+  const pausedForKey: HeldOrderBot = {
+    ...bot,
+    status: 'paused',
+    pauseReason: 'key_rejected',
+    account: { ...bot.account, isUsable: false },
+  };
+  const closing = (changes: Partial<Parameters<typeof closingReason>[0]> = {}) =>
+    closingReason({
+      order: keyHeld,
+      bot: pausedForKey,
+      strategyStatus: 'active',
+      ownerActive: true,
+      ...changes,
+    });
+
+  it('agrees with the renewal for every order that is not held for a key', () => {
+    expect(closingReason({ order, bot, strategyStatus: 'active', ownerActive: true })).toBeNull();
+    expect(
+      closingReason({
+        order: { ...order, heldReason: 'too_old' },
+        bot: pausedForKey,
+        strategyStatus: 'active',
+        ownerActive: true,
+      }),
+    ).toBe(heldBlocker({ order, bot: pausedForKey, strategyStatus: 'active', ownerActive: true }));
+  });
+
+  it('keeps an order held for the key while its bot is paused for that key, usable account or not', () => {
+    expect(closing()).toBeNull();
+    expect(
+      closing({ bot: { ...pausedForKey, account: { ...bot.account, isUsable: true } } }),
+    ).toBeNull();
+  });
+
+  it('never keeps it when the bot is paused for another reason, or is not the paused one', () => {
+    expect(closing({ bot: { ...pausedForKey, pauseReason: 'strategy_deactivated' } })).toBe(
+      'bot_not_active',
+    );
+    expect(closing({ bot: { ...pausedForKey, pauseReason: undefined } })).toBe('bot_not_active');
+    expect(closing({ bot: { ...pausedForKey, status: 'disabled' } })).toBe('bot_not_active');
+  });
+
+  it('waives only the stop and the unusable account: the account, the mode, the strategy and the owner still close it', () => {
+    expect(
+      closing({
+        bot: { ...pausedForKey, account: { ...pausedForKey.account, exchangeUid: '43' } },
+      }),
+    ).toBe('account_changed');
+    expect(closing({ bot: { ...pausedForKey, mode: 'manual' } })).toBe('mode_changed');
+    expect(closing({ strategyStatus: 'inactive' })).toBe('bot_not_active');
+    expect(closing({ ownerActive: false })).toBe('owner_inactive');
+    expect(closing({ bot: null })).toBe('connection_gone');
+  });
+
+  it('leaves the renewal alone: an order held for the key cannot be renewed while its bot is paused', () => {
+    expect(
+      heldBlocker({
+        order: keyHeld,
+        bot: pausedForKey,
+        strategyStatus: 'active',
+        ownerActive: true,
+      }),
+    ).toBe('bot_not_active');
+    expect(
+      heldBlocker({
+        order: keyHeld,
+        bot: { ...pausedForKey, account: { ...bot.account, isUsable: true } },
+        strategyStatus: 'active',
+        ownerActive: true,
+      }),
+    ).toBe('bot_not_active');
   });
 });

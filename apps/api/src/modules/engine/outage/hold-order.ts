@@ -1,3 +1,4 @@
+import type { HeldReason } from '@app/shared';
 import type { Logger } from '../../../platform/logger.js';
 import type { AuditService } from '../../audit/audit.service.js';
 import { enqueueMail } from '../../mail-outbox/enqueue-mail.js';
@@ -15,10 +16,33 @@ import { holdPendingOrder } from '../execution/order-writes.js';
 export type HoldReason = 'too_old' | 'owner_decides' | 'exchange_failures' | 'unwatched';
 
 /**
- * Hands an order that was not sent to its owner: it becomes `held`, and the worker never sends it. Only a `pending` order can be held - one
- * that may exist on the exchange is asked about, never put aside. It is on the record, because the system changed what will happen to
- * someone's bot, and its owner is told by a mail put in the outbox (docs/engine.md, ADR-8) - only by the step that wrote the hold, so an order
- * is told once per time it is held. False: the order was moved or erased meanwhile, and nothing was done.
+ * What a hold does after it was WRITTEN, for both ways into `held` (an exchange that did not answer, and a key it refused): it is logged, put on
+ * the record - the system changed what will happen to someone's bot - and its owner is told by a mail put in the outbox (docs/engine.md,
+ * ADR-8). Only the step that wrote the hold calls it, so an order is told once per time it is held.
+ */
+export const announceHold = async ({
+  order,
+  reason,
+  at,
+  ctx,
+}: {
+  order: OrderRecord;
+  reason: HeldReason;
+  at: Date;
+  ctx: { readonly logger: Logger; readonly audit: AuditService };
+}): Promise<void> => {
+  ctx.logger.info({ orderId: order._id.toString(), reason }, 'An order waits for its owner');
+  auditOrderHeld({ audit: ctx.audit, order, reason });
+  await enqueueMail(
+    { kind: 'order_held', userId: order.userId, orderId: order._id, reason, occurredAt: at },
+    { logger: ctx.logger },
+  );
+};
+
+/**
+ * Hands an order that was not sent to its owner because an exchange did not answer: it becomes `held`, and the worker never sends it. Only a
+ * `pending` order can be held this way - one that may exist on the exchange is asked about, never put aside. False: the order was moved or erased
+ * meanwhile, and nothing was done. (An order the exchange refused for its key is held by `holdForKey`.)
  */
 export const holdOrder = async (
   order: OrderRecord,
@@ -26,14 +50,7 @@ export const holdOrder = async (
   ctx: { readonly logger: Logger; readonly audit: AuditService; readonly now: () => Date },
 ): Promise<boolean> => {
   const at = ctx.now();
-  const written = await holdPendingOrder(order, at);
-  if (written) {
-    ctx.logger.info({ orderId: order._id.toString(), reason }, 'An order waits for its owner');
-    auditOrderHeld({ audit: ctx.audit, order, reason });
-    await enqueueMail(
-      { kind: 'order_held', userId: order.userId, orderId: order._id, reason, occurredAt: at },
-      { logger: ctx.logger },
-    );
-  }
+  const written = await holdPendingOrder(order, reason, at);
+  if (written) await announceHold({ order, reason, at, ctx });
   return written;
 };

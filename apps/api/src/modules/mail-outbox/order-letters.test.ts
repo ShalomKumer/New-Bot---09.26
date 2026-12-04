@@ -74,6 +74,32 @@ describe('the mail of an order that waits for its owner', () => {
     expect(new Set(words).size).toBe(ORDER_HELD_REASONS.length);
   });
 
+  it('says, for a key the exchange refused, that the bot stopped and that sending needs the key replaced and the bot turned on - never that it can be sent now', () => {
+    const letter = orderHeldEmail(USER, FACTS, 'key_rejected', BOT_URL, AT);
+    const mail = renderLetter(letter, SITE);
+
+    expect(mail.text).toContain('הבורסה דחתה את המפתח של הבוט, ולכן הבוט נעצר.');
+    // The request may have reached the exchange: the words say "not done", never "not sent".
+    expect(mail.text).toContain('לא בוצעה, והיא מחכה להחלטה שלך.');
+    expect(mail.text).not.toContain('לא נשלחה לבורסה');
+    expect(mail.text).toContain('צריך להחליף את המפתח ולהפעיל את הבוט מחדש');
+    expect(mail.text).toContain('לוותר עליה אפשר בכרטיס הבוט כבר עכשיו');
+    expect(letter.preheader).not.toContain('אפשר לשלוח אותה');
+    expect(mail.text).not.toContain('אפשר לשלוח את הפקודה או לוותר עליה');
+  });
+
+  it.each(['too_old', 'exchange_failures', 'owner_decides', 'unwatched'] as const)(
+    'offers, for %s, to send it or give it up from the bot card at once',
+    (reason) => {
+      const letter = orderHeldEmail(USER, FACTS, reason, BOT_URL, AT);
+      const mail = renderLetter(letter, SITE);
+
+      expect(mail.text).toContain('אפשר לשלוח את הפקודה או לוותר עליה');
+      expect(mail.text).not.toContain('להחליף את המפתח');
+      expect(letter.preheader).toContain('אפשר לשלוח אותה או לוותר עליה');
+    },
+  );
+
   it('says a sell as a sell', () => {
     const mail = renderLetter(
       orderHeldEmail(USER, { ...FACTS, side: 'sell' }, 'too_old', BOT_URL, AT),
