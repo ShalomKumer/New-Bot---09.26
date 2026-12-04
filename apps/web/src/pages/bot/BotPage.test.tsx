@@ -135,7 +135,7 @@ describe('BotPage - the page of one bot', () => {
   describe('the proposal card', () => {
     const waitingOne = () => renderBot({ waiting: [sampleProposal()] });
 
-    it('names the act, its size and the price of the alert, and prints the moments - never a countdown', async () => {
+    it('names the act, its size and the price of the alert, and prints its two moments - never a countdown', async () => {
       waitingOne();
 
       const card = await screen.findByRole('region', { name: /הצעה לאישור: קנייה/ });
@@ -149,11 +149,8 @@ describe('BotPage - the page of one bot', () => {
       const moments = [...card.querySelectorAll('time')].map((time) =>
         time.getAttribute('datetime'),
       );
-      expect(moments).toEqual([
-        '2026-11-24T10:00:00.000Z',
-        '2026-11-24T10:30:00.000Z',
-        '2026-11-25T10:00:00.000Z',
-      ]);
+      // Two moments only: the alert, and from when the price may have changed. There is no deadline (ADR-11).
+      expect(moments).toEqual(['2026-11-24T10:00:00.000Z', '2026-11-24T10:30:00.000Z']);
       expect(card.textContent).not.toMatch(/נותרו|נשארו|עוד \d+ (דקות|שעות)/);
     });
 
@@ -178,6 +175,15 @@ describe('BotPage - the page of one bot', () => {
       await screen.findByRole('button', APPROVE);
       expect(screen.queryByText(/עברו יותר מ-30 דקות מהאות/)).not.toBeInTheDocument();
       expect(screen.getByText('המחיר עשוי להיות שונה מהשעה')).toBeInTheDocument();
+    });
+
+    it('prints no deadline: it says the proposal has no time limit and what does close it (ADR-11)', async () => {
+      waitingOne();
+
+      const card = await screen.findByRole('region', { name: /הצעה לאישור: קנייה/ });
+      expect(card).toHaveTextContent('אין לה מועד תפוגה: היא מחכה להחלטה שלכם.');
+      expect(card).toHaveTextContent('אם תדלגו עליה, אם יגיע אות חדש, או אם הבוט יושהה או ישתנה');
+      expect(card).not.toHaveTextContent('ההצעה תפוג');
     });
 
     it('warns that the price has changed once the server says so, and the approval stays open', async () => {
@@ -295,7 +301,6 @@ describe('BotPage - the page of one bot', () => {
 
     it.each([
       ['PROPOSAL_NOT_WAITING', /ההחלטה נעשתה בינתיים/],
-      ['PROPOSAL_EXPIRED', /ההצעה פגה לפני שהאישור הגיע/],
       ['PROPOSAL_NOT_TRADABLE', /הבוט לא יכול לסחור בהצעה הזו כרגע/],
     ])(
       'reads both the proposal and the last decision again after %s, and the words are said to a screen reader too',
@@ -385,7 +390,7 @@ describe('BotPage - the page of one bot', () => {
     it.each([
       ['skipped', /דילגתם על ההצעה האחרונה/],
       ['expired', /פגה בלי החלטה/],
-      ['replaced', /אות חדש מאותו צד החליף/],
+      ['replaced', /אות חדש החליף את ההצעה האחרונה/],
       ['cancelled_out', /שני אותות הפוכים ביטלו זה את זה/],
       ['cancelled', /בוטלה, כי הבוט כבר לא יכול לסחור בה/],
     ] as const)('says a proposal that ended %s, with no order', async (state, words) => {

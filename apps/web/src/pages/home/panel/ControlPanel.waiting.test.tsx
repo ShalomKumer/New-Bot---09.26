@@ -100,10 +100,12 @@ describe('ControlPanel - what waits after a trouble with an exchange', () => {
     expect(within(note).getByRole('link', { name: 'הבוטים שלי' })).toHaveAttribute('href', '/bots');
   });
 
-  it('keeps the note of proposals apart: only a proposal expires', async () => {
+  it('keeps the note of proposals apart from the note of held orders, and says a proposal has no time limit', async () => {
     renderPanel({ held: [sampleHeldOrder({ connectionId: 'c1' })], proposals: ['c2'] });
 
-    expect(await main().findByText(/הצעה אחת ממתינה לאישורכם.*ההצעה פגה/)).toBeVisible();
+    const proposals = await main().findByText(/הצעה אחת ממתינה לאישורכם/);
+    expect(proposals).toHaveTextContent('ממתינה לכם בלי מגבלת זמן');
+    expect(proposals).not.toHaveTextContent('פגה');
     expect(await main().findByText(/פקודה אחת מחכה להחלטה שלכם/)).toBeVisible();
   });
 

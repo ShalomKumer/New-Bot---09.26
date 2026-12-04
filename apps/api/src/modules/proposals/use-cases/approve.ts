@@ -9,7 +9,6 @@ import { healthOf, isInDownSeries } from '../../exchange-health/exchange-health.
 import type { ExchangeId, ExchangeNetwork } from '@app/shared';
 import {
   ProposalNotRecordedError,
-  proposalExpired,
   proposalNotTradable,
   proposalNotWaiting,
 } from '../proposal.errors.js';
@@ -27,8 +26,8 @@ export interface ApproveDependencies {
 }
 
 /**
- * Approves a waiting proposal. The decision is ONE atomic update - `waiting` to `approved`, by the proposal's id AND its owner, only while its
- * cap has not passed by the DATABASE's clock - and everything after it follows from that row: a second press, or two at once, finds it no longer
+ * Approves a waiting proposal. The decision is ONE atomic update - `waiting` to `approved`, by the proposal's id AND its owner, stamped with the
+ * DATABASE's clock - and everything after it follows from that row: a second press, or two at once, finds it no longer
  * waiting and trades nothing. The order is then written by the same function the worker uses to finish an approval the request could not
  * finish, under the same unique (signal, bot) index every order has. Nothing here calls the exchange.
  *
@@ -107,9 +106,8 @@ export const createApproveProposal =
       _id: new Types.ObjectId(id),
       userId: new Types.ObjectId(userId),
       state: 'waiting',
-      // Not past the cap, by the database's clock: the worker's expiry and this claim cannot both be right about the same moment.
-      $expr: { $gt: ['$expiresAt', '$$NOW'] },
     };
+    // The time of the decision is the database's own clock. There is no cap to check: a proposal never expires by time (ADR-11).
     const claimed = await ProposalModel.findOneAndUpdate(
       filter,
       [{ $set: { state: 'approved', decidedAt: '$$NOW' } }],
@@ -117,15 +115,11 @@ export const createApproveProposal =
     ).lean();
 
     if (claimed === null) {
-      // Someone decided first (another tab, a newer signal, the worker), or the cap passed while the request was on its way.
-      const current = await ProposalModel.findOne({ _id: id, userId }).select('state').lean();
-      if (current === null) throw new NotFoundError(NOT_FOUND_MESSAGE);
-      if (current.state !== 'waiting') {
-        fail('not_waiting');
-        throw proposalNotWaiting();
-      }
-      fail('expired');
-      throw proposalExpired();
+      // Someone decided first (another tab, a newer signal, the worker), or the proposal is gone.
+      const exists = await ProposalModel.exists({ _id: id, userId });
+      if (exists === null) throw new NotFoundError(NOT_FOUND_MESSAGE);
+      fail('not_waiting');
+      throw proposalNotWaiting();
     }
 
     try {

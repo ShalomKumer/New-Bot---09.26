@@ -1,6 +1,5 @@
 import { Types } from 'mongoose';
 import {
-  PROPOSAL_EXPIRES_AFTER_MS,
   PROPOSAL_WARN_AFTER_MS,
   type ExchangeId,
   type ExchangeNetwork,
@@ -127,8 +126,7 @@ export const seedSignal = (
   });
 
 /**
- * A proposal written straight to the database, for the bot and the signal it is about: the warning and the cap counted from the signal like the
- * worker does. `overrides` set any field (a state, a time); the account is the bot's own, as it is at this moment.
+ * A proposal written straight to the database, for the bot and the signal it is about: the warning counted from the signal like the worker does. `overrides` set any field (a state, a time); the account is the bot's own, as it is at this moment.
  */
 export const seedProposal = (
   connection: {
@@ -160,6 +158,5 @@ export const seedProposal = (
     accountLabel: connection.account.label,
     signalReceivedAt: signal.receivedAt,
     warnAt: new Date(signal.receivedAt.getTime() + PROPOSAL_WARN_AFTER_MS),
-    expiresAt: new Date(signal.receivedAt.getTime() + PROPOSAL_EXPIRES_AFTER_MS),
     ...overrides,
   });

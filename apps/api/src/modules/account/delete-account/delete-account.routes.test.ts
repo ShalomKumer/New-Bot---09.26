@@ -630,7 +630,6 @@ describe('what is erased, and what is kept', () => {
       accountLabel: 'BTC sub-account',
       signalReceivedAt: new Date('2026-01-01T10:00:00Z'),
       warnAt: new Date('2026-01-01T10:30:00Z'),
-      expiresAt: new Date('2026-01-02T10:00:00Z'),
     });
     await EmailVerificationTokenModel.create({
       userId,

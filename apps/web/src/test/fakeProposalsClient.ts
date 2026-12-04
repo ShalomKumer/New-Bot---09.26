@@ -13,7 +13,6 @@ export const sampleProposal = (overrides: Partial<ProposalView> = {}): ProposalV
   phase: 'fresh',
   signalReceivedAt: '2026-11-24T10:00:00.000Z',
   warnAt: '2026-11-24T10:30:00.000Z',
-  expiresAt: '2026-11-25T10:00:00.000Z',
   decidedAt: null,
   ...overrides,
 });

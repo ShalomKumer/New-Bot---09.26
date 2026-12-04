@@ -1,6 +1,6 @@
 import type { Types } from 'mongoose';
 import { describe, expect, it, vi } from 'vitest';
-import { PROPOSAL_EXPIRES_AFTER_MS, PROPOSAL_WARN_AFTER_MS, type OrderSide } from '@app/shared';
+import { PROPOSAL_WARN_AFTER_MS, type OrderSide, type OrderStatus } from '@app/shared';
 import { OrderModel, ProposalModel } from '../../../platform/db/models.js';
 import { seedBot, seedSignal, seedStrategy, seedUser } from '../../../test/engine-fixtures.js';
 import { useMemoryMongo } from '../../../test/helpers.js';
@@ -14,7 +14,7 @@ const at = (minutes: number): Date => new Date(BASE.getTime() + minutes * 60_000
 const NOW = at(60);
 
 /** A strategy and a manual bot on it, made well before any signal. */
-const scene = async () => {
+const makeScene = async () => {
   const strategy = await seedStrategy();
   const user = await seedUser();
   const connection = await seedBot({
@@ -47,8 +47,8 @@ const waitingCount = (connectionId: Types.ObjectId) =>
   ProposalModel.countDocuments({ connectionId, state: 'waiting' });
 
 describe('settleProposal - a bot with nothing waiting', () => {
-  it('makes a waiting proposal with what an order needs later, and the warning and the cap counted from the signal', async () => {
-    const { bot, signalAt, strategy, user } = await scene();
+  it('makes a waiting proposal with what an order needs later, and the warning counted from the signal - and no cap', async () => {
+    const { bot, signalAt, strategy, user } = await makeScene();
     const signal = await signalAt(0, 'buy');
 
     const outcome = await settle(signal, bot);
@@ -70,13 +70,13 @@ describe('settleProposal - a bot with nothing waiting', () => {
     });
     expect(proposal?.signalReceivedAt).toEqual(at(0));
     expect(proposal?.warnAt).toEqual(new Date(at(0).getTime() + PROPOSAL_WARN_AFTER_MS));
-    expect(proposal?.expiresAt).toEqual(new Date(at(0).getTime() + PROPOSAL_EXPIRES_AFTER_MS));
+    expect(proposal).not.toHaveProperty('expiresAt');
     expect(proposal?.decidedAt).toBeUndefined();
     expect(proposal?.closedBy).toBeUndefined();
   });
 
   it('writes the network of the bot on the proposal, so an approval makes an order of the same market', async () => {
-    const { strategy, user, signalAt } = await scene();
+    const { strategy, user, signalAt } = await makeScene();
     const real = await seedBot({
       userId: (await seedUser())._id,
       strategyId: strategy._id,
@@ -103,7 +103,7 @@ describe('settleProposal - a bot with nothing waiting', () => {
   });
 
   it('makes no proposal for a signal that already made an order for the bot (it was made manual after the fan-out first ran)', async () => {
-    const { bot, signalAt, strategy } = await scene();
+    const { bot, signalAt, strategy } = await makeScene();
     const signal = await signalAt(0, 'buy');
     await OrderModel.create({
       signalId: signal._id,
@@ -128,7 +128,7 @@ describe('settleProposal - a bot with nothing waiting', () => {
   });
 
   it('writes nothing twice when it runs again for the same signal', async () => {
-    const { bot, signalAt } = await scene();
+    const { bot, signalAt } = await makeScene();
     const signal = await signalAt(0, 'buy');
 
     await settle(signal, bot);
@@ -145,7 +145,7 @@ describe('settleProposal - a bot with nothing waiting', () => {
 
 describe('settleProposal - a new signal and the proposal that waits', () => {
   it('of the SAME side replaces it: the older is replaced by the newer, and only the newer waits', async () => {
-    const { bot, signalAt } = await scene();
+    const { bot, signalAt } = await makeScene();
     const first = await signalAt(0, 'buy');
     const second = await signalAt(5, 'buy');
     await settle(first, bot);
@@ -163,7 +163,7 @@ describe('settleProposal - a new signal and the proposal that waits', () => {
   });
 
   it('of the OTHER side cancels both out: nothing waits, and both rows are kept', async () => {
-    const { bot, signalAt } = await scene();
+    const { bot, signalAt } = await makeScene();
     const buy = await signalAt(0, 'buy');
     const sell = await signalAt(5, 'sell');
     await settle(buy, bot);
@@ -179,7 +179,7 @@ describe('settleProposal - a new signal and the proposal that waits', () => {
   });
 
   it('works the same way round: a waiting SELL and a new buy cancel out, and the coin stays where it is', async () => {
-    const { bot, signalAt } = await scene();
+    const { bot, signalAt } = await makeScene();
     const sell = await signalAt(0, 'sell');
     const buy = await signalAt(5, 'buy');
     await settle(sell, bot);
@@ -192,7 +192,7 @@ describe('settleProposal - a new signal and the proposal that waits', () => {
   });
 
   it('buy, sell, buy: the first two cancel out and the third waits', async () => {
-    const { bot, signalAt } = await scene();
+    const { bot, signalAt } = await makeScene();
     const [a, b, c] = [
       await signalAt(0, 'buy'),
       await signalAt(5, 'sell'),
@@ -212,7 +212,7 @@ describe('settleProposal - a new signal and the proposal that waits', () => {
   });
 
   it('buy, buy, sell: the first is replaced and the other two cancel out', async () => {
-    const { bot, signalAt } = await scene();
+    const { bot, signalAt } = await makeScene();
     const [a, b, c] = [
       await signalAt(0, 'buy'),
       await signalAt(5, 'buy'),
@@ -232,7 +232,7 @@ describe('settleProposal - a new signal and the proposal that waits', () => {
   });
 
   it('never touches a proposal that was already decided: an approved buy is not cancelled by a later sell, which waits', async () => {
-    const { bot, signalAt } = await scene();
+    const { bot, signalAt } = await makeScene();
     const buy = await signalAt(0, 'buy');
     const sell = await signalAt(5, 'sell');
     await settle(buy, bot);
@@ -246,7 +246,7 @@ describe('settleProposal - a new signal and the proposal that waits', () => {
   });
 
   it('does not touch another bot: each has its own proposal for the same signal', async () => {
-    const { bot, signalAt, strategy } = await scene();
+    const { bot, signalAt, strategy } = await makeScene();
     const other = await seedBot({
       userId: (await seedUser())._id,
       strategyId: strategy._id,
@@ -274,9 +274,186 @@ describe('settleProposal - a new signal and the proposal that waits', () => {
   });
 });
 
+describe('settleProposal - a sell that arrives while an unapproved buy waits, for a bot that may hold the coin (ADR-11)', () => {
+  /** An order of the bot that reached `status`, for a signal received `minutes` after BASE. */
+  const orderOf = async (
+    scene: Awaited<ReturnType<typeof makeScene>>,
+    side: OrderSide,
+    status: OrderStatus,
+    minutes: number,
+    overrides: Record<string, unknown> = {},
+  ) => {
+    const signal = await scene.signalAt(minutes, side);
+    return OrderModel.create({
+      signalId: signal._id,
+      connectionId: scene.bot.connectionId,
+      userId: scene.bot.userId,
+      strategyId: scene.strategy._id,
+      exchange: 'binance',
+      network: scene.bot.network,
+      symbol: 'BTCUSDT',
+      side,
+      clientOrderId: `held-coin-${signal._id.toString()}`,
+      status,
+      signalReceivedAt: signal.receivedAt,
+      notAfter: new Date(signal.receivedAt.getTime() + 600_000),
+      accountExchangeUid: scene.bot.exchangeUid,
+      accountLabel: scene.bot.accountLabel,
+      ...overrides,
+    });
+  };
+
+  it('shows the sell: the buy is replaced by it, and the sell waits', async () => {
+    const s = await makeScene();
+    await orderOf(s, 'buy', 'filled', -30);
+    const buy = await s.signalAt(0, 'buy');
+    const sell = await s.signalAt(5, 'sell');
+    await settle(buy, s.bot);
+
+    const outcome = await settle(sell, s.bot);
+
+    expect(outcome).toBe('replaced_older');
+    expect(await stateOf(buy._id)).toBe('replaced');
+    expect((await ProposalModel.findOne({ signalId: buy._id }).lean())?.closedBy).toEqual(sell._id);
+    expect((await ProposalModel.findOne({ signalId: buy._id }).lean())?.decidedAt).toEqual(NOW);
+    expect(await stateOf(sell._id)).toBe('waiting');
+    expect((await ProposalModel.findOne({ signalId: sell._id }).lean())?.closedBy).toBeUndefined();
+    expect(await waitingCount(s.bot.connectionId)).toBe(1);
+  });
+
+  it('still deletes both when the bot never bought: there is nothing to sell', async () => {
+    const s = await makeScene();
+    const buy = await s.signalAt(0, 'buy');
+    const sell = await s.signalAt(5, 'sell');
+    await settle(buy, s.bot);
+
+    expect(await settle(sell, s.bot)).toBe('cancelled_out');
+
+    expect(await stateOf(buy._id)).toBe('cancelled_out');
+    expect(await stateOf(sell._id)).toBe('cancelled_out');
+    expect(await waitingCount(s.bot.connectionId)).toBe(0);
+  });
+
+  it.each<OrderStatus>(['pending', 'held', 'rejected', 'failed', 'skipped'])(
+    'still deletes both when the only buy never reached the exchange (%s)',
+    async (status) => {
+      const s = await makeScene();
+      await orderOf(s, 'buy', status, -30);
+      const buy = await s.signalAt(0, 'buy');
+      const sell = await s.signalAt(5, 'sell');
+      await settle(buy, s.bot);
+
+      expect(await settle(sell, s.bot)).toBe('cancelled_out');
+      expect(await waitingCount(s.bot.connectionId)).toBe(0);
+    },
+  );
+
+  it('still deletes both when the position was closed: the newest order is a sell that was filled', async () => {
+    const s = await makeScene();
+    await orderOf(s, 'buy', 'filled', -60);
+    await orderOf(s, 'sell', 'filled', -30);
+    const buy = await s.signalAt(0, 'buy');
+    const sell = await s.signalAt(5, 'sell');
+    await settle(buy, s.bot);
+
+    expect(await settle(sell, s.bot)).toBe('cancelled_out');
+    expect(await waitingCount(s.bot.connectionId)).toBe(0);
+  });
+
+  it('shows the sell when an earlier sell did not finish selling', async () => {
+    const s = await makeScene();
+    await orderOf(s, 'buy', 'filled', -60);
+    await orderOf(s, 'sell', 'partially_filled', -30);
+    const buy = await s.signalAt(0, 'buy');
+    const sell = await s.signalAt(5, 'sell');
+    await settle(buy, s.bot);
+
+    expect(await settle(sell, s.bot)).toBe('replaced_older');
+    expect(await stateOf(sell._id)).toBe('waiting');
+  });
+
+  it('judges the bot by the account it is on now: a buy on an account it left does not count', async () => {
+    const s = await makeScene();
+    await orderOf(s, 'buy', 'filled', -30, { accountExchangeUid: 'the-old-sub-account' });
+    const buy = await s.signalAt(0, 'buy');
+    const sell = await s.signalAt(5, 'sell');
+    await settle(buy, s.bot);
+
+    expect(await settle(sell, s.bot)).toBe('cancelled_out');
+  });
+
+  it('applies only to a waiting BUY: a waiting sell and a new buy still cancel out, as before', async () => {
+    const s = await makeScene();
+    await orderOf(s, 'buy', 'filled', -30);
+    const sell = await s.signalAt(0, 'sell');
+    const buy = await s.signalAt(5, 'buy');
+    await settle(sell, s.bot);
+
+    expect(await settle(buy, s.bot)).toBe('cancelled_out');
+    expect(await stateOf(sell._id)).toBe('cancelled_out');
+    expect(await stateOf(buy._id)).toBe('cancelled_out');
+    expect(await waitingCount(s.bot.connectionId)).toBe(0);
+  });
+
+  it('finishes the exception after a run that was cut off between its two writes: the buy was replaced, so the sell waits and is not cancelled out', async () => {
+    const s = await makeScene();
+    await orderOf(s, 'buy', 'filled', -30);
+    const buy = await s.signalAt(0, 'buy');
+    const sell = await s.signalAt(5, 'sell');
+    await settle(buy, s.bot);
+    // The first run closed the buy as `replaced` by the sell, and died before it wrote the sell.
+    await ProposalModel.updateOne(
+      { signalId: buy._id },
+      { $set: { state: 'replaced', closedBy: sell._id, decidedAt: NOW } },
+    );
+
+    const outcome = await settle(sell, s.bot);
+
+    expect(outcome).toBe('waiting');
+    expect(await stateOf(sell._id)).toBe('waiting');
+    expect(await waitingCount(s.bot.connectionId)).toBe(1);
+  });
+
+  it('writes nothing twice when it runs again after the exception', async () => {
+    const s = await makeScene();
+    await orderOf(s, 'buy', 'filled', -30);
+    const buy = await s.signalAt(0, 'buy');
+    const sell = await s.signalAt(5, 'sell');
+    await settle(buy, s.bot);
+    await settle(sell, s.bot);
+
+    expect(await settle(sell, s.bot)).toBe('exists');
+
+    expect(await ProposalModel.countDocuments()).toBe(2);
+    expect(await stateOf(buy._id)).toBe('replaced');
+    expect(await stateOf(sell._id)).toBe('waiting');
+  });
+
+  it('decides again when the buy was approved while the exception was closing it: the sell then waits next to the approved buy', async () => {
+    const s = await makeScene();
+    await orderOf(s, 'buy', 'filled', -30);
+    const buy = await s.signalAt(0, 'buy');
+    const sell = await s.signalAt(5, 'sell');
+    await settle(buy, s.bot);
+    const original = ProposalModel.updateOne.bind(ProposalModel);
+    vi.spyOn(ProposalModel, 'updateOne').mockImplementationOnce(((...args: unknown[]) => {
+      return original({ signalId: buy._id }, { $set: { state: 'approved' } }).then(() =>
+        (original as (...a: unknown[]) => unknown)(...args),
+      );
+    }) as never);
+
+    const outcome = await settle(sell, s.bot);
+    vi.restoreAllMocks();
+
+    expect(outcome).toBe('waiting');
+    expect(await stateOf(buy._id)).toBe('approved');
+    expect(await stateOf(sell._id)).toBe('waiting');
+  });
+});
+
 describe('settleProposal - after a run that was cut off, and when it races', () => {
   it('finishes a same-side replacement cut off after the old one was closed', async () => {
-    const { bot, signalAt } = await scene();
+    const { bot, signalAt } = await makeScene();
     const first = await signalAt(0, 'buy');
     const second = await signalAt(5, 'buy');
     await settle(first, bot);
@@ -294,7 +471,7 @@ describe('settleProposal - after a run that was cut off, and when it races', () 
   });
 
   it('finishes a cancel-out cut off after the old one was closed: the new one ends cancelled out too, and nothing waits', async () => {
-    const { bot, signalAt } = await scene();
+    const { bot, signalAt } = await makeScene();
     const buy = await signalAt(0, 'buy');
     const sell = await signalAt(5, 'sell');
     await settle(buy, bot);
@@ -311,7 +488,7 @@ describe('settleProposal - after a run that was cut off, and when it races', () 
   });
 
   it('decides again when the waiting proposal was approved while it was being closed: the new one then waits', async () => {
-    const { bot, signalAt } = await scene();
+    const { bot, signalAt } = await makeScene();
     const buy = await signalAt(0, 'buy');
     const sell = await signalAt(5, 'sell');
     await settle(buy, bot);
@@ -332,7 +509,7 @@ describe('settleProposal - after a run that was cut off, and when it races', () 
   });
 
   it('decides again when the bot gained a waiting proposal between the read and the write (the one-waiting index)', async () => {
-    const { bot, signalAt } = await scene();
+    const { bot, signalAt } = await makeScene();
     const first = await signalAt(0, 'buy');
     const second = await signalAt(5, 'buy');
     await settle(first, bot);
@@ -357,7 +534,7 @@ describe('settleProposal - after a run that was cut off, and when it races', () 
   });
 
   it('records an OLDER signal that arrives after a newer proposal as replaced, and changes nothing else', async () => {
-    const { bot, signalAt } = await scene();
+    const { bot, signalAt } = await makeScene();
     const older = await signalAt(0, 'sell');
     const newer = await signalAt(5, 'buy');
     await settle(newer, bot);

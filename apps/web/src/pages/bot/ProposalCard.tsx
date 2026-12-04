@@ -10,7 +10,7 @@ import { Card } from '../../dna/ui/surfaces/Card.js';
 import {
   ACT_SIZE,
   APPROVE_LABEL,
-  EXPIRES_AT,
+  NO_TIME_LIMIT,
   PRICE_LABEL,
   PRICE_MAY_HAVE_CHANGED,
   PRICE_NOTE,
@@ -35,8 +35,8 @@ export interface ProposalCardProps {
 
 /**
  * The proposal of a manual bot (docs/design/data-pages.md, "The proposal card"): the act and its size, the alert's price, and the moments
- * - the alert, the time the price may have changed from, and the cap - printed in absolute time and never counted down (rule 27: a count
- * that is not live turns false on a page left open). The page's one filled button is "אישור הפקודה", beside the outline "דילוג על ההצעה".
+ * - the alert and the time the price may have changed from - printed in absolute time and never counted down (rule 27: a count that is not
+ * live turns false on a page left open). There is no deadline to print: a proposal never expires by time, and the card says what does close it (ADR-11). The page's one filled button is "אישור הפקודה", beside the outline "דילוג על ההצעה".
  * Approving is not asked twice: the card names the act, the size and the deadline, and is the confirmation. While a decision is sent both
  * buttons are `aria-disabled`, never `disabled`; a refusal is an alert with the focus back on the button. The warning that the price has
  * changed comes from the server's clock (`phase`), and the hour it starts is always printed, since a card loaded earlier does not update.
@@ -77,10 +77,8 @@ export const ProposalCard = ({
         <Fact term={WARN_FROM}>
           <Moment iso={proposal.warnAt} />
         </Fact>
-        <Fact term={EXPIRES_AT}>
-          <Moment iso={proposal.expiresAt} />
-        </Fact>
       </Facts>
+      <p className="text-small text-muted">{NO_TIME_LIMIT}</p>
 
       {proposal.phase === 'price_may_have_changed' && (
         <Alert tone="info" silent icon={AlertTriangleIcon}>

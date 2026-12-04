@@ -296,15 +296,16 @@ describe('the dialog that changes the mode', () => {
   });
 
   describe('to manual', () => {
-    it('is one press: it asks for nothing, says an unapproved proposal expires and that a sell not approved leaves the position open', async () => {
+    it('is one press: it asks for nothing, says an unapproved proposal waits with no time limit and that a sell not approved leaves the position open', async () => {
       const { botsClient, connection } = await renderBot({ mode: 'auto' });
       botsClient.changeConnectionMode.mockResolvedValue({ ...connection, mode: 'manual' });
       await open();
 
       const dialog = dialogOf(TO_MANUAL);
       expect(dialog).toHaveAccessibleDescription(
-        /הצעה שלא תאשרו לא תישלח לבורסה, ותפוג.*מכירה שלא אושרה משאירה את הפוזיציה פתוחה/,
+        /הצעה שלא תאשרו לא תישלח לבורסה, והיא ממתינה לכם בלי מגבלת זמן.*מכירה שלא אושרה משאירה את הפוזיציה פתוחה/,
       );
+      expect(dialog).not.toHaveAccessibleDescription(/ותפוג/);
       expect(within(dialog).queryByLabelText('סיסמה נוכחית')).not.toBeInTheDocument();
       await userEvent.click(confirm('מעבר למסחר ידני'));
 

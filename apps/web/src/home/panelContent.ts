@@ -38,11 +38,11 @@ export const manageLabel = (botName: string): string => `${PANEL_MANAGE} הבו�
 export const PANEL_DETAILS = 'פרטים';
 export const detailsLabel = (botName: string): string => `${PANEL_DETAILS} על הבוט ${botName}`;
 
-/** The note for proposals that wait: what they are, and that nothing is sent until the person decides. */
+/** The note for proposals that wait: what they are, that nothing is sent until the person decides, and that they have no time limit (ADR-11). */
 export const waitingNote = (count: number): string =>
   count === 1
-    ? 'הצעה אחת ממתינה לאישורכם. לא נשלחת לבורסה פקודה בלי אישור, וההצעה פגה אם לא תחליטו.'
-    : `${String(count)} הצעות ממתינות לאישורכם. לא נשלחת לבורסה פקודה בלי אישור, וכל הצעה פגה אם לא תחליטו.`;
+    ? 'הצעה אחת ממתינה לאישורכם. לא נשלחת לבורסה פקודה בלי אישור, וההצעה ממתינה לכם בלי מגבלת זמן.'
+    : `${String(count)} הצעות ממתינות לאישורכם. לא נשלחת לבורסה פקודה בלי אישור, וכל הצעה ממתינה לכם בלי מגבלת זמן.`;
 
 /** The note for orders that wait for their owner (the exchange did not answer, or refused the bot's key; the card says which): nothing is sent until they decide, and they do not expire. */
 export const heldNote = (count: number): string =>

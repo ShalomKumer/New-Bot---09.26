@@ -10,7 +10,6 @@ import { fanOutSignal } from './fan-out/fan-out-signal.js';
 import { reapStuckSignals } from './fan-out/signal-reaper.js';
 import { reconcileWaiting } from './outage/reconcile-waiting.js';
 import { runOutageStage } from './outage/run-outage.js';
-import { expireProposals } from './proposals/expire-proposals.js';
 import { finishApprovals } from './proposals/finish-approvals.js';
 import { reconcileProposals } from './proposals/reconcile-proposals.js';
 
@@ -80,7 +79,6 @@ export const runTick = async (
   for (const [stage, run] of [
     ['finish the approvals', finishApprovals],
     ['close the proposals that cannot be traded', reconcileProposals],
-    ['expire the proposals', expireProposals],
   ] as const) {
     try {
       await run({ now: deps.now });
