@@ -49,7 +49,7 @@ alerts, and real TradingView connects in stage 7.
 ## Where we stopped
 
 A snapshot, not a history: read it at the start of a session (`CLAUDE.md`, "Working style") and refresh it in the last
-docs commit of every feature, together with the stage report. Last update: 2026-12-04 (stage 5 closed; `feature/engine-unknown-outcome` built and reviewed, waiting for the user's `/ship`). The history of each branch is in `docs/engine.md`, "What `<branch>` built", and in git.
+docs commit of every feature, together with the stage report. Last update: 2026-12-04 (stage 5 closed; `feature/engine-unknown-outcome` merged, PR #105; `feature/engine-key-held-order` planned and approved, being built). The history of each branch is in `docs/engine.md`, "What `<branch>` built", and in git.
 
 - **Stage 5, the engine (testnet), is CLOSED by the user on 2026-12-04: 26 of 26 points (100%).** Opened on 2026-11-22; nine branches, all merged:
   `feature/engine-intake` (PR #91), `feature/exchange-orders` (PR #92), `feature/engine-worker` (PR #95), `feature/engine-manual-api` (PR #96),
@@ -62,22 +62,25 @@ docs commit of every feature, together with the stage report. Last update: 2026-
 - **The road to real money (counts toward stage 7, not stage 5):** `chore/staging-environment` (PR #98) and `feature/exchange-mainnet` (PR #99, the owner's own
   account only, no cap on an order) are merged. **Nothing has run against the real exchange**: the first run is the owner's, on the server, with
   `live-check` (`docs/deploy.md`, 11b). `feature/web-mainnet` (the pages for it) comes only after that walk.
-- **Now: `feature/engine-unknown-outcome` - BUILT, local only, not pushed** (about 2 points; counts toward stage 7), cut from `dev` at `a3f8c6d`, planned on Opus and approved by the user on
-  2026-12-04 with every recommendation of the plan. It is part (b) of the user's decision of 2026-12-02: an order whose outcome is unknown is never resent
-  while the sub-account holds a trade that may be it. After "the exchange has no such order" (and the proof time), the account's recent trades are read
-  (same symbol, same side, after the send); a match ends the order `unconfirmed` (`possible_trade`) and mails its owner to check on the exchange; no match
-  sends it again, as before; a read that fails sends nothing. **The user chose `unconfirmed` with a mail over `held`** (a held buy would be cancelled by the
-  opposite alert together with the sell that is the way out). Built in chunks, each a local commit (the adapter's trades read, the engine, the mail, the
-  catalog, the docs, the QA's fixes). `pnpm verify` is green (api 3469 tests, web 2962, shared 166); the QA agent ran once (no blocker; its one real finding -
-  a recorded order's number accounting for a trade of another symbol or of a reset testnet - is fixed and pinned by a mutation); `/code-review` found
-  only nits and one pre-existing item, `/security-review` nothing. **Before `/ship`:** the user sees the words of the new mail's reason lines
-  (`docs/design/emails.md`, row 24). The design is `docs/engine.md`, ADR-9.
-- **Next, only on the user's yes, each with its own plan on Opus:** (a) of the decision of 2026-12-02 - an order refused because of the key waits for its
-  owner as a held order instead of ending `rejected`; a proposal that never expires by time; `feature/web-mainnet`; the statistics of every bot (stage 6);
+- **Merged: `feature/engine-unknown-outcome`** (PR #105, `1ffcce5` on `dev`, verified 2026-12-04; about 2 points, counts toward stage 7). Part (b) of the user's
+  decision of 2026-12-02: an order whose outcome is unknown is never resent while the sub-account holds a trade that may be it. After "the exchange has no
+  such order" (and the proof time), the account's recent trades are read (same symbol, same side, after the send); a match ends the order `unconfirmed`
+  (`possible_trade`) and mails its owner to check on the exchange; no match sends it again, as before; a read that fails sends nothing. **The user chose
+  `unconfirmed` with a mail over `held`** (a held buy would be cancelled by the opposite alert together with the sell that is the way out). `pnpm verify`
+  green (api 3469 tests, web 2962, shared 166); the QA agent ran once (its one real finding is fixed and pinned); both reviews clean. The design is
+  `docs/engine.md`, ADR-9. `pnpm db:indexes` ran on the dev database on 2026-12-04 (the new index on `Order`: `{ accountExchangeUid, exchangeOrderId }`).
+- **Now: `feature/engine-key-held-order`** (about 3 points; counts toward stage 7), cut from `dev` at `1ffcce5`, planned on Opus and approved by the user on
+  2026-12-04 with both recommendations (two mails; the web part inside the branch). It is part (a) of the decision of 2026-12-02: an order the exchange
+  refuses because of the key - read before it is sent, or sent and refused, which proves no order exists - waits for its owner as a **held** order (send it
+  or give it up) instead of ending `rejected`, **only when that refusal is what paused the bot** (otherwise it ends `rejected`, as today). The held order
+  stays while the bot is paused for its key and is closed by every other blocker as before; sending it needs the key replaced and the bot turned on. A new
+  stored `heldReason` on the order (no index reads it); a fifth reason, `key_rejected`, in the `order_held` mail and on the held card. The design is
+  `docs/engine.md`, ADR-10 (written in this branch). Built in chunks, each a local commit; not yet verified, reviewed or pushed.
+- **Next, only on the user's yes, each with its own plan on Opus:** a proposal that never expires by time; `feature/web-mainnet`; the statistics of every bot (stage 6);
   `feature/exchange-bybit` and `feature/exchange-interactive-brokers`; a direct mail from the operator to a user; a limit on NEW contact threads (15 in 24
   hours, 30 in 48, 50 a week). The list with its details is "Committed next", below.
-- **Left for the user:** before the production worker restarts, `pnpm db:indexes` (the index on `account.lastCheckedAt` and the outbox's); `pnpm dev` restarts to
-  pick up the loops; the server (the accounts, the address, the files, the first deploy, the restore, and what becomes of the old site at `api.skm-signal.com`,
+- **Left for the user:** before the production worker restarts, `pnpm db:indexes` (the index on `account.lastCheckedAt`, the outbox's and the unknown-outcome
+  one; it has run on the dev database, a real server's `deploy/update.sh` runs it); `pnpm dev` restarts to pick up the loops; the server (the accounts, the address, the files, the first deploy, the restore, and what becomes of the old site at `api.skm-signal.com`,
   `docs/deploy.md`); the first real run with `live-check`; the walk of the signed-in pages in a browser. **Not walked on the testnet:** an exchange that
   does not answer and the held orders, an order id of more than 15 digits (the testnet's have 6; the tests cover it), too few dollars, and the real exchange.
   **From stage 4:** a real screen reader on the send and error flows, the empty state of "הפניות שלי" in a browser, the page's scrollbar and the area
@@ -385,7 +388,7 @@ rules and the decisions are `docs/engine.md`; each is planned and approved on it
 8. `feature/engine-connectivity` (3, measured in its plan) - **merged (PR #100, `8219301` on `dev`, 2026-11-26)**: what happens when an exchange does not answer ("Added by the user on 2026-11-25", below) - the engine and the API only.
    `feature/web-connectivity` (3, measured again in its plan) - **merged (PR #101, `7bedad0` on `dev`, 2026-11-28)**: the pages for it - what waits for the exchange, what waits for its owner, renew and give up - and `GET /api/exchange-status`.
    `feature/engine-account-monitor` (3, measured again in its plan on 2026-12-02): the check of each connected key once a day and its pause reason (`docs/engine.md`, "The account monitor"), with the notice on the site and the mail.
-   **Decided by the user on 2026-12-02 (said in a side chat, confirmed here), NOT in `feature/engine-account-monitor`; each needs its own plan on Opus and the user's yes:** (a) an order that was refused because of the key waits for its owner as a held order (send it or give it up), even for an automatic bot, instead of ending `rejected`; (b) an unknown outcome is never resent: the exchange is asked by our client order id first, and when it says "no such order" the sub-account's recent trades are read too (same symbol, same side, after the send time) - a match means do not resend and hand the order to the owner to check. **(b) is `feature/engine-unknown-outcome` (opened 2026-12-04; the user approved its plan the same day and decided that a match ends the order `unconfirmed` with a mail to its owner, not `held`, because the opposite alert cancels a held order together with the sell that is the way out of the position).** The first needs the held-order state that `engine-connectivity` built; the second adds a trades read to the exchange adapter (the one read of the exchange that does not exist yet).
+   **Decided by the user on 2026-12-02 (said in a side chat, confirmed here), NOT in `feature/engine-account-monitor`; each needs its own plan on Opus and the user's yes:** (a) an order that was refused because of the key waits for its owner as a held order (send it or give it up), even for an automatic bot, instead of ending `rejected`; (b) an unknown outcome is never resent: the exchange is asked by our client order id first, and when it says "no such order" the sub-account's recent trades are read too (same symbol, same side, after the send time) - a match means do not resend and hand the order to the owner to check. **(b) is `feature/engine-unknown-outcome` (merged, PR #105, `1ffcce5`; (a) is `feature/engine-key-held-order`, opened 2026-12-04; for (b) the user approved its plan the same day and decided that a match ends the order `unconfirmed` with a mail to its owner, not `held`, because the opposite alert cancels a held order together with the sell that is the way out of the position).** The first needs the held-order state that `engine-connectivity` built; the second adds a trades read to the exchange adapter (the one read of the exchange that does not exist yet).
 9. `feature/engine-durable-mail` (3, measured again in its plan on 2026-12-03: 2 for the outbox and 1 for the two mails the engine did not send before) - **merged (PR #104, `a3f8c6d` on `dev`, 2026-12-03); stage 5 closed by the user on 2026-12-04**: the outbox with retries for the engine's mails, with the notices of an exchange that was down.
 
 **Added by the user on 2026-11-25.** Each needs its own plan on Opus and the user's yes; the order among them, and against 7 to 9, is not decided:
