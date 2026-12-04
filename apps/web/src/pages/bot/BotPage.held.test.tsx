@@ -7,7 +7,11 @@ import { ApiError } from '../../api/http.js';
 import type { ExchangeOutageView } from '../../api/exchangeStatusClient.js';
 import type { HeldOrderView } from '../../api/heldOrdersClient.js';
 import { createFakeAuthClient, sampleUser } from '../../test/fakeAuthClient.js';
-import { createFakeBotsClient, sampleConnection } from '../../test/fakeBotsClient.js';
+import {
+  createFakeBotsClient,
+  sampleConnection,
+  sampleConnectionAccount,
+} from '../../test/fakeBotsClient.js';
 import {
   createFakeExchangeStatusClient,
   sampleOutage,
@@ -99,6 +103,40 @@ describe('BotPage - an order that waits for its owner', () => {
       // The exchange's own text is never shown (S4), and no price is invented.
       expect(region).not.toHaveTextContent('מחיר האות:');
     });
+
+    it('says, for a key the exchange refused, that the bot was stopped for it and the order never sent - and never blames a fault in the connection', async () => {
+      renderBot({
+        held: [sampleHeldOrder({ connectionId: ID, reason: 'key_rejected' })],
+        connection: sampleConnection({
+          id: ID,
+          mode: 'auto',
+          status: 'paused',
+          pauseReason: 'key_rejected',
+          account: sampleConnectionAccount({ isUsable: false }),
+        }),
+      });
+      await waitForLoaded();
+
+      const region = card();
+      expect(region).toHaveTextContent(
+        'הבורסה דחתה את המפתח של הבוט, ולכן הבוט נעצר והפקודה לא נשלחה. היא לא תישלח בלי החלטה שלכם.',
+      );
+      expect(region).not.toHaveTextContent('תקלה בקשר עם הבורסה');
+      expect(region).toHaveTextContent('אין לה מועד תפוגה');
+      // The bot is already paused, so "if the bot is paused" is not what would close it.
+      expect(region).not.toHaveTextContent('יושהה');
+    });
+
+    it.each(['exchange_failures', 'too_old', 'owner_decides', 'unwatched'] as const)(
+      'says the connection words for %s, as it did before the reason existed',
+      async (reason) => {
+        renderBot({ held: [sampleHeldOrder({ connectionId: ID, reason })] });
+        await waitForLoaded();
+
+        expect(card()).toHaveTextContent('בגלל תקלה בקשר עם הבורסה');
+        expect(card()).not.toHaveTextContent('דחתה את המפתח');
+      },
+    );
 
     it('is on an AUTOMATIC bot too, beside the line that says it has no proposals', async () => {
       renderBot({ connection: sampleConnection({ id: ID, mode: 'auto' }) });
@@ -333,6 +371,68 @@ describe('BotPage - an order that waits for its owner', () => {
       expect(send).toHaveAttribute('aria-disabled', 'true');
       expect(send).toHaveAccessibleDescription(/הבוט לא פעיל כרגע/);
       expect(screen.getByRole('button', DISMISS)).not.toHaveAttribute('aria-disabled');
+    });
+
+    it('tells, for the order of a refused key whose key is not replaced yet, what to do first, with the button; giving up stays open', async () => {
+      renderBot({
+        held: [sampleHeldOrder({ connectionId: ID, reason: 'key_rejected' })],
+        connection: sampleConnection({
+          id: ID,
+          mode: 'auto',
+          status: 'paused',
+          pauseReason: 'key_rejected',
+          account: sampleConnectionAccount({ isUsable: false }),
+        }),
+      });
+      await waitForLoaded();
+
+      const send = screen.getByRole('button', SEND);
+      expect(send).toHaveAttribute('aria-disabled', 'true');
+      expect(send).toHaveAccessibleDescription(/להחליף את המפתח ולהפעיל את הבוט/);
+      expect(screen.getByRole('button', DISMISS)).not.toHaveAttribute('aria-disabled');
+    });
+
+    it('tells only to turn the bot on once the key is replaced: the general words, since nothing is left to replace', async () => {
+      renderBot({
+        held: [sampleHeldOrder({ connectionId: ID, reason: 'key_rejected' })],
+        connection: sampleConnection({
+          id: ID,
+          mode: 'auto',
+          status: 'paused',
+          pauseReason: 'key_rejected',
+          account: sampleConnectionAccount({ isUsable: true }),
+        }),
+      });
+      await waitForLoaded();
+
+      const send = screen.getByRole('button', SEND);
+      expect(send).toHaveAttribute('aria-disabled', 'true');
+      expect(send).toHaveAccessibleDescription(/הבוט לא פעיל כרגע/);
+      expect(send).not.toHaveAccessibleDescription(/להחליף את המפתח/);
+    });
+
+    it('opens sending for the order of a refused key once the bot is on again', async () => {
+      renderBot({
+        held: [sampleHeldOrder({ connectionId: ID, reason: 'key_rejected' })],
+      });
+      await waitForLoaded();
+
+      expect(screen.getByRole('button', SEND)).not.toHaveAttribute('aria-disabled');
+    });
+
+    it('does not tell an order held for the exchange to replace a key, whatever the bot is', async () => {
+      renderBot({
+        held: [sampleHeldOrder({ connectionId: ID, reason: 'too_old' })],
+        connection: sampleConnection({
+          id: ID,
+          mode: 'auto',
+          status: 'paused',
+          account: sampleConnectionAccount({ isUsable: false }),
+        }),
+      });
+      await waitForLoaded();
+
+      expect(screen.getByRole('button', SEND)).not.toHaveAccessibleDescription(/להחליף את המפתח/);
     });
 
     it.each([

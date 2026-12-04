@@ -9,9 +9,11 @@ import {
   DISMISS_LABEL,
   HELD_CARD_HEADING,
   HELD_NO_LIMIT,
+  HELD_NO_LIMIT_KEY,
   HELD_PRICE_NOTE,
   HELD_SINCE,
   HELD_WHY,
+  HELD_WHY_KEY,
   RESUME_LABEL,
 } from '../../lib/bots/heldOrderWords.js';
 import { ACT_SIZE, SENDING_WORDS, SIDE_WORDS, SIGNAL_AT } from '../../lib/bots/proposalWords.js';
@@ -48,6 +50,8 @@ export const HeldOrderCard = ({
     onExchangeSilent,
   });
   const busy = sending !== null;
+  // The exchange refused the bot's key: its own words. Every other reason (and a row held before the reason was stored) is the exchange not answering.
+  const keyRefused = order.reason === 'key_rejected';
 
   return (
     <Card as="section" aria-labelledby={headingId}>
@@ -57,7 +61,7 @@ export const HeldOrderCard = ({
       <p className="text-lead">
         {SIDE_WORDS[order.side]} של <bdi>{order.symbol}</bdi>: {ACT_SIZE[order.side]}
       </p>
-      <p>{HELD_WHY}</p>
+      <p>{keyRefused ? HELD_WHY_KEY : HELD_WHY}</p>
       <p>{HELD_PRICE_NOTE}</p>
 
       <Facts>
@@ -68,7 +72,7 @@ export const HeldOrderCard = ({
           <Moment iso={order.heldAt} />
         </Fact>
       </Facts>
-      <p className="text-small text-muted">{HELD_NO_LIMIT}</p>
+      <p className="text-small text-muted">{keyRefused ? HELD_NO_LIMIT_KEY : HELD_NO_LIMIT}</p>
 
       {closedReason !== null && (
         <div id={closedNoteId}>
