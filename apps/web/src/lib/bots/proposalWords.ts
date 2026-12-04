@@ -30,8 +30,11 @@ export const PRICE_NOTE = 'הפקודה היא פקודת שוק, והמילוי
 
 /** The card never counts down (rule 27): it prints the moments, and the page does not keep time. */
 export const SIGNAL_AT = 'האות התקבל';
-export const EXPIRES_AT = 'ההצעה תפוג';
 export const WARN_FROM = 'המחיר עשוי להיות שונה מהשעה';
+
+/** A proposal has no moment it expires at (docs/engine.md, ADR-11): the card says so, and what does close it, instead of a deadline. */
+export const NO_TIME_LIMIT =
+  'אין לה מועד תפוגה: היא מחכה להחלטה שלכם. היא נסגרת בלי להישלח אם תדלגו עליה, אם יגיע אות חדש, או אם הבוט יושהה או ישתנה.';
 
 /** Shown once the server says the warning time has passed. */
 export const PRICE_MAY_HAVE_CHANGED =
@@ -49,7 +52,8 @@ export const LAST_STATE_WORDS: Readonly<Record<ProposalState, string>> = {
   approved: 'אישרתם את ההצעה האחרונה',
   skipped: 'דילגתם על ההצעה האחרונה. לא נשלח דבר',
   expired: 'ההצעה האחרונה פגה בלי החלטה. לא נשלח דבר',
-  replaced: 'אות חדש מאותו צד החליף את ההצעה האחרונה. לא נשלח דבר',
+  // Not "of the same side": a sell can also replace an unapproved buy of a bot that may still hold the coin (ADR-11).
+  replaced: 'אות חדש החליף את ההצעה האחרונה. לא נשלח דבר',
   cancelled_out: 'שני אותות הפוכים ביטלו זה את זה, ולכן לא נשלח דבר',
   cancelled: 'ההצעה האחרונה בוטלה, כי הבוט כבר לא יכול לסחור בה. לא נשלח דבר',
 };

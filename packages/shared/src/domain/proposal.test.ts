@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import * as proposalModule from './proposal.js';
 import {
-  PROPOSAL_EXPIRES_AFTER_MS,
   PROPOSAL_WARN_AFTER_MS,
   lastProposalViewSchema,
   proposalOrderViewSchema,
@@ -23,11 +23,10 @@ describe('proposalStateSchema', () => {
   });
 });
 
-describe('the two times of a proposal', () => {
-  it('are the decided 30 minutes and 24 hours, and the warning comes first', () => {
+describe('the time of a proposal', () => {
+  it('is the decided 30 minutes for the warning, and there is no cap: a proposal never expires by time (ADR-11)', () => {
     expect(PROPOSAL_WARN_AFTER_MS).toBe(30 * 60 * 1000);
-    expect(PROPOSAL_EXPIRES_AFTER_MS).toBe(24 * 60 * 60 * 1000);
-    expect(PROPOSAL_WARN_AFTER_MS).toBeLessThan(PROPOSAL_EXPIRES_AFTER_MS);
+    expect(Object.keys(proposalModule).filter((name) => /EXPIRE/i.test(name))).toEqual([]);
   });
 });
 
@@ -65,7 +64,6 @@ describe('proposalViewSchema', () => {
     phase: 'fresh',
     signalReceivedAt: '2026-11-23T10:00:00.000Z',
     warnAt: '2026-11-23T10:30:00.000Z',
-    expiresAt: '2026-11-24T10:00:00.000Z',
     decidedAt: null,
   };
 
@@ -73,8 +71,8 @@ describe('proposalViewSchema', () => {
     expect(proposalViewSchema.safeParse(view).success).toBe(true);
   });
 
-  it('refuses a field it does not name (a size, an account, the raw alert)', () => {
-    for (const extra of ['size', 'accountExchangeUid', 'rawPayload', 'userId']) {
+  it('refuses a field it does not name (a size, an account, the raw alert, a cap that no longer exists)', () => {
+    for (const extra of ['size', 'accountExchangeUid', 'rawPayload', 'userId', 'expiresAt']) {
       expect(proposalViewSchema.safeParse({ ...view, [extra]: 'x' }).success, extra).toBe(false);
     }
   });

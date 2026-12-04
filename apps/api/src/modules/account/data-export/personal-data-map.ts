@@ -321,7 +321,6 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
       network: yes,
       signalReceivedAt: yes,
       warnAt: yes,
-      expiresAt: yes,
       state: yes,
       // The id of the signal that closed it (a newer alert): a strategy's own id, never a person's.
       closedBy: yes,

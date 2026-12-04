@@ -13,7 +13,7 @@ export interface ProposalService {
   last(userId: string, query: LastProposalQuery): Promise<LastProposalView | null>;
   /**
    * Approves a waiting proposal: ONE atomic claim, then the order is written for the worker to send. Nothing here calls the exchange, and
-   * pressing it twice trades once. Refused when the proposal is not waiting, has expired, or its bot cannot trade it.
+   * pressing it twice trades once. Refused when the proposal is not waiting (decided or closed), or its bot cannot trade it.
    */
   approve(id: string, userId: string, meta: RequestMeta): Promise<ProposalView>;
   /** Skips a waiting proposal: nothing is sent, and the bot waits for the next signal. */

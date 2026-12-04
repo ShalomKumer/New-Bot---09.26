@@ -71,7 +71,8 @@ export const MODE_DIALOG_CONFIRM: Readonly<Record<ConnectionMode, string>> = {
 };
 export const MODE_DIALOG_BODY: Readonly<Record<ConnectionMode, string>> = {
   auto: 'מהאות הבא הבוט יסחר ב-100% מהיתרה בלי שתאשרו. כדי לאשר שזה אתם, הזינו את הסיסמה.',
-  manual: 'מעכשיו כל אות יגיע אליכם כהצעה. הצעה שלא תאשרו לא תישלח לבורסה, ותפוג.',
+  manual:
+    'מעכשיו כל אות יגיע אליכם כהצעה. הצעה שלא תאשרו לא תישלח לבורסה, והיא ממתינה לכם בלי מגבלת זמן.',
 };
 export const MODE_DIALOG_CONSEQUENCE: Readonly<Record<ConnectionMode, string>> = {
   auto: 'הבוט יפעל גם כשאתם לא באתר, וכל פקודה שיבצע היא באחריותכם.',

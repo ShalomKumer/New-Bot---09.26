@@ -13,8 +13,9 @@ import {
  * `waiting` is the only state a person can still act on. Every other state is final:
  * - `approved`: the owner approved it, and an order was (or is about to be) made from it;
  * - `skipped`: the owner skipped it;
- * - `expired`: nobody decided before the cap (`PROPOSAL_EXPIRES_AFTER_MS`);
- * - `replaced`: a newer signal of the same side took its place;
+ * - `expired`: nobody decided before the old cap of 24 hours. Nothing makes it now - a proposal never expires by time (docs/engine.md, ADR-11) -
+ *   and the state stays only for the rows that were made before that;
+ * - `replaced`: a newer signal took its place: one of the same side or, for a bot that may still hold the coin, a sell that closed an unapproved buy;
  * - `cancelled_out`: a signal of the other side arrived, and the two cancel each other (neither is traded);
  * - `cancelled`: the bot can no longer trade it (paused, the strategy switched off, moved to another account, made automatic, or the owner leaving).
  */
@@ -29,14 +30,11 @@ export const proposalStateSchema = z.enum([
 ]);
 export type ProposalState = z.infer<typeof proposalStateSchema>;
 
-/** For this long after the alert a proposal is approved with no warning. */
-export const PROPOSAL_WARN_AFTER_MS = 30 * 60 * 1000;
-
 /**
- * The most a proposal waits, counted from the alert. Between the warning and this it can still be approved, with a warning that the price may
- * have changed; a newer signal closes it sooner. The user's decision of 2026-11-22 and 2026-11-23: 24 hours.
+ * For this long after the alert a proposal is approved with no warning. After it the proposal still waits - it has no time limit, only a
+ * decision, a signal or a change of the bot closes it (ADR-11) - and carries the warning that the price may have changed.
  */
-export const PROPOSAL_EXPIRES_AFTER_MS = 24 * 60 * 60 * 1000;
+export const PROPOSAL_WARN_AFTER_MS = 30 * 60 * 1000;
 
 /**
  * How a waiting proposal reads right now. The SERVER says it (a device's clock is not asked): `fresh` until the warning time, then
@@ -75,8 +73,6 @@ export const proposalViewSchema = z
     signalReceivedAt: z.string(),
     /** From this moment on the proposal carries the price warning (ISO). */
     warnAt: z.string(),
-    /** After this moment it expires (ISO). */
-    expiresAt: z.string(),
     /** When it was decided or closed (ISO), `null` while it waits. */
     decidedAt: z.string().nullable(),
   })

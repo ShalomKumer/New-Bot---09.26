@@ -307,7 +307,7 @@ describe('runTick with a manual bot', () => {
     expect((await ProposalModel.findById(proposal._id))?.orderWrittenAt).toBeDefined();
   });
 
-  it('expires a proposal whose cap passed, and sends nothing', async () => {
+  it('leaves a proposal that is two days old waiting - it never expires by time (ADR-11) - and sends nothing', async () => {
     const exchange = createFakeExchange();
     const strategy = await seedStrategy();
     const bot = await manualBot(strategy);
@@ -318,8 +318,9 @@ describe('runTick with a manual bot', () => {
     const proposal = await seedProposal(bot, signal);
 
     await runTick(depsFor(exchange));
+    await runTick(depsFor(exchange));
 
-    expect((await ProposalModel.findById(proposal._id))?.state).toBe('expired');
+    expect((await ProposalModel.findById(proposal._id))?.state).toBe('waiting');
     expect(exchange.placements).toHaveLength(0);
   });
 

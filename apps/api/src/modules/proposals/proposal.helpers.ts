@@ -21,6 +21,5 @@ export const toProposalView = (
   phase: proposalPhaseOf({ state: proposal.state as ProposalState, warnAt: proposal.warnAt }, now),
   signalReceivedAt: proposal.signalReceivedAt.toISOString(),
   warnAt: proposal.warnAt.toISOString(),
-  expiresAt: proposal.expiresAt.toISOString(),
   decidedAt: proposal.decidedAt?.toISOString() ?? null,
 });

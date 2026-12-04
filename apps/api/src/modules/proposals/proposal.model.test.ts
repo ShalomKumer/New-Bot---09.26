@@ -89,13 +89,13 @@ describe('the proposal indexes', () => {
     await expect(seedProposal(bot, signal, { state: 'approvedish' })).rejects.toThrow();
   });
 
-  it('count the warning and the cap from the signal, not from the moment the row is made', async () => {
+  it('count the warning from the signal, not from the moment the row is made, and keep no cap', async () => {
     const { bot, strategyId } = await scene();
     const signal = await seedSignal(strategyId, { receivedAt: new Date('2026-06-01T12:00:00Z') });
     const proposal = await seedProposal(bot, signal);
 
     expect(proposal.warnAt.toISOString()).toBe('2026-06-01T12:30:00.000Z');
-    expect(proposal.expiresAt.toISOString()).toBe('2026-06-02T12:00:00.000Z');
+    expect(Object.keys(ProposalModel.schema.paths)).not.toContain('expiresAt');
     expect(proposal.state).toBe('waiting');
     expect(proposal.signalId).toBeInstanceOf(Types.ObjectId);
   });

@@ -4,10 +4,6 @@ import { AppError, ConflictError } from '../../platform/http/errors.js';
 export const proposalNotWaiting = () =>
   new ConflictError('This proposal is not waiting any more', 'PROPOSAL_NOT_WAITING');
 
-/** The cap of the proposal passed before the answer reached us: it can no longer be approved (the worker marks it expired). */
-export const proposalExpired = () =>
-  new ConflictError('This proposal has expired', 'PROPOSAL_EXPIRED');
-
 /**
  * The bot can no longer trade the proposal: it was paused, its strategy was switched off, it became automatic or moved to another
  * account, its key was rejected, or the owner is leaving. The worker closes such a proposal on its own; until it has, an approval is refused here.

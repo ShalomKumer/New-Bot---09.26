@@ -1,14 +1,15 @@
 import type { Types } from 'mongoose';
-import { PROPOSAL_EXPIRES_AFTER_MS, PROPOSAL_WARN_AFTER_MS, type ProposalState } from '@app/shared';
+import { PROPOSAL_WARN_AFTER_MS, type ProposalState } from '@app/shared';
 import { OrderModel, ProposalModel, type Proposal } from '../../../platform/db/models.js';
 import { isDuplicateKeyOn } from '../../../platform/db/mongo-errors.js';
 import type { EligibleConnection, FanOutSignal } from '../fan-out/eligible-connections.js';
+import { botMayHoldCoin } from './may-hold-coin.js';
 
 /** What `settleProposal` did for a signal and a bot. */
 export type SettleOutcome =
   /** The proposal waits. */
   | 'waiting'
-  /** The proposal waits, and the one before it of the same side was replaced. */
+  /** The proposal waits, and the one before it was replaced: by a signal of the same side, or - a sell shown to a bot that may hold the coin - of the other. */
   | 'replaced_older'
   /** A signal of the other side arrived: the waiting proposal and this one cancel each other. Nothing waits. */
   | 'cancelled_out'
@@ -41,7 +42,6 @@ const newProposal = (
   accountLabel: bot.accountLabel,
   signalReceivedAt: signal.receivedAt,
   warnAt: new Date(signal.receivedAt.getTime() + PROPOSAL_WARN_AFTER_MS),
-  expiresAt: new Date(signal.receivedAt.getTime() + PROPOSAL_EXPIRES_AFTER_MS),
   state,
   ...(state === 'waiting' ? {} : { decidedAt: now }),
   ...(closedBy === undefined ? {} : { closedBy }),
@@ -58,7 +58,7 @@ const isNewerThan = (
 
 /**
  * Closes the waiting proposal in ONE guarded update: it moves only while it is still `waiting`. Zero rows changed means another writer won
- * (an approval, a skip, a cancel, an expiry), so the caller decides again from what is there now.
+ * (an approval, a skip, a cancel), so the caller decides again from what is there now.
  */
 const closeWaiting = async (
   proposalId: Types.ObjectId,
@@ -76,8 +76,11 @@ const closeWaiting = async (
 /**
  * What a manual bot gets for a signal (docs/engine.md, "Manual mode", and the table of what a new signal does to the one that waits).
  *
- * The bot has at most one waiting proposal. A signal of the SAME side as the waiting one replaces it; of the OTHER side, the two cancel
- * each other and nothing waits (the buy was never done, so there is nothing to sell; a sell that was not done leaves the coin where it was).
+ * The bot has at most one waiting proposal, and it never expires by time (ADR-11): it waits for a decision or for a signal. A signal of the SAME
+ * side as the waiting one replaces it; of the OTHER side, the two cancel each other and nothing waits (the buy was never done, so there is
+ * nothing to sell; a sell that was not done leaves the coin where it was). ONE exception: a SELL that arrives while an unapproved BUY waits, for
+ * a bot that MAY still hold the coin (`botMayHoldCoin`, read from its own orders): the buy is closed as `replaced` - never `cancelled_out`, or a
+ * run repeated after a crash would end the sell that way too - and the sell waits, so the way out of the position is shown.
  *
  * It is a loop of guarded updates, never a sequence: the waiting proposal moves only `{state: 'waiting'}`, and when it did not move (an
  * approval won the race) the whole decision is made again from what is there now. Both writes carry the signal that closed the old one
@@ -144,6 +147,16 @@ export const settleProposal = async ({
       }
 
       if (waiting.side === signal.action) {
+        if (!(await closeWaiting(waiting._id, 'replaced', signal._id, now))) continue;
+        await ProposalModel.create(newProposal(signal, bot, 'waiting', now));
+        return 'replaced_older';
+      }
+
+      if (
+        waiting.side === 'buy' &&
+        (await botMayHoldCoin({ bot, symbol: signal.symbol, before: signal.receivedAt }))
+      ) {
+        // The unapproved buy goes, and the sell - the way out of a position the bot may hold - waits in its place.
         if (!(await closeWaiting(waiting._id, 'replaced', signal._id, now))) continue;
         await ProposalModel.create(newProposal(signal, bot, 'waiting', now));
         return 'replaced_older';

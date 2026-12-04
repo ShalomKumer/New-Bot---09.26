@@ -136,7 +136,6 @@ const VIEW_KEYS = [
   'connectionId',
   'decidedAt',
   'exchange',
-  'expiresAt',
   'id',
   'phase',
   'price',
@@ -588,17 +587,36 @@ describe('POST /api/proposals/:id/approve', () => {
     expect(await OrderModel.countDocuments()).toBe(state === 'approved' ? 1 : 0);
   });
 
-  it('refuses a proposal whose cap has passed even though the worker has not marked it expired yet', async () => {
+  it('approves a proposal that is more than a day old, and trades once: it never expires by time (ADR-11)', async () => {
     const strategy = await createStrategy();
     const scene = await manualBot('shalom@example.com', strategy.id);
     const proposal = await waitingProposal(scene, strategy.id, { minutesAgo: 25 * 60 });
 
     const res = await approve(scene.cookie, proposal._id.toString());
 
-    expect(res.status).toBe(409);
-    expect(res.body.error.code).toBe('PROPOSAL_EXPIRED');
-    expect(await stateOf(proposal._id)).toBe('waiting');
-    expect(await OrderModel.countDocuments()).toBe(0);
+    expect(res.status).toBe(200);
+    expect(await stateOf(proposal._id)).toBe('approved');
+    expect(await OrderModel.countDocuments()).toBe(1);
+    // The same press again finds it decided, and trades nothing more.
+    const again = await approve(scene.cookie, proposal._id.toString());
+    expect(again.status).toBe(409);
+    expect(again.body.error.code).toBe('PROPOSAL_NOT_WAITING');
+    expect(await OrderModel.countDocuments()).toBe(1);
+  });
+
+  it('approves a proposal whose old row still holds a past `expiresAt`: nothing reads the field', async () => {
+    const strategy = await createStrategy();
+    const scene = await manualBot('shalom@example.com', strategy.id);
+    const proposal = await waitingProposal(scene, strategy.id);
+    await ProposalModel.collection.updateOne(
+      { _id: proposal._id },
+      { $set: { expiresAt: new Date(Date.now() - 86_400_000) } },
+    );
+
+    const res = await approve(scene.cookie, proposal._id.toString());
+
+    expect(res.status).toBe(200);
+    expect(await OrderModel.countDocuments()).toBe(1);
   });
 
   describe('refuses a proposal its bot can no longer trade', () => {

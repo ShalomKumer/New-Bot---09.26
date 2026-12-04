@@ -37,12 +37,14 @@ const proposalSchema = new Schema(
     /** The market the account is on, as it was: part of the account's identity, and the order made from an approval carries it on. No default (see `Order.network`). */
     network: { type: String, required: true, enum: exchangeNetworkSchema.options },
 
-    /** When the alert came. The warning and the cap are counted from it, and a bot's orders run in the order of it. */
+    /** When the alert came. The warning is counted from it, and a bot's orders run in the order of it. */
     signalReceivedAt: { type: Date, required: true },
-    /** From this moment the proposal carries the price warning (`PROPOSAL_WARN_AFTER_MS`). Stored, so a changed constant never moves a proposal already made. */
+    /**
+     * From this moment the proposal carries the price warning (`PROPOSAL_WARN_AFTER_MS`). Stored, so a changed constant never moves a proposal
+     * already made. There is no cap: a proposal never expires by time (docs/engine.md, ADR-11); a row made before that still holds an old
+     * `expiresAt`, which nothing reads.
+     */
     warnAt: { type: Date, required: true },
-    /** After this moment it expires (`PROPOSAL_EXPIRES_AFTER_MS`). */
-    expiresAt: { type: Date, required: true },
 
     state: { type: String, required: true, enum: proposalStateSchema.options, default: 'waiting' },
 
@@ -75,8 +77,7 @@ proposalSchema.index(
   },
 );
 
-/** The worker's scans: waiting proposals by the time they expire, and the person's own list. */
-proposalSchema.index({ state: 1, expiresAt: 1 });
+/** The person's own list. */
 proposalSchema.index({ userId: 1, state: 1, createdAt: -1 });
 /** The last decision of one bot (`GET /api/proposals/last`): its newest closed proposal. */
 proposalSchema.index({ connectionId: 1, decidedAt: -1 });
