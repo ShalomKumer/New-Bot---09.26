@@ -27,6 +27,7 @@ import {
 } from '../engine.constants.js';
 import { MailOutboxModel } from '../../mail-outbox/outbox.model.js';
 import { fanOutSignal } from '../fan-out/fan-out-signal.js';
+import { createResumeHeldOrder } from '../../orders/held/use-cases/resume.js';
 import { runOrders } from './run-orders.js';
 
 useMemoryMongo();
@@ -364,6 +365,37 @@ describe('what the exchange says when it refuses', () => {
       });
     },
   );
+
+  it('the order of a refused key goes out exactly once after the owner replaces the key, turns the bot on and renews it', async () => {
+    const t = await scene();
+    t.exchange.script = [{ type: 'refuse', kind: 'invalid_credentials' }];
+    await t.run();
+    expect((await t.reload())?.status).toBe('held');
+    const resume = createResumeHeldOrder({ audit, now });
+    const meta = { ip: '127.0.0.1', userAgent: 'test' };
+
+    // Renewing is refused while the bot is paused for its key: the stop is the owner's to undo first.
+    await expect(resume(t.order._id.toString(), t.user._id.toString(), meta)).rejects.toThrow();
+    expect((await t.reload())?.status).toBe('held');
+
+    // The owner replaces the key (the account is usable again) and turns the bot on.
+    await ConnectionModel.updateOne(
+      { _id: t.bot._id },
+      { status: 'active', 'account.isUsable': true, $unset: { pauseReason: 1 } },
+    );
+    advance(60_000);
+    await t.run();
+    expect((await t.reload())?.status).toBe('held');
+    expect(t.exchange.placements).toHaveLength(1);
+
+    await resume(t.order._id.toString(), t.user._id.toString(), meta);
+    await t.run();
+    await t.run();
+
+    expect(t.exchange.placements).toHaveLength(2);
+    expect(await t.reload()).toMatchObject({ status: 'filled', attempts: 2 });
+    expect((await t.reload())?.heldReason).toBeUndefined();
+  });
 
   it('a held order of a refused key is not sent again, and the worker leaves it alone while its owner has not decided', async () => {
     const t = await scene();

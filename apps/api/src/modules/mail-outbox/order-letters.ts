@@ -28,7 +28,7 @@ const HELD_REASON_WORDS: Readonly<Record<OrderHeldReason, Line>> = {
   exchange_failures: line('הבורסה לא ענתה לניסיונות החוזרים לשלוח אותה.'),
   owner_decides: line('ההחלטה לשלוח אותה היא שלך, והבורסה לא ענתה כשניסינו לשלוח.'),
   unwatched: line('המערכת לא עקבה אחרי הבורסה זמן מה, והפקודה כבר ישנה מדי כדי שתישלח מעצמה.'),
-  key_rejected: line('הבורסה דחתה את המפתח של הבוט, ולכן הבוט נעצר והפקודה לא נשלחה.'),
+  key_rejected: line('הבורסה דחתה את המפתח של הבוט, ולכן הבוט נעצר.'),
 };
 
 /** What can be done with a waiting order. With a key the exchange refused, sending needs the key replaced and the bot turned on first. */
@@ -106,7 +106,7 @@ export const orderHeldEmail = (
     subject: `פקודה של הבוט על "${name}" מחכה להחלטה שלך`,
     preheader:
       reason === 'key_rejected'
-        ? 'היא לא נשלחה לבורסה, והבוט נעצר בגלל המפתח.'
+        ? 'היא לא בוצעה, והבוט נעצר בגלל המפתח.'
         : 'היא לא נשלחה לבורסה. אפשר לשלוח אותה או לוותר עליה.',
     heading: 'פקודה מחכה לך',
     greet: user.displayName,
@@ -118,7 +118,10 @@ export const orderHeldEmail = (
         strong(`"${name}"`),
         ' בתת-החשבון ',
         strong(`"${singleLine(facts.accountLabel)}"`),
-        ' לא נשלחה לבורסה, והיא מחכה להחלטה שלך.',
+        // With a refused key the request may have reached the exchange (and been refused there): "not done" is true for every reason, "not sent" is not.
+        reason === 'key_rejected'
+          ? ' לא בוצעה, והיא מחכה להחלטה שלך.'
+          : ' לא נשלחה לבורסה, והיא מחכה להחלטה שלך.',
       ),
       HELD_REASON_WORDS[reason],
     ],

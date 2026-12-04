@@ -18,7 +18,7 @@ export interface HeldOrderRouterDependencies {
 const noBody = z.object({}).strict();
 
 /**
- * Mounted at `/api/held-orders`: the orders that wait for their owner after their exchange did not answer (docs/engine.md, ADR-7). Every route
+ * Mounted at `/api/held-orders`: the orders that wait for their owner after their exchange did not answer or refused the bot's key (docs/engine.md, ADR-7 and ADR-10). Every route
  * is scoped to the caller's own orders (the owner is in every query; another's reads like a missing one), and all of it is open to an account that
  * has not accepted the newest documents, like the proposals: a waiting sell may be the way out of a position.
  */

@@ -104,7 +104,7 @@ describe('BotPage - an order that waits for its owner', () => {
       expect(region).not.toHaveTextContent('מחיר האות:');
     });
 
-    it('says, for a key the exchange refused, that the bot was stopped for it and the order never sent - and never blames a fault in the connection', async () => {
+    it('says, for a key the exchange refused, that the bot was stopped for it and the order not done - and never blames a fault in the connection', async () => {
       renderBot({
         held: [sampleHeldOrder({ connectionId: ID, reason: 'key_rejected' })],
         connection: sampleConnection({
@@ -119,7 +119,7 @@ describe('BotPage - an order that waits for its owner', () => {
 
       const region = card();
       expect(region).toHaveTextContent(
-        'הבורסה דחתה את המפתח של הבוט, ולכן הבוט נעצר והפקודה לא נשלחה. היא לא תישלח בלי החלטה שלכם.',
+        'הבורסה דחתה את המפתח של הבוט, ולכן הבוט נעצר והפקודה לא בוצעה. היא לא תישלח בלי החלטה שלכם.',
       );
       expect(region).not.toHaveTextContent('תקלה בקשר עם הבורסה');
       expect(region).toHaveTextContent('אין לה מועד תפוגה');

@@ -9,7 +9,7 @@ export const HELD_CARD_HEADING = 'פקודה שמחכה להחלטה שלכם';
 export const HELD_WHY = 'הפקודה לא בוצעה בגלל תקלה בקשר עם הבורסה, והיא לא תישלח בלי החלטה שלכם.';
 /** Why the order of a key the exchange refused did not happen: the bot was stopped for it, and the order was never sent. */
 export const HELD_WHY_KEY =
-  'הבורסה דחתה את המפתח של הבוט, ולכן הבוט נעצר והפקודה לא נשלחה. היא לא תישלח בלי החלטה שלכם.';
+  'הבורסה דחתה את המפתח של הבוט, ולכן הבוט נעצר והפקודה לא בוצעה. היא לא תישלח בלי החלטה שלכם.';
 export const HELD_PRICE_NOTE = 'הפקודה היא פקודת שוק, והמילוי עשוי להיות במחיר שונה ממחיר האות.';
 export const HELD_NO_LIMIT =
   'אין לה מועד תפוגה. היא תיסגר בלי להישלח אם יגיע אות חדש, או אם הבוט יושהה או ישתנה.';

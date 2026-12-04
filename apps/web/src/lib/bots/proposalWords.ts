@@ -58,7 +58,8 @@ export const LAST_STATE_WORDS: Readonly<Record<ProposalState, string>> = {
 export const ORDER_STATUS_WORDS: Readonly<Record<OrderStatus, string>> = {
   pending: 'הפקודה ממתינה לשליחה לבורסה',
   submitted: 'הפקודה נשלחה לבורסה, ועוד לא התקבלה תשובה',
-  held: 'הפקודה לא בוצעה בגלל תקלה בקשר עם הבורסה, והיא מחכה להחלטה שלכם',
+  // Neutral on purpose: an order waits for its owner for more than one reason (the exchange did not answer, or refused the bot's key).
+  held: 'הפקודה לא בוצעה, והיא מחכה להחלטה שלכם',
   filled: 'הפקודה בוצעה במלואה',
   partially_filled: 'הפקודה בוצעה חלקית',
   rejected: 'הבורסה דחתה את הפקודה',

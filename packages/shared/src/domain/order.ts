@@ -17,8 +17,8 @@ export type OrderType = z.infer<typeof orderTypeSchema>;
  *   with our id?" moves it: never the clock, a retry cap or the reaper. (An order the exchange is proved NOT to have goes back to `pending`.)
  *
  * One state waits for the OWNER, and blocks nothing:
- * - `held`: the exchange did not answer, so the order was not sent and now waits for its owner to renew it or give it up. No order exists on the
- *   exchange. The worker never sends it; a newer signal, a pause or a change of the bot closes it (docs/engine.md, ADR-7).
+ * - `held`: the order was not done - the exchange did not answer, or refused the bot's key (docs/engine.md, ADR-10) - and now waits for its owner
+ *   to renew it or give it up. No order exists on the exchange. The worker never sends it; a newer signal, a pause or a change of the bot closes it (docs/engine.md, ADR-7).
  *
  * The rest are final:
  * - `filled`, `partially_filled`: it traded (`partially_filled`: an order the exchange closed with part of it filled);

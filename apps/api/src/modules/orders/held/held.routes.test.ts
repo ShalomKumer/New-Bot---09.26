@@ -422,6 +422,21 @@ describe('POST /api/held-orders/:id/resume', () => {
 });
 
 describe('POST /api/held-orders/:id/dismiss', () => {
+  it('gives up an order held for a refused key while the bot is still paused for it: the mail promises it', async () => {
+    const strategy = await createStrategy();
+    const person = await autoBot('held-dismiss-key@example.com', strategy.id);
+    const order = await heldOrder(person, strategy.id, 90, { heldReason: 'key_rejected' });
+    await ConnectionModel.updateOne(
+      { _id: person.connection._id },
+      { status: 'paused', pauseReason: 'key_rejected', 'account.isUsable': false },
+    );
+
+    const res = await dismiss(person.cookie, order._id.toString());
+
+    expect(res.status).toBe(204);
+    expect(await statusOf(order._id)).toBe('skipped');
+  });
+
   it('gives the order up: nothing is sent, and it is on the record', async () => {
     const strategy = await createStrategy();
     const person = await autoBot('held-dismiss@example.com', strategy.id);

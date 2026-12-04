@@ -78,7 +78,10 @@ describe('the mail of an order that waits for its owner', () => {
     const letter = orderHeldEmail(USER, FACTS, 'key_rejected', BOT_URL, AT);
     const mail = renderLetter(letter, SITE);
 
-    expect(mail.text).toContain('הבורסה דחתה את המפתח של הבוט, ולכן הבוט נעצר והפקודה לא נשלחה.');
+    expect(mail.text).toContain('הבורסה דחתה את המפתח של הבוט, ולכן הבוט נעצר.');
+    // The request may have reached the exchange: the words say "not done", never "not sent".
+    expect(mail.text).toContain('לא בוצעה, והיא מחכה להחלטה שלך.');
+    expect(mail.text).not.toContain('לא נשלחה לבורסה');
     expect(mail.text).toContain('צריך להחליף את המפתח ולהפעיל את הבוט מחדש');
     expect(mail.text).toContain('לוותר עליה אפשר בכרטיס הבוט כבר עכשיו');
     expect(letter.preheader).not.toContain('אפשר לשלוח אותה');
