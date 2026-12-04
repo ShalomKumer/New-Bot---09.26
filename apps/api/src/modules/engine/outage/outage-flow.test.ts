@@ -574,10 +574,48 @@ describe('an order that was sent when the exchange stopped answering', () => {
 });
 
 describe('a rejected key is not an outage', () => {
-  it('marks the account unusable and ends the order, and the market is not made to wait', async () => {
+  it('stops the bot, hands the order to its owner, and the market is not made to wait', async () => {
     const t = await scene();
     t.exchange.failFacts = true;
     t.exchange.failureReason = 'invalid_credentials';
+
+    await t.run();
+
+    // Held, not rejected (docs/engine.md, ADR-10): the order was never sent, and its owner decides once the key is replaced.
+    expect(await t.reload()).toMatchObject({ status: 'held', heldReason: 'key_rejected' });
+    expect(await t.reloadBot()).toMatchObject({
+      status: 'paused',
+      pauseReason: 'key_rejected',
+      account: { isUsable: false },
+    });
+    expect(await healthOf(TESTNET)).toBeNull();
+    expect(t.exchange.placements).toHaveLength(0);
+  });
+
+  it('stays held through the ticks that follow, and is never sent', async () => {
+    const t = await scene();
+    t.exchange.failFacts = true;
+    t.exchange.failureReason = 'invalid_credentials';
+
+    await t.run();
+    advance(60_000);
+    await t.run();
+    await t.run();
+
+    expect((await t.reload())?.status).toBe('held');
+    expect(t.exchange.placements).toHaveLength(0);
+  });
+
+  it('ends the order rejected when the bot was not running when the key was refused: nothing was stopped by it', async () => {
+    const t = await scene();
+    // The bot was claimed while running; its owner pauses it while the facts are read, and the key is refused.
+    vi.spyOn(t.exchange.adapter, 'getSymbolRules').mockImplementationOnce(async () => {
+      await ConnectionModel.collection.updateOne(
+        { _id: t.bot._id },
+        { $set: { status: 'paused' } },
+      );
+      throw new ExchangeAdapterError('invalid_credentials');
+    });
 
     await t.run();
 
@@ -585,9 +623,6 @@ describe('a rejected key is not an outage', () => {
       status: 'rejected',
       failureKind: 'invalid_credentials',
     });
-    expect((await t.reloadBot())?.account.isUsable).toBe(false);
-    expect(await healthOf(TESTNET)).toBeNull();
-    expect(t.exchange.placements).toHaveLength(0);
   });
 });
 

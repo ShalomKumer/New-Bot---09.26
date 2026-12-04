@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createExchangeAdapterRegistry } from '../../../exchanges/adapter.js';
+import { createExchangeAdapterRegistry, ExchangeAdapterError } from '../../../exchanges/adapter.js';
 import { ExchangeOrderError } from '../../../exchanges/exchange-order.types.js';
 import { ConnectionModel, OrderModel, SignalModel } from '../../../platform/db/models.js';
 import {
@@ -322,14 +322,18 @@ describe('what the exchange says when it refuses', () => {
   });
 
   it.each(['invalid_credentials', 'permission_denied'] as const)(
-    'a key the exchange rejects (%s) stops the bot for its key, ends the order, tells the owner once and is on the record',
+    'a key the exchange rejects (%s) stops the bot for its key, hands the order to its owner, tells them twice (the stop, the order) and is on the record',
     async (kind) => {
       const t = await scene();
       t.exchange.script = [{ type: 'refuse', kind }];
 
       await t.run();
 
-      expect(await t.reload()).toMatchObject({ status: 'rejected', failureKind: kind });
+      // Not rejected: the exchange refused the key, not the order, and the owner decides what becomes of it (docs/engine.md, ADR-10).
+      const order = await t.reload();
+      expect(order).toMatchObject({ status: 'held', heldReason: 'key_rejected', heldAt: now() });
+      expect(order?.failureKind).toBeUndefined();
+      expect(order?.completedAt).toBeUndefined();
       const bot = await t.reloadBot();
       expect(bot?.account.isUsable).toBe(false);
       expect(bot?.account.lastErrorAt).toEqual(now());
@@ -339,15 +343,81 @@ describe('what the exchange says when it refuses', () => {
       expect(keyNotices).toEqual([t.bot._id.toString()]);
       expect(audits.map((entry) => entry.action).sort()).toEqual([
         'connection.key_rejected',
-        'connection.order_failed',
+        'connection.order_held',
       ]);
       expect(audits.find((entry) => entry.action === 'connection.key_rejected')).toMatchObject({
         outcome: 'failure',
         targetId: t.bot._id.toString(),
         metadata: { source: 'order', reason: kind, paused: true, orderId: t.order._id.toString() },
       });
+      expect(audits.find((entry) => entry.action === 'connection.order_held')).toMatchObject({
+        targetId: t.bot._id.toString(),
+        metadata: { orderId: t.order._id.toString(), reason: 'key_rejected' },
+      });
+      const mails = await MailOutboxModel.find({ kind: 'order_held' }).lean();
+      expect(mails).toHaveLength(1);
+      expect(mails[0]).toMatchObject({
+        reason: 'key_rejected',
+        userId: t.order.userId,
+        subjectId: t.order._id,
+        occurredAt: now(),
+      });
     },
   );
+
+  it('a held order of a refused key is not sent again, and the worker leaves it alone while its owner has not decided', async () => {
+    const t = await scene();
+    t.exchange.script = [{ type: 'refuse', kind: 'invalid_credentials' }];
+
+    await t.run();
+    advance(60_000);
+    await t.run();
+    await t.run();
+
+    expect(t.exchange.placements).toHaveLength(1);
+    expect((await t.reload())?.status).toBe('held');
+    expect(await MailOutboxModel.countDocuments({ kind: 'order_held' })).toBe(1);
+  });
+
+  it('a key refused for a bot its owner had already stopped ends the order as rejected: nothing was stopped here, so nothing is held or told', async () => {
+    const t = await scene();
+    // The owner pauses the bot while the order is on its way; the refusal that comes back stops nothing.
+    vi.spyOn(t.exchange.adapter, 'placeMarketBuy').mockImplementation(async () => {
+      await ConnectionModel.collection.updateOne(
+        { _id: t.bot._id },
+        { $set: { status: 'paused', pauseReason: 'user' } },
+      );
+      throw new ExchangeOrderError('invalid_credentials', false);
+    });
+
+    await t.run();
+
+    expect(await t.reload()).toMatchObject({
+      status: 'rejected',
+      failureKind: 'invalid_credentials',
+    });
+    expect((await t.reloadBot())?.account.isUsable).toBe(false);
+    expect(keyNotices).toEqual([]);
+    expect(audits.map((entry) => entry.action)).not.toContain('connection.order_held');
+    expect(await MailOutboxModel.countDocuments({ kind: 'order_held' })).toBe(0);
+  });
+
+  it('a key refused on the READ of a sent order is not held: a read changes nothing, the order stays sent and the bot is not stopped by it', async () => {
+    const t = await scene();
+    await sentLongAgo(t.order._id, 600);
+    vi.spyOn(t.exchange.adapter, 'getOrderByClientId').mockRejectedValue(
+      new ExchangeAdapterError('invalid_credentials'),
+    );
+
+    await t.run();
+
+    expect((await t.reload())?.status).toBe('submitted');
+    expect((await t.reload())?.heldReason).toBeUndefined();
+    expect((await t.reloadBot())?.status).toBe('active');
+    expect(keyNotices).toEqual([]);
+    expect(audits.map((entry) => entry.action)).not.toContain('connection.order_held');
+    expect(await MailOutboxModel.countDocuments({ kind: 'order_held' })).toBe(0);
+  });
 
   it('a key the exchange refused is not held against a bot that has a new key by then: the order ends, the bot keeps running, nobody is told', async () => {
     const t = await scene();
@@ -372,6 +442,8 @@ describe('what the exchange says when it refuses', () => {
     expect(bot?.account.isUsable).toBe(true);
     expect(keyNotices).toEqual([]);
     expect(audits.map((entry) => entry.action)).not.toContain('connection.key_rejected');
+    expect(audits.map((entry) => entry.action)).not.toContain('connection.order_held');
+    expect(await MailOutboxModel.countDocuments({ kind: 'order_held' })).toBe(0);
   });
 
   it('a busy exchange: the order goes back to pending and is never failed for it; its market waits and nothing more is sent', async () => {

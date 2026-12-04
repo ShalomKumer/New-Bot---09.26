@@ -1,5 +1,5 @@
 import type { Types } from 'mongoose';
-import type { WebhookRefusalReason } from '@app/shared';
+import { HELD_ORDER_REASONS, type HeldReason, type WebhookRefusalReason } from '@app/shared';
 
 /**
  * The mails the engine sends, as a closed list (docs/engine.md, ADR-8). A kind is not a template: it names which letter is built when the mail
@@ -17,14 +17,12 @@ export const MAIL_KINDS = [
 ] as const;
 export type MailKind = (typeof MAIL_KINDS)[number];
 
-/** Why an order waits for its owner (`outage/hold-order.ts` names the same four: a type there keeps the two lists equal). */
-export const ORDER_HELD_REASONS = [
-  'too_old',
-  'owner_decides',
-  'exchange_failures',
-  'unwatched',
-] as const;
-export type OrderHeldReason = (typeof ORDER_HELD_REASONS)[number];
+/**
+ * Why an order waits for its owner: the same closed list as the order's stored `heldReason` (`HELD_ORDER_REASONS` of `@app/shared`) - the four of
+ * an exchange that did not answer (`outage/hold-order.ts`) and `key_rejected` (`execution/hold-for-key.ts`).
+ */
+export const ORDER_HELD_REASONS = HELD_ORDER_REASONS;
+export type OrderHeldReason = HeldReason;
 
 /**
  * Why an order that was sent ended with its result never learned, for the endings its owner is told about (`order-endings.ts` names the same

@@ -7,6 +7,7 @@ import {
   OrderModel,
   UserModel,
 } from '../../../platform/db/models.js';
+import { seedSignal } from '../../../test/engine-fixtures.js';
 import { createEngineHarness, NO_REAL_MONEY } from '../../../test/engine-scene.js';
 import { useMemoryMongo } from '../../../test/helpers.js';
 import { reportOutage } from '../../exchange-health/exchange-health.js';
@@ -29,6 +30,114 @@ type Scene = Awaited<ReturnType<typeof scene>>;
 const held = async (t: Scene): Promise<void> => {
   await OrderModel.updateOne({ _id: t.order._id }, { status: 'held', heldAt: now() });
 };
+
+/** The scene's order, waiting for its owner because the exchange refused the bot's key, and the bot as that refusal leaves it. */
+const heldForKey = async (t: Scene, bot: Record<string, unknown> = {}): Promise<void> => {
+  await OrderModel.updateOne(
+    { _id: t.order._id },
+    { status: 'held', heldAt: now(), heldReason: 'key_rejected' },
+  );
+  await ConnectionModel.updateOne(
+    { _id: t.bot._id },
+    { status: 'paused', pauseReason: 'key_rejected', 'account.isUsable': false, ...bot },
+  );
+};
+
+describe('an order that waits because the exchange refused the bot key', () => {
+  it('stays while its bot is paused for that key: the stop is why it waits, not a reason to close it', async () => {
+    const t = await scene();
+    await heldForKey(t);
+
+    await reconcileWaiting(t.dependencies);
+
+    expect(await t.reload()).toMatchObject({ status: 'held', heldReason: 'key_rejected' });
+    expect((await t.reload())?.heldCheckedAt).toEqual(now());
+  });
+
+  it('stays after the key was replaced, while the bot is still paused (the account is usable again, the owner has not turned it on)', async () => {
+    const t = await scene();
+    await heldForKey(t, { 'account.isUsable': true });
+
+    await reconcileWaiting(t.dependencies);
+
+    expect((await t.reload())?.status).toBe('held');
+  });
+
+  it('stays once the owner turned the bot on again with the new key', async () => {
+    const t = await scene();
+    await heldForKey(t, { status: 'active', 'account.isUsable': true });
+    await ConnectionModel.updateOne({ _id: t.bot._id }, { $unset: { pauseReason: 1 } });
+
+    await reconcileWaiting(t.dependencies);
+
+    expect((await t.reload())?.status).toBe('held');
+  });
+
+  it.each([
+    ['the owner paused the bot for another reason', { pauseReason: 'user' }, 'bot_not_active'],
+    ['the bot was disabled', { status: 'disabled', pauseReason: 'key_rejected' }, 'bot_not_active'],
+    ['the bot was made manual', { mode: 'manual' }, 'mode_changed'],
+    ['the bot moved to another account', { 'account.exchangeUid': 'another' }, 'account_changed'],
+  ])('is still closed when %s', async (_name, change, reason) => {
+    const t = await scene();
+    await heldForKey(t, change);
+
+    await reconcileWaiting(t.dependencies);
+
+    expect(await t.reload()).toMatchObject({ status: 'skipped', skipReason: reason });
+  });
+
+  it('is still closed when its strategy is switched off or its owner is suspended', async () => {
+    const off = await scene();
+    await heldForKey(off);
+    await BotModel.updateOne({ _id: off.strategy._id }, { status: 'inactive' });
+    await reconcileWaiting(off.dependencies);
+    expect(await off.reload()).toMatchObject({ status: 'skipped', skipReason: 'bot_not_active' });
+
+    const suspended = await scene();
+    await heldForKey(suspended);
+    await UserModel.updateOne({ _id: suspended.user._id }, { status: 'suspended' });
+    await reconcileWaiting(suspended.dependencies);
+    expect(await suspended.reload()).toMatchObject({
+      status: 'skipped',
+      skipReason: 'owner_inactive',
+    });
+  });
+
+  it('is closed by the newer alert of its strategy, as every waiting order is', async () => {
+    const t = await scene();
+    await heldForKey(t);
+    await seedSignal(t.strategy._id, {
+      action: 'sell',
+      status: 'completed',
+      receivedAt: new Date(now().getTime() + 60_000),
+    });
+
+    await reconcileWaiting(t.dependencies);
+
+    expect(await t.reload()).toMatchObject({ status: 'skipped', skipReason: 'cancelled_out' });
+  });
+
+  it('is only for an order held for the key: an order held for an exchange that did not answer is closed with a paused bot', async () => {
+    const t = await scene();
+    await heldForKey(t);
+    await OrderModel.updateOne({ _id: t.order._id }, { heldReason: 'too_old' });
+
+    await reconcileWaiting(t.dependencies);
+
+    expect(await t.reload()).toMatchObject({ status: 'skipped', skipReason: 'bot_not_active' });
+  });
+
+  it('is closed with a paused bot when it was held before the reason was stored', async () => {
+    const t = await scene();
+    await heldForKey(t);
+    await OrderModel.updateOne({ _id: t.order._id }, { $unset: { heldReason: 1 } });
+
+    await reconcileWaiting(t.dependencies);
+
+    expect(await t.reload()).toMatchObject({ status: 'skipped', skipReason: 'bot_not_active' });
+  });
+});
 
 describe('an order that waits for its owner', () => {
   it('stays while its bot can still trade it', async () => {

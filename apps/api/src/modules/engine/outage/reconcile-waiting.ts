@@ -1,7 +1,7 @@
 import type { Types } from 'mongoose';
 import { BotModel, ConnectionModel, OrderModel, UserModel } from '../../../platform/db/models.js';
 import { isAnswering, readHealth } from '../../exchange-health/exchange-health.js';
-import { heldBlocker } from '../../orders/held/held-blocker.js';
+import { closingReason } from '../../orders/held/held-blocker.js';
 import { HELD_PER_TICK } from '../engine.constants.js';
 import { skipOrder } from '../execution/order-endings.js';
 import type { DisposeContext } from './dispose-waiting.js';
@@ -23,7 +23,8 @@ const waitingFilter = async () => {
 /**
  * Closes the orders that wait and can no longer be traded, like the waiting proposals: the owner paused the bot or changed its mode, moved it to
  * another account or deleted it, the strategy was switched off, the exchange rejected the key, or the owner is leaving (`heldBlocker`) - for an
- * order that waits for its owner and for one that waits for its exchange. A held order a newer alert wrote nothing against (its bot could not
+ * order that waits for its owner and for one that waits for its exchange - except an order held for a refused key, which stays while its bot is
+ * paused for that key (`closingReason`). A held order a newer alert wrote nothing against (its bot could not
  * trade then) is closed by that alert too, so it is not offered for renewal. None of this sends anything. An order with no time limit can wait
  * for months, so the check goes round: the ones looked at longest ago first, so none is left out. An order whose bot AND owner are gone is
  * erased: it holds a deleted person's data.
@@ -38,7 +39,9 @@ export const reconcileWaiting = async (ctx: DisposeContext): Promise<number> => 
   const bots = new Map(
     (
       await ConnectionModel.find({ _id: { $in: waiting.map((order) => order.connectionId) } })
-        .select('status mode account.isUsable account.exchange account.network account.exchangeUid')
+        .select(
+          'status pauseReason mode account.isUsable account.exchange account.network account.exchangeUid',
+        )
         .lean()
     ).map((bot) => [bot._id.toString(), bot]),
   );
@@ -62,7 +65,7 @@ export const reconcileWaiting = async (ctx: DisposeContext): Promise<number> => 
   for (const order of waiting) {
     const from = order.status === 'held' ? 'held' : 'pending';
     const owner = owners.get(order.userId.toString());
-    const reason = heldBlocker({
+    const reason = closingReason({
       order,
       bot: bots.get(order.connectionId.toString()),
       strategyStatus: strategies.get(order.strategyId.toString()),

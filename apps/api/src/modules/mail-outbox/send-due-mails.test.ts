@@ -461,6 +461,26 @@ describe('the letter of each kind is built from what is true when it is sent', (
       expect(mail.text).toContain(`/bots/${bot._id.toString()}`);
     });
 
+    it('that waits because the exchange refused the key: says the bot stopped and what must be done before it can be sent', async () => {
+      const memory = createMemoryMailer();
+      const { order, user, bot } = await anOrder({ heldReason: 'key_rejected' });
+      await queue({
+        kind: 'order_held',
+        userId: user._id,
+        orderId: order._id,
+        reason: 'key_rejected',
+        occurredAt: T0,
+      });
+
+      await drainOutbox({ mailer: memory, now });
+
+      expect(memory.sent).toHaveLength(1);
+      const mail = memory.sent[0]!;
+      expect(mail.text).toContain('הבורסה דחתה את המפתח של הבוט, ולכן הבוט נעצר');
+      expect(mail.text).toContain('להחליף את המפתח ולהפעיל את הבוט מחדש');
+      expect(mail.text).toContain(`/bots/${bot._id.toString()}`);
+    });
+
     it('whose buy failed for lack of dollars: says that nothing was bought and that the bot goes on', async () => {
       const memory = createMemoryMailer();
       const { order, user } = await anOrder({
