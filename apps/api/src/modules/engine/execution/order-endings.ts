@@ -1,5 +1,9 @@
 import type { FailureKind, OrderSkipReason } from '@app/shared';
 import { enqueueMail } from '../../mail-outbox/enqueue-mail.js';
+import {
+  ORDER_UNCONFIRMED_REASONS,
+  type OrderUnconfirmedReason,
+} from '../../mail-outbox/outbox-kinds.js';
 import type { ExecutionContext, OrderRecord } from './execution-context.js';
 import { auditOrderEnded } from './order-audit.js';
 import { endOrder } from './order-writes.js';
@@ -68,21 +72,25 @@ export const failOrder = async (
   return written;
 };
 
+/** Why an order that was sent ended with its result never learned: the three its owner is told about, and the skip reasons of a bot that can no longer be asked. */
+export type UnconfirmedReason = OrderUnconfirmedReason | OrderSkipReason;
+
+const isMailedReason = (reason: UnconfirmedReason): reason is OrderUnconfirmedReason =>
+  (ORDER_UNCONFIRMED_REASONS as readonly string[]).includes(reason);
+
 /**
  * An order that WAS sent, and what became of it was never learned. The record says so - it never says "no trade" when there may have been
- * one - and it is logged at error level and put on the record, because someone's account may hold a trade nobody has confirmed.
+ * one - and it is logged at error level and put on the record, because someone's account may hold a trade nobody has confirmed. Its owner is
+ * told by a mail put in the outbox (docs/engine.md, ADR-9), only by the step that wrote the ending, and only for a reason that is the system's:
+ * a bot that was deleted, moved or stopped by its owner needs no mail about the order it had in flight.
  */
 export const endUnconfirmed = async (
   order: OrderRecord,
-  reason: string,
+  reason: UnconfirmedReason,
   ctx: Pick<ExecutionContext, 'logger' | 'audit' | 'now'>,
 ): Promise<Written> => {
-  const written = await endOrder(
-    order,
-    'submitted',
-    { status: 'unconfirmed', error: reason },
-    ctx.now(),
-  );
+  const at = ctx.now();
+  const written = await endOrder(order, 'submitted', { status: 'unconfirmed', error: reason }, at);
   if (written) {
     ctx.logger.error(
       { orderId: order._id.toString(), reason },
@@ -95,6 +103,18 @@ export const endUnconfirmed = async (
       status: 'unconfirmed',
       reason,
     });
+    if (isMailedReason(reason)) {
+      await enqueueMail(
+        {
+          kind: 'order_unconfirmed',
+          userId: order.userId,
+          orderId: order._id,
+          reason,
+          occurredAt: at,
+        },
+        { logger: ctx.logger },
+      );
+    }
   }
   return written;
 };

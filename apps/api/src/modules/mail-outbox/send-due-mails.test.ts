@@ -481,6 +481,84 @@ describe('the letter of each kind is built from what is true when it is sent', (
       expect(memory.sent[0]?.text).toContain('לא נקנה דבר');
     });
 
+    it('that ended unconfirmed: says that nobody knows whether it was done, why, and that it is not sent again', async () => {
+      const memory = createMemoryMailer();
+      const { order, user, bot } = await anOrder({
+        status: 'unconfirmed',
+        error: 'possible_trade',
+      });
+      await queue({
+        kind: 'order_unconfirmed',
+        userId: user._id,
+        orderId: order._id,
+        reason: 'possible_trade',
+        occurredAt: T0,
+      });
+
+      await drainOutbox({ mailer: memory, now });
+
+      expect(memory.sent).toHaveLength(1);
+      const mail = memory.sent[0]!;
+      expect(mail.to).toBe(user.email);
+      expect(mail.subject).toContain('ETH שבועי');
+      expect(mail.subject).toContain('אולי בוצעה');
+      expect(mail.text).toContain('BTCUSDT');
+      expect(mail.text).toContain('משני 7');
+      expect(mail.text).toContain('יש עסקה מאותו סוג');
+      expect(mail.text).toContain('היא לא תישלח שוב');
+      expect(mail.text).toContain(`/bots/${bot._id.toString()}`);
+    });
+
+    it('that ended unconfirmed is dropped when the order is not unconfirmed, is gone, or is not that person’s', async () => {
+      const memory = createMemoryMailer();
+      const other = await anOrder({ status: 'filled' });
+      const mine = await anOrder({ status: 'unconfirmed' });
+      const theirs = await anOrder({ status: 'unconfirmed' });
+      await queue({
+        kind: 'order_unconfirmed',
+        userId: other.user._id,
+        orderId: other.order._id,
+        reason: 'possible_trade',
+        occurredAt: T0,
+      });
+      await queue({
+        kind: 'order_unconfirmed',
+        userId: mine.user._id,
+        orderId: theirs.order._id,
+        reason: 'possible_trade',
+        occurredAt: T0,
+      });
+      await queue({
+        kind: 'order_unconfirmed',
+        userId: mine.user._id,
+        orderId: new Types.ObjectId(),
+        reason: 'could_not_ask',
+        occurredAt: T0,
+      });
+
+      const result = await drainOutbox({ mailer: memory, now });
+
+      expect(result).toMatchObject({ sent: 0, dropped: 3 });
+      expect(memory.sent).toEqual([]);
+    });
+
+    it('that ended unconfirmed with a reason the letter does not know is dropped, not sent with words that were never approved', async () => {
+      const memory = createMemoryMailer();
+      const { order, user } = await anOrder({ status: 'unconfirmed' });
+      await queue({
+        kind: 'order_unconfirmed',
+        userId: user._id,
+        orderId: order._id,
+        reason: 'possible_trade',
+        occurredAt: T0,
+      });
+      await MailOutboxModel.updateOne({ subjectId: order._id }, { reason: 'something_else' });
+
+      const result = await drainOutbox({ mailer: memory, now });
+
+      expect(result).toMatchObject({ sent: 0, dropped: 1 });
+    });
+
     it('that waits for its owner is dropped once the order no longer waits: renewed, closed by a newer alert, or sent', async () => {
       const memory = createMemoryMailer();
       for (const status of ['pending', 'skipped', 'filled'] as const) {

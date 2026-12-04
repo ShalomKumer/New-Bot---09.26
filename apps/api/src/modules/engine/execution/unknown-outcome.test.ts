@@ -1,14 +1,18 @@
 import { Types } from 'mongoose';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OrderModel } from '../../../platform/db/models.js';
+import { MailOutboxModel } from '../../mail-outbox/outbox.model.js';
 import { orderContextFixture } from '../../../test/engine-fixtures.js';
+import { ConnectionModel } from '../../../platform/db/models.js';
+import { seedSignal } from '../../../test/engine-fixtures.js';
 import { createEngineHarness, T0 } from '../../../test/engine-scene.js';
+import { fanOutSignal } from '../fan-out/fan-out-signal.js';
 import { useMemoryMongo } from '../../../test/helpers.js';
 import { NOT_FOUND_PROOF_MS, RECHECK_AFTER_MS, UNCONFIRMED_AFTER_MS } from '../engine.constants.js';
 
 useMemoryMongo();
 
-const { scene, audits, lines, advance, reset } = createEngineHarness();
+const { scene, audits, lines, now, advance, reset } = createEngineHarness();
 beforeEach(reset);
 
 type Scene = Awaited<ReturnType<typeof scene>>;
@@ -335,5 +339,101 @@ describe('the trades are read only when the exchange has no such order and the p
 
     expect(t.exchange.tradeReads).toHaveLength(0);
     expect((await t.reload())?.status).toBe('filled');
+  });
+});
+
+describe('the owner is told, once, by a mail in the outbox', () => {
+  it('when an order is never sent again because a trade may be it', async () => {
+    const t = await lostThenProved('hidden');
+
+    await runWhileUnfinished(t);
+    await t.run();
+    await t.run();
+
+    const order = await t.reload();
+    const rows = await MailOutboxModel.find({}).lean();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      kind: 'order_unconfirmed',
+      reason: 'possible_trade',
+      userId: t.user._id,
+      subjectId: order?._id,
+      status: 'queued',
+    });
+  });
+
+  it('once, however many workers end the order at the same moment', async () => {
+    const t = await lostThenProved('hidden');
+    await t.run();
+
+    await Promise.all([t.run(), t.run(), t.run()]);
+
+    expect(await MailOutboxModel.countDocuments({ kind: 'order_unconfirmed' })).toBe(1);
+  });
+
+  it('when the exchange could not be asked for an hour', async () => {
+    const t = await lostThenProved('never_placed');
+    t.exchange.failTrades = true;
+    t.exchange.failureReason = 'unknown';
+    await t.run();
+    advance(UNCONFIRMED_AFTER_MS);
+
+    await t.run();
+
+    expect(await t.reload()).toMatchObject({ status: 'unconfirmed', error: 'could_not_ask' });
+    expect(await MailOutboxModel.find({}).lean()).toMatchObject([
+      { kind: 'order_unconfirmed', reason: 'could_not_ask' },
+    ]);
+  });
+
+  it('not for an order that is sent again, nor for one the exchange has', async () => {
+    const sentAgain = await lostThenProved('never_placed');
+    await runWhileUnfinished(sentAgain);
+    const found = await scene();
+    found.exchange.script = [{ type: 'reply_lost' }];
+    await found.run();
+    advance(NOT_FOUND_PROOF_MS + 1_000);
+    await runWhileUnfinished(found);
+
+    expect(await MailOutboxModel.countDocuments({})).toBe(0);
+  });
+
+  it('not when the bot was moved or deleted by its owner: that ending is their own doing', async () => {
+    const t = await lostThenProved('hidden');
+    await ConnectionModel.updateOne(
+      { _id: t.bot._id },
+      { 'account.exchangeUid': 'another-account' },
+    );
+
+    await runWhileUnfinished(t);
+
+    expect(await t.reload()).toMatchObject({ status: 'unconfirmed', error: 'account_changed' });
+    expect(await MailOutboxModel.countDocuments({})).toBe(0);
+  });
+});
+
+describe('after an order that may have traded, the bot goes on', () => {
+  it('the next signal of the strategy is worked on as usual: the unconfirmed order does not hold the queue', async () => {
+    const t = await lostThenProved('hidden');
+    await runWhileUnfinished(t);
+    expect((await t.reload())?.status).toBe('unconfirmed');
+    const next = await seedSignal(t.strategy._id, {
+      action: 'sell',
+      receivedAt: new Date(T0.getTime() + 60_000),
+      status: 'processing',
+    });
+    advance(5 * 60_000);
+    await fanOutSignal({ signal: next, now });
+
+    await t.run();
+    await t.run();
+
+    const orders = await OrderModel.find({ connectionId: t.bot._id })
+      .sort({ signalReceivedAt: 1 })
+      .lean();
+    expect(orders.map((order) => [order.side, order.status])).toEqual([
+      ['buy', 'unconfirmed'],
+      ['sell', expect.stringMatching(/^(filled|skipped|submitted)$/) as unknown as string],
+    ]);
   });
 });
