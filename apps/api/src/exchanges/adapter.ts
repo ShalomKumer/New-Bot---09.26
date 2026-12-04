@@ -1,5 +1,6 @@
 import type { ExchangeId, ExchangeNetwork } from '@app/shared';
 import type {
+  AccountTrades,
   MarketBuyRequest,
   MarketSellRequest,
   PlacedOrder,
@@ -79,7 +80,7 @@ export interface ExchangeKeyVerifier {
 
 /**
  * What the engine does on an exchange (docs/engine.md, ADR-4). Every amount is a decimal string. The reads (`getFreeBalance`,
- * `getSymbolRules`, `getOrderByClientId`) throw `ExchangeAdapterError`: they cannot have created an order, so a failure is only
+ * `getSymbolRules`, `getOrderByClientId`, `getTradesSince`) throw `ExchangeAdapterError`: they cannot have created an order, so a failure is only
  * "could not ask". The two placements throw `ExchangeOrderError`, whose `outcomeUnknown` says whether the order may exist. An
  * adapter never retries a placement.
  */
@@ -112,6 +113,19 @@ export interface ExchangeTrader {
     symbol: string,
     clientOrderId: string,
   ): Promise<PlacedOrder | null>;
+  /**
+   * The account's trades of one symbol made from about `since` on (the time of a send): the question that follows "the exchange has no such
+   * order" for an order whose answer was lost. An order the exchange cannot find by our id can still have traded - the lookup may lag or lose
+   * it - so before such an order is ever sent again, the trades are read (docs/engine.md, ADR-9). The adapter reads the exchange's own clock and
+   * starts a little before `since`, so two clocks that differ by a minute still show the trade, and it covers the day after it (the most a
+   * window may be): a request that was lost lands within seconds. The answer is `complete` or says it is not. Like the other reads it throws
+   * `ExchangeAdapterError`, which says nothing about the trades: never "none".
+   */
+  getTradesSince(
+    credentials: ExchangeCredentials,
+    symbol: string,
+    since: Date,
+  ): Promise<AccountTrades>;
 }
 
 /** One exchange's whole integration: it verifies keys and it trades. */

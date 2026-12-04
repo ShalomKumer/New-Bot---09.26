@@ -1,7 +1,7 @@
 import type { OrderSide } from '@app/shared';
 import type { Letter, Line } from '../../platform/mail/letter/letter.types.js';
 import { line, ltr, singleLine, strong } from '../../platform/mail/letter/runs.js';
-import type { OrderHeldReason } from './outbox-kinds.js';
+import type { OrderHeldReason, OrderUnconfirmedReason } from './outbox-kinds.js';
 
 /** Who an order's mail goes to: the bot's owner. */
 export interface OrderMailRecipient {
@@ -28,6 +28,15 @@ const HELD_REASON_WORDS: Readonly<Record<OrderHeldReason, Line>> = {
   exchange_failures: line('הבורסה לא ענתה לניסיונות החוזרים לשלוח אותה.'),
   owner_decides: line('ההחלטה לשלוח אותה היא שלך, והבורסה לא ענתה כשניסינו לשלוח.'),
   unwatched: line('המערכת לא עקבה אחרי הבורסה זמן מה, והפקודה כבר ישנה מדי כדי שתישלח מעצמה.'),
+};
+
+/** Why an order's result was never learned, in our own words: never the exchange's. */
+const UNCONFIRMED_REASON_WORDS: Readonly<Record<OrderUnconfirmedReason, Line>> = {
+  possible_trade: line(
+    'הבורסה לא מצאה את הפקודה, אבל בתת-החשבון יש עסקה מאותו סוג מהזמן שבו נשלחה. ייתכן שזו היא.',
+  ),
+  could_not_ask: line('במשך שעה לא הצלחנו לברר בבורסה מה עלה בגורל הפקודה.'),
+  still_open: line('אחרי שעה הבורסה עדיין הציגה את הפקודה כפתוחה, ולא ידוע מה עלה בגורלה.'),
 };
 
 /**
@@ -106,6 +115,47 @@ export const orderHeldEmail = (
         'בכרטיס הבוט אפשר לשלוח את הפקודה או לוותר עליה. התראה חדשה של האסטרטגיה עשויה לסגור אותה, ואז היא לא תוצע יותר.',
       ),
     ],
+    times: [{ kind: 'done', verb: 'נעצרה', at }],
+    reason: BECAUSE_A_BOT,
+    or: null,
+  };
+};
+
+/**
+ * To the owner of a bot with an order that was sent and whose result was never learned (row 24): it may have traded, so it is NOT sent again - a
+ * second order could buy or sell twice - and its owner is told to look at the exchange. Said about money and positions, so the button is an outline
+ * one, the note is the reason it is not sent again, and there is no Or. The record never says "no trade". The words were approved with the plan of
+ * `feature/engine-unknown-outcome` (2026-12-04).
+ */
+export const orderUnconfirmedEmail = (
+  user: OrderMailRecipient,
+  facts: OrderMailFacts,
+  reason: OrderUnconfirmedReason,
+  botUrl: string,
+  at: Date,
+): Letter => {
+  const name = singleLine(facts.strategyName);
+  return {
+    to: user.email,
+    subject: `פקודה של הבוט על "${name}" אולי בוצעה: כדאי לבדוק בבורסה`,
+    preheader: 'לא ידוע אם הפקודה בוצעה, ולכן היא לא תישלח שוב.',
+    heading: 'כדאי לבדוק בבורסה',
+    greet: user.displayName,
+    lines: [
+      line(
+        `פקודת ${SIDE_WORDS[facts.side]} `,
+        ltr(facts.symbol),
+        ' של הבוט שלך על האסטרטגיה ',
+        strong(`"${name}"`),
+        ' בתת-החשבון ',
+        strong(`"${singleLine(facts.accountLabel)}"`),
+        ' נשלחה, ואנחנו לא יודעים אם היא בוצעה.',
+      ),
+      UNCONFIRMED_REASON_WORDS[reason],
+    ],
+    note: line('כדי לא לקנות או למכור פעמיים, היא לא תישלח שוב.'),
+    action: { label: 'לצפייה בבוט', url: botUrl, kind: 'outline' },
+    after: [line('אם הבוט פועל, ההתראה הבאה של האסטרטגיה תטופל כרגיל.')],
     times: [{ kind: 'done', verb: 'נעצרה', at }],
     reason: BECAUSE_A_BOT,
     or: null,

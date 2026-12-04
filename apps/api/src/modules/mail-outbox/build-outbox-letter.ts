@@ -6,8 +6,13 @@ import { keyRejectedEmail } from '../engine/account-monitor/key-rejected-letter.
 import { strategyDeactivatedEmail, strategyReactivatedEmail } from '../bots/bot-notifier-emails.js';
 import { alertRefusedEmail, isMailedReason } from '../webhooks/alert-refused-email.js';
 import type { ClaimedMail } from './claim-due-mail.js';
-import { buyFailedNoFundsEmail, orderHeldEmail } from './order-letters.js';
-import { ORDER_HELD_REASONS, type OrderHeldReason } from './outbox-kinds.js';
+import { buyFailedNoFundsEmail, orderHeldEmail, orderUnconfirmedEmail } from './order-letters.js';
+import {
+  ORDER_HELD_REASONS,
+  ORDER_UNCONFIRMED_REASONS,
+  type OrderHeldReason,
+  type OrderUnconfirmedReason,
+} from './outbox-kinds.js';
 
 /** The person a mail is for, as the account is NOW. */
 interface Recipient {
@@ -17,6 +22,9 @@ interface Recipient {
 
 const isHeldReason = (reason: string | null | undefined): reason is OrderHeldReason =>
   typeof reason === 'string' && (ORDER_HELD_REASONS as readonly string[]).includes(reason);
+
+const isUnconfirmedReason = (reason: string | null | undefined): reason is OrderUnconfirmedReason =>
+  typeof reason === 'string' && (ORDER_UNCONFIRMED_REASONS as readonly string[]).includes(reason);
 
 /** The name of a strategy that is still in the catalog, or null. */
 const strategyName = async (strategyId: Types.ObjectId): Promise<string | null> =>
@@ -69,13 +77,16 @@ export const buildOutboxLetter = async (
         : alertRefusedEmail(recipient, name, reason.data, `${base}/admin/audit`, at);
     }
     case 'buy_failed_no_funds':
-    case 'order_held': {
+    case 'order_held':
+    case 'order_unconfirmed': {
       const order = await OrderModel.findOne({ _id: row.subjectId, userId: row.userId })
         .select('connectionId strategyId accountLabel symbol side status')
         .lean();
       if (order === null) return null;
       // An order that was renewed, closed by a newer alert or sent meanwhile no longer waits: the mail would tell its owner to decide about nothing.
       if (row.kind === 'order_held' && order.status !== 'held') return null;
+      // An order is final once it ended unconfirmed; one that is anything else (or was erased) is not what the mail would say.
+      if (row.kind === 'order_unconfirmed' && order.status !== 'unconfirmed') return null;
       const name = await strategyName(order.strategyId);
       if (name === null) return null;
       const facts = {
@@ -87,6 +98,11 @@ export const buildOutboxLetter = async (
       const botUrl = `${base}/bots/${order.connectionId.toString()}`;
       if (row.kind === 'buy_failed_no_funds')
         return buyFailedNoFundsEmail(recipient, facts, botUrl, at);
+      if (row.kind === 'order_unconfirmed') {
+        return isUnconfirmedReason(row.reason)
+          ? orderUnconfirmedEmail(recipient, facts, row.reason, botUrl, at)
+          : null;
+      }
       return isHeldReason(row.reason)
         ? orderHeldEmail(recipient, facts, row.reason, botUrl, at)
         : null;

@@ -13,6 +13,7 @@ export const MAIL_KINDS = [
   'alert_refused',
   'buy_failed_no_funds',
   'order_held',
+  'order_unconfirmed',
 ] as const;
 export type MailKind = (typeof MAIL_KINDS)[number];
 
@@ -24,6 +25,14 @@ export const ORDER_HELD_REASONS = [
   'unwatched',
 ] as const;
 export type OrderHeldReason = (typeof ORDER_HELD_REASONS)[number];
+
+/**
+ * Why an order that was sent ended with its result never learned, for the endings its owner is told about (`order-endings.ts` names the same
+ * three: a type there keeps the two lists equal). The other endings of this kind - the bot was deleted, moved or stopped - are the owner's own
+ * doing and are not mailed.
+ */
+export const ORDER_UNCONFIRMED_REASONS = ['possible_trade', 'could_not_ask', 'still_open'] as const;
+export type OrderUnconfirmedReason = (typeof ORDER_UNCONFIRMED_REASONS)[number];
 
 /**
  * One mail to be queued: who it is for, what it is about, and WHEN the event happened. The time is the event's own, so a mail that goes out
@@ -67,6 +76,13 @@ export type MailRequest =
       readonly orderId: Types.ObjectId;
       readonly reason: OrderHeldReason;
       readonly occurredAt: Date;
+    }
+  | {
+      readonly kind: 'order_unconfirmed';
+      readonly userId: Types.ObjectId;
+      readonly orderId: Types.ObjectId;
+      readonly reason: OrderUnconfirmedReason;
+      readonly occurredAt: Date;
     };
 
 /** What a request is about: the one id the letter is built from. */
@@ -80,6 +96,7 @@ export const subjectOf = (request: MailRequest): Types.ObjectId => {
       return request.strategyId;
     case 'buy_failed_no_funds':
     case 'order_held':
+    case 'order_unconfirmed':
       return request.orderId;
   }
 };
@@ -87,7 +104,7 @@ export const subjectOf = (request: MailRequest): Types.ObjectId => {
 /**
  * The key under which a request is stored, unique: it names the EVENT, not only its subject, so the same event twice is one mail and two events
  * are two. A bot paused for its key twice, an order held, renewed and held again, and a strategy switched off, on and off within the week are
- * each two mails; a failed buy is final, so its order alone names it.
+ * each two mails; a failed buy and an order that ended unconfirmed are final, so their order alone names them.
  */
 export const mailKeyOf = (request: MailRequest): string => {
   const at = String(request.occurredAt.getTime());
@@ -95,6 +112,7 @@ export const mailKeyOf = (request: MailRequest): string => {
   const subject = subjectOf(request).toString();
   switch (request.kind) {
     case 'buy_failed_no_funds':
+    case 'order_unconfirmed':
       return `${request.kind}:${subject}`;
     default:
       return `${request.kind}:${subject}:${who}:${at}`;

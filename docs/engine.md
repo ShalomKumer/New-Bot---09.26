@@ -302,6 +302,7 @@ the alert:
   - The minimum VALUE of a sell needs a price, and the worker does not multiply: an order the exchange refuses for it comes back `rejected` with the exchange's kind, which is recorded.
   - An order the exchange reports as still open ends `unconfirmed` after an hour (`UNCONFIRMED_AFTER_MS`); ending it frees the bot's next order, and the next sell is sized from the balance, so it is safe either way - but a person should look at it (the log has it at error level).
   - A `submitted` order of a bot that moved to another account cannot be asked about (the old key is gone) and ends `unconfirmed`.
+  - _Since `feature/engine-unknown-outcome` (ADR-9):_ an order the exchange cannot find by our id is not sent again while the sub-account holds a trade that may be it - it ends `unconfirmed` (`possible_trade`) and its owner gets a mail.
   - The scan for due bots reads at most 100 orders a tick, so a very long queue of orders that wait behind one stuck signal could starve others; the right number is chosen with real traffic in stage 7.
   - The move-to-another-account check of the API reads the bot's lock with the API's own clock, while the worker writes it with the database's. The difference is seconds against a two-minute lock, and the worker's margin before a send covers the end of the lock; moving the filter to the database's clock is a small change for the connections code, left for its own branch.
   - The lock's time left is measured with the worker's wall clock against a value the database wrote, so a worker clock far ahead of the database's (more than the margin) would refuse to send, with a warning each tick; the wall clock is the right one for a machine that slept. Machines run time sync.
@@ -535,6 +536,65 @@ either: a buy that failed for lack of dollars, and an order that waits for its o
 - **Known limits, said plainly:** a mail may arrive twice (at least once) and up to a minute late; an order that only waits for its exchange is told on the site and not by mail; the order's letter says what the order is
   when the mail is sent, so an order that was closed meanwhile has no mail (the row is deleted); the bounces and complaints of a real provider are stage 7; the words of rows 21, 22 and 23 wait for the user.
 
+## ADR-9: an order the exchange cannot find is not sent again while a trade may be it (`feature/engine-unknown-outcome`)
+
+**Status:** Accepted (the plan of `feature/engine-unknown-outcome`, approved by the user on 2026-12-04, with the advisor's points). **Deciders:** the user. Part (b) of the user's decision of 2026-12-02; part (a), the hour of an order that was never confirmed, is ADR-5.
+
+### Context
+
+ADR-4 and ADR-5 make one question the only guard against a double order: "do you have the order with our id?". The exchange answers "no such order" and, after `NOT_FOUND_PROOF_MS`, the order goes back to `pending` and is sent again. That answer is weaker than it sounds (ADR-4): the
+exchange's id rule covers only open orders, and Binance itself says a timeout does not always mean the request failed in the matching engine, so "none" can mean "not visible yet". The pause after the proof time is a guess about the exchange's timing, and a wrong guess buys (or sells) a second time with the
+owner's real money. The question has to be backed by a second one that does not depend on our id: what did the sub-account itself trade after we sent?
+
+### Decision
+
+- **One more read before an order goes back to `pending`.** After the exchange has answered "none" for our id, and the proof time has passed, the worker reads the sub-account's trades of the order's symbol (`ExchangeTrader.getTradesSince`, Binance `GET /api/v3/myTrades`) from the time of the
+  last send. The order goes back to `pending` only when that read is whole and holds no trade that may be it. Anything else is not sent:
+  - **A match** - a trade of the same side after the send that the bot has not recorded as the end of one of its own orders - ends the order `unconfirmed`, with the error `possible_trade`.
+  - **The read failed** (`unreachable`, a refused key, any other failure): nothing is known, the order stays `submitted` and is asked about again by the same rules as a failed read of the order itself (`read-failure.ts`: the series of the market while it does not answer, `couldNotAsk` otherwise, the hour of ADR-5).
+  - **The list is a full page** (1000 trades): the trades that are not in it cannot be ruled out, so it counts as a match.
+- **What counts as "may be it".** The same symbol (asked of the exchange), the SAME SIDE, any quantity (a partial fill, or any size, is still a trade this order could have made), at or after the time of the last send less a minute. A trade whose exchange order number the bot already recorded for an order of the same
+  exchange, network, sub-account AND symbol (`exchangeOrderId`), last written no earlier than five minutes before the window starts, is accounted for and is left out; a trade the bot cannot place is a match. The symbol and the time are there because an exchange numbers its orders for each symbol and
+  a testnet that was reset starts its numbers again: a number alone could account for a trade that is not that order's, and that is the one direction of a wrong "none" (the QA agent's finding; each of the two is pinned by a test and by a mutation). A failure to read the bot's own records is never caught: it rises, the step ends, and the order stays `submitted` - it is never turned into "none" (it is asked again at the next step, with no backoff: a database that fails here fails the whole worker).
+- **Every doubt is "match".** Wrongly saying "match" costs an order that is not sent and an owner who is told to look. Wrongly saying "none" sends a second order. So the owner's own manual trade in the account, or an earlier unconfirmed order's trade inside the window, can stop an order that was never sent: that is accepted, and said in the mail.
+- **The end is `unconfirmed`, not `held`** (the user's decision of 2026-12-04). `held` would offer the order back to its owner, but an opposite alert cancels a held order together with the sell that is the way out of the position, ADR-7's rule that only a `pending` order becomes `held` stays as it is, and the web
+  already words `unconfirmed` ("it was sent and we never learned the result"). The record never says "no trade".
+- **The window is read on the exchange's own clock.** The adapter asks the public time endpoint, moves the send's time by the difference to our clock, starts a minute before it (a trade is stamped when the exchange matches it, which can be before our reply), and covers at most the day after it (the largest window `myTrades` takes is 24 hours): an order sent more than a day ago is
+  read for its first day only, and a start that is not a safe time, or after its end, is refused as a failure to read, never as "none". Ids are read digit for digit (a 19-digit order number is exact).
+- **The owner is told** (mail `order_unconfirmed`, row 24 of `docs/design/emails.md`, through the outbox of ADR-8): once for each order, for the match AND for the two other ways an order ends `unconfirmed` (the hour of not being able to ask, an order still open after an hour), because the owner has the same thing to do in each:
+  look at the sub-account on the exchange. The key of the row is the order, so the same order never sends two.
+- **One index for it:** `{ accountExchangeUid, exchangeOrderId }` on the orders (the lookup of the trades the bot already recorded). It is rare and must not scan the collection; production refuses to start until `pnpm db:indexes` has run.
+
+### Options considered
+
+| Option                                               | Why not                                                                                                                                                            |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Match on the quantity as well                        | A partial fill, a fill cut by the exchange's step, or a commission in the base asset all change the quantity: a wrong "no match" is a double order.                |
+| Read the matched trade's order by its number         | Would let a match be told from a stranger's trade, but one more call that can fail on the money path; left for a later branch if the matches turn out to be noise. |
+| Return the order to `held` on a match                | An opposite alert cancels a held order with the sell that closes the position; ADR-7 lets only a `pending` order become `held`.                                    |
+| Resend after a longer wait instead of reading trades | A longer wait only changes the guess about the exchange's timing; it is still a guess, and a wrong one is a double order.                                          |
+| Read the trades by the order's own `orderId`         | We do not have it: the answer that gave it to us is the one that was lost.                                                                                         |
+| Count the owner's manual trade as not a match        | The exchange does not say who placed an order; guessing is how a second order is sent.                                                                             |
+
+### Consequences
+
+- **Easier:** the one remaining way to a double order after a lost reply is closed; the owner has a mail and a clear state to act on; the order stops being retried against an exchange that may already have it.
+- **Harder:** a false match (a manual trade of the owner's, or an unconfirmed trade of an earlier order inside the same window) stops an order that was never sent, and the owner has to look; every `unconfirmed` order now sends a mail; one more signed call (and the public time call) on the rare path.
+- **Not built, said plainly:** no read of the matched trade's order; no way to tell the owner's own trade from ours; the window is a day, so an order that was last sent more than a day before the read is judged on its first day only (the hour of ADR-5 and the 15-second reads make that a path
+  of a stopped worker, not a normal one).
+- **Revisit:** the number of matches with real traffic, and whether to read the matched trade's order (`orderId`) to tell ours from a stranger's.
+
+### What `feature/engine-unknown-outcome` built (2026-12-04; counts toward stage 7)
+
+- **The adapter reads trades** (`exchanges/binance/binance-trades.ts`, `ExchangeTrader.getTradesSince`, the types `AccountTrade` and `AccountTrades` in `exchange-order.types.ts`): the exchange's clock, the window, the page limit, the strict shape of the answer, the failures as `ExchangeAdapterError` ("could not ask", never "none"), no secret on any error. The fake exchange records
+  a trade for every fill and can fail or return a full page on demand.
+- **The engine decides** (`modules/engine/execution/`): `trades-after-send.ts` (`lookForTradeOfOrder`: `none` / `match` / `unreadable`), `read-failure.ts` (the handling of a failed read, shared by the read of the order and the read of the trades), and `resolve-submitted.ts` (the tail of the step: `none` returns the order to `pending`, `match` ends it `unconfirmed` with `possible_trade`).
+- **The mail** (`modules/mail-outbox/`): the kind `order_unconfirmed` with its three reasons, its key (the order), its letter (`orderUnconfirmedEmail`) and the guard at send time (the order must still be `unconfirmed`, or the row is deleted; rows are made only for the three reasons).
+- **The tests:** the adapter's own (27: the signed request, the window on the exchange's clock, a 19-digit id, a full page, every failure, no secret on an error), the flow (`unknown-outcome.test.ts`: a lost reply with a fill is never resent, hidden and never placed orders still resend, a sell, mainnet, two workers, another side or symbol or an earlier trade does not match, a recorded order is left
+  out, the reads that fail, the queue is not blocked afterwards), and the mail (the letter, the enqueue, the outbox send). Every rule was checked by a mutation: removing it makes a test fail.
+- **For the owner of the site:** run `pnpm db:indexes` before the production worker restarts (the new index), and restart the worker.
+- **Known limits, said plainly:** the matches above (a false match stops an order); the words "a trade of the same kind" are untrue for a full page of other-side trades (a thousand trades in a day on one pair and one sub-account: not a case that exists); the mail is queued by a write after the ending's, like the mails of ADR-8, so a crash between the two leaves an `unconfirmed` order that is on the site and has no mail (a sweep for it is not built); an order sent more than a day before the read; a sent order that can no longer be asked about (its bot moved, is gone, or its account is unusable) still ends `unconfirmed` with its own reason and sends no mail; the two reason lines that only the hour-timeout mails use (`could_not_ask`, `still_open`) are shown to the user before `/ship`; the words of rows 21 to 23 still wait for the user's yes.
+
 ## The account monitor
 
 1. **A key that stops working pauses its bot.** Each running bot's key is checked once a day through `ExchangeAdapter.verifyApiKey`.
@@ -605,7 +665,7 @@ agent once on the finished diff; measured as 3 points.
 ## Mail
 
 - **The engine's mails go through the outbox** (`feature/engine-durable-mail`, ADR-8): a bot stopped for its key, a strategy switched off or back on, a
-  refused alert to the operator, a buy that failed for lack of dollars, and an order that waits for its owner. The step that decides puts a row in
+  refused alert to the operator, a buy that failed for lack of dollars, an order that waits for its owner, and (since `feature/engine-unknown-outcome`, ADR-9) an order that may have traded and is not sent again. The step that decides puts a row in
   `MailOutbox`; the worker's mail loop sends it with retries (1, 2, 4 ... 60 minutes, given up 24 hours after the event). A process that dies in the middle
   loses nothing; a mail may arrive twice.
 - **The row holds no address and no word of a person** (L8, L9): it is classified in the map as `security-state`, erased with the account, and erased by the
@@ -706,7 +766,7 @@ The worker has to trade on an exchange, and money moves. A reply can be lost aft
   clock, a rejected new order) or a bare 429 / 418 / 403 / 451. A 5xx, Binance's own server errors (-1000, -1008, -1016 ...), a code we do not
   know and an answer with no code all say unknown. A duplicate id is unknown too: it says an order with that id exists, so the worker reads it.
 - **`null` is not proof after an unknown outcome.** Binance says a timeout does not always mean the request failed in the matching engine, so a
-  `-2013` right after one can mean "not visible yet". The worker asks again after a pause longer than the order's deadline before it sends anything.
+  `-2013` right after one can mean "not visible yet". The worker asks again after a pause longer than the order's deadline before it sends anything. _Since ADR-9 it also reads the sub-account's trades since the send; a trade that may be the order ends it `unconfirmed` and it is never sent again._
 - **Commissions cannot be silently wrong.** The fills of a reply, and the trades read for an order, must add up to the quantity the order
   executed (a missing or short list is an error, not "no commission"); `myTrades` is asked with the largest page and a full page is not trusted.
 - **A market sell's step must satisfy both lot filters:** a market step that is not a multiple of the lot step makes the symbol unusable, and the
@@ -741,7 +801,7 @@ The worker can die at any moment, and the exchange's replies can be lost after i
 
 - **Two states are not over.** `pending`: never sent. `submitted`: sent, or about to be - the order MAY EXIST. _Since ADR-7 there is a third kind, `held`: not sent, waiting for its owner; it is neither unfinished nor final._ The other six are final: `filled`, `partially_filled`, `rejected` (the exchange refused it, or closed it with nothing filled), `failed` (we did not send it, or ran out of tries after proved refusals), `skipped` (it never ran, with a reason) and `unconfirmed` (it WAS sent and we never learned the result - the record never says "no trade" when there may have been one). One list, `UNFINISHED_ORDER_STATUSES`, is read by the head query and the scan.
 - **The intent is written before the exchange is called.** The write moves `pending` to `submitted`, counts the attempt and keeps what was asked. If the process dies after it, the order is `submitted` and is asked about.
-- **The invariant:** once an order is `submitted`, only the exchange's own answer to "do you have the order with our id?" moves it. Not the clock, not the order's validity, not a cap on tries, not a pause of the bot, not the reaper. The one way back to `pending` is a proof that no order exists: the exchange has none, and `NOT_FOUND_PROOF_MS` (30 s) have passed since the last send - more than the request's deadline (10 s) plus the window the exchange accepts a signed request in (5 s), so a request that timed out can no longer arrive. A test pins that relation. **The step that proves it only returns the order to `pending` and ends:** the order is sent again on a LATER step, as the head of the bot's queue, because that step takes the bot with the bot-must-be-active filter - the lock of the proving step was taken for an order that was only being asked about, and a bot the owner paused (or an account the exchange rejected) meanwhile must not trade. (The QA agent's second round found the same-step resend.)
+- **The invariant:** once an order is `submitted`, only the exchange's own answer to "do you have the order with our id?" moves it. Not the clock, not the order's validity, not a cap on tries, not a pause of the bot, not the reaper. The one way back to `pending` is a proof that no order exists: the exchange has none, `NOT_FOUND_PROOF_MS` (30 s) have passed since the last send, _and (ADR-9, 2026-12-04) the sub-account's trades since the send hold none that may be it_ - more than the request's deadline (10 s) plus the window the exchange accepts a signed request in (5 s), so a request that timed out can no longer arrive. A test pins that relation. **The step that proves it only returns the order to `pending` and ends:** the order is sent again on a LATER step, as the head of the bot's queue, because that step takes the bot with the bot-must-be-active filter - the lock of the proving step was taken for an order that was only being asked about, and a bot the owner paused (or an account the exchange rejected) meanwhile must not trade. (The QA agent's second round found the same-step resend.)
 - **A bot's orders are a queue. Its head is the order in flight (`submitted`) if it has one, and otherwise the oldest unfinished order by the SIGNAL's time** (ties broken by the signal's id, the tie-break the claim and the gate use), never by when the order was made: an order made late (a manual bot's approval) still goes after the signals that came before it, and an order made late for an older signal never blocks the one that was already sent. The queue waits for its head, including a head that waits for a retry.
 - **An order of a later signal waits while an earlier signal of the same strategy is not over** (`pending` or `processing`). It is a check at execution, not a serialization at the claim, so it holds with any number of workers.
 - **The bot lock is taken with the database's clock** (an update pipeline with `$$NOW`), and its filter asks that the lock is free, the bot is on the account the order was made for, and - for an order that was never sent - that the bot is `active` with a usable account. A `submitted` order takes the bot even when it is paused, because it is asked about and not sent. The lock is released with the exact value that was written, so a lapsed lock that another worker took is never freed by the first one. After the lock the head is read again.
@@ -792,7 +852,8 @@ Why this order:
 - the adapter's orders before the worker, so that the worker has something to call;
 - automatic trading before manual, because manual trades through the same path;
 - the monitor and the outbox last, because they only make the earlier branches safer and change nothing they built;
-- since 2026-11-24, between the pages of manual mode and the monitor, the road to real money: a public server (`docs/deploy.md`; merged), then the owner's own real account with a cap ("The order to real money", above; those two branches count toward stage 7 and are not rows of this table).
+- since 2026-11-24, between the pages of manual mode and the monitor, the road to real money: a public server (`docs/deploy.md`; merged), then the owner's own real account with a cap ("The order to real money", above; those two branches count toward stage 7 and are not rows of this table);
+- after the stage was closed (2026-12-04), `feature/engine-unknown-outcome` (ADR-9; about 2 points, stage 7): the one way left to a double order after a lost reply. It is not a row of this table either.
 
 ## Open for the user and the lawyer
 

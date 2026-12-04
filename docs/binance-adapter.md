@@ -96,6 +96,21 @@ order is never open for long, so the question to the exchange is the guard, not 
 on 2026-11-22 (public, no key). They show `MARKET_LOT_SIZE` with step 0 (use `LOT_SIZE`'s), a minimum notional of 5 applied to
 market orders, and 8 digits of quote precision.
 
+## The account's trades since a moment (`feature/engine-unknown-outcome`)
+
+`ExchangeTrader.getTradesSince(credentials, symbol, since)` is the second question the worker asks before an order that the exchange cannot find by our id is sent again (`docs/engine.md`, ADR-9). It is `binance/binance-trades.ts` and answers with the trades' exchange order numbers and sides, and whether the list is whole.
+
+| Step                | What it does                                                                                                                                                                                                                                                            |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| the exchange's time | `GET /api/v3/time` (public). The window is counted on Binance's clock: `since` is moved by the difference to ours.                                                                                                                                                      |
+| the window          | From a minute before the moved `since` (a trade is stamped when the exchange matches it, which can be before our reply), to the exchange's now or 24 hours after the start, whichever is first (`myTrades` takes at most 24 hours between its two times).               |
+| the trades          | `GET /api/v3/myTrades?symbol=&startTime=&endTime=&limit=1000` (signed, weight 20 without an `orderId`). Each trade is read as its `orderId` (digit for digit, like every id here), its `time`, and `isBuyer` (a buy or a sell); a trade of another symbol is a failure. |
+| the answer          | `{ trades, complete }`. `complete` is false when the page is full (1000): the trades past it cannot be ruled out, and the engine reads that as "may be it".                                                                                                             |
+
+Every failure is "could not ask" (`ExchangeAdapterError`: `unreachable` for a network error, a timeout, a `5xx`, a `429` with its `Retry-After`; `invalid_credentials` for a refused key; `unknown` for an answer of a shape we do not rely on, a start that is not a safe time or is after its end), **never** an empty list: an empty list is "no trade", and the worker acts on it. No secret reaches an error or a log. The tests (`binance-trades.test.ts`, 27) pin the signed request, the clock offset in both directions, a 19-digit order number, an order sent three days ago, a send in the future, every failure and the two hosts.
+
+What the call does NOT do: it does not say whose trade it is (the exchange does not say who placed an order: the owner's own manual trade counts), and it does not read the matched trade's order.
+
 ## When Binance does not answer (`feature/engine-connectivity`)
 
 - **`checkAvailability`** is `GET /api/v3/ping` (weight 1, no key, on both markets). Only an answer it can read says the exchange is there: a page that is not JSON does not.

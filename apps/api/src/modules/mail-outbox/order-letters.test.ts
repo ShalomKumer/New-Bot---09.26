@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { renderLetter } from '../../platform/mail/letter/render-letter.js';
-import { ORDER_HELD_REASONS } from './outbox-kinds.js';
-import { buyFailedNoFundsEmail, orderHeldEmail, type OrderMailFacts } from './order-letters.js';
+import { ORDER_HELD_REASONS, ORDER_UNCONFIRMED_REASONS } from './outbox-kinds.js';
+import {
+  buyFailedNoFundsEmail,
+  orderHeldEmail,
+  orderUnconfirmedEmail,
+  type OrderMailFacts,
+} from './order-letters.js';
 
 const SITE = { webAppUrl: 'http://localhost:5173' };
 const AT = new Date('2026-12-03T10:00:00Z');
@@ -77,5 +82,67 @@ describe('the mail of an order that waits for its owner', () => {
 
     expect(mail.text).toContain('פקודת מכירה');
     expect(mail.text).not.toContain('פקודת קנייה');
+  });
+});
+
+describe('the mail of an order that may have traded', () => {
+  it.each(ORDER_UNCONFIRMED_REASONS)(
+    'says with %s that nobody knows whether it was done, that it is not sent again, and links to the bot',
+    (reason) => {
+      const letter = orderUnconfirmedEmail(USER, FACTS, reason, BOT_URL, AT);
+      const mail = renderLetter(letter, SITE);
+
+      expect(mail.subject).toBe('פקודה של הבוט על "מומנטום ביטקוין" אולי בוצעה: כדאי לבדוק בבורסה');
+      expect(mail.text).toContain('אנחנו לא יודעים אם היא בוצעה');
+      expect(mail.text).toContain('כדי לא לקנות או למכור פעמיים, היא לא תישלח שוב.');
+      expect(mail.text).toContain('BTCUSDT');
+      expect(mail.text).toContain('משני 7');
+      expect(mail.text).toContain(BOT_URL);
+      // Said about money and positions: an outline button, no Or, and the time is the one of the event.
+      expect(letter.action?.kind).toBe('outline');
+      expect(letter.or).toBeNull();
+      expect(mail.text).toContain('12:00');
+    },
+  );
+
+  it('never says that nothing happened: a record of "no trade" would be a claim the site cannot back', () => {
+    for (const reason of ORDER_UNCONFIRMED_REASONS) {
+      const mail = renderLetter(orderUnconfirmedEmail(USER, FACTS, reason, BOT_URL, AT), SITE);
+
+      expect(mail.text).not.toMatch(/לא בוצעה עסקה|לא נקנה דבר|לא נמכר דבר/);
+    }
+  });
+
+  it('has different words for every reason, so the owner can tell them apart', () => {
+    const words = ORDER_UNCONFIRMED_REASONS.map(
+      (reason) => renderLetter(orderUnconfirmedEmail(USER, FACTS, reason, BOT_URL, AT), SITE).text,
+    );
+
+    expect(new Set(words).size).toBe(ORDER_UNCONFIRMED_REASONS.length);
+  });
+
+  it('says a sell as a sell', () => {
+    const mail = renderLetter(
+      orderUnconfirmedEmail(USER, { ...FACTS, side: 'sell' }, 'possible_trade', BOT_URL, AT),
+      SITE,
+    );
+
+    expect(mail.text).toContain('פקודת מכירה');
+    expect(mail.text).not.toContain('פקודת קנייה');
+  });
+
+  it('turns a hostile strategy name or label into neither markup nor a second line', () => {
+    const hostile = orderUnconfirmedEmail(
+      USER,
+      { ...FACTS, strategyName: '<b>x</b>\r\nBcc: v@example.test', accountLabel: '<i>y</i>\n--' },
+      'possible_trade',
+      BOT_URL,
+      AT,
+    );
+    const rendered = renderLetter(hostile, SITE);
+
+    expect(rendered.subject).not.toMatch(/[\r\n]/);
+    expect(rendered.html).not.toContain('<b>x');
+    expect(rendered.html).not.toContain('<i>y');
   });
 });

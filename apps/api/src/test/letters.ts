@@ -27,7 +27,11 @@ import {
   strategyReactivatedEmail,
 } from '../modules/bots/bot-notifier-emails.js';
 import { keyRejectedEmail } from '../modules/engine/account-monitor/key-rejected-letter.js';
-import { buyFailedNoFundsEmail, orderHeldEmail } from '../modules/mail-outbox/order-letters.js';
+import {
+  buyFailedNoFundsEmail,
+  orderHeldEmail,
+  orderUnconfirmedEmail,
+} from '../modules/mail-outbox/order-letters.js';
 import { alertRefusedEmail } from '../modules/webhooks/alert-refused-email.js';
 import type { Letter, OrFace } from '../platform/mail/letter/letter.types.js';
 
@@ -66,7 +70,7 @@ const HOUR_LATER = new Date('2026-11-02T13:32:00Z');
 const DAY_LATER = new Date('2026-11-03T12:32:00Z');
 const WEEK_LATER = new Date('2026-11-09T12:32:00Z');
 
-/** The twenty-three mails the site sends, in the order of the table, for the given people. */
+/** The twenty-four mails the site sends, in the order of the table, for the given people. */
 export const everyLetter = (people: CatalogPeople = ORDINARY): readonly CatalogEntry[] => {
   const to = { email: people.oldAddress, displayName: people.name };
   const user: PublicUser = {
@@ -301,6 +305,25 @@ export const everyLetter = (people: CatalogPeople = ORDINARY): readonly CatalogE
           side: 'buy',
         },
         'too_old',
+        link('/bots/0123456789abcdef01234567'),
+        AT,
+      ),
+      or: null,
+      button: 'outline',
+      linkDies: false,
+    },
+    {
+      row: 24,
+      name: 'an order may have traded and is not sent again',
+      letter: orderUnconfirmedEmail(
+        to,
+        {
+          strategyName: people.strategy,
+          accountLabel: 'חשבון משני',
+          symbol: 'BTCUSDT',
+          side: 'buy',
+        },
+        'possible_trade',
         link('/bots/0123456789abcdef01234567'),
         AT,
       ),

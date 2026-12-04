@@ -169,6 +169,12 @@ orderSchema.index({ status: 1, heldCheckedAt: 1 });
 /** Whether a signal cancelled out an order of a bot: how a pair closed half way is finished. */
 orderSchema.index({ connectionId: 1, closedBy: 1 });
 
+/**
+ * Which orders of a sub-account the bot already recorded the end of, by the exchange's own order number: what an order whose answer was lost is
+ * told apart from its account's earlier trades by (docs/engine.md, ADR-9). A rare read, but it must not scan the collection.
+ */
+orderSchema.index({ accountExchangeUid: 1, exchangeOrderId: 1 });
+
 /** History views: a user's orders, newest first. */
 orderSchema.index({ userId: 1, createdAt: -1 });
 

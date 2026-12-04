@@ -83,6 +83,26 @@ describe('enqueueMail', () => {
     expect(await MailOutboxModel.countDocuments({})).toBe(1);
   });
 
+  it('an order that ended unconfirmed is final: its order alone names the mail, whatever the moment or the reason of the second ask', async () => {
+    const { logger } = fakeLogger();
+    const unconfirmed = (
+      occurredAt: Date,
+      reason: 'possible_trade' | 'could_not_ask',
+    ): MailRequest => ({
+      kind: 'order_unconfirmed',
+      userId: user,
+      orderId: subject,
+      reason,
+      occurredAt,
+    });
+
+    expect(await enqueueMail(unconfirmed(T0, 'possible_trade'), { logger })).toBe('queued');
+    expect(await enqueueMail(unconfirmed(T1, 'could_not_ask'), { logger })).toBe('duplicate');
+    expect(await MailOutboxModel.find({}).lean()).toMatchObject([
+      { kind: 'order_unconfirmed', reason: 'possible_trade', subjectId: subject, occurredAt: T0 },
+    ]);
+  });
+
   it('one subject for two people is two mails: the key names the person too', async () => {
     const { logger } = fakeLogger();
     const request = requestsAt(T0)['strategy_deactivated']!;

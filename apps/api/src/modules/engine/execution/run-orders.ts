@@ -30,7 +30,7 @@ import type { ExecutionContext, OrderRecord } from './execution-context.js';
 import { loadKeyedCredentials } from './load-credentials.js';
 import type { KeyRejectedNotice } from './pause-for-rejected-key.js';
 import { endUnconfirmed, failOrder, skipOrder } from './order-endings.js';
-import { couldNotAsk } from './resolve-submitted.js';
+import { couldNotAsk } from './read-failure.js';
 
 export interface OrderRunDependencies {
   readonly adapters: ExchangeAdapterRegistry<ExchangeAdapter>;
