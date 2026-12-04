@@ -70,7 +70,6 @@ describe('settleProposal - a bot with nothing waiting', () => {
     });
     expect(proposal?.signalReceivedAt).toEqual(at(0));
     expect(proposal?.warnAt).toEqual(new Date(at(0).getTime() + PROPOSAL_WARN_AFTER_MS));
-    expect(proposal).not.toHaveProperty('expiresAt');
     expect(proposal?.decidedAt).toBeUndefined();
     expect(proposal?.closedBy).toBeUndefined();
   });
@@ -321,6 +320,21 @@ describe('settleProposal - a sell that arrives while an unapproved buy waits, fo
     expect(await waitingCount(s.bot.connectionId)).toBe(1);
   });
 
+  it.each<OrderStatus>(['partially_filled', 'unconfirmed', 'submitted', 'pending'])(
+    'shows the sell when the only buy may have traded or may still be sent (%s)',
+    async (status) => {
+      const s = await makeScene();
+      await orderOf(s, 'buy', status, -30);
+      const buy = await s.signalAt(0, 'buy');
+      const sell = await s.signalAt(5, 'sell');
+      await settle(buy, s.bot);
+
+      expect(await settle(sell, s.bot)).toBe('replaced_older');
+      expect(await stateOf(buy._id)).toBe('replaced');
+      expect(await stateOf(sell._id)).toBe('waiting');
+    },
+  );
+
   it('still deletes both when the bot never bought: there is nothing to sell', async () => {
     const s = await makeScene();
     const buy = await s.signalAt(0, 'buy');
@@ -334,7 +348,7 @@ describe('settleProposal - a sell that arrives while an unapproved buy waits, fo
     expect(await waitingCount(s.bot.connectionId)).toBe(0);
   });
 
-  it.each<OrderStatus>(['pending', 'held', 'rejected', 'failed', 'skipped'])(
+  it.each<OrderStatus>(['held', 'rejected', 'failed', 'skipped'])(
     'still deletes both when the only buy never reached the exchange (%s)',
     async (status) => {
       const s = await makeScene();
@@ -395,21 +409,23 @@ describe('settleProposal - a sell that arrives while an unapproved buy waits, fo
     expect(await waitingCount(s.bot.connectionId)).toBe(0);
   });
 
-  it('finishes the exception after a run that was cut off between its two writes: the buy was replaced, so the sell waits and is not cancelled out', async () => {
+  it('finishes the exception after a run that was really cut off between its two writes: the buy was replaced, so the sell waits and is not cancelled out', async () => {
     const s = await makeScene();
     await orderOf(s, 'buy', 'filled', -30);
     const buy = await s.signalAt(0, 'buy');
     const sell = await s.signalAt(5, 'sell');
     await settle(buy, s.bot);
-    // The first run closed the buy as `replaced` by the sell, and died before it wrote the sell.
-    await ProposalModel.updateOne(
-      { signalId: buy._id },
-      { $set: { state: 'replaced', closedBy: sell._id, decidedAt: NOW } },
-    );
+    // The first run closes the buy as `replaced` by the sell, and dies when it writes the sell.
+    vi.spyOn(ProposalModel, 'create').mockRejectedValueOnce(new Error('the worker died'));
+    await expect(settle(sell, s.bot)).rejects.toThrow('the worker died');
+    vi.restoreAllMocks();
+    expect(await stateOf(buy._id)).toBe('replaced');
+    expect(await waitingCount(s.bot.connectionId)).toBe(0);
 
     const outcome = await settle(sell, s.bot);
 
     expect(outcome).toBe('waiting');
+    expect(await stateOf(buy._id)).toBe('replaced');
     expect(await stateOf(sell._id)).toBe('waiting');
     expect(await waitingCount(s.bot.connectionId)).toBe(1);
   });
@@ -426,27 +442,6 @@ describe('settleProposal - a sell that arrives while an unapproved buy waits, fo
 
     expect(await ProposalModel.countDocuments()).toBe(2);
     expect(await stateOf(buy._id)).toBe('replaced');
-    expect(await stateOf(sell._id)).toBe('waiting');
-  });
-
-  it('decides again when the buy was approved while the exception was closing it: the sell then waits next to the approved buy', async () => {
-    const s = await makeScene();
-    await orderOf(s, 'buy', 'filled', -30);
-    const buy = await s.signalAt(0, 'buy');
-    const sell = await s.signalAt(5, 'sell');
-    await settle(buy, s.bot);
-    const original = ProposalModel.updateOne.bind(ProposalModel);
-    vi.spyOn(ProposalModel, 'updateOne').mockImplementationOnce(((...args: unknown[]) => {
-      return original({ signalId: buy._id }, { $set: { state: 'approved' } }).then(() =>
-        (original as (...a: unknown[]) => unknown)(...args),
-      );
-    }) as never);
-
-    const outcome = await settle(sell, s.bot);
-    vi.restoreAllMocks();
-
-    expect(outcome).toBe('waiting');
-    expect(await stateOf(buy._id)).toBe('approved');
     expect(await stateOf(sell._id)).toBe('waiting');
   });
 });

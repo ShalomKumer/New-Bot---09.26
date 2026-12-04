@@ -604,7 +604,7 @@ describe('POST /api/proposals/:id/approve', () => {
     expect(await OrderModel.countDocuments()).toBe(1);
   });
 
-  it('approves a proposal an old row still gives a past `expiresAt`: the field is read by nothing', async () => {
+  it('approves a proposal whose old row still holds a past `expiresAt`: nothing reads the field', async () => {
     const strategy = await createStrategy();
     const scene = await manualBot('shalom@example.com', strategy.id);
     const proposal = await waitingProposal(scene, strategy.id);

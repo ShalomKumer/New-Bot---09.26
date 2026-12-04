@@ -66,8 +66,8 @@ describe('botMayHoldCoin - what the bot bought', () => {
     expect(await mayHold()).toBe(false);
   });
 
-  it.each<OrderStatus>(['filled', 'partially_filled', 'unconfirmed', 'submitted'])(
-    'is true when the newest order is a buy that reached the exchange (%s)',
+  it.each<OrderStatus>(['filled', 'partially_filled', 'unconfirmed', 'submitted', 'pending'])(
+    'is true when the newest order is a buy that traded or may have (%s)',
     async (status) => {
       const { order, mayHold } = await scene();
       await order('buy', status, 0);
@@ -75,7 +75,7 @@ describe('botMayHoldCoin - what the bot bought', () => {
     },
   );
 
-  it.each<OrderStatus>(['pending', 'held', 'rejected', 'failed', 'skipped'])(
+  it.each<OrderStatus>(['held', 'rejected', 'failed', 'skipped'])(
     'is false when the only buy never reached the exchange (%s): it says nothing about what the account holds',
     async (status) => {
       const { order, mayHold } = await scene();

@@ -62,7 +62,7 @@ four number cards; the trades as rows of one card; the serious zone's note and t
   mark). To manual: it says an unapproved proposal waits with no time limit (it expired until 2026-12-04, ADR-11) and that a sell that was not approved leaves the position open. To automatic: it says the bot trades the
   whole balance with no approval, and asks for the password (or the two-factor code, for an account that has it), with its states: wrong, too many tries (the login
   lock), sending, and failed. Both confirming buttons are a thick outline: the change is reversible and the dialog is not a guided flow (rule 9).
-- **Not asked:** approving a proposal. The card is the confirmation: it names the act, the size and the deadline, and a second dialog would take minutes out of a window
+- **Not asked:** approving a proposal. The card is the confirmation: it names the act, the size and what closes it (_amended 2026-12-04, ADR-11: there is no deadline_), and a second dialog would take minutes out of a window
   that is minutes long. Skipping is not asked either.
 
 ### The strategy's page and its history (9 states)

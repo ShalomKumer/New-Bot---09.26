@@ -1,11 +1,19 @@
+import type { Types } from 'mongoose';
 import {
   BotModel,
   ConnectionModel,
   ProposalModel,
   UserModel,
+  type Proposal,
 } from '../../../platform/db/models.js';
 import { isTradable } from '../../proposals/proposal-tradable.js';
 import { PROPOSALS_PER_TICK } from '../engine.constants.js';
+
+/** The fields of a waiting proposal the check reads. */
+type WaitingRow = Pick<
+  Proposal,
+  'connectionId' | 'userId' | 'strategyId' | 'accountExchangeUid' | 'exchange' | 'network'
+> & { _id: Types.ObjectId };
 
 /**
  * Closes the waiting proposals that can no longer be traded: the one place that knows every row of the lifecycle table of
@@ -14,19 +22,36 @@ import { PROPOSALS_PER_TICK } from '../engine.constants.js';
  * caused it to remember a proposal: a proposal is `cancelled` when its bot is not (any more) an active, manual bot on the account the
  * proposal was made for, with a usable key, a strategy that takes signals and an owner in good standing.
  *
+ * A proposal has no time limit (ADR-11), so one that waits for months must still be looked at: every tick goes through ALL the waiting
+ * proposals, a page at a time in the order of their bot (the partial unique index of one waiting proposal per bot serves exactly this), and
+ * none can be left out by the ones before it.
+ *
  * Every close is one update guarded by `{state: 'waiting'}`, so it never overwrites an approval or a skip that landed in between. The
  * approval itself looks at the same facts, so a proposal that has not been cancelled YET is still refused.
  *
  * A proposal whose bot is gone is erased (a bot's proposals go with it); the delete in `remove.ts` does it, and this is the net for a race.
  */
 export const reconcileProposals = async ({ now }: { now: () => Date }): Promise<number> => {
-  const waiting = await ProposalModel.find({ state: 'waiting' })
-    .sort({ _id: 1 })
-    .limit(PROPOSALS_PER_TICK)
-    .select('connectionId userId strategyId accountExchangeUid exchange network')
-    .lean();
-  if (waiting.length === 0) return 0;
+  let closed = 0;
+  let after: Types.ObjectId | undefined;
+  for (;;) {
+    const page = await ProposalModel.find({
+      state: 'waiting',
+      ...(after === undefined ? {} : { connectionId: { $gt: after } }),
+    })
+      .sort({ connectionId: 1 })
+      .limit(PROPOSALS_PER_TICK)
+      .select('connectionId userId strategyId accountExchangeUid exchange network')
+      .lean();
+    if (page.length === 0) return closed;
+    closed += await reconcilePage(page, now);
+    if (page.length < PROPOSALS_PER_TICK) return closed;
+    after = page[page.length - 1]?.connectionId;
+  }
+};
 
+/** The waiting proposals of one page: which can no longer be traded is cancelled, and the ones whose bot is gone are erased. */
+const reconcilePage = async (waiting: readonly WaitingRow[], now: () => Date): Promise<number> => {
   const bots = new Map(
     (
       await ConnectionModel.find({ _id: { $in: waiting.map((p) => p.connectionId) } })
