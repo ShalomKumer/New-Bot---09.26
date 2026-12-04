@@ -595,6 +595,54 @@ owner's real money. The question has to be backed by a second one that does not 
 - **For the owner of the site:** run `pnpm db:indexes` before the production worker restarts (the new index), and restart the worker.
 - **Known limits, said plainly:** the matches above (a false match stops an order); the words "a trade of the same kind" are untrue for a full page of other-side trades (a thousand trades in a day on one pair and one sub-account: not a case that exists); the mail is queued by a write after the ending's, like the mails of ADR-8, so a crash between the two leaves an `unconfirmed` order that is on the site and has no mail (a sweep for it is not built); an order sent more than a day before the read; a sent order that can no longer be asked about (its bot moved, is gone, or its account is unusable) still ends `unconfirmed` with its own reason and sends no mail; the two reason lines that only the hour-timeout mails use (`could_not_ask`, `still_open`) are shown to the user before `/ship`; the words of rows 21 to 23 still wait for the user's yes.
 
+## ADR-10: an order the exchange refused because of the key waits for its owner (`feature/engine-key-held-order`)
+
+**Status:** Accepted (the plan of `feature/engine-key-held-order`, approved by the user on 2026-12-04 with both recommendations - two mails, and the web part in the same branch - and the advisor's four points). **Deciders:** the user. Part (a) of the user's decision of 2026-12-02; part (b) is ADR-9.
+
+### Context
+
+When the exchange refused a bot's key - on the read before an order was sent, or as the answer to the order itself - the bot was stopped (`pauseForRejectedKey`: paused for `key_rejected`, its account unusable, audited, its owner mailed) and the order ended `rejected`. The owner who then replaced the key and turned the bot on found nothing to send: the alert that the key had made impossible was gone, and a sell was the way out of a position. The user decided on 2026-12-02 that such an order waits for its owner like the orders of ADR-7, even for an automatic bot: send it or give it up.
+
+Two things stand in the way. ADR-7 lets only a `pending` order become `held`, and an order that was sent may exist on the exchange. And a held order is closed at once for a bot that is paused (`heldBlocker`), which is exactly what the refusal made the bot.
+
+### Decision
+
+- **Which orders.** An order `rejectKey` handles: the key refused on the read before the send (`from: pending`), or the refusal that is the answer to the order (`from: submitted`, only when the exchange said so in a way that proves no order exists, `outcomeUnknown` false - the rule of `handleRefusal`). **A key refused on the read of an order that was already sent** (the question to the exchange by our id, or the read of the trades) is not a refusal of an order: it never held anything and still does not (`read-failure.ts`).
+- **Only when this refusal stopped the bot.** The order is held only when `pauseForRejectedKey` answered `paused`. When it answered `marked` (the owner had already paused the bot) or `unchanged` (the key was replaced, the bot moved on), nothing was stopped here, and the order ends `rejected` as it always did: a held order's mail and card say that the bot stopped, and must not say it when it did not (H1).
+- **One more way into `held`, written in one place.** ADR-7's rule widens by exactly one case: a SENT order whose refusal proves no order exists. `holdRefusedOrder` (`order-writes.ts`) holds from `pending` or from `submitted`, guarded by the exact state the worker read (status, count of sends, the time of the send), and is the only writer of the reason `key_rejected`; `holdPendingOrder` still holds only from `pending` and cannot write it (its type excludes it).
+- **Why it waits is stored.** A new Order field, `heldReason` (`heldReasonSchema` of `@app/shared`: the four reasons of ADR-7 and `key_rejected`), written in the same update as the state by every hold, cleared by a renewal (and put back by the put-back of a renewal that met a newer alert). It is classified in the map of personal data (`yes`: our own closed word, about what happened to the person), and no index reads it, so a normal deploy needs no `db:indexes`. A row held before the field exists is read as the exchange not answering - what the page said for all four of those reasons.
+- **It stays while the bot is paused for that key.** `reconcileWaiting` closes a waiting order when its bot cannot trade it; for this order the pause is the reason it waits, so it cannot also be the reason it is closed. The check uses its own predicate, `closingReason` (`orders/held/held-blocker.ts`), which waives exactly two things - the bot is not on, its account is not usable - and only when the ORDER is held for the key AND the bot is `paused` with `pauseReason: key_rejected`. It never keys on the account being unusable: a replaced key makes the account usable while the bot is still paused, and the order must stay then too. The account, the mode, the strategy and the owner are judged as they are, and a newer alert closes it as it closes every held order. The check reads `pauseReason` itself (a mutation of the select fails five tests).
+- **Renewing is unchanged.** `heldBlocker` and `blockerOf` (the claim of `resume.ts`) still refuse a bot that is paused: the order can be sent once the key is replaced and the owner turns the bot on, and not before. Giving it up is open at once.
+- **Two mails** (the user's decision): the existing "the bot was stopped for its key" (row 21, once for each stop), and `order_held` with a fifth reason `key_rejected` (row 23), whose words say that sending needs a new key and the bot turned on, and that giving up is open now. The held mail is dropped if the order no longer waits when it is sent, like every `order_held` mail.
+- **The web:** the card for this reason says the bot was stopped for the key and the order never sent (never "a fault in the connection"), what would close it, and - while the key is not replaced - what to do first on the closed button; giving up is never closed. After the key is replaced the general "the bot is not on" words apply.
+
+### Options considered
+
+| Option                                                          | Why not                                                                                                                                                     |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Keep ending it `rejected`                                       | The owner loses the alert that the key made impossible, and a sell may be the way out of a position: the opposite of the user's decision.                   |
+| Hold whatever `pauseForRejectedKey` answered                    | The mail and the card would say that the bot stopped when it did not (an owner who had paused it, a key already replaced).                                  |
+| Add the exception to `heldBlocker`                              | The renewal asks the same predicate: it would renew an order into a queue the paused bot can never send, and the check would then close it as stale.        |
+| Key the exception on the account being unusable                 | A replaced key makes the account usable while the bot stays paused (only the owner turns it on): the order would be closed in the moment the key was fixed. |
+| Hold only from `pending`, and end a refused sent order `failed` | Most refusals are the answer to a sent order: the common case would stay lost.                                                                              |
+| A flag on a `pending` order                                     | The reasons for ADR-7 against a flag stand: a state is read by one list.                                                                                    |
+| One mail                                                        | The stop and the order are two things to know; the user chose two.                                                                                          |
+
+### Consequences
+
+- **Easier:** an order a bad key made impossible is not lost; the owner sees what it was and why, and decides after the key is fixed.
+- **Harder:** one more reason to word everywhere an order that waits is worded; `reconcileWaiting` has an exception that must stay narrow (the tests pin each of its edges).
+- **Known limits, said plainly:** (1) a held order is closed by the next alert of its strategy, as every held order is (ADR-7), so a key-held SELL is cancelled together with the next BUY while the owner still holds the coin - the mail says a new alert may close it; (2) it has no time limit, so it can stay while the bot stays paused for its key, until an alert closes it or the account is deleted; (3) an order of a bot whose key was refused while the owner had paused it, or after the key was replaced, still ends `rejected`; (4) the first order is held, but the orders that come after it for the same paused bot are not made at all (a paused bot gets no order); (5) the privacy policy's line about an order that waits names the exchange not answering as the cause - see the roadmap for the decision it waits for.
+- **Revisit:** whether a key-held order should survive the next alert of the same side; whether the owner should be told again after some days.
+
+### What `feature/engine-key-held-order` built (2026-12-04; counts toward stage 7)
+
+- **Shared:** `HELD_ORDER_REASONS`, `heldReasonSchema` and `reason` in `heldOrderViewSchema` (`domain/held-order.ts`).
+- **The API:** the Order field and its classification; `holdPendingOrder` taking a reason and `holdRefusedOrder` (`execution/order-writes.ts`); `announceHold` in `outage/hold-order.ts` (log, security log, mail - shared by both ways into `held`) and `holdForKey` (`execution/hold-for-key.ts`); `rejectKey` holds on `paused` and ends `rejected` otherwise; `closingReason` and `reconcileWaiting`'s select; `resume.ts` clears the reason and the put-back restores it; the view maps a missing reason to `exchange_failures`; the mail kind's reasons are the shared list, with the words of the key.
+- **The web:** the card's words, the closed note and `BotPage`'s choice of it (`HELD_WHY_KEY`, `HELD_NO_LIMIT_KEY`, `CANNOT_SEND_KEY_NOW`).
+- **The tests:** the writes (every reason, from `pending` and from `submitted`, a stale state writes nothing, the fields a hold clears); the worker (a refused key held from a sent order and from a read, twice mailed, never resent, the stale-bot and replaced-key cases still `rejected`, a read refused for the key never held); the check (kept for the key while paused, usable account or not, active again; closed for every other reason, an outage-held order, an old row, a newer alert); the renewal (refused while paused, the reason cleared, restored by the put-back); the view; the mail and its send; the card and the page.
+- **Not walked on the testnet:** the whole path with a real refused key (the dev stack has no worker running; the tests use the fake exchange).
+
 ## The account monitor
 
 1. **A key that stops working pauses its bot.** Each running bot's key is checked once a day through `ExchangeAdapter.verifyApiKey`.
@@ -665,7 +713,7 @@ agent once on the finished diff; measured as 3 points.
 ## Mail
 
 - **The engine's mails go through the outbox** (`feature/engine-durable-mail`, ADR-8): a bot stopped for its key, a strategy switched off or back on, a
-  refused alert to the operator, a buy that failed for lack of dollars, an order that waits for its owner, and (since `feature/engine-unknown-outcome`, ADR-9) an order that may have traded and is not sent again. The step that decides puts a row in
+  refused alert to the operator, a buy that failed for lack of dollars, an order that waits for its owner (for an exchange that did not answer, ADR-7, or for a key the exchange refused, ADR-10), and (since `feature/engine-unknown-outcome`, ADR-9) an order that may have traded and is not sent again. The step that decides puts a row in
   `MailOutbox`; the worker's mail loop sends it with retries (1, 2, 4 ... 60 minutes, given up 24 hours after the event). A process that dies in the middle
   loses nothing; a mail may arrive twice.
 - **The row holds no address and no word of a person** (L8, L9): it is classified in the map as `security-state`, erased with the account, and erased by the
@@ -854,6 +902,7 @@ Why this order:
 - the monitor and the outbox last, because they only make the earlier branches safer and change nothing they built;
 - since 2026-11-24, between the pages of manual mode and the monitor, the road to real money: a public server (`docs/deploy.md`; merged), then the owner's own real account with a cap ("The order to real money", above; those two branches count toward stage 7 and are not rows of this table);
 - after the stage was closed (2026-12-04), `feature/engine-unknown-outcome` (ADR-9; about 2 points, stage 7): the one way left to a double order after a lost reply. It is not a row of this table either.
+- after it, `feature/engine-key-held-order` (ADR-10; about 3 points, stage 7): an order the exchange refused because of the key waits for its owner. Not a row of this table either.
 
 ## Open for the user and the lawyer
 

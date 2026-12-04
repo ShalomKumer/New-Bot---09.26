@@ -75,7 +75,9 @@ docs commit of every feature, together with the stage report. Last update: 2026-
   or give it up) instead of ending `rejected`, **only when that refusal is what paused the bot** (otherwise it ends `rejected`, as today). The held order
   stays while the bot is paused for its key and is closed by every other blocker as before; sending it needs the key replaced and the bot turned on. A new
   stored `heldReason` on the order (no index reads it); a fifth reason, `key_rejected`, in the `order_held` mail and on the held card. The design is
-  `docs/engine.md`, ADR-10 (written in this branch). Built in chunks, each a local commit; not yet verified, reviewed or pushed.
+  `docs/engine.md`, ADR-10 (written in this branch). Built in chunks, each a local commit; not yet verified, reviewed or pushed. **Before `/ship`, two things for the
+  user:** the words of the new mail reason (`docs/design/emails.md`, row 23), and one decision - the privacy policy's line about an order that waits names only
+  the exchange not answering (L1): saying the key too moves the policy's version and asks everyone again.
 - **Next, only on the user's yes, each with its own plan on Opus:** a proposal that never expires by time; `feature/web-mainnet`; the statistics of every bot (stage 6);
   `feature/exchange-bybit` and `feature/exchange-interactive-brokers`; a direct mail from the operator to a user; a limit on NEW contact threads (15 in 24
   hours, 30 in 48, 50 a week). The list with its details is "Committed next", below.
