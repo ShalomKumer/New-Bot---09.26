@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DecimalError,
   addDecimal,
+  addSignedDecimal,
   compareDecimal,
   divideDecimal,
   floorToDecimals,
@@ -9,6 +10,8 @@ import {
   isDecimalString,
   isZero,
   normalizeDecimal,
+  proportionOf,
+  subtractDecimal,
 } from './decimal.js';
 
 describe('isDecimalString', () => {
@@ -179,5 +182,76 @@ describe('divideDecimal', () => {
     expect(() => divideDecimal('1', '0', 8)).toThrow(DecimalError);
     expect(() => divideDecimal('1', '0.000', 8)).toThrow(DecimalError);
     expect(() => divideDecimal('x', '1', 8)).toThrow(DecimalError);
+  });
+});
+
+describe('subtractDecimal', () => {
+  it('gives the exact difference, with a minus sign when the second is larger', () => {
+    expect(subtractDecimal('10', '4')).toBe('6');
+    expect(subtractDecimal('0.3', '0.1')).toBe('0.2');
+    expect(subtractDecimal('4', '10')).toBe('-6');
+    expect(subtractDecimal('0.1', '0.30000001')).toBe('-0.20000001');
+  });
+
+  it('never writes a negative zero', () => {
+    expect(subtractDecimal('1.5', '1.50')).toBe('0');
+    expect(subtractDecimal('0', '0')).toBe('0');
+  });
+
+  it('reads a signed value too, so a loss can be taken from a gain', () => {
+    expect(subtractDecimal('-2', '3')).toBe('-5');
+    expect(subtractDecimal('2', '-3')).toBe('5');
+  });
+
+  it('refuses a value that is not a decimal', () => {
+    expect(() => subtractDecimal('x', '1')).toThrow(DecimalError);
+    expect(() => subtractDecimal('1', '1e3')).toThrow(DecimalError);
+    expect(() => subtractDecimal('--1', '1')).toThrow(DecimalError);
+    expect(() => subtractDecimal('-', '1')).toThrow(DecimalError);
+  });
+});
+
+describe('addSignedDecimal', () => {
+  it('adds a gain and a loss exactly, in either order', () => {
+    expect(addSignedDecimal('5.5', '-2.25')).toBe('3.25');
+    expect(addSignedDecimal('-2.25', '5.5')).toBe('3.25');
+    expect(addSignedDecimal('-5', '2')).toBe('-3');
+    expect(addSignedDecimal('-1.5', '-2.5')).toBe('-4');
+    expect(addSignedDecimal('0.1', '0.2')).toBe('0.3');
+  });
+
+  it('gives "0", not a negative zero, when they cancel', () => {
+    expect(addSignedDecimal('-1.5', '1.5')).toBe('0');
+    expect(addSignedDecimal('0', '-0')).toBe('0');
+  });
+});
+
+describe('proportionOf', () => {
+  it('is the value times the part over the whole, with one multiplication and one cut', () => {
+    expect(proportionOf('100', '1', '4', 18)).toBe('25');
+    expect(proportionOf('10', '1', '3', 8)).toBe('3.33333333');
+    expect(proportionOf('0.5', '3', '9', 2)).toBe('0.16');
+  });
+
+  it('is exact when the part is the whole, whatever the scales', () => {
+    expect(proportionOf('123.456789', '7.7', '7.70', 18)).toBe('123.456789');
+    expect(proportionOf('0.00000001', '3', '3', 18)).toBe('0.00000001');
+  });
+
+  it('cuts DOWN, never rounds up', () => {
+    expect(proportionOf('2', '2', '3', 4)).toBe('1.3333');
+    expect(proportionOf('1', '2', '3', 4)).toBe('0.6666');
+  });
+
+  it('gives "0" for a value of zero and refuses a whole of zero', () => {
+    expect(proportionOf('0', '5', '7', 8)).toBe('0');
+    expect(() => proportionOf('1', '1', '0', 8)).toThrow(DecimalError);
+    expect(() => proportionOf('1', '1', '0.00', 8)).toThrow(DecimalError);
+  });
+
+  it('refuses a value that is not a decimal and a precision that cannot be used', () => {
+    expect(() => proportionOf('x', '1', '2', 8)).toThrow(DecimalError);
+    expect(() => proportionOf('1', '-1', '2', 8)).toThrow(DecimalError);
+    expect(() => proportionOf('1', '1', '2', 19)).toThrow(DecimalError);
   });
 });
