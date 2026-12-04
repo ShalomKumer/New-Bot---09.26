@@ -155,7 +155,7 @@ export const orderUnconfirmedEmail = (
     ],
     note: line('כדי לא לקנות או למכור פעמיים, היא לא תישלח שוב.'),
     action: { label: 'לצפייה בבוט', url: botUrl, kind: 'outline' },
-    after: [line('הבוט נשאר פועל, וההתראה הבאה של האסטרטגיה תטופל כרגיל.')],
+    after: [line('אם הבוט פועל, ההתראה הבאה של האסטרטגיה תטופל כרגיל.')],
     times: [{ kind: 'done', verb: 'נעצרה', at }],
     reason: BECAUSE_A_BOT,
     or: null,

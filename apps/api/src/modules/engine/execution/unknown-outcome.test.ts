@@ -137,6 +137,27 @@ describe('an order whose answer was lost, and which the exchange does not show',
   });
 });
 
+describe('a step that is no longer the one that sent the order', () => {
+  it('writes nothing, logs nothing and tells nobody: another send of the order was recorded while it read the trades', async () => {
+    const t = await lostThenProved('hidden');
+    // While this step reads the trades, a newer send of the same order is recorded: what the step read of the order is stale.
+    const read = vi.spyOn(t.exchange.adapter, 'getTradesSince').mockImplementation(async () => {
+      await OrderModel.updateOne({ _id: t.order._id }, { $inc: { attempts: 1 } });
+      return { trades: [{ exchangeOrderId: 'ex-1', side: 'buy' }], complete: true };
+    });
+
+    await t.run();
+    read.mockRestore();
+
+    expect(await t.reload()).toMatchObject({ status: 'submitted', attempts: 2 });
+    expect(audits.filter((entry) => entry.action === 'connection.order_unconfirmed')).toHaveLength(
+      0,
+    );
+    expect(lines.join('\n')).not.toContain('never confirmed');
+    expect(await MailOutboxModel.countDocuments({ kind: 'order_unconfirmed' })).toBe(0);
+  });
+});
+
 describe('an order the exchange never received', () => {
   it('is sent again - once, with the same id - when the account holds no trade of it', async () => {
     const t = await lostThenProved('never_placed');
@@ -192,8 +213,13 @@ describe('an order the exchange never received', () => {
 
 describe('the trades the bot already recorded are not the order', () => {
   /** An order of the same account that the bot already knows the end of. */
-  const recordedOrder = (t: Scene, exchangeOrderId: string, accountExchangeUid?: string) =>
-    OrderModel.create({
+  const recordedOrder = async (
+    t: Scene,
+    exchangeOrderId: string,
+    accountExchangeUid?: string,
+    options: { symbol?: string; writtenAt?: Date } = {},
+  ) => {
+    const made = await OrderModel.create({
       signalId: new Types.ObjectId(),
       connectionId: t.order.connectionId,
       userId: t.order.userId,
@@ -203,12 +229,20 @@ describe('the trades the bot already recorded are not the order', () => {
         network: t.order.network,
       }),
       exchange: t.order.exchange,
-      symbol: 'BTCUSDT',
+      symbol: options.symbol ?? 'BTCUSDT',
       side: 'buy',
       clientOrderId: `recorded-${exchangeOrderId}`,
       status: 'filled',
       exchangeOrderId,
     });
+    // The scene's clock is not the database's: say when the record was last written, as the engine's clock reads it (just after the send).
+    await OrderModel.updateOne(
+      { _id: made._id },
+      { $set: { updatedAt: options.writtenAt ?? new Date(T0.getTime() + 1_000) } },
+      { timestamps: false },
+    );
+    return made;
+  };
 
   it('a trade of an earlier order of the same account, which the bot recorded, does not stop the order', async () => {
     const t = await lostThenProved('never_placed');
@@ -242,6 +276,43 @@ describe('the trades the bot already recorded are not the order', () => {
 
     expect(t.exchange.placements).toHaveLength(1);
     expect(await t.reload()).toMatchObject({ status: 'unconfirmed', error: 'possible_trade' });
+  });
+
+  it('but a record of ANOTHER symbol with the same number is not the order of this trade (an exchange numbers its orders for each symbol)', async () => {
+    const t = await lostThenProved('never_placed');
+    await recordedOrder(t, 'ex-earlier', undefined, { symbol: 'ETHUSDT' });
+    holdTrade(t, { exchangeOrderId: 'ex-earlier' });
+
+    await runWhileUnfinished(t);
+
+    expect(t.exchange.placements).toHaveLength(1);
+    expect(await t.reload()).toMatchObject({ status: 'unconfirmed', error: 'possible_trade' });
+  });
+
+  it('but a record last written long before the send is not the end of a trade of the window (a reset testnet starts its numbers again)', async () => {
+    const t = await lostThenProved('never_placed');
+    await recordedOrder(t, 'ex-earlier', undefined, {
+      writtenAt: new Date(T0.getTime() - 60 * 60_000),
+    });
+    holdTrade(t, { exchangeOrderId: 'ex-earlier' });
+
+    await runWhileUnfinished(t);
+
+    expect(t.exchange.placements).toHaveLength(1);
+    expect(await t.reload()).toMatchObject({ status: 'unconfirmed', error: 'possible_trade' });
+  });
+
+  it('a record written a little before the send still accounts for its trade (the clocks of the two sides differ)', async () => {
+    const t = await lostThenProved('never_placed');
+    await recordedOrder(t, 'ex-earlier', undefined, {
+      writtenAt: new Date(T0.getTime() - 60_000),
+    });
+    holdTrade(t, { exchangeOrderId: 'ex-earlier' });
+
+    await runWhileUnfinished(t);
+
+    expect(t.exchange.placements).toHaveLength(2);
+    expect(await t.reload()).toMatchObject({ status: 'filled' });
   });
 
   it('if the bot’s records cannot be read, nothing is sent: the order stays as it was', async () => {
@@ -433,7 +504,7 @@ describe('after an order that may have traded, the bot goes on', () => {
       .lean();
     expect(orders.map((order) => [order.side, order.status])).toEqual([
       ['buy', 'unconfirmed'],
-      ['sell', expect.stringMatching(/^(filled|skipped|submitted)$/) as unknown as string],
+      ['sell', 'filled'],
     ]);
   });
 });
