@@ -156,3 +156,9 @@ A sub-account is the exchange, the **network** it is on (`testnet` or `mainnet`)
 The deploy that brings this change is run as `STOP_BEFORE_INDEX=1 bash deploy/update.sh`, which stops the API and the worker just before the index step (`docs/deploy.md`, "Updating"): the backfill and the index are made while nothing that does not know the network is writing. Production's start looks for a row without a network in every collection that names one - a scan of the orders and the proposals, once for each start of the server and of the worker (nothing indexes a missing field); it is cheap now and grows with the data.
 
 Known limit: once a number exists on both networks the old unique index cannot be rebuilt, so a rollback past this release fails at the index step. Roll forward.
+
+## An order whose answer was lost (`feature/engine-unknown-outcome`, 2026-12-04)
+
+One new index on the orders, **`{ accountExchangeUid: 1, exchangeOrderId: 1 }`** (not unique): which orders of a sub-account the bot already recorded the end of, by the exchange's own order number. Before an order the exchange cannot find is sent again, the worker reads the sub-account's trades
+since the send and leaves out the ones that are accounted for (`docs/engine.md`, ADR-9). It is a rare read and must not scan the orders. No field is added, so the personal-data map is unchanged. **Run `pnpm db:indexes` before the production worker restarts:** the server and the worker refuse to start while a declared index is
+missing. The mail the branch adds is a row of the existing outbox (`MailOutbox`), with its own kind and key (the order), under the indexes it already has.
