@@ -206,6 +206,12 @@ orderSchema.index({ connectionId: 1, closedBy: 1 });
  */
 orderSchema.index({ accountExchangeUid: 1, exchangeOrderId: 1 });
 
+/**
+ * The numbers of a bot: its orders on one network, read in the order the engine runs them - `signalReceivedAt`, then `_id` (docs/engine.md,
+ * ADR-12) - so the replay is one walk of the index, not a sort of the collection.
+ */
+orderSchema.index({ connectionId: 1, network: 1, status: 1, signalReceivedAt: 1, _id: 1 });
+
 /** History views: a user's orders, newest first. */
 orderSchema.index({ userId: 1, createdAt: -1 });
 

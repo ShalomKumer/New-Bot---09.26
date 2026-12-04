@@ -60,6 +60,8 @@ import { createAdminBotsRouter, createBotsCatalogRouter } from './modules/bots/b
 import { createBotNotifier } from './modules/bots/bot-notifier.js';
 import { createBotService } from './modules/bots/bot.service.js';
 import { createExchangeAdapterRegistry, type ExchangeKeyVerifier } from './exchanges/adapter.js';
+import { createBotNumbersRouter } from './modules/bot-numbers/bot-numbers.routes.js';
+import { createBotNumbersService } from './modules/bot-numbers/bot-numbers.service.js';
 import { createConnectionsRouter } from './modules/connections/connection.routes.js';
 import { createConnectionService } from './modules/connections/connection.service.js';
 import { createProposalsRouter } from './modules/proposals/proposal.routes.js';
@@ -339,6 +341,17 @@ export const createApp = ({
       // closes what starts a bot or changes where it trades.
       requireAuth: requireVerifiedAuth,
       requireLegal: requireLegalConsent,
+    }),
+  );
+
+  // The numbers of a bot, and the home's totals: read only. Closed to an account that has not accepted the newest documents
+  // (`requireProductAuth`): seeing a bot stays open, but its numbers are read after accepting.
+  app.use(
+    '/api/bot-numbers',
+    createBotNumbersRouter({
+      env,
+      service: createBotNumbersService(),
+      requireAuth: requireProductAuth,
     }),
   );
 
