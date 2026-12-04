@@ -44,23 +44,38 @@ const isDuplicateKey = (error: unknown): boolean =>
 /** What the order asked for, written with the intent to send it. */
 export type RequestedAmount = { requestedQuoteQuantity: string } | { requestedQuantity: string };
 
+/** The two coins of the symbol, as the exchange's rules name them: written on the order with its intent (docs/engine.md, ADR-12). */
+export interface SymbolAssets {
+  readonly baseAsset: string;
+  readonly quoteAsset: string;
+}
+
 /**
  * The INTENT: written before the exchange is called. From here the order MAY EXIST on the exchange, and only the exchange's own answer
  * moves it on (docs/engine.md, ADR-5). `lost`: it was not `pending` any more, so nothing may be sent. `conflict`: the bot already has an
- * order in flight - the unique index refused - so nothing may be sent either.
+ * order in flight - the unique index refused - so nothing may be sent either. The coins of the symbol are written in the same update, so an
+ * order that may have traded always says which coins.
  */
 export const writeIntent = async ({
   order,
   now,
   requested,
+  assets,
 }: {
   order: OrderRef;
   now: Date;
   requested: RequestedAmount;
+  assets: SymbolAssets;
 }): Promise<'written' | 'lost' | 'conflict'> => {
   try {
     const result = await OrderModel.updateOne(guard(order, 'pending'), {
-      $set: { status: 'submitted', submittedAt: now, ...requested },
+      $set: {
+        status: 'submitted',
+        submittedAt: now,
+        baseAsset: assets.baseAsset,
+        quoteAsset: assets.quoteAsset,
+        ...requested,
+      },
       $inc: { attempts: 1 },
       // A new send starts afresh: what it waited through before says nothing about this one.
       $unset: {
@@ -195,7 +210,10 @@ export const settleOrder = async (
         executedQuoteQuantity: placed.executedQuoteAmount,
         ...(placed.averagePrice !== null ? { averagePrice: placed.averagePrice } : {}),
         ...(firstCommission !== undefined
-          ? { commission: { amount: firstCommission.amount, asset: firstCommission.asset } }
+          ? {
+              commission: { amount: firstCommission.amount, asset: firstCommission.asset },
+              commissions: placed.commissions.map(({ amount, asset }) => ({ amount, asset })),
+            }
           : {}),
         ...(status === 'rejected' ? { failureKind: 'unknown', error: 'closed_unfilled' } : {}),
         exchangeResponse: placed,

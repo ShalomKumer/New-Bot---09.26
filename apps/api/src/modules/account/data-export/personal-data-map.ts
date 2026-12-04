@@ -280,9 +280,15 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
       status: yes,
       failureKind: yes,
       attempts: yes,
+      // The two coins of the symbol as the exchange named them (ADA and USDT in ADAUSDT): what the order traded, written with the send.
+      baseAsset: yes,
+      quoteAsset: yes,
       exchangeOrderId: yes,
       'commission.amount': yes,
       'commission.asset': yes,
+      // Every commission of the fill, one entry per asset (amount and asset): what the exchange charged the person for it.
+      'commissions.amount': yes,
+      'commissions.asset': yes,
       submittedAt: yes,
       completedAt: yes,
       createdAt: yes,

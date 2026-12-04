@@ -164,6 +164,7 @@ export const sendPending = async (order: OrderRecord, ctx: ExecutionContext): Pr
       decision.side === 'buy'
         ? { requestedQuoteQuantity: decision.quoteAmount }
         : { requestedQuantity: decision.quantity },
+    assets: { baseAsset: facts.rules.baseAsset, quoteAsset: facts.rules.quoteAsset },
   });
   if (intent === 'lost') {
     ctx.logger.warn({ orderId }, 'An order moved before it could be sent');

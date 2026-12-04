@@ -70,6 +70,9 @@ describe('an automatic buy', () => {
       executedQuoteQuantity: '100',
       averagePrice: '1',
       exchangeOrderId: 'ex-1',
+      // The coins come from the exchange's own rules of the symbol, written with the send (docs/engine.md, ADR-12).
+      baseAsset: 'BTC',
+      quoteAsset: 'USDT',
     });
     expect((await t.reload())?.completedAt).toEqual(T0);
     expect((await t.reload())?.submittedAt).toEqual(T0);
