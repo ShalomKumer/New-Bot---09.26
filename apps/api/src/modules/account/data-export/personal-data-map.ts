@@ -246,6 +246,8 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
       nextAttemptAt: no('internal scheduling: when the worker looks at the order again'),
       // The order waited for the person (since when), and the person renewed it (when): what happened to them, and their own decision.
       heldAt: yes,
+      // Why it waited, in our own closed words (a key the exchange refused, or an exchange that did not answer): what happened to them.
+      heldReason: yes,
       resumedAt: yes,
       exchangeFailures: no(
         'internal count that bounds how often one order is tried against the exchange',

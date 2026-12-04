@@ -3,6 +3,7 @@ import {
   exchangeIdSchema,
   exchangeNetworkSchema,
   failureKindSchema,
+  heldReasonSchema,
   orderSideSchema,
   orderSkipReasonSchema,
   orderStatusSchema,
@@ -39,6 +40,11 @@ const orderSchema = new Schema(
 
     /** Since when it waits for its owner (`held`): the moment its owner is due a notice that the action did not happen (docs/engine.md, ADR-7). */
     heldAt: { type: Date },
+    /**
+     * Why it waits for its owner (`heldReasonSchema`, docs/engine.md, ADR-10): written in the same update as the state, and cleared by a renewal.
+     * Absent on a row held before the field existed: it is read as the exchange not answering. No index reads it.
+     */
+    heldReason: { type: String, enum: heldReasonSchema.options },
     /**
      * When its owner renewed it. Apart from `approvedAt` (a proposal approved), which also says the order was made for a MANUAL bot; either one
      * makes the order the owner's own decision.

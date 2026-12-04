@@ -112,7 +112,12 @@ const autoBot = async (email: string, strategyId: string, mode: 'auto' | 'manual
 type Person = Awaited<ReturnType<typeof autoBot>>;
 
 /** An order of the bot that waits for its owner, for an alert of `minutesAgo` minutes ago. */
-const heldOrder = async (person: Person, strategyId: string, minutesAgo = 90) => {
+const heldOrder = async (
+  person: Person,
+  strategyId: string,
+  minutesAgo = 90,
+  extra: Record<string, unknown> = {},
+) => {
   const signal = await seedSignal(new Types.ObjectId(strategyId), {
     receivedAt: new Date(Date.now() - minutesAgo * 60_000),
     status: 'completed',
@@ -135,6 +140,7 @@ const heldOrder = async (person: Person, strategyId: string, minutesAgo = 90) =>
     heldAt: new Date(Date.now() - 60_000),
     attempts: 1,
     exchangeFailures: 3,
+    ...extra,
   });
 };
 
@@ -177,6 +183,7 @@ describe('GET /api/held-orders', () => {
       'heldAt',
       'id',
       'network',
+      'reason',
       'side',
       'signalReceivedAt',
       'symbol',
@@ -186,7 +193,70 @@ describe('GET /api/held-orders', () => {
   });
 });
 
+describe('GET /api/held-orders: why an order waits', () => {
+  it('says the key when the exchange refused it, and the exchange not answering for every other reason', async () => {
+    const strategy = await createStrategy();
+    const person = await autoBot('held-why@example.com', strategy.id);
+    const byKey = await heldOrder(person, strategy.id, 90, { heldReason: 'key_rejected' });
+    const byOutage = await heldOrder(person, strategy.id, 80, { heldReason: 'too_old' });
+
+    const res = await request(app).get('/api/held-orders').set('Cookie', person.cookie);
+
+    const reasonOf = (id: unknown) =>
+      (res.body.orders as { id: string; reason: string }[]).find((o) => o.id === String(id))
+        ?.reason;
+    expect(reasonOf(byKey._id)).toBe('key_rejected');
+    expect(reasonOf(byOutage._id)).toBe('too_old');
+  });
+
+  it('reads a row held before the reason was stored as the exchange not answering', async () => {
+    const strategy = await createStrategy();
+    const person = await autoBot('held-old-row@example.com', strategy.id);
+    const old = await heldOrder(person, strategy.id);
+    expect((await OrderModel.findById(old._id).lean())?.heldReason).toBeUndefined();
+
+    const res = await request(app).get('/api/held-orders').set('Cookie', person.cookie);
+
+    expect(res.body.orders[0].reason).toBe('exchange_failures');
+  });
+});
+
 describe('POST /api/held-orders/:id/resume', () => {
+  it('forgets why it waited once it is renewed: a later hold writes its own reason', async () => {
+    const strategy = await createStrategy();
+    const person = await autoBot('held-forget@example.com', strategy.id);
+    const order = await heldOrder(person, strategy.id, 90, { heldReason: 'too_old' });
+
+    expect((await resume(person.cookie, order._id.toString())).status).toBe(204);
+
+    const after = (await OrderModel.findById(order._id).lean())!;
+    expect(after.status).toBe('pending');
+    expect(after.heldReason).toBeUndefined();
+  });
+
+  it.each([
+    ['the bot is still paused for its key', { status: 'paused', pauseReason: 'key_rejected' }],
+    [
+      'the key was replaced but the owner has not turned the bot on',
+      { status: 'paused', pauseReason: 'key_rejected', 'account.isUsable': true },
+    ],
+  ])(
+    'does not renew an order held for the key while %s, and keeps its reason',
+    async (_n, change) => {
+      const strategy = await createStrategy();
+      const person = await autoBot(`held-key-${String(keyCounter)}-y@example.com`, strategy.id);
+      const order = await heldOrder(person, strategy.id, 90, { heldReason: 'key_rejected' });
+      await ConnectionModel.updateOne({ _id: person.connection._id }, change);
+
+      const res = await resume(person.cookie, order._id.toString());
+
+      expect(res.status).toBe(409);
+      const after = (await OrderModel.findById(order._id).lean())!;
+      expect(after.status).toBe('held');
+      expect(after.heldReason).toBe('key_rejected');
+    },
+  );
+
   it('puts the order back to be sent, good for the usual time from now, as the owner’s own decision', async () => {
     const strategy = await createStrategy();
     const person = await autoBot('held-resume@example.com', strategy.id);
@@ -302,7 +372,7 @@ describe('POST /api/held-orders/:id/resume', () => {
   it('puts the order back when a newer alert came while the decision was being written', async () => {
     const strategy = await createStrategy();
     const person = await autoBot('held-late-alert@example.com', strategy.id);
-    const order = await heldOrder(person, strategy.id);
+    const order = await heldOrder(person, strategy.id, 90, { heldReason: 'key_rejected' });
     const write = AuditLogModel.create.bind(AuditLogModel) as (...args: unknown[]) => unknown;
     vi.spyOn(AuditLogModel, 'create').mockImplementationOnce((async (...args: unknown[]) => {
       await seedSignal(new Types.ObjectId(strategy.id), { action: 'sell', status: 'pending' });
@@ -316,6 +386,8 @@ describe('POST /api/held-orders/:id/resume', () => {
     const after = (await OrderModel.findById(order._id).lean())!;
     expect(after.status).toBe('held');
     expect(after.resumedAt).toBeUndefined();
+    // Back as it was: the reason is not lost on the way (a key-held order must not read as an outage afterwards).
+    expect(after.heldReason).toBe('key_rejected');
   });
 
   it('does not happen when it cannot be written in the security log first', async () => {

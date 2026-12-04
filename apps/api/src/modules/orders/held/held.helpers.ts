@@ -14,4 +14,6 @@ export const toHeldOrderView = (
   signalReceivedAt: order.signalReceivedAt.toISOString(),
   // A held order has it: it is written in the same update as the state.
   heldAt: (order.heldAt ?? order.signalReceivedAt).toISOString(),
+  // A row held before the reason was stored is the exchange not answering: the words the page used then.
+  reason: order.heldReason ?? 'exchange_failures',
 });

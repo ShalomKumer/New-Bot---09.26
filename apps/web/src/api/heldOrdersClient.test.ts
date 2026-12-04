@@ -35,6 +35,7 @@ const order: HeldOrderView = {
   network: 'testnet',
   signalReceivedAt: '2026-11-26T10:00:00.000Z',
   heldAt: '2026-11-26T10:10:00.000Z',
+  reason: 'exchange_failures',
 };
 
 describe('the held orders client', () => {

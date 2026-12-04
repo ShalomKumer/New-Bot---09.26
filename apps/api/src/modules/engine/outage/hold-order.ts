@@ -26,7 +26,7 @@ export const holdOrder = async (
   ctx: { readonly logger: Logger; readonly audit: AuditService; readonly now: () => Date },
 ): Promise<boolean> => {
   const at = ctx.now();
-  const written = await holdPendingOrder(order, at);
+  const written = await holdPendingOrder(order, reason, at);
   if (written) {
     ctx.logger.info({ orderId: order._id.toString(), reason }, 'An order waits for its owner');
     auditOrderHeld({ audit: ctx.audit, order, reason });
