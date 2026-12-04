@@ -15,7 +15,7 @@ only then the document. Every figure in the sketches is an example (H1): the sit
 
 1. **Manual or automatic: both, per bot, chosen explicitly.** Each bot is its own strategy and its own sub-account, so one choice for the whole account is too coarse.
    The choice is a step of the start-trading path and nothing is preselected. In manual mode every signal becomes a proposal that the person approves or skips
-   before a deadline; an unapproved proposal expires and nothing is sent. Going from manual to automatic asks for the password (or the two-factor code), the
+   before a deadline; an unapproved proposal expires and nothing is sent (_amended 2026-12-04, `docs/engine.md` ADR-11: there is no deadline - it waits until it is decided, or a signal or a change of the bot closes it, and nothing is sent_). Going from manual to automatic asks for the password (or the two-factor code), the
    release condition "recent re-authentication" of `docs/roadmap.md`; going back to manual is one press. The window's length is stage 5 (drawn as provisional).
    The lawyer may narrow it to one mode (an automatic order and a proposal the person approves may differ for licensing): the design then loses that one step and
    nothing else moves. This is not legal advice.
@@ -52,14 +52,14 @@ four number cards; the trades as rows of one card; the serious zone's note and t
 - **A trade row:** the side (an icon and a word), the time, the quantity and the average price, the total, and the state as a flag. A failed order says why in words by
   the failure code (`transient`, `insufficient_balance`, `invalid_credentials`, `permission_denied`, `symbol_unsupported`, `duplicate_order`, `unknown`), never the
   exchange's text (S4). A partial fill, a skipped proposal and an expired one carry a second line that says what it means.
-- **The proposal card (manual mode):** the act, its size and the time it expires, in absolute time and never as a countdown. The page's one filled button is "אישור
+- **The proposal card (manual mode):** the act, its size and its moments, in absolute time and never as a countdown (until 2026-12-04 one of them was the time it expires; ADR-11 removed the deadline, and a line says there is none). The page's one filled button is "אישור
   הפקודה", beside the outline "דילוג על ההצעה". States: waiting, sending (both buttons `aria-disabled`), the approval failed (`role="alert"`, the proposal still
   waits), approved (a status line, and the order in the list as "נשלחה לבורסה"), approved too late, expired, skipped, and none waiting. A buy proposal says it will use
   all the balance, as the site's sentence about 100% does.
 - **The balance, in three states:** read, not readable now (the last value and when it was read, with the card's edge dark), and never read. A new bot with an empty
   sub-account shows the site's sentence about moving USDT to it.
 - **The dialog that changes the mode:** one dialog for both ways (rule 10: the title names the act, "ביטול" has the focus first, the consequence in the serious zone's
-  mark). To manual: it says an unapproved proposal expires and that a sell that was not approved leaves the position open. To automatic: it says the bot trades the
+  mark). To manual: it says an unapproved proposal waits with no time limit (it expired until 2026-12-04, ADR-11) and that a sell that was not approved leaves the position open. To automatic: it says the bot trades the
   whole balance with no approval, and asks for the password (or the two-factor code, for an account that has it), with its states: wrong, too many tries (the login
   lock), sending, and failed. Both confirming buttons are a thick outline: the change is reversible and the dialog is not a guided flow (rule 9).
 - **Not asked:** approving a proposal. The card is the confirmation: it names the act, the size and the deadline, and a second dialog would take minutes out of a window
@@ -106,6 +106,8 @@ account (`docs/design/trading.md`) does not show it: the bot keeps its mode.
     **Amended 2026-11-26 (`feature/web-connectivity`):** the sign on "בוטים" counts everything that waits for a decision - proposals, and
     orders held after an exchange did not work - with words that name neither and promise no expiry. A held order has no time limit, so its
     card and its note print since when it waits and never an expiry.
+    **Amended 2026-12-04 (`feature/engine-proposal-no-expiry`, `docs/engine.md`, ADR-11):** a proposal has no time limit either, so the card of a proposal
+    prints no deadline: its two moments (the alert, the hour the price may have changed from) and a line that says it waits for the decision and what closes it.
 28. **A decision about money is made on a screen of its own and is never preselected.** Radio cards in a fieldset, an error tied to the group. A dot of a path (rule 12) after a required
     decision that is still open is locked (`aria-disabled`, with the reason in its name) and unlocks when it is made.
 
@@ -159,7 +161,7 @@ version change in stage 4 for what is recorded (a decision, the time of it).
 ## Open for the user
 
 - ~~The length of the window of a proposal (stage 5).~~ **Decided 2026-11-22 (revised by the user the same day):** 30 minutes without a warning; after
-  that it can still be approved, with a clear warning that the price has changed, until the next signal closes it or a cap of 24 hours. Two opposite
+  that it can still be approved, with a clear warning that the price has changed, until the next signal closes it or a cap of 24 hours (_the cap ended 2026-12-04, ADR-11_). Two opposite
   signals on one bot cancel out; an approved proposal is a market order at the moment of approval; today's test bots are deleted, not carried over
   (`docs/engine.md`, "Manual mode"). **For `feature/web-manual-mode`:** the proposal card gets the state "the price has changed" after 30 minutes.
 - The lawyer: the two sentences of consequence in the mode step and the dialog, whether an automatic order and an approved proposal differ for licensing, and what the history may show.

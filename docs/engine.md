@@ -51,7 +51,8 @@ Each of these was the recommendation, chosen from options the user was shown. La
 2. **A proposal can be approved without a warning for 30 minutes.** After that it can still be approved, with a clear warning that the
    price has changed since the alert, until the strategy's next signal closes it or a cap passes; then it expires and nothing is sent.
    The cap is 24 hours, the example in the option the user chose, confirmed in the plan of `feature/engine-manual-api`. The 30 minutes
-   and the cap are constants in `@app/shared`. (First decided as "15 minutes, then it expires".)
+   and the cap are constants in `@app/shared`. (First decided as "15 minutes, then it expires".) _Amended 2026-12-04 (ADR-11, the user's decision of
+   2026-11-25):_ there is no cap - a proposal never expires by time; the warning from 30 minutes stays.
 3. **Two signals of opposite sides on the same bot cancel out:**
    - a buy waits and a sell arrives: both close and nothing waits (the buy was never done, so there is nothing to sell);
    - a sell waits and a buy arrives: both close, and the coin stays in the account;
@@ -103,7 +104,7 @@ Each of these was the recommendation, chosen from options the user was shown.
 1. **Starting a bot directly as automatic asks for no password or code.** The key and the risk tick are the act; the proof is asked only when a bot that exists goes from manual to automatic (decision 1 of 2026-11-22).
 2. **Today's test bots are deleted by a script the user runs:** `pnpm bots:clear-test` shows what it would delete (the bots with no mode, their orders, the orders from before the worker) and deletes only with `-- --confirm`. The development database is never touched from a session.
 3. **Approving a proposal is open to an owner who has not accepted the newest documents.** An approved sell is the way out of a position, and the owner of an automatic bot keeps trading in the same case (decision 1 of 2026-11-23). Turning a bot to automatic does need the documents. The lawyer confirms.
-4. **The cap of a waiting proposal is 24 hours** (`PROPOSAL_EXPIRES_AFTER_MS`), counted from the alert; the warning is from 30 minutes (`PROPOSAL_WARN_AFTER_MS`).
+4. **The cap of a waiting proposal is 24 hours** (`PROPOSAL_EXPIRES_AFTER_MS`), counted from the alert; the warning is from 30 minutes (`PROPOSAL_WARN_AFTER_MS`). _Ended 2026-12-04 (ADR-11):_ the cap and its constant are gone.
 5. **The branch is measured as 3 points, not 2** (the plan said so and the user approved it): the map is 17 points.
 
 ## Decided with the user (2026-11-25, the plan of `chore/staging-environment`)
@@ -318,8 +319,8 @@ the alert:
    - until the pages merge, a start request with no mode is manual (decision 6).
 2. **A proposal** records:
    - the signal, the bot and the side;
-   - when it was made, when its warning starts (30 minutes) and when it expires (the cap), from constants in `@app/shared` that the page
-     reads too;
+   - when it was made and when its warning starts (30 minutes), from a constant in `@app/shared` that the page reads too (it also had a cap,
+     until ADR-11: a proposal now never expires by time);
    - its state, one of `waiting`, `approved`, `skipped`, `expired`, `replaced`, `cancelled_out` or `cancelled`;
    - when it was decided.
 
@@ -330,8 +331,8 @@ the alert:
 3. **A new signal on a bot with a waiting proposal is handled in one step.** Of the same side, it replaces it: the old one becomes
    `replaced` and the new one `waiting`. Of the other side, both become `cancelled_out`, and nothing waits (decision 3).
 4. **Approval does not trade in the request.**
-   - It claims the proposal in one atomic update (`waiting` -> `approved`). The filter asks that it is still waiting, has not expired by
-     the database's clock, and belongs to the person.
+   - It claims the proposal in one atomic update (`waiting` -> `approved`). The filter asks that it is still waiting and belongs to the
+     person; the time of the decision is the database's clock. (Until ADR-11 it also asked that the cap had not passed.)
    - It then writes an order under the existing unique index (one order per signal per bot), and the worker runs that order on the same
      path as an automatic one (above).
    - An approval pressed twice trades once.
@@ -340,20 +341,21 @@ the alert:
    - The execution takes the swap lock and checks the account again, so a proposal made for the old account never trades in a new one.
 5. **What becomes of a waiting proposal:**
 
-   | Event                                             | The proposal becomes                                         |
-   | ------------------------------------------------- | ------------------------------------------------------------ |
-   | 30 minutes pass                                   | still `waiting`, now with the warning that the price changed |
-   | The cap passes (24 hours)                         | `expired`                                                    |
-   | A new signal of the same side                     | `replaced`                                                   |
-   | A new signal of the other side                    | `cancelled_out`, and so is the new one                       |
-   | The owner skips it                                | `skipped`                                                    |
-   | The owner pauses the bot                          | `cancelled`                                                  |
-   | The strategy is switched off (its bots pause)     | `cancelled`                                                  |
-   | The account monitor pauses the bot                | `cancelled`                                                  |
-   | The mode changes to automatic                     | `cancelled` (the next signal is traded)                      |
-   | The bot is moved to another account               | `cancelled`                                                  |
-   | The bot is deleted                                | erased with the bot                                          |
-   | The owner's account starts closing, or is deleted | `cancelled`, then erased with the account                    |
+   | Event                                                         | The proposal becomes                                         |
+   | ------------------------------------------------------------- | ------------------------------------------------------------ |
+   | 30 minutes pass                                               | still `waiting`, now with the warning that the price changed |
+   | Any more time passes                                          | still `waiting`: no time limit (ADR-11)                      |
+   | A new signal of the same side                                 | `replaced`                                                   |
+   | A new signal of the other side                                | `cancelled_out`, and so is the new one                       |
+   | A sell, for an unapproved buy of a bot that may hold the coin | the buy is `replaced`, and the sell waits (ADR-11)           |
+   | The owner skips it                                            | `skipped`                                                    |
+   | The owner pauses the bot                                      | `cancelled`                                                  |
+   | The strategy is switched off (its bots pause)                 | `cancelled`                                                  |
+   | The account monitor pauses the bot                            | `cancelled`                                                  |
+   | The mode changes to automatic                                 | `cancelled` (the next signal is traded)                      |
+   | The bot is moved to another account                           | `cancelled`                                                  |
+   | The bot is deleted                                            | erased with the bot                                          |
+   | The owner's account starts closing, or is deleted             | `cancelled`, then erased with the account                    |
 
    None of these sends anything.
 
@@ -642,6 +644,50 @@ Two things stand in the way. ADR-7 lets only a `pending` order become `held`, an
 - **The web:** the card's words, the closed note and `BotPage`'s choice of it (`HELD_WHY_KEY`, `HELD_NO_LIMIT_KEY`, `CANNOT_SEND_KEY_NOW`).
 - **The tests:** the writes (every reason, from `pending` and from `submitted`, a stale state writes nothing, the fields a hold clears); the worker (a refused key held from a sent order and from a read, twice mailed, never resent, the stale-bot and replaced-key cases still `rejected`, a read refused for the key never held); the check (kept for the key while paused, usable account or not, active again; closed for every other reason, an outage-held order, an old row, a newer alert); the renewal (refused while paused, the reason cleared, restored by the put-back); the view; the mail and its send; the card and the page.
 - **Not walked on the testnet:** the whole path with a real refused key (the dev stack has no worker running; the tests use the fake exchange).
+
+## ADR-11: a proposal never expires by time (`feature/engine-proposal-no-expiry`)
+
+**Status:** Accepted (the user's decision of 2026-11-25, said in a side session; the plan of `feature/engine-proposal-no-expiry`, approved by the user on 2026-12-04 with both recommendations - the exception for a bot that may hold the coin, and the privacy policy left as it is - and the advisor's six points). **Deciders:** the user. It replaces decision 2 of 2026-11-22 and decision 4 of 2026-11-23 (the cap of 24 hours).
+
+### Context
+
+A manual bot's proposal waited at most 24 hours from the alert, and then became `expired`: the owner who was away for a day found nothing to approve, and a sell - the way out of a position - was gone with it. The user decided that a proposal waits until it is decided or until the strategy's opposite alert comes, and then both are deleted ("you did not buy, so there is nothing to sell"). A same-side alert still replaces it; a skip, a pause, a strategy switched off, a change of the mode or of the account and a rejected key still close it. One edge was told to the user and accepted with a recommendation: a person who SKIPPED a sell and still holds the coin, then an unapproved buy waits, then a sell comes - "both deleted" would hide a sell that does have something to sell.
+
+### Decision
+
+- **No cap.** `PROPOSAL_EXPIRES_AFTER_MS`, the stored `Proposal.expiresAt` and its index `{ state, expiresAt }`, the worker's step that expired proposals (`expire-proposals.ts`), the cap in the approval's claim (`$expr` on `$$NOW`), `PROPOSAL_EXPIRED`, the view's `expiresAt` and the card's line "the proposal expires" are gone. The warning from 30 minutes stays, and an approval at any time is the same market order at the moment of the approval. The state `expired` stays in the list, only for the rows made before.
+- **What still closes a waiting proposal:** the owner's skip; a signal (same side: replaced; other side: both `cancelled_out`; the exception below); the bot paused, its strategy switched off, its key rejected, its mode changed, its account moved, its owner leaving; the bot deleted.
+- **The exception, `botMayHoldCoin` (`engine/proposals/may-hold-coin.ts`).** A SELL that arrives while an unapproved BUY waits, for a bot that MAY still hold the coin: the buy is closed as `replaced` by the sell and the sell WAITS. "May hold" is read from the bot's OWN orders - never from the exchange - on its present account (exchange, network and account id), for the symbol, from signals no later than this one: the newest order that REACHED the exchange (`filled`, `partially_filled`, `unconfirmed`, `submitted`) is a buy, or a sell that did not finish selling. Orders that never reached it (`pending`, `held`, `rejected`, `failed`, `skipped`) say nothing: a `held` order never traded (ADR-7 lets only a `pending` order become held, and ADR-10's refusal proves no order exists). A filled sell, or no order at all, means nothing is held, and both proposals are deleted as before. In doubt the sell is shown: a sell for a bot that holds nothing trades nothing, and a sell that is hidden leaves the position open. The check runs only on this path (a waiting buy, a sell arriving); the other direction and the same-side replacement read no order.
+- **The buy is `replaced`, never `cancelled_out`.** The recovery of a run cut off between the two writes looks for a `cancelled_out` proposal whose `closedBy` is the arriving signal and then ends the new proposal the same way. A buy closed as `cancelled_out` would make a repeated run end the sell as `cancelled_out` too; closed as `replaced` it leaves the sell to wait, and a test cuts the run between the two writes to pin it. `replaced` therefore no longer means "of the same side": the words of the last decision say "a new signal replaced it".
+- **Old rows.** A waiting proposal made before the change keeps a past `expiresAt` that nothing reads, so it waits like any other; no backfill. The field is no longer in the map of personal data (a schema that does not hold it, a row that still does is outside what the map classifies); the person's copy does not carry it. `pnpm db:indexes` (`syncIndexes`) drops the old index `state_1_expiresAt_1`.
+- **The words.** The card prints its two moments (the alert, the hour the price may have changed from) and a line - no deadline: it waits for the person's decision, and it closes without being sent if they skip it, if a new signal comes, or if the bot is paused or changes. The mode dialog, the panel's note and the last-decision line say the same; the refusal code `PROPOSAL_EXPIRED` and its words are gone, and the `expired` words stay for old rows.
+
+### Options considered
+
+| Option                                                      | Why not                                                                                                                                                  |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Keep the cap, longer                                        | The user's decision is no time limit; any number would be the same loss on the day it is passed.                                                         |
+| Keep `expiresAt` set far ahead (a year)                     | A cap in disguise, with a worker step, an index and an error code to keep; and a number nobody chose.                                                    |
+| Never delete the pair: show both when a sell comes          | The user's rule is that a buy that was never done leaves nothing to sell; the exception is for a bot that may hold the coin only.                        |
+| Ask the exchange whether the bot holds the coin             | The settle runs in the fan-out, which never calls the exchange; a read there would make one outage hold up every manual bot's alert.                     |
+| Count a `pending` or `held` buy as holding                  | They never traded; the sell would be shown for a bot that has nothing, and the buy is a reason that is not true (ADR-7, ADR-10).                         |
+| Close the buy as `cancelled_out` and write the sell waiting | A run repeated after a crash would end the sell `cancelled_out` (the recovery reads `cancelled_out` rows); a different state keeps it simple.            |
+| Move the privacy policy's version                           | "It expired" stays true of the old rows, and the policy promises no time limit; a new version asks everyone again for nothing the person must know (L1). |
+
+### Consequences
+
+- **Easier:** an owner who is away does not lose the proposal, least of all a sell; one worker step, one index and one error code fewer.
+- **Harder:** a proposal can be approved days after its alert, at the market price of that moment - the warning from 30 minutes says the price may have changed, and it is the owner's decision; the words everywhere a deadline was mentioned had to change (a test pins each).
+- **Known limits, said plainly:** (1) the check reads only the bot's own orders, so two cases still delete both: a sell that was filled but left a remainder (it was cut to the exchange's maximum for one order, the next sell sells the rest) and coin the person put in the sub-account themselves; (2) the cleanup of ADR-7 (`compactBot`) still compares a waiting action with the bot's other waiting actions while an order is held or an exchange does not answer: a held BUY order, which never traded, and the waiting sell would cancel each other though the bot may hold coin from an earlier buy - a rule of ADR-7 left as it is; (3) an old waiting proposal past its former cap now waits without limit, and one that nobody ever decides stays until a signal, a skip, a pause or the account closes it; (4) a proposal is not listed by time anywhere, so there is nothing to show an owner how old it is but the moment of the alert, which the card still prints; (5) the privacy policy says a proposal's end can be that it "expired" - true for the old rows, and the policy's version does not move (L1, decided with the plan).
+- **Revisit:** whether a proposal should be shown as old after some days; whether the exception should also read the exchange when it can.
+
+### What `feature/engine-proposal-no-expiry` built (2026-12-04; counts toward stage 7)
+
+- **Shared:** `PROPOSAL_EXPIRES_AFTER_MS` and the view's `expiresAt` removed (a test fails for any export that names an expiry and for the field in the view); the comments of `expired` and `replaced`.
+- **The API:** `may-hold-coin.ts` and its use in `settleProposal`; the worker's step, `expire-proposals.ts` and its test deleted; the model's field and index; the approval's claim (a claim that returns nothing is a lost race or a missing row: `PROPOSAL_NOT_WAITING` or `404`); `proposalExpired` removed; the map and the fixtures.
+- **The web:** the card's line, the words of the mode dialog, the panel's note, the last-decision line for `replaced`, the code `PROPOSAL_EXPIRED` out of the messages and the card's list of stale codes.
+- **The tests:** `botMayHoldCoin` (each status, each side, the order of the signals, another symbol, account, network, bot, a later signal); `settleProposal` (the exception, each reason it does not apply, a run cut between the two writes, a repeated run, a race with an approval); an approval of a proposal more than a day old trades once; an old row with a past `expiresAt` is approved; the card, the dialog and the panel. Mutation checked: closing the buy as `cancelled_out` fails two tests.
+- **Not walked** in a signed-in browser or on the testnet (the tests go through the DOM and the fake exchange).
 
 ## The account monitor
 
