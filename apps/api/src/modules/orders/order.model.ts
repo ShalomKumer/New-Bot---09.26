@@ -125,10 +125,35 @@ const orderSchema = new Schema(
     error: { type: String, maxlength: 2000 },
     attempts: { type: Number, required: true, default: 0, min: 0 },
 
+    /**
+     * The coin traded and the coin it was priced and paid in, as the exchange's own rules of the symbol name them, written with the send
+     * (`writeIntent`) - never cut out of the symbol's text and never assumed to be USDT (docs/engine.md, ADR-12). The numbers of a bot read
+     * them: an order without them (a row from before the fields) counts for nothing there. No index reads them.
+     */
+    baseAsset: { type: String, maxlength: 20 },
+    quoteAsset: { type: String, maxlength: 20 },
+
     exchangeOrderId: { type: String, maxlength: 100 },
+    /** The first commission of the fill; `commissions` holds all of them. */
     commission: {
       amount: { type: String },
       asset: { type: String, maxlength: 20 },
+    },
+    /**
+     * Every commission of the fill, one entry per asset the exchange took it in (BNB, the base coin, the quote coin), as the exchange
+     * reported it. Absent when none was reported or the order never filled. A bot's result is counted after them.
+     */
+    commissions: {
+      type: [
+        new Schema(
+          {
+            amount: { type: String, required: true },
+            asset: { type: String, required: true, maxlength: 20 },
+          },
+          { _id: false },
+        ),
+      ],
+      default: undefined,
     },
 
     /** The exchange's full response, for reconciliation and disputes. */
@@ -180,6 +205,12 @@ orderSchema.index({ connectionId: 1, closedBy: 1 });
  * told apart from its account's earlier trades by (docs/engine.md, ADR-9). A rare read, but it must not scan the collection.
  */
 orderSchema.index({ accountExchangeUid: 1, exchangeOrderId: 1 });
+
+/**
+ * The numbers of a bot: its orders on one network, read in the order the engine runs them - `signalReceivedAt`, then `signalId` (docs/engine.md,
+ * ADR-12) - so the replay is one walk of the index, not a sort of the collection.
+ */
+orderSchema.index({ connectionId: 1, network: 1, status: 1, signalReceivedAt: 1, signalId: 1 });
 
 /** History views: a user's orders, newest first. */
 orderSchema.index({ userId: 1, createdAt: -1 });

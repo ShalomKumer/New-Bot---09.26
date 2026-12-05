@@ -50,6 +50,11 @@ const PUBLISHED: Readonly<Record<LegalDocument, readonly { version: string; sha2
       version: '2026-11-25',
       sha256: 'ebbe834f76f955918c4d97e9371ca293c4b048644b51ef492c522957f960d3d8',
     },
+    // The numbers of a bot (computed from confirmed orders, shown to the person and to the operator, every look of the operator recorded), and the refused key as a reason an order waits - iron rule L1.
+    {
+      version: '2026-12-05',
+      sha256: '1c7dcc071a8b7a4241e0967f919b46e0a436df4f8ded9ab2f5e930b9d2141eae',
+    },
   ],
   risk: [
     {
@@ -151,6 +156,35 @@ describe('the privacy policy and the contact form (iron rules L1, L5)', () => {
       .join(' ');
     expect(all).not.toMatch(/תוך \d+ (שעות|שעה|דקות)/);
     expect(textOf('כמה זמן המידע נשמר')).toContain('יחד עם השיחה שבה');
+  });
+});
+
+describe('the privacy policy and the numbers of a bot (iron rule L1)', () => {
+  const collected = LEGAL_DOCUMENTS.privacy.content.sections
+    .find((section) => section.heading === 'איזה מידע נאסף')
+    ?.bullets?.join('\n');
+
+  it('says what the numbers are made of, that they are not stored, and who sees them', () => {
+    expect(collected).toContain('המספרים של הבוט');
+    expect(collected).toContain('מהוראות שהבורסה אישרה');
+    expect(collected).toContain(
+      'סופרים גם כמה הוראות לא בוצעו, לא אושרו על ידי הבורסה או עדיין ממתינות',
+    );
+    expect(collected).toContain('והמספרים עצמם לא נשמרים: הם מחושבים מחדש בכל פעם');
+    expect(collected).toContain('וגם למפעיל האתר ולמי שהמפעיל הסמיך');
+  });
+
+  it('says that every look of the operator is written to the security log, with who looked and at whom, and not the numbers', () => {
+    expect(collected).toContain('נרשם ביומן האבטחה מי צפה ובחשבון של מי, בלי המספרים עצמם');
+  });
+
+  it('names the refused key beside the exchange that does not answer, as the two reasons an order waits', () => {
+    expect(collected).toContain('או אם הבורסה דחתה את המפתח של הבוט');
+    expect(collected).toContain('מה הסיבה (הבורסה לא עונה או המפתח נדחה)');
+  });
+
+  it('promises no gain and says nothing of an automatic bot against a manual one (iron rule H1)', () => {
+    expect(collected).not.toMatch(/רווח|ירוו|תשוא/);
   });
 });
 

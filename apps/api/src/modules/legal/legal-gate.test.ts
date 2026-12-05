@@ -32,6 +32,9 @@ const MOUNTS: Readonly<Record<string, Gate>> = {
   // TradingView's server calls it: no account, no session, no cookie - there is nobody whose acceptance could be asked.
   '/api/webhooks': 'open',
   '/api/connections': 'per-route',
+  // The numbers of a bot and the home's totals: read after the documents in force are accepted. Seeing a bot is open; its numbers are not (docs/engine.md, ADR-12).
+  '/api/bot-numbers': 'closed',
+  '/api/admin/bot-numbers': 'closed',
   // Seeing, approving and skipping what a manual bot is offered: an approved sell is the way out of a position, so it stays open (decided 2026-11-23).
   '/api/proposals': 'open',
   // Seeing, renewing and giving up an order that waits after its exchange did not answer: like a proposal, a waiting sell may be the way out

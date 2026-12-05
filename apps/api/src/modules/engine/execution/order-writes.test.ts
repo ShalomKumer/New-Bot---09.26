@@ -36,6 +36,8 @@ const makeOrder = (overrides: Record<string, unknown> = {}) => {
   });
 };
 
+const ADA_USDT = { baseAsset: 'ADA', quoteAsset: 'USDT' } as const;
+
 const filled: PlacedOrder = {
   exchangeOrderId: 'ex-1',
   clientOrderId: 'x',
@@ -56,6 +58,7 @@ describe('writeIntent', () => {
       order,
       now: FIRST_SEND,
       requested: { requestedQuoteQuantity: '100' },
+      assets: ADA_USDT,
     });
 
     expect(result).toBe('written');
@@ -64,7 +67,22 @@ describe('writeIntent', () => {
       attempts: 1,
       submittedAt: FIRST_SEND,
       requestedQuoteQuantity: '100',
+      baseAsset: 'ADA',
+      quoteAsset: 'USDT',
     });
+  });
+
+  it('writes the coins of the symbol on a send, and writes nothing for an order it refuses', async () => {
+    const moved = await makeOrder({ status: 'submitted', attempts: 1, submittedAt: FIRST_SEND });
+
+    await writeIntent({
+      order: moved,
+      now: SECOND_SEND,
+      requested: { requestedQuantity: '5' },
+      assets: ADA_USDT,
+    });
+
+    expect((await OrderModel.findById(moved._id))?.toObject()).not.toHaveProperty('baseAsset');
   });
 
   it('refuses an order that is no longer pending: nothing may be sent for it', async () => {
@@ -74,6 +92,7 @@ describe('writeIntent', () => {
       order,
       now: SECOND_SEND,
       requested: { requestedQuoteQuantity: '100' },
+      assets: ADA_USDT,
     });
 
     expect(result).toBe('lost');
@@ -87,6 +106,7 @@ describe('writeIntent', () => {
       order: { _id: order._id, attempts: 1 },
       now: SECOND_SEND,
       requested: { requestedQuoteQuantity: '100' },
+      assets: ADA_USDT,
     });
 
     expect(result).toBe('lost');
@@ -102,6 +122,7 @@ describe('writeIntent', () => {
       order: second,
       now: SECOND_SEND,
       requested: { requestedQuoteQuantity: '100' },
+      assets: ADA_USDT,
     });
 
     expect(result).toBe('conflict');
@@ -196,6 +217,50 @@ describe('a worker that read an older send cannot move a newer one', () => {
       status: 'filled',
       executedQuantity: '10',
     });
+  });
+});
+
+describe('settleOrder keeps every commission of the fill', () => {
+  it('writes one entry per asset and keeps the first as `commission`', async () => {
+    const order = await makeOrder({ status: 'submitted', attempts: 1, submittedAt: FIRST_SEND });
+    const placed: PlacedOrder = {
+      ...filled,
+      commissions: [
+        { asset: 'ADA', amount: '0.01' },
+        { asset: 'BNB', amount: '0.0002' },
+      ],
+    };
+
+    expect(
+      await settleOrder(
+        { _id: order._id, attempts: 1, submittedAt: FIRST_SEND },
+        placed,
+        'filled',
+        LATER,
+      ),
+    ).toBe(true);
+
+    const stored = (await OrderModel.findById(order._id))?.toObject();
+    expect(stored?.commission).toEqual({ asset: 'ADA', amount: '0.01' });
+    expect(stored?.commissions).toEqual([
+      { asset: 'ADA', amount: '0.01' },
+      { asset: 'BNB', amount: '0.0002' },
+    ]);
+  });
+
+  it('writes no commissions when the exchange reported none', async () => {
+    const order = await makeOrder({ status: 'submitted', attempts: 1, submittedAt: FIRST_SEND });
+
+    await settleOrder(
+      { _id: order._id, attempts: 1, submittedAt: FIRST_SEND },
+      filled,
+      'filled',
+      LATER,
+    );
+
+    const stored = (await OrderModel.findById(order._id))?.toObject();
+    expect(stored).not.toHaveProperty('commissions');
+    expect(stored).not.toHaveProperty('commission.amount');
   });
 });
 

@@ -126,3 +126,54 @@ export const divideDecimal = (numerator: string, denominator: string, decimals: 
     (bottom.units * 10n ** BigInt(top.scale));
   return format(scaled, decimals);
 };
+
+/**
+ * A SIGNED decimal is a decimal with an optional leading minus: what a gain and a loss are written as. A minus before a zero is read
+ * but never written: the result of a calculation is "0", not "-0".
+ */
+const parseSigned = (value: string): Parsed => {
+  if (!value.startsWith('-')) return parse(value);
+  const parsed = parse(value.slice(1));
+  return { units: -parsed.units, scale: parsed.scale };
+};
+
+/** Units and a scale as signed text. */
+const formatSigned = (units: bigint, scale: number): string =>
+  units < 0n ? `-${format(-units, scale)}` : format(units, scale);
+
+/** The exact sum of two signed decimals: a gain and a loss of a bot are added with this. */
+export const addSignedDecimal = (a: string, b: string): string => {
+  const left = parseSigned(a);
+  const right = parseSigned(b);
+  const scale = Math.max(left.scale, right.scale);
+  return formatSigned(rescale(left, scale) + rescale(right, scale), scale);
+};
+
+/** The exact difference `a - b` of two signed decimals, with a minus sign when `b` is larger: what a sell earned over what its coin cost. */
+export const subtractDecimal = (a: string, b: string): string => {
+  const left = parseSigned(a);
+  const right = parseSigned(b);
+  const scale = Math.max(left.scale, right.scale);
+  return formatSigned(rescale(left, scale) - rescale(right, scale), scale);
+};
+
+/**
+ * `value * numerator / denominator`, cut DOWN at `decimals` digits, with ONE multiplication and ONE division: the cut happens once, at
+ * the end, never on an intermediate value. A bot's share of a sell is its cost times the part sold over the whole position.
+ */
+export const proportionOf = (
+  value: string,
+  numerator: string,
+  denominator: string,
+  decimals: number,
+): string => {
+  assertDecimals(decimals);
+  const v = parse(value);
+  const n = parse(numerator);
+  const d = parse(denominator);
+  if (d.units === 0n) throw new DecimalError('Division by zero');
+  const scaled =
+    (v.units * n.units * 10n ** BigInt(d.scale + decimals)) /
+    (d.units * 10n ** BigInt(v.scale + n.scale));
+  return format(scaled, decimals);
+};
