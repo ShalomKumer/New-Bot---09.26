@@ -253,6 +253,7 @@ address that verified meanwhile does not outlive its account); a release does no
 - **Orders and proposals:** the worker writes orders (`feature/engine-worker`) and the fan-out and the approval write proposals
   (`feature/engine-manual-api`). Both are classified field by field, so a field added later is not exported by default: `error` and
   `exchangeResponse` of an order stay out, and so does `orderWrittenAt` of a proposal. Proposals are erased with the bot and with the account.
+- **The numbers of a bot** (`feature/engine-bot-numbers`, ADR-12): an order also holds the two coins of its symbol (`baseAsset`, `quoteAsset`) and every commission of its fill (`commissions.amount`, `commissions.asset`), all in the person's copy. The numbers that are made of them are computed on every read, shown to the person and to the operator, and stored nowhere.
 
 ## Tests
 

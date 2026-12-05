@@ -25,22 +25,23 @@ routes.
 
 ## Routes
 
-| Route                                  | What                                                                                                                                                                                                         |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /api/admin/users`                 | A page of 50 people, newest first. `?q=` (start of an address, or a whole id), `?status=`, `?legal=` (`pending`: the product is closed to them until they accept; `current`: nothing to accept), `?cursor=`. |
-| `GET /api/admin/users/:id`             | One person: the account, the consents, the bots and the 50 latest security events (the page draws the bots before the consents). `404 NOT_FOUND` otherwise.                                                  |
-| `/admin/users` (web)                   | The list: a search (submit, not as you type), a status filter, a documents filter, "load more". The two filters are in the address; the search is not.                                                       |
-| `/admin/users/:id` (web)               | The person's page.                                                                                                                                                                                           |
-| `GET /api/admin/audit`                 | The whole security log: 50 entries a page, newest first, filters (see [below](#the-security-log)).                                                                                                           |
-| `/admin/audit` (web)                   | The log, with its filters.                                                                                                                                                                                   |
-| `GET /api/admin/consents`              | The consents report: counts of who accepted the documents in force (see [below](#the-consents-report)).                                                                                                      |
-| `/admin/consents` (web)                | The report (nav "הסכמות"), with a link to the people who have not accepted.                                                                                                                                  |
-| `GET /api/admin/messages`              | The inbox: the open messages (or `?state=handled`), 50 a page, the latest message of each conversation first (see [below](#the-inbox)).                                                                      |
-| `GET /api/admin/messages/waiting`      | `{ count }`: the open messages whose last word is not the support's, for the sign on the "פניות" link. Not recorded (it names nobody).                                                                       |
-| `GET /api/admin/messages/:id`          | One message with its whole conversation (see [below](#the-conversation)); recorded as `admin.message_view` before it is answered.                                                                            |
-| `POST /api/admin/messages/:id/replies` | The support's answer in the conversation of an account's message; recorded as `admin.message_replied` BEFORE it is stored.                                                                                   |
-| `POST /api/admin/messages/:id/handled` | Marks one message handled. One of the two writes in the operator's window, and it changes the message alone.                                                                                                 |
-| `/admin/messages` (web)                | The inbox (nav "פניות"): open and handled, who wrote each and whether that address is proven, "mark handled", "reply by mail".                                                                               |
+| Route                                  | What                                                                                                                                                                                                                                   |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/admin/users`                 | A page of 50 people, newest first. `?q=` (start of an address, or a whole id), `?status=`, `?legal=` (`pending`: the product is closed to them until they accept; `current`: nothing to accept), `?cursor=`.                           |
+| `GET /api/admin/users/:id`             | One person: the account, the consents, the bots and the 50 latest security events (the page draws the bots before the consents). `404 NOT_FOUND` otherwise.                                                                            |
+| `/admin/users` (web)                   | The list: a search (submit, not as you type), a status filter, a documents filter, "load more". The two filters are in the address; the search is not.                                                                                 |
+| `/admin/users/:id` (web)               | The person's page.                                                                                                                                                                                                                     |
+| `GET /api/admin/bot-numbers/:id`       | The numbers of every bot of one PERSON (`:id` is the person's id), exactly as the person sees them, with the totals of each network (see [the numbers of a person's bots](#the-numbers-of-a-persons-bots)). `404 NOT_FOUND` otherwise. |
+| `GET /api/admin/audit`                 | The whole security log: 50 entries a page, newest first, filters (see [below](#the-security-log)).                                                                                                                                     |
+| `/admin/audit` (web)                   | The log, with its filters.                                                                                                                                                                                                             |
+| `GET /api/admin/consents`              | The consents report: counts of who accepted the documents in force (see [below](#the-consents-report)).                                                                                                                                |
+| `/admin/consents` (web)                | The report (nav "הסכמות"), with a link to the people who have not accepted.                                                                                                                                                            |
+| `GET /api/admin/messages`              | The inbox: the open messages (or `?state=handled`), 50 a page, the latest message of each conversation first (see [below](#the-inbox)).                                                                                                |
+| `GET /api/admin/messages/waiting`      | `{ count }`: the open messages whose last word is not the support's, for the sign on the "פניות" link. Not recorded (it names nobody).                                                                                                 |
+| `GET /api/admin/messages/:id`          | One message with its whole conversation (see [below](#the-conversation)); recorded as `admin.message_view` before it is answered.                                                                                                      |
+| `POST /api/admin/messages/:id/replies` | The support's answer in the conversation of an account's message; recorded as `admin.message_replied` BEFORE it is stored.                                                                                                             |
+| `POST /api/admin/messages/:id/handled` | Marks one message handled. One of the two writes in the operator's window, and it changes the message alone.                                                                                                                           |
+| `/admin/messages` (web)                | The inbox (nav "פניות"): open and handled, who wrote each and whether that address is proven, "mark handled", "reply by mail".                                                                                                         |
 
 The list answers `{ users, nextCursor }`; the cursor is the id of the last person, and the next page is what is
 older than it. A person has `{ id, email, displayName, role, status, emailVerified, twoFactorEnabled, signIn:
@@ -94,13 +95,14 @@ mapper, and in the lists of that test.
 
 Every look is written to the security log under the **admin's** account, **before it is answered**:
 
-| Action                  | When                         | Notes                                                                                                                                                                                             |
-| ----------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `admin.users_list`      | each list request            | `metadata: { searched, status, legal, returned }`. **What was typed is not recorded**: it is somebody's address, and the log is kept.                                                             |
-| `admin.user_view`       | each person's page           | `targetType: 'user'`, `targetId: <the person>`. A miss is a `failure` with `reason: not_found`. A miss on text that is not an id keeps no `targetId` (it would be whatever was typed in the URL). |
-| `admin.consents_report` | each report                  | `metadata: { accounts, closed }` (the counts at that moment), no target - the report names nobody.                                                                                                |
-| `admin.messages_list`   | each look at the inbox       | `metadata: { state, paged, returned }` - never a text or an address, which are what the inbox holds.                                                                                              |
-| `admin.message_handled` | each press of "mark handled" | `targetType: 'contact_message'`, `targetId: <the message>`. Written **before** the change (see [the inbox](#the-inbox)); a press on a message that is not there is a `404` and writes nothing.    |
+| Action                  | When                            | Notes                                                                                                                                                                                                      |
+| ----------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `admin.users_list`      | each list request               | `metadata: { searched, status, legal, returned }`. **What was typed is not recorded**: it is somebody's address, and the log is kept.                                                                      |
+| `admin.user_view`       | each person's page              | `targetType: 'user'`, `targetId: <the person>`. A miss is a `failure` with `reason: not_found`. A miss on text that is not an id keeps no `targetId` (it would be whatever was typed in the URL).          |
+| `admin.consents_report` | each report                     | `metadata: { accounts, closed }` (the counts at that moment), no target - the report names nobody.                                                                                                         |
+| `admin.bot_numbers`     | each look at a person's numbers | `targetType: 'user'`, `targetId: <the person>`, no metadata: never a number. A miss is a `failure` with `reason: not_found`; an id of the wrong shape writes no `targetId`. Written **before** the answer. |
+| `admin.messages_list`   | each look at the inbox          | `metadata: { state, paged, returned }` - never a text or an address, which are what the inbox holds.                                                                                                       |
+| `admin.message_handled` | each press of "mark handled"    | `targetType: 'contact_message'`, `targetId: <the message>`. Written **before** the change (see [the inbox](#the-inbox)); a press on a message that is not there is a `404` and writes nothing.             |
 
 - **It fails closed.** The entry is written with `audit.recordStrict` and awaited; if the write fails, the data is
   dropped and the request is a `500`. The record is what makes a stolen admin session visible afterwards, so a
@@ -232,6 +234,21 @@ The answer is `{ current, accounts, documents, bots, evidence }`:
   `document: risk`, since the unique index starts with the user); no new index. Every aggregation has a time limit
   (15 s), so a look that hangs is an error and not a request that never ends. Fine for the beta; when accounts reach
   tens of thousands, keep the counts instead of counting at each look (roadmap).
+
+## The numbers of a person's bots
+
+`GET /api/admin/bot-numbers/:id` answers what `GET /api/bot-numbers` answers for that person: every bot, newest first, with its trades counted by
+what the site can say of each (an `unconfirmed` order is a count of its own, never "did not trade"), its closed result per quote coin (`null` before
+the first closed sell), its open position on its present sub-account, the coin sold beyond what the bot recorded buying, the commissions left out, and
+the totals of each network (`docs/engine.md`, ADR-12). It reads through the SAME service as the person's own page, so the operator never sees a number
+the person does not.
+
+- **Never in the answer:** an order, its id or its client id, the exchange's reply or error text, the exchange's own id for the sub-account, the label,
+  a key, the person's address or name. The answer is two layers - an inclusion `select` of named fields, then a mapper into named fields - and
+  `admin-bot-numbers.routes.test.ts` seeds an order with every kind of secret and pins every key.
+- **Looking is recorded first:** `admin.bot_numbers` is written with `recordStrict` before the answer; a look that cannot be recorded answers
+  nothing (a `500`), and a miss is recorded as a failure like every other.
+- **Closed like the rest of the operator's routes:** an admin with two-factor, and who accepted the documents in force.
 
 ## The inbox
 
