@@ -1990,6 +1990,30 @@ describe('moving a bot to another sub-account - POST .../account/check and PUT .
       await expectStillOnOldAccount(connection.id);
     });
 
+    it('takes the balance read of the old sub-account with it, so the new one is read at once and never shown the old amount', async () => {
+      const { user, connection } = await setupBotOnOldAccount();
+      await ConnectionModel.updateOne(
+        { _id: connection.id },
+        {
+          $set: {
+            'account.balance': { asset: 'USDT', free: '500', readAt: new Date() },
+            'account.balanceDueAt': new Date(Date.now() + 86_400_000),
+            'account.balanceClaimedAt': new Date(),
+            'account.balanceFailedAt': new Date(),
+          },
+        },
+      );
+
+      const res = await switchTo(user, connection.id);
+
+      expect(res.status).toBe(200);
+      const { account } = await storedAccount(connection.id);
+      expect(account.balance).toBeUndefined();
+      expect(account.balanceDueAt).toBeUndefined();
+      expect(account.balanceClaimedAt).toBeUndefined();
+      expect(account.balanceFailedAt).toBeUndefined();
+    });
+
     describe('to another exchange', () => {
       it('moves the bot, when the strategy supports that exchange', async () => {
         const { user, userId, connection } = await setupBotOnOldAccount({

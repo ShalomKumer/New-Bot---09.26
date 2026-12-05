@@ -1,4 +1,5 @@
 import type {
+  BalanceSum,
   BotAssetAmount,
   BotNumbers,
   BotQuoteResult,
@@ -46,6 +47,28 @@ const sumResults = (lists: readonly (readonly BotQuoteResult[])[]): BotQuoteResu
 };
 
 /**
+ * The readings of the bots' balances added up for each coin they are in: a sum in one coin is never added to a sum in another. A sum says how
+ * many bots it is made of and the oldest reading in it, so the page can say how fresh the whole is. A bot that was never read is not here.
+ */
+const sumBalances = (bots: readonly BotNumbers[]): BalanceSum[] => {
+  const sums = new Map<string, { free: string; bots: number; oldestReadAt: string }>();
+  for (const { balance } of bots) {
+    if (balance === null) continue;
+    const so = sums.get(balance.asset);
+    sums.set(balance.asset, {
+      free: addDecimal(so?.free ?? '0', balance.free),
+      bots: (so?.bots ?? 0) + 1,
+      // An ISO time of one format compares as text the way it compares as time.
+      oldestReadAt:
+        so === undefined || balance.readAt < so.oldestReadAt ? balance.readAt : so.oldestReadAt,
+    });
+  }
+  return [...sums.entries()]
+    .sort(([a], [b]) => byName(a, b))
+    .map(([asset, sum]) => ({ asset, ...sum }));
+};
+
+/**
  * The totals of a person's bots for the home page (docs/engine.md, ADR-12): one block for each network a bot is on NOW, and inside it one
  * result for each quote coin. The testnet and the real market are never added, nor are two coins. A bot's open position is not in a total.
  */
@@ -56,6 +79,8 @@ export const totalsOf = (bots: readonly BotNumbers[]): HomeTotals => {
     return {
       network,
       bots: here.length,
+      balances: sumBalances(here),
+      botsWithoutBalance: here.filter((bot) => bot.balance === null).length,
       trades: here.reduce((sum, bot) => addTradeCounts(sum, bot.trades), NO_TRADES),
       results: sumResults(here.map((bot) => bot.results)),
       beyondRecorded: sumByAsset(here.map((bot) => bot.beyondRecorded)),

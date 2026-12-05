@@ -3,7 +3,7 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import type { ExchangeNetwork, OrderStatus } from '@app/shared';
 import { createApp } from '../../app.js';
-import { OrderModel } from '../../platform/db/models.js';
+import { ConnectionModel, OrderModel } from '../../platform/db/models.js';
 import { orderContextFixture, seedBot, seedStrategy } from '../../test/engine-fixtures.js';
 import {
   ACCEPTED_LEGAL,
@@ -175,6 +175,7 @@ describe('GET /api/bot-numbers/:id', () => {
     expect(res.body).toEqual({
       numbers: {
         network: 'testnet',
+        balance: null,
         trades: NO_COUNTS,
         results: [],
         openPositions: [],
@@ -512,6 +513,7 @@ describe('GET /api/bot-numbers/:id', () => {
     }
     expect(Object.keys(res.body)).toEqual(['numbers']);
     expect(Object.keys(res.body.numbers).sort()).toEqual([
+      'balance',
       'beyondRecorded',
       'commissionsLeftOut',
       'network',
@@ -604,5 +606,121 @@ describe('GET /api/bot-numbers (the home)', () => {
     expect(res.body.bots).toHaveLength(1);
     expect(res.body.bots[0].connectionId).toBe(mine.bot.id);
     expect(res.body.totals.networks[0].trades.confirmedBuys).toBe(0);
+  });
+});
+
+describe('the balance of a bot, as the balance reader stored it', () => {
+  const READ_AT = new Date('2026-12-05T10:00:00.000Z');
+
+  /** Writes what the reader writes, the way it does: into the bot's `account`. */
+  const storeBalance = (person: Person, account: Record<string, unknown>) =>
+    ConnectionModel.updateOne(
+      { _id: person.bot.id as string },
+      {
+        $set: Object.fromEntries(Object.entries(account).map(([key, v]) => [`account.${key}`, v])),
+      },
+    );
+
+  it('is null - never read, not zero - until the reader has read it', async () => {
+    const person = await personWithBot();
+
+    const res = await numbersOf(person, person.bot.id as string);
+
+    expect(res.body.numbers.balance).toBeNull();
+  });
+
+  it('gives the coin, the free amount and the time of the request, in named fields only', async () => {
+    const person = await personWithBot('uid-balance-secret');
+    await storeBalance(person, {
+      balance: { asset: 'USDT', free: '42.5', readAt: READ_AT },
+      balanceDueAt: new Date('2026-12-06T10:00:00.000Z'),
+      balanceClaimedAt: READ_AT,
+    });
+
+    const res = await numbersOf(person, person.bot.id as string);
+
+    expect(res.body.numbers.balance).toEqual({
+      asset: 'USDT',
+      free: '42.5',
+      readAt: '2026-12-05T10:00:00.000Z',
+      lastReadFailed: false,
+    });
+    // The reader's own stamps and the sub-account's id never leave.
+    const text = JSON.stringify(res.body);
+    for (const leak of [
+      'balanceDueAt',
+      'balanceClaimedAt',
+      'balanceFailedAt',
+      'uid-balance-secret',
+    ]) {
+      expect(text, leak).not.toContain(leak);
+    }
+  });
+
+  it('keeps "0" as a reading: an empty sub-account was read', async () => {
+    const person = await personWithBot();
+    await storeBalance(person, { balance: { asset: 'USDT', free: '0', readAt: READ_AT } });
+
+    const res = await numbersOf(person, person.bot.id as string);
+
+    expect(res.body.numbers.balance.free).toBe('0');
+  });
+
+  it('says the last try failed when it came after the reading, and not when a later reading answered it', async () => {
+    const person = await personWithBot();
+    await storeBalance(person, {
+      balance: { asset: 'USDT', free: '5', readAt: READ_AT },
+      balanceFailedAt: new Date('2026-12-05T11:00:00.000Z'),
+    });
+    const failed = await numbersOf(person, person.bot.id as string);
+
+    await storeBalance(person, { balanceFailedAt: new Date('2026-12-05T09:00:00.000Z') });
+    const answered = await numbersOf(person, person.bot.id as string);
+
+    expect(failed.body.numbers.balance.lastReadFailed).toBe(true);
+    expect(answered.body.numbers.balance.lastReadFailed).toBe(false);
+  });
+
+  it('is not shown from a stored value that is not a coin and an amount', async () => {
+    const person = await personWithBot();
+    await storeBalance(person, { balance: { asset: 'USDT', free: '1e5', readAt: READ_AT } });
+
+    const res = await numbersOf(person, person.bot.id as string);
+
+    expect(res.body.numbers.balance).toBeNull();
+  });
+
+  it("is summed on the home for each network and coin, and says how many bots were never read, and never takes another person's", async () => {
+    const person = await personWithBot('uid-home-a', 'testnet');
+    await storeBalance(person, { balance: { asset: 'USDT', free: '10.5', readAt: READ_AT } });
+    await seedBot({
+      userId: person.userId,
+      strategyId: (await seedStrategy())._id,
+      account: {
+        exchangeUid: 'uid-home-b',
+        network: 'testnet',
+        balance: { asset: 'USDT', free: '4.5', readAt: new Date('2026-12-05T08:00:00.000Z') },
+      },
+    });
+    await seedBot({
+      userId: person.userId,
+      strategyId: (await seedStrategy())._id,
+      account: { exchangeUid: 'uid-home-c', network: 'testnet' },
+    });
+    const stranger = await personWithBot('uid-home-d', 'testnet');
+    await storeBalance(stranger, { balance: { asset: 'USDT', free: '9999', readAt: READ_AT } });
+
+    const res = await request(app).get('/api/bot-numbers').set('Cookie', person.cookie);
+
+    expect(res.body.totals.networks).toEqual([
+      expect.objectContaining({
+        network: 'testnet',
+        bots: 3,
+        balances: [
+          { asset: 'USDT', free: '15', bots: 2, oldestReadAt: '2026-12-05T08:00:00.000Z' },
+        ],
+        botsWithoutBalance: 1,
+      }),
+    ]);
   });
 });

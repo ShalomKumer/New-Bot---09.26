@@ -2,7 +2,7 @@ import { Types } from 'mongoose';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app.js';
-import { OrderModel } from '../../platform/db/models.js';
+import { ConnectionModel, OrderModel } from '../../platform/db/models.js';
 import { orderContextFixture, seedBot, seedStrategy } from '../../test/engine-fixtures.js';
 import {
   ACCEPTED_LEGAL,
@@ -180,6 +180,7 @@ describe('GET /api/admin/bot-numbers/:id', () => {
     expect(Object.keys(res.body).sort()).toEqual(['bots', 'totals']);
     expect(Object.keys(res.body.bots[0]).sort()).toEqual(['connectionId', 'numbers']);
     expect(Object.keys(res.body.bots[0].numbers).sort()).toEqual([
+      'balance',
       'beyondRecorded',
       'commissionsLeftOut',
       'network',
@@ -190,14 +191,53 @@ describe('GET /api/admin/bot-numbers/:id', () => {
     ]);
     expect(Object.keys(res.body.totals)).toEqual(['networks']);
     expect(Object.keys(res.body.totals.networks[0]).sort()).toEqual([
+      'balances',
       'beyondRecorded',
       'bots',
+      'botsWithoutBalance',
       'commissionsLeftOut',
       'network',
       'ordersLeftOut',
       'results',
       'trades',
     ]);
+  });
+
+  it("shows the operator the same balance reading the person sees, with its time, and none of the reader's stamps", async () => {
+    const admin = await registerAdmin('numbers-admin-balance@example.com');
+    const person = await personWithNumbers('person-numbers-balance@example.com');
+    await ConnectionModel.updateOne(
+      { _id: person.bot._id },
+      {
+        $set: {
+          'account.balance': {
+            asset: 'USDT',
+            free: '31.5',
+            readAt: new Date('2026-12-05T10:00:00.000Z'),
+          },
+          'account.balanceDueAt': new Date('2026-12-06T10:00:00.000Z'),
+          'account.balanceClaimedAt': new Date('2026-12-05T10:00:00.000Z'),
+        },
+      },
+    );
+
+    const res = await look(admin.cookie, person.userId);
+
+    expect(res.status).toBe(200);
+    const reading = {
+      asset: 'USDT',
+      free: '31.5',
+      readAt: '2026-12-05T10:00:00.000Z',
+      lastReadFailed: false,
+    };
+    expect(res.body.bots[0].numbers.balance).toEqual(reading);
+    expect(res.body.totals.networks[0].balances).toEqual([
+      { asset: 'USDT', free: '31.5', bots: 1, oldestReadAt: '2026-12-05T10:00:00.000Z' },
+    ]);
+    const text = JSON.stringify(res.body);
+    for (const leak of ['balanceDueAt', 'balanceClaimedAt', 'balanceFailedAt']) {
+      expect(text, leak).not.toContain(leak);
+    }
   });
 
   it('writes the look under the admin BEFORE it answers, with the person as its subject and nothing else', async () => {

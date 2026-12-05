@@ -5,6 +5,7 @@ import { NO_TRADES } from './trade-counts.js';
 
 const bot = (overrides: Partial<BotNumbers> = {}): BotNumbers => ({
   network: 'testnet',
+  balance: null,
   trades: NO_TRADES,
   results: [],
   openPositions: [],
@@ -115,5 +116,66 @@ describe('totalsOf', () => {
     ]);
 
     expect(JSON.stringify(totals)).not.toContain('openPositions');
+  });
+
+  describe('the balances', () => {
+    const reading = (asset: string, free: string, readAt: string): BotNumbers['balance'] => ({
+      asset,
+      free,
+      readAt,
+      lastReadFailed: false,
+    });
+
+    it('adds the readings of one coin and says how many bots and how old the oldest reading is', () => {
+      const totals = totalsOf([
+        bot({ balance: reading('USDT', '100.5', '2026-12-05T10:00:00.000Z') }),
+        bot({ balance: reading('USDT', '0.25', '2026-12-05T08:00:00.000Z') }),
+      ]);
+
+      expect(totals.networks[0]?.balances).toEqual([
+        { asset: 'USDT', free: '100.75', bots: 2, oldestReadAt: '2026-12-05T08:00:00.000Z' },
+      ]);
+      expect(totals.networks[0]?.botsWithoutBalance).toBe(0);
+    });
+
+    it('never adds a balance in one coin to a balance in another', () => {
+      const totals = totalsOf([
+        bot({ balance: reading('USDT', '10', '2026-12-05T10:00:00.000Z') }),
+        bot({ balance: reading('USDC', '10', '2026-12-05T10:00:00.000Z') }),
+      ]);
+
+      expect(totals.networks[0]?.balances.map((sum) => sum.asset)).toEqual(['USDC', 'USDT']);
+    });
+
+    it('counts a bot that was never read apart, and adds nothing for it - not a zero', () => {
+      const totals = totalsOf([
+        bot({ balance: reading('USDT', '5', '2026-12-05T10:00:00.000Z') }),
+        bot(),
+      ]);
+
+      expect(totals.networks[0]?.balances).toEqual([
+        { asset: 'USDT', free: '5', bots: 1, oldestReadAt: '2026-12-05T10:00:00.000Z' },
+      ]);
+      expect(totals.networks[0]?.botsWithoutBalance).toBe(1);
+    });
+
+    it('has no balance at all when no bot was read, and counts them all as unread', () => {
+      const totals = totalsOf([bot(), bot()]);
+
+      expect(totals.networks[0]?.balances).toEqual([]);
+      expect(totals.networks[0]?.botsWithoutBalance).toBe(2);
+    });
+
+    it('never adds the readings of the testnet to those of the real market', () => {
+      const totals = totalsOf([
+        bot({ network: 'testnet', balance: reading('USDT', '1000', '2026-12-05T10:00:00.000Z') }),
+        bot({ network: 'mainnet', balance: reading('USDT', '7', '2026-12-05T10:00:00.000Z') }),
+      ]);
+
+      const byNetwork = Object.fromEntries(
+        totals.networks.map((block) => [block.network, block.balances[0]?.free]),
+      );
+      expect(byNetwork).toEqual({ mainnet: '7', testnet: '1000' });
+    });
   });
 });

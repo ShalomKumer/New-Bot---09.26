@@ -119,3 +119,17 @@ export const UNCONFIRMED_AFTER_MS = 60 * 60_000;
 export const MONITOR_CHECK_EVERY_MS = 24 * 60 * 60_000;
 export const MONITOR_CHECKS_PER_MINUTE = 20;
 export const MONITOR_TICK_MS = 3_000;
+
+/**
+ * The balance reader (docs/engine.md, ADR-13): the free amount of the coin a bot buys with is read after an order of the bot ends and once a day
+ * for a running bot, in a loop of its own, so a slow exchange never makes a signal or an order wait. A reading is one signed read of the
+ * account (weight 20 on Binance), so 20 a minute is about 7% of the 6,000 an address may spend, beside the monitor's 7%. A reading that failed is
+ * tried again after `BALANCE_RETRY_AFTER_MS`. The claim of a bot holds it for `BALANCE_CLAIM_LEASE_MS`: a worker that dies leaves the bot due
+ * again after that, and the write of a reading is accepted only while the lease it was taken under still stands (an order that ended in between
+ * has moved it, and the bot is read again).
+ */
+export const BALANCE_READ_EVERY_MS = 24 * 60 * 60_000;
+export const BALANCE_RETRY_AFTER_MS = 60 * 60_000;
+export const BALANCE_CLAIM_LEASE_MS = 5 * 60_000;
+export const BALANCE_READS_PER_MINUTE = 20;
+export const BALANCE_TICK_MS = 3_000;

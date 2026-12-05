@@ -73,6 +73,29 @@ const exchangeAccountSchema = new Schema(
      * monitor"). Written when the check is claimed, so two workers never check one bot at once; a bot with none is due at once.
      */
     lastCheckedAt: { type: Date },
+
+    /**
+     * What the balance reader last read from the exchange (docs/engine.md, ADR-13): the free amount of the coin this bot buys with, and the
+     * time of the REQUEST that read it (never of the answer, so a trade between the two cannot make an old number look fresh). Inside
+     * `account` on purpose: moving the bot to another sub-account writes the whole `account` (`switch-account.ts`), which takes this reading
+     * of the old one with it. Absent until the first reading: "never read", which is not "0".
+     */
+    balance: {
+      type: new Schema(
+        {
+          asset: { type: String, required: true, match: /^[A-Z0-9]{1,20}$/ },
+          free: { type: String, required: true, maxlength: 80 },
+          readAt: { type: Date, required: true },
+        },
+        { _id: false },
+      ),
+    },
+    /** When the next reading is due. The reader's claim moves it ahead by a short lease; a finished order sets it to now; a missing one is due at once. */
+    balanceDueAt: { type: Date },
+    /** When the reader last took this bot: the budget of readings a minute is counted from these stamps, so a restart or a second worker cannot double it. */
+    balanceClaimedAt: { type: Date },
+    /** When a reading last failed. Cleared by the next one that succeeds; a reading that is older than this is shown as possibly out of date. */
+    balanceFailedAt: { type: Date },
   },
   { _id: false },
 );
@@ -135,6 +158,11 @@ const connectionSchema = new Schema(
           delete fields['apiSecretEncrypted'];
           // Not for clients: nothing in the product shows it.
           delete fields['exchangeUid'];
+          // The balance has one road to a client, the bot's numbers (`modules/bot-numbers`), which says how old it is; the reader's stamps are the worker's.
+          delete fields['balance'];
+          delete fields['balanceDueAt'];
+          delete fields['balanceClaimedAt'];
+          delete fields['balanceFailedAt'];
         }
         return ret;
       },
@@ -161,6 +189,10 @@ connectionSchema.index(
 
 // The account monitor's two questions: which bot is due for a check (the oldest check first), and how many were taken in the last minute.
 connectionSchema.index({ 'account.lastCheckedAt': 1 });
+
+// The balance reader's two questions, the same two: which bot is due (the oldest due first), and how many were taken in the last minute.
+connectionSchema.index({ 'account.balanceDueAt': 1 });
+connectionSchema.index({ 'account.balanceClaimedAt': 1 });
 
 const WITHDRAWAL_REFUSED = 'Refusing to store an API key that has withdrawal permission';
 

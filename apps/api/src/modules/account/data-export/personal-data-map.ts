@@ -215,6 +215,14 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
       'account.lastVerifiedAt': yes,
       'account.lastErrorAt': yes,
       'account.lastCheckedAt': yes,
+      // What the balance reader read from the person's own sub-account (ADR-13): the free amount of the coin the bot buys with, the time of the
+      // request, and the reader's stamps (when it is next due, when it took the bot, when a try last failed). Theirs, so in their copy; erased with the bot.
+      'account.balance.asset': yes,
+      'account.balance.free': yes,
+      'account.balance.readAt': yes,
+      'account.balanceDueAt': yes,
+      'account.balanceClaimedAt': yes,
+      'account.balanceFailedAt': yes,
       'account.apiKeyEncrypted': no(
         'an exchange credential, sealed under the server key: never leaves',
       ),

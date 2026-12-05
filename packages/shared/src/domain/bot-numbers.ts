@@ -47,10 +47,27 @@ export interface BotOpenPosition {
   readonly cost: string;
 }
 
+/**
+ * What the balance reader last read from the bot's present sub-account (docs/engine.md, ADR-13): the free amount (not locked in an order) of
+ * the coin the bot buys with. A reading is not live: it says when it was taken, and it can be older than the last trade of a bot that is paused
+ * (a paused bot is not read), so a page shows its time beside it. `"0"` is a reading; a bot that was never read has `balance: null`.
+ */
+export interface BotBalance {
+  readonly asset: string;
+  /** A decimal string. */
+  readonly free: string;
+  /** When the request that read it was made (an ISO time), not when the answer came. */
+  readonly readAt: string;
+  /** The last try to read it again failed, so the number may be older than its time says it is worth trusting. */
+  readonly lastReadFailed: boolean;
+}
+
 /** The numbers of one bot. */
 export interface BotNumbers {
   /** The market the bot is on NOW: the numbers are of this network only, testnet and real money are never added. */
   readonly network: ExchangeNetwork;
+  /** The free balance of the coin the bot buys with, or `null` when it was never read (not 0). */
+  readonly balance: BotBalance | null;
   readonly trades: BotTradeCounts;
   readonly results: readonly BotQuoteResult[];
   /** Of the bot's present sub-account only; empty when it holds nothing it bought. */
@@ -69,11 +86,25 @@ export interface BotNumbersEntry {
   readonly numbers: BotNumbers;
 }
 
+/** The free balances of the bots of one network that are held in one coin, added up: a sum in one coin is never added to a sum in another. */
+export interface BalanceSum {
+  readonly asset: string;
+  readonly free: string;
+  /** How many bots the sum is made of. */
+  readonly bots: number;
+  /** The oldest of their readings (an ISO time): the sum is no fresher than this. */
+  readonly oldestReadAt: string;
+}
+
 /** The numbers of all of a person's bots on ONE network: the home's totals. Never mixed with another network. */
 export interface NetworkTotals {
   readonly network: ExchangeNetwork;
   /** How many bots are on this network. */
   readonly bots: number;
+  /** One per coin the readings are in. */
+  readonly balances: readonly BalanceSum[];
+  /** Bots of this network that were never read: the sums above are partial by that many. */
+  readonly botsWithoutBalance: number;
   readonly trades: BotTradeCounts;
   /** One per coin: a result in one coin is never added to a result in another. */
   readonly results: readonly BotQuoteResult[];
