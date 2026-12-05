@@ -240,8 +240,9 @@ The answer is `{ current, accounts, documents, bots, evidence }`:
 `GET /api/admin/bot-numbers/:id` answers what `GET /api/bot-numbers` answers for that person: every bot, newest first, with its trades counted by
 what the site can say of each (an `unconfirmed` order is a count of its own, never "did not trade"), its closed result per quote coin (`null` before
 the first closed sell), its open position on its present sub-account, the coin sold beyond what the bot recorded buying, the commissions left out, and
-the totals of each network (`docs/engine.md`, ADR-12). It reads through the SAME service as the person's own page, so the operator never sees a number
-the person does not.
+the totals of each network (`docs/engine.md`, ADR-12), and the balance the reader last read from the bot's sub-account with the time it was read (and
+whether the last try after it failed), summed per network and coin in the totals (ADR-13). It reads through the SAME service as the person's own page, so the
+operator never sees a number the person does not.
 
 - **Never in the answer:** an order, its id or its client id, the exchange's reply or error text, the exchange's own id for the sub-account, the label,
   a key, the person's address or name. The answer is two layers - an inclusion `select` of named fields, then a mapper into named fields - and
