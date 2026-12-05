@@ -68,7 +68,7 @@ export interface LedgerSummary {
 }
 
 export interface Ledger {
-  /** Takes one confirmed order. Orders must come in the order of their signals (`signalReceivedAt`, then `_id`). */
+  /** Takes one confirmed order. Orders must come in the order of their signals (`signalReceivedAt`, then `signalId`). */
   add(order: LedgerOrder): void;
   /** The numbers of one network, and the open position of one sub-account of it. */
   summary(scope: LedgerScope): LedgerSummary;

@@ -13,9 +13,24 @@ export interface BotRef {
 }
 
 /**
+ * The commissions of a stored order. `commissions` holds them all; an order that an older worker settled holds only the first one, in
+ * `commission`, and that one is still a commission to count - leaving it out would overstate the result.
+ */
+const commissionsOf = (order: {
+  readonly commissions?:
+    readonly { readonly asset: string; readonly amount: string }[] | null | undefined;
+  readonly commission?:
+    { readonly asset?: string | null; readonly amount?: string | null } | null | undefined;
+}): readonly { readonly asset: string; readonly amount: string }[] => {
+  if (isSet(order.commissions)) return order.commissions;
+  const { asset, amount } = order.commission ?? {};
+  return isSet(asset) && isSet(amount) ? [{ asset, amount }] : [];
+};
+
+/**
  * The numbers of one bot (docs/engine.md, ADR-12): its orders on its present network, counted, and the confirmed ones replayed through the
- * ledger in the order of the signals - `signalReceivedAt`, then `_id`, never when an order was made or finished (a manual bot's order is made
- * late and must not overtake the buy it follows). The orders are read one by one in that order from the index made for it, and only the
+ * ledger in the order of the signals - `signalReceivedAt`, then `signalId`, the engine's own order (`findHead`), never when an order was made or
+ * finished (a manual bot's order is made late and must not overtake the buy it follows). The orders are read one by one in that order from the index made for it, and only the
  * fields the ledger needs: nothing of the exchange's reply, the error text or the client id is selected.
  */
 export const readBotNumbers = async (bot: BotRef): Promise<BotNumbers> => {
@@ -28,9 +43,9 @@ export const readBotNumbers = async (bot: BotRef): Promise<BotNumbers> => {
     network: bot.network,
     status: { $in: ['filled', 'partially_filled'] },
   })
-    .sort({ signalReceivedAt: 1, _id: 1 })
+    .sort({ signalReceivedAt: 1, signalId: 1 })
     .select(
-      'side status network accountExchangeUid symbol baseAsset quoteAsset executedQuantity executedQuoteQuantity commissions.asset commissions.amount',
+      'side status network accountExchangeUid symbol baseAsset quoteAsset executedQuantity executedQuoteQuantity commissions.asset commissions.amount commission.asset commission.amount',
     )
     .lean()
     .cursor();
@@ -57,7 +72,7 @@ export const readBotNumbers = async (bot: BotRef): Promise<BotNumbers> => {
       quoteAsset,
       executedQuantity,
       executedQuoteQuantity,
-      commissions: order.commissions ?? [],
+      commissions: commissionsOf(order),
     });
   }
 

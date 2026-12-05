@@ -53,7 +53,7 @@ const PUBLISHED: Readonly<Record<LegalDocument, readonly { version: string; sha2
     // The numbers of a bot (computed from confirmed orders, shown to the person and to the operator, every look of the operator recorded), and the refused key as a reason an order waits - iron rule L1.
     {
       version: '2026-12-05',
-      sha256: '12853f6b044db5433af3b650f3f635f3251f05e8e35481a187c8d9665d84a02e',
+      sha256: '1f9508bfd4d04e9b17f68c67ba4c2b1449fc6404b6ff675fc5f55a9b1bc81e0e',
     },
   ],
   risk: [
@@ -167,6 +167,7 @@ describe('the privacy policy and the numbers of a bot (iron rule L1)', () => {
   it('says what the numbers are made of, that they are not stored, and who sees them', () => {
     expect(collected).toContain('המספרים של הבוט');
     expect(collected).toContain('מהוראות שהבורסה אישרה');
+    expect(collected).toContain('כמה הוראות לא בוצעו, לא אושרו על ידי הבורסה או עדיין ממתינות');
     expect(collected).toContain('והמספרים עצמם לא נשמרים: הם מחושבים מחדש בכל פעם');
     expect(collected).toContain('וגם למפעיל האתר ולמי שהמפעיל הסמיך');
   });

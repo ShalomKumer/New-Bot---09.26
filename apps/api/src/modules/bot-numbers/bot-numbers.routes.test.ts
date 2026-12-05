@@ -256,6 +256,108 @@ describe('GET /api/bot-numbers/:id', () => {
     expect(res.body.numbers.beyondRecorded).toEqual([]);
   });
 
+  it("breaks a tie of the signals' time by the signal's id, as the engine does, not by when the orders were made", async () => {
+    const person = await personWithBot();
+    // Two signals of the same millisecond; the sell was made first (the smaller `_id`) but its signal is the later one.
+    await seedOrder(person, {
+      side: 'sell',
+      quantity: '100',
+      quote: '150',
+      at: '2026-01-01T10:00:00Z',
+      extra: { signalId: new Types.ObjectId('000000000000000000000002') },
+    });
+    await seedOrder(person, {
+      side: 'buy',
+      quantity: '100',
+      quote: '100',
+      at: '2026-01-01T10:00:00Z',
+      extra: { signalId: new Types.ObjectId('000000000000000000000001') },
+    });
+
+    const res = await numbersOf(person, person.bot.id as string);
+
+    expect(res.body.numbers.results).toEqual([
+      { quoteAsset: 'USDT', closedResult: '50', closedSells: 1 },
+    ]);
+    expect(res.body.numbers.beyondRecorded).toEqual([]);
+  });
+
+  it('counts the one commission of an order that an older worker settled, which holds `commission` and no `commissions`', async () => {
+    const person = await personWithBot();
+    await seedOrder(person, {
+      side: 'buy',
+      quantity: '100',
+      quote: '100',
+      extra: { commission: { asset: 'ADA', amount: '1' } },
+    });
+
+    const res = await numbersOf(person, person.bot.id as string);
+
+    expect(res.body.numbers.openPositions[0]).toMatchObject({ quantity: '99', cost: '100' });
+    expect(res.body.numbers.commissionsLeftOut).toEqual([]);
+  });
+
+  it('leaves out an order whose stored amount cannot be read, and still counts the rest', async () => {
+    const person = await personWithBot();
+    await seedOrder(person, {
+      side: 'buy',
+      quantity: '1e5',
+      quote: '10',
+      at: '2026-01-01T10:00:00Z',
+    });
+    await seedOrder(person, {
+      side: 'buy',
+      quantity: '10',
+      quote: '-5',
+      at: '2026-01-02T10:00:00Z',
+    });
+    await seedOrder(person, {
+      side: 'buy',
+      quantity: '1'.repeat(81),
+      quote: '10',
+      at: '2026-01-03T10:00:00Z',
+    });
+    await seedOrder(person, {
+      side: 'buy',
+      quantity: '10',
+      quote: '10',
+      commissions: [{ asset: 'ADA', amount: 'abc' }],
+      at: '2026-01-04T10:00:00Z',
+    });
+    await seedOrder(person, { side: 'buy', quantity: '7', quote: '7', at: '2026-01-05T10:00:00Z' });
+
+    const res = await numbersOf(person, person.bot.id as string);
+
+    expect(res.status).toBe(200);
+    expect(res.body.numbers.ordersLeftOut).toBe(4);
+    expect(res.body.numbers.trades.confirmedBuys).toBe(5);
+    expect(res.body.numbers.openPositions[0]).toMatchObject({ quantity: '7', cost: '7' });
+  });
+
+  it('keeps an unconfirmed order out of the ledger and counts it apart: `trades.unconfirmed` is the one sign that the numbers after it may be off (ADR-12, known limit 6)', async () => {
+    const person = await personWithBot();
+    await seedOrder(person, {
+      side: 'buy',
+      quantity: '100',
+      quote: '100',
+      at: '2026-01-01T10:00:00Z',
+    });
+    await seedOrder(person, { side: 'sell', status: 'unconfirmed', at: '2026-01-02T10:00:00Z' });
+    await seedOrder(person, {
+      side: 'buy',
+      quantity: '50',
+      quote: '100',
+      at: '2026-01-03T10:00:00Z',
+    });
+
+    const res = await numbersOf(person, person.bot.id as string);
+
+    expect(res.body.numbers.trades).toEqual({ ...NO_COUNTS, confirmedBuys: 2, unconfirmed: 1 });
+    // What the confirmed orders alone say: the unconfirmed sell is in no number.
+    expect(res.body.numbers.results).toEqual([]);
+    expect(res.body.numbers.openPositions[0]).toMatchObject({ quantity: '150', cost: '200' });
+  });
+
   it('counts the commissions: the coin taken by the buy, and one in a coin that is neither, left out', async () => {
     const person = await personWithBot();
     await seedOrder(person, {

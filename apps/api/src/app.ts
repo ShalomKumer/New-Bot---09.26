@@ -289,6 +289,7 @@ export const createApp = ({
   app.use(
     '/api/admin/bot-numbers',
     createAdminBotNumbersRouter({
+      env,
       service: createAdminBotNumbersService({ logger }),
       requireAuth: requireProductAuth,
     }),

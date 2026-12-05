@@ -145,7 +145,7 @@ describe('a sell the exchange closed part way', () => {
     expect(summary.openPositions[0]).toMatchObject({ quantity: '6', cost: '60' });
   });
 
-  it('cuts the share of the cost down ONCE, at the widest scale, so the result leans to the gain by less than a unit of it', () => {
+  it('cuts the share of the cost down ONCE, at the widest scale, so the result is off by less than a unit of it, in no fixed direction', () => {
     const summary = ledgerOf(
       buy('3', '10'),
       sell('1', '4', { status: 'partially_filled' }),
@@ -343,5 +343,31 @@ describe('an order the ledger cannot read', () => {
     expect(summary.ordersLeftOut).toBe(5);
     expect(summary.openPositions[0]).toMatchObject({ quantity: '10', cost: '10' });
     expect(summary.results).toEqual([]);
+  });
+});
+
+describe('orders the exchange closed part way', () => {
+  it('lets a sell closed part way take the dust an earlier sell in full left, without calling it beyond the record', () => {
+    const summary = ledgerOf(
+      buy('10', '100'),
+      sell('9', '99'),
+      buy('5', '50'),
+      sell('6', '66', { status: 'partially_filled' }),
+    ).summary(TESTNET);
+
+    // 9 sold for 99 against a cost of 90 = +9; then 5 of the 6 are the bot's (they brought 55 and cost 50) = +5; the 1 left over was the dust.
+    expect(summary.results).toEqual([{ quoteAsset: 'USDT', closedResult: '14', closedSells: 2 }]);
+    expect(summary.beyondRecorded).toEqual([]);
+    expect(summary.openPositions).toEqual([]);
+  });
+
+  it('counts a buy that was filled in part as a buy, and a later sell in full closes what it bought', () => {
+    const summary = ledgerOf(
+      buy('4', '40', { status: 'partially_filled' }),
+      sell('4', '48'),
+    ).summary(TESTNET);
+
+    expect(summary.results).toEqual([{ quoteAsset: 'USDT', closedResult: '8', closedSells: 1 }]);
+    expect(summary.openPositions).toEqual([]);
   });
 });

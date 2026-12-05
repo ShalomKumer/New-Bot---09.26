@@ -1,10 +1,13 @@
 import { Router, type RequestHandler } from 'express';
+import type { Env } from '../../platform/env.js';
 import { currentUser, idParam } from '../../platform/http/request-helpers.js';
 import { requireRole } from '../auth/middleware/auth.middleware.js';
 import { metaOf } from '../auth/middleware/request-meta.js';
+import { userRateLimit } from '../auth/middleware/rate-limit.js';
 import type { AdminBotNumbersService } from './admin-bot-numbers.service.js';
 
 export interface AdminBotNumbersRouterDependencies {
+  readonly env: Env;
   readonly service: AdminBotNumbersService;
   readonly requireAuth: RequestHandler;
 }
@@ -15,11 +18,14 @@ export interface AdminBotNumbersRouterDependencies {
  * so none is kept by any cache. The path is the PERSON's id, never a bot's: the operator reads people, as everywhere else.
  */
 export const createAdminBotNumbersRouter = ({
+  env,
   service,
   requireAuth,
 }: AdminBotNumbersRouterDependencies): Router => {
   const router = Router();
   router.use(requireAuth, requireRole('admin'));
+  // Each look walks every order of every bot of one person: a limit per admin, apart from the one for the whole server.
+  router.use(userRateLimit(env, 60, 15));
   router.use((_req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
