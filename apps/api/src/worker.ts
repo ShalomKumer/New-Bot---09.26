@@ -6,9 +6,10 @@ import { createAuditService } from './modules/audit/audit.service.js';
 import { createRealMoneyGate } from './modules/connections/network/real-money-gate.js';
 import { createKeyRejectedNotice } from './modules/engine/account-monitor/notify-key-rejected.js';
 import { runAccountMonitor } from './modules/engine/account-monitor/run-account-monitor.js';
+import { runBalanceReader } from './modules/engine/balance-reader/run-balance-reader.js';
 import { MAIL_TICK_MS } from './modules/mail-outbox/outbox.constants.js';
 import { sendDueMails } from './modules/mail-outbox/send-due-mails.js';
-import { MONITOR_TICK_MS } from './modules/engine/engine.constants.js';
+import { BALANCE_TICK_MS, MONITOR_TICK_MS } from './modules/engine/engine.constants.js';
 import { createEngineLoop, runTick } from './modules/engine/worker-loop.js';
 import { loadEncryptionKey } from './platform/crypto/secret-box.js';
 import { connectToDatabase, disconnectFromDatabase } from './platform/db/connection.js';
@@ -72,6 +73,13 @@ const start = async (): Promise<void> => {
     logger,
   });
   monitorLoop.start();
+  // The balance of each bot's sub-account, read after its orders and once a day (ADR-13): a loop of its own, so no order waits for a reading.
+  const balanceLoop = createEngineLoop({
+    tick: () => runBalanceReader({ adapters, encryptionKey, logger, now }),
+    intervalMs: BALANCE_TICK_MS,
+    logger,
+  });
+  balanceLoop.start();
   const mailLoop = createEngineLoop({
     tick: () => sendDueMails({ mailer: letters, logger, webAppUrl: env.WEB_APP_URL, now }),
     intervalMs: MAIL_TICK_MS,
@@ -95,7 +103,7 @@ const start = async (): Promise<void> => {
     void (async () => {
       try {
         // The step in progress finishes first, so a shutdown never abandons a half-done send.
-        await Promise.all([loop.stop(), monitorLoop.stop(), mailLoop.stop()]);
+        await Promise.all([loop.stop(), monitorLoop.stop(), balanceLoop.stop(), mailLoop.stop()]);
         await disconnectFromDatabase();
       } catch (error) {
         logger.error(

@@ -9,7 +9,8 @@ import { rescheduleOrder, settleOrder, statusOfPlaced } from './order-writes.js'
 /**
  * Records what the exchange says about an order we sent (a reply to the placement, or the answer to "do you have the order with our id?").
  * A final state is written: filled, partly filled, or - closed with nothing filled - rejected. An order the exchange still has open is not
- * over: it is asked about again soon, and ends `unconfirmed` if it stays open far too long. A traded order stamps the bot's last trade.
+ * over: it is asked about again soon, and ends `unconfirmed` if it stays open far too long. A traded order stamps the bot's last trade and marks its
+ * balance due for the reader (ADR-13).
  */
 export const settlePlaced = async (
   order: OrderRecord,
@@ -47,5 +48,9 @@ export const settlePlaced = async (
     });
     return;
   }
-  await ConnectionModel.updateOne({ _id: order.connectionId }, { $set: { lastTradeAt: now } });
+  // One write for both: the bot traded, and what its sub-account holds is not what the balance reader last read, so the reading is due now (ADR-13).
+  await ConnectionModel.updateOne(
+    { _id: order.connectionId },
+    { $set: { lastTradeAt: now, 'account.balanceDueAt': now } },
+  );
 };

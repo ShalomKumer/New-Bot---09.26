@@ -925,3 +925,39 @@ describe('a bot with no mode, or a manual one', () => {
     expect((await t.reload())?.status).toBe('pending');
   });
 });
+
+describe('the balance reader is told when an order of the bot ends', () => {
+  it('a filled order marks the bot due for a reading at that moment, in the same write as its last trade', async () => {
+    const t = await scene();
+    expect((await t.reloadBot())?.account.balanceDueAt).toBeUndefined();
+
+    await t.run();
+
+    const bot = await t.reloadBot();
+    expect(bot?.lastTradeAt).toEqual(now());
+    expect(bot?.account.balanceDueAt).toEqual(now());
+  });
+
+  it('an order that did not trade marks nothing: the account holds what it held', async () => {
+    const t = await scene({ balances: { USDT: '0', BTC: '0' } });
+
+    await t.run();
+
+    expect(await t.reload()).toMatchObject({ status: 'failed' });
+    expect((await t.reloadBot())?.account.balanceDueAt).toBeUndefined();
+  });
+
+  it('an order that is still open marks nothing yet, and one that ends unconfirmed marks the bot - it may have traded', async () => {
+    const t = await scene();
+    t.exchange.script = [{ type: 'open' }];
+
+    await t.run();
+    expect((await t.reloadBot())?.account.balanceDueAt).toBeUndefined();
+
+    advance(UNCONFIRMED_AFTER_MS);
+    await t.run();
+
+    expect(await t.reload()).toMatchObject({ status: 'unconfirmed' });
+    expect((await t.reloadBot())?.account.balanceDueAt).toEqual(now());
+  });
+});

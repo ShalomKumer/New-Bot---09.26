@@ -1,5 +1,6 @@
 import type { FailureKind, OrderSkipReason } from '@app/shared';
 import { enqueueMail } from '../../mail-outbox/enqueue-mail.js';
+import { markBalanceDue } from '../balance-reader/mark-balance-due.js';
 import {
   ORDER_UNCONFIRMED_REASONS,
   type OrderUnconfirmedReason,
@@ -82,7 +83,7 @@ const isMailedReason = (reason: UnconfirmedReason): reason is OrderUnconfirmedRe
  * An order that WAS sent, and what became of it was never learned. The record says so - it never says "no trade" when there may have been
  * one - and it is logged at error level and put on the record, because someone's account may hold a trade nobody has confirmed. Its owner is
  * told by a mail put in the outbox (docs/engine.md, ADR-9), only by the step that wrote the ending, and only for a reason that is the system's:
- * a bot that was deleted, moved or stopped by its owner needs no mail about the order it had in flight.
+ * a bot that was deleted, moved or stopped by its owner needs no mail about the order it had in flight. The bot's balance is marked due in every case.
  */
 export const endUnconfirmed = async (
   order: OrderRecord,
@@ -103,6 +104,8 @@ export const endUnconfirmed = async (
       status: 'unconfirmed',
       reason,
     });
+    // It may have traded, so what the sub-account holds may have changed: the balance is read again now (never throws, so never the ending's failure).
+    await markBalanceDue({ connectionId: order.connectionId, now: at, logger: ctx.logger });
     if (isMailedReason(reason)) {
       await enqueueMail(
         {
