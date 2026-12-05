@@ -922,6 +922,7 @@ describe('the list of actions', () => {
       'admin.users_list',
       'admin.user_view',
       'admin.consents_report',
+      'admin.bot_numbers',
       'admin.messages_list',
       'admin.message_handled',
     ] as const) {

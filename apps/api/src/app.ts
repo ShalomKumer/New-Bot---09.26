@@ -54,6 +54,8 @@ import { createContactRouter } from './modules/contact/contact.routes.js';
 import { createContactService } from './modules/contact/contact.service.js';
 import { createThreadsRouter } from './modules/contact/threads/threads.routes.js';
 import { createThreadsService } from './modules/contact/threads/threads.service.js';
+import { createAdminBotNumbersRouter } from './modules/admin-bot-numbers/admin-bot-numbers.routes.js';
+import { createAdminBotNumbersService } from './modules/admin-bot-numbers/admin-bot-numbers.service.js';
 import { createAdminUsersRouter } from './modules/admin-users/admin-users.routes.js';
 import { createAdminUsersService } from './modules/admin-users/admin-users.service.js';
 import { createAdminBotsRouter, createBotsCatalogRouter } from './modules/bots/bot.routes.js';
@@ -280,6 +282,14 @@ export const createApp = ({
     '/api/admin/users',
     createAdminUsersRouter({
       service: createAdminUsersService({ logger }),
+      requireAuth: requireProductAuth,
+    }),
+  );
+  // The numbers of a person's bots, read by the operator. The same gate, read only, every look recorded before it is answered.
+  app.use(
+    '/api/admin/bot-numbers',
+    createAdminBotNumbersRouter({
+      service: createAdminBotNumbersService({ logger }),
       requireAuth: requireProductAuth,
     }),
   );
