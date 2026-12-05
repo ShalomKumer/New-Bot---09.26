@@ -1,5 +1,6 @@
 import type { PlacedOrder } from '../../../exchanges/exchange-order.types.js';
 import { ConnectionModel } from '../../../platform/db/models.js';
+import { markBalanceDue } from '../balance-reader/mark-balance-due.js';
 import { RECHECK_AFTER_MS, UNCONFIRMED_AFTER_MS } from '../engine.constants.js';
 import { unconfirmedSince, type ExecutionContext, type OrderRecord } from './execution-context.js';
 import { auditOrderEnded } from './order-audit.js';
@@ -46,6 +47,8 @@ export const settlePlaced = async (
       status,
       reason: 'closed_unfilled',
     });
+    // The order may have sat open first, with its funds locked (the free balance read in that time is low), and they are free again: read it again.
+    await markBalanceDue({ connectionId: order.connectionId, now, logger: ctx.logger });
     return;
   }
   // One write for both: the bot traded, and what its sub-account holds is not what the balance reader last read, so the reading is due now (ADR-13).

@@ -54,13 +54,16 @@ export const storeReading = async (
 };
 
 /**
- * Records that a reading could not be made: the time of the failure (the last reading stays, and the numbers say a later try failed), and
- * a new due time an hour on - on the same terms as `storeReading`, so an order that ended meanwhile keeps the bot due at once.
+ * Records that a reading could not be made: the time of the failure (the last reading stays, and the numbers say a later try failed) - only
+ * while this claim is still the bot's latest - and a new due time an hour on, on the same terms as `storeReading`, so an order that ended
+ * meanwhile keeps the bot due at once.
  */
 export const storeFailure = async (target: Target, failedAt: Date): Promise<void> => {
-  await ConnectionModel.updateOne(stillOnAccount(target), {
-    $set: { 'account.balanceFailedAt': failedAt },
-  });
+  // Only while this claim is still the bot's latest: a failure that arrives after a newer claim has begun must not call a newer reading old.
+  await ConnectionModel.updateOne(
+    { ...stillOnAccount(target), 'account.balanceClaimedAt': target.claimedAt },
+    { $set: { 'account.balanceFailedAt': failedAt } },
+  );
   await ConnectionModel.updateOne(
     { ...stillOnAccount(target), 'account.balanceDueAt': target.leaseUntil },
     { $set: { 'account.balanceDueAt': new Date(failedAt.getTime() + BALANCE_RETRY_AFTER_MS) } },

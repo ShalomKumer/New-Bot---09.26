@@ -947,6 +947,16 @@ describe('the balance reader is told when an order of the bot ends', () => {
     expect((await t.reloadBot())?.account.balanceDueAt).toBeUndefined();
   });
 
+  it('an order the exchange closed with nothing filled marks the bot too: the funds it locked while it was open are free again', async () => {
+    const t = await scene();
+    t.exchange.script = [{ type: 'closed', executedQuantity: '0' }];
+
+    await t.run();
+
+    expect(await t.reload()).toMatchObject({ status: 'rejected', error: 'closed_unfilled' });
+    expect((await t.reloadBot())?.account.balanceDueAt).toEqual(now());
+  });
+
   it('an order that is still open marks nothing yet, and one that ends unconfirmed marks the bot - it may have traded', async () => {
     const t = await scene();
     t.exchange.script = [{ type: 'open' }];
