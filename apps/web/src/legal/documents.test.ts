@@ -50,10 +50,10 @@ const PUBLISHED: Readonly<Record<LegalDocument, readonly { version: string; sha2
       version: '2026-11-25',
       sha256: 'ebbe834f76f955918c4d97e9371ca293c4b048644b51ef492c522957f960d3d8',
     },
-    // The numbers of a bot (computed from confirmed orders, shown to the person and to the operator, every look of the operator recorded), and the refused key as a reason an order waits - iron rule L1.
+    // The numbers of a bot (computed from confirmed orders, shown to the person and to the operator, every look of the operator recorded), the balance of a bot (read from the exchange after its orders and once a day, stored with the time it was read), and the refused key as a reason an order waits - iron rule L1. The entry was not published when the balance was added to it (same day, 2026-12-05, no server was running on it), so its fingerprint moved.
     {
       version: '2026-12-05',
-      sha256: '1c7dcc071a8b7a4241e0967f919b46e0a436df4f8ded9ab2f5e930b9d2141eae',
+      sha256: 'b20b32805b00eff5cac590a197f01960cb56df27acfc1cfcd03ec03a87659247',
     },
   ],
   risk: [

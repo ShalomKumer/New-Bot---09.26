@@ -1,15 +1,17 @@
 import type { Types } from 'mongoose';
-import type { BotNumbers, ExchangeNetwork } from '@app/shared';
+import type { BotBalance, BotNumbers, ExchangeNetwork } from '@app/shared';
 import { OrderModel } from '../../platform/db/models.js';
 import { isSet } from '../../platform/is-set.js';
 import { createLedger } from './ledger.js';
 import { countTrades } from './trade-counts.js';
 
-/** The bot the numbers are of: its id and where it trades NOW. Nothing of its key is ever read. */
+/** The bot the numbers are of: its id, where it trades NOW and what the balance reader last read of it. Nothing of its key is ever read. */
 export interface BotRef {
   readonly id: Types.ObjectId;
   readonly network: ExchangeNetwork;
   readonly accountExchangeUid: string;
+  /** The reading of the bot's present sub-account (`balanceOf`), `null` when none. It is not computed here: the numbers of the orders are. */
+  readonly balance: BotBalance | null;
 }
 
 /**
@@ -83,6 +85,7 @@ export const readBotNumbers = async (bot: BotRef): Promise<BotNumbers> => {
   });
   return {
     network: bot.network,
+    balance: bot.balance,
     trades,
     results: summary.results,
     openPositions: summary.openPositions,

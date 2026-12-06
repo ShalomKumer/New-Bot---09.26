@@ -254,6 +254,7 @@ address that verified meanwhile does not outlive its account); a release does no
   (`feature/engine-manual-api`). Both are classified field by field, so a field added later is not exported by default: `error` and
   `exchangeResponse` of an order stay out, and so does `orderWrittenAt` of a proposal. Proposals are erased with the bot and with the account.
 - **The numbers of a bot** (`feature/engine-bot-numbers`, ADR-12): an order also holds the two coins of its symbol (`baseAsset`, `quoteAsset`) and every commission of its fill (`commissions.amount`, `commissions.asset`), all in the person's copy. The numbers that are made of them are computed on every read, shown to the person and to the operator, and stored nowhere.
+- **The balance of a bot** (`feature/engine-bot-balance`, ADR-13): the bot's `account` also holds what the balance reader read from the person's own sub-account - the coin the bot buys with and the free amount (`account.balance.asset`, `.free`, `.readAt`) - and the reader's three stamps (`account.balanceDueAt`, `balanceClaimedAt`, `balanceFailedAt`). All six are classified in the map, are in the person's copy, are shown to the person and to the operator through the bot's numbers (the stamps never are), and go with the bot; moving the bot to another sub-account erases them with the old account.
 
 ## Tests
 

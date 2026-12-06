@@ -1,13 +1,7 @@
-import { exchangeIdSchema, exchangeNetworkSchema } from '@app/shared';
 import type { ExchangeAdapter, ExchangeAdapterRegistry } from '../../../exchanges/adapter.js';
 import type { Logger } from '../../../platform/logger.js';
 import type { AuditService } from '../../audit/audit.service.js';
-import {
-  isAnswering,
-  marketKey,
-  readHealth,
-  type Market,
-} from '../../exchange-health/exchange-health.js';
+import { answeringMarkets } from '../../exchange-health/answering-markets.js';
 import { loadKeyedCredentials } from '../execution/load-credentials.js';
 import {
   pauseForRejectedKey,
@@ -32,19 +26,6 @@ export interface AccountMonitorDependencies {
 export interface AccountMonitorResult {
   readonly checked: boolean;
 }
-
-/** Every market this deployment has an adapter for and that answers: a bot of another market is not asked about, and neither is one whose exchange is down. */
-const answeringMarkets = async (
-  adapters: ExchangeAdapterRegistry<ExchangeAdapter>,
-): Promise<Market[]> => {
-  const health = await readHealth();
-  return exchangeIdSchema.options.flatMap((exchange) =>
-    exchangeNetworkSchema.options
-      .filter((network) => adapters.resolve(exchange, network) !== undefined)
-      .filter((network) => isAnswering(health.get(marketKey({ exchange, network }))))
-      .map((network) => ({ exchange, network })),
-  );
-};
 
 /**
  * One step of the account monitor (docs/engine.md, "The account monitor"): takes the one running bot whose check is longest overdue, asks its
