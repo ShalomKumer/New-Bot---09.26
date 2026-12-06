@@ -32,13 +32,14 @@ import { BotHeader } from './BotHeader.js';
 import { HeldOrderCard } from './HeldOrderCard.js';
 import { LastDecision } from './LastDecision.js';
 import { ModeDialog } from './ModeDialog.js';
+import { BotNumbersSection } from './numbers/BotNumbersSection.js';
 import { ProposalCard } from './ProposalCard.js';
 import { useBotPage } from './useBotPage.js';
 
 /**
- * One bot's page (docs/design/data-pages.md, "The bot page"; the numbers and the trades are stage 6): who the bot is, how it trades, the orders
- * that wait for the person after their exchange did not answer (of a manual bot and of an automatic one), for a manual bot the proposal that
- * waits, and what became of the last decision. What waits has the page's filled button: sending the order, or approving the proposal. The
+ * One bot's page (docs/design/data-pages.md, "The bot page"; the list of trades is a later branch of stage 6): who the bot is, how it trades, the
+ * orders that wait for the person after their exchange did not answer (of a manual bot and of an automatic one), for a manual bot the proposal that
+ * waits, what became of the last decision, and the numbers of the bot (`BotNumbersSection`, which reads its own data). What waits has the page's filled button: sending the order, or approving the proposal. The
  * link "שינוי מצב המסחר" opens the dialog; the page is open to an account that has not accepted the newest documents (seeing, deciding
  * and stopping are never closed to the owner; only turning a bot to automatic is, and the answer says so).
  */
@@ -181,6 +182,9 @@ export const BotPage = () => {
             {ready !== null && ready.last !== null && (
               <LastDecision ref={decisionLine} last={ready.last} />
             )}
+
+            {/* The numbers ask for themselves: a decision that waits is on the page whether or not they can be read. */}
+            <BotNumbersSection connectionId={connection.id} running={state === 'running'} />
 
             <ModeDialog
               open={dialogOpen}
