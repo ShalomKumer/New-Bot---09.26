@@ -18,13 +18,14 @@ export interface HistoryRowProps {
 /**
  * One signal: the side in words (a quiet flag with no icon and no colour, so a side is never read as a gain or a loss), the moment the site
  * received it and the price that came with it. A row is facts: it has nothing about what the signal earned. It is focusable by script only,
- * so that the focus can land on the first row a page adds when that page leaves no button behind.
+ * so that the focus can land on the first row a page adds when that page leaves no button behind - and it keeps the ring of the focus (drawn
+ * inside the card, as the rows of the security log do), because a keyboard user must see where the focus went (iron rule A3, WCAG 2.4.7).
  */
 export const HistoryRow = ({ signal, currentSymbol }: HistoryRowProps) => (
   <li
     id={historyRowId(signal.id)}
     tabIndex={-1}
-    className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 outline-none"
+    className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 focus-visible:outline-offset-[-4px]"
   >
     <div className="flex flex-wrap items-center gap-3">
       <Flag kind="quiet">{SIDE_WORDS[signal.action]}</Flag>

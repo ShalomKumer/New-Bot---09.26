@@ -302,6 +302,15 @@ describe("StrategyHistorySection - the history of a strategy's signals", () => {
       await waitFor(() => expect(rowsOf()[1]).toHaveFocus());
     });
 
+    it('keeps the ring of the focus on a row, so a keyboard user sees where it went (WCAG 2.4.7)', async () => {
+      await renderSection({ first: firstPage([sampleSignalRow()]) });
+
+      const [row] = rowsOf();
+      expect(row).toHaveAttribute('tabindex', '-1');
+      expect(row!.className).not.toContain('outline-none');
+      expect(row!.className).toContain('focus-visible:outline-offset-[-4px]');
+    });
+
     it('keeps the focus on the button while there is another page', async () => {
       const user = userEvent.setup();
       const { route } = await renderSection({

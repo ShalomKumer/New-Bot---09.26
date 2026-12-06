@@ -41,9 +41,10 @@ export const HistoryCounters = ({ summary }: { readonly summary: StrategySignals
       {summary.lastAt === null ? (
         <NotYet />
       ) : (
-        <CardValue>
+        // A moment is longer than a count: at the size of the numbers it breaks over three lines, so it is set in the size of a field.
+        <p className="text-field leading-snug font-semibold">
           <Moment iso={summary.lastAt} />
-        </CardValue>
+        </p>
       )}
     </NumberCard>
   </NumberCards>
