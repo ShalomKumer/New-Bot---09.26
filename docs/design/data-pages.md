@@ -180,3 +180,17 @@ The mode step, the bot's page with the proposal card, the dialog that changes th
 - **The page of a bot is open while documents wait to be accepted**, like the bots page: seeing, deciding and stopping are never closed; only turning a bot to automatic is, and the dialog says so in words.
 - **A bot with no mode** (made before the choice existed) says so, honestly, and its dialog offers manual first.
 - **Not seen:** the start path, the bot's page and the dialog in a signed-in browser, a real screen reader, a phone. The radio cards were walked in the development gallery (light and dark, 375 px, keyboard).
+
+## What stage 6 built (`feature/web-bot-numbers`, 2026-12-06)
+
+The four numbers on the bot's page, the money row of the home and the operator's card (`docs/engine.md`, "What `feature/web-bot-numbers` built", has the files and the rules). What the sketches could not show, decided while building:
+
+- **The numbers ask for themselves, apart from the page.** A bot's page keeps its decision and its proposal whether or not the numbers can be read; the section has its own heading in every state, and its error is the quiet card (no orange: the page has one filled button, and it is for what waits).
+- **The home's row is for a person who has bots and has accepted the documents** - nobody else asks. It has no number of its own for the whole person: there is one block per network, because testnet and real money are never one sum, and the heading of each says which and how many bots.
+- **A sum says how many bots it is made of, and when the oldest reading was.** Bots that were never read are counted aloud, and the card's edge is the dark "to notice" edge, with the words beside it.
+- **The notice about an order of unknown outcome belongs to its block**: beside the bot's four cards, and in each network's block of the home, with an id of its own; the cards it qualifies (the result, and the open position on the bot's page) point at it.
+- **A result smaller than the last digit is "of less than"**, with the sign in the words (a loss of less than 0.01 USDT), never 0 and never a figure with a sign it does not have.
+- **A negative balance is not shown as a figure** (a balance is never negative; the card says it cannot show it, in words).
+- **The operator's card asks only on a press.** Every look is recorded, so the page never looks on its own; the totals appear only when there is more than one bot, because one bot's totals would only repeat its cards.
+- **Not built:** the list of trades (its own branch), a percent, a live value, a chart.
+- **Not seen:** a signed-in browser against a real API, a real screen reader, a phone. The three places were walked through a temporary page with fake answers (desktop, 375 px, dark, loading, the card of the error, the operator's press); that page is not in the repository.

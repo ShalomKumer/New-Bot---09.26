@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { textActionClassName } from '../../../dna/ui/buttons/buttonStyles.js';
 import { HOME_HEADINGS, HOME_HELP_LINKS, HOME_HELP_TEXT } from '../../../home/content.js';
-import { SECTION_HEADING } from '../sectionStyles.js';
+import { SECTION_HEADING } from '../../../dna/ui/headingStyles.js';
 
 /** For whoever cannot get in, or did not find what they wanted: the help page and writing to the operator, as quiet 44 px links. */
 export const HelpSection = () => (

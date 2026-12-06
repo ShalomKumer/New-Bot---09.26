@@ -12,6 +12,12 @@ import {
 } from '../../../lib/bots/botWords.js';
 import { SITE_NAME } from '../../../lib/site.js';
 import { botOf } from '../../../test/everyBot.js';
+import {
+  createFakeBotNumbersClient,
+  sampleNetworkTotals,
+  samplePersonNumbers,
+  type FakeBotNumbersClient,
+} from '../../../test/fakeBotNumbersClient.js';
 import { createFakeBotsClient } from '../../../test/fakeBotsClient.js';
 import { renderApp } from '../../../test/render.js';
 import { PRICE_WORDS, PROMISES } from '../../../test/words.js';
@@ -35,12 +41,14 @@ const RUNNING_TOO = named('c3', 'SOL קצר', botOf('active', 'active', true));
 const renderPanel = (
   bots: readonly Connection[] | 'never',
   props: Partial<ControlPanelProps> = {},
+  botNumbersClient: FakeBotNumbersClient = createFakeBotNumbersClient(),
 ) => {
   const botsClient = createFakeBotsClient();
   if (bots === 'never') botsClient.listConnections.mockReturnValue(new Promise(() => undefined));
   else botsClient.listConnections.mockResolvedValue([...bots]);
   renderApp(<ControlPanel displayName="נועה" documentsPending={false} {...props} />, {
     botsClient,
+    botNumbersClient,
   });
   return botsClient;
 };
@@ -135,14 +143,19 @@ describe('ControlPanel - the bots (docs/design/home.md, "The control panel", the
     expect(off.querySelector('svg')).not.toBeNull();
   });
 
-  it('has one h1, one h2 for the section of the bots and one h3 for each bot, and no level skipped', async () => {
-    renderPanel([RUNNING, OFF, RUNNING_TOO]);
+  it('has one h1, one h2 for each section (the numbers and the bots), one h3 for each network and each bot, and no level skipped', async () => {
+    const botNumbersClient = createFakeBotNumbersClient();
+    botNumbersClient.forPerson.mockResolvedValue(
+      samplePersonNumbers({ totals: { networks: [sampleNetworkTotals({ bots: 3 })] } }),
+    );
+    renderPanel([RUNNING, OFF, RUNNING_TOO], {}, botNumbersClient);
 
     await screen.findByRole('heading', { level: 3, name: 'ETH סווינג' });
+    await screen.findByRole('heading', { level: 3, name: /3 בוטים/ });
     const levels = within(screen.getByRole('main'))
       .getAllByRole('heading')
       .map((heading) => heading.tagName);
-    expect(levels).toEqual(['H1', 'H2', 'H3', 'H3', 'H3']);
+    expect(levels).toEqual(['H1', 'H2', 'H3', 'H2', 'H3', 'H3', 'H3']);
     expect(screen.getByRole('region', { name: 'הבוטים שלי' })).toBeInTheDocument();
   });
 

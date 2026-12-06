@@ -61,6 +61,15 @@ as a flag (`BotStatePill`) and the way to the guide's editor and back (`guideEdi
 of dots is `dna/flow/StepTimeline.tsx`; the tile and the chips are `dna/trading/`. The guide's editor is its own page, `/guides/:exchange/edit`,
 behind the admin guard, and is in the new look (`pages/guides/`: the editor, a card for each step and each item, the draft and the save in two hooks, `guideProblems.ts` for what is missing field by field); leaving it with unsaved changes is held by `hooks/useLeaveGuard.ts`, which needs the data router (ADR-2) and never holds a signed-out person. The time frame of a strategy is a select of a list the operator keeps on the server (`trading/timeframes/`: the field, its two hooks, the words and the draft logic; the select and the editor of the list are `dna/trading/`), on the create page and in the operator's panel. `dna/form/ErrorSummary.tsx` is the list of links that ends a long form. A test that waits for a page to load uses `test/loading.ts` (the DNA's loading state has no name of its own). **The operator's pages** (`pages/admin/`, branch 9) are in the new look: a list with a panel is drawn from one place that knows the width (`hooks/useWideScreen.ts`, 900 px, read before the first paint; a test that wants the wide layout stubs it with `test/stubScreenWidth.ts`), the record the panel shows is `hooks/useListSelection.ts`, and `hooks/useKeepFocusAcrossSwitch.ts` keeps the focus on the same record when the window crosses the width. The pieces are `dna/admin/` (`RowsCard`, `PickRow`, `SplitView` and `SidePanel`, `NumberTile` and `ShareBar`, `SectionCard`, `RecordNote`, `PlainText`, `AdminPage`), `dna/ui/Facts.tsx` and `dna/ui/Moment.tsx`; the words the screens share for what an account holds are `pages/admin/labels.ts`.
 
+The numbers of a bot (stage 6, `docs/engine.md`, "What `feature/web-bot-numbers` built") are in three places that share their cards: `trading/numbers/` holds the cards and
+what qualifies them (`BotNumberCards`, `BalanceCard`, `ResultCard`, `TradesCard`, `PositionCard`, `NetworkNumbers`, `BalanceSumCard`, `NumbersNotes`,
+`UnconfirmedNotice`), `dna/money/` the card itself (`NumberCard`, `NumberCards`, `CardValue`) and the written amount (`AssetAmount`, `SignedAmount`), `lib/money/` how an
+amount is rounded for display (`formatAmount`: a decimal STRING through `BigInt`, never `Number`) and its words, and `lib/bot-numbers/` every sentence
+(`numbersWords.ts`, `operatorWords.ts`) and the load states (`numbersLoad.ts`). The three places are `pages/bot/numbers/` (the section of the bot's page), `pages/home/panel/MoneyRow.tsx`
+(the home's row, mounted only for a person who has bots and has accepted the documents) and `pages/admin/users/PersonNumbers.tsx` (the operator's card, which asks for nothing until
+a button is pressed). Each reads for itself through its own hook, so numbers that cannot be read never hide anything else on the page; each keeps its section heading in
+every state, so a retry has somewhere to put the focus.
+
 The account page (`pages/account/`, `docs/design/account.md`) is three tabs: `account/tabs.ts` names them and their address (`/account`,
 `/account?tab=security`, `/account?tab=data`; anything else is the first), `dna/ui/tabs/` is the tablist and its panels, and
 `dna/document/IndexedSections.tsx` is a tab's cards with their index. All three panels stay in the page and the ones not chosen are
@@ -310,7 +319,7 @@ again - it never touches `localStorage` or a log.
 at a given route (a path, or a location with state), on the router the app has in the browser: a data router with one catch-all
 route (`createMemoryRouter`; `appRouter.tsx`, `docs/design/foundations.md`, ADR-2), so `useBlocker` works and a page is met after a
 navigation with `findBy...`; `src/test/renderAppRoutes.tsx` renders the whole `App` on the same route table, with a fake of every client; `src/test/fakeAuthClient.ts`,
-`src/test/fakeBotsClient.ts` and `src/test/fakeAdminUsersClient.ts` give spy-backed clients that start signed out / empty. Pages are
+`src/test/fakeBotsClient.ts` and `src/test/fakeAdminUsersClient.ts` give spy-backed clients that start signed out / empty; `src/test/fakeBotNumbersClient.ts` gives the two clients of the numbers (a person with no bots, a bot never read) and the samples to build an answer from. Pages are
 tested through the DOM (labels, roles, accessible descriptions), never through implementation
 details. `src/test/availability.ts` says what a held control looks like: `expectUnavailable` /
 `expectAvailable` for a `Button` (`aria-disabled`; jest-dom's `toBeDisabled` does not see it) and

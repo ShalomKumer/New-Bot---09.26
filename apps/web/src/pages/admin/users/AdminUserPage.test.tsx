@@ -10,6 +10,7 @@ import {
   sampleAdminUser,
   sampleAdminUserDetail,
 } from '../../../test/fakeAdminUsersClient.js';
+import { createFakeAdminBotNumbersClient } from '../../../test/fakeBotNumbersClient.js';
 import { loadingStatus } from '../../../test/loading.js';
 import { renderApp } from '../../../test/render.js';
 import { stubScreenWidth } from '../../../test/stubScreenWidth.js';
@@ -384,14 +385,28 @@ describe('AdminUserPage', () => {
           ),
       });
 
-    it('puts the bots before the consents: what the operator is asked most comes first', async () => {
+    it('puts the bots, and their numbers, before the consents: what the operator is asked most comes first', async () => {
       renderPage(rich());
       await waitFor(() => section('חשבון'));
 
       const names = screen
         .getAllByRole('heading', { level: 2 })
         .map((heading) => heading.textContent);
-      expect(names).toEqual(['חשבון', 'בוטים', 'הסכמות', 'אירועי אבטחה אחרונים']);
+      expect(names).toEqual(['חשבון', 'בוטים', 'מספרי הבוטים', 'הסכמות', 'אירועי אבטחה אחרונים']);
+    });
+
+    it('asks for the numbers of the bots only when the operator presses, never when the page opens', async () => {
+      const adminBotNumbersClient = createFakeAdminBotNumbersClient();
+      renderApp(
+        <Routes>
+          <Route path="/admin/users/:id" element={<AdminUserPage />} />
+        </Routes>,
+        { route: `/admin/users/${ID}`, adminUsersClient: rich(), adminBotNumbersClient },
+      );
+      await waitFor(() => section('חשבון'));
+
+      expect(screen.getByRole('button', { name: 'הצגת המספרים של הבוטים' })).toBeVisible();
+      expect(adminBotNumbersClient.ofPerson).not.toHaveBeenCalled();
     });
 
     it('says that the look was recorded only once the page has loaded, never while it loads or when it did not', async () => {
