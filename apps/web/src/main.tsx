@@ -2,10 +2,12 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router';
 import { createAdminAuditClient } from './api/adminAuditClient.js';
+import { createAdminBotNumbersClient } from './api/adminBotNumbersClient.js';
 import { createAdminConsentsClient } from './api/adminConsentsClient.js';
 import { createAdminMessagesClient } from './api/adminMessagesClient.js';
 import { createAdminUsersClient } from './api/adminUsersClient.js';
 import { createAuthClient } from './api/authClient.js';
+import { createBotNumbersClient } from './api/botNumbersClient.js';
 import { createBotsClient } from './api/botsClient.js';
 import { createContactClient } from './api/contactClient.js';
 import { createHttpClient } from './api/http.js';
@@ -34,6 +36,8 @@ const threadsClient = createThreadsClient({ http });
 const proposalsClient = createProposalsClient({ http });
 const heldOrdersClient = createHeldOrdersClient({ http });
 const exchangeStatusClient = createExchangeStatusClient({ http });
+const botNumbersClient = createBotNumbersClient({ http });
+const adminBotNumbersClient = createAdminBotNumbersClient({ http });
 
 // A data router, for `useBlocker` only (docs/design/foundations.md, ADR-2): the app is one catch-all route.
 const router = createAppRouter({
@@ -48,6 +52,8 @@ const router = createAppRouter({
   proposalsClient,
   heldOrdersClient,
   exchangeStatusClient,
+  botNumbersClient,
+  adminBotNumbersClient,
   sessionSync: createBroadcastSessionSync(),
 });
 

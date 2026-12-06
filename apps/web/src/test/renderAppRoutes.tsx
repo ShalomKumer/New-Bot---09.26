@@ -9,6 +9,10 @@ import { createFakeAdminConsentsClient } from './fakeAdminConsentsClient.js';
 import { createFakeAdminMessagesClient } from './fakeAdminMessagesClient.js';
 import { createFakeAdminUsersClient } from './fakeAdminUsersClient.js';
 import { createFakeAuthClient } from './fakeAuthClient.js';
+import {
+  createFakeAdminBotNumbersClient,
+  createFakeBotNumbersClient,
+} from './fakeBotNumbersClient.js';
 import { createFakeBotsClient } from './fakeBotsClient.js';
 import { createFakeContactClient } from './fakeContactClient.js';
 import { createFakeProposalsClient } from './fakeProposalsClient.js';
@@ -29,6 +33,8 @@ export const fakeAppProps = (overrides: Partial<AppProps> = {}): AppProps => ({
   proposalsClient: createFakeProposalsClient(),
   heldOrdersClient: createFakeHeldOrdersClient(),
   exchangeStatusClient: createFakeExchangeStatusClient(),
+  botNumbersClient: createFakeBotNumbersClient(),
+  adminBotNumbersClient: createFakeAdminBotNumbersClient(),
   ...overrides,
 });
 

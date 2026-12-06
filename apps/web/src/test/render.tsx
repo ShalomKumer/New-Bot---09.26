@@ -4,10 +4,12 @@ import type { ReactElement } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import type { InitialEntry } from 'react-router';
 import type { AdminAuditClient } from '../api/adminAuditClient.js';
+import type { AdminBotNumbersClient } from '../api/adminBotNumbersClient.js';
 import type { AdminConsentsClient } from '../api/adminConsentsClient.js';
 import type { AdminMessagesClient } from '../api/adminMessagesClient.js';
 import type { AdminUsersClient } from '../api/adminUsersClient.js';
 import type { AuthClient } from '../api/authClient.js';
+import type { BotNumbersClient } from '../api/botNumbersClient.js';
 import type { BotsClient } from '../api/botsClient.js';
 import type { ContactClient } from '../api/contactClient.js';
 import type { ProposalsClient } from '../api/proposalsClient.js';
@@ -16,11 +18,13 @@ import type { ExchangeStatusClient } from '../api/exchangeStatusClient.js';
 import type { ThreadsClient } from '../api/threadsClient.js';
 import type { SessionSync } from '../lib/sessionSync.js';
 import { AdminAuditClientProvider } from '../contexts/AdminAuditClientContext.js';
+import { AdminBotNumbersClientProvider } from '../contexts/AdminBotNumbersClientContext.js';
 import { AdminConsentsClientProvider } from '../contexts/AdminConsentsClientContext.js';
 import { AdminMessagesClientProvider } from '../contexts/AdminMessagesClientContext.js';
 import { AdminUsersClientProvider } from '../contexts/AdminUsersClientContext.js';
 import { AnnouncerProvider } from '../contexts/AnnouncerContext.js';
 import { AuthProvider } from '../contexts/AuthContext.js';
+import { BotNumbersClientProvider } from '../contexts/BotNumbersClientContext.js';
 import { BotsClientProvider } from '../contexts/BotsClientContext.js';
 import { ContactClientProvider } from '../contexts/ContactClientContext.js';
 import { ProposalsClientProvider } from '../contexts/ProposalsClientContext.js';
@@ -35,6 +39,10 @@ import { createFakeAdminConsentsClient } from './fakeAdminConsentsClient.js';
 import { createFakeAdminMessagesClient } from './fakeAdminMessagesClient.js';
 import { createFakeAdminUsersClient } from './fakeAdminUsersClient.js';
 import { createFakeAuthClient } from './fakeAuthClient.js';
+import {
+  createFakeAdminBotNumbersClient,
+  createFakeBotNumbersClient,
+} from './fakeBotNumbersClient.js';
 import { createFakeBotsClient } from './fakeBotsClient.js';
 import { createFakeContactClient } from './fakeContactClient.js';
 import { createFakeProposalsClient } from './fakeProposalsClient.js';
@@ -55,6 +63,8 @@ export interface RenderAppOptions {
   readonly proposalsClient?: ProposalsClient;
   readonly heldOrdersClient?: HeldOrdersClient;
   readonly exchangeStatusClient?: ExchangeStatusClient;
+  readonly botNumbersClient?: BotNumbersClient;
+  readonly adminBotNumbersClient?: AdminBotNumbersClient;
   /** The line to the other tabs; nobody by default. */
   readonly sessionSync?: SessionSync;
 }
@@ -75,6 +85,8 @@ export const renderApp = (
     proposalsClient = createFakeProposalsClient(),
     heldOrdersClient = createFakeHeldOrdersClient(),
     exchangeStatusClient = createFakeExchangeStatusClient(),
+    botNumbersClient = createFakeBotNumbersClient(),
+    adminBotNumbersClient = createFakeAdminBotNumbersClient(),
     sessionSync,
   }: RenderAppOptions = {},
 ): RenderResult => {
@@ -91,11 +103,15 @@ export const renderApp = (
                       <ProposalsClientProvider client={proposalsClient}>
                         <HeldOrdersClientProvider client={heldOrdersClient}>
                           <ExchangeStatusClientProvider client={exchangeStatusClient}>
-                            <UnreadCountProvider>
-                              <WaitingDecisionsProvider>
-                                <AnnouncerProvider>{ui}</AnnouncerProvider>
-                              </WaitingDecisionsProvider>
-                            </UnreadCountProvider>
+                            <BotNumbersClientProvider client={botNumbersClient}>
+                              <AdminBotNumbersClientProvider client={adminBotNumbersClient}>
+                                <UnreadCountProvider>
+                                  <WaitingDecisionsProvider>
+                                    <AnnouncerProvider>{ui}</AnnouncerProvider>
+                                  </WaitingDecisionsProvider>
+                                </UnreadCountProvider>
+                              </AdminBotNumbersClientProvider>
+                            </BotNumbersClientProvider>
                           </ExchangeStatusClientProvider>
                         </HeldOrdersClientProvider>
                       </ProposalsClientProvider>
