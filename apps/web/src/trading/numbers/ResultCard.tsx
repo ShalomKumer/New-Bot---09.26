@@ -1,13 +1,13 @@
 import type { BotQuoteResult } from '@app/shared';
-import { CardValue, NotYet } from '../../../dna/money/CardValue.js';
-import { NumberCard } from '../../../dna/money/NumberCard.js';
-import { SignedAmount } from '../../../dna/money/SignedAmount.js';
+import { CardValue, NotYet } from '../../dna/money/CardValue.js';
+import { NumberCard } from '../../dna/money/NumberCard.js';
+import { SignedAmount } from '../../dna/money/SignedAmount.js';
 import {
   closedSellsNote,
   RESULT_LABEL,
   RESULT_LEAVES_OPEN_OUT,
   RESULT_NOT_YET,
-} from '../../../lib/bot-numbers/numbersWords.js';
+} from '../../lib/bot-numbers/numbersWords.js';
 
 export interface ResultCardProps {
   /** One per quote coin: a result in one coin is never added to a result in another. */

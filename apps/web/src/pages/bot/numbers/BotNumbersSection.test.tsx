@@ -340,6 +340,14 @@ describe('BotNumbersSection - the numbers of one bot', () => {
         words.ordersLeftOutNote(4),
         words.closedSellsNote(1, null),
         words.closedSellsNote(3, 'USDT'),
+        // The home's totals say the same things about the same numbers.
+        words.networkHeading('testnet', 1),
+        words.networkHeading('mainnet', 4),
+        words.networkListLabel('mainnet'),
+        words.balanceSumNote(1, null),
+        words.balanceSumNote(4, 'USDT'),
+        words.balancesPartialNote(1),
+        words.balancesPartialNote(4),
       ];
 
       for (const sentence of sentences) {

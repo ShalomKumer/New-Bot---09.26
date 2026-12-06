@@ -100,3 +100,42 @@ export const ordersLeftOutNote = (count: number): string =>
   count === 1
     ? 'הוראה מאושרת אחת לא נכללה במספרים: היא נעשתה לפני שהמטבעות נרשמו, או שסכומה לא נקרא.'
     : `${count} הוראות מאושרות לא נכללו במספרים: הן נעשו לפני שהמטבעות נרשמו, או שסכומן לא נקרא.`;
+
+// ---- The home: the totals of all the bots ----
+
+export const HOME_NUMBERS_HEADING = 'המספרים של הבוטים';
+
+/**
+ * Every network is its own block and is never added to another (testnet is play money): the heading says which one and how many bots are on
+ * it.
+ */
+export const networkHeading = (network: ExchangeNetwork, bots: number): string =>
+  `${NETWORK_WORDS[network]} · ${bots === 1 ? 'בוט אחד' : `${bots} בוטים`}`;
+
+/** The name of the list of cards of one network, for a screen reader. */
+export const networkListLabel = (network: ExchangeNetwork): string =>
+  `יתרה, תוצאה סגורה ועסקאות - ${NETWORK_WORDS[network]}`;
+
+/** What the totals are as of, and that the networks are apart. Said once for the whole section: a page left open does not update itself. */
+export const HOME_NUMBERS_AS_OF =
+  'המספרים נטענו כשהדף נפתח, ומחולקים לפי הרשת שכל בוט פועל בה עכשיו: רשת ניסיון וכסף אמיתי לא נספרים יחד. הסכומים מעוגלים לתצוגה בלבד, והחישוב עצמו מדויק. הפירוט של כל בוט בדף שלו.';
+
+export const BALANCES_LABEL = 'יתרה בתת־החשבונות';
+
+/** None of the bots on the network was ever read: the words, never a zero. */
+export const BALANCES_NONE_READ =
+  'עוד לא נקראה יתרה של אף בוט ברשת הזאת. היא נקראת מהבורסה אחרי הוראה של בוט, ופעם ביום כל עוד הבוט פועל.';
+
+/** How many bots a sum is made of, with the coin when the bots hold more than one. */
+export const balanceSumNote = (bots: number, asset: string | null): string => {
+  const made = bots === 1 ? 'היתרה של בוט אחד' : `סכום היתרות של ${bots} בוטים`;
+  return `${asset === null ? '' : `ב־${asset}: `}${made}.`;
+};
+
+export const BALANCE_SUM_OLDEST_AT = 'הקריאה הישנה שבהן נעשתה ב־';
+
+/** Some bots of the network were never read, so the sum is less than the whole. */
+export const balancesPartialNote = (unread: number): string =>
+  unread === 1
+    ? 'יתרה של בוט אחד עוד לא נקראה, ולכן הסכום חלקי.'
+    : `יתרה של ${unread} בוטים עוד לא נקראה, ולכן הסכום חלקי.`;

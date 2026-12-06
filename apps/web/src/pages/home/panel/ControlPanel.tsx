@@ -6,6 +6,7 @@ import { HOME_NOTICE } from '../../../home/content.js';
 import { greeting, PANEL_SUMMARY } from '../../../home/panelContent.js';
 import { SITE_NAME } from '../../../lib/site.js';
 import { BotsSection } from './BotsSection.js';
+import { MoneyRow } from './MoneyRow.js';
 import { PANEL_COLUMN } from './panelLayout.js';
 import { countBots } from './panelCounts.js';
 import { PanelNotes } from './PanelNotes.js';
@@ -21,7 +22,8 @@ export interface ControlPanelProps {
 /**
  * The home page of a signed-in person with a verified address: a control panel built only from the data that exists today
  * (docs/design/home.md, "The signed-in home" and "The control panel"). Top to bottom: the site's notice; the greeting (the page's one
- * heading) with "N of M bots are running" under it; the notes; the four statistics; the section of the bots. The tab says the site's
+ * heading) with "N of M bots are running" under it; the notes; the four statistics; the money row (the totals of the bots, for a person who has
+ * bots and has accepted the documents); the section of the bots. The tab says the site's
  * name, not the greeting. What comes from the bots - the line under the greeting, the notes, the statistics - waits for them, and is
  * not shown when they could not be loaded: never "0 of 0".
  */
@@ -55,6 +57,7 @@ export const ControlPanel = ({ displayName, documentsPending }: ControlPanelProp
         </div>
         <PanelNotes documentsPending={documentsPending} connections={connections} />
         {counts !== null && counts.total > 0 && <PanelStats counts={counts} />}
+        {counts !== null && counts.total > 0 && !documentsPending && <MoneyRow />}
         <BotsSection
           load={load}
           documentsPending={documentsPending}

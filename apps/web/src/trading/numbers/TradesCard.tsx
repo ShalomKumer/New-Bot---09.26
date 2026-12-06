@@ -1,7 +1,7 @@
 import type { BotTradeCounts } from '@app/shared';
-import { CardValue, NotYet } from '../../../dna/money/CardValue.js';
-import { NumberCard } from '../../../dna/money/NumberCard.js';
-import { Num } from '../../../dna/ui/Num.js';
+import { CardValue, NotYet } from '../../dna/money/CardValue.js';
+import { NumberCard } from '../../dna/money/NumberCard.js';
+import { Num } from '../../dna/ui/Num.js';
 import {
   buysAndSells,
   didNotTradeNote,
@@ -9,7 +9,7 @@ import {
   TRADES_ONLY_CONFIRMED,
   unconfirmedCountNote,
   waitingNote,
-} from '../../../lib/bot-numbers/numbersWords.js';
+} from '../../lib/bot-numbers/numbersWords.js';
 
 /**
  * How many orders of the bot the exchange confirmed, and what became of the rest, by what the site can say of each (docs/design/data-pages.md,

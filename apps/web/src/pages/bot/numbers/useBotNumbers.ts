@@ -1,18 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { BotNumbers } from '@app/shared';
-import { ApiError } from '../../../api/http.js';
 import { useBotNumbersClient } from '../../../contexts/BotNumbersClientContext.js';
+import { failureOf, type NumbersLoad } from '../../../lib/bot-numbers/numbersLoad.js';
 
-/**
- * Where the numbers of a bot are: still on the way, there, closed because the documents in force are not accepted (the API answers
- * `LEGAL_CONSENT_REQUIRED`, and the page says so in its own words), or not read - whatever the failure was, which the card of the error turns
- * into words by its code.
- */
-export type BotNumbersLoad =
-  | { readonly status: 'loading' }
-  | { readonly status: 'ready'; readonly numbers: BotNumbers }
-  | { readonly status: 'needs-documents' }
-  | { readonly status: 'failed'; readonly error: unknown };
+/** Where the numbers of one bot are (the states every page of numbers shares). */
+export type BotNumbersLoad = NumbersLoad<BotNumbers>;
 
 /**
  * The numbers of one bot, read once when the page of the bot arrives and again on a retry. They are asked for apart from the rest of the
@@ -33,12 +25,7 @@ export const useBotNumbers = (connectionId: string) => {
         if (!cancelled) setLoad({ status: 'ready', numbers });
       })
       .catch((error: unknown) => {
-        if (cancelled) return;
-        if (error instanceof ApiError && error.code === 'LEGAL_CONSENT_REQUIRED') {
-          setLoad({ status: 'needs-documents' });
-          return;
-        }
-        setLoad({ status: 'failed', error });
+        if (!cancelled) setLoad(failureOf(error));
       });
 
     return () => {

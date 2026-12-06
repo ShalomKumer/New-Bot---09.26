@@ -13,12 +13,13 @@ import {
   NUMBERS_NEED_DOCUMENTS,
   NUMBERS_NEED_DOCUMENTS_LINK,
 } from '../../../lib/bot-numbers/numbersWords.js';
+import { NumbersNotes } from '../../../trading/numbers/NumbersNotes.js';
+import { ResultCard } from '../../../trading/numbers/ResultCard.js';
+import { TradesCard } from '../../../trading/numbers/TradesCard.js';
+import { UNCONFIRMED_NOTICE_ID } from '../../../trading/numbers/UnconfirmedNotice.js';
 import { SECTION_HEADING } from '../../home/sectionStyles.js';
 import { BalanceCard } from './BalanceCard.js';
-import { NumbersNotes, UNCONFIRMED_NOTICE_ID } from './NumbersNotes.js';
 import { PositionCard } from './PositionCard.js';
-import { ResultCard } from './ResultCard.js';
-import { TradesCard } from './TradesCard.js';
 import { useBotNumbers } from './useBotNumbers.js';
 
 export interface BotNumbersSectionProps {
