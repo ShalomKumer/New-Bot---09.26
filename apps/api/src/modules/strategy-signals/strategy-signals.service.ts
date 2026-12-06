@@ -1,10 +1,10 @@
 import { Types } from 'mongoose';
 import type { BotStatus, StrategySignalsPage } from '@app/shared';
 import { NotFoundError, ValidationError } from '../../platform/http/errors.js';
+import { placeOfCursor } from '../../platform/pagination/time-id-cursor.js';
 import { CATALOG_STATUSES, NOT_FOUND_MESSAGE } from '../bots/bot.constants.js';
 import { BotModel } from '../bots/bot.model.js';
 import { readSignalsPage } from './read-strategy-signals.js';
-import { placeOfCursor } from './signal-cursor.js';
 import { summaryOfStrategy } from './signal-summary.js';
 import type { StrategySignalsQuery } from './strategy-signals.schemas.js';
 
