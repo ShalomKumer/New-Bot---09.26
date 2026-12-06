@@ -9,6 +9,9 @@ export const STRATEGIES_NONE = 'אין עדיין אסטרטגיות זמינו�
 export const STRATEGIES_NONE_ADMIN = 'עדיין לא נוצרו אסטרטגיות.';
 
 export const START_TRADING = 'להתחיל לסחור';
+/** A person runs a strategy once: the page of the strategy and the start path say it in the same words. */
+export const ALREADY_RUNNING = 'כבר יש לך בוט על האסטרטגיה הזו.';
+export const ALREADY_RUNNING_LINK = 'לדף הבוט';
 /** The name of a row's button for a screen reader: the visible words are inside it, and the strategy is named. */
 export const startLabel = (name: string): string => `${START_TRADING} באסטרטגיה ${name}`;
 

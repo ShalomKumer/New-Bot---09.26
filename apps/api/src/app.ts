@@ -59,6 +59,11 @@ import { createAdminBotNumbersService } from './modules/admin-bot-numbers/admin-
 import { createAdminUsersRouter } from './modules/admin-users/admin-users.routes.js';
 import { createAdminUsersService } from './modules/admin-users/admin-users.service.js';
 import { createAdminBotsRouter, createBotsCatalogRouter } from './modules/bots/bot.routes.js';
+import {
+  createAdminStrategySignalsRouter,
+  createStrategySignalsRouter,
+} from './modules/strategy-signals/strategy-signals.routes.js';
+import { createStrategySignalsService } from './modules/strategy-signals/strategy-signals.service.js';
 import { createBotNotifier } from './modules/bots/bot-notifier.js';
 import { createBotService } from './modules/bots/bot.service.js';
 import { createExchangeAdapterRegistry, type ExchangeKeyVerifier } from './exchanges/adapter.js';
@@ -334,6 +339,21 @@ export const createApp = ({
   app.use(
     '/api/bots',
     createBotsCatalogRouter({ service: botService, requireAuth: requireProductAuth }),
+  );
+
+  // The history of a strategy's signals: facts only, read only. The person's route sees the catalog's strategies and nothing else.
+  const strategySignals = createStrategySignalsService();
+  app.use(
+    '/api/admin/bots',
+    createAdminStrategySignalsRouter({
+      env,
+      service: strategySignals,
+      requireAuth: requireProductAuth,
+    }),
+  );
+  app.use(
+    '/api/bots',
+    createStrategySignalsRouter({ env, service: strategySignals, requireAuth: requireProductAuth }),
   );
 
   // A bot carries its own exchange sub-account: starting one verifies the key through these.

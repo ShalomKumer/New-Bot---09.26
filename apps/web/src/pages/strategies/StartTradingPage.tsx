@@ -7,6 +7,7 @@ import { Num } from '../../dna/ui/Num.js';
 import { inlineLinkClassName, textActionClassName } from '../../dna/ui/buttons/buttonStyles.js';
 import { Alert } from '../../dna/ui/feedback/Alert.js';
 import { Card } from '../../dna/ui/surfaces/Card.js';
+import { ALREADY_RUNNING } from '../../trading/content.js';
 import { ExchangeChoice } from '../../trading/ExchangeChoice.js';
 import { ModeChoice } from '../../trading/ModeChoice.js';
 import { GuideFlow } from '../../trading/GuideFlow.js';
@@ -58,7 +59,7 @@ export const StartTradingPage = () => {
                 <Alert tone="info">האסטרטגיה אינה פעילה כרגע, ולכן אי אפשר להתחיל לסחור בה.</Alert>
               ) : alreadyRunning ? (
                 <Alert tone="info">
-                  כבר יש לך בוט על האסטרטגיה הזו.{' '}
+                  {ALREADY_RUNNING}{' '}
                   <Link to="/bots" className={textActionClassName('link', 'underline')}>
                     לבוטים שלי
                   </Link>
