@@ -3,7 +3,7 @@ import { SeriousNote } from '../../../dna/ui/feedback/SeriousNote.js';
 import { HOME_HEADINGS, HOME_RISK_LINK } from '../../../home/content.js';
 import { RISK } from '../../../legal/risk.js';
 import { LEGAL_PATHS } from '../../../lib/legalPaths.js';
-import { SECTION_HEADING } from '../sectionStyles.js';
+import { SECTION_HEADING } from '../../../dna/ui/headingStyles.js';
 
 /**
  * The risk, beside the way in and in the disclosure's own words (one source), not behind a link: a straight bordered note with the

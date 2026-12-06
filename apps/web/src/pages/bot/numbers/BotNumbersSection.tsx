@@ -2,24 +2,18 @@ import { useRef } from 'react';
 import { Link } from 'react-router';
 import { LoadErrorCard } from '../../../dna/system/LoadErrorCard.js';
 import { LoadingState } from '../../../dna/system/LoadingState.js';
-import { NumberCards } from '../../../dna/money/NumberCards.js';
 import { inlineLinkClassName } from '../../../dna/ui/buttons/buttonStyles.js';
 import { Alert } from '../../../dna/ui/feedback/Alert.js';
 import { Flag } from '../../../dna/ui/feedback/Flag.js';
 import {
   NETWORK_WORDS,
   NUMBERS_HEADING,
-  NUMBERS_LIST_LABEL,
   NUMBERS_NEED_DOCUMENTS,
   NUMBERS_NEED_DOCUMENTS_LINK,
 } from '../../../lib/bot-numbers/numbersWords.js';
+import { BotNumberCards } from '../../../trading/numbers/BotNumberCards.js';
 import { NumbersNotes } from '../../../trading/numbers/NumbersNotes.js';
-import { ResultCard } from '../../../trading/numbers/ResultCard.js';
-import { TradesCard } from '../../../trading/numbers/TradesCard.js';
-import { UNCONFIRMED_NOTICE_ID } from '../../../trading/numbers/UnconfirmedNotice.js';
-import { SECTION_HEADING } from '../../home/sectionStyles.js';
-import { BalanceCard } from './BalanceCard.js';
-import { PositionCard } from './PositionCard.js';
+import { SECTION_HEADING } from '../../../dna/ui/headingStyles.js';
 import { useBotNumbers } from './useBotNumbers.js';
 
 export interface BotNumbersSectionProps {
@@ -82,18 +76,7 @@ export const BotNumbersSection = ({ connectionId, running }: BotNumbersSectionPr
               {NETWORK_WORDS[load.numbers.network]}
             </Flag>
           </div>
-          <NumberCards label={NUMBERS_LIST_LABEL} columns={2}>
-            <BalanceCard balance={load.numbers.balance} running={running} />
-            <ResultCard
-              results={load.numbers.results}
-              describedBy={load.numbers.trades.unconfirmed > 0 ? UNCONFIRMED_NOTICE_ID : undefined}
-            />
-            <TradesCard trades={load.numbers.trades} />
-            <PositionCard
-              positions={load.numbers.openPositions}
-              describedBy={load.numbers.trades.unconfirmed > 0 ? UNCONFIRMED_NOTICE_ID : undefined}
-            />
-          </NumberCards>
+          <BotNumberCards numbers={load.numbers} running={running} />
           <NumbersNotes numbers={load.numbers} />
         </>
       )}

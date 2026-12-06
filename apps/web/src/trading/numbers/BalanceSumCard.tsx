@@ -1,8 +1,8 @@
 import type { NetworkTotals } from '@app/shared';
-import { AssetAmount } from '../../../dna/money/AssetAmount.js';
-import { CardValue, NotYet } from '../../../dna/money/CardValue.js';
-import { NumberCard } from '../../../dna/money/NumberCard.js';
-import { Moment } from '../../../dna/ui/Moment.js';
+import { AssetAmount } from '../../dna/money/AssetAmount.js';
+import { CardValue, NotYet } from '../../dna/money/CardValue.js';
+import { NumberCard } from '../../dna/money/NumberCard.js';
+import { Moment } from '../../dna/ui/Moment.js';
 import {
   BALANCE_IS_FREE,
   BALANCE_SUM_OLDEST_AT,
@@ -10,7 +10,7 @@ import {
   BALANCES_LABEL,
   BALANCES_NONE_READ,
   balancesPartialNote,
-} from '../../../lib/bot-numbers/numbersWords.js';
+} from '../../lib/bot-numbers/numbersWords.js';
 
 /**
  * What the sub-accounts of a person's bots on one network hold of the coin each buys with, added up per coin (docs/design/data-pages.md, "The

@@ -2,7 +2,7 @@ import type { Ref } from 'react';
 import { LoadingState } from '../../../dna/system/LoadingState.js';
 import { LoadErrorCard } from '../../../dna/system/LoadErrorCard.js';
 import { PANEL_BOTS_HEADING } from '../../../home/panelContent.js';
-import { SECTION_HEADING } from '../sectionStyles.js';
+import { SECTION_HEADING } from '../../../dna/ui/headingStyles.js';
 import { BotList } from './BotList.js';
 import { EmptyBots } from './EmptyBots.js';
 import type { BotsLoad } from './useControlPanel.js';

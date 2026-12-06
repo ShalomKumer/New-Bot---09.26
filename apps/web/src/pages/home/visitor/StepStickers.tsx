@@ -1,7 +1,7 @@
 import { HOME_HEADINGS, HOME_STEPS } from '../../../home/content.js';
 import { Num } from '../../../dna/ui/Num.js';
 import { Sticker } from '../../../dna/ui/surfaces/Sticker.js';
-import { CARD_HEADING, SECTION_HEADING } from '../sectionStyles.js';
+import { CARD_HEADING, SECTION_HEADING } from '../../../dna/ui/headingStyles.js';
 
 /**
  * How it works, in three cards on white paper with a strip of tape, leaning a little (at most 1.2 degrees) and straightening when the

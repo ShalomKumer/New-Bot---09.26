@@ -1,8 +1,8 @@
 import type { BotBalance } from '@app/shared';
-import { AssetAmount } from '../../../dna/money/AssetAmount.js';
-import { CardValue, NotYet } from '../../../dna/money/CardValue.js';
-import { NumberCard } from '../../../dna/money/NumberCard.js';
-import { Moment } from '../../../dna/ui/Moment.js';
+import { AssetAmount } from '../../dna/money/AssetAmount.js';
+import { CardValue, NotYet } from '../../dna/money/CardValue.js';
+import { NumberCard } from '../../dna/money/NumberCard.js';
+import { Moment } from '../../dna/ui/Moment.js';
 import {
   BALANCE_IS_FREE,
   BALANCE_LABEL,
@@ -11,7 +11,7 @@ import {
   BALANCE_NOT_READ_YET,
   BALANCE_NOT_REFRESHED,
   BALANCE_READ_AT,
-} from '../../../lib/bot-numbers/numbersWords.js';
+} from '../../lib/bot-numbers/numbersWords.js';
 
 export interface BalanceCardProps {
   /** What the balance reader last read, or `null` when it never did (not 0). */

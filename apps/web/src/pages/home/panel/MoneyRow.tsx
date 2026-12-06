@@ -2,8 +2,8 @@ import { useRef } from 'react';
 import { LoadErrorCard } from '../../../dna/system/LoadErrorCard.js';
 import { LoadingState } from '../../../dna/system/LoadingState.js';
 import { HOME_NUMBERS_AS_OF, HOME_NUMBERS_HEADING } from '../../../lib/bot-numbers/numbersWords.js';
-import { SECTION_HEADING } from '../sectionStyles.js';
-import { NetworkNumbers } from './NetworkNumbers.js';
+import { SECTION_HEADING } from '../../../dna/ui/headingStyles.js';
+import { NetworkNumbers } from '../../../trading/numbers/NetworkNumbers.js';
 import { useHomeTotals } from './useHomeTotals.js';
 
 /**

@@ -1,14 +1,14 @@
 import type { BotOpenPosition } from '@app/shared';
-import { AssetAmount } from '../../../dna/money/AssetAmount.js';
-import { CardValue } from '../../../dna/money/CardValue.js';
-import { NumberCard } from '../../../dna/money/NumberCard.js';
+import { AssetAmount } from '../../dna/money/AssetAmount.js';
+import { CardValue } from '../../dna/money/CardValue.js';
+import { NumberCard } from '../../dna/money/NumberCard.js';
 import {
   POSITION_COST,
   POSITION_COST_INCLUDES_FEES,
   POSITION_LABEL,
   POSITION_NONE,
   POSITION_NONE_NOTE,
-} from '../../../lib/bot-numbers/numbersWords.js';
+} from '../../lib/bot-numbers/numbersWords.js';
 
 export interface PositionCardProps {
   readonly positions: readonly BotOpenPosition[];
