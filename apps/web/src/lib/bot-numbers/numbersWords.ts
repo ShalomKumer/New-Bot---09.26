@@ -43,6 +43,9 @@ export const RESULT_NOT_YET = 'התוצאה נקבעת כשהבוט סוגר מ�
 export const RESULT_LEAVES_OPEN_OUT =
   'פוזיציה פתוחה אינה כלולה בתוצאה, כי שוויה תלוי במחיר חי שהאתר אינו קורא.';
 
+/** A coin the bot has orders in but has not closed a sell in, said beside the results of the others so its words are never without its coin. */
+export const noClosedSellNote = (asset: string): string => `ב־${asset}: עוד אין מכירה סגורה.`;
+
 /** How many sells a result is made of, with the coin when the bot has results in more than one. */
 export const closedSellsNote = (sells: number, asset: string | null): string => {
   const sold = sells === 1 ? 'מכירה סגורה אחת' : `${sells} מכירות סגורות`;

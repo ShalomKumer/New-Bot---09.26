@@ -37,10 +37,6 @@ const SIGNED_DECIMAL = /^(-?)(0|[1-9][0-9]*)(?:\.([0-9]+))?$/;
 /** The digits of a whole number with a comma between each three. */
 const groupThousands = (whole: string): string => whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
-/** True for the text of a decimal the API could have written, signed or not. */
-export const isAmountText = (value: unknown): value is string =>
-  typeof value === 'string' && value.length <= MAX_LENGTH && SIGNED_DECIMAL.test(value);
-
 /**
  * Rounds `value` to `digits` places after the point (half away from zero) and writes it. `null` for text that is not an amount: the page
  * says it cannot show the number, and never guesses one.

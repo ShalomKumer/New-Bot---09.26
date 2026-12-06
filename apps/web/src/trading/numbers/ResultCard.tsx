@@ -4,6 +4,7 @@ import { NumberCard } from '../../dna/money/NumberCard.js';
 import { SignedAmount } from '../../dna/money/SignedAmount.js';
 import {
   closedSellsNote,
+  noClosedSellNote,
   RESULT_LABEL,
   RESULT_LEAVES_OPEN_OUT,
   RESULT_NOT_YET,
@@ -30,6 +31,12 @@ export const ResultCard = ({ results, describedBy }: ResultCardProps) => {
       : closed.map((result) =>
           closedSellsNote(result.closedSells, several ? result.quoteAsset : null),
         )),
+    // With results in more than one coin, a coin without one says which it is: a bare "not yet" would have no coin.
+    ...(several && closed.length > 0
+      ? results
+          .filter((result) => result.closedResult === null)
+          .map((result) => noClosedSellNote(result.quoteAsset))
+      : []),
     RESULT_LEAVES_OPEN_OUT,
   ];
 

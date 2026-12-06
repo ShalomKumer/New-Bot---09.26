@@ -183,8 +183,12 @@ export const BotPage = () => {
               <LastDecision ref={decisionLine} last={ready.last} />
             )}
 
-            {/* The numbers ask for themselves: a decision that waits is on the page whether or not they can be read. */}
-            <BotNumbersSection connectionId={connection.id} running={state === 'running'} />
+            {/* The numbers ask for themselves: a decision that waits is on the page whether or not they can be read. Keyed by the bot: another bot never shows the numbers of the one before. */}
+            <BotNumbersSection
+              key={connection.id}
+              connectionId={connection.id}
+              running={state === 'running'}
+            />
 
             <ModeDialog
               open={dialogOpen}

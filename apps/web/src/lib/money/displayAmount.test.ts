@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { digitsForCoin, QUANTITY_DIGITS } from './coinDigits.js';
-import { formatAmount, isAmountText } from './displayAmount.js';
+import { formatAmount } from './displayAmount.js';
 
 describe('formatAmount: rounding a decimal string for display', () => {
   it('rounds half away from zero, on the digits of the text and never through a float', () => {
@@ -96,7 +96,6 @@ describe('formatAmount: rounding a decimal string for display', () => {
     `1${'0'.repeat(80)}`,
   ])('refuses text that is not an amount (%j) instead of guessing a number', (value) => {
     expect(formatAmount(value, 2)).toBeNull();
-    expect(isAmountText(value)).toBe(false);
   });
 
   it('refuses digits it cannot show', () => {
@@ -104,14 +103,6 @@ describe('formatAmount: rounding a decimal string for display', () => {
     expect(formatAmount('1', 19)).toBeNull();
     expect(formatAmount('1', 2.5)).toBeNull();
     expect(formatAmount('1', Number.NaN)).toBeNull();
-  });
-
-  it('recognises an amount as the API writes it, signed or not', () => {
-    expect(isAmountText('0')).toBe(true);
-    expect(isAmountText('-3.2')).toBe(true);
-    expect(isAmountText('123.456000')).toBe(true);
-    expect(isAmountText(3.2)).toBe(false);
-    expect(isAmountText(null)).toBe(false);
   });
 });
 

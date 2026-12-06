@@ -159,6 +159,22 @@ describe('BotNumbersSection - the numbers of one bot', () => {
       expect(card).toHaveTextContent(words.RESULT_NOT_YET);
     });
 
+    it('names the coin that has not closed a sell, beside the coin that has: a "not yet" never has no coin', async () => {
+      await renderSection({
+        numbers: traded({
+          results: [
+            { quoteAsset: 'USDT', closedResult: '10', closedSells: 1 },
+            { quoteAsset: 'USDC', closedResult: null, closedSells: 0 },
+          ],
+        }),
+      });
+
+      const card = cardOf('תוצאה סגורה');
+      expect(within(card).getByText('אין עדיין')).toBeVisible();
+      expect(card).toHaveTextContent(words.noClosedSellNote('USDC'));
+      expect(card).toHaveTextContent('ב־USDT: מכירה סגורה אחת');
+    });
+
     it('keeps the results of two coins apart and names each: they are never added', async () => {
       await renderSection({
         numbers: traded({
@@ -340,6 +356,7 @@ describe('BotNumbersSection - the numbers of one bot', () => {
         words.ordersLeftOutNote(4),
         words.closedSellsNote(1, null),
         words.closedSellsNote(3, 'USDT'),
+        words.noClosedSellNote('USDC'),
         // The home's totals say the same things about the same numbers.
         words.networkHeading('testnet', 1),
         words.networkHeading('mainnet', 4),
