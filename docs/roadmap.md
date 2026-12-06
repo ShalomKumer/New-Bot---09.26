@@ -57,9 +57,9 @@ docs commit of every feature, together with the stage report. Last update: 2026-
   USDT of the sub-account after an order ends and once a day, stored with the time it was read), `feature/web-bot-numbers` (3: the pages) and
   `feature/web-strategy-history` (2: a strategy's track record, without a percent) and `feature/web-bot-trades` (3: the list of a bot's orders). The figure is an estimate and says so.
 - **Built, waits for its merge: `bugfix/send-due-mails-test-timestamp`** (test only, no stage points), cut from `dev` at `3154b07` on 2026-12-06 and approved by the user the same day ("מאשר"): the test that the mail outbox's
-  log carries nothing of the provider's text asserted `not.toContain('550')`, but every pino line carries a clock in milliseconds and a process id, and either can contain "550" (about 1 run in 100, more under load). It now
-  asserts on the provider's words ("rejected") and on the address it named. Reproduced with the clock pinned to `1796550123456` (red before, green after), then 20 plain runs of the file, all green; no other test in the repository
-  asserts on a bare number in a log. The test file is the only change. Iron rules touched: none.
+  log carries nothing of the provider's text asserted `not.toContain('550')`, but every pino line carries a clock in milliseconds and a process id, and either can contain "550" (about 1 run in 100). It now
+  asserts on the provider's words ("rejected") and on the address it named. Reproduced with the clock pinned to `1796550123456` (red before, green after), then 20 plain runs of the file, all green; a search of `apps` and `packages`
+  found no other `not.toContain` of a quoted number. The test file is the only change. Iron rules touched: none.
 - **Merged: `feature/web-bot-trades`** (PR #112, `3154b07` on `dev`, verified 2026-12-06; 3 points, stage 6, the last open piece), cut from `dev` at `bd5cd53` on 2026-12-06, planned on Opus and approved by the user the same day ("מאשר", all
   three recommendations taken). Below the numbers of a bot's page, the section "העסקאות של הבוט": a row for each ORDER of the bot, in every state (the side and the state as flags, the pair, when the alert came, when the order
   ended if that is a minute or more later, and for an order that traded the quantity, the total and the average price, each with its coin), newest first, 20 a page with "show more", for the owner only (`GET /api/bot-trades/:id`,
