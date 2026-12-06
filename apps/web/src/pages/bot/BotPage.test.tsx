@@ -16,6 +16,7 @@ import {
 } from '../../test/fakeProposalsClient.js';
 import { waitForLoaded } from '../../test/loading.js';
 import { renderApp } from '../../test/render.js';
+import { LAST_DECISION_HEADING } from './botPageWords.js';
 import { BotPage } from './BotPage.js';
 
 // The dialogs are the shared one: jsdom has none, `test/dialogStandIn.ts` stands in for it. The dialog's own behaviour is in `BotPage.mode.test.tsx`.
@@ -397,7 +398,11 @@ describe('BotPage - the page of one bot', () => {
       renderBot({ last: sampleLastProposal({ state, phase: null, order: null }) });
 
       expect(await screen.findByText(words)).toBeVisible();
-      expect(screen.queryByText(/הפקודה/)).not.toBeInTheDocument();
+      // Only the card of the last decision: the list of the bot's orders, on the same page, has its own words about orders.
+      const decision = screen
+        .getByRole('heading', { level: 2, name: LAST_DECISION_HEADING })
+        .closest('section') as HTMLElement;
+      expect(within(decision).queryByText(/הפקודה/)).not.toBeInTheDocument();
     });
 
     it('says the decision was saved but the page could not be read again, when the read after a decision fails', async () => {

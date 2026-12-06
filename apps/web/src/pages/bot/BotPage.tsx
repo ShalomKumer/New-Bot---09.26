@@ -34,12 +34,14 @@ import { LastDecision } from './LastDecision.js';
 import { ModeDialog } from './ModeDialog.js';
 import { BotNumbersSection } from './numbers/BotNumbersSection.js';
 import { ProposalCard } from './ProposalCard.js';
+import { BotTradesSection } from './trades/BotTradesSection.js';
 import { useBotPage } from './useBotPage.js';
 
 /**
- * One bot's page (docs/design/data-pages.md, "The bot page"; the list of trades is a later branch of stage 6): who the bot is, how it trades, the
+ * One bot's page (docs/design/data-pages.md, "The bot page"): who the bot is, how it trades, the
  * orders that wait for the person after their exchange did not answer (of a manual bot and of an automatic one), for a manual bot the proposal that
- * waits, what became of the last decision, and the numbers of the bot (`BotNumbersSection`, which reads its own data). What waits has the page's filled button: sending the order, or approving the proposal. The
+ * waits, what became of the last decision, the numbers of the bot (`BotNumbersSection`) and the list of its orders (`BotTradesSection`), each of which
+ * reads its own data. What waits has the page's filled button: sending the order, or approving the proposal. The
  * link "שינוי מצב המסחר" opens the dialog; the page is open to an account that has not accepted the newest documents (seeing, deciding
  * and stopping are never closed to the owner; only turning a bot to automatic is, and the answer says so).
  */
@@ -188,6 +190,12 @@ export const BotPage = () => {
               key={connection.id}
               connectionId={connection.id}
               running={state === 'running'}
+            />
+
+            {/* The orders ask for themselves too. Keyed by the bot AND by the orders that are held for their owner: when the owner decides one, it leaves the card and the list is read again, so its row is not shown as it was while it waited. */}
+            <BotTradesSection
+              key={`${connection.id}:${(ready?.held ?? []).map((order) => order.id).join(',')}`}
+              connectionId={connection.id}
             />
 
             <ModeDialog
