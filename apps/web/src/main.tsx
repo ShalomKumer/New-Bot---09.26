@@ -9,6 +9,7 @@ import { createAdminUsersClient } from './api/adminUsersClient.js';
 import { createAuthClient } from './api/authClient.js';
 import { createBotNumbersClient } from './api/botNumbersClient.js';
 import { createStrategySignalsClient } from './api/strategySignalsClient.js';
+import { createBotTradesClient } from './api/botTradesClient.js';
 import { createBotsClient } from './api/botsClient.js';
 import { createContactClient } from './api/contactClient.js';
 import { createHttpClient } from './api/http.js';
@@ -40,6 +41,7 @@ const exchangeStatusClient = createExchangeStatusClient({ http });
 const botNumbersClient = createBotNumbersClient({ http });
 const adminBotNumbersClient = createAdminBotNumbersClient({ http });
 const strategySignalsClient = createStrategySignalsClient({ http });
+const botTradesClient = createBotTradesClient({ http });
 
 // A data router, for `useBlocker` only (docs/design/foundations.md, ADR-2): the app is one catch-all route.
 const router = createAppRouter({
@@ -57,6 +59,7 @@ const router = createAppRouter({
   botNumbersClient,
   adminBotNumbersClient,
   strategySignalsClient,
+  botTradesClient,
   sessionSync: createBroadcastSessionSync(),
 });
 

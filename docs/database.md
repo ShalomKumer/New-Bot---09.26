@@ -168,3 +168,8 @@ missing. The mail the branch adds is a row of the existing outbox (`MailOutbox`)
 One new index on the signals, **`{ botId: 1, receivedAt: -1, _id: -1 }`** (not unique): a strategy's signals newest first, with the id as the tie-break, which is what the cursor of `GET /api/bots/:id/signals` reads
 (`docs/bots-connections.md`). It serves the page of 20 and the counters of the strategy without scanning the strategy's signals. No field is added and none is read that was not classified, so the personal-data map is
 unchanged. **Run `pnpm db:indexes` before the production server restarts:** the server and the worker refuse to start while a declared index is missing; `deploy/update.sh` runs the step itself.
+
+## A bot's trades (`feature/web-bot-trades`, 2026-12-06)
+
+One new index on the orders, **`{ connectionId: 1, signalReceivedAt: -1, _id: -1 }`** (not unique): a bot's orders of every state, newest signal first, with the id as the tie-break, which is what the cursor of `GET /api/bot-trades/:id` reads (`docs/bots-connections.md`). It serves the page of 20 with one walk of
+the index and no sort of the collection; it guards nothing. No field is added and none is read that was not classified, so the personal-data map is unchanged. **Run `pnpm db:indexes` before the production server restarts:** the server and the worker refuse to start while a declared index is missing; `deploy/update.sh` runs the step itself.

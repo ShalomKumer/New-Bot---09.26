@@ -212,6 +212,13 @@ orderSchema.index({ accountExchangeUid: 1, exchangeOrderId: 1 });
  */
 orderSchema.index({ connectionId: 1, network: 1, status: 1, signalReceivedAt: 1, signalId: 1 });
 
+/**
+ * The list of a bot's trades: its orders of every state, newest signal first, paged by a cursor of (`signalReceivedAt`, `_id`) - one walk of
+ * this index and no sort of the collection. Not unique: it guards nothing, it only serves the read (`modules/bot-trades/`). Production builds
+ * it with `pnpm db:indexes`, and the server refuses to start until it exists.
+ */
+orderSchema.index({ connectionId: 1, signalReceivedAt: -1, _id: -1 });
+
 /** History views: a user's orders, newest first. */
 orderSchema.index({ userId: 1, createdAt: -1 });
 

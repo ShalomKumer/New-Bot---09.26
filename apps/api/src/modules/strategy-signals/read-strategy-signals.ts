@@ -1,7 +1,7 @@
 import type { Types } from 'mongoose';
 import { STRATEGY_SIGNALS_PAGE_SIZE, type StrategySignalRow } from '@app/shared';
+import { cursorAfter, type TimeIdPlace } from '../../platform/pagination/time-id-cursor.js';
 import { SignalModel } from '../signals/signal.model.js';
-import { cursorAfter, type SignalCursorPlace } from './signal-cursor.js';
 
 /** What is read of a signal: an inclusion list, so a field added to the model later is never read, let alone answered. */
 const READ_FIELDS = { action: 1, symbol: 1, price: 1, receivedAt: 1 } as const;
@@ -24,7 +24,7 @@ const rowOf = (signal: {
 /** One page of a strategy's signals, newest first, and the cursor of the next page (`null` on the last). */
 export const readSignalsPage = async (
   strategyId: Types.ObjectId,
-  after: SignalCursorPlace | null,
+  after: TimeIdPlace | null,
 ): Promise<{ readonly signals: StrategySignalRow[]; readonly nextCursor: string | null }> => {
   const filter =
     after === null
@@ -32,8 +32,8 @@ export const readSignalsPage = async (
       : {
           botId: strategyId,
           $or: [
-            { receivedAt: { $lt: after.receivedAt } },
-            { receivedAt: after.receivedAt, _id: { $lt: after.id } },
+            { receivedAt: { $lt: after.at } },
+            { receivedAt: after.at, _id: { $lt: after.id } },
           ],
         };
 
@@ -48,6 +48,6 @@ export const readSignalsPage = async (
   const hasMore = found.length > STRATEGY_SIGNALS_PAGE_SIZE && lastOfPage !== undefined;
   return {
     signals: page.map(rowOf),
-    nextCursor: hasMore ? cursorAfter(lastOfPage) : null,
+    nextCursor: hasMore ? cursorAfter({ at: lastOfPage.receivedAt, id: lastOfPage._id }) : null,
   };
 };
