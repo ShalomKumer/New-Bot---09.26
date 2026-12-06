@@ -20,6 +20,7 @@ import {
   createFakeBotNumbersClient,
 } from '../../test/fakeBotNumbersClient.js';
 import { createFakeStrategySignalsClient } from '../../test/fakeStrategySignalsClient.js';
+import { createFakeBotTradesClient } from '../../test/fakeBotTradesClient.js';
 import { createFakeThreadsClient } from '../../test/fakeThreadsClient.js';
 import { DnaGallery } from './DnaGallery.js';
 
@@ -152,6 +153,7 @@ describe('the gallery’s route', () => {
           botNumbersClient={createFakeBotNumbersClient()}
           adminBotNumbersClient={createFakeAdminBotNumbersClient()}
           strategySignalsClient={createFakeStrategySignalsClient()}
+          botTradesClient={createFakeBotTradesClient()}
         />
       </MemoryRouter>,
     );
