@@ -69,6 +69,8 @@ import { createBotService } from './modules/bots/bot.service.js';
 import { createExchangeAdapterRegistry, type ExchangeKeyVerifier } from './exchanges/adapter.js';
 import { createBotNumbersRouter } from './modules/bot-numbers/bot-numbers.routes.js';
 import { createBotNumbersService } from './modules/bot-numbers/bot-numbers.service.js';
+import { createBotTradesRouter } from './modules/bot-trades/bot-trades.routes.js';
+import { createBotTradesService } from './modules/bot-trades/bot-trades.service.js';
 import { createConnectionsRouter } from './modules/connections/connection.routes.js';
 import { createConnectionService } from './modules/connections/connection.service.js';
 import { createProposalsRouter } from './modules/proposals/proposal.routes.js';
@@ -382,6 +384,17 @@ export const createApp = ({
     createBotNumbersRouter({
       env,
       service: createBotNumbersService(),
+      requireAuth: requireProductAuth,
+    }),
+  );
+
+  // The list of a bot's trades, a row for each order: read only, the person's own bots only, closed like the numbers until the documents
+  // in force are accepted.
+  app.use(
+    '/api/bot-trades',
+    createBotTradesRouter({
+      env,
+      service: createBotTradesService(),
       requireAuth: requireProductAuth,
     }),
   );
