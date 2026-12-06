@@ -1,5 +1,6 @@
 export * from './domain/exchange.js';
 export * from './domain/signal.js';
+export * from './domain/strategy-signals.js';
 export * from './domain/order.js';
 export * from './domain/bot-numbers.js';
 export * from './domain/held-order.js';

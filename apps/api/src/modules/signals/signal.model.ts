@@ -70,6 +70,12 @@ const signalSchema = new Schema(
  */
 signalSchema.index({ status: 1, botId: 1, receivedAt: 1 });
 
+/**
+ * A strategy's history, newest first and by page (`modules/strategy-signals`): its signals by the moment they arrived, the id breaking a tie.
+ * Not unique: a missing one makes the history slow and nothing unsafe (the deploy step `db:indexes` builds it, and production refuses to start without it).
+ */
+signalSchema.index({ botId: 1, receivedAt: -1, _id: -1 });
+
 /** The reaper's query: signals stuck in `processing` past the lock timeout. */
 signalSchema.index({ status: 1, lockedAt: 1 });
 
