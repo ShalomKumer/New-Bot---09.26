@@ -10,6 +10,7 @@ import type { AdminMessagesClient } from '../api/adminMessagesClient.js';
 import type { AdminUsersClient } from '../api/adminUsersClient.js';
 import type { AuthClient } from '../api/authClient.js';
 import type { BotNumbersClient } from '../api/botNumbersClient.js';
+import type { StrategySignalsClient } from '../api/strategySignalsClient.js';
 import type { BotsClient } from '../api/botsClient.js';
 import type { ContactClient } from '../api/contactClient.js';
 import type { ProposalsClient } from '../api/proposalsClient.js';
@@ -25,6 +26,7 @@ import { AdminUsersClientProvider } from '../contexts/AdminUsersClientContext.js
 import { AnnouncerProvider } from '../contexts/AnnouncerContext.js';
 import { AuthProvider } from '../contexts/AuthContext.js';
 import { BotNumbersClientProvider } from '../contexts/BotNumbersClientContext.js';
+import { StrategySignalsClientProvider } from '../contexts/StrategySignalsClientContext.js';
 import { BotsClientProvider } from '../contexts/BotsClientContext.js';
 import { ContactClientProvider } from '../contexts/ContactClientContext.js';
 import { ProposalsClientProvider } from '../contexts/ProposalsClientContext.js';
@@ -43,6 +45,7 @@ import {
   createFakeAdminBotNumbersClient,
   createFakeBotNumbersClient,
 } from './fakeBotNumbersClient.js';
+import { createFakeStrategySignalsClient } from './fakeStrategySignalsClient.js';
 import { createFakeBotsClient } from './fakeBotsClient.js';
 import { createFakeContactClient } from './fakeContactClient.js';
 import { createFakeProposalsClient } from './fakeProposalsClient.js';
@@ -65,6 +68,7 @@ export interface RenderAppOptions {
   readonly exchangeStatusClient?: ExchangeStatusClient;
   readonly botNumbersClient?: BotNumbersClient;
   readonly adminBotNumbersClient?: AdminBotNumbersClient;
+  readonly strategySignalsClient?: StrategySignalsClient;
   /** The line to the other tabs; nobody by default. */
   readonly sessionSync?: SessionSync;
 }
@@ -87,6 +91,7 @@ export const renderApp = (
     exchangeStatusClient = createFakeExchangeStatusClient(),
     botNumbersClient = createFakeBotNumbersClient(),
     adminBotNumbersClient = createFakeAdminBotNumbersClient(),
+    strategySignalsClient = createFakeStrategySignalsClient(),
     sessionSync,
   }: RenderAppOptions = {},
 ): RenderResult => {
@@ -105,11 +110,13 @@ export const renderApp = (
                           <ExchangeStatusClientProvider client={exchangeStatusClient}>
                             <BotNumbersClientProvider client={botNumbersClient}>
                               <AdminBotNumbersClientProvider client={adminBotNumbersClient}>
-                                <UnreadCountProvider>
-                                  <WaitingDecisionsProvider>
-                                    <AnnouncerProvider>{ui}</AnnouncerProvider>
-                                  </WaitingDecisionsProvider>
-                                </UnreadCountProvider>
+                                <StrategySignalsClientProvider client={strategySignalsClient}>
+                                  <UnreadCountProvider>
+                                    <WaitingDecisionsProvider>
+                                      <AnnouncerProvider>{ui}</AnnouncerProvider>
+                                    </WaitingDecisionsProvider>
+                                  </UnreadCountProvider>
+                                </StrategySignalsClientProvider>
                               </AdminBotNumbersClientProvider>
                             </BotNumbersClientProvider>
                           </ExchangeStatusClientProvider>
