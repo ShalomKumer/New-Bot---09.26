@@ -22,6 +22,8 @@ sets up the wiring, safely.
 | `GET /api/admin/timeframes`               | admin              | The time frames the select of the create page and of a strategy's details offers: `{ list: { timeframes, updatedAt, isDefault } }`; the four defaults (`1D`, `4h`, `1h`, `30m`) until a list is saved.                                                                                                                 |
 | `PUT /api/admin/timeframes`               | admin              | Replaces the whole list (`{ timeframes }`, the last save wins): 1 to 12 values in TradingView's format (`d` and `w` are written `D` and `W`, up to three digits), two of the same length refused (`1h` and `60m`), kept longest first. Audited as `bot.timeframes_saved`, with the list before and after.              |
 | `GET /api/bots`, `GET /:id`               | any signed-in user | Catalog: `active` only (404 otherwise), no `key`.                                                                                                                                                                                                                                                                      |
+| `GET /api/bots/:id/signals`               | any signed-in user | The history of an `active` strategy's signals, 20 a page, newest first, by `?cursor=` (the `nextCursor` of the page before). Facts only. Anything else - a draft, a switched-off, a retired, a missing or a malformed id - is the one `404`.                                                                           |
+| `GET /api/admin/bots/:id/signals`         | admin              | The same answer for a strategy in any state, for the operator (two-factor, like every admin route).                                                                                                                                                                                                                    |
 | `POST /api/connections`                   | owner              | Start a bot: the strategy and its sub-account with the key, and `riskAccepted` (the risk-disclosure version on screen, `docs/legal.md`). Verifies the key through the exchange adapter, then stores both in one write.                                                                                                 |
 | `GET /api/connections`, `GET /:id`        | owner              | List/get the caller's own bots, each with a `bot` (strategy) and an `account` summary.                                                                                                                                                                                                                                 |
 | `PUT /api/connections/:id/account/key`    | owner              | Replace the key and secret of the bot's own sub-account (`apiKey`, `apiSecret` only). Same verification as starting a bot, and the key must belong to the **same** sub-account.                                                                                                                                        |
@@ -195,6 +197,37 @@ switched on answers `503` on `POST /api/connections`.
 
 The step-by-step "how to connect your sub-account" guide per exchange, its screenshots, and the
 start-trading flow that uses them are in `docs/connection-guide.md`.
+
+## A strategy's history of signals (`feature/web-strategy-history`, 2026-12-06; counts toward stage 6)
+
+What the page of a strategy shows below its orange button (`docs/design/data-pages.md`, "The strategy's page and its history"): when the site received each alert, what it said and the
+price that came with it, and four counters. **Facts only, no percent and no result** - the decision of 2026-11-02, until the lawyer says what may be shown. The alert is the same for
+everybody; what it did for a person is in their own orders (`docs/engine.md`), never here.
+
+- **Files** (`apps/api/src/modules/strategy-signals/`, one job each): `strategy-signals.routes.ts` (the two routers), `strategy-signals.service.ts` (`knownStrategy`: who may see which
+  strategy; `pageOf`), `read-strategy-signals.ts` (the read: an inclusion list of fields, then a mapper), `signal-cursor.ts` (the cursor), `signal-summary.ts` (the counters),
+  `strategy-signals.schemas.ts` (the query: `{ cursor? }`, strict). The shapes are `packages/shared/src/domain/strategy-signals.ts`.
+- **The answer is an allowlist in two layers**, like the operator's windows (`docs/admin.md`): an inclusion read of `botId, action, symbol, price, receivedAt` and a mapper whose keys
+  are exactly `action, id, price, receivedAt, symbol`. What a signal keeps for the worker or for a dispute (the raw alert, the claim, the processing state, the sender's address)
+  never leaves, and a test pins the keys.
+- **Who sees what.** A signed-in person (documents accepted) reads only `active` strategies (`CATALOG_STATUSES`, the same as the catalog); a draft, a paused, a retired, a missing and a
+  malformed id are one and the same `404` (`NOT_FOUND_MESSAGE`), so the route confirms nothing. The operator's route (`requireAuth` + `requireRole('admin')`, which also needs two-factor)
+  reads any state. Both are under `userRateLimit(env, 120, 15)` after the session is known. Every answer is `no-store`, like all of the API.
+- **The cursor** is `<receivedAtMillis>_<24-hex id>` and the next page is "older than this moment, or the same moment and a smaller id", so signals that share a moment are neither lost
+  nor repeated across a page's edge. A query that is not a cursor, a parameter given twice, an object and any other parameter are `400`. The page asks for one more than it shows,
+  so an exact page has no next page.
+- **The counters** (`summary`: total, buys, sells, the moment of the last, `null` before the first) come with the first page only and are `null` after it, so a number the page
+  printed does not move while the person presses "show more". They count **every** signal the strategy recorded.
+- **A row carries its own pair.** The operator can change a strategy's pair, so each row says the symbol it had when the alert came, and the page names it only when it differs from
+  the strategy's present one.
+- **The price is the alert's, as a string** (decided 2026-11-22: the alert's `price`, kept as it was written). It is the price that came with the alert, never the price an order was
+  filled at, and it is never a number on the way: a price under a cent is not `0.00`.
+- **One index**, on the signals: `{ botId: 1, receivedAt: -1, _id: -1 }` (not unique; `docs/database.md`). No field was added, so the map of personal data is unchanged: the history
+  reads the fields of a signal that were already classified (`docs/personal-data.md`) and puts nothing on a person.
+- **Tests** (`strategy-signals.routes.test.ts`, 17): the exact keys, the sub-cent price, the counters (and that no other strategy's signal is counted), the empty strategy, the
+  pages and the cursor, signals that share a moment across a page's edge, an exact page, the pair per row, a hidden strategy answered like a missing one, every refused query,
+  the documents gate, `no-store`, the operator's two routes, and the index.
+- **Not built:** the list of trades (a row per order, with its own cursor - the next branch of stage 6), a percent of any kind, and any state of what became of a signal.
 
 ## Not built here
 

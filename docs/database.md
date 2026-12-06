@@ -162,3 +162,9 @@ Known limit: once a number exists on both networks the old unique index cannot b
 One new index on the orders, **`{ accountExchangeUid: 1, exchangeOrderId: 1 }`** (not unique): which orders of a sub-account the bot already recorded the end of, by the exchange's own order number. Before an order the exchange cannot find is sent again, the worker reads the sub-account's trades
 since the send and leaves out the ones that are accounted for (`docs/engine.md`, ADR-9). It is a rare read and must not scan the orders. No field is added, so the personal-data map is unchanged. **Run `pnpm db:indexes` before the production worker restarts:** the server and the worker refuse to start while a declared index is
 missing. The mail the branch adds is a row of the existing outbox (`MailOutbox`), with its own kind and key (the order), under the indexes it already has.
+
+## A strategy's history of signals (`feature/web-strategy-history`, 2026-12-06)
+
+One new index on the signals, **`{ botId: 1, receivedAt: -1, _id: -1 }`** (not unique): a strategy's signals newest first, with the id as the tie-break, which is what the cursor of `GET /api/bots/:id/signals` reads
+(`docs/bots-connections.md`). It serves the page of 20 and the counters of the strategy without scanning the strategy's signals. No field is added and none is read that was not classified, so the personal-data map is
+unchanged. **Run `pnpm db:indexes` before the production server restarts:** the server and the worker refuse to start while a declared index is missing; `deploy/update.sh` runs the step itself.
