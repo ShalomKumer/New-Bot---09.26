@@ -4,7 +4,7 @@ import { Num } from '../../../dna/ui/Num.js';
 import { Flag } from '../../../dna/ui/feedback/Flag.js';
 import { SIDE_WORDS } from '../../../lib/bots/proposalWords.js';
 import { PAIR_THEN, PRICE_LABEL } from '../../../lib/strategy-history/historyWords.js';
-import { formatSignalPrice } from '../../../lib/strategy-history/signalPrice.js';
+import { formatWrittenPrice } from '../../../lib/money/writtenPrice.js';
 
 /** The id a row has in the page, so the focus can be sent to it. */
 export const historyRowId = (id: string): string => `signal-row-${id}`;
@@ -34,7 +34,8 @@ export const HistoryRow = ({ signal, currentSymbol }: HistoryRowProps) => (
       </span>
     </div>
     <p className="text-small">
-      <span className="text-muted">{PRICE_LABEL}</span> <Num>{formatSignalPrice(signal.price)}</Num>
+      <span className="text-muted">{PRICE_LABEL}</span>{' '}
+      <Num>{formatWrittenPrice(signal.price)}</Num>
     </p>
     {signal.symbol !== currentSymbol && (
       <p className="w-full text-small text-muted">
