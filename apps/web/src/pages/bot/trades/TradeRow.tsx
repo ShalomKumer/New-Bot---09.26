@@ -57,13 +57,15 @@ export const TradeRow = ({ trade }: TradeRowProps) => {
         </p>
       </div>
 
-      <p className="text-small text-muted">
-        {SIGNAL_AT_LABEL} <Moment iso={trade.signalAt} />
+      {/* Each moment is a unit of its own, so on a narrow screen a date is never broken in the middle: the second moves under the first. */}
+      <p className="flex flex-wrap gap-x-4 gap-y-0.5 text-small text-muted">
+        <span>
+          {SIGNAL_AT_LABEL} <Moment iso={trade.signalAt} />
+        </span>
         {showsEndMoment(trade) && trade.completedAt !== null && (
-          <>
-            {' · '}
+          <span>
             {ENDED_AT_LABEL} <Moment iso={trade.completedAt} />
-          </>
+          </span>
         )}
       </p>
 
