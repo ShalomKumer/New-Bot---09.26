@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import type { BotTradesPage } from '@app/shared';
+import type { BotTradesPage, ExchangeNetwork } from '@app/shared';
 import { NotFoundError, ValidationError } from '../../platform/http/errors.js';
 import { placeOfCursor } from '../../platform/pagination/time-id-cursor.js';
 import { NOT_FOUND_MESSAGE } from '../connections/connection.constants.js';
@@ -21,12 +21,12 @@ export const createBotTradesService = (): BotTradesService => ({
       throw new NotFoundError(NOT_FOUND_MESSAGE);
     }
     const ownerId = new Types.ObjectId(userId);
-    // Only the sub-account the bot is on now: nothing of its key is ever selected.
+    // Only the sub-account and the market the bot is on now: nothing of its key is ever selected.
     const bot = await ConnectionModel.findOne({ _id: connectionId, userId: ownerId })
-      .select('account.exchangeUid')
+      .select('account.exchangeUid account.network')
       .lean<{
         readonly _id: Types.ObjectId;
-        readonly account: { readonly exchangeUid: string };
+        readonly account: { readonly exchangeUid: string; readonly network: ExchangeNetwork };
       } | null>();
     if (bot === null) throw new NotFoundError(NOT_FOUND_MESSAGE);
 
@@ -34,6 +34,9 @@ export const createBotTradesService = (): BotTradesService => ({
     if (query.cursor !== undefined && place === null) {
       throw new ValidationError([{ path: 'cursor', message: 'Invalid cursor' }]);
     }
-    return readTradesPage({ id: bot._id, ownerId, accountUid: bot.account.exchangeUid }, place);
+    return readTradesPage(
+      { id: bot._id, ownerId, accountUid: bot.account.exchangeUid, network: bot.account.network },
+      place,
+    );
   },
 });

@@ -1,5 +1,5 @@
 import type { Types } from 'mongoose';
-import { BOT_TRADES_PAGE_SIZE, type BotTradesPage } from '@app/shared';
+import { BOT_TRADES_PAGE_SIZE, type BotTradesPage, type ExchangeNetwork } from '@app/shared';
 import { cursorAfter, type TimeIdPlace } from '../../platform/pagination/time-id-cursor.js';
 import { OrderModel } from '../orders/order.model.js';
 import { TRADE_FIELDS, rowOf, type StoredTrade } from './trade-row.js';
@@ -13,6 +13,7 @@ export const readTradesPage = async (
     readonly id: Types.ObjectId;
     readonly ownerId: Types.ObjectId;
     readonly accountUid: string;
+    readonly network: ExchangeNetwork;
   },
   after: TimeIdPlace | null,
 ): Promise<BotTradesPage> => {
@@ -38,7 +39,7 @@ export const readTradesPage = async (
   const lastOfPage = page.at(-1);
   const hasMore = found.length > BOT_TRADES_PAGE_SIZE && lastOfPage !== undefined;
   return {
-    trades: page.map((order) => rowOf(order, bot.accountUid)),
+    trades: page.map((order) => rowOf(order, { accountUid: bot.accountUid, network: bot.network })),
     nextCursor: hasMore
       ? cursorAfter({ at: lastOfPage.signalReceivedAt, id: lastOfPage._id })
       : null,

@@ -14,12 +14,14 @@ import {
   ENDED_AT_LABEL,
   FIGURES_NOT_RECORDED,
   OTHER_ACCOUNT,
+  OTHER_NETWORK,
   QUANTITY_LABEL,
   SIGNAL_AT_LABEL,
   TOTAL_LABEL,
   TRADE_STATUS_FLAG,
   tradeStatusNote,
 } from '../../../lib/bot-trades/tradeWords.js';
+import { NETWORK_WORDS } from '../../../lib/bot-numbers/numbersWords.js';
 import { formatWrittenPrice } from '../../../lib/money/writtenPrice.js';
 import { TRADE_FLAG_KINDS } from './tradeFlagKinds.js';
 
@@ -102,6 +104,12 @@ export const TradeRow = ({ trade }: TradeRowProps) => {
             )}
           </p>
         ))}
+
+      {trade.otherNetwork !== null && (
+        <p className="text-small">
+          {OTHER_NETWORK} {NETWORK_WORDS[trade.otherNetwork]}
+        </p>
+      )}
 
       {trade.otherAccountLabel !== null && (
         <p className="text-small text-muted">

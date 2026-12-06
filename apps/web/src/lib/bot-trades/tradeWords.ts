@@ -60,6 +60,9 @@ export const PARTIAL_FILL_NOTE =
 /** An order that traded but whose figures were not written (a row from before the coins were recorded): words, never a "0". */
 export const FIGURES_NOT_RECORDED = 'הכמות והסכום של הפקודה לא נרשמו.';
 
+/** The row was made on the other market than the bot's now: the words of the market follow (`NETWORK_WORDS`, the same the numbers use). */
+export const OTHER_NETWORK = 'הפקודה נעשתה ברשת אחרת:';
+
 /** The row was made for a sub-account the bot is no longer on: the label of that account follows. */
 export const OTHER_ACCOUNT = 'הפקודה נעשתה בתת-חשבון אחר:';
 

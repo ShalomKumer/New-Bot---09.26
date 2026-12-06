@@ -1,6 +1,7 @@
 import type { Types } from 'mongoose';
 import type {
   BotTradeRow,
+  ExchangeNetwork,
   FailureKind,
   OrderSide,
   OrderSkipReason,
@@ -24,6 +25,7 @@ export interface StoredTrade {
   readonly skipReason?: OrderSkipReason | null;
   readonly accountExchangeUid: string;
   readonly accountLabel: string;
+  readonly network: ExchangeNetwork;
 }
 
 /** The inclusion list of a read of the orders: a field added to the model later is never read, let alone answered. */
@@ -42,6 +44,7 @@ export const TRADE_FIELDS = {
   skipReason: 1,
   accountExchangeUid: 1,
   accountLabel: 1,
+  network: 1,
 } as const;
 
 /** The two states in which an order traded, so the only ones whose figures are shown (a closed-with-nothing order stores a quantity of "0"). */
@@ -50,9 +53,12 @@ const TRADED: readonly OrderStatus[] = ['filled', 'partially_filled'];
 /**
  * One order as the API answers it: named fields only - never the exchange's reply or its text, our id of the order or the exchange's, the
  * id of the sub-account, the commissions, the counters or the worker's marks. The figures are the exchange's own strings, and `null` for an
- * order that did not trade. `currentAccountUid` is the sub-account the bot is on now: an order made for another one says so by its label.
+ * order that did not trade. `current` is the sub-account and the market the bot is on now: an order made for another sub-account says so by its label, and one made on the other market says which.
  */
-export const rowOf = (order: StoredTrade, currentAccountUid: string): BotTradeRow => {
+export const rowOf = (
+  order: StoredTrade,
+  current: { readonly accountUid: string; readonly network: ExchangeNetwork },
+): BotTradeRow => {
   const traded = TRADED.includes(order.status);
   return {
     id: order._id.toHexString(),
@@ -68,6 +74,7 @@ export const rowOf = (order: StoredTrade, currentAccountUid: string): BotTradeRo
     averagePrice: traded ? (order.averagePrice ?? null) : null,
     failureKind: order.failureKind ?? null,
     skipReason: order.skipReason ?? null,
-    otherAccountLabel: order.accountExchangeUid === currentAccountUid ? null : order.accountLabel,
+    otherAccountLabel: order.accountExchangeUid === current.accountUid ? null : order.accountLabel,
+    otherNetwork: order.network === current.network ? null : order.network,
   };
 };

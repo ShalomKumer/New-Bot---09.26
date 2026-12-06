@@ -22,6 +22,7 @@ export const sampleTradeRow = (overrides: Partial<BotTradeRow> = {}): BotTradeRo
     failureKind: null,
     skipReason: null,
     otherAccountLabel: null,
+    otherNetwork: null,
     ...overrides,
   };
 };

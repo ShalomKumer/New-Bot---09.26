@@ -71,6 +71,7 @@ interface OrderSpec {
   readonly price?: string;
   readonly uid?: string;
   readonly label?: string;
+  readonly network?: 'testnet' | 'mainnet';
   readonly bot?: Person['bot'];
   readonly extra?: Record<string, unknown>;
 }
@@ -87,7 +88,7 @@ const seedOrder = (person: Person, spec: OrderSpec = {}) => {
       strategyId: person.strategy._id,
       accountExchangeUid: spec.uid ?? bot.account.exchangeUid,
       accountLabel: spec.label ?? 'BTC sub-account',
-      network: bot.account.network,
+      network: spec.network ?? bot.account.network,
       signalReceivedAt: new Date(spec.at ?? '2026-01-01T10:00:00Z'),
     }),
     signalId: new Types.ObjectId(),
@@ -197,6 +198,7 @@ describe('GET /api/bot-trades/:id', () => {
       'failureKind',
       'id',
       'otherAccountLabel',
+      'otherNetwork',
       'quantity',
       'quoteAsset',
       'side',
@@ -303,6 +305,16 @@ describe('GET /api/bot-trades/:id', () => {
     const trades = (await pageOf(person)).trades;
 
     expect(trades.map((row) => row.otherAccountLabel)).toEqual([null, 'ADA old']);
+  });
+
+  it('says which market an order was made on when it is not the one the bot is on now, and nothing for the rest', async () => {
+    const person = await personWithBot();
+    await seedOrder(person, { at: '2026-01-02T10:00:00Z' });
+    await seedOrder(person, { at: '2026-01-01T10:00:00Z', network: 'mainnet' });
+
+    const trades = (await pageOf(person)).trades;
+
+    expect(trades.map((row) => row.otherNetwork)).toEqual([null, 'mainnet']);
   });
 
   it("lists this bot's orders and no other bot's, even of the same person", async () => {

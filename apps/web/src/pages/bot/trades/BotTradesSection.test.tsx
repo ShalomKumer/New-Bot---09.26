@@ -244,6 +244,16 @@ describe("BotTradesSection - the orders of one bot's list", () => {
       expect(within(present!).queryByText(/תת-חשבון אחר/)).not.toBeInTheDocument();
     });
 
+    it('says an order was made on the other market, in the words of the numbers, and only on that row', async () => {
+      await renderSection({
+        first: pageOf([sampleTradeRow({ otherNetwork: 'mainnet' }), sampleTradeRow()]),
+      });
+
+      const [real, same] = rowsOf();
+      expect(within(real!).getByText(/הפקודה נעשתה ברשת אחרת: כסף אמיתי/)).toBeVisible();
+      expect(within(same!).queryByText(/ברשת אחרת/)).not.toBeInTheDocument();
+    });
+
     it('prints when an order ended only when that is a minute or more after the alert', async () => {
       await renderSection({
         first: pageOf([

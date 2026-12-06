@@ -1,3 +1,4 @@
+import type { ExchangeNetwork } from './exchange.js';
 import type { FailureKind, OrderSide, OrderSkipReason, OrderStatus } from './order.js';
 
 /**
@@ -43,6 +44,11 @@ export interface BotTradeRow {
    * own id of the account never leaves the server, so the API decides which row differs. `null` for every row of the present account.
    */
   readonly otherAccountLabel: string | null;
+  /**
+   * The market the order was made on, ONLY when it is not the one the bot is on now (a bot's key can be replaced by one of the other market):
+   * play money and real money are never mixed in one list without a word, so the row says which it is. `null` for every row of the present market.
+   */
+  readonly otherNetwork: ExchangeNetwork | null;
 }
 
 /** One page, newest first. `nextCursor` is `null` on the last page. */
