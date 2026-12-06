@@ -2,7 +2,7 @@ import { act, screen, waitFor } from '@testing-library/react';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import type { StrategySignalsPage } from '@app/shared';
-import { NetworkError } from '../../api/http.js';
+import { ApiError, NetworkError } from '../../api/http.js';
 import { createFakeAuthClient, sampleUser } from '../../test/fakeAuthClient.js';
 import {
   createFakeBotsClient,
@@ -139,7 +139,6 @@ describe("StrategyDetailPage - a strategy's history of signals (docs/design/data
 
   it('asks nothing of the history for a strategy that is not found', async () => {
     const botsClient = createFakeBotsClient();
-    const { ApiError } = await import('../../api/http.js');
     botsClient.getBot.mockRejectedValue(new ApiError(404, 'NOT_FOUND', 'x'));
     const strategySignalsClient = createFakeStrategySignalsClient();
     renderApp(

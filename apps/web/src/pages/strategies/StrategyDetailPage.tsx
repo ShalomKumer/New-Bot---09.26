@@ -73,7 +73,7 @@ export const StrategyDetailPage = () => {
               <>
                 <WhatHappens />
                 <RiskNote withAllIn />
-                <StartTradingBlock strategyId={strategy.id} />
+                <StartTradingBlock key={strategy.id} strategyId={strategy.id} />
               </>
             )}
 

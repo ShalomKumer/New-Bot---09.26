@@ -44,6 +44,7 @@ export const useStrategyHistory = ({ strategyId, asOperator }: UseStrategyHistor
   /** Which load an answer belongs to; a new one (another strategy, a retry, leaving) makes every answer in flight stale. */
   const generation = useRef(0);
 
+  /** Reads one page: the first without a cursor, a later one with the cursor of the page before - from the operator's route or the person's. */
   const read = useCallback(
     (cursor?: string) =>
       asOperator
@@ -120,9 +121,14 @@ export const useStrategyHistory = ({ strategyId, asOperator }: UseStrategyHistor
       });
   };
 
-  /** The focus has been moved to the row it was owed to. */
-  const focusDone = () =>
-    setLoad((current) => (current.status === 'ready' ? { ...current, focusRowId: null } : current));
+  /** The focus has been moved to the row it was owed to. Stable, so the effect that moves the focus runs only when a row is owed it. */
+  const focusDone = useCallback(
+    () =>
+      setLoad((current) =>
+        current.status === 'ready' ? { ...current, focusRowId: null } : current,
+      ),
+    [],
+  );
 
   return { load, retry, loadMore, focusDone };
 };
