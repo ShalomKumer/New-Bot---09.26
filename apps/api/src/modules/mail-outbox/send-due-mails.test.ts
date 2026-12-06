@@ -122,7 +122,9 @@ describe('sendDueMails', () => {
       expect(logged).toContain('A mail could not be sent; it will be tried again');
       expect(logged).toContain('TypeError');
       expect(logged).not.toContain(user.email);
-      expect(logged).not.toContain('550');
+      // The provider's own words, never a bare number: every log line carries a clock in milliseconds and a process id, and a number can be in either.
+      expect(logged).not.toContain('rejected');
+      expect(logged).not.toContain('owner@example.com');
       expect(JSON.stringify(await row())).not.toContain('owner@example.com');
     });
 
