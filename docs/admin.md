@@ -250,6 +250,13 @@ operator never sees a number the person does not.
 - **Looking is recorded first:** `admin.bot_numbers` is written with `recordStrict` before the answer; a look that cannot be recorded answers
   nothing (a `500`), and a miss is recorded as a failure like every other.
 - **Closed like the rest of the operator's routes:** an admin with two-factor, and who accepted the documents in force.
+- **The screen (`feature/web-bot-numbers`, 2026-12-06):** a card "מספרי הבוטים" on the person's page, after the bots. **Nothing is asked until the operator presses
+  "הצגת המספרים של הבוטים"**: every look is recorded before it is answered, so the page never looks on its own - not when it opens and not when the person changes - and the note
+  above the button says so (a test pins that no request is made before the press). The button stays in place while the answer comes (`aria-disabled`, so the focus is kept and a
+  second press is swallowed: one press, one record) and says "טעינה מחדש של המספרים" after an answer. The answer is the person's own cards, bot by bot (named by strategy and
+  sub-account; a bot that the person's list does not show - it holds the newest - is named by the end of its id), with the totals by network when there is more than one bot.
+  A failure is words chosen by its code (a missing person in its own words), never the server's text. What was loaded for one person is never shown for another. The
+  operator sees exactly the cards the person sees, with the same words.
 
 ## The inbox
 
