@@ -101,6 +101,19 @@ describe('compose.yaml', () => {
     for (const body of Object.values(services)) assert.match(body, /\$\{IMAGE_TAG:\?/);
   });
 
+  it('asks the worker whether its engine loop still passes, with the compiled check', () => {
+    assert.match(
+      services.worker,
+      /test: \['CMD', 'node', 'apps\/api\/dist\/scripts\/worker-health\.js'\]/,
+    );
+    // Long enough for the worker to connect and finish its first pass, short enough that update.sh (180 s) hears of a failure.
+    const seconds = (name) =>
+      Number(new RegExp(`${name}: ([0-9]+)s`).exec(services.worker)?.[1] ?? 0);
+    const retries = Number(/retries: (\d+)/.exec(services.worker)?.[1] ?? 0);
+    const decided = seconds('start_period') + seconds('interval') * retries;
+    assert.ok(decided >= 60 && decided <= 130, `the worker is judged after ${decided} s`);
+  });
+
   it('gives the API and the worker the same environment file, and Caddy only what it needs', () => {
     assert.match(services.api, /env_file: api\.env/);
     assert.match(services.worker, /env_file: api\.env/);
@@ -259,7 +272,7 @@ describe('the rehearsal that CI runs', () => {
     );
   });
 
-  it('sees the worker start in its log: it has no health check, and running is not the same as started', () => {
+  it('sees the worker start in its log, beside the health check that `up --wait` waits for', () => {
     assert.match(rehearse, /Worker started/);
     assert.match(rehearse, /compose ps -q worker/);
   });
