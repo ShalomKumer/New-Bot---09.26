@@ -33,7 +33,7 @@ const claim = (id: Types.ObjectId, moment: Moment, now: Date) =>
       ],
     },
     { $set: { leaseUntil: new Date(now.getTime() + SEND_LEASE_MS) } },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean();
 
 /** Sends what is owed, one problem at a time, and marks only what left: a failed mail is tried again on the next pass. */

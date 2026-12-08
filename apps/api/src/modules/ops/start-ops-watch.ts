@@ -1,3 +1,4 @@
+import type { ExchangeKeyVerifier } from '../../exchanges/adapter.js';
 import type { Env } from '../../platform/env.js';
 import type { Logger } from '../../platform/logger.js';
 import { createLetterMailer } from '../../platform/mail/letter/letter-mailer.js';
@@ -15,9 +16,12 @@ import { runWatch } from './watch/run-watch.js';
 export const startOpsWatch = ({
   env,
   logger,
+  adapters,
 }: {
   readonly env: Env;
   readonly logger: Logger;
+  /** The adapters this deployment has switched on: their markets are the ones watched. */
+  readonly adapters: readonly Pick<ExchangeKeyVerifier, 'id' | 'network'>[];
 }): EngineLoop => {
   const now = (): Date => new Date();
   const mailer = createLetterMailer({
@@ -27,11 +31,20 @@ export const startOpsWatch = ({
   const tell = createTellAdmins({ mailer, logger });
   const ping = createOutsidePing({ url: env.OPS_HEARTBEAT_URL, logger, now });
   const watchingSince = now();
+  const markets = adapters.map(({ id, network }) => ({ exchange: id, network }));
 
   const loop = createEngineLoop({
     tick: async () => {
-      const { healthy } = await runWatch({ now, watchingSince, tell });
-      if (healthy) await ping();
+      // Caught here so the log names the monitoring: the loop's own message speaks of the worker.
+      try {
+        const { healthy } = await runWatch({ now, watchingSince, markets, tell });
+        if (healthy) await ping();
+      } catch (error) {
+        logger.error(
+          { error: error instanceof Error ? error.name : 'unknown' },
+          'A look of the monitoring failed',
+        );
+      }
     },
     intervalMs: WATCH_INTERVAL_MS,
     logger,

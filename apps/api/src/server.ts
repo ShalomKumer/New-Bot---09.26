@@ -60,7 +60,7 @@ const start = async (): Promise<void> => {
   });
 
   // The monitoring looks from here: the worker is one of the things it watches.
-  const opsWatch = startOpsWatch({ env, logger });
+  const opsWatch = startOpsWatch({ env, logger, adapters: exchangeAdapters });
 
   let shuttingDown = false;
   const shutdown = (signal: string): void => {

@@ -1,3 +1,4 @@
+import type { Market } from '../../exchange-health/exchange-health.js';
 import { observeGivenUpMails } from './observe/given-up-mails.js';
 import { observeMarketsDown } from './observe/markets-down.js';
 import { observeLoops } from './observe/silent-loops.js';
@@ -11,6 +12,8 @@ export interface WatchDependencies {
   readonly now: () => Date;
   /** When this watch started looking: a silence it has not seen in full is not yet judged. */
   readonly watchingSince: Date;
+  /** The markets this deployment has switched on: no other is watched. */
+  readonly markets: readonly Market[];
   readonly tell: Tell;
 }
 
@@ -21,6 +24,7 @@ export interface WatchDependencies {
 export const runWatch = async ({
   now,
   watchingSince,
+  markets,
   tell,
 }: WatchDependencies): Promise<{ healthy: boolean }> => {
   const at = now();
@@ -28,7 +32,7 @@ export const runWatch = async ({
   const rest = [
     ...(await observeStuckSignals(at)),
     ...(await observeGivenUpMails(at)),
-    ...(await observeMarketsDown(at)),
+    ...(await observeMarketsDown(at, markets)),
   ];
   await recordProblems({ found: [...loops.found, ...rest], unsure: loops.unsure }, at);
   await tellProblems({ now: at, tell });

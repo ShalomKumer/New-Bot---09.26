@@ -236,6 +236,9 @@ sent by the worker, so a mail about a dead worker cannot go through its outbox.
   | A mail the outbox gave up on                         | for 24 hours after it was given up |
   | An exchange that is `down` (`docs/engine.md`, ADR-7) | after 30 minutes                   |
 
+  Only the markets that are switched on are watched: the state of a market that was switched off is never asked about again, so an
+  open problem about it ends at the next look.
+
 - **A mail to every active, verified admin** when a problem starts and when it ends, sent straight through the letter mailer
   (`docs/design/emails.md`, rows 25 and 26). One row for each problem (`opsproblems`); a pass claims it before it sends, so two passes send once; a mail
   that did not leave is tried on the next pass; a start of the same problem waits an hour after the last one.

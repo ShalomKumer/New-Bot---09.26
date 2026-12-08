@@ -2,6 +2,7 @@ import type { SignalStatus } from '@app/shared';
 import { Types } from 'mongoose';
 import { describe, expect, it } from 'vitest';
 import { useMemoryMongo } from '../../../test/helpers.js';
+import type { Market } from '../../exchange-health/exchange-health.js';
 import { ExchangeHealthModel } from '../../exchange-health/exchange-health.model.js';
 import { MailOutboxModel } from '../../mail-outbox/outbox.model.js';
 import { SignalModel } from '../../signals/signal.model.js';
@@ -17,6 +18,13 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const START = new Date('2027-01-01T10:00:00Z').getTime();
 
+/** The markets switched on in the scene; a test may switch one off. */
+const SWITCHED_ON: readonly Market[] = [
+  { exchange: 'binance', network: 'testnet' },
+  { exchange: 'binance', network: 'mainnet' },
+  { exchange: 'bybit', network: 'testnet' },
+];
+
 interface Told {
   readonly problem: Problem;
   readonly moment: Moment;
@@ -28,13 +36,14 @@ const scene = () => {
   let at = START;
   let watchingSince = START;
   let deliver = true;
+  let markets = SWITCHED_ON;
   const told: Told[] = [];
   const tell = (problem: Problem, moment: Moment, when: Date) => {
     if (deliver) told.push({ problem, moment, at: when });
     return Promise.resolve(deliver);
   };
   const look = () =>
-    runWatch({ now: () => new Date(at), watchingSince: new Date(watchingSince), tell });
+    runWatch({ now: () => new Date(at), watchingSince: new Date(watchingSince), markets, tell });
   return {
     told,
     look,
@@ -45,6 +54,9 @@ const scene = () => {
     /** The API starts again: what it has not seen in full it does not judge. */
     restart: () => {
       watchingSince = at;
+    },
+    switchOn: (only: readonly Market[]) => {
+      markets = only;
     },
     mailWorks: (works: boolean) => {
       deliver = works;
@@ -280,6 +292,25 @@ describe('what counts as wrong', () => {
     expect(await found(s)).toEqual([
       { kind: 'market_down', exchange: 'binance', network: 'testnet' },
     ]);
+  });
+
+  it('does not watch a market that is switched off, and ends what was open about it', async () => {
+    const s = scene();
+    await ExchangeHealthModel.create({
+      exchange: 'binance',
+      network: 'mainnet',
+      state: 'down',
+      downSince: s.ago(HOUR),
+    });
+    await s.beatAll();
+    expect((await s.look()).healthy).toBe(false);
+
+    s.switchOn([{ exchange: 'binance', network: 'testnet' }]);
+    s.pass(MINUTE);
+    await s.beatAll();
+
+    expect((await s.look()).healthy).toBe(true);
+    expect(s.told.map((t) => t.moment)).toEqual(['started', 'ended']);
   });
 
   it('is nothing on a quiet site', async () => {

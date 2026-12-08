@@ -71,6 +71,27 @@ describe('the pulse of a loop', () => {
     failing.mockRestore();
   });
 
+  it('says that it cannot be written once in thirty seconds, while it keeps trying', async () => {
+    const time = clock();
+    const beat = createBeat({ loop: 'engine', logger, now: time.now });
+    const failing = vi
+      .spyOn(OpsHeartbeatModel, 'updateOne')
+      .mockRejectedValue(new Error('writes refused'));
+    const logged = vi.spyOn(logger, 'error');
+
+    await beat();
+    time.pass(1_000);
+    await beat();
+    expect(failing).toHaveBeenCalledTimes(2);
+    expect(logged).toHaveBeenCalledTimes(1);
+
+    time.pass(29_000);
+    await beat();
+    expect(logged).toHaveBeenCalledTimes(2);
+    failing.mockRestore();
+    logged.mockRestore();
+  });
+
   it('follows a pass that finished, and not one that threw', async () => {
     const beat = vi.fn(() => Promise.resolve());
 

@@ -13,7 +13,8 @@ export interface BeatDependencies {
 
 /**
  * The pulse of one loop: stores "finished a pass at this moment", at most once in `BEAT_EVERY_MS`. It never rejects, because a pulse
- * that cannot be written must not stop an order; a write that failed is tried again on the next pass.
+ * that cannot be written must not stop an order; a write that failed is tried again on the next pass, and logged at most once in the
+ * same time.
  */
 export const createBeat = ({
   loop,
@@ -22,6 +23,7 @@ export const createBeat = ({
   alsoWrite,
 }: BeatDependencies): (() => Promise<void>) => {
   let writtenAt: number | undefined;
+  let complainedAt: number | undefined;
   return async () => {
     const at = now();
     if (writtenAt !== undefined && at.getTime() - writtenAt < BEAT_EVERY_MS) return;
@@ -30,6 +32,8 @@ export const createBeat = ({
       alsoWrite?.(at);
       writtenAt = at.getTime();
     } catch (error) {
+      if (complainedAt !== undefined && at.getTime() - complainedAt < BEAT_EVERY_MS) return;
+      complainedAt = at.getTime();
       logger.error(
         { loop, error: error instanceof Error ? error.name : 'unknown' },
         'A heartbeat could not be written',
