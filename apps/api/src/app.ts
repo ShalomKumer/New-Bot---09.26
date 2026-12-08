@@ -102,7 +102,7 @@ export interface AppDependencies {
   readonly googleClient?: GoogleOAuthClient;
   /** Tests inject a recording mailer; otherwise one is built from the env. */
   readonly mailer?: Mailer;
-  /** The adapters switched on for this deployment; empty means every exchange answers 503. */
+  /** The adapters switched on for this deployment; empty means every key answers 503 and no strategy can be created or published. */
   readonly exchangeAdapters?: readonly (ExchangeKeyVerifier & SymbolMarket)[];
 }
 
