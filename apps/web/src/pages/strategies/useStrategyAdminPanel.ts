@@ -9,6 +9,7 @@ import { describeError } from '../../api/messages.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
+import { symbolRefusalOf } from './symbolRefusal.js';
 import {
   valuesOf,
   SERVER_FIELD_MESSAGES,
@@ -75,6 +76,11 @@ export const useStrategyAdminPanel = ({ bot, onBotChange }: StrategyAdminPanelPr
   };
 
   const showFailure = (error: unknown) => {
+    const symbolRefusal = symbolRefusalOf(error);
+    if (symbolRefusal !== undefined) {
+      setErrors({ symbol: symbolRefusal });
+      return;
+    }
     const invalid = invalidFieldsOf(error);
     if (invalid.size > 0) {
       const next: Errors = {};
@@ -98,6 +104,7 @@ export const useStrategyAdminPanel = ({ bot, onBotChange }: StrategyAdminPanelPr
       return;
     }
 
+    setErrors({});
     setSaving(true);
     try {
       const updated = await client.admin.updateBot(bot.id, {
@@ -110,6 +117,8 @@ export const useStrategyAdminPanel = ({ bot, onBotChange }: StrategyAdminPanelPr
       });
       onBotChange(updated);
       setValues(valuesOf(updated));
+      // What a publish was refused for may be what was just corrected.
+      setStatusError(null);
     } catch (error) {
       if (redirectOnUnverified(error)) return;
       showFailure(error);
