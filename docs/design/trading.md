@@ -94,6 +94,9 @@ saved until you confirm at the end" stays at the top of every step, with "ביט
 - **The guide is one per exchange** and both paths show the same one; **only an operator with two-factor can edit it**, in both paths.
   The button "עריכת המדריך" is shown to that person only, and the server refuses a write or an upload from anyone else (already so in
   `guide.routes.ts`). Every signed-in user reads the guide, because it is part of their path.
+- **A screenshot is shown no wider than a phone** (the user, 2026-12-08: at the column's full width the pictures of the Binance app were too
+  big to look at): at most `max-w-sm` (24rem), centred, and as wide as the column where that is less (`dna/trading/GuideBlocks.tsx`). Every
+  screenshot of today is of a phone app; a wide one from a computer would be shown small too, and would need this decided again.
 
 ## Round 4: the operator's tools (approved 2026-10-29)
 
