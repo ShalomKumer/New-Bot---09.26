@@ -63,6 +63,9 @@ describe('parseEnv', () => {
     for (const bad of ['http://monitor.example.test/ping/a', 'monitor', '']) {
       expect(() => parseEnv({ ...valid, OPS_HEARTBEAT_URL: bad })).toThrow(/OPS_HEARTBEAT_URL/);
     }
+    expect(() =>
+      parseEnv({ ...valid, OPS_HEARTBEAT_URL: 'http://monitor.example.test/a' }),
+    ).toThrow('OPS_HEARTBEAT_URL: must be an https address');
   });
 
   it('parses a list of allowed origins', () => {

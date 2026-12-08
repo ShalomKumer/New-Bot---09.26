@@ -174,7 +174,11 @@ export const envSchema = z.object({
    * The secret address of a monitoring service outside the server (docs/deploy.md, "Monitoring"): the API asks for it every few
    * minutes while nothing is wrong, and the service alerts when the asking stops. Unset means no outside monitor. Https only.
    */
-  OPS_HEARTBEAT_URL: z.string().url().startsWith('https://').optional(),
+  OPS_HEARTBEAT_URL: z
+    .string()
+    .url()
+    .refine((url) => url.startsWith('https://'), 'must be an https address')
+    .optional(),
 });
 
 export type Env = Readonly<z.infer<typeof envSchema>>;
