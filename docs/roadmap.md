@@ -49,10 +49,13 @@ alerts, and real TradingView connects in stage 7.
 ## Where we stopped
 
 A snapshot, not a history: read it at the start of a session (`CLAUDE.md`, "Working style") and refresh it in the last
-docs commit of every feature, together with the stage report. Last update: 2026-12-08 (stage 6 opened on 2026-12-04 and was CLOSED on 2026-12-06 by the user's decision; `feature/engine-bot-numbers` merged, PR #108; `feature/engine-bot-balance` merged, PR #109; `feature/web-bot-numbers` merged, PR #110; `feature/web-strategy-history` merged, PR #111; `feature/web-bot-trades`, the list of a bot's trades, merged, PR #112; `bugfix/send-due-mails-test-timestamp`, a flaky test, merged, PR #113; stage 7 opened on 2026-12-06; `feature/strategy-symbol-check` is built on 2026-12-08 and waits for its merge). The history of each branch is in `docs/engine.md`, "What `<branch>` built", and in git.
+docs commit of every feature, together with the stage report. Last update: 2026-12-08 (stage 6 opened on 2026-12-04 and was CLOSED on 2026-12-06 by the user's decision; `feature/engine-bot-numbers` merged, PR #108; `feature/engine-bot-balance` merged, PR #109; `feature/web-bot-numbers` merged, PR #110; `feature/web-strategy-history` merged, PR #111; `feature/web-bot-trades`, the list of a bot's trades, merged, PR #112; `bugfix/send-due-mails-test-timestamp`, a flaky test, merged, PR #113; stage 7 opened on 2026-12-06; `feature/strategy-symbol-check`, the pair check, merged, PR #114; `feature/web-favicon`, the tab icon, is built on 2026-12-08 and waits for its merge). The history of each branch is in `docs/engine.md`, "What `<branch>` built", and in git.
 
-- **Stage 7, ready for real money, is OPEN (2026-12-06, the user's yes): about 13 of about 33 points merged (an estimate), 2 more built and waiting.** The map is under "Committed next", item 11.
-- **Built, waits for its merge: `feature/strategy-symbol-check`** (about 2 points, stage 7), cut from `dev` at `8751ed3`, planned on Opus and approved by the user on 2026-12-08 ("מאשר"). It joined the map after the first real
+- **Stage 7, ready for real money, is OPEN (2026-12-06, the user's yes): about 15 of about 33 points merged (an estimate).** The map is under "Committed next", item 11.
+- **Built, waits for its merge: `feature/web-favicon`** (not a stage point; asked for by the user on 2026-12-08, ahead of the map's next branch), cut from `dev` and brought up to `2df72e0` before its first commit. The site
+  had no icon of its own; now Or, the whole figure, is the icon of the tab (light and dark) and of a phone's home screen (`docs/design/tab-icon.md`, the user's choices). No database, configuration or policy change.
+  Not checked: a real tab's strip, Firefox, Safari, a phone.
+- **Merged: `feature/strategy-symbol-check`** (PR #114, `2df72e0` on `dev`, checked 2026-12-08; about 2 points, stage 7), cut from `dev` at `8751ed3`, planned on Opus and approved by the user on 2026-12-08 ("מאשר"). It joined the map after the first real
   TradingView alert was refused as `symbol_mismatch`: the strategy's pair had been mistyped and the site took it. The exchange is now asked on create, on a changed pair and on every publish
   (`docs/bots-connections.md`, "A strategy's pair is asked about at the exchange"), and both strategy forms say a refusal under the pair field. No database or configuration change; **a development machine now needs
   `BINANCE_NETWORK` to create a strategy.** Walked in a browser against the Binance testnet on a throwaway in-memory database: `DOGEUSD` and `DEGEUSDT` refused under the field, `DOGEUSDT` saved and published.
@@ -497,7 +500,7 @@ rules and the decisions are `docs/engine.md`; each is planned and approved on it
 
 11. **Stage 7, ready for real money** (opened by the user on 2026-12-06; the sizes are estimates; each branch needs its own plan and the user's yes). Merged toward it before and after it opened, about 13 points:
     `chore/staging-environment` (PR #98), `feature/exchange-mainnet` (PR #99), `feature/engine-unknown-outcome` (PR #105), `feature/engine-key-held-order` (PR #106) and `feature/engine-proposal-no-expiry` (PR #107).
-    Then, in this order: `feature/strategy-symbol-check` (2, added on 2026-12-08, built); `feature/ops-monitoring` (3); `chore/server-first-run` (2); `feature/web-mainnet` (2, only after the owner's `live-check`);
+    Then, in this order: `feature/strategy-symbol-check` (2, added on 2026-12-08, merged, PR #114); `feature/ops-monitoring` (3); `chore/server-first-run` (2); `feature/web-mainnet` (2, only after the owner's `live-check`);
     `feature/mail-production` (2); `feature/forms-turnstile` (3); `feature/admin-look-limits` (2); `feature/scheduled-cleanup` (2); `chore/backup-second-copy` (2). Perhaps `chore/final-domain` (1).
     Not in stage 7: Bybit, Interactive Brokers, the operator's direct mail, the limit on new contact threads, suspending a user, an edge in front of the site, billing (stage 8).
 
