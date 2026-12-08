@@ -1,4 +1,4 @@
-import { canTransitionBotStatus, type BotStatus } from '@app/shared';
+import { canTransitionBotStatus, type BotStatus, type ExchangeId } from '@app/shared';
 import type { Logger } from '../../../platform/logger.js';
 import { ConflictError } from '../../../platform/http/errors.js';
 import { findOneOrThrow } from '../../../platform/db/find-or-throw.js';
@@ -8,11 +8,13 @@ import type { BotNotifier } from '../bot-notifier.js';
 import { NOT_FOUND_MESSAGE } from '../bot.constants.js';
 import { BotModel } from '../bot.model.js';
 import type { BotService } from '../bot.types.js';
+import type { CheckSymbol } from '../symbol-check/symbol-check.js';
 
 export interface ChangeBotStatusDependencies {
   readonly audit: AuditService;
   readonly logger: Logger;
   readonly notifier: BotNotifier;
+  readonly checkSymbol: CheckSymbol;
 }
 
 /**
@@ -22,7 +24,12 @@ export interface ChangeBotStatusDependencies {
  * purpose: `docs/restructure.md`).
  */
 export const createChangeBotStatus =
-  ({ audit, logger, notifier }: ChangeBotStatusDependencies): BotService['changeStatus'] =>
+  ({
+    audit,
+    logger,
+    notifier,
+    checkSymbol,
+  }: ChangeBotStatusDependencies): BotService['changeStatus'] =>
   async (id, input, adminId, meta) => {
     const current = await findOneOrThrow(BotModel, id, {}, NOT_FOUND_MESSAGE);
     const from = current.status as BotStatus;
@@ -31,6 +38,10 @@ export const createChangeBotStatus =
         `A bot cannot move from "${from}" to "${input.status}"`,
         'INVALID_STATUS_TRANSITION',
       );
+    }
+    // Only on the way to active. Switching off is the emergency stop and never waits for, or depends on, the exchange.
+    if (input.status === 'active') {
+      await checkSymbol(current.symbol, current.supportedExchanges as ExchangeId[]);
     }
 
     // Condition the write on the status we just validated against, so a

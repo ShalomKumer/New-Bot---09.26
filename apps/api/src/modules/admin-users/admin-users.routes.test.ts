@@ -22,6 +22,7 @@ import { legalPendingOf } from '../legal/legal-state.js';
 import { Types } from 'mongoose';
 import { UserModel } from '../users/user.model.js';
 import { USER_PROJECTION } from './admin-users.service.js';
+import { createFakeExchange } from '../../test/fake-exchange.js';
 
 useMemoryMongo();
 
@@ -30,6 +31,7 @@ const app = createApp({
   env,
   logger: createTestLogger(env),
   isDatabaseConnected: () => true,
+  exchangeAdapters: [createFakeExchange().adapter],
   mailer: createMemoryMailer(),
 });
 
@@ -945,6 +947,7 @@ describe('what was typed is not written to the request log either', () => {
       env: logEnv,
       logger: createLogger(logEnv, { write: (line: string) => void lines.push(line) }),
       isDatabaseConnected: () => true,
+      exchangeAdapters: [createFakeExchange().adapter],
       mailer: createMemoryMailer(),
     });
     const { cookie } = await registerAdmin();

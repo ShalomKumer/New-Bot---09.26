@@ -11,6 +11,7 @@ import { AuditLogModel } from '../audit/audit-log.model.js';
 import { ConnectionModel } from '../connections/connection.model.js';
 import type { BotNotifier } from './bot-notifier.js';
 import { createBotService } from './bot.service.js';
+import { createFakeExchange } from '../../test/fake-exchange.js';
 
 useMemoryMongo();
 
@@ -24,6 +25,7 @@ const setup = () => {
     env,
     logger: createTestLogger(env),
     notifier: { strategyDeactivated, strategyReactivated },
+    markets: [createFakeExchange().adapter],
   });
   const adminId = new Types.ObjectId().toString();
 

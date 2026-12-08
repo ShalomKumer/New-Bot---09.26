@@ -1,6 +1,7 @@
 import { model, Schema, Types, type InferSchemaType, type Model } from 'mongoose';
 import { botStatusSchema, exchangeIdSchema } from '@app/shared';
 import { encryptedSecretSchema } from '../../platform/db/encrypted-secret-schema.js';
+import { DEFAULT_EXCHANGES } from './bot.constants.js';
 
 /**
  * The public trading bot users subscribe to: one strategy, one pair, one
@@ -59,7 +60,7 @@ const botSchema = new Schema(
       type: [String],
       required: true,
       enum: exchangeIdSchema.options,
-      default: ['binance'],
+      default: () => [...DEFAULT_EXCHANGES],
     },
 
     status: { type: String, required: true, enum: botStatusSchema.options, default: 'draft' },

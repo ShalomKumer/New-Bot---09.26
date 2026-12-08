@@ -20,15 +20,18 @@ import { ORDER_VALIDITY_MS, OUTAGE_TRIES } from '../../engine/engine.constants.j
 import { healthOf, probeFailed, reportOutage } from '../../exchange-health/exchange-health.js';
 import { UserModel } from '../../users/user.model.js';
 import { clientOrderIdFor } from '../client-order-id.js';
+import type { SymbolMarket } from '../../bots/symbol-check/symbol-check.js';
+import { tradesAnyPair } from '../../../test/fake-exchange.js';
 
 useMemoryMongo();
 
 const env = createTestEnv();
 const PASSWORD = 'correct horse battery staple';
 
-const adapter: ExchangeKeyVerifier = {
+const adapter: ExchangeKeyVerifier & SymbolMarket = {
   id: 'binance',
   network: 'testnet',
+  getSymbolRules: tradesAnyPair,
   verifyApiKey: async ({ apiKey }) => ({
     accountId: `uid-of-${apiKey}`,
     canTrade: true,

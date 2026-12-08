@@ -70,6 +70,9 @@ export const BTCUSDT_RULES: SymbolRules = {
   minQuoteAmount: '5',
 };
 
+/** A market's answer about a pair for a test whose subject is not the pair: it trades whatever it is asked about. */
+export const tradesAnyPair = (): Promise<SymbolRules> => Promise.resolve(BTCUSDT_RULES);
+
 /** A stand-in exchange with a memory: what it really holds, what each call asked of it, and ways to make it misbehave. */
 export interface FakeExchange {
   readonly adapter: ExchangeAdapter;

@@ -12,12 +12,18 @@ import {
 import { AuditLogModel } from '../audit/audit-log.model.js';
 import { UserModel } from '../users/user.model.js';
 import { TIMEFRAME_LIST_ID, TimeframeListModel } from './timeframe-list.model.js';
+import { createFakeExchange } from '../../test/fake-exchange.js';
 
 useMemoryMongo();
 
 const env = createTestEnv();
 const logger = createTestLogger(env);
-const app = createApp({ env, logger, isDatabaseConnected: () => true });
+const app = createApp({
+  env,
+  logger,
+  isDatabaseConnected: () => true,
+  exchangeAdapters: [createFakeExchange().adapter],
+});
 
 const PASSWORD = 'correct horse battery staple';
 

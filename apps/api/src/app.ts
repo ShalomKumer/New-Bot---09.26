@@ -66,6 +66,7 @@ import {
 import { createStrategySignalsService } from './modules/strategy-signals/strategy-signals.service.js';
 import { createBotNotifier } from './modules/bots/bot-notifier.js';
 import { createBotService } from './modules/bots/bot.service.js';
+import type { SymbolMarket } from './modules/bots/symbol-check/symbol-check.js';
 import { createExchangeAdapterRegistry, type ExchangeKeyVerifier } from './exchanges/adapter.js';
 import { createBotNumbersRouter } from './modules/bot-numbers/bot-numbers.routes.js';
 import { createBotNumbersService } from './modules/bot-numbers/bot-numbers.service.js';
@@ -102,7 +103,7 @@ export interface AppDependencies {
   /** Tests inject a recording mailer; otherwise one is built from the env. */
   readonly mailer?: Mailer;
   /** The adapters switched on for this deployment; empty means every exchange answers 503. */
-  readonly exchangeAdapters?: readonly ExchangeKeyVerifier[];
+  readonly exchangeAdapters?: readonly (ExchangeKeyVerifier & SymbolMarket)[];
 }
 
 /** The Google sign-in client: the one handed in (tests), else one built from the environment, else none. */
@@ -333,6 +334,7 @@ export const createApp = ({
     env,
     logger,
     notifier: createBotNotifier({ logger }),
+    markets: exchangeAdapters,
   });
   app.use(
     '/api/admin/bots',

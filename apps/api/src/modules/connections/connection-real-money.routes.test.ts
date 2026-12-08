@@ -17,6 +17,8 @@ import {
 import { AuditLogModel } from '../audit/audit-log.model.js';
 import { UserModel } from '../users/user.model.js';
 import { ConnectionModel } from './connection.model.js';
+import type { SymbolMarket } from '../bots/symbol-check/symbol-check.js';
+import { tradesAnyPair } from '../../test/fake-exchange.js';
 
 useMemoryMongo();
 
@@ -33,9 +35,10 @@ const asked = { testnet: 0, mainnet: 0 };
  * - "withdraw-key"  -> the key can move money out;
  * - anything else   -> a trade-only key, locked to an address (on the testnet there is nothing to read about the key).
  */
-const adapterOf = (network: 'testnet' | 'mainnet'): ExchangeKeyVerifier => ({
+const adapterOf = (network: 'testnet' | 'mainnet'): ExchangeKeyVerifier & SymbolMarket => ({
   id: 'binance',
   network,
+  getSymbolRules: tradesAnyPair,
   verifyApiKey: async ({ apiKey }) => {
     asked[network] += 1;
     const scope = apiKey.startsWith('too-broad')

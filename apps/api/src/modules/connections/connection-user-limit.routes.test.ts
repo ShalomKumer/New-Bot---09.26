@@ -11,6 +11,8 @@ import {
   useMemoryMongo,
 } from '../../test/helpers.js';
 import { UserModel } from '../users/user.model.js';
+import type { SymbolMarket } from '../bots/symbol-check/symbol-check.js';
+import { tradesAnyPair } from '../../test/fake-exchange.js';
 
 useMemoryMongo();
 
@@ -18,9 +20,10 @@ const testEnv = createTestEnv();
 const PASSWORD = 'correct horse battery staple';
 
 let exchangeCalls = 0;
-const adapter: ExchangeKeyVerifier = {
+const adapter: ExchangeKeyVerifier & SymbolMarket = {
   id: 'binance',
   network: 'testnet',
+  getSymbolRules: tradesAnyPair,
   verifyApiKey: async ({ apiKey }) => {
     exchangeCalls += 1;
     return { accountId: `uid-of-${apiKey}`, canTrade: true, canWithdraw: false };
