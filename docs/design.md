@@ -6,7 +6,8 @@ The Apple-style palette that `apps/web` used before was deleted in branch 13 (20
 (the file's history in Git has it); `dna/oldLook.test.ts` fails when a name of it comes back.
 
 Never hardcode a raw hex value or a generic Tailwind colour (`neutral-*`, `blue-*`, `red-*`, ...) in a component. Extend the token set in
-`apps/web/src/dna/tokens.css` and in this file instead.
+`apps/web/src/dna/tokens.css` and in this file instead. Three things cannot take a token and write their colours out: Google's logo, the
+two-factor QR code (black on white), and the files of the tab icon (`docs/design/tab-icon.md`, held to the tokens by a test).
 
 ## The approved DNA
 
@@ -34,7 +35,8 @@ black-green outline. The drawing is `docs/design/mascot.svg` (static, original, 
 - **Built (stage 4, branch 2), with a finite sway - the user's decision of 2026-11-15, for WCAG 2.2.2.** Two poses exist: the large one that peeks over a card (288 px, 240 on a narrow screen), and the small mark of the bar (44 px). When a page arrives Or sways twice and blinks twice (2.8 s in all) and then rests; after that it moves only for what the person does: its eyes follow the field in focus and shut for a secret, it blinks at a new field, hops when a form opens, sinks a little for an error and hops twice with sparks for a full success. Nothing loops; under reduced motion the eyes do not move and only the face changes. Its colours are tokens (`or-fill`, `or-shadow` for the large pose, the same in both themes because it sits on white; `or-mark-fill`, `or-mark-shadow` for the mark); the face is always the fixed dark ink (4.6 and 5.0:1 on the mark's body in light and in dark, 4.56 on the large pose) and only the mark's outline meets the page, in `ink`.
 - **It responds to the event** (the user's rule of 2026-10-18, for the whole project): happy on a success (a smile and a small hop; a cheer, two hops with smiling eyes and orange sparks, on a full success such as a verified address or a changed password), sad on an error (brows raised in the middle, a downturned mouth, a small droop), calm otherwise. An answer the site cannot confirm keeps it calm (forgot password). Under reduced motion only the face changes, and the words on the page always say the same thing. Never money: a gain, a loss or a trade gets no reaction. It never looks at a secret: its eyes shut for a password or a code.
 - **Where it may appear:** the home hero, onboarding and guides, empty states, loading, errors, 404, the site header and
-  footer mark, and emails.
+  footer mark, emails, and the icon of the browser's tab and of a phone's home screen (`docs/design/tab-icon.md`; the same on every
+  page, since 2026-12-08).
 - **Where it never appears:** next to the risk disclosure, the legal pages, a money figure, a table, the moment a bot is
   started or a risk is accepted, and the operator's screens - with one exception, decided by the user on 2026-11-22: the card of a page
   that did not load has sad Or over it on every page, the trading pages and the operator's included. What the page would have shown did
@@ -212,6 +214,7 @@ and no character, no sticker, no tilt and no tape. Its words are the real text (
 
 ### Not decided yet
 
-- The site's **name and logo** (the character is named, Or; the site's name may still be tied to it).
+- The site's **name**, and a logo beside it (the character is named, Or, and is the icon of the tab since 2026-12-08,
+  `docs/design/tab-icon.md`; the site's name may still be tied to it).
 - How each page uses the DNA: that is the page-by-page work of stage 3 (five layouts for the first page of each kind, within this DNA; the other pages of that kind
   are drawn in its chosen layout and approved one by one).
