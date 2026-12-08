@@ -5,7 +5,7 @@ import { NEVER_ASKED, OPERATOR_LINE } from './letter-words.js';
 import { renderLetter } from './render-letter.js';
 
 /**
- * The twenty-four mails of the site against `docs/design/emails.md`: its table (Or, the button, the time) and its rules 29 to 33.
+ * The twenty-six mails of the site against `docs/design/emails.md`: its table (Or, the button, the time) and its rules 29 to 33.
  * A new mail, or a mail that leaves the letter, fails here.
  */
 const SITE = { webAppUrl: CATALOG_SITE };
@@ -36,6 +36,8 @@ const SUBJECTS: Readonly<Record<number, string>> = {
   22: 'הקנייה של הבוט על "מומנטום ביטקוין 4 שעות" לא בוצעה: אין מספיק דולרים',
   23: 'פקודה של הבוט על "מומנטום ביטקוין 4 שעות" מחכה להחלטה שלך',
   24: 'פקודה של הבוט על "מומנטום ביטקוין 4 שעות" אולי בוצעה: כדאי לבדוק בבורסה',
+  25: 'תקלה באתר: הפקודות לא מתקדמות',
+  26: 'התקלה נגמרה: הפקודות לא מתקדמות',
 };
 
 /** The table's button labels: a verb that names the act. */
@@ -79,17 +81,17 @@ const visibleWords = (html: string): string =>
 
 const rendered = (entry: CatalogEntry) => ({ entry, email: renderLetter(entry.letter, SITE) });
 
-describe('the twenty-four mails, as the table of docs/design/emails.md has them', () => {
+describe('the twenty-six mails, as the table of docs/design/emails.md has them', () => {
   const all = everyLetter().map(rendered);
 
-  it('are twenty-four, one per row, with one happy Or, thirteen calm and ten without', () => {
+  it('are twenty-six, one per row, with one happy Or, thirteen calm and twelve without', () => {
     expect(all.map(({ entry }) => entry.row)).toEqual(
-      Array.from({ length: 24 }, (_, at) => at + 1),
+      Array.from({ length: 26 }, (_, at) => at + 1),
     );
     const faces = all.map(({ entry }) => entry.or);
     expect(faces.filter((face) => face === 'happy')).toHaveLength(1);
     expect(faces.filter((face) => face === 'calm')).toHaveLength(13);
-    expect(faces.filter((face) => face === null)).toHaveLength(10);
+    expect(faces.filter((face) => face === null)).toHaveLength(12);
   });
 
   describe.each(all)('row $entry.row: $entry.name', ({ entry, email }) => {

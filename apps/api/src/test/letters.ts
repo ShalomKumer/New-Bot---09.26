@@ -33,6 +33,7 @@ import {
   orderUnconfirmedEmail,
 } from '../modules/mail-outbox/order-letters.js';
 import { alertRefusedEmail } from '../modules/webhooks/alert-refused-email.js';
+import { problemEndedLetter, problemStartedLetter } from '../modules/ops/notify/problem-letters.js';
 import type { Letter, OrFace } from '../platform/mail/letter/letter.types.js';
 
 /** One mail of the site, built with example data, and what `docs/design/emails.md`'s table says it must be. */
@@ -329,6 +330,30 @@ export const everyLetter = (people: CatalogPeople = ORDINARY): readonly CatalogE
       ),
       or: null,
       button: 'outline',
+      linkDies: false,
+    },
+    {
+      row: 25,
+      name: 'the monitoring found a problem',
+      letter: problemStartedLetter(
+        { email: to.email, displayName: to.displayName },
+        { kind: 'loop_silent', loop: 'engine' },
+        AT,
+      ),
+      or: null,
+      button: null,
+      linkDies: false,
+    },
+    {
+      row: 26,
+      name: 'the problem is over',
+      letter: problemEndedLetter(
+        { email: to.email, displayName: to.displayName },
+        { kind: 'loop_silent', loop: 'engine' },
+        AT,
+      ),
+      or: null,
+      button: null,
       linkDies: false,
     },
   ];

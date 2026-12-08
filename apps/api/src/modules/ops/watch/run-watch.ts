@@ -1,0 +1,36 @@
+import { observeGivenUpMails } from './observe/given-up-mails.js';
+import { observeMarketsDown } from './observe/markets-down.js';
+import { observeLoops } from './observe/silent-loops.js';
+import { observeStuckSignals } from './observe/stuck-signals.js';
+import { OpsProblemModel } from './problem.model.js';
+import { recordProblems } from './record-problems.js';
+import { tellProblems, type Tell } from './tell-problems.js';
+
+export interface WatchDependencies {
+  /** The clock; tests move it. */
+  readonly now: () => Date;
+  /** When this watch started looking: a silence it has not seen in full is not yet judged. */
+  readonly watchingSince: Date;
+  readonly tell: Tell;
+}
+
+/**
+ * One look of the monitoring: what is wrong, written down and told. `healthy` says that no problem is open after it. A look that
+ * cannot read the database throws and changes nothing, so no problem is ever closed by a failure to see it.
+ */
+export const runWatch = async ({
+  now,
+  watchingSince,
+  tell,
+}: WatchDependencies): Promise<{ healthy: boolean }> => {
+  const at = now();
+  const loops = await observeLoops({ now: at, watchingSince });
+  const rest = [
+    ...(await observeStuckSignals(at)),
+    ...(await observeGivenUpMails(at)),
+    ...(await observeMarketsDown(at)),
+  ];
+  await recordProblems({ found: [...loops.found, ...rest], unsure: loops.unsure }, at);
+  await tellProblems({ now: at, tell });
+  return { healthy: (await OpsProblemModel.exists({ open: true })) === null };
+};

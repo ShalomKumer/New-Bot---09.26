@@ -551,6 +551,16 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
     why: "the platform's own state: whether an exchange answers on a network; nothing about a person",
     authoredBy: [],
   },
+  OpsHeartbeat: {
+    kind: 'operator',
+    why: "the platform's own state: when each loop of the worker last finished a pass; nothing about a person",
+    authoredBy: [],
+  },
+  OpsProblem: {
+    kind: 'operator',
+    why: "the platform's own state: what the monitoring found wrong and whether the operator was told; counts and names of exchanges, nothing about a person",
+    authoredBy: [],
+  },
   Signal: {
     kind: 'operator',
     why: "a strategy's signal, the same for every subscriber; what it did for a person is in their orders",
