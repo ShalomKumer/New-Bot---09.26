@@ -142,6 +142,26 @@ own id, the two encrypted values, the permissions seen at verification, and `isU
   withdrawal rule lives.
 - A database in the old shape is moved once with `db:migrate:bot-owns-account` (`docs/database.md`).
 
+## A strategy's pair is asked about at the exchange (`feature/strategy-symbol-check`, 2026-12-08; counts toward stage 7)
+
+A strategy with a pair the exchange does not trade (`DEGEUSDT`, `DOGEUSD`) used to be saved and published, and every alert for it was
+then refused as `symbol_mismatch`, with no sign of it on the strategy's page. The exchange is now asked before such a strategy can be
+saved or published (`modules/bots/symbol-check/`).
+
+- **When:** a create; an edit that changes the pair or adds an exchange; every move to `active` (the first publish and a switch back on).
+  An edit that sends the same pair again does not ask. Switching a strategy off, retiring it and deleting it never ask: a stop never
+  waits for the exchange.
+- **What the exchange must say:** it lists the pair, trades it now, and lets it be bought by an amount of money - the conditions the engine
+  asks of a buy (`sizeOrder`).
+- **Which markets:** every switched-on market of the strategy's exchanges. With both Binance markets on, a pair only the testnet lists is
+  refused.
+- **No answer is a refusal:** a market that cannot be asked, or no switched-on market at all, answers `409 EXCHANGE_NOT_ANSWERING` and
+  nothing is saved. So **creating a strategy on a development machine needs `BINANCE_NETWORK` set** (`docs/binance-adapter.md`).
+- **Safety:** a public read, with no key; the pair is letters and digits only (`botSymbolSchema`) before it leaves; the exchange's text is
+  never shown; only an admin with two-factor reaches these routes.
+- **Not covered:** a strategy that is already `active` is not stopped when the exchange later stops trading its pair - its orders then fail
+  as `symbol_unsupported`. A strategy saved before this check is asked only when it is next published, or its pair is changed.
+
 ## Error codes
 
 | Code                             | Status | Where                                                                                                                                                                                                                                                                                                       |
@@ -150,6 +170,8 @@ own id, the two encrypted values, the permissions seen at verification, and `isU
 | `LEGAL_CONSENT_REQUIRED`         | 403    | `/api/bots`, the admin routes and, under `/api/connections`, what starts or moves a bot - start, turning on, checking or replacing a key, moving it - for an account that has not accepted the terms and privacy policy in force. Listing, getting, pausing and deleting a bot stay open (`docs/legal.md`). |
 | `LEGAL_VERSION_OUTDATED`         | 409    | Start a bot: `riskAccepted` is not the risk-disclosure version in force. Checked before the exchange is asked.                                                                                                                                                                                              |
 | `BOT_KEY_TAKEN`                  | 409    | Admin bot create, duplicate `key`.                                                                                                                                                                                                                                                                          |
+| `SYMBOL_NOT_LISTED`              | 409    | Admin bot create, a changed pair or an added exchange, and a move to `active`: a switched-on market does not trade the pair.                                                                                                                                                                                |
+| `EXCHANGE_NOT_ANSWERING`         | 409    | The same requests, when a market could not be asked or none is switched on; nothing is saved.                                                                                                                                                                                                               |
 | `BOT_RETIRED`                    | 409    | Admin bot update, bot is retired.                                                                                                                                                                                                                                                                           |
 | `BOT_NOT_DRAFT`                  | 409    | Admin bot delete, bot was ever activated.                                                                                                                                                                                                                                                                   |
 | `INVALID_STATUS_TRANSITION`      | 409    | Bot or connection status move the lifecycle forbids.                                                                                                                                                                                                                                                        |
