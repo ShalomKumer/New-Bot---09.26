@@ -5,6 +5,7 @@ import { describeError } from '../../api/messages.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
+import { symbolRefusalOf } from './symbolRefusal.js';
 import {
   EMPTY,
   SERVER_FIELD_MESSAGES,
@@ -45,6 +46,11 @@ export const useStrategyCreatePage = () => {
   };
 
   const showFailure = (error: unknown) => {
+    const symbolRefusal = symbolRefusalOf(error);
+    if (symbolRefusal !== undefined) {
+      setErrors({ symbol: symbolRefusal });
+      return;
+    }
     const invalid = invalidFieldsOf(error);
     if (invalid.size > 0) {
       const next: Errors = {};
@@ -69,6 +75,7 @@ export const useStrategyCreatePage = () => {
       return;
     }
 
+    setErrors({});
     setSubmitting(true);
     try {
       const { bot, webhookSecret } = await client.admin.createBot({

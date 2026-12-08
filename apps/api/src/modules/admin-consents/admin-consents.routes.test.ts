@@ -20,6 +20,7 @@ import { ConnectionModel } from '../connections/connection.model.js';
 import { ConsentModel } from '../legal/consent.model.js';
 import { legalCurrentFilter, legalPendingFilter, legalPendingOf } from '../legal/legal-state.js';
 import { UserModel } from '../users/user.model.js';
+import { createFakeExchange } from '../../test/fake-exchange.js';
 
 useMemoryMongo();
 
@@ -28,6 +29,7 @@ const app = createApp({
   env,
   logger: createTestLogger(env),
   isDatabaseConnected: () => true,
+  exchangeAdapters: [createFakeExchange().adapter],
   mailer: createMemoryMailer(),
 });
 

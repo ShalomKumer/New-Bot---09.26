@@ -16,6 +16,7 @@ import { ConnectionModel } from '../connections/connection.model.js';
 import { MailOutboxModel } from '../mail-outbox/outbox.model.js';
 import { UserModel } from '../users/user.model.js';
 import { BotModel } from './bot.model.js';
+import { createFakeExchange } from '../../test/fake-exchange.js';
 
 useMemoryMongo();
 
@@ -25,6 +26,7 @@ const app = createApp({
   env,
   logger: createTestLogger(env),
   isDatabaseConnected: () => true,
+  exchangeAdapters: [createFakeExchange().adapter],
   mailer,
 });
 

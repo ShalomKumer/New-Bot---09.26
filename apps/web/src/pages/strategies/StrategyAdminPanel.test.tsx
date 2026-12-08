@@ -364,6 +364,45 @@ describe('the admin panel on a strategy page', () => {
     expect(await screen.findByText('verify page')).toBeInTheDocument();
   });
 
+  it('says under the symbol field that the exchange does not trade the new one, until a save goes through', async () => {
+    const client = createFakeBotsClient();
+    client.admin.getBot.mockResolvedValue(sampleAdminBot({ id: 'bot-1', status: 'draft' }));
+    client.admin.updateBot
+      .mockRejectedValueOnce(new ApiError(409, 'SYMBOL_NOT_LISTED', 'x'))
+      .mockResolvedValueOnce(sampleAdminBot({ id: 'bot-1', status: 'draft' }));
+    renderAsAdmin(client);
+    await waitForLoaded();
+    const symbol = screen.getByLabelText('סימבול');
+
+    await userEvent.click(screen.getByRole('button', { name: 'שמירה' }));
+
+    await waitFor(() => expect(symbol).toHaveFocus());
+    expect(symbol).toHaveAccessibleDescription(/הבורסה לא סוחרת כרגע בסימבול הזה/);
+
+    // The same symbol again, and this time the exchange trades it: nothing of the refusal stays.
+    await userEvent.click(screen.getByRole('button', { name: 'שמירה' }));
+
+    await waitFor(() => expect(symbol).toBeValid());
+    expect(screen.queryByText(/הבורסה לא סוחרת/)).not.toBeInTheDocument();
+  });
+
+  it('says why publishing was refused, and drops it once a corrected symbol is saved', async () => {
+    const client = createFakeBotsClient();
+    client.admin.getBot.mockResolvedValue(sampleAdminBot({ id: 'bot-1', status: 'draft' }));
+    client.admin.changeBotStatus.mockRejectedValue(new ApiError(409, 'SYMBOL_NOT_LISTED', 'x'));
+    client.admin.updateBot.mockResolvedValue(sampleAdminBot({ id: 'bot-1', status: 'draft' }));
+    renderAsAdmin(client);
+    await waitForLoaded();
+
+    await userEvent.click(screen.getByRole('button', { name: 'פרסום' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('הבורסה לא סוחרת כרגע בסימבול הזה');
+
+    await userEvent.click(screen.getByRole('button', { name: 'שמירה' }));
+
+    await waitFor(() => expect(screen.queryByText(/הבורסה לא סוחרת/)).not.toBeInTheDocument());
+  });
+
   it('redirects to /verify-email when saving reports an unverified email', async () => {
     const client = createFakeBotsClient();
     client.admin.getBot.mockResolvedValue(sampleAdminBot({ id: 'bot-1', status: 'draft' }));

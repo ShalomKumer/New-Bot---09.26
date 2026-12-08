@@ -17,6 +17,8 @@ import { UserModel } from '../users/user.model.js';
 import { loadEncryptionKey } from '../../platform/crypto/secret-box.js';
 import { createAccountTagger } from './connection.tag.js';
 import { ConnectionModel } from './connection.model.js';
+import type { SymbolMarket } from '../bots/symbol-check/symbol-check.js';
+import { tradesAnyPair } from '../../test/fake-exchange.js';
 
 useMemoryMongo();
 
@@ -26,9 +28,10 @@ const PASSWORD = 'correct horse battery staple';
 /** How many times each market's adapter was asked: a bot of one market must never reach the other's. */
 const asked = { testnet: 0, mainnet: 0 };
 
-const adapterOf = (network: 'testnet' | 'mainnet'): ExchangeKeyVerifier => ({
+const adapterOf = (network: 'testnet' | 'mainnet'): ExchangeKeyVerifier & SymbolMarket => ({
   id: 'binance',
   network,
+  getSymbolRules: tradesAnyPair,
   verifyApiKey: async ({ apiKey }) => {
     asked[network] += 1;
     // Each market numbers its accounts on its own, so the same key names a different account on each.

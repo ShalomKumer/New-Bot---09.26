@@ -242,6 +242,35 @@ describe('StrategyCreatePage (docs/design/trading.md, round 4: "A new strategy")
       expect(await screen.findByRole('alert')).toHaveTextContent('כבר קיימת אסטרטגיה עם המזהה הזה');
     });
 
+    it('says under the symbol field that the exchange does not trade it, and puts the focus there', async () => {
+      const client = createFakeBotsClient();
+      client.admin.createBot.mockRejectedValue(new ApiError(409, 'SYMBOL_NOT_LISTED', 'x'));
+      renderPage(client);
+
+      const f = await fillValidForm();
+      await userEvent.click(f.submit);
+
+      await waitFor(() => expect(f.symbol).toHaveFocus());
+      expect(f.symbol).toBeInvalid();
+      expect(f.symbol).toHaveAccessibleDescription(/הבורסה לא סוחרת כרגע בסימבול הזה/);
+    });
+
+    it('says at the top of the form that the exchange did not answer, and leaves the symbol unmarked', async () => {
+      const client = createFakeBotsClient();
+      client.admin.createBot
+        .mockRejectedValueOnce(new ApiError(409, 'SYMBOL_NOT_LISTED', 'x'))
+        .mockRejectedValueOnce(new ApiError(409, 'EXCHANGE_NOT_ANSWERING', 'x'));
+      renderPage(client);
+
+      const f = await fillValidForm();
+      await userEvent.click(f.submit);
+      await waitFor(() => expect(f.symbol).toBeInvalid());
+      await userEvent.click(f.submit);
+
+      expect(await screen.findByText(/תקלה בקשר עם הבורסה/)).toBeVisible();
+      expect(f.symbol).toBeValid();
+    });
+
     it('redirects to /verify-email when creating reports an unverified email', async () => {
       const client = createFakeBotsClient();
       client.admin.createBot.mockRejectedValue(new ApiError(403, 'EMAIL_NOT_VERIFIED', 'x'));

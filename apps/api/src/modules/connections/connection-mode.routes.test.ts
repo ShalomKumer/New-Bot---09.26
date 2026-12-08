@@ -18,6 +18,8 @@ import { AuditLogModel } from '../audit/audit-log.model.js';
 import { UserModel } from '../users/user.model.js';
 import { MAX_FAILED_LOGINS } from '../auth/password/lockout.js';
 import { ConnectionModel } from './connection.model.js';
+import type { SymbolMarket } from '../bots/symbol-check/symbol-check.js';
+import { tradesAnyPair } from '../../test/fake-exchange.js';
 
 useMemoryMongo();
 
@@ -25,9 +27,10 @@ const env = createTestEnv();
 const PASSWORD = 'correct horse battery staple';
 
 /** A normal exchange: every key is a trade-only key of an account of its own. */
-const adapter: ExchangeKeyVerifier = {
+const adapter: ExchangeKeyVerifier & SymbolMarket = {
   id: 'binance',
   network: 'testnet',
+  getSymbolRules: tradesAnyPair,
   verifyApiKey: async ({ apiKey }) => ({
     accountId: `uid-of-${apiKey}`,
     canTrade: true,

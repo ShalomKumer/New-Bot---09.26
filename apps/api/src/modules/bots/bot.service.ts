@@ -1,6 +1,7 @@
 import { loadEncryptionKey } from '../../platform/crypto/secret-box.js';
 import { createAuditService } from '../audit/audit.service.js';
 import type { BotService, BotServiceDependencies } from './bot.types.js';
+import { createSymbolCheck } from './symbol-check/symbol-check.js';
 import { createChangeBotStatus } from './use-cases/change-status.js';
 import { createCreateBot } from './use-cases/create.js';
 import {
@@ -22,18 +23,24 @@ export type { BotService, BotServiceDependencies, BotWithSecret, CatalogBot } fr
  * Builds the strategies service from its use cases. The encryption key is loaded here, at construction, so a missing or
  * malformed key fails when the app is built and not on the first strategy.
  */
-export const createBotService = ({ env, logger, notifier }: BotServiceDependencies): BotService => {
+export const createBotService = ({
+  env,
+  logger,
+  notifier,
+  markets,
+}: BotServiceDependencies): BotService => {
   const encryptionKey = loadEncryptionKey(env.ENCRYPTION_KEY);
   const audit = createAuditService(logger);
+  const checkSymbol = createSymbolCheck(markets);
 
   return {
-    create: createCreateBot({ audit, encryptionKey }),
+    create: createCreateBot({ audit, encryptionKey, checkSymbol }),
     listAdmin: createListAdminBots(),
     listCatalog: createListCatalog(),
     getAdmin: createGetAdminBot(),
     getCatalog: createGetCatalogBot(),
-    update: createUpdateBot({ audit }),
-    changeStatus: createChangeBotStatus({ audit, logger, notifier }),
+    update: createUpdateBot({ audit, checkSymbol }),
+    changeStatus: createChangeBotStatus({ audit, logger, notifier, checkSymbol }),
     rotateSecret: createRotateSecret({ audit, encryptionKey }),
     remove: createRemoveBot({ audit }),
   };

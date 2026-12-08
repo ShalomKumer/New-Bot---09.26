@@ -29,6 +29,8 @@ import { BotModel } from '../bots/bot.model.js';
 import { ConsentModel } from '../legal/consent.model.js';
 import { UserModel } from '../users/user.model.js';
 import { ConnectionModel } from './connection.model.js';
+import type { SymbolMarket } from '../bots/symbol-check/symbol-check.js';
+import { tradesAnyPair } from '../../test/fake-exchange.js';
 
 useMemoryMongo();
 
@@ -57,9 +59,10 @@ let exchangeCalls = 0;
  * different sub-accounts and the same key is always the same one - like a real exchange.
  * `exchangeCalls` counts every question asked, so a test can prove the exchange was never asked.
  */
-const fakeBinanceAdapter: ExchangeKeyVerifier = {
+const fakeBinanceAdapter: ExchangeKeyVerifier & SymbolMarket = {
   id: 'binance',
   network: 'testnet',
+  getSymbolRules: tradesAnyPair,
   verifyApiKey: async ({ apiKey }) => {
     exchangeCalls += 1;
     if (apiKey === 'throws-key') throw new Error('exchange says: nope (raw internal detail)');
@@ -107,9 +110,10 @@ const app = createApp({
  * A second exchange, so a bot can be moved from one to the other. Its account ids are its own:
  * the same key names an account on each exchange, and they are two different accounts.
  */
-const fakeBybitAdapter: ExchangeKeyVerifier = {
+const fakeBybitAdapter: ExchangeKeyVerifier & SymbolMarket = {
   id: 'bybit',
   network: 'testnet',
+  getSymbolRules: tradesAnyPair,
   verifyApiKey: async ({ apiKey }) => {
     exchangeCalls += 1;
     return {
@@ -166,9 +170,14 @@ const registerAdmin = async (email = 'admin@example.com') => {
 let botCounter = 0;
 
 /** A published, active strategy. `supportedExchanges` defaults to binance only. */
-const createActiveBot = async (adminCookie: string, overrides: Record<string, unknown> = {}) => {
+const createActiveBot = async (
+  adminCookie: string,
+  overrides: Record<string, unknown> = {},
+  /** The site it is published on: it must have a market of every exchange the strategy runs on. */
+  on = app,
+) => {
   botCounter += 1;
-  const created = await request(app)
+  const created = await request(on)
     .post('/api/admin/bots')
     .set('Cookie', adminCookie)
     .send({
@@ -179,7 +188,7 @@ const createActiveBot = async (adminCookie: string, overrides: Record<string, un
       ...overrides,
     });
   expect(created.status).toBe(201);
-  const activated = await request(app)
+  const activated = await request(on)
     .patch(`/api/admin/bots/${created.body.bot.id}/status`)
     .set('Cookie', adminCookie)
     .send({ status: 'active' });
@@ -471,7 +480,11 @@ describe('POST /api/connections - starting a bot', () => {
     it('refuses an exchange the strategy does not support', async () => {
       const { cookie: admin } = await registerAdmin();
       const { cookie: user } = await registerUser('shalom@example.com');
-      const bot = await createActiveBot(admin, { supportedExchanges: ['bybit'] });
+      const bot = await createActiveBot(
+        admin,
+        { supportedExchanges: ['bybit'] },
+        appWithTwoExchanges,
+      );
 
       const res = await expectNoExchangeCall(() => startBot(user, bot.id));
 
