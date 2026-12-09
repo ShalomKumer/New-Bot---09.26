@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import { GoogleButton } from '../../dna/auth/GoogleButton.js';
 import { OrDivider } from '../../dna/auth/OrDivider.js';
 import { AccountDocumentsCheckbox } from '../../dna/form/AccountDocumentsCheckbox.js';
+import { BotCheckBox } from '../../dna/form/BotCheckBox.js';
 import { EmailInput } from '../../dna/form/EmailInput.js';
 import { EmailOption } from '../../dna/form/EmailOption.js';
 import { SignInPage } from '../../dna/shell/SignInPage.js';
@@ -42,6 +43,7 @@ export const RegisterPage = () => {
     opened,
     formOpened,
     formRef,
+    botCheck,
     update,
     handleSubmit,
     send,
@@ -71,6 +73,7 @@ export const RegisterPage = () => {
             אומת יימחק. הקישור תקף לשעה אחת ועובד פעם אחת. לא הגיע? בדקו בתיקיית הספאם, או בקשו
             קישור חדש.
           </p>
+          <BotCheckBox control={botCheck} />
           <Button
             variant="outline"
             onClick={() => void send()}
@@ -162,6 +165,8 @@ export const RegisterPage = () => {
                 error={legalError}
                 locked={submitting}
               />
+
+              <BotCheckBox control={botCheck} />
 
               <Button type="submit" loading={submitting} className="mt-1 w-full">
                 הרשמה

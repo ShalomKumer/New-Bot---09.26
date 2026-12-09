@@ -8,6 +8,7 @@ import { inlineLinkClassName } from '../../dna/ui/buttons/buttonStyles.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { focusPageHeading } from '../../lib/focusPageHeading.js';
+import { useBotCheck } from '../../lib/botCheck/useBotCheck.js';
 import { useCooldown } from '../../hooks/useCooldown.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import { shownAccountVersions } from '../../legal/documents.js';
@@ -49,6 +50,8 @@ export const useRegisterPage = () => {
   const [opened, setOpened] = useState(0);
   const { remaining, counting, start } = useCooldown();
   const { formRef, focusFirstInvalid } = useFocusFirstInvalid();
+  /** The check that keeps bots out of the form (docs/bot-check.md): its widget is drawn in the form and in the notice, wherever the button is. */
+  const botCheck = useBotCheck('register');
 
   // The form is replaced by the notice: hand the focus to the page, not to nowhere.
   useEffect(() => {
@@ -111,13 +114,18 @@ export const useRegisterPage = () => {
     setFormError(null);
     setSubmitting(true);
     try {
-      const result = await register({
-        displayName: values.displayName.trim(),
-        email: values.email.trim(),
-        password: values.password,
-        // The versions on this screen, which the box above was ticked for.
-        legal: shownAccountVersions(),
-      });
+      const result = await botCheck.withProof((proof) =>
+        register(
+          {
+            displayName: values.displayName.trim(),
+            email: values.email.trim(),
+            password: values.password,
+            // The versions on this screen, which the box above was ticked for.
+            legal: shownAccountVersions(),
+          },
+          proof,
+        ),
+      );
       if (isClaimSent(result)) {
         const address = values.email.trim();
         setClaimSentTo(address);
@@ -161,6 +169,7 @@ export const useRegisterPage = () => {
     opened,
     formOpened: () => setOpened((count) => count + 1),
     formRef,
+    botCheck,
     update,
     handleSubmit,
     send,

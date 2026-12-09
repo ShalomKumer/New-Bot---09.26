@@ -14,6 +14,8 @@ import { Address } from '../../dna/ui/Address.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { focusPageHeading } from '../../lib/focusPageHeading.js';
+import { useBotCheck } from '../../lib/botCheck/useBotCheck.js';
+import { BotCheckBox } from '../../dna/form/BotCheckBox.js';
 import { useCooldown } from '../../hooks/useCooldown.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import { validateEmail } from '../../lib/validation/email.js';
@@ -50,6 +52,8 @@ export const ForgotPasswordPage = () => {
   const [failures, setFailures] = useState(0);
   const { remaining, counting, start } = useCooldown();
   const { formRef, focusFirstInvalid } = useFocusFirstInvalid();
+  /** The check that keeps bots out of the form (docs/bot-check.md): drawn in the form and in the answer, wherever the button is. */
+  const botCheck = useBotCheck('password-reset');
 
   // The form is replaced by the confirmation: hand the focus to the page, not to nowhere.
   useEffect(() => {
@@ -61,7 +65,7 @@ export const ForgotPasswordPage = () => {
     setFormError(undefined);
     setSubmitting(true);
     try {
-      await requestPasswordReset(address);
+      await botCheck.withProof((proof) => requestPasswordReset(address, proof));
       setSentTo(address);
       start(RESET_REQUEST_COOLDOWN_SECONDS);
       announce(`אם יש חשבון עם הכתובת ${address}, שלחנו אליה קישור לאיפוס הסיסמה`);
@@ -127,6 +131,7 @@ export const ForgotPasswordPage = () => {
               readOnly={submitting}
               autoFocus={returned}
             />
+            <BotCheckBox control={botCheck} />
             <Button type="submit" loading={submitting} className="mt-1 w-full">
               שליחת קישור
             </Button>
@@ -141,6 +146,7 @@ export const ForgotPasswordPage = () => {
           <p className="text-small text-muted">
             הקישור תקף לשעה אחת ועובד פעם אחת. לא הגיע? בדקו בתיקיית הספאם, או בקשו קישור חדש.
           </p>
+          <BotCheckBox control={botCheck} />
           <Button
             variant="outline"
             onClick={() => void send(sentTo)}

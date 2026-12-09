@@ -11,6 +11,7 @@ import { createFakeAdminMessagesClient } from '../../test/fakeAdminMessagesClien
 import { createFakeAdminUsersClient } from '../../test/fakeAdminUsersClient.js';
 import { createFakeAuthClient } from '../../test/fakeAuthClient.js';
 import { createFakeBotsClient } from '../../test/fakeBotsClient.js';
+import { createFakeBotCheckClient } from '../../test/fakeBotCheckClient.js';
 import { createFakeContactClient } from '../../test/fakeContactClient.js';
 import { createFakeProposalsClient } from '../../test/fakeProposalsClient.js';
 import { createFakeHeldOrdersClient } from '../../test/fakeHeldOrdersClient.js';
@@ -145,6 +146,7 @@ describe('the gallery’s route', () => {
           adminAuditClient={createFakeAdminAuditClient()}
           adminConsentsClient={createFakeAdminConsentsClient()}
           contactClient={createFakeContactClient()}
+          botCheckClient={createFakeBotCheckClient()}
           adminMessagesClient={createFakeAdminMessagesClient()}
           threadsClient={createFakeThreadsClient()}
           proposalsClient={createFakeProposalsClient()}

@@ -124,6 +124,7 @@ describe('RegisterPage - the documents', () => {
           privacy: CURRENT_LEGAL_VERSIONS.privacy,
         },
       }),
+      undefined,
     );
   });
 
@@ -272,12 +273,16 @@ describe('RegisterPage', () => {
     await userEvent.click(f.submit);
 
     await waitFor(() => expect(screen.getByText('verify page')).toBeInTheDocument());
-    expect(client.register).toHaveBeenCalledWith({
-      displayName: 'דנה לוי',
-      email: 'Dana@Example.com',
-      password: ' correct horse ',
-      legal: { terms: CURRENT_LEGAL_VERSIONS.terms, privacy: CURRENT_LEGAL_VERSIONS.privacy },
-    });
+    // The check is off in this test, so no proof goes with it.
+    expect(client.register).toHaveBeenCalledWith(
+      {
+        displayName: 'דנה לוי',
+        email: 'Dana@Example.com',
+        password: ' correct horse ',
+        legal: { terms: CURRENT_LEGAL_VERSIONS.terms, privacy: CURRENT_LEGAL_VERSIONS.privacy },
+      },
+      undefined,
+    );
   });
 
   it('locks the form while the request is in flight', async () => {
