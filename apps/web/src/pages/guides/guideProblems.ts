@@ -2,7 +2,7 @@ import { GUIDE_LIMITS } from '@app/shared';
 import type { GuideStep } from '@app/shared';
 
 /**
- * One thing that stops a guide from being saved: which field it is in, what to say next to the field, and the line of the summary that
+ * One thing that stops a step from being saved: which field it is in, what to say next to the field, and the line of the summary that
  * links to it. The field is named by a key (`titleField`, `textField`, `altField`), so the page can mark it and the link can find it.
  */
 export interface GuideProblem {
@@ -19,63 +19,61 @@ export const textField = (blockId: string): string => `text:${blockId}`;
 export const altField = (blockId: string): string => `alt:${blockId}`;
 
 /**
- * What must be fixed before the guide can be saved, field by field, in words an admin can act on. The API checks all of this again; this
- * only spares a round trip and says where each problem is. A text box never cuts what is pasted, so a text that is too long is a
- * problem here and not a cut.
+ * What must be fixed before one step can be saved, field by field, in words an admin can act on; `stepNumber` is the step's place in the
+ * guide, for the summary ("שלב 2, פריט 1: הפסקה ריקה"). The API checks all of this again; this only spares a round trip and says where
+ * each problem is. A text box never cuts what is pasted, so a text that is too long is a problem here and not a cut.
  */
-export const validateGuide = (steps: readonly GuideStep[]): GuideProblem[] => {
+export const validateStep = (step: GuideStep, stepNumber: number): GuideProblem[] => {
   const problems: GuideProblem[] = [];
-  steps.forEach((step, stepIndex) => {
-    const where = `שלב ${stepIndex + 1}`;
-    const title = step.title.trim();
-    if (title === '') {
+  const where = `שלב ${stepNumber}`;
+  const title = step.title.trim();
+  if (title === '') {
+    problems.push({
+      field: titleField(step.id),
+      message: 'חסרה כותרת',
+      summary: `${where}: חסרה כותרת`,
+    });
+  } else if (title.length > GUIDE_LIMITS.titleMax) {
+    problems.push({
+      field: titleField(step.id),
+      message: `הכותרת יכולה להכיל עד ${GUIDE_LIMITS.titleMax} תווים`,
+      summary: `${where}: הכותרת ארוכה מדי`,
+    });
+  }
+
+  step.blocks.forEach((block, blockIndex) => {
+    const at = `${where}, פריט ${blockIndex + 1}`;
+    if (block.type === 'paragraph') {
+      const text = block.text.trim();
+      if (text === '') {
+        problems.push({
+          field: textField(block.id),
+          message: 'הפסקה ריקה',
+          summary: `${at}: הפסקה ריקה`,
+        });
+      } else if (text.length > GUIDE_LIMITS.paragraphMax) {
+        problems.push({
+          field: textField(block.id),
+          message: `הפסקה יכולה להכיל עד ${GUIDE_LIMITS.paragraphMax} תווים`,
+          summary: `${at}: הפסקה ארוכה מדי`,
+        });
+      }
+      return;
+    }
+    const alt = block.alt.trim();
+    if (alt === '') {
       problems.push({
-        field: titleField(step.id),
-        message: 'חסרה כותרת',
-        summary: `${where}: חסרה כותרת`,
+        field: altField(block.id),
+        message: 'חסר תיאור לתמונה',
+        summary: `${at}: חסר תיאור לתמונה`,
       });
-    } else if (title.length > GUIDE_LIMITS.titleMax) {
+    } else if (alt.length > GUIDE_LIMITS.altMax) {
       problems.push({
-        field: titleField(step.id),
-        message: `הכותרת יכולה להכיל עד ${GUIDE_LIMITS.titleMax} תווים`,
-        summary: `${where}: הכותרת ארוכה מדי`,
+        field: altField(block.id),
+        message: `התיאור יכול להכיל עד ${GUIDE_LIMITS.altMax} תווים`,
+        summary: `${at}: התיאור ארוך מדי`,
       });
     }
-
-    step.blocks.forEach((block, blockIndex) => {
-      const at = `${where}, פריט ${blockIndex + 1}`;
-      if (block.type === 'paragraph') {
-        const text = block.text.trim();
-        if (text === '') {
-          problems.push({
-            field: textField(block.id),
-            message: 'הפסקה ריקה',
-            summary: `${at}: הפסקה ריקה`,
-          });
-        } else if (text.length > GUIDE_LIMITS.paragraphMax) {
-          problems.push({
-            field: textField(block.id),
-            message: `הפסקה יכולה להכיל עד ${GUIDE_LIMITS.paragraphMax} תווים`,
-            summary: `${at}: הפסקה ארוכה מדי`,
-          });
-        }
-        return;
-      }
-      const alt = block.alt.trim();
-      if (alt === '') {
-        problems.push({
-          field: altField(block.id),
-          message: 'חסר תיאור לתמונה',
-          summary: `${at}: חסר תיאור לתמונה`,
-        });
-      } else if (alt.length > GUIDE_LIMITS.altMax) {
-        problems.push({
-          field: altField(block.id),
-          message: `התיאור יכול להכיל עד ${GUIDE_LIMITS.altMax} תווים`,
-          summary: `${at}: התיאור ארוך מדי`,
-        });
-      }
-    });
   });
   return problems;
 };

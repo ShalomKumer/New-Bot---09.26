@@ -12,6 +12,28 @@ describe('the way to the guide editor and back', () => {
     expect(safeGuideReturn(returned)).toBe('/strategies/bot-1/start?exchange=binance&step=3');
   });
 
+  it('names one step in a query of its own, apart from the flow’s step that is inside the encoded way back', () => {
+    const path = guideEditPath('binance', '/strategies/bot-1/start?exchange=binance&step=3', 's2');
+    const params = new URL(path, 'https://site.test').searchParams;
+
+    expect(params.get('step')).toBe('s2');
+    expect(safeGuideReturn(params.get('return'))).toBe(
+      '/strategies/bot-1/start?exchange=binance&step=3',
+    );
+  });
+
+  it('encodes a step id that is not plain, so it can never add a query of its own', () => {
+    const path = guideEditPath('binance', '/strategies/bot-1/start', 'a&return=/account');
+    const params = new URL(path, 'https://site.test').searchParams;
+
+    expect(params.get('step')).toBe('a&return=/account');
+    expect(params.getAll('return')).toEqual(['/strategies/bot-1/start']);
+  });
+
+  it('has no step in the address when none is given', () => {
+    expect(guideEditPath('binance', '/strategies/bot-1/start')).not.toContain('step=');
+  });
+
   it.each([
     '/strategies/bot-1/start',
     '/strategies/bot-1/start?exchange=binance&step=connect',
