@@ -51,6 +51,7 @@ export const useBotCheck = (action: BotCheckAction): BotCheckControl => {
   const [needsAction, setNeedsAction] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
+  const needsActionRef = useRef(false);
   const statusRef = useRef<BotCheckStatus>('idle');
   const tokenRef = useRef<string | null>(null);
   const widgetRef = useRef<{ readonly api: TurnstileApi; readonly id: string } | null>(null);
@@ -61,6 +62,12 @@ export const useBotCheck = (action: BotCheckAction): BotCheckControl => {
   const settle = useCallback((next: BotCheckStatus) => {
     statusRef.current = next;
     setStatus(next);
+  }, []);
+
+  /** Whether the visitor has a box to tick, kept where a waiting send can read it as well as the page. */
+  const askForAction = useCallback((on: boolean) => {
+    needsActionRef.current = on;
+    setNeedsAction(on);
   }, []);
 
   /** Gives every send that is waiting its answer. */
@@ -111,40 +118,47 @@ export const useBotCheck = (action: BotCheckAction): BotCheckControl => {
       }
       if (cancelled) return;
 
-      const id = api.render(element, {
-        sitekey: siteKey,
-        action,
-        theme,
-        language: 'he',
-        size: element.clientWidth >= FLEXIBLE_MIN_WIDTH ? 'flexible' : 'compact',
-        appearance: 'interaction-only',
-        callback: (token) => {
-          if (cancelled) return;
-          tokenRef.current = token;
-          setNeedsAction(false);
-          settle('ready');
-          release({ kind: 'token', token });
-        },
-        'error-callback': () => {
-          fail();
-          // Cloudflare tries again by itself; a proof that comes later turns the page back to `ready`.
-          return true;
-        },
-        'expired-callback': () => {
-          // A proof lives five minutes; the widget makes a new one by itself.
-          tokenRef.current = null;
-          if (!cancelled) settle('loading');
-        },
-        'timeout-callback': () => {
-          tokenRef.current = null;
-        },
-        'before-interactive-callback': () => {
-          if (!cancelled) setNeedsAction(true);
-        },
-        'after-interactive-callback': () => {
-          if (!cancelled) setNeedsAction(false);
-        },
-      });
+      let id: string | undefined;
+      try {
+        id = api.render(element, {
+          sitekey: siteKey,
+          action,
+          theme,
+          language: 'he',
+          size: element.clientWidth >= FLEXIBLE_MIN_WIDTH ? 'flexible' : 'compact',
+          appearance: 'interaction-only',
+          callback: (token) => {
+            if (cancelled) return;
+            tokenRef.current = token;
+            askForAction(false);
+            settle('ready');
+            release({ kind: 'token', token });
+          },
+          'error-callback': () => {
+            fail();
+            // Cloudflare tries again by itself; a proof that comes later turns the page back to `ready`.
+            return true;
+          },
+          'expired-callback': () => {
+            // A proof lives five minutes; the widget makes a new one by itself.
+            tokenRef.current = null;
+            if (!cancelled) settle('loading');
+          },
+          'timeout-callback': () => {
+            tokenRef.current = null;
+          },
+          'unsupported-callback': fail,
+          'before-interactive-callback': () => {
+            if (!cancelled) askForAction(true);
+          },
+          'after-interactive-callback': () => {
+            if (!cancelled) askForAction(false);
+          },
+        });
+      } catch {
+        fail();
+        return;
+      }
       if (id === undefined) {
         fail();
         return;
@@ -166,10 +180,10 @@ export const useBotCheck = (action: BotCheckAction): BotCheckControl => {
       }
       widgetRef.current = null;
       tokenRef.current = null;
-      setNeedsAction(false);
+      askForAction(false);
       settle('idle');
     };
-  }, [element, attempt, client, action, theme, settle, release]);
+  }, [element, attempt, client, action, theme, settle, release, askForAction]);
 
   /** The proof in hand, or the one that is on its way, or - when the check cannot run - that it failed. */
   const getProof = useCallback((): Promise<Proof> => {
@@ -182,14 +196,23 @@ export const useBotCheck = (action: BotCheckAction): BotCheckControl => {
       return Promise.resolve({ kind: 'failed' });
     }
     return new Promise<Proof>((resolve) => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
       const wait = (proof: Proof) => {
         clearTimeout(timer);
         resolve(proof);
       };
-      const timer = setTimeout(() => {
+      const giveUp = () => {
+        // A visitor who is ticking the box is not "blocked": the wait goes on for as long as the widget asks them to do something.
+        if (needsActionRef.current) {
+          timer = setTimeout(giveUp, PROOF_WAIT_MS);
+          return;
+        }
         waitersRef.current = waitersRef.current.filter((waiter) => waiter !== wait);
+        // A widget that gave no answer at all is drawn again, so the next try starts from a new one.
+        setAttempt((count) => count + 1);
         resolve({ kind: 'failed' });
-      }, PROOF_WAIT_MS);
+      };
+      timer = setTimeout(giveUp, PROOF_WAIT_MS);
       waitersRef.current.push(wait);
     });
   }, []);

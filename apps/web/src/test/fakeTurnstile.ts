@@ -22,6 +22,8 @@ export interface FakeTurnstile {
   readonly interactive: (on: boolean, index?: number) => void;
   /** Cloudflare gives up. */
   readonly fail: (index?: number) => void;
+  /** The browser cannot run the widget at all. */
+  readonly unsupported: (index?: number) => void;
 }
 
 /**
@@ -55,6 +57,9 @@ export const installFakeTurnstile = (): FakeTurnstile => {
       on ? at(index)['before-interactive-callback']() : at(index)['after-interactive-callback'](),
     fail: (index) => {
       at(index)['error-callback']('300030');
+    },
+    unsupported: (index) => {
+      at(index)['unsupported-callback']();
     },
   };
 };

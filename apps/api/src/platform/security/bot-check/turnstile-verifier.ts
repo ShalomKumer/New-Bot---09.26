@@ -65,6 +65,10 @@ const answerOf = (value: unknown): Answer | null => {
 
 const UNAVAILABLE: VerifyResult = { outcome: 'unavailable', codes: [] };
 
+/** Our own words (not Cloudflare's) for a good proof that was made on another host name, or for another form. */
+export const HOSTNAME_MISMATCH = 'hostname-mismatch';
+export const ACTION_MISMATCH = 'action-mismatch';
+
 /**
  * The Turnstile verifier (docs/bot-check.md). The secret key travels in the body of a server-to-server POST, never in a URL where it
  * could end up in a log. The visitor's own address is NOT sent (`remoteip` is optional): Cloudflare learns of the visitor from the
@@ -89,7 +93,10 @@ export const createTurnstileVerifier = ({
     } catch {
       return UNAVAILABLE;
     }
-    if (response.status >= 500) return UNAVAILABLE;
+    if (response.status >= 500) {
+      await response.body?.cancel().catch(() => undefined);
+      return UNAVAILABLE;
+    }
 
     let answer: Answer | null;
     try {
@@ -102,10 +109,13 @@ export const createTurnstileVerifier = ({
     if (answer.success) {
       if (!response.ok) return UNAVAILABLE;
       // In production the proof must also be for this form and this site. Cloudflare's dummy keys answer neither (always
-      // `example.com`, no action), so on a development machine and in a rehearsal the two are not asked.
+      // `example.com`, no action), so on a development machine and in the tests the two are not asked (a rehearsal runs in
+      // production mode, so a form posted there with the dummy pair would be refused: the smoke test posts none). A refusal here
+      // carries a fixed word of our own, so the operator can tell a widget made for another host name from a bot.
       if (settings.expectedHostname !== null) {
         const sameSite = answer.hostname?.toLowerCase() === settings.expectedHostname.toLowerCase();
-        if (answer.action !== action || !sameSite) return { outcome: 'refused', codes: [] };
+        if (!sameSite) return { outcome: 'refused', codes: [HOSTNAME_MISMATCH] };
+        if (answer.action !== action) return { outcome: 'refused', codes: [ACTION_MISMATCH] };
       }
       return { outcome: 'passed', codes: [] };
     }

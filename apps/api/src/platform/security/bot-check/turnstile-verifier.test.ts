@@ -73,18 +73,25 @@ describe('a good proof', () => {
       async () => json({ success: true, hostname: 'skm.example', action: 'contact' }),
       PRODUCTION,
     );
-    expect((await verifier.verify({ token: 't', action: 'register' })).outcome).toBe('refused');
+    expect(await verifier.verify({ token: 't', action: 'register' })).toEqual({
+      outcome: 'refused',
+      codes: ['action-mismatch'],
+    });
   });
 
-  it('in production refuses a proof made on another site, and one that names no action or no site', async () => {
-    for (const answer of [
-      { success: true, hostname: 'other.example', action: 'register' },
-      { success: true, hostname: 'skm.example' },
-      { success: true, action: 'register' },
-      { success: true, hostname: 'example.com' },
-    ]) {
+  it('in production refuses a proof made on another site, and one that names no action or no site, with a word of our own for each', async () => {
+    const cases = [
+      [{ success: true, hostname: 'other.example', action: 'register' }, 'hostname-mismatch'],
+      [{ success: true, hostname: 'skm.example' }, 'action-mismatch'],
+      [{ success: true, action: 'register' }, 'hostname-mismatch'],
+      [{ success: true, hostname: 'example.com' }, 'hostname-mismatch'],
+    ] as const;
+    for (const [answer, code] of cases) {
       const { verifier } = verifierWith(async () => json(answer), PRODUCTION);
-      expect((await verifier.verify({ token: 't', action: 'register' })).outcome).toBe('refused');
+      expect(await verifier.verify({ token: 't', action: 'register' })).toEqual({
+        outcome: 'refused',
+        codes: [code],
+      });
     }
   });
 });

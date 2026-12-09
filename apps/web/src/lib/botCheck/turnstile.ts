@@ -24,6 +24,8 @@ export interface TurnstileRenderOptions {
   readonly 'error-callback': (code?: string) => boolean;
   readonly 'expired-callback': () => void;
   readonly 'timeout-callback': () => void;
+  /** The browser cannot run the widget at all (too old, or a feature switched off). */
+  readonly 'unsupported-callback': () => void;
   readonly 'before-interactive-callback': () => void;
   readonly 'after-interactive-callback': () => void;
 }
@@ -41,8 +43,8 @@ declare global {
   }
 }
 
-/** The narrowest place the flexible widget (300 px at least) fits in without leaving the card it is drawn in. */
-export const FLEXIBLE_MIN_WIDTH = 270;
+/** The narrowest place the flexible widget fits in: Cloudflare draws it at 300 px at least, so a narrower place gets the compact one. */
+export const FLEXIBLE_MIN_WIDTH = 300;
 
 let loading: Promise<TurnstileApi> | undefined;
 

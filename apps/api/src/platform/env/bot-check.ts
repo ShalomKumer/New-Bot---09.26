@@ -6,7 +6,7 @@ export interface BotCheckSettings {
   readonly secretKey: string;
   /**
    * The hostname Cloudflare must say the proof was made on: the site's own, in production. Elsewhere null, because Cloudflare's dummy
-   * keys (used on a development machine and in a rehearsal) always answer `example.com`.
+   * keys (used on a development machine) always answer `example.com`.
    */
   readonly expectedHostname: string | null;
 }

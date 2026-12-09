@@ -233,6 +233,51 @@ describe('useBotCheck', () => {
 
       expect(await screen.findByText('unreachable')).toBeInTheDocument();
       expect(send).not.toHaveBeenCalled();
+      // A widget that gave no answer at all is drawn again, so the next try starts from a new one.
+      await waitFor(() => expect(widget.api.render).toHaveBeenCalledTimes(2));
+    });
+
+    it('does not give up on a visitor who is still ticking the box, however long it takes', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const send = vi.fn(() => Promise.resolve());
+      renderProbe(send);
+      await waitFor(() => expect(widget.api.render).toHaveBeenCalledOnce());
+      act(() => widget.interactive(true));
+
+      await userEvent.click(sendButton());
+      await act(() => vi.advanceTimersByTimeAsync(PROOF_WAIT_MS * 3));
+      expect(screen.getByText('none yet')).toBeInTheDocument();
+
+      act(() => widget.solve('late-proof'));
+
+      await waitFor(() => expect(send).toHaveBeenCalledExactlyOnceWith('late-proof'));
+      expect(await screen.findByText('sent')).toBeInTheDocument();
+    });
+
+    it('says the check could not run when the browser cannot run the widget', async () => {
+      const send = vi.fn(() => Promise.resolve());
+      renderProbe(send);
+      await waitFor(() => expect(widget.api.render).toHaveBeenCalledOnce());
+      act(() => widget.unsupported());
+
+      await userEvent.click(sendButton());
+
+      expect(await screen.findByText('unreachable')).toBeInTheDocument();
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it('says the check could not run, and does not crash the page, when drawing the widget throws', async () => {
+      widget.api.render.mockImplementationOnce(() => {
+        throw new Error('the widget could not be drawn');
+      });
+      const send = vi.fn(() => Promise.resolve());
+      renderProbe(send);
+      await waitFor(() => expect(widget.api.render).toHaveBeenCalledOnce());
+
+      await userEvent.click(sendButton());
+
+      expect(await screen.findByText('unreachable')).toBeInTheDocument();
+      expect(send).not.toHaveBeenCalled();
     });
   });
 

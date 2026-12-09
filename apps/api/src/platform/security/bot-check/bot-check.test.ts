@@ -74,6 +74,22 @@ describe('the gate', () => {
     expect(res.body.error.code).toBe('BOT_CHECK_FAILED');
   });
 
+  it('tells the operator, and not the visitor, when a good proof was made for another host name or form', async () => {
+    const warn = vi.spyOn(logger, 'warn');
+    const mismatch = verifierSaying({ outcome: 'refused', codes: ['hostname-mismatch'] });
+    const bad = verifierSaying({ outcome: 'refused', codes: ['invalid-input-response'] });
+
+    const a = await request(serverWith(mismatch.check)).post('/form').set(BOT_CHECK_HEADER, 'p');
+    const b = await request(serverWith(bad.check)).post('/form').set(BOT_CHECK_HEADER, 'p');
+
+    expect(a.status).toBe(403);
+    expect(a.body).toEqual(b.body);
+    const lines = warn.mock.calls.filter((call) => String(call[1]).includes('another host name'));
+    expect(lines).toHaveLength(1);
+    expect(JSON.stringify(lines)).not.toContain('"p"');
+    warn.mockRestore();
+  });
+
   it('answers 503 BOT_CHECK_UNAVAILABLE when Cloudflare cannot be asked', async () => {
     const { check } = verifierSaying({ outcome: 'unavailable', codes: [] });
     const res = await request(serverWith(check)).post('/form').set(BOT_CHECK_HEADER, 'proof');

@@ -4,7 +4,12 @@ import type { Env } from '../../env.js';
 import { botCheckSettings } from '../../env/bot-check.js';
 import type { Logger } from '../../logger.js';
 import { BotCheckFailedError, BotCheckUnavailableError } from './bot-check.errors.js';
-import { createTurnstileVerifier, type BotCheckVerifier } from './turnstile-verifier.js';
+import {
+  ACTION_MISMATCH,
+  HOSTNAME_MISMATCH,
+  createTurnstileVerifier,
+  type BotCheckVerifier,
+} from './turnstile-verifier.js';
 
 /** The bot check as the routes see it: the public key for the page, and the gate in front of one form. */
 export interface BotCheck {
@@ -52,6 +57,14 @@ export const createBotCheckFromVerifier = ({
       return;
     }
     if (outcome === 'refused') {
+      // A bot with a bad proof is the check doing its work and is not logged. A GOOD proof made on another host name or for another
+      // form is the operator's to fix (the widget's host name list, `WEB_APP_URL`), and would otherwise refuse every visitor in silence.
+      if (codes.includes(HOSTNAME_MISMATCH) || codes.includes(ACTION_MISMATCH)) {
+        logger.warn(
+          { codes },
+          'A bot check proof was made for another host name or form: check the Turnstile widget and WEB_APP_URL',
+        );
+      }
       next(new BotCheckFailedError());
       return;
     }
