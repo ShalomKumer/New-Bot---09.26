@@ -302,7 +302,7 @@ sent by the worker, so a mail about a dead worker cannot go through its outbox.
 - A pass whose own stage failed (logged, and the pass goes on) still counts as a pulse: a stuck signal is what shows it.
 - Mails sent directly (a verification, a password reset) are not in the outbox, so a failure of theirs is not counted.
 - While the mail provider is in its sandbox the mails reach verified addresses only; a site with no admin tells nobody.
-- **The mail of the inbox** (`contact_waiting`, row 27) is limited to one per admin in each clock hour, not a sliding hour: a message at 10:59 and one at 11:01 are two mails, and one in the same hour as an earlier mail is only in the inbox. If the first message is answered before the second arrives, the second is not mailed either - look at the inbox's number on the "פניות" link now and then.
+- **The mail of the inbox** (`contact_waiting`, row 27) is limited to one per admin in each clock hour, not a sliding hour: a message at 10:59 and one at 11:01 are two mails, and one in the same hour as an earlier mail is only in the inbox. If the first mail has left and its message is answered before the second message arrives, the second is not mailed either - look at the inbox's number on the "פניות" link now and then.
 
 ## Updating, and what never to do
 
