@@ -214,7 +214,7 @@ describe('the Dockerfile and what is sent to it', () => {
     assert.doesNotMatch(apiStage, /^COPY \. /m);
   });
 
-  it('builds every image from a base image pinned by its digest, so a build is the same build on any day', () => {
+  it('builds every image from a base image pinned by its digest, so the base of a build is the same on any day', () => {
     const froms = dockerfile
       .split('\n')
       .filter((line) => /^FROM\s/.test(line))

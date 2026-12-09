@@ -67,7 +67,7 @@ if command -v ufw >/dev/null 2>&1; then
     rules="$(sudo -n ufw status 2>&1)" || rules=""
   fi
   case "$rules" in
-    "" | ERROR*) say "info" "ufw cannot be read without root: run 'sudo ufw status' yourself (on Lightsail the provider's own firewall is the one that counts)" ;;
+    "" | ERROR*) say "info" "ufw gave no answer here (it answers only to root): run 'sudo ufw status' yourself (on Lightsail the provider's own firewall is the one that counts)" ;;
     *) printf '%s\n' "$rules" | sed 's/^/          /' ;;
   esac
 else

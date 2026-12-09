@@ -24,6 +24,7 @@ if [ "$#" -eq 0 ]; then
 fi
 
 bad=0
+named=0
 for file in "$@"; do
   if [ ! -f "$file" ]; then
     echo "$file: the file is missing" >&2
@@ -52,6 +53,7 @@ for file in "$@"; do
         esac
         printf '%s:%d: %s\n' "$file" "$number" "$name" >&2
         bad=1
+        named=1
         ;;
     esac
   done < "$file"
@@ -59,8 +61,12 @@ done
 
 if [ "$bad" -ne 0 ]; then
   {
-    echo "== A line above holds a character that is not plain ASCII (a hidden direction mark, a tab, a carriage return or a byte-order mark), or a file is missing."
-    echo "== Type the setting again on the server, in the black window, and run this again. Nothing was built."
+    if [ "$named" -eq 1 ]; then
+      echo "== A line above holds a character that is not plain ASCII (a hidden direction mark, a tab, a carriage return or a byte-order mark)."
+      echo "== Type the setting again on the server, in the black window, and run this again. Nothing was built."
+    else
+      echo "== A file is missing. Nothing was built."
+    fi
   } >&2
   exit 1
 fi

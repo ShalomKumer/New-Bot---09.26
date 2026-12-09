@@ -4,7 +4,7 @@
 # stands in front of the API. Built from the repository root: `docker build -f deploy/Dockerfile --target api .`
 #
 # The base images are pinned by digest (docs/deploy.md, "Pinning"): the tag says what the digest is for a person, and the digest is what Docker
-# pulls, so a build is the same build on any day. Moving to a newer image is a decision, not an accident: look up the new digest (the registry's
+# pulls, so the base of a build is the same on any day (the Dockerfile frontend of the first line and the packages the build installs are not pinned). Moving to a newer image is a decision, not an accident: look up the new digest (the registry's
 # `Docker-Content-Digest` of the tag, or `docker buildx imagetools inspect <tag>`), change it here, and let the CI job `images, boot and smoke` build it.
 
 # ---- build: everything, compiled. Nothing of this stage reaches an image but the compiled output.

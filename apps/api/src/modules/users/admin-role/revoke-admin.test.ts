@@ -55,6 +55,7 @@ describe('revokeAdmin', () => {
 
   it.each([
     ['is suspended', { status: 'suspended' }],
+    ['has an address nobody verified', { emailVerified: false }],
     ['has no two-factor, so every admin route is closed to it', { twoFactorEnabled: false }],
   ])('does not count another admin who %s as one who can act', async (_name, overrides) => {
     await makeAdmin('cannot@example.com', overrides);

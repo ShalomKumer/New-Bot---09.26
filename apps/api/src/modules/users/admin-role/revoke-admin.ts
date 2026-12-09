@@ -16,7 +16,8 @@ export type RevokeAdminOutcome =
  * can do it - an admin cannot take the role from another, or from themself, on purpose.
  *
  * It refuses to take the role from the last admin who can act: an admin without two-factor, or a suspended one, is closed out of every admin
- * route, so only an active admin with two-factor on counts. (The operator can always grant the role again from the server; this is a guard against
+ * route, so only an active admin with a verified address and two-factor on counts. (Whether that admin has accepted the documents in force is not
+ * looked at: it changes with every new version, and a person who has not accepted yet can accept. The operator can always grant the role again from the server; this is a guard against
  * a mistyped address, not a lock.) The check and the change are two steps, not one: it is a command of one person at a console.
  *
  * Nothing else about the account changes. A request reloads the account from the database, so the role is gone from the next one on, and the
@@ -32,6 +33,7 @@ export const revokeAdmin = async (email: string): Promise<RevokeAdminOutcome> =>
     _id: { $ne: user._id },
     role: 'admin',
     status: 'active',
+    emailVerified: true,
     twoFactorEnabled: true,
   });
   if (othersWhoCanAct === 0) return { kind: 'last_admin' };
