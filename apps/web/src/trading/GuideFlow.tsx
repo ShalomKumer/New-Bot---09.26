@@ -182,13 +182,25 @@ export const GuideFlow = ({
       />
 
       {isAdmin && load.status === 'ready' && !onModeScreen && (
-        <Link
-          to={guideEditPath(exchange, `${location.pathname}${location.search}`)}
-          className={textActionClassName('link', '-ms-2.5 self-start')}
-        >
-          <PencilIcon className="me-1.5" />
-          {guideSteps.length === 0 ? 'כתיבת המדריך' : 'עריכת המדריך'}
-        </Link>
+        <div className="-ms-2.5 flex flex-wrap items-center gap-x-4 self-start">
+          <Link
+            to={guideEditPath(exchange, `${location.pathname}${location.search}`)}
+            className={textActionClassName('link')}
+          >
+            <PencilIcon className="me-1.5" />
+            {guideSteps.length === 0 ? 'כתיבת המדריך' : 'עריכת המדריך'}
+          </Link>
+          {guideStep !== undefined && (
+            // The step on the screen, edited alone: its page opens with only this step, and comes back to this screen.
+            <Link
+              to={guideEditPath(exchange, `${location.pathname}${location.search}`, guideStep.id)}
+              className={textActionClassName('link')}
+            >
+              <PencilIcon className="me-1.5" />
+              עריכת השלב
+            </Link>
+          )}
+        </div>
       )}
 
       {load.status === 'error' && !onModeScreen && (
