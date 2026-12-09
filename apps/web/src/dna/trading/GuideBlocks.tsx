@@ -1,7 +1,10 @@
 import { useState } from 'react';
 import type { GuideBlock } from '@app/shared';
 
-/** One screenshot of a guide; when it cannot be loaded, the text says so instead of leaving a hole. */
+/**
+ * One screenshot of a guide, no wider than a phone (the screenshots are of a phone app, and at the column's full width one filled more
+ * than a screen) and still narrowing with a smaller column; when it cannot be loaded, the text says so instead of leaving a hole.
+ */
 const GuideImage = ({ src, alt }: { readonly src: string; readonly alt: string }) => {
   const [failed, setFailed] = useState(false);
 
@@ -19,7 +22,7 @@ const GuideImage = ({ src, alt }: { readonly src: string; readonly alt: string }
       loading="lazy"
       decoding="async"
       onError={() => setFailed(true)}
-      className="w-full rounded-alert border border-line"
+      className="mx-auto w-full max-w-sm rounded-alert border border-line"
     />
   );
 };

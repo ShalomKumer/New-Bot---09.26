@@ -325,8 +325,9 @@ Check the session's skill list at the start of every session for their exact ski
 - **Design (stage 3).** One page at a time: five layouts that really differ, in one artifact with a tab each, real texts
   of the site, my pick with three reasons, the user decides - the method is in `docs/roadmap.md`, "How stage 3 works
   now". `docs/design.md` is the approved DNA, which every page uses. Never hardcode a raw Tailwind color (`neutral-*`, `blue-*`,
-  `red-*`, ...) or a raw hex in `apps/web` (the two exceptions are Google's logo colours and the two-factor QR code,
-  black on white); extend the token set instead. A non-colour token (type scale, spacing, radius,
+  `red-*`, ...) or a raw hex in `apps/web` (the three exceptions are Google's logo colours, the two-factor QR code,
+  black on white, and the files of the tab icon in `apps/web/public/`, held to the tokens by a test,
+  `docs/design/tab-icon.md`); extend the token set instead. A non-colour token (type scale, spacing, radius,
   shadow, motion) is shown first and approved on its own. The character (a green candle) never appears next to risk,
   money, law or the operator, and never reacts to a gain or a loss; its name is Or (אור), the user's decision.
 

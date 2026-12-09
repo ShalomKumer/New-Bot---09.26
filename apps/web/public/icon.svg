@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="3.5 21 200 200">
+  <!-- Or, the site's character, as the icon of the browser's tab: the site's own drawing (docs/design/tab-icon.md). The light
+       colours are attributes, so they stand where a style is refused; a dark browser gets the dark theme's own. -->
+  <style>
+    @media (prefers-color-scheme: dark) {
+      .line { stroke: #ecefe8 }
+      .fill { fill: #23a66b }
+      .shadow { fill: #ff8549 }
+    }
+  </style>
+  <path class="shadow" d="M72 68 C88 65 112 67 129 66 C133 66 134 70 133 74 C131 108 134 146 132 182 C132 186 129 188 125 187 C106 186 90 188 74 187 C70 187 68 184 68 180 C69 144 66 108 68 74 C68 70 69 68 72 68 Z" transform="translate(10 9)" fill="#f06a2a" opacity=".92"/>
+  <path class="fill" d="M72 68 C88 65 112 67 129 66 C133 66 134 70 133 74 C131 108 134 146 132 182 C132 186 129 188 125 187 C106 186 90 188 74 187 C70 187 68 184 68 180 C69 144 66 108 68 74 C68 70 69 68 72 68 Z" transform="translate(5 4)" fill="#1e9e63"/>
+  <g class="line" fill="none" stroke="#16271d" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M72 68 C88 65 112 67 129 66 C133 66 134 70 133 74 C131 108 134 146 132 182 C132 186 129 188 125 187 C106 186 90 188 74 187 C70 187 68 184 68 180 C69 144 66 108 68 74 C68 70 69 68 72 68 Z"/>
+    <path d="M101 66 C100 56 103 48 100 38 C98 32 101 27 105 26"/>
+    <path d="M100 187 C101 197 99 205 100 214 M91 216 C97 215 103 216 109 215"/>
+  </g>
+  <g class="brows-mouth" fill="none" stroke="#16271d" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M80 99 C85 96 90 96 94 98"/>
+    <path d="M106 98 C110 96 115 96 120 99"/>
+    <path d="M94 134 C98 137 103 137 107 134"/>
+  </g>
+  <g class="eyes" fill="#16271d">
+    <circle cx="88" cy="113" r="7"/>
+    <circle cx="112" cy="113" r="7"/>
+  </g>
+</svg>
