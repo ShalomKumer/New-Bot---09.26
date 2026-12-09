@@ -26,7 +26,7 @@ const FIELDS: readonly Field[] = ['label', 'subAccountRef', 'apiKey', 'apiSecret
 
 const SERVER_FIELD_MESSAGES: Readonly<Record<Field, string>> = {
   label: 'השם אינו תקין',
-  subAccountRef: 'מזהה חשבון המשנה אינו תקין',
+  subAccountRef: 'השם של התת-חשבון בבורסה אינו תקין',
   apiKey: 'מפתח ה-API אינו תקין',
   apiSecret: 'סוד ה-API אינו תקין',
 };
@@ -159,15 +159,19 @@ export const AccountKeyForm = ({
         label="שם התת-חשבון"
         name="label"
         placeholder='לדוגמה: "חשבון בוט BTC"'
+        hint="כך הוא יופיע ברשימת הבוטים שלכם."
         value={values.label}
         onChange={update('label')}
         error={errors.label}
         readOnly={submitting}
       />
+      {/* A note of the person's own: what is typed is kept, and nothing is decided from it (the exchange's own id, read with the key, is what
+          identifies the sub-account). It is not the exchange's id, and the words say so. `dir="auto"` because it may be Hebrew or an address. */}
       <Input
-        label="מזהה חשבון המשנה"
+        label="השם של התת-חשבון בבורסה"
         name="subAccountRef"
-        dir="ltr"
+        dir="auto"
+        hint="רק לתיעוד שלכם, למשל המייל של התת-חשבון בבורסה. האתר מזהה את התת-חשבון לפי המפתח ולא לפי מה שכתוב כאן."
         autoComplete="off"
         value={values.subAccountRef}
         onChange={update('subAccountRef')}

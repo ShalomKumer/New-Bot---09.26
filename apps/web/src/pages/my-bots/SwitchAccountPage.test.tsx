@@ -99,7 +99,7 @@ const KEY_ROUTE = `${ROUTE}?exchange=binance&step=connect`;
 
 const fillKeyForm = async () => {
   await userEvent.type(screen.getByLabelText('שם התת-חשבון'), 'חשבון חדש');
-  await userEvent.type(screen.getByLabelText('מזהה חשבון המשנה'), 'new-sub');
+  await userEvent.type(screen.getByLabelText('השם של התת-חשבון בבורסה'), 'new-sub');
   await userEvent.type(screen.getByLabelText('מפתח API'), NEW_KEY);
   await userEvent.type(screen.getByLabelText('סוד API'), NEW_SECRET);
 };
@@ -246,7 +246,7 @@ describe('SwitchAccountPage', () => {
       await waitForLoaded();
 
       expect(screen.getByLabelText('שם התת-חשבון')).toHaveValue('');
-      expect(screen.getByLabelText('מזהה חשבון המשנה')).toHaveValue('');
+      expect(screen.getByLabelText('השם של התת-חשבון בבורסה')).toHaveValue('');
       expect(screen.getByLabelText('מפתח API')).toHaveValue('');
       expect(screen.getByLabelText('סוד API')).toHaveAttribute('type', 'password');
       expect(screen.getByText(/המדריך לבורסה הזו עדיין לא נכתב/)).toBeInTheDocument();
@@ -407,7 +407,7 @@ describe('SwitchAccountPage', () => {
       await userEvent.click(screen.getByRole('button', { name: 'חזרה לעריכה' }));
 
       expect(await screen.findByLabelText('שם התת-חשבון')).toHaveValue('חשבון חדש');
-      expect(screen.getByLabelText('מזהה חשבון המשנה')).toHaveValue('new-sub');
+      expect(screen.getByLabelText('השם של התת-חשבון בבורסה')).toHaveValue('new-sub');
       expect(screen.getByLabelText('מפתח API')).toHaveValue(NEW_KEY);
       expect(screen.getByLabelText('סוד API')).toHaveValue(NEW_SECRET);
       expect(client.switchConnectionAccount).not.toHaveBeenCalled();

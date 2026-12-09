@@ -13,6 +13,11 @@ const BotsProbe = () => {
   return <p data-state={JSON.stringify(state)}>my bots page</p>;
 };
 
+// The two hints under the names of the key form, said once here so a changed word is changed in one place.
+const NAME_HINT = 'כך הוא יופיע ברשימת הבוטים שלכם.';
+const NOTE_HINT =
+  'רק לתיעוד שלכם, למשל המייל של התת-חשבון בבורסה. האתר מזהה את התת-חשבון לפי המפתח ולא לפי מה שכתוב כאן.';
+
 const renderForm = (mode: 'auto' | 'manual' = 'manual') => {
   const client = createFakeBotsClient();
   renderApp(
@@ -28,7 +33,7 @@ const renderForm = (mode: 'auto' | 'manual' = 'manual') => {
 
 const fill = async () => {
   await userEvent.type(screen.getByLabelText('שם התת-חשבון'), 'חשבון בוט BTC');
-  await userEvent.type(screen.getByLabelText('מזהה חשבון המשנה'), 'sub-1');
+  await userEvent.type(screen.getByLabelText('השם של התת-חשבון בבורסה'), 'sub-1');
   await userEvent.type(screen.getByLabelText('מפתח API'), 'a-valid-looking-key');
   await userEvent.type(screen.getByLabelText('סוד API'), 'a-valid-looking-secret');
   await userEvent.click(screen.getByRole('checkbox'));
@@ -45,7 +50,7 @@ describe('StartBotForm', () => {
 
     await userEvent.type(screen.getByLabelText('שם התת-חשבון'), 'חשבון בוט BTC');
     await submit();
-    expect(screen.getByLabelText('מזהה חשבון המשנה')).toHaveFocus();
+    expect(screen.getByLabelText('השם של התת-חשבון בבורסה')).toHaveFocus();
     expect(client.createConnection).not.toHaveBeenCalled();
   });
 
@@ -94,7 +99,7 @@ describe('StartBotForm', () => {
   describe('the risk disclosure', () => {
     const fillWithoutTick = async () => {
       await userEvent.type(screen.getByLabelText('שם התת-חשבון'), 'חשבון בוט BTC');
-      await userEvent.type(screen.getByLabelText('מזהה חשבון המשנה'), 'sub-1');
+      await userEvent.type(screen.getByLabelText('השם של התת-חשבון בבורסה'), 'sub-1');
       await userEvent.type(screen.getByLabelText('מפתח API'), 'a-valid-looking-key');
       await userEvent.type(screen.getByLabelText('סוד API'), 'a-valid-looking-secret');
     };
@@ -212,22 +217,55 @@ describe('StartBotForm', () => {
 
     await submit();
 
+    // The error is read first and the hint stays beside it (`useFieldAria`).
     expect(screen.getByLabelText('שם התת-חשבון')).toHaveAccessibleDescription(
-      'נא להזין שם לתת-החשבון',
+      `נא להזין שם לתת-החשבון ${NAME_HINT}`,
     );
-    expect(screen.getByLabelText('מזהה חשבון המשנה')).toHaveAccessibleDescription(
-      'נא להזין את מזהה חשבון המשנה',
+    expect(screen.getByLabelText('השם של התת-חשבון בבורסה')).toHaveAccessibleDescription(
+      `נא להזין את השם של התת-חשבון בבורסה ${NOTE_HINT}`,
     );
     expect(screen.getByLabelText('מפתח API')).toHaveAccessibleDescription('נא להזין מפתח API');
     expect(screen.getByLabelText('סוד API')).toHaveAccessibleDescription('נא להזין סוד API');
     expect(client.createConnection).not.toHaveBeenCalled();
   });
 
+  it('says what each of the two names is for', () => {
+    renderForm();
+
+    expect(screen.getByLabelText('שם התת-חשבון')).toHaveAccessibleDescription(NAME_HINT);
+    expect(screen.getByLabelText('השם של התת-חשבון בבורסה')).toHaveAccessibleDescription(NOTE_HINT);
+  });
+
+  it('does not call the note of the sub-account an id, and does not promise the site shows it', () => {
+    renderForm();
+
+    expect(screen.queryByLabelText(/מזהה/)).not.toBeInTheDocument();
+    expect(NOTE_HINT).toContain('האתר מזהה את התת-חשבון לפי המפתח');
+    expect(NOTE_HINT).not.toMatch(/יוצג|יופיע|תראו/);
+  });
+
+  it('lets the note follow the direction of what is typed, and sends Hebrew as it was typed', async () => {
+    const client = renderForm();
+    const note = screen.getByLabelText('השם של התת-חשבון בבורסה');
+    expect(note).toHaveAttribute('dir', 'auto');
+
+    await userEvent.type(screen.getByLabelText('שם התת-חשבון'), 'חשבון בוט BTC');
+    await userEvent.type(note, 'בדיקה בדיקה');
+    await userEvent.type(screen.getByLabelText('מפתח API'), 'a-valid-looking-key');
+    await userEvent.type(screen.getByLabelText('סוד API'), 'a-valid-looking-secret');
+    await userEvent.click(screen.getByRole('checkbox'));
+    await submit();
+
+    expect(client.createConnection).toHaveBeenCalledWith(
+      expect.objectContaining({ subAccountRef: 'בדיקה בדיקה' }),
+    );
+  });
+
   it('counts a key without its surrounding spaces, as the API does', async () => {
     const client = renderForm();
 
     await userEvent.type(screen.getByLabelText('שם התת-חשבון'), 'חשבון בוט BTC');
-    await userEvent.type(screen.getByLabelText('מזהה חשבון המשנה'), 'sub-1');
+    await userEvent.type(screen.getByLabelText('השם של התת-חשבון בבורסה'), 'sub-1');
     // Ten characters, but only blanks: nothing the exchange could have issued.
     await userEvent.type(screen.getByLabelText('מפתח API'), '          ');
     await userEvent.type(screen.getByLabelText('סוד API'), 'a-valid-looking-secret');
@@ -247,9 +285,35 @@ describe('StartBotForm', () => {
     await submit();
 
     expect(await screen.findByLabelText('שם התת-חשבון')).toHaveAccessibleDescription(
-      'השם אינו תקין',
+      `השם אינו תקין ${NAME_HINT}`,
     );
     expect(screen.queryByText('my bots page')).not.toBeInTheDocument();
+  });
+
+  it('names the note of the sub-account by its new name when the API refuses it', async () => {
+    const client = renderForm();
+    client.createConnection.mockRejectedValue(
+      new ApiError(400, 'VALIDATION_ERROR', 'x', [{ path: 'subAccountRef', message: 'too long' }]),
+    );
+
+    await fill();
+    await submit();
+
+    expect(await screen.findByLabelText('השם של התת-חשבון בבורסה')).toHaveAccessibleDescription(
+      `השם של התת-חשבון בבורסה אינו תקין ${NOTE_HINT}`,
+    );
+  });
+
+  it('refuses a note longer than the API takes, in words that fit a note', async () => {
+    const client = renderForm();
+
+    await userEvent.type(screen.getByLabelText('שם התת-חשבון'), 'חשבון בוט BTC');
+    await userEvent.click(screen.getByLabelText('השם של התת-חשבון בבורסה'));
+    await userEvent.paste('x'.repeat(201));
+    await submit();
+
+    expect(screen.getByText('הטקסט יכול להכיל עד 200 תווים')).toBeInTheDocument();
+    expect(client.createConnection).not.toHaveBeenCalled();
   });
 
   it.each([
