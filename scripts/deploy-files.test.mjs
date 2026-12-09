@@ -214,6 +214,25 @@ describe('the Dockerfile and what is sent to it', () => {
     assert.doesNotMatch(apiStage, /^COPY \. /m);
   });
 
+  it('builds every image from a base image pinned by its digest, so a build is the same build on any day', () => {
+    const froms = dockerfile
+      .split('\n')
+      .filter((line) => /^FROM\s/.test(line))
+      .map((line) => line.trim().split(/\s+/));
+    const stages = new Set(froms.map((parts) => parts[parts.indexOf('AS') + 1]));
+    // `FROM <an earlier stage>` has nothing to pin; every other FROM names an image of a registry.
+    const external = froms.filter((parts) => !stages.has(parts[1]));
+
+    assert.ok(external.length >= 3, 'the Dockerfile has its base images');
+    for (const parts of external) {
+      assert.match(
+        parts[1],
+        /^[a-z0-9./_-]+:[\w.-]+@sha256:[0-9a-f]{64}$/,
+        `${parts[1]} is written as name:tag@sha256:<digest>`,
+      );
+    }
+  });
+
   it('copies no environment file and no whole context into an image', () => {
     assert.doesNotMatch(dockerfile, /\.env\b/);
     assert.doesNotMatch(dockerfile, /^COPY \.\s/m);
