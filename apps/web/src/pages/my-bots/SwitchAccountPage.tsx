@@ -100,6 +100,8 @@ export const SwitchAccountPage = () => {
   };
 
   const leaveExchange = () => {
+    // The password and the code were typed for the move that is being left: they do not wait for another.
+    proof.clear();
     setChecked(null);
     setFailure(null);
     setSearchParams({});
@@ -240,6 +242,8 @@ export const SwitchAccountPage = () => {
                     {...(connection.account.network === 'mainnet' ? { proof } : {})}
                     onConfirm={() => void handleConfirm()}
                     onBack={() => {
+                      // Back to the key: what was typed for the confirmation is not kept, a password least of all.
+                      proof.clear();
                       setFailure(null);
                       goTo('connect');
                     }}

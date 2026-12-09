@@ -292,6 +292,20 @@ describe('moving a bot of the real exchange to another account', () => {
     expect(screen.getByLabelText('סיסמה נוכחית')).toHaveValue('');
   });
 
+  it('does not keep the password and the code when the person goes back to the key: they were typed for that confirmation', async () => {
+    renderSwitch(real());
+    await toConfirmation();
+    await userEvent.type(screen.getByLabelText('סיסמה נוכחית'), PASSWORD);
+    await userEvent.type(screen.getByLabelText('קוד אימות'), '123456');
+
+    await userEvent.click(screen.getByRole('button', { name: 'חזרה לעריכה' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'בדיקת המפתח והמשך' }));
+    await screen.findByRole('heading', { name: 'אישור החלפת חשבון' });
+
+    expect(screen.getByLabelText('סיסמה נוכחית')).toHaveValue('');
+    expect(screen.getByLabelText('קוד אימות')).toHaveValue('');
+  });
+
   it('asks nothing of the kind for a bot of play money, and sends the move as it always was', async () => {
     const client = renderSwitch(play('conn-2'));
     await toConfirmation();
