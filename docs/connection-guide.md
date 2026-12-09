@@ -33,7 +33,7 @@ of bots shows: "Binance · <name>"), **השם של התת-חשבון בבורס�
 `subAccountRef` is a note of the person's own, up to 200 characters, and nothing is decided from it: the sub-account is identified by the
 exchange's own id, read when the key is verified and never shown (`docs/binance-adapter.md`, "One sub-account, one connection"). It was called
 "מזהה חשבון המשנה" until 2026-12-09, and a first user read that as an id to look up at the exchange and typed what the site could not use; the name
-and the hint under it now say it is a note (for example the sub-account's address at the exchange) and that the site identifies the sub-account by
+and the hint under it now say it is a note (for example the name given to the sub-account at the exchange; never an address, which the site does not need) and that the site identifies the sub-account by
 the key. The page does not show it after the connection (it is in the person's copy of their data, `docs/personal-data.md`), so no text may promise
 that it will appear. It is written left to right or right to left by what is typed (`dir="auto"`). Removing the field is a decision for the branch of the real
 exchange (`feature/web-mainnet`): it changes the API and the privacy policy's version.

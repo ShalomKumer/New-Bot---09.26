@@ -16,7 +16,7 @@ const BotsProbe = () => {
 // The two hints under the names of the key form, said once here so a changed word is changed in one place.
 const NAME_HINT = 'כך הוא יופיע ברשימת הבוטים שלכם.';
 const NOTE_HINT =
-  'רק לתיעוד שלכם, למשל המייל של התת-חשבון בבורסה. האתר מזהה את התת-חשבון לפי המפתח ולא לפי מה שכתוב כאן.';
+  'הערה לעצמכם, למשל השם שנתתם לתת-החשבון בבורסה. האתר מזהה את התת-חשבון לפי המפתח ולא לפי מה שכתוב כאן.';
 
 const renderForm = (mode: 'auto' | 'manual' = 'manual') => {
   const client = createFakeBotsClient();
@@ -240,8 +240,11 @@ describe('StartBotForm', () => {
     renderForm();
 
     expect(screen.queryByLabelText(/מזהה/)).not.toBeInTheDocument();
-    expect(NOTE_HINT).toContain('האתר מזהה את התת-חשבון לפי המפתח');
-    expect(NOTE_HINT).not.toMatch(/יוצג|יופיע|תראו/);
+    const note = screen.getByLabelText('השם של התת-חשבון בבורסה');
+    expect(note).toHaveAccessibleDescription(
+      expect.stringContaining('האתר מזהה את התת-חשבון לפי המפתח'),
+    );
+    expect(note).toHaveAccessibleDescription(expect.not.stringMatching(/יוצג|יופיע|תראו|מייל/));
   });
 
   it('lets the note follow the direction of what is typed, and sends Hebrew as it was typed', async () => {
