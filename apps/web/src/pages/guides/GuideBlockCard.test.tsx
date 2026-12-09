@@ -13,7 +13,16 @@ const IMAGE: GuideBlock = {
 };
 const PARAGRAPH: GuideBlock = { id: 'b1', type: 'paragraph', text: 'נכנסים להגדרות.' };
 
-const renderCard = (block: GuideBlock, props: { busy?: boolean; onRemove?: () => void } = {}) =>
+const renderCard = (
+  block: GuideBlock,
+  props: {
+    busy?: boolean;
+    full?: boolean;
+    uploadingAfter?: boolean;
+    onRemove?: () => void;
+    onAddImage?: () => void;
+  } = {},
+) =>
   render(
     <ul role="list">
       <GuideBlockCard
@@ -24,11 +33,16 @@ const renderCard = (block: GuideBlock, props: { busy?: boolean; onRemove?: () =>
         isLast={false}
         imageUrl={(imageId) => `/api/guide-images/${imageId}`}
         busy={props.busy ?? false}
+        full={props.full ?? false}
+        fullReasonId="why-full"
+        uploadingAfter={props.uploadingAfter ?? false}
         message={undefined}
         onChange={() => undefined}
         onMove={() => undefined}
         onRemove={props.onRemove ?? (() => undefined)}
+        onAddImage={props.onAddImage ?? (() => undefined)}
       />
+      <li id="why-full">בשלב יש כבר 20 פריטים</li>
     </ul>,
   );
 
@@ -87,6 +101,61 @@ describe('GuideBlockCard, a picture', () => {
     const alt = screen.getByLabelText('תיאור התמונה, לקוראי מסך (פריט 2 בשלב 1)');
     expect(alt).toHaveAttribute('readonly');
     expect(alt).toBeEnabled();
+  });
+});
+
+describe.each([
+  ['a picture', IMAGE],
+  ['a paragraph', PARAGRAPH],
+])('GuideBlockCard, the add-a-picture button of %s', (_name, block) => {
+  const NAME = 'הוספת תמונה אחרי פריט 2 בשלב 1';
+
+  it('is a word with a plus, beside the move words, and its name starts with what is seen on it', () => {
+    renderCard(block);
+
+    const button = screen.getByRole('button', { name: NAME });
+    expect(button).toHaveTextContent('הוספת תמונה');
+    expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    const words = [...(button.parentElement as HTMLElement).querySelectorAll('button')].map(
+      (each) => each.textContent,
+    );
+    expect(words.slice(0, 3)).toEqual(['למעלה', 'למטה', 'הוספת תמונה']);
+  });
+
+  it('asks for the picker with the press, and is held while the editor is busy', async () => {
+    const onAddImage = vi.fn();
+    const { unmount } = renderCard(block, { onAddImage });
+
+    await userEvent.click(screen.getByRole('button', { name: NAME }));
+    expect(onAddImage).toHaveBeenCalledTimes(1);
+    unmount();
+
+    renderCard(block, { busy: true, onAddImage });
+    expectUnavailable(screen.getByRole('button', { name: NAME }));
+    await userEvent.click(screen.getByRole('button', { name: NAME }));
+    expect(onAddImage).toHaveBeenCalledTimes(1);
+  });
+
+  it('says it is sending, and keeps its name, while a picture that follows this item is on its way', () => {
+    renderCard(block, { uploadingAfter: true, busy: true });
+
+    const button = screen.getByRole('button', { name: NAME });
+    expect(button).toHaveTextContent('מעלה תמונה...');
+    expectUnavailable(button);
+  });
+
+  it('is locked in a full step, with the reason tied to it', () => {
+    renderCard(block, { full: true });
+
+    const button = screen.getByRole('button', { name: NAME });
+    expectUnavailable(button);
+    expect(button).toHaveAccessibleDescription('בשלב יש כבר 20 פריטים');
+  });
+
+  it('is not tied to a reason when the step is not full', () => {
+    renderCard(block);
+
+    expect(screen.getByRole('button', { name: NAME })).not.toHaveAttribute('aria-describedby');
   });
 });
 

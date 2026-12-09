@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { GUIDE_LIMITS, type GuideBlock } from '@app/shared';
-import { insertBlockAfter, moveItem, newId, removeAt, replaceAt } from './guideDraft.js';
+import {
+  countBlocks,
+  insertBlockAfter,
+  moveItem,
+  newId,
+  removeAt,
+  replaceAt,
+} from './guideDraft.js';
 
 describe('newId', () => {
   it('is unique across many calls and acceptable to the shared schema', () => {
@@ -81,5 +88,22 @@ describe('insertBlockAfter', () => {
     const next = insertBlockAfter(list, 'a', para('x'));
     expect(next).not.toBe(list);
     expect(ids(list)).toEqual(['a', 'b']);
+  });
+});
+
+describe('countBlocks', () => {
+  it('counts the paragraphs and the pictures of a step, apart', () => {
+    expect(
+      countBlocks({
+        id: 's',
+        title: 't',
+        blocks: [
+          { id: 'p1', type: 'paragraph', text: 'א' },
+          { id: 'i1', type: 'image', imageId: 'a'.repeat(24), alt: 'ב' },
+          { id: 'p2', type: 'paragraph', text: 'ג' },
+        ],
+      }),
+    ).toEqual({ paragraphs: 2, images: 1 });
+    expect(countBlocks({ id: 's', title: 't', blocks: [] })).toEqual({ paragraphs: 0, images: 0 });
   });
 });

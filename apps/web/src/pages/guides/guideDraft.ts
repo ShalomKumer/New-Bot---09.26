@@ -54,6 +54,12 @@ export const insertBlockAfter = (
   return [...blocks.slice(0, anchor + 1), block, ...blocks.slice(anchor + 1)];
 };
 
+/** How many paragraphs and how many pictures a step holds, for the line under its title in the list. */
+export const countBlocks = (step: GuideStep): { paragraphs: number; images: number } => {
+  const images = step.blocks.filter((block) => block.type === 'image').length;
+  return { paragraphs: step.blocks.length - images, images };
+};
+
 /** A copy of `list` with the item at `index` replaced by `item`. */
 export const replaceAt = <T>(list: readonly T[], index: number, item: T): T[] =>
   list.map((existing, i) => (i === index ? item : existing));
