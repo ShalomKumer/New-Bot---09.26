@@ -414,6 +414,8 @@ describe('the deploy script and the examples', () => {
       'MAIL_FROM',
       'SES_ACCESS_KEY_ID',
       'SES_SECRET_ACCESS_KEY',
+      'TURNSTILE_SITE_KEY',
+      'TURNSTILE_SECRET_KEY',
     ]) {
       assert.match(apiEnvExample, new RegExp(`^${name}=$`, 'm'), `${name} must be empty`);
     }

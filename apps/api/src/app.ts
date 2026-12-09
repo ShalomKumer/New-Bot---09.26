@@ -14,7 +14,9 @@ import {
   createGlobalRateLimit,
   createSecurityHeaders,
 } from './platform/security/middleware.js';
+import { createBotCheckRouter } from './modules/bot-check/bot-check.routes.js';
 import { createHealthRouter } from './modules/health/health.routes.js';
+import { createBotCheck, type BotCheck } from './platform/security/bot-check/bot-check.js';
 import {
   createAccountRouter,
   createSignOutOthersRouter,
@@ -103,6 +105,8 @@ export interface AppDependencies {
   readonly googleClient?: GoogleOAuthClient;
   /** Tests inject a recording mailer; otherwise one is built from the env. */
   readonly mailer?: Mailer;
+  /** Tests inject a fake check (never the real Cloudflare); otherwise it is built from the env, and is off when no key is set. */
+  readonly botCheck?: BotCheck;
   /** The adapters switched on for this deployment; empty means every key answers 503 and no strategy can be created or published. */
   readonly exchangeAdapters?: readonly (ExchangeKeyVerifier & SymbolMarket)[];
 }
@@ -130,6 +134,7 @@ export const createApp = ({
   isDatabaseConnected,
   googleClient,
   mailer,
+  botCheck: injectedBotCheck,
   exchangeAdapters = [],
 }: AppDependencies): Express => {
   const app = express();
@@ -205,6 +210,9 @@ export const createApp = ({
   );
 
   app.use('/health', createHealthRouter({ isDatabaseConnected }));
+  // The bot check (docs/bot-check.md): the public key a form's page asks for, and the gate in front of the three public forms.
+  const botCheck = injectedBotCheck ?? createBotCheck({ env, logger });
+  app.use('/api/bot-check', createBotCheckRouter({ botCheck }));
   app.use(
     '/api/auth',
     createAuthRouter({
@@ -212,6 +220,7 @@ export const createApp = ({
       logger,
       mailer: letters,
       googleClient: resolveGoogleClient(env, googleClient),
+      botCheck,
     }),
   );
 
@@ -292,6 +301,7 @@ export const createApp = ({
       env,
       service: createContactService({ logger, notifier: supportNotifier }),
       requireAuth,
+      botCheck,
     }),
   );
 

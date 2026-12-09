@@ -9,6 +9,7 @@ export * from './domain/exchange-status.js';
 export * from './domain/proposal.js';
 export * from './domain/user.js';
 export * from './domain/bot.js';
+export * from './domain/bot-check.js';
 export * from './domain/guide.js';
 export * from './domain/legal.js';
 export * from './domain/audit.js';

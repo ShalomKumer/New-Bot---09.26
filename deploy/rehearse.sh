@@ -79,6 +79,9 @@ MAIL_FROM=no-reply@example.test
 SES_REGION=eu-central-1
 SES_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE
 SES_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
+# Cloudflare's own published dummy pair for Turnstile: it passes every proof and opens nothing (docs/bot-check.md). Nothing in the smoke test posts a form.
+TURNSTILE_SITE_KEY=1x00000000000000000000AA
+TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
 EOF
 
 echo "== The compose files, merged, and the images"

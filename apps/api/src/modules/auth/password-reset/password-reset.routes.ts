@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import type { Env } from '../../../platform/env.js';
 import type { Logger } from '../../../platform/logger.js';
+import type { BotCheck } from '../../../platform/security/bot-check/bot-check.js';
 import { requireJsonBody, validateBody } from '../../../platform/http/validate.js';
 import { clearAllCookies } from '../session/cookies.js';
 import { authRateLimit as limiter } from '../middleware/rate-limit.js';
@@ -17,6 +18,8 @@ export interface PasswordResetRouterDependencies {
   readonly env: Env;
   readonly logger: Logger;
   readonly service: PasswordResetService;
+  /** The bot check in front of the request form (the form with the new password has a secret link of its own and is not checked). */
+  readonly botCheck: BotCheck;
 }
 
 /**
@@ -28,6 +31,7 @@ export const createPasswordResetRouter = ({
   env,
   logger,
   service,
+  botCheck,
 }: PasswordResetRouterDependencies): Router => {
   const router = Router();
 
@@ -36,6 +40,8 @@ export const createPasswordResetRouter = ({
     limiter(env, 5, 15),
     requireJsonBody,
     validateBody(requestPasswordResetSchema),
+    // A bot is stopped before the lookup and the mail; the answer stays the same for every address once it passes.
+    botCheck.gate('password-reset'),
     async (req, res) => {
       const { email } = req.body as RequestPasswordResetInput;
 
