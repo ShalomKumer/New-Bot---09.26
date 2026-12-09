@@ -393,14 +393,15 @@ export const createApp = ({
   );
 
   // On which exchanges the real market is open right now: what the page that starts a bot needs to decide whether to offer real money.
-  // A read of the server's own switch, the same for everyone, open without the documents (it names no bot and starts nothing).
+  // A read of the server's own switch, the same for everyone. Closed to an account that has not accepted the newest documents, like every
+  // route of the product: the page it serves is the start of a bot, which is closed to such an account anyway.
   const exchangeRegistry = createExchangeAdapterRegistry(exchangeAdapters);
   const realMoneyGate = createRealMoneyGate({ open: env.REAL_MONEY_OPEN });
   app.use(
     '/api/real-money',
     createRealMoneyStatusRouter({
       openExchanges: () => realMoneyExchanges({ gate: realMoneyGate, adapters: exchangeRegistry }),
-      requireAuth: requireVerifiedAuth,
+      requireAuth: requireProductAuth,
     }),
   );
 

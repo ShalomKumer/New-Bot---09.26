@@ -4,7 +4,7 @@ import type { ExchangeId } from '@app/shared';
 export interface RealMoneyStatusRouterDependencies {
   /** The exchanges open for real money right now (`realMoneyExchanges`), read at each request: a switch of the server is never cached here. */
   readonly openExchanges: () => ExchangeId[];
-  /** A signed-in person with a verified address. NOT the gate of the documents: it only tells the page what to offer. */
+  /** A signed-in person with a verified address who has accepted the documents in force (`app.ts` passes `requireProductAuth`). */
   readonly requireAuth: RequestHandler;
 }
 
