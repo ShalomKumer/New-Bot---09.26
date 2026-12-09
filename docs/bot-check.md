@@ -29,7 +29,7 @@ down or a blocker hides its script. The sign-in is held by the lock and the limi
    always was, with no proof, and Cloudflare is never contacted.
 3. With a key, the page adds Cloudflare's script (`https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit`), once, and draws the
    widget for the form's `action`. The widget is invisible unless the visitor has something to do.
-4. The visitor fills the form. A proof comes in the background. A send waits for it (up to 20 seconds).
+4. The visitor fills the form. A proof comes in the background. A send waits for it (up to 20 seconds - and without a limit while the widget is asking the visitor to tick a box; a wait that ends with no answer at all draws the widget again for the next try).
 5. The request goes out with the proof in the header `x-bot-check` (a header, so no body changes).
 6. The server checks the proof with Cloudflare, after everything that can fail for free.
 7. A proof is good once, whatever the answer was: the page asks for a new one after every send that reached the network, including the
@@ -50,7 +50,7 @@ down or a blocker hides its script. The sign-in is held by the lock and the limi
   - `misconfigured` (`missing-input-secret`, `invalid-input-secret`) is the **same** 503 body and an error in the log. The visitor is never
     told they failed, and never told about the key.
 - Error codes from Cloudflare are filtered to `/^[a-z0-9-]{1,64}$/`, at most 8, before they reach a log.
-- **In production** a success must also name the form's `action` and the site's own hostname (from `WEB_APP_URL`, compared without case).
+- **In production** a success must also name the form's `action` and the site's own hostname (from `WEB_APP_URL`, compared without case). A good proof that fails this is refused with our own words `hostname-mismatch` or `action-mismatch`, and the API writes one warning for it (never the proof): a widget whose host name list lacks the site's name would otherwise refuse every visitor in silence.
   A proof made for the registration is refused at the contact form; a proof made on another site is refused here. Outside production neither
   is asked, because Cloudflare's dummy keys answer `example.com` and no action.
 
@@ -71,7 +71,7 @@ name, never by value. In development and tests, with neither set, the check is o
 - The script is loaded only when a place for the widget is on the screen: never on the sign-in page, never on a page without one of the
   three forms. A script that did not load is tried again on the next press.
 - The widget is drawn with `action`, the site's own saved theme (never `auto`, which follows the system and can disagree with the page),
-  `language: 'he'`, `appearance: 'interaction-only'`, and `size: 'flexible'` where the place is at least 270 px wide, `'compact'` below that
+  `language: 'he'`, `appearance: 'interaction-only'`, and `size: 'flexible'` where the place is at least 300 px wide (Cloudflare's own minimum for it), `'compact'` below that
   (the flexible widget is never narrower than 300 px and would leave the card at 320 px).
 - When the visitor has to tick a box, the page says so in a status line (`role="status"`, announced) and the widget's own box is a
   keyboard stop.
