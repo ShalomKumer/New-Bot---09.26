@@ -497,6 +497,10 @@ either: a buy that failed for lack of dollars, and an order that waits for its o
 - **Enqueueing is a plain database write** that never fails the step that called it (it is logged by the name of the error only). Who is mailed is decided then (the owners of a strategy's bots as they are; the active
   verified admins, after the hourly claim of a refused alert, which stays where it is); whether and where is decided when it is sent. An order's mail is written only when the write that moved the order succeeded, and the mail of a
   failed buy only for a buy.
+- **The one kind that is not about money (stage 7, `feature/mail-production`):** `contact_waiting` tells an admin that something waits in the inbox. Its subject is the admin
+  (never a message), its key is the admin and the clock hour (one mail per admin per hour, the unique index doing the limiting, so a message in the same hour is a row that
+  already exists and not an error), it carries no text of a person, and its letter is dropped at send time when nothing waits any more. Row 27 of `docs/design/emails.md`;
+  `docs/admin.md`, "The inbox".
 - **The worker is the one that sends,** in a loop of its own beside the signals and the monitor. It takes a mail with one atomic `findOneAndUpdate` and a lease longer than the timeout of the provider, at most 20 in a tick, in the
   order of their next try. A failed try is tried again after 1, 2, 4 ... up to 60 minutes, and a mail is given up 24 hours after the event, with the name of the failure on the row and in the log (never the address).
   The delivery is **at least once**: a worker that stops after the provider took a mail sends it again when the lease ends. A mail twice is better than none.
