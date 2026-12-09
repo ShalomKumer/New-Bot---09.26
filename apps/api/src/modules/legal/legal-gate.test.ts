@@ -27,6 +27,8 @@ const MOUNTS: Readonly<Record<string, Gate>> = {
   '/api/account': 'open',
   '/api/legal': 'open',
   '/api/contact': 'open',
+  // The public key of the bot check, asked by the registration, reset and contact pages before anyone has an account: no session, nothing to accept.
+  '/api/bot-check': 'open',
   // The person's conversations with the support: the answer must be readable while a new privacy policy waits to be accepted.
   '/api/contact/me/threads': 'open',
   // TradingView's server calls it: no account, no session, no cookie - there is nobody whose acceptance could be asked.
