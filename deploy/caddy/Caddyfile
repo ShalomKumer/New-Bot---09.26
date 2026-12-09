@@ -27,8 +27,10 @@
 		Referrer-Policy "no-referrer"
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
 		Cross-Origin-Opener-Policy "same-origin"
-		# Scripts, styles, fonts, images and requests from the site's own address only: no inline script, no third party.
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+		# Scripts, styles, fonts, images and requests from the site's own address only: no inline script. The one third party is
+		# Cloudflare's Turnstile, the check that keeps bots out of three forms (docs/bot-check.md): its script and its frame, as Cloudflare's
+		# own reference asks (script-src and frame-src, nothing else), from that one host and no other.
+		Content-Security-Policy "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; frame-src https://challenges.cloudflare.com; form-action 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
 		-Server
 		-Via
 	}
