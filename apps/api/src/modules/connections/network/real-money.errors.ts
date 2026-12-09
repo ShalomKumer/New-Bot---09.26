@@ -1,16 +1,16 @@
 import { AppError } from '../../../platform/http/errors.js';
 
 /**
- * The real exchange is for one account of the site, the one `REAL_MONEY_OWNER_ID` names (docs/engine.md, 2026-11-25). Everyone else - and
- * everyone, while none is named - is refused with this. It says nothing of who the owner is, or whether there is one.
+ * The real exchange is closed on this site: `REAL_MONEY_OPEN` is off - the kill switch (docs/engine.md, 2026-12-09; before that the real exchange
+ * was one account's, named by `REAL_MONEY_OWNER_ID`). Everyone is refused with this, whoever they are; it says nothing of the server's setup.
  */
 export class RealMoneyNotAllowedError extends AppError {
   constructor() {
-    super('The real exchange is not open to this account', 403, 'REAL_MONEY_NOT_ALLOWED');
+    super('The real exchange is not open on this site', 403, 'REAL_MONEY_NOT_ALLOWED');
   }
 }
 
-/** The owner has not turned two-factor on: real money is not connected without it. */
+/** The person has not turned two-factor on: real money is not connected, and not turned on again, without it. */
 export class RealMoneyTwoFactorRequiredError extends AppError {
   constructor() {
     super(

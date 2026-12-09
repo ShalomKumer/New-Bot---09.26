@@ -394,47 +394,45 @@ describe('the real exchange', () => {
     expect(both.BINANCE_NETWORK).toBe('testnet');
   });
 
-  it('names the owner by an id of 24 hexadecimal characters, only when the real exchange is on', () => {
-    const env = parseEnv({
-      ...production,
-      BINANCE_MAINNET: 'true',
-      REAL_MONEY_OWNER_ID: OWNER.toUpperCase(),
-    });
-    expect(env.REAL_MONEY_OWNER_ID).toBe(OWNER);
-
-    expect(() => parseEnv({ ...production, REAL_MONEY_OWNER_ID: OWNER })).toThrow(
-      /REAL_MONEY_OWNER_ID: needs BINANCE_MAINNET=true/,
-    );
-    expect(() => parseEnv({ ...valid, REAL_MONEY_OWNER_ID: OWNER })).toThrow(
-      /REAL_MONEY_OWNER_ID: needs BINANCE_MAINNET=true/,
-    );
-  });
-
-  it('leaves the owner unset by default, which is the kill switch: the real exchange is on and nobody may send', () => {
+  it('is open to nobody unless the server says so: the switch of real money is off by default, which is the kill switch', () => {
+    expect(parseEnv({ ...production }).REAL_MONEY_OPEN).toBe(false);
+    expect(parseEnv({ ...production, BINANCE_MAINNET: 'true' }).REAL_MONEY_OPEN).toBe(false);
     expect(
-      parseEnv({ ...production, BINANCE_MAINNET: 'true' }).REAL_MONEY_OWNER_ID,
-    ).toBeUndefined();
+      parseEnv({ ...production, BINANCE_MAINNET: 'true', REAL_MONEY_OPEN: 'true' }).REAL_MONEY_OPEN,
+    ).toBe(true);
   });
 
-  it('refuses an owner that is not an id, and never writes the value it was given', () => {
-    for (const value of [
-      '',
-      'owner@example.com',
-      OWNER.slice(1),
-      `${OWNER}0`,
-      `${OWNER.slice(1)}g`,
-    ]) {
+  it('reads the switch of real money as exactly true or false', () => {
+    for (const value of ['yes', '1', 'TRUE', ' true', '']) {
+      expect(
+        () => parseEnv({ ...production, BINANCE_MAINNET: 'true', REAL_MONEY_OPEN: value }),
+        value,
+      ).toThrow(/REAL_MONEY_OPEN: must be one of: true, false/);
+    }
+  });
+
+  it('opens the real exchange only where it is switched on: there is nothing to open without BINANCE_MAINNET', () => {
+    expect(() => parseEnv({ ...production, REAL_MONEY_OPEN: 'true' })).toThrow(
+      /REAL_MONEY_OPEN: needs BINANCE_MAINNET=true/,
+    );
+    expect(() => parseEnv({ ...valid, REAL_MONEY_OPEN: 'true' })).toThrow(
+      /REAL_MONEY_OPEN: needs BINANCE_MAINNET=true/,
+    );
+  });
+
+  it('stops at boot for the retired variable that named one account, says what replaced it, and never writes the value', () => {
+    for (const env of [production, { ...production, BINANCE_MAINNET: 'true' }, valid]) {
       const failure = (() => {
         try {
-          parseEnv({ ...production, BINANCE_MAINNET: 'true', REAL_MONEY_OWNER_ID: value });
+          parseEnv({ ...env, REAL_MONEY_OWNER_ID: OWNER });
           return null;
         } catch (error) {
           return error as Error;
         }
       })();
-      expect(failure, value).not.toBeNull();
-      expect(failure?.message).toMatch(/REAL_MONEY_OWNER_ID/);
-      if (value !== '') expect(failure?.message).not.toContain(value);
+      expect(failure).not.toBeNull();
+      expect(failure?.message).toMatch(/REAL_MONEY_OWNER_ID: was replaced by REAL_MONEY_OPEN/);
+      expect(failure?.message).not.toContain(OWNER);
     }
   });
 });

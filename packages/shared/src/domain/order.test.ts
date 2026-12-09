@@ -53,6 +53,7 @@ describe('the state of an order', () => {
         'owner_inactive',
         'nothing_to_sell',
         'real_money_not_allowed',
+        'two_factor_off',
         'cancelled_out',
         'replaced',
         'dismissed_by_owner',

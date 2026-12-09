@@ -1,20 +1,24 @@
 /**
- * Who may use the real exchange (docs/engine.md, 2026-11-25): ONE account of the site, named by `REAL_MONEY_OWNER_ID`. Nothing else decides it -
- * not a role, not a flag on an account - so no request, no page and no admin action can make another account the owner: it is a fact about
- * the server, written by the person who runs it. Unset, nobody is: that is the kill switch (nothing new goes out; what was sent is still asked about).
+ * Whether the real exchange is open on this site (docs/engine.md, 2026-12-09): ONE switch of the server, `REAL_MONEY_OPEN`, the same for every
+ * person. It replaced the single account named by `REAL_MONEY_OWNER_ID` (2026-11-25). Nothing else decides it - not a role, not a flag on an
+ * account - so no request, no page and no admin action can open it: it is a fact about the server, written by the person who runs it. Off, it is
+ * the kill switch: nothing new goes out, and what was already sent is still asked about.
  *
- * Injected, like everything that reads the environment, so a test names its owner without building a production environment.
+ * It says nothing of a person: who may use the real exchange once it is open (two-factor on, the password and a code with each key) is
+ * `real-money-access.ts`, and the check that two-factor is still on at the moment of a send is the worker's.
+ *
+ * Injected, like everything that reads the environment, so a test opens or closes it without building a production environment.
  */
 export interface RealMoneyGate {
-  /** Whether this account is the one the site names for real money. A missing owner means nobody is. */
-  isOwner(userId: { toString(): string }): boolean;
+  /** Whether the site lets anyone connect a real key and have orders sent to the real exchange. */
+  isOpen(): boolean;
 }
 
 export const createRealMoneyGate = ({
-  ownerId,
+  open,
 }: {
-  /** The id the server names, in lower case (the environment writes it so), or `undefined`: nobody. */
-  readonly ownerId: string | undefined;
+  /** `REAL_MONEY_OPEN`: false (the default) is the kill switch. */
+  readonly open: boolean;
 }): RealMoneyGate => ({
-  isOwner: (userId) => ownerId !== undefined && userId.toString().toLowerCase() === ownerId,
+  isOpen: () => open,
 });

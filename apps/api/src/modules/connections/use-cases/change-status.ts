@@ -44,8 +44,10 @@ export const createChangeStatus =
     // always allowed.
     const turningOn = input.status === 'active';
     if (turningOn) {
-      // A bot of the real market is turned on only while its owner is the one the site names (stopping it is always allowed).
-      realMoney.assertOwner({
+      // A bot of the real market is turned on only while the site has the real exchange open AND its owner's two-factor is on (stopping it is
+      // always allowed). The proof was given when the key was; two-factor is asked again here because the worker asks it before every send, and a
+      // bot turned on that could never send would only look alive.
+      await realMoney.assertOpenWithTwoFactor({
         network: current.account.network as ExchangeNetwork,
         userId,
         refuse: (reason) =>

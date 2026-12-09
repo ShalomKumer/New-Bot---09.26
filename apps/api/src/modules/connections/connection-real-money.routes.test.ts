@@ -55,18 +55,16 @@ const adapterOf = (network: 'testnet' | 'mainnet'): ExchangeKeyVerifier & Symbol
   },
 });
 
-/** The site as the server runs it: both markets, and - when it names one - the owner of real money. */
-const appFor = (
-  ownerId: string | undefined,
-  adapters = [adapterOf('testnet'), adapterOf('mainnet')],
-) =>
+/** The site as the server runs it: both markets, and the switch of real money (`REAL_MONEY_OPEN`). */
+const appFor = (open: boolean, adapters = [adapterOf('testnet'), adapterOf('mainnet')]) =>
   createApp({
-    env: { ...baseEnv, ...(ownerId === undefined ? {} : { REAL_MONEY_OWNER_ID: ownerId }) },
+    env: { ...baseEnv, REAL_MONEY_OPEN: open },
     logger: createTestLogger(baseEnv),
     isDatabaseConnected: () => true,
     exchangeAdapters: adapters,
   });
-const anyApp = appFor(undefined);
+const anyApp = appFor(true);
+const closedApp = appFor(false);
 
 beforeEach(() => {
   asked.testnet = 0;
@@ -114,11 +112,11 @@ const createStrategy = async () => {
   return created.body.bot as { id: string };
 };
 
-/** The owner of the site: an account with two-factor on, named by the server. */
-const makeOwner = async () => {
-  const person = await registerUser('owner');
+/** An ordinary person of the site - not an admin - with two-factor on: whom the real exchange is open to. */
+const makePerson = async () => {
+  const person = await registerUser('person');
   const secret = await enableTwoFactorFor(person.userId, baseEnv);
-  return { ...person, secret, app: appFor(person.userId) };
+  return { ...person, secret, app: anyApp };
 };
 
 const proofOf = (secret: string, password = PASSWORD) => ({
@@ -157,11 +155,16 @@ const failedPasswords = async (userId: string) =>
   (await UserModel.findById(userId).select('+failedLoginCount').lean())?.failedLoginCount ?? 0;
 
 describe('starting a bot on the real exchange', () => {
-  it('is the owner’s, with the password and a code: the bot is stored on the real market, the real market’s adapter alone is asked, and it is recorded', async () => {
-    const owner = await makeOwner();
+  it('is any person’s with two-factor on, with the password and a code: the bot is stored on the real market, the real market’s adapter alone is asked, and it is recorded', async () => {
+    const person = await makePerson();
     const strategy = await createStrategy();
 
-    const res = await startOnMainnet(owner.app, owner.cookie, strategy.id, proofOf(owner.secret));
+    const res = await startOnMainnet(
+      person.app,
+      person.cookie,
+      strategy.id,
+      proofOf(person.secret),
+    );
 
     expect(res.status).toBe(201);
     expect(res.body.connection.account.network).toBe('mainnet');
@@ -171,20 +174,52 @@ describe('starting a bot on the real exchange', () => {
     expect(stored?.account.exchangeUid).toMatch(/^mainnet-uid-of-/);
     const entry = await waitForAuditEntry({
       action: 'connection.create',
-      actorUserId: owner.userId,
+      actorUserId: person.userId,
     });
     expect(entry.metadata).toMatchObject({ network: 'mainnet', exchange: 'binance' });
     // Neither the password nor the code is anywhere in what was recorded or returned.
     expect(JSON.stringify([entry, res.body])).not.toContain(PASSWORD);
   });
 
-  it('is refused to every other account, with nothing asked of the exchange and nothing stored - and the refusal is recorded', async () => {
-    const owner = await makeOwner();
-    const stranger = await registerUser('stranger');
-    await enableTwoFactorFor(stranger.userId, baseEnv);
+  it('is open to every person, not to one: two different accounts each start a bot on the real market, each on its own', async () => {
+    const first = await makePerson();
+    const second = await makePerson();
     const strategy = await createStrategy();
 
-    const res = await startOnMainnet(owner.app, stranger.cookie, strategy.id, {
+    const one = await startOnMainnet(first.app, first.cookie, strategy.id, proofOf(first.secret));
+    const two = await startOnMainnet(
+      second.app,
+      second.cookie,
+      strategy.id,
+      proofOf(second.secret),
+    );
+
+    expect(one.status).toBe(201);
+    expect(two.status).toBe(201);
+    expect(await ConnectionModel.countDocuments({ 'account.network': 'mainnet' })).toBe(2);
+    // The same real sub-account is still one bot: the unique index of the exchange's own id does not care who asks.
+    const sameAccount = { apiKey: 'one-shared-real-key' };
+    await forgetUsedCodes(first.userId);
+    await forgetUsedCodes(second.userId);
+    const other = await createStrategy();
+    const taken = await startOnMainnet(first.app, first.cookie, other.id, {
+      ...proofOf(first.secret),
+      ...sameAccount,
+    });
+    const refused = await startOnMainnet(second.app, second.cookie, other.id, {
+      ...proofOf(second.secret),
+      ...sameAccount,
+    });
+    expect(taken.status).toBe(201);
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.code).toBe('EXCHANGE_ACCOUNT_TAKEN');
+  });
+
+  it('is closed to everybody while the switch is off - the kill switch - with nothing asked of the exchange, nothing stored, and the refusal recorded', async () => {
+    const person = await makePerson();
+    const strategy = await createStrategy();
+
+    const res = await startOnMainnet(closedApp, person.cookie, strategy.id, {
       currentPassword: PASSWORD,
       twoFactorCode: '123456',
     });
@@ -193,22 +228,19 @@ describe('starting a bot on the real exchange', () => {
     expect(res.body.error.code).toBe('REAL_MONEY_NOT_ALLOWED');
     expect(asked).toEqual({ testnet: 0, mainnet: 0 });
     expect(await ConnectionModel.countDocuments()).toBe(0);
-    expect(await failedPasswords(stranger.userId)).toBe(0);
+    expect(await failedPasswords(person.userId)).toBe(0);
     const entry = await waitForAuditEntry({
       action: 'connection.create',
-      actorUserId: stranger.userId,
+      actorUserId: person.userId,
       outcome: 'failure',
     });
     expect(entry.metadata).toMatchObject({ reason: 'real_money_not_allowed', network: 'mainnet' });
-    // It says nothing of who the owner is.
-    expect(JSON.stringify(res.body)).not.toContain(owner.userId);
   });
 
-  it('is refused before anything else is looked at: a stranger who asks about a strategy that does not exist hears the same refusal, never a 404', async () => {
-    const owner = await makeOwner();
-    const stranger = await registerUser('stranger');
+  it('is refused before anything else is looked at while the switch is off: asking about a strategy that does not exist hears the same refusal, never a 404', async () => {
+    const person = await makePerson();
 
-    const res = await startOnMainnet(owner.app, stranger.cookie, new Types.ObjectId().toString(), {
+    const res = await startOnMainnet(closedApp, person.cookie, new Types.ObjectId().toString(), {
       currentPassword: PASSWORD,
       twoFactorCode: '123456',
     });
@@ -217,29 +249,11 @@ describe('starting a bot on the real exchange', () => {
     expect(res.body.error.code).toBe('REAL_MONEY_NOT_ALLOWED');
   });
 
-  it('is refused to everybody while the server names no owner - the kill switch - even to the account that was the owner', async () => {
-    const owner = await makeOwner();
-    const strategy = await createStrategy();
-    const withoutOwner = appFor(undefined);
-
-    const res = await startOnMainnet(
-      withoutOwner,
-      owner.cookie,
-      strategy.id,
-      proofOf(owner.secret),
-    );
-
-    expect(res.status).toBe(403);
-    expect(res.body.error.code).toBe('REAL_MONEY_NOT_ALLOWED');
-    expect(asked.mainnet).toBe(0);
-  });
-
-  it('needs two-factor on: an owner without it is told so, before the password is looked at', async () => {
-    const owner = await registerUser('owner');
-    const app = appFor(owner.userId);
+  it('needs two-factor on: a person without it is told so, before the password is looked at', async () => {
+    const person = await registerUser('person');
     const strategy = await createStrategy();
 
-    const res = await startOnMainnet(app, owner.cookie, strategy.id, {
+    const res = await startOnMainnet(anyApp, person.cookie, strategy.id, {
       currentPassword: PASSWORD,
       twoFactorCode: '123456',
     });
@@ -247,7 +261,7 @@ describe('starting a bot on the real exchange', () => {
     expect(res.status).toBe(403);
     expect(res.body.error.code).toBe('REAL_MONEY_TWO_FACTOR_REQUIRED');
     expect(asked.mainnet).toBe(0);
-    expect(await failedPasswords(owner.userId)).toBe(0);
+    expect(await failedPasswords(person.userId)).toBe(0);
   });
 
   it.each([
@@ -257,10 +271,10 @@ describe('starting a bot on the real exchange', () => {
   ])(
     'does not start without %s: the request is refused as it is shaped, and nothing is asked',
     async (_name, proof) => {
-      const owner = await makeOwner();
+      const person = await makePerson();
       const strategy = await createStrategy();
 
-      const res = await startOnMainnet(owner.app, owner.cookie, strategy.id, proof);
+      const res = await startOnMainnet(person.app, person.cookie, strategy.id, proof);
 
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe('VALIDATION_ERROR');
@@ -270,29 +284,29 @@ describe('starting a bot on the real exchange', () => {
   );
 
   it('refuses a wrong password, counts it on the login lock, and does not send the key anywhere', async () => {
-    const owner = await makeOwner();
+    const person = await makePerson();
     const strategy = await createStrategy();
 
     const res = await startOnMainnet(
-      owner.app,
-      owner.cookie,
+      person.app,
+      person.cookie,
       strategy.id,
-      proofOf(owner.secret, 'a wrong password'),
+      proofOf(person.secret, 'a wrong password'),
     );
 
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('INCORRECT_PASSWORD');
     expect(asked.mainnet).toBe(0);
-    expect(await failedPasswords(owner.userId)).toBe(1);
+    expect(await failedPasswords(person.userId)).toBe(1);
     expect(await ConnectionModel.countDocuments()).toBe(0);
   });
 
   it('refuses a wrong code, and the same code cannot be used twice', async () => {
-    const owner = await makeOwner();
+    const person = await makePerson();
     const strategy = await createStrategy();
-    const wrong = totpNow(owner.secret) === '000000' ? '000001' : '000000';
+    const wrong = totpNow(person.secret) === '000000' ? '000001' : '000000';
 
-    const refused = await startOnMainnet(owner.app, owner.cookie, strategy.id, {
+    const refused = await startOnMainnet(person.app, person.cookie, strategy.id, {
       currentPassword: PASSWORD,
       twoFactorCode: wrong,
     });
@@ -300,15 +314,15 @@ describe('starting a bot on the real exchange', () => {
     expect(refused.body.error.code).toBe('INVALID_TWO_FACTOR_CODE');
     expect(asked.mainnet).toBe(0);
 
-    const code = totpNow(owner.secret);
-    const first = await startOnMainnet(owner.app, owner.cookie, strategy.id, {
+    const code = totpNow(person.secret);
+    const first = await startOnMainnet(person.app, person.cookie, strategy.id, {
       currentPassword: PASSWORD,
       twoFactorCode: code,
     });
     expect(first.status).toBe(201);
 
     const other = await createStrategy();
-    const replay = await startOnMainnet(owner.app, owner.cookie, other.id, {
+    const replay = await startOnMainnet(person.app, person.cookie, other.id, {
       currentPassword: PASSWORD,
       twoFactorCode: code,
     });
@@ -318,19 +332,19 @@ describe('starting a bot on the real exchange', () => {
   });
 
   it('is 503 when this server has no adapter for the real market - and the password and the code are not spent on it', async () => {
-    const owner = await makeOwner();
+    const person = await makePerson();
     const strategy = await createStrategy();
-    const testnetOnly = appFor(owner.userId, [adapterOf('testnet')]);
+    const testnetOnly = appFor(true, [adapterOf('testnet')]);
 
     const res = await startOnMainnet(
       testnetOnly,
-      owner.cookie,
+      person.cookie,
       strategy.id,
-      proofOf(owner.secret, 'a wrong password'),
+      proofOf(person.secret, 'a wrong password'),
     );
 
     expect(res.status).toBe(503);
-    expect(await failedPasswords(owner.userId)).toBe(0);
+    expect(await failedPasswords(person.userId)).toBe(0);
     expect(asked).toEqual({ testnet: 0, mainnet: 0 });
   });
 
@@ -341,11 +355,11 @@ describe('starting a bot on the real exchange', () => {
   ])(
     'refuses the key %s with its own code, stores nothing and records the reason',
     async (apiKey, code, reason) => {
-      const owner = await makeOwner();
+      const person = await makePerson();
       const strategy = await createStrategy();
 
-      const res = await startOnMainnet(owner.app, owner.cookie, strategy.id, {
-        ...proofOf(owner.secret),
+      const res = await startOnMainnet(person.app, person.cookie, strategy.id, {
+        ...proofOf(person.secret),
         apiKey,
       });
 
@@ -354,7 +368,7 @@ describe('starting a bot on the real exchange', () => {
       expect(await ConnectionModel.countDocuments()).toBe(0);
       const entry = await waitForAuditEntry({
         action: 'connection.create',
-        actorUserId: owner.userId,
+        actorUserId: person.userId,
         outcome: 'failure',
       });
       expect(entry.metadata).toMatchObject({ reason, network: 'mainnet' });
@@ -410,21 +424,21 @@ describe('starting a bot on the real exchange', () => {
 });
 
 describe('a bot of the real market that already exists', () => {
-  /** The owner with a bot on the real market, made the way the product makes it. */
-  const ownerWithBot = async () => {
-    const owner = await makeOwner();
+  /** A person with a bot on the real market, made the way the product makes it. */
+  const personWithBot = async () => {
+    const person = await makePerson();
     const strategy = await createStrategy();
     const started = await startOnMainnet(
-      owner.app,
-      owner.cookie,
+      person.app,
+      person.cookie,
       strategy.id,
-      proofOf(owner.secret),
+      proofOf(person.secret),
     );
     expect(started.status).toBe(201);
-    await forgetUsedCodes(owner.userId);
+    await forgetUsedCodes(person.userId);
     asked.testnet = 0;
     asked.mainnet = 0;
-    return { ...owner, id: started.body.connection.id as string };
+    return { ...person, id: started.body.connection.id as string };
   };
 
   const KEY_OF = async (id: string) =>
@@ -433,8 +447,8 @@ describe('a bot of the real market that already exists', () => {
       '',
     );
 
-  it('takes a new key only from its owner, with the password and a code, and asks only the real market', async () => {
-    const bot = await ownerWithBot();
+  it('takes a new key only with the password and a code, and asks only the real market', async () => {
+    const bot = await personWithBot();
     const key = await KEY_OF(bot.id);
 
     const missing = await request(bot.app)
@@ -454,9 +468,9 @@ describe('a bot of the real market that already exists', () => {
   });
 
   it('answers 503 for a new key when this server has no adapter for the real market - it never falls back to the testnet’s, and the password and the code are not spent', async () => {
-    const bot = await ownerWithBot();
+    const bot = await personWithBot();
     const key = await KEY_OF(bot.id);
-    const testnetOnly = appFor(bot.userId, [adapterOf('testnet')]);
+    const testnetOnly = appFor(true, [adapterOf('testnet')]);
 
     const res = await request(testnetOnly)
       .put(`/api/connections/${bot.id}/account/key`)
@@ -479,13 +493,11 @@ describe('a bot of the real market that already exists', () => {
     expect(retry.status).toBe(200);
   });
 
-  it('does not take a new key from another account, whatever it carries', async () => {
-    const bot = await ownerWithBot();
+  it('does not take a new key while the switch is off, whatever it carries', async () => {
+    const bot = await personWithBot();
     const key = await KEY_OF(bot.id);
-    // The server no longer names this account (another one now, or none).
-    const elsewhere = appFor(new Types.ObjectId().toString());
 
-    const res = await request(elsewhere)
+    const res = await request(closedApp)
       .put(`/api/connections/${bot.id}/account/key`)
       .set('Cookie', bot.cookie)
       .send({ apiKey: key, apiSecret: 'a-brand-new-valid-secret', ...proofOf(bot.secret) });
@@ -501,12 +513,12 @@ describe('a bot of the real market that already exists', () => {
     expect(entry.metadata).toMatchObject({ reason: 'real_money_not_allowed' });
   });
 
-  it('tells an account that is not the owner the same refusal whether or not the real market is switched on', async () => {
-    const bot = await ownerWithBot();
+  it('tells everybody the same refusal while the switch is off, whether or not this server has the real market', async () => {
+    const bot = await personWithBot();
     const key = await KEY_OF(bot.id);
-    const notOwnerNoMarket = appFor(new Types.ObjectId().toString(), [adapterOf('testnet')]);
+    const closedNoMarket = appFor(false, [adapterOf('testnet')]);
 
-    const res = await request(notOwnerNoMarket)
+    const res = await request(closedNoMarket)
       .put(`/api/connections/${bot.id}/account/key`)
       .set('Cookie', bot.cookie)
       .send({ apiKey: key, apiSecret: 'a-brand-new-valid-secret', ...proofOf(bot.secret) });
@@ -515,8 +527,8 @@ describe('a bot of the real market that already exists', () => {
     expect(res.body.error.code).toBe('REAL_MONEY_NOT_ALLOWED');
   });
 
-  it('is asked about a new account by its owner alone, with no password (nothing is written), and not at all by anyone else', async () => {
-    const bot = await ownerWithBot();
+  it('is asked about a new account with no password (nothing is written), and not at all while the switch is off', async () => {
+    const bot = await personWithBot();
     const newAccount = {
       exchange: 'binance',
       apiKey: 'another-valid-key',
@@ -531,7 +543,7 @@ describe('a bot of the real market that already exists', () => {
     expect(asked).toEqual({ testnet: 0, mainnet: 1 });
 
     asked.mainnet = 0;
-    const refused = await request(appFor(new Types.ObjectId().toString()))
+    const refused = await request(closedApp)
       .post(`/api/connections/${bot.id}/account/check`)
       .set('Cookie', bot.cookie)
       .send(newAccount);
@@ -540,7 +552,7 @@ describe('a bot of the real market that already exists', () => {
   });
 
   it('moves to another account only with the password and a code, and stays on the real market', async () => {
-    const bot = await ownerWithBot();
+    const bot = await personWithBot();
     const shown = await request(bot.app)
       .get(`/api/connections/${bot.id}`)
       .set('Cookie', bot.cookie);
@@ -572,7 +584,7 @@ describe('a bot of the real market that already exists', () => {
 
   describe('moving a bot of the real market', () => {
     /** A move that is well formed, for the bot, with the tag of the account it was shown. */
-    const moveOf = async (bot: Awaited<ReturnType<typeof ownerWithBot>>) => {
+    const moveOf = async (bot: Awaited<ReturnType<typeof personWithBot>>) => {
       const shown = await request(bot.app)
         .get(`/api/connections/${bot.id}`)
         .set('Cookie', bot.cookie);
@@ -587,17 +599,16 @@ describe('a bot of the real market that already exists', () => {
     };
     const move = (
       app: ReturnType<typeof appFor>,
-      bot: Awaited<ReturnType<typeof ownerWithBot>>,
+      bot: Awaited<ReturnType<typeof personWithBot>>,
       body: Record<string, unknown>,
     ) =>
       request(app).put(`/api/connections/${bot.id}/account`).set('Cookie', bot.cookie).send(body);
 
-    it('is refused to every account but the owner, with the proof or without it, and nothing is asked', async () => {
-      const bot = await ownerWithBot();
+    it('is refused while the switch is off, with the proof or without it, and nothing is asked', async () => {
+      const bot = await personWithBot();
       const body = { ...(await moveOf(bot)), ...proofOf(bot.secret) };
-      const elsewhere = appFor(new Types.ObjectId().toString());
 
-      const res = await move(elsewhere, bot, body);
+      const res = await move(closedApp, bot, body);
 
       expect(res.status).toBe(403);
       expect(res.body.error.code).toBe('REAL_MONEY_NOT_ALLOWED');
@@ -608,7 +619,7 @@ describe('a bot of the real market that already exists', () => {
     });
 
     it('refuses a wrong password (counted on the login lock) and a wrong code, and asks the exchange of neither', async () => {
-      const bot = await ownerWithBot();
+      const bot = await personWithBot();
       const base = await moveOf(bot);
 
       const password = await move(bot.app, bot, {
@@ -632,7 +643,7 @@ describe('a bot of the real market that already exists', () => {
     });
 
     it('is refused for a key that is too broad, with its own code, and leaves the bot where it was', async () => {
-      const bot = await ownerWithBot();
+      const bot = await personWithBot();
       const base = await moveOf(bot);
       const before = (await ConnectionModel.findById(bot.id).lean())?.account.exchangeUid;
 
@@ -654,7 +665,7 @@ describe('a bot of the real market that already exists', () => {
     });
 
     it('costs no password and no code when the strategy does not take the exchange: the cheap refusals come first', async () => {
-      const bot = await ownerWithBot();
+      const bot = await personWithBot();
       const base = await moveOf(bot);
 
       const res = await move(bot.app, bot, {
@@ -669,9 +680,9 @@ describe('a bot of the real market that already exists', () => {
     });
 
     it('answers 503, and spends no password and no code, when this server has no adapter for the real market', async () => {
-      const bot = await ownerWithBot();
+      const bot = await personWithBot();
       const base = await moveOf(bot);
-      const testnetOnly = appFor(bot.userId, [adapterOf('testnet')]);
+      const testnetOnly = appFor(true, [adapterOf('testnet')]);
 
       const res = await move(testnetOnly, bot, {
         ...base,
@@ -684,17 +695,16 @@ describe('a bot of the real market that already exists', () => {
     });
   });
 
-  it('is turned on again by its owner and by nobody else, while turning it off is always allowed', async () => {
-    const bot = await ownerWithBot();
-    const elsewhere = appFor(new Types.ObjectId().toString());
+  it('is turned on again only while the switch is on, while turning it off is always allowed', async () => {
+    const bot = await personWithBot();
     const status = (app: ReturnType<typeof appFor>, to: 'active' | 'paused') =>
       request(app)
         .patch(`/api/connections/${bot.id}/status`)
         .set('Cookie', bot.cookie)
         .send({ status: to });
 
-    expect((await status(elsewhere, 'paused')).status).toBe(200);
-    const refused = await status(elsewhere, 'active');
+    expect((await status(closedApp, 'paused')).status).toBe(200);
+    const refused = await status(closedApp, 'active');
     expect(refused.status).toBe(403);
     expect(refused.body.error.code).toBe('REAL_MONEY_NOT_ALLOWED');
     expect((await ConnectionModel.findById(bot.id).lean())?.status).toBe('paused');
@@ -706,5 +716,52 @@ describe('a bot of the real market that already exists', () => {
     expect(entry?.metadata).toMatchObject({ reason: 'real_money_not_allowed' });
 
     expect((await status(bot.app, 'active')).status).toBe(200);
+  });
+
+  describe('a person who turns two-factor off after connecting', () => {
+    const turnOffTwoFactor = (userId: string) =>
+      UserModel.updateOne({ _id: userId }, { $set: { twoFactorEnabled: false } });
+
+    it('can still pause and delete the bot, but cannot turn it on again - the same rule as connecting it', async () => {
+      const bot = await personWithBot();
+      await turnOffTwoFactor(bot.userId);
+      const status = (to: 'active' | 'paused') =>
+        request(bot.app)
+          .patch(`/api/connections/${bot.id}/status`)
+          .set('Cookie', bot.cookie)
+          .send({ status: to });
+
+      expect((await status('paused')).status).toBe(200);
+      const refused = await status('active');
+
+      expect(refused.status).toBe(403);
+      expect(refused.body.error.code).toBe('REAL_MONEY_TWO_FACTOR_REQUIRED');
+      expect((await ConnectionModel.findById(bot.id).lean())?.status).toBe('paused');
+      const entry = await waitForAuditEntry({
+        action: 'connection.status_change',
+        actorUserId: bot.userId,
+        outcome: 'failure',
+      });
+      expect(entry.metadata).toMatchObject({ reason: 'two_factor_required', network: 'mainnet' });
+      const removed = await request(bot.app)
+        .delete(`/api/connections/${bot.id}`)
+        .set('Cookie', bot.cookie);
+      expect(removed.status).toBe(204);
+    });
+
+    it('cannot put a new key on the bot either, and the exchange is not asked', async () => {
+      const bot = await personWithBot();
+      const key = await KEY_OF(bot.id);
+      await turnOffTwoFactor(bot.userId);
+
+      const res = await request(bot.app)
+        .put(`/api/connections/${bot.id}/account/key`)
+        .set('Cookie', bot.cookie)
+        .send({ apiKey: key, apiSecret: 'a-brand-new-valid-secret', ...proofOf(bot.secret) });
+
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe('REAL_MONEY_TWO_FACTOR_REQUIRED');
+      expect(asked).toEqual({ testnet: 0, mainnet: 0 });
+    });
   });
 });

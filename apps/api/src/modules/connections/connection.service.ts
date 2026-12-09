@@ -66,7 +66,7 @@ export const createConnectionService = ({
   const verifyNewAccount = createVerifyNewAccount({ adapters, logger });
   // Who may use the real exchange: the one account the server names, with the password and a code (docs/engine.md, 2026-11-25).
   const realMoney = createRealMoneyAccess({
-    gate: createRealMoneyGate({ ownerId: env.REAL_MONEY_OWNER_ID }),
+    gate: createRealMoneyGate({ open: env.REAL_MONEY_OPEN }),
     twoFactor,
   });
 

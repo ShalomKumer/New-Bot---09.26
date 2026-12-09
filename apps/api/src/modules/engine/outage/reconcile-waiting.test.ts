@@ -254,7 +254,7 @@ describe('a ban', () => {
 });
 
 describe('an order of the real market released after an outage', () => {
-  it('is still held to the owner of real money: with no owner named it is skipped and never sent', async () => {
+  it('is still held to the switch of real money: with it off the order is skipped and never sent', async () => {
     const t = await scene({ network: 'mainnet' });
     await reportOutage({ market: { exchange: 'binance', network: 'mainnet' }, now: now() });
     advance(OUTAGE_RETRY_DELAYS_MS[0]!);
@@ -262,7 +262,7 @@ describe('an order of the real market released after an outage', () => {
     await runOutageStage({ ...t.dependencies, realMoney: NO_REAL_MONEY } as never);
     await runOrders({
       ...t.dependencies,
-      realMoney: createRealMoneyGate({ ownerId: undefined }),
+      realMoney: createRealMoneyGate({ open: false }),
     });
 
     expect(await t.reload()).toMatchObject({

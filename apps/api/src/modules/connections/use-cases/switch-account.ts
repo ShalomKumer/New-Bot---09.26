@@ -51,9 +51,9 @@ export const createSwitchAccount =
       input.exchange,
     );
 
-    // A bot of the real market is its owner's: any other account is refused before anything is read or asked.
+    // A bot of the real market moves only while the site has the real exchange open: otherwise it is refused before anything is read or asked.
     const network = current.account.network as ExchangeNetwork;
-    realMoney.assertOwner({ network, userId, refuse: failure });
+    realMoney.assertOpen({ network, refuse: failure });
 
     // Two refusals that need nothing from the exchange, so the key goes nowhere for them. The
     // user confirmed a screen that named an account: if the bot is on another one by now (moved
@@ -72,7 +72,7 @@ export const createSwitchAccount =
     // Verified again, here: "already checked" from the browser is never taken on trust. For a bot of the real market the password and a code are
     // asked INSIDE it, after its own local refusals and before the key goes anywhere, so a request that could not succeed costs no code.
     const exchangeUid = await verifyNewAccount(current, input, failure, () =>
-      realMoney.assertOwnerWithProof({ network, userId, proof: input, refuse: failure }),
+      realMoney.assertOpenWithProof({ network, userId, proof: input, refuse: failure }),
     );
 
     const now = new Date();

@@ -61,7 +61,7 @@ const start = async (): Promise<void> => {
     encryptionKey,
     logger,
     audit,
-    realMoney: createRealMoneyGate({ ownerId: env.REAL_MONEY_OWNER_ID }),
+    realMoney: createRealMoneyGate({ open: env.REAL_MONEY_OPEN }),
     workerId: `${hostname()}-${String(process.pid)}`,
     now,
     notifyKeyRejected,
