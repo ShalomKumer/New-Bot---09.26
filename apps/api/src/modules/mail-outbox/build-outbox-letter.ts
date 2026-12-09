@@ -1,7 +1,15 @@
 import type { Types } from 'mongoose';
 import { webhookRefusalReasonSchema } from '@app/shared';
-import { BotModel, ConnectionModel, OrderModel, UserModel } from '../../platform/db/models.js';
+import {
+  BotModel,
+  ConnectionModel,
+  ContactMessageModel,
+  OrderModel,
+  UserModel,
+} from '../../platform/db/models.js';
 import type { Letter } from '../../platform/mail/letter/letter.types.js';
+import { contactWaitingEmail } from '../contact/notify/contact-waiting-letter.js';
+import { WAITING_FILTER } from '../contact/waiting-filter.js';
 import { keyRejectedEmail } from '../engine/account-monitor/key-rejected-letter.js';
 import { strategyDeactivatedEmail, strategyReactivatedEmail } from '../bots/bot-notifier-emails.js';
 import { alertRefusedEmail, isMailedReason } from '../webhooks/alert-refused-email.js';
@@ -75,6 +83,12 @@ export const buildOutboxLetter = async (
       return name === undefined || name === null
         ? null
         : alertRefusedEmail(recipient, name, reason.data, `${base}/admin/audit`, at);
+    }
+    case 'contact_waiting': {
+      if (user.role !== 'admin' || !user.emailVerified) return null;
+      // Nothing waits any more (answered or handled while the mail was in the queue, or the sender's account went): nothing to tell.
+      if ((await ContactMessageModel.exists(WAITING_FILTER)) === null) return null;
+      return contactWaitingEmail(recipient, `${base}/admin/messages`, at);
     }
     case 'buy_failed_no_funds':
     case 'order_held':

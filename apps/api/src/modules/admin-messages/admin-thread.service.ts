@@ -8,6 +8,7 @@ import { ContactMessageModel } from '../contact/contact-message.model.js';
 import { ContactReplyModel } from '../contact/contact-reply.model.js';
 import { MessageLooksLikeSecretError } from '../contact/contact.service.js';
 import type { ThreadEntry } from '../contact/threads/threads.service.js';
+import { WAITING_FILTER } from '../contact/waiting-filter.js';
 import { UserModel } from '../users/user.model.js';
 import { NoThreadError, ReplyNotRecordedError, ThreadClosedError } from './admin-thread.errors.js';
 import {
@@ -165,7 +166,7 @@ export const createAdminThreadService = ({
 
     /** Open messages whose last word is not the support's: an account's turn-taking and a visitor's waiting message alike. A count only. */
     async waitingCount() {
-      return ContactMessageModel.countDocuments({ state: 'open', lastReplyBy: { $ne: 'support' } });
+      return ContactMessageModel.countDocuments(WAITING_FILTER);
     },
   };
 };
