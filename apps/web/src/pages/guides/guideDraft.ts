@@ -1,3 +1,4 @@
+import { GUIDE_LIMITS } from '@app/shared';
 import type { GuideBlock, GuideStep } from '@app/shared';
 
 /**
@@ -35,6 +36,23 @@ export const moveItem = <T>(list: readonly T[], index: number, delta: -1 | 1): T
 /** A copy of `list` without the item at `index`. */
 export const removeAt = <T>(list: readonly T[], index: number): T[] =>
   list.filter((_, i) => i !== index);
+
+/**
+ * A copy of `blocks` with `block` put right after the block whose id is `afterBlockId`. With no anchor, or an anchor that is no longer
+ * in the step (it was moved to another step's place, or removed while a picture was on its way), the block goes to the end. A step that
+ * already holds the most the API takes comes back unchanged: the buttons are locked then, and this is the second line against it.
+ */
+export const insertBlockAfter = (
+  blocks: readonly GuideBlock[],
+  afterBlockId: string | null,
+  block: GuideBlock,
+): GuideBlock[] => {
+  if (blocks.length >= GUIDE_LIMITS.maxBlocksPerStep) return [...blocks];
+  const anchor =
+    afterBlockId === null ? -1 : blocks.findIndex((existing) => existing.id === afterBlockId);
+  if (anchor === -1) return [...blocks, block];
+  return [...blocks.slice(0, anchor + 1), block, ...blocks.slice(anchor + 1)];
+};
 
 /** A copy of `list` with the item at `index` replaced by `item`. */
 export const replaceAt = <T>(list: readonly T[], index: number, item: T): T[] =>

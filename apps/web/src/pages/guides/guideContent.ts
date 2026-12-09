@@ -25,7 +25,8 @@ export const moveItemLabel = (where: string, up: boolean): string =>
 
 export const paragraphLabel = (where: string): string => `פסקה (${where})`;
 export const altLabel = (where: string): string => `תיאור התמונה, לקוראי מסך (${where})`;
-export const REMOVE_IMAGE = 'הסרת התמונה';
+/** A picture is deleted by the trash in its corner, which has no word on it, so its whole name is this ("מחיקת התמונה (פריט 2 בשלב 1)"). */
+export const removeImageLabel = (where: string): string => `מחיקת התמונה (${where})`;
 export const DELETE_PARAGRAPH = 'מחיקת הפסקה';
 
 export const ADD_PARAGRAPH = 'הוספת פסקה';

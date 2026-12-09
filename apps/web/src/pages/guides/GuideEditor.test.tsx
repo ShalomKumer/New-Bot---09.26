@@ -236,7 +236,7 @@ describe('GuideEditor', () => {
       const client = await renderEditor();
       client.admin.saveGuide.mockResolvedValue(sampleGuide({ version: 2 }));
 
-      await userEvent.click(screen.getByRole('button', { name: 'הסרת התמונה (פריט 2 בשלב 1)' }));
+      await userEvent.click(screen.getByRole('button', { name: 'מחיקת התמונה (פריט 2 בשלב 1)' }));
 
       expect(screen.queryByRole('img', { name: 'מסך ההגדרות' })).not.toBeInTheDocument();
       expect(
@@ -261,7 +261,7 @@ describe('GuideEditor', () => {
     it('puts the focus on the item before it when the last one is removed', async () => {
       await renderEditor();
 
-      await userEvent.click(screen.getByRole('button', { name: 'הסרת התמונה (פריט 2 בשלב 1)' }));
+      await userEvent.click(screen.getByRole('button', { name: 'מחיקת התמונה (פריט 2 בשלב 1)' }));
 
       expect(screen.getByLabelText('פסקה (פריט 1 בשלב 1)')).toHaveFocus();
     });

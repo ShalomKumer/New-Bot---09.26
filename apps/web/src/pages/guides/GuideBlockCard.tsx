@@ -1,18 +1,18 @@
 import type { GuideBlock } from '@app/shared';
 import { TextButton } from '../../dna/ui/buttons/TextButton.js';
-import { Input } from '../../dna/ui/fields/Input.js';
 import { Textarea } from '../../dna/ui/fields/Textarea.js';
 import {
   DELETE_PARAGRAPH,
   MOVE_DOWN,
   MOVE_UP,
-  REMOVE_IMAGE,
   altLabel,
   itemWhere,
   moveItemLabel,
   paragraphLabel,
+  removeImageLabel,
 } from './guideContent.js';
 import { altField, textField } from './guideProblems.js';
+import { ImageRemoveButton } from './ImageRemoveButton.js';
 
 interface GuideBlockCardProps {
   readonly block: GuideBlock;
@@ -32,9 +32,11 @@ interface GuideBlockCardProps {
 }
 
 /**
- * One item of a step, as a box inside its card: a paragraph (a text box) or a picture with the box for its description. Every action
- * is a word with its full name for a reader ("הזזת פריט 2 בשלב 1 למעלה"). A move button at an end of the list says it cannot work with
- * `aria-disabled` and keeps the focus, so a button that was just pressed to reach the end is not left under the person's hand.
+ * One item of a step, as a box inside its card: a paragraph (a text box) or a picture with the box for its description. Moving and
+ * deleting a paragraph are words with their full name for a reader ("הזזת פריט 2 בשלב 1 למעלה"); a picture is deleted by the trash in its
+ * own corner, and its description is a box of two lines, so a long one is not cut off. A move button at an end of the list says it
+ * cannot work with `aria-disabled` and keeps the focus, so a button that was just pressed to reach the end is not left under the
+ * person's hand.
  */
 export const GuideBlockCard = ({
   block,
@@ -50,7 +52,6 @@ export const GuideBlockCard = ({
   onRemove,
 }: GuideBlockCardProps) => {
   const where = itemWhere(itemNumber, stepNumber);
-  const removeText = block.type === 'image' ? REMOVE_IMAGE : DELETE_PARAGRAPH;
 
   return (
     <li className="flex flex-col gap-3 rounded-field border border-line p-4">
@@ -66,13 +67,17 @@ export const GuideBlockCard = ({
         />
       ) : (
         <div className="flex flex-col gap-3">
-          <img
-            src={imageUrl(block.imageId)}
-            alt={block.alt}
-            className="max-h-64 w-full rounded-field border border-line object-contain"
-          />
-          <Input
+          <div className="relative">
+            <img
+              src={imageUrl(block.imageId)}
+              alt={block.alt}
+              className="max-h-64 w-full rounded-field border border-line object-contain"
+            />
+            <ImageRemoveButton label={removeImageLabel(where)} busy={busy} onRemove={onRemove} />
+          </div>
+          <Textarea
             label={altLabel(where)}
+            rows={2}
             value={block.alt}
             error={message}
             readOnly={busy}
@@ -100,14 +105,16 @@ export const GuideBlockCard = ({
         >
           {MOVE_DOWN}
         </TextButton>
-        <TextButton
-          tone="danger"
-          aria-disabled={busy || undefined}
-          aria-label={`${removeText} (${where})`}
-          onClick={onRemove}
-        >
-          {removeText}
-        </TextButton>
+        {block.type === 'paragraph' && (
+          <TextButton
+            tone="danger"
+            aria-disabled={busy || undefined}
+            aria-label={`${DELETE_PARAGRAPH} (${where})`}
+            onClick={onRemove}
+          >
+            {DELETE_PARAGRAPH}
+          </TextButton>
+        )}
       </div>
     </li>
   );
