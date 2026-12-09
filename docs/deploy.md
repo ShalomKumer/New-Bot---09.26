@@ -141,6 +141,26 @@ nothing else - never `0.0.0.0/0`** (`docs/database.md`). Copy the connection str
    request to AWS, and is needed before anyone else registers.
 3. An IAM user that may send mail and nothing else: the action `ses:SendEmail`, with the condition `ses:FromAddress` equal to `MAIL_FROM`. Its key is
    `SES_ACCESS_KEY_ID` and `SES_SECRET_ACCESS_KEY`.
+4. **Leaving the sandbox** is a request to AWS (the SES console, "Request production access"), needed before anyone but the owner registers: until then the mail
+   to everyone else - the verification of a new account, the notice of an inbox that waits - does not arrive. AWS asks how bounces and complaints are handled. A draft of
+   the answer, in the words of what is built (to be sent by the owner, with the owner's own estimate of the volume filled in):
+   > Transactional mail only, for a web application: the verification of an address, a password reset, security notices about the person's own account, and notices about
+   > the person's own trading bots. Every recipient registered on the site and confirms the address with a single-use link; there is no marketing, no purchased or shared
+   > list, and no open or click tracking. Every mail says why the person received it. Expected volume: [the owner's estimate]. Bounces and complaints: the account-level
+   > suppression list is on for both, so SES stops sending to an address that bounced or complained; the operator opens the SES console (the account's sending
+   > statistics and the suppression list) every week during the first month and whenever a person writes that a mail did not arrive, and removes an address from the list
+   > only after the person confirms it is theirs.
+5. **The suppression list** (SES console, "Suppression list"). An account that began using SES after 2019-11-25 has it on, for bounces and complaints, by default; check
+   that both are ticked. Only a hard bounce enters it, and an address stays until it is removed. When a person writes that a mail does not arrive: look the address up
+   there (a typo, a closed mailbox) and remove it only once the person says the address is right.
+6. **Bounce and complaint notices are not mailed to an inbox, on purpose (the user, 2026-12-09).** SES, when nothing else is configured, mails each notice to the sending
+   address (`MAIL_FROM`), and a notice carries the recipient's address - so an address a person typed would reach an inbox of a provider the privacy policy does not name
+   yet (iron rules L1 and H1). So **`MAIL_FROM` has no mailbox** until the policy names the provider of that mailbox. SES lets the forwarding be turned off only after a
+   topic is set for both bounces and complaints (the console: the identity, Notifications); the site does not read such a topic. What this leaves, said plainly: the
+   site does not learn that an address bounced (nothing tells the person on the account page); a rate of bounces or complaints that climbs is seen only when someone
+   opens the dashboard; and AWS may ask for more than this before it lifts the sandbox - the answer then is the wider option of the plan of `feature/mail-production`
+   (a worker that reads the suppression list and marks the account, about 2 points). Sources: AWS, "Using the Amazon SES account-level suppression list" and
+   "Receiving Amazon SES notifications through email".
 
 ### 6. Google sign-in
 
@@ -282,6 +302,7 @@ sent by the worker, so a mail about a dead worker cannot go through its outbox.
 - A pass whose own stage failed (logged, and the pass goes on) still counts as a pulse: a stuck signal is what shows it.
 - Mails sent directly (a verification, a password reset) are not in the outbox, so a failure of theirs is not counted.
 - While the mail provider is in its sandbox the mails reach verified addresses only; a site with no admin tells nobody.
+- **The mail of the inbox** (`contact_waiting`, row 27) is limited to one per admin in each clock hour, not a sliding hour: a message at 10:59 and one at 11:01 are two mails, and one in the same hour as an earlier mail is only in the inbox. If the first mail has left and its message is answered before the second message arrives, the second is not mailed either - look at the inbox's number on the "פניות" link now and then.
 
 ## Updating, and what never to do
 

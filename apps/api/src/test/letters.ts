@@ -32,6 +32,7 @@ import {
   orderHeldEmail,
   orderUnconfirmedEmail,
 } from '../modules/mail-outbox/order-letters.js';
+import { contactWaitingEmail } from '../modules/contact/notify/contact-waiting-letter.js';
 import { alertRefusedEmail } from '../modules/webhooks/alert-refused-email.js';
 import { problemEndedLetter, problemStartedLetter } from '../modules/ops/notify/problem-letters.js';
 import type { Letter, OrFace } from '../platform/mail/letter/letter.types.js';
@@ -71,7 +72,7 @@ const HOUR_LATER = new Date('2026-11-02T13:32:00Z');
 const DAY_LATER = new Date('2026-11-03T12:32:00Z');
 const WEEK_LATER = new Date('2026-11-09T12:32:00Z');
 
-/** The twenty-four mails the site sends, in the order of the table, for the given people. */
+/** The twenty-seven mails the site sends, in the order of the table, for the given people. */
 export const everyLetter = (people: CatalogPeople = ORDINARY): readonly CatalogEntry[] => {
   const to = { email: people.oldAddress, displayName: people.name };
   const user: PublicUser = {
@@ -354,6 +355,14 @@ export const everyLetter = (people: CatalogPeople = ORDINARY): readonly CatalogE
       ),
       or: null,
       button: null,
+      linkDies: false,
+    },
+    {
+      row: 27,
+      name: 'something waits in the inbox',
+      letter: contactWaitingEmail(to, link('/admin/messages'), AT),
+      or: null,
+      button: 'primary',
       linkDies: false,
     },
   ];

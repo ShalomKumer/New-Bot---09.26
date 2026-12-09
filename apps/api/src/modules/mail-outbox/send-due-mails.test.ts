@@ -3,7 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { israelTime } from '../../platform/mail/letter/israel-time.js';
 import type { LetterMailer } from '../../platform/mail/letter/letter-mailer.js';
 import { createMemoryMailer } from '../../platform/mail/mailer.js';
-import { ConnectionModel, OrderModel, UserModel } from '../../platform/db/models.js';
+import {
+  ConnectionModel,
+  ContactMessageModel,
+  OrderModel,
+  UserModel,
+} from '../../platform/db/models.js';
 import {
   seedBot,
   seedStrategy,
@@ -367,6 +372,84 @@ describe('the letter of each kind is built from what is true when it is sent', (
 
     expect(memory.sent).toEqual([]);
     expect(await MailOutboxModel.countDocuments({})).toBe(0);
+  });
+
+  describe('something waits in the inbox', () => {
+    const VISITOR_TEXT = 'אני לא מצליח להיכנס, הסיסמה שלי היא hunter2';
+    const VISITOR_ADDRESS = 'stranger@example.test';
+
+    const waiting = (overrides: Record<string, unknown> = {}) =>
+      ContactMessageModel.create({
+        email: VISITOR_ADDRESS,
+        topic: 'account',
+        message: VISITOR_TEXT,
+        ...overrides,
+      });
+
+    const ask = (userId: Types.ObjectId) =>
+      queue({ kind: 'contact_waiting', userId, occurredAt: T0 });
+
+    it('goes to an active, verified admin only, with the link to the inbox and nothing a person wrote', async () => {
+      const memory = createMemoryMailer();
+      await waiting();
+      const good = await admin();
+      const unverified = await admin({ emailVerified: false });
+      const demoted = await seedUser({ role: 'user', emailVerified: true });
+      const suspended = await admin({ status: 'suspended' });
+      for (const person of [good, unverified, demoted, suspended]) await ask(person._id);
+
+      const result = await drainOutbox({ mailer: memory, now });
+
+      expect(result).toMatchObject({ sent: 1, dropped: 3 });
+      expect(memory.sent.map((mail) => mail.to)).toEqual([good.email]);
+      const mail = memory.sent[0]!;
+      expect(mail.subject).toBe('פנייה חדשה מחכה לתשובה');
+      expect(mail.text).toContain('http://localhost:5173/admin/messages');
+      const everything = `${mail.subject}\n${mail.text}\n${mail.html ?? ''}`;
+      expect(everything).not.toContain(VISITOR_TEXT);
+      expect(everything).not.toContain('hunter2');
+      expect(everything).not.toContain(VISITOR_ADDRESS);
+    });
+
+    it('is dropped when nothing waits any more: the inbox is empty, the message handled, or the support has the last word', async () => {
+      const memory = createMemoryMailer();
+      const boss = await admin();
+
+      await ask(boss._id);
+      expect(await drainOutbox({ mailer: memory, now })).toMatchObject({ sent: 0, dropped: 1 });
+
+      const answered = await waiting({ lastReplyBy: 'support' });
+      await waiting({ state: 'handled' });
+      advance(HOUR);
+      await queue({
+        kind: 'contact_waiting',
+        userId: boss._id,
+        occurredAt: new Date(T0.getTime() + HOUR),
+      });
+      expect(await drainOutbox({ mailer: memory, now })).toMatchObject({ sent: 0, dropped: 1 });
+      expect(memory.sent).toEqual([]);
+
+      // The person answers the support: the message waits again, and the next mail goes.
+      await ContactMessageModel.updateOne({ _id: answered._id }, { lastReplyBy: 'person' });
+      await queue({
+        kind: 'contact_waiting',
+        userId: boss._id,
+        occurredAt: new Date(T0.getTime() + 2 * HOUR),
+      });
+      expect(await drainOutbox({ mailer: memory, now })).toMatchObject({ sent: 1, dropped: 0 });
+    });
+
+    it('says when the message was written, not when the mail left', async () => {
+      const memory = createMemoryMailer();
+      await waiting();
+      const boss = await admin();
+      await ask(boss._id);
+      advance(10 * MINUTE);
+
+      await drainOutbox({ mailer: memory, now });
+
+      expect(memory.sent[0]?.text).toContain(israelTime(T0));
+    });
   });
 
   describe('a bot that was stopped for its key', () => {

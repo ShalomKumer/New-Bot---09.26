@@ -5,7 +5,7 @@ import { NEVER_ASKED, OPERATOR_LINE } from './letter-words.js';
 import { renderLetter } from './render-letter.js';
 
 /**
- * The twenty-six mails of the site against `docs/design/emails.md`: its table (Or, the button, the time) and its rules 29 to 33.
+ * The twenty-seven mails of the site against `docs/design/emails.md`: its table (Or, the button, the time) and its rules 29 to 33.
  * A new mail, or a mail that leaves the letter, fails here.
  */
 const SITE = { webAppUrl: CATALOG_SITE };
@@ -38,6 +38,7 @@ const SUBJECTS: Readonly<Record<number, string>> = {
   24: 'פקודה של הבוט על "מומנטום ביטקוין 4 שעות" אולי בוצעה: כדאי לבדוק בבורסה',
   25: 'תקלה באתר: הפקודות לא מתקדמות',
   26: 'התקלה נגמרה: הפקודות לא מתקדמות',
+  27: 'פנייה חדשה מחכה לתשובה',
 };
 
 /** The table's button labels: a verb that names the act. */
@@ -60,6 +61,7 @@ const LABELS: Readonly<Record<number, string>> = {
   22: 'לצפייה בבוט',
   23: 'לצפייה בבוט',
   24: 'לצפייה בבוט',
+  27: 'לתיבת הפניות',
 };
 
 /** A countdown is "remaining" with a number and a unit of time; "נשארו 7 קודי גיבוי" and "בתוך 60 דקות" are not (rule 32). */
@@ -81,17 +83,17 @@ const visibleWords = (html: string): string =>
 
 const rendered = (entry: CatalogEntry) => ({ entry, email: renderLetter(entry.letter, SITE) });
 
-describe('the twenty-six mails, as the table of docs/design/emails.md has them', () => {
+describe('the twenty-seven mails, as the table of docs/design/emails.md has them', () => {
   const all = everyLetter().map(rendered);
 
-  it('are twenty-six, one per row, with one happy Or, thirteen calm and twelve without', () => {
+  it('are twenty-seven, one per row, with one happy Or, thirteen calm and thirteen without', () => {
     expect(all.map(({ entry }) => entry.row)).toEqual(
-      Array.from({ length: 26 }, (_, at) => at + 1),
+      Array.from({ length: 27 }, (_, at) => at + 1),
     );
     const faces = all.map(({ entry }) => entry.or);
     expect(faces.filter((face) => face === 'happy')).toHaveLength(1);
     expect(faces.filter((face) => face === 'calm')).toHaveLength(13);
-    expect(faces.filter((face) => face === null)).toHaveLength(12);
+    expect(faces.filter((face) => face === null)).toHaveLength(13);
   });
 
   describe.each(all)('row $entry.row: $entry.name', ({ entry, email }) => {
