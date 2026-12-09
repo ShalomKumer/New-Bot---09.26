@@ -147,9 +147,9 @@ export const useGuideEditor = ({ exchange, guide, onlyStepId, onDone }: GuideEdi
     else focusOn(wasNew ? 'add-step' : `edit-step:${id}`);
   };
 
-  /** The cancel of the open step: asked about when the draft has changes, otherwise it closes. */
+  /** The cancel of the open step: asked about when the draft has changes, otherwise it closes; held while a write or a picture is on its way. */
   const cancelStep = () => {
-    if (write.writing) return;
+    if (busy) return;
     if (dirty) setCancelling(true);
     else finishCancel();
   };

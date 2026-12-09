@@ -712,6 +712,19 @@ describe('GuideEditor', () => {
       expect(document.querySelector('main [disabled]')).toBeNull();
     });
 
+    it('holds the cancel of the step while a picture is on its way, so a closed step is never given a picture', async () => {
+      const client = await renderEditor();
+      client.admin.uploadGuideImage.mockReturnValue(new Promise(() => undefined));
+      await openStep(1);
+      await userEvent.upload(pickerOf(1), png());
+      await screen.findByRole('button', { name: 'הוספת תמונה לשלב 1' });
+
+      expectUnavailable(screen.getByRole('button', { name: 'ביטול' }));
+      await userEvent.click(screen.getByRole('button', { name: 'ביטול' }));
+
+      expect(screen.getByLabelText('כותרת שלב 1')).toBeInTheDocument();
+    });
+
     it('says so on the button at the end of the step when the picture is going there', async () => {
       const client = await renderEditor();
       client.admin.uploadGuideImage.mockReturnValue(new Promise(() => undefined));

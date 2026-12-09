@@ -111,7 +111,7 @@ export const GuideEditor = (props: GuideEditorProps) => {
         >
           {SAVE_STEP}
         </Button>
-        <TextButton aria-disabled={writing || undefined} onClick={editor.cancelStep}>
+        <TextButton aria-disabled={busy || undefined} onClick={editor.cancelStep}>
           {CANCEL}
         </TextButton>
       </div>
