@@ -28,6 +28,7 @@ the look is the approved DNA of `docs/design.md` (a clean product with stickers 
 - `pnpm restore:check` — read only: counts the documents of a restored database and opens every stored exchange key with `ENCRYPTION_KEY` (numbers only); how a restore is tried (iron rule S8).
 - `node scripts/smoke.mjs https://<the site>` — what a stranger and the operator see of a running site: the gate, the headers, the variants of the alert address (`docs/deploy.md`, 10); its tests and the tripwire tests over `deploy/` run in `pnpm verify`.
 - `pnpm admin:grant -- <email>` — the only way an account becomes an admin (nothing in the product does it).
+- `pnpm admin:revoke -- <email>` — the other half: turns an admin back into a person (never by hand in the database); refuses the last admin who can act (active, two-factor on), writes `admin.role_revoked` to the security log. On the server: `deploy/compose.sh run --rm --no-deps api node apps/api/dist/scripts/revoke-admin.js <email>`.
 - `pnpm admin:finish-deletions` — finishes the erasure of an account whose deletion was cut off (`closing`); safe to run twice.
 
 ## Git flow (non-negotiable)

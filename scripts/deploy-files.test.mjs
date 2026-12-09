@@ -214,6 +214,25 @@ describe('the Dockerfile and what is sent to it', () => {
     assert.doesNotMatch(apiStage, /^COPY \. /m);
   });
 
+  it('builds every image from a base image pinned by its digest, so the base of a build is the same on any day', () => {
+    const froms = dockerfile
+      .split('\n')
+      .filter((line) => /^FROM\s/.test(line))
+      .map((line) => line.trim().split(/\s+/));
+    const stages = new Set(froms.map((parts) => parts[parts.indexOf('AS') + 1]));
+    // `FROM <an earlier stage>` has nothing to pin; every other FROM names an image of a registry.
+    const external = froms.filter((parts) => !stages.has(parts[1]));
+
+    assert.ok(external.length >= 3, 'the Dockerfile has its base images');
+    for (const parts of external) {
+      assert.match(
+        parts[1],
+        /^[a-z0-9./_-]+:[\w.-]+@sha256:[0-9a-f]{64}$/,
+        `${parts[1]} is written as name:tag@sha256:<digest>`,
+      );
+    }
+  });
+
   it('copies no environment file and no whole context into an image', () => {
     assert.doesNotMatch(dockerfile, /\.env\b/);
     assert.doesNotMatch(dockerfile, /^COPY \.\s/m);
@@ -319,6 +338,19 @@ describe('the deploy script and the examples', () => {
       'the indexes are made before the stack starts',
     );
     assert.match(update, /--wait/);
+  });
+
+  it('refuses a hidden character in a setting before it builds anything', () => {
+    const check = update.indexOf('bash check-env.sh');
+
+    assert.ok(check > 0, 'update.sh runs the check of the environment files');
+    assert.ok(check > update.indexOf('api.env is missing'), 'the files are known to be there');
+    assert.ok(
+      check < update.indexOf('compose build'),
+      'nothing is built from a file that is refused',
+    );
+    // It runs with the repository's own files, from the folder of update.sh, and reads every file it is given as plain bytes.
+    assert.doesNotMatch(read('deploy/check-env.sh'), /^\s*(grep|sed|awk)\s/m);
   });
 
   it('stops the API and the worker AFTER the build and BEFORE the index step, only when the release asks for it', () => {

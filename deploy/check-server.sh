@@ -59,7 +59,17 @@ if docker compose version >/dev/null 2>&1; then say "ok" "docker compose"; else 
 
 echo "== The firewall (only 22, 80 and 443 should be open to the world)"
 if command -v ufw >/dev/null 2>&1; then
-  ufw status | sed 's/^/          /'
+  # `ufw status` answers only to root and says so with an ERROR line, on a machine that is ready. As another user it is asked through sudo,
+  # told not to prompt, so this never waits for a password; when that is not possible either, the person is told what to run.
+  if [ "$(id -u)" -eq 0 ]; then
+    rules="$(ufw status 2>&1)" || rules=""
+  else
+    rules="$(sudo -n ufw status 2>&1)" || rules=""
+  fi
+  case "$rules" in
+    "" | ERROR*) say "info" "ufw gave no answer here (it answers only to root): run 'sudo ufw status' yourself (on Lightsail the provider's own firewall is the one that counts)" ;;
+    *) printf '%s\n' "$rules" | sed 's/^/          /' ;;
+  esac
 else
   say "info" "ufw is not installed: check the provider's own firewall (docs/deploy.md)"
 fi

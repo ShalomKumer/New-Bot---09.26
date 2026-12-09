@@ -55,6 +55,11 @@ const PUBLISHED: Readonly<Record<LegalDocument, readonly { version: string; sha2
       version: '2026-12-05',
       sha256: 'b20b32805b00eff5cac590a197f01960cb56df27acfc1cfcd03ec03a87659247',
     },
+    // The hosting provider, the database provider, the mail provider and the region, written in place of their blanks now that the accounts exist and the facts are true - iron rules L1, H1. A server has been running since 2026-12-07 and the owner accepted 2026-12-05, so this is a new version, not a move of that one.
+    {
+      version: '2026-12-09',
+      sha256: 'cd69a1fd40a5f41b29a92b9d6c9c80159c2bb4e2ced96ea3fd2dc5339a23621f',
+    },
   ],
   risk: [
     {

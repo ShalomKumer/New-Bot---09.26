@@ -18,7 +18,7 @@ server for nothing and is not a recorded look.
 ## Who may use it
 
 An admin **with two-factor on** who has accepted the documents in force. Nothing in the product makes an admin
-(`pnpm admin:grant -- <email>`), and `requireRole('admin')` also needs `twoFactorEnabled`, so an admin without it
+(`pnpm admin:grant -- <email>`; the way back is `pnpm admin:revoke -- <email>`, which refuses the last admin who can act and writes `admin.role_revoked` to the security log), and `requireRole('admin')` also needs `twoFactorEnabled`, so an admin without it
 is refused with `403 TWO_FACTOR_REQUIRED` - the web app shows `TwoFactorNeededPage` and does not even ask.
 The router is mounted behind `requireProductAuth` (verified email, documents accepted), like the other admin
 routes.
