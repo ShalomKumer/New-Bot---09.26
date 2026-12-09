@@ -39,6 +39,18 @@ describe('createLogger', () => {
     expect(nested).toContain('[redacted]');
   });
 
+  it('never writes the proof of a bot check, which the access log would otherwise take from the request headers', () => {
+    const proof = '0.PROOF-OF-A-BOT-CHECK-123456';
+
+    const out = logged({
+      req: { method: 'POST', headers: { 'x-bot-check': proof, accept: 'a/b' } },
+    });
+
+    expect(out).not.toContain(proof);
+    expect(out).toContain('[redacted]');
+    expect(out).toContain('a/b');
+  });
+
   it("never writes where a response redirects to - the Google start carries the sign-in's state and nonce", () => {
     const target =
       'https://accounts.example/o/oauth2/v2/auth?state=STATE-123456&nonce=NONCE-123456';

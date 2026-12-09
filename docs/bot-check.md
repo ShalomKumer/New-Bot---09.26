@@ -92,6 +92,13 @@ name, never by value. In development and tests, with neither set, the check is o
 - The policy does **not** say the check uses no cookies or storage (H1): that was not verified.
 - Nothing is stored by us, so the personal-data map is unchanged.
 
+## What is logged
+
+The API's access log writes the request headers, with `authorization` and the cookies redacted by the logger; `x-bot-check` is redacted the same
+way (`platform/logger.ts`, pinned in `logger.test.ts`), because a live proof, good once for a few minutes, has no business in a log. On a failure
+the check logs only Cloudflare's own error codes (a fixed word list, at most 8), never the proof or the key. Caddy's access log also writes request
+headers, so its filter deletes `X-Bot-Check` (pinned in `deploy-files.test.mjs`).
+
 ## Content security policy
 
 `deploy/caddy/Caddyfile`: `script-src 'self' https://challenges.cloudflare.com` and `frame-src https://challenges.cloudflare.com`, as Cloudflare's

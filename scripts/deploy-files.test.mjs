@@ -192,6 +192,8 @@ describe('the Caddyfile', () => {
     assert.match(caddyfile, /request>uri regexp "\\\?\.\*" ""/);
     assert.match(caddyfile, /request>headers>Authorization delete/);
     assert.match(caddyfile, /request>headers>Cookie delete/);
+    // A live proof of the bot check (good once, for a few minutes) is not written to the access log either (docs/bot-check.md).
+    assert.match(caddyfile, /request>headers>X-Bot-Check delete/);
     assert.match(caddyfile, /resp_headers>Set-Cookie delete/);
   });
 

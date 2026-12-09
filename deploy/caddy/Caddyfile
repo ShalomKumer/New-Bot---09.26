@@ -45,13 +45,15 @@
 	}
 
 	# What an access log may hold: the path and the status, never the query string (an address that was searched for, a one-time
-	# code on a redirect back from Google), a cookie, the password of the gate or the cookie a response sets.
+	# code on a redirect back from Google), a cookie, the password of the gate, the cookie a response sets or the proof of a bot check
+	# (a live Turnstile token, good once for a few minutes, has no business in a log).
 	log {
 		output stdout
 		format filter {
 			request>uri regexp "\?.*" ""
 			request>headers>Authorization delete
 			request>headers>Cookie delete
+			request>headers>X-Bot-Check delete
 			resp_headers>Set-Cookie delete
 		}
 	}
