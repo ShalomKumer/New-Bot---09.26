@@ -52,6 +52,7 @@ import { createAdminMessagesService } from './modules/admin-messages/admin-messa
 import { createAdminThreadService } from './modules/admin-messages/admin-thread.service.js';
 import { createContactRouter } from './modules/contact/contact.routes.js';
 import { createContactService } from './modules/contact/contact.service.js';
+import { createSupportNotifier } from './modules/contact/notify/support-notifier.js';
 import { createThreadsRouter } from './modules/contact/threads/threads.routes.js';
 import { createThreadsService } from './modules/contact/threads/threads.service.js';
 import { createAdminBotNumbersRouter } from './modules/admin-bot-numbers/admin-bot-numbers.routes.js';
@@ -276,13 +277,22 @@ export const createApp = ({
   // route needs only a session - not a verified address, not the documents.
   // The person's own conversations with the support: like writing, only a session - so the support's answer can be read before the
   // address is verified and while documents wait to be accepted (a new version of the privacy policy asks everyone again).
+  const supportNotifier = createSupportNotifier({ logger });
   app.use(
     '/api/contact/me/threads',
-    createThreadsRouter({ env, service: createThreadsService({ logger }), requireAuth }),
+    createThreadsRouter({
+      env,
+      service: createThreadsService({ logger, notifier: supportNotifier }),
+      requireAuth,
+    }),
   );
   app.use(
     '/api/contact',
-    createContactRouter({ env, service: createContactService({ logger }), requireAuth }),
+    createContactRouter({
+      env,
+      service: createContactService({ logger, notifier: supportNotifier }),
+      requireAuth,
+    }),
   );
 
   // The operator's window on the people who have an account. Admin with two-factor only, read only.

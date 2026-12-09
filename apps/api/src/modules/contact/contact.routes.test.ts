@@ -12,7 +12,9 @@ import {
   useMemoryMongo,
   waitForAuditEntry,
 } from '../../test/helpers.js';
+import { seedUser } from '../../test/engine-fixtures.js';
 import { AuditLogModel } from '../audit/audit-log.model.js';
+import { MailOutboxModel } from '../mail-outbox/outbox.model.js';
 import { UserModel } from '../users/user.model.js';
 import { ContactMessageModel, VISITOR_MESSAGE_TTL_SECONDS } from './contact-message.model.js';
 import { MAX_MESSAGES_PER_DAY } from './contact.service.js';
@@ -356,5 +358,70 @@ describe('the stored message', () => {
     // The days the form and the privacy policy tell the visitor are the days the database keeps the row.
     expect(ttl[0]?.expireAfterSeconds).toBe(CONTACT_VISITOR_MESSAGE_DAYS * 86_400);
     expect(ttl[0]?.partialFilterExpression).toEqual({ email: { $exists: true } });
+  });
+});
+
+describe('the admins are told that a message waits', () => {
+  const admin = () => seedUser({ role: 'admin', emailVerified: true });
+  const rows = () => MailOutboxModel.find({ kind: 'contact_waiting' }).lean();
+
+  it('a visitor’s message queues one mail for each admin, and the row holds no word of the message or the address', async () => {
+    const boss = await admin();
+    const second = await admin();
+    await seedUser({ role: 'user', emailVerified: true });
+
+    const res = await asVisitor({
+      email: 'someone@example.com',
+      topic: 'account',
+      message: MESSAGE,
+    });
+
+    expect(res.status).toBe(201);
+    const queued = await rows();
+    expect(queued.map((row) => String(row.userId)).sort()).toEqual(
+      [String(boss._id), String(second._id)].sort(),
+    );
+    const raw = JSON.stringify(await MailOutboxModel.collection.find({}).toArray());
+    expect(raw).not.toContain('someone@example.com');
+    expect(raw).not.toContain(MESSAGE);
+  });
+
+  it('an account’s message queues it too; with no admin, nothing is queued and the message is still stored', async () => {
+    const { cookie } = await registerUser('with-no-admin@example.com');
+
+    const res = await asAccount(cookie, { topic: 'bots', message: MESSAGE });
+
+    expect(res.status).toBe(201);
+    expect(await ContactMessageModel.countDocuments({})).toBe(1);
+    expect(await rows()).toHaveLength(0);
+
+    const boss = await admin();
+    const another = await registerUser('another@example.com');
+    await asAccount(another.cookie, { topic: 'bots', message: MESSAGE });
+    expect((await rows()).map((row) => String(row.userId))).toEqual([String(boss._id)]);
+  });
+
+  it('a message that is refused queues nothing: a text shaped like a key', async () => {
+    await admin();
+
+    const res = await asVisitor({
+      email: 'someone@example.com',
+      topic: 'account',
+      message: `המפתח שלי ${'a1'.repeat(32)}`,
+    });
+
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(await ContactMessageModel.countDocuments({})).toBe(0);
+    expect(await rows()).toHaveLength(0);
+  });
+
+  it('a second message in the same hour adds no second mail to the same admin', async () => {
+    await admin();
+
+    await asVisitor({ email: 'one@example.com', topic: 'account', message: MESSAGE });
+    await asVisitor({ email: 'two@example.com', topic: 'bots', message: MESSAGE });
+
+    expect(await ContactMessageModel.countDocuments({})).toBe(2);
+    expect(await rows()).toHaveLength(1);
   });
 });
