@@ -4,10 +4,13 @@ import type { ExchangeId } from '@app/shared';
 /**
  * The editor of an exchange's guide is a page of its own (docs/design/trading.md, round 4): the flow of a strategy cannot hold an
  * editor, and the guide is one per exchange, so it does not belong to a strategy. The operator goes there from the guide and comes back to
- * the very screen they left, which is carried in the address as `?return=`.
+ * the very screen they left, which is carried in the address as `?return=`. With a step's id the page is that one step alone (`&step=`, the
+ * editor's own query; the flow's `step` is inside `return=`, encoded, and is not this one).
  */
-export const guideEditPath = (exchange: ExchangeId, returnTo: string): string =>
-  `/guides/${exchange}/edit?return=${encodeURIComponent(returnTo)}`;
+export const guideEditPath = (exchange: ExchangeId, returnTo: string, stepId?: string): string =>
+  `/guides/${exchange}/edit?return=${encodeURIComponent(returnTo)}${
+    stepId === undefined ? '' : `&step=${encodeURIComponent(stepId)}`
+  }`;
 
 /** The screens an operator can come back from the editor to: the path that starts a bot and the path that moves one. Nothing else is followed. */
 const RETURN_PATH = /^\/(strategies|bots)\/[A-Za-z0-9_-]+\/(start|switch-account)$/;

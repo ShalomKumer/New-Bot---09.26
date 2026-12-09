@@ -139,18 +139,41 @@ button, **"עריכת הרשימה"**, opens an editor inside the form (`aria-ex
 
 ### The guide editor
 
-The editor of the exchange guide: each step is a card with a title and items (a paragraph, or a picture with a description for a screen
-reader) that can be moved, edited and removed; nothing is saved until "שמירת המדריך" (the only filled button). Texts are the code's.
+The editor of the exchange guide, **one step at a time** (rebuilt in `feature/guide-step-editing`, the user's decisions of 2026-12-09, a sketch
+approved the same day). Every step is a closed card: its title, what it holds ("2 פסקאות · תמונה אחת") and its actions. ONE step opens for
+editing, with a draft of its own, its own **"שמירת השלב"** (the one filled button of the screen) and a text "ביטול"; the other steps wait and
+the reason is written above them and tied to each locked button. Texts are the code's.
 
-- Steps as cards and items as boxes inside them; every action is text with a full name for a reader ("הזזת פריט 2 בשלב 1 למעלה").
-  Deleting a step or an item is not asked: nothing is saved until the save, and leaving brings everything back; a visible, announced
-  note takes its place, and the focus goes to the step that took its place.
-- **Leaving with unsaved changes opens the shared dialog:** "להמשיך לערוך" first and focused (the safe act), "ביטול השינויים" a thick
-  outline, not red (it does not delete what is saved).
-- **Errors before saving:** each bad field is marked in place (icon, words, thick edge); a list of links at the bottom jumps to the field and
-  takes the focus. A full step (20 items) locks its adding and the reason is written beside the button, tied to it. A new picture comes
-  in with no description, announced, and the focus goes to its description field.
-- Leaving through the header or Back asks as well, through a router blocker (**built in branch 8b**, `docs/design/foundations.md`, ADR-2); a reload or a closed tab leaves without asking, because the router cannot see them.
+- **A closed step** holds its title and counts, "עריכת השלב" (an outline; its name for a reader adds the number, "עריכת השלב (שלב 2)", so it
+  still starts with the visible words), move up and down, and delete. **An open step** has its title field at the top (kept, easier to
+  edit), its items as boxes, "הוספת פסקה" and "הוספת תמונה לשלב" at its end.
+- **Saving.** A step's save writes the saved guide with only that step replaced, against the version the last write left (`expectedVersion`),
+  so the draft of a step never overwrites what is saved elsewhere. A new step is written only by its own save. **A move and a deletion of a
+  step are written at once** (a deletion is asked about first, in the shared dialog: "ביטול" first and focused, "מחיקת השלב" red). One write
+  at a time: a second press is dropped. Someone else saved first (`409`): the draft stays, the save is held, "טעינת הגרסה העדכנית" opens
+  the guide as it is now.
+- **Pictures.** Every item has **"הוספת תמונה"** beside "למעלה" and "למטה": the picture lands right after that item, and several can follow
+  one another (each one after the one before). The step's end keeps one button too, so an empty new step can still get a picture. The
+  button that was pressed says "מעלה תמונה..." while the picture is on its way. **A trash icon at the top corner of every picture**
+  replaces the word button ("מחיקת התמונה (פריט 2 בשלב 1)"; the icon-only button has the full name for a reader and a 44 px target; red
+  stays for deleting). A paragraph keeps the word button "מחיקת הפסקה". A new picture comes in with no description (a 2-row field), announced,
+  and the focus goes to the description.
+- **One step on a page of its own.** In the guide itself, an admin sees "עריכת השלב" beside "עריכת המדריך": it opens
+  `/guides/:exchange/edit?return=…&step=<id>` with only that step, open; saved or cancelled, it goes back to the guide. A step that is not
+  there (removed in the meantime) gets a note and a link to the whole editor, and opens nothing. The id is encoded, and the flow's own
+  `step` stays inside the encoded `return=`.
+- **Leaving with unsaved changes opens the shared dialog** (the cancel of a step that has changes, the header, Back): "להמשיך לערוך" first and
+  focused (the safe act), "ביטול השינויים" a thick outline, not red (it does not delete what is saved). A step with no changes closes at once.
+- **Errors before saving:** each bad field of the open step is marked in place (icon, words, thick edge); a list of links in the card jumps to
+  the field and takes the focus; the numbers are the step's place in the guide (a new step: the place it will have). A full step (20 items)
+  locks every button that adds, the ones beside the items too, and the reason is written beside them, tied to them.
+- **Focus.** Open: the title. Saved or cancelled: the step's "עריכת השלב" button (a new step: "הוספת שלב"; the step's own page leaves). A
+  move keeps the focus on the button that was pressed. A deleted step leaves a visible, announced note where it was, and the focus goes to the
+  step that took its place.
+- Leaving through the header or Back asks as well, through a router blocker (**built in branch 8b**, `docs/design/foundations.md`, ADR-2); a reload or a closed tab leaves without asking, because the router cannot see them. A `401` on a save, a move or a picture asks who is signed in (iron rule S9), so a session that ended takes the draft with it.
+- **A copy button beside an address.** An IPv4 address in a paragraph of a guide (the one to put in Binance's list of allowed addresses) is
+  followed by the shared copy button, named "העתקה: הכתובת 63.x.x.x"; it announces "הועתק ללוח" or that it failed. Only a whole line that is an
+  address counts; the text is never changed.
 
 ### The management panel of a strategy
 

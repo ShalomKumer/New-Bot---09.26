@@ -1,54 +1,48 @@
-import { Fragment, useRef } from 'react';
+import { Fragment, useRef, type ReactNode } from 'react';
 import { GUIDE_LIMITS } from '@app/shared';
 import type { GuideBlock, GuideStep } from '@app/shared';
 import { Button } from '../../dna/ui/buttons/Button.js';
-import { TextButton } from '../../dna/ui/buttons/TextButton.js';
 import { Input } from '../../dna/ui/fields/Input.js';
 import { Card } from '../../dna/ui/surfaces/Card.js';
 import { GuideBlockCard } from './GuideBlockCard.js';
 import {
   ADD_IMAGE,
   ADD_PARAGRAPH,
-  DELETE_STEP,
-  MOVE_DOWN,
-  MOVE_UP,
+  OPEN_FOR_EDIT,
   STEP_FULL,
   UPLOADING,
   addImageLabel,
-  deleteStepLabel,
-  moveStepLabel,
   stepName,
   stepTitleLabel,
 } from './guideContent.js';
 import { ACCEPTED_TYPES } from './guideUpload.js';
 import { altField, textField, titleField } from './guideProblems.js';
-import type { DraftNotice } from './useGuideDraft.js';
+import type { DraftNotice } from './useStepDraft.js';
+import type { UploadTarget } from './useGuideUpload.js';
 
 interface GuideStepCardProps {
   readonly step: GuideStep;
   readonly stepNumber: number;
-  readonly isFirst: boolean;
-  readonly isLast: boolean;
   readonly imageUrl: (imageId: string) => string;
   readonly busy: boolean;
-  /** This step's picture is being uploaded. */
-  readonly uploading: boolean;
+  /** Where the picture that is being sent will land, or null when none is. */
+  readonly uploading: UploadTarget | null;
   /** What is wrong with a field of this step, by its key, once a save was refused for it. */
   readonly messages: ReadonlyMap<string, string>;
   /** The note that stands where an item was taken out of this step, or null. */
   readonly notice: DraftNotice | null;
   readonly onTitle: (title: string) => void;
-  readonly onMove: (delta: -1 | 1) => void;
-  readonly onRemove: () => void;
   readonly onBlock: (blockIndex: number, block: GuideBlock) => void;
   readonly onMoveBlock: (blockIndex: number, delta: -1 | 1) => void;
   readonly onRemoveBlock: (blockIndex: number) => void;
   readonly onAddParagraph: () => void;
-  /** The file the person chose to add as a picture. */
-  readonly onUpload: (file: File | undefined) => void;
+  /** A picture was chosen: it is to land right after the item `afterBlockId`, or at the end of the step when that is null. */
+  readonly onAddImage: (afterBlockId: string | null, file: File | undefined) => void;
+  /** The summary of what is missing, the error, and the step's own save and cancel: the editor's, since they need its state. */
+  readonly children: ReactNode;
 }
 
-/** The note that stands where something was taken out: what happened, and that nothing is saved yet. */
+/** The note that stands where an item was taken out: what happened, and that nothing is saved yet. */
 const NoticeRow = ({ text }: { readonly text: string }) => (
   <li className="rounded-field border border-dashed border-line-strong px-4 py-3 text-small text-muted">
     {text}
@@ -56,33 +50,40 @@ const NoticeRow = ({ text }: { readonly text: string }) => (
 );
 
 /**
- * One step of the guide as a card (docs/design/trading.md, round 4): its number, the buttons that move or remove it, the box of its
- * title, its items as boxes, and the two buttons that add one. A step with the most items the API takes locks its adding and says why
- * beside the buttons, tied to them. Deleting a step or an item is not asked - nothing is saved until the save - and a note stands where
- * it was.
+ * The step that is open for editing, as a card (docs/design/trading.md, round 4, "The guide editor"): its number, the box of its title
+ * first, its items as boxes, the two buttons that add one at the end, and - below, as `children` - its own save and cancel. A step with
+ * the most items the API takes locks all adding and says why beside the buttons, tied to every button that adds (the one at the end and
+ * the one beside each item). One hidden picker serves them all: the button that was pressed says where the picture will land.
  */
 export const GuideStepCard = ({
   step,
   stepNumber,
-  isFirst,
-  isLast,
   imageUrl,
   busy,
   uploading,
   messages,
   notice,
   onTitle,
-  onMove,
-  onRemove,
   onBlock,
   onMoveBlock,
   onRemoveBlock,
   onAddParagraph,
-  onUpload,
+  onAddImage,
+  children,
 }: GuideStepCardProps) => {
   const fileInput = useRef<HTMLInputElement>(null);
+  // The item the picture will follow: set by the button that opened the picker, null for the button at the end of the step.
+  const landing = useRef<string | null>(null);
   const full = step.blocks.length >= GUIDE_LIMITS.maxBlocksPerStep;
   const reasonId = `step-full-${step.id}`;
+  const uploadingHere = uploading !== null && uploading.stepId === step.id;
+
+  /** Opens the picker for a picture that follows the item `afterBlockId` (the end of the step when null). */
+  const choosePicture = (afterBlockId: string | null) => {
+    if (busy || full) return;
+    landing.current = afterBlockId;
+    fileInput.current?.click();
+  };
 
   return (
     <Card role="group" aria-labelledby={`step-heading-${step.id}`}>
@@ -95,32 +96,7 @@ export const GuideStepCard = ({
         >
           {stepName(stepNumber)}
         </h2>
-        <div className="-me-2.5 flex flex-wrap items-center">
-          <TextButton
-            aria-disabled={busy || isFirst || undefined}
-            aria-label={moveStepLabel(stepNumber, true)}
-            data-guide-focus={`step-move:up:${step.id}`}
-            onClick={() => onMove(-1)}
-          >
-            {MOVE_UP}
-          </TextButton>
-          <TextButton
-            aria-disabled={busy || isLast || undefined}
-            aria-label={moveStepLabel(stepNumber, false)}
-            data-guide-focus={`step-move:down:${step.id}`}
-            onClick={() => onMove(1)}
-          >
-            {MOVE_DOWN}
-          </TextButton>
-          <TextButton
-            tone="danger"
-            aria-disabled={busy || undefined}
-            aria-label={deleteStepLabel(stepNumber)}
-            onClick={onRemove}
-          >
-            {DELETE_STEP}
-          </TextButton>
-        </div>
+        <span className="text-small text-muted">{OPEN_FOR_EDIT}</span>
       </div>
 
       <Input
@@ -146,12 +122,16 @@ export const GuideStepCard = ({
                 isLast={blockIndex === step.blocks.length - 1}
                 imageUrl={imageUrl}
                 busy={busy}
+                full={full}
+                fullReasonId={reasonId}
+                uploadingAfter={uploadingHere && uploading.afterBlockId === block.id}
                 message={messages.get(
                   block.type === 'paragraph' ? textField(block.id) : altField(block.id),
                 )}
                 onChange={(next) => onBlock(blockIndex, next)}
                 onMove={(delta) => onMoveBlock(blockIndex, delta)}
                 onRemove={() => onRemoveBlock(blockIndex)}
+                onAddImage={() => choosePicture(block.id)}
               />
             </Fragment>
           ))}
@@ -172,14 +152,14 @@ export const GuideStepCard = ({
         <Button
           variant="outline"
           disabled={busy || full}
-          loading={uploading}
+          loading={uploadingHere && uploading.afterBlockId === null}
           aria-label={addImageLabel(stepNumber)}
           aria-describedby={full ? reasonId : undefined}
-          onClick={() => fileInput.current?.click()}
+          onClick={() => choosePicture(null)}
         >
-          {uploading ? UPLOADING : ADD_IMAGE}
+          {uploadingHere && uploading.afterBlockId === null ? UPLOADING : ADD_IMAGE}
         </Button>
-        {/* The picker, reached by the button above; it is not a control of its own. */}
+        {/* The picker, reached by the buttons that add a picture; it is not a control of its own. */}
         <input
           ref={fileInput}
           type="file"
@@ -189,9 +169,11 @@ export const GuideStepCard = ({
           className="sr-only"
           onChange={(event) => {
             const file = event.target.files?.[0];
+            const after = landing.current;
+            landing.current = null;
             // The same file chosen twice must be heard again.
             event.target.value = '';
-            onUpload(file);
+            onAddImage(after, file);
           }}
         />
         {full && (
@@ -200,6 +182,8 @@ export const GuideStepCard = ({
           </p>
         )}
       </div>
+
+      {children}
     </Card>
   );
 };
