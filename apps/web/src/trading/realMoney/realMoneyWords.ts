@@ -10,7 +10,13 @@ import { NETWORK_WORDS } from '../../lib/bot-numbers/numbersWords.js';
 /** The group on the screen of the mode: the question, why it has no default and what it cannot be turned into later. */
 export const NETWORK_STEP_LEGEND = 'באיזה כסף הבוט יסחר?';
 export const NETWORK_STEP_LEAD =
-  'גם זו החלטה על כסף ולכן אין לה ברירת מחדל. בוט סוחר בסוג אחד של כסף: כדי לעבור לסוג אחר צריך למחוק את הבוט ולהתחיל מחדש.';
+  'זו החלטה על כסף ולכן אין לה ברירת מחדל. בוט סוחר בסוג אחד של כסף: כדי לעבור לסוג אחר צריך למחוק את הבוט ולהתחיל מחדש.';
+/**
+ * The sentence above the cards of the mode when the money is asked above them: the old one ("it can be changed at any time") would read as
+ * being about the money, which cannot be changed, so it is told apart here.
+ */
+export const MODE_STEP_LEAD_AFTER_MONEY =
+  'את אופן המסחר בוחרים גם כן בלי ברירת מחדל, ובניגוד לסוג הכסף אפשר לשנות אותו בכל עת מעמוד הבוט.';
 export const NETWORK_STEP_ERROR = 'יש לבחור באיזה כסף הבוט יסחר כדי להמשיך';
 
 export interface NetworkOption {

@@ -71,6 +71,8 @@ describe('StartTradingPage - which money (the real exchange is open to every per
 
     await screen.findByRole('radio', { name: MANUAL });
     expect(screen.queryByRole('group', { name: 'באיזה כסף הבוט יסחר?' })).not.toBeInTheDocument();
+    // The step reads as it always did: "it can be changed at any time" is about the mode, and nothing near it is about money that cannot change.
+    expect(screen.getByText(/אפשר לשנות אותה בכל עת מעמוד הבוט/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('radio', { name: MANUAL }));
     await userEvent.click(NEXT());
 
@@ -98,6 +100,11 @@ describe('StartTradingPage - which money (the real exchange is open to every per
     expect(radios[1]).toHaveAccessibleDescription(/אפשר להפסיד כסף/);
     // Money and risk: no character on the step.
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    // The sentence of the mode tells the mode apart from the money: the mode can be changed at any time, the money cannot.
+    expect(screen.getByText(/בניגוד לסוג הכסף אפשר לשנות אותו בכל עת/)).toBeInTheDocument();
+    expect(
+      screen.queryByText(/זו החלטה על כסף, ולכן אין ברירת מחדל. אפשר לשנות אותה/),
+    ).not.toBeInTheDocument();
   });
 
   it('refuses "הבא" with the money not chosen, even when the mode is: the error is under the money, and the focus is on its first card', async () => {

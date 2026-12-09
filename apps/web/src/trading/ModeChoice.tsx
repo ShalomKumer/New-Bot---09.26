@@ -11,6 +11,7 @@ import {
   MODE_STEP_NO_MAIL,
 } from '../lib/bots/modeWords.js';
 import { NetworkChoice } from './realMoney/NetworkChoice.js';
+import { MODE_STEP_LEAD_AFTER_MONEY } from './realMoney/realMoneyWords.js';
 
 export interface ModeChoiceProps {
   /** The mode chosen so far, or `null`: nothing is preselected. */
@@ -75,7 +76,7 @@ export const ModeChoice = ({
           }}
         />
       )}
-      <p className="text-muted">{MODE_STEP_LEAD}</p>
+      <p className="text-muted">{networkOffered ? MODE_STEP_LEAD_AFTER_MONEY : MODE_STEP_LEAD}</p>
       <RadioCards
         legend={MODE_STEP_LEGEND}
         name="mode"
