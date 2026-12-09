@@ -106,6 +106,7 @@ describe('the home page text', () => {
   it('carries a notice while the service is being built', () => {
     expect(HOME_NOTICE).not.toBeNull();
     expect(HOME_NOTICE).toContain('בבנייה');
-    expect(HOME_NOTICE).toContain('לא פועל בכסף אמיתי');
+    // The notice does not say whether the site trades real money: that is the server's switch, and the text must stay true either way.
+    expect(HOME_NOTICE).not.toContain('כסף אמיתי');
   });
 });

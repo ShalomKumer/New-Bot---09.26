@@ -1,14 +1,17 @@
 import { EXCHANGE_NAMES } from '@app/shared';
-import type { ExchangeId } from '@app/shared';
+import type { ExchangeId, ExchangeNetwork } from '@app/shared';
 import { Button } from '../../dna/ui/buttons/Button.js';
 import { Alert } from '../../dna/ui/feedback/Alert.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { AccountKeyForm, type AccountFormValues } from '../../trading/AccountKeyForm.js';
 import type { KeyStepProps } from '../../trading/GuideFlow.js';
+import { RealMoneyKeyNote } from '../../trading/realMoney/RealMoneyKeyNote.js';
 
 export interface SwitchKeyStepProps extends KeyStepProps {
   readonly connectionId: string;
   readonly exchange: ExchangeId;
+  /** The market the bot is on, which a move never changes: a bot of the real exchange is moved to another account of the real exchange. */
+  readonly network: ExchangeNetwork;
   readonly initial: AccountFormValues | undefined;
   readonly onChecked: (values: AccountFormValues) => void;
 }
@@ -21,6 +24,7 @@ export interface SwitchKeyStepProps extends KeyStepProps {
 export const SwitchKeyStep = ({
   connectionId,
   exchange,
+  network,
   initial,
   guideIsEmpty,
   onBack,
@@ -37,6 +41,7 @@ export const SwitchKeyStep = ({
         הזינו את פרטי תת-החשבון החדש ב-{EXCHANGE_NAMES[exchange]} ואת המפתח שיצרתם. המפתח חייב להיות
         עם הרשאת מסחר בלבד. מפתח שמאפשר משיכת כספים יידחה.
       </p>
+      {network === 'mainnet' && <RealMoneyKeyNote />}
       <AccountKeyForm
         submitLabel="בדיקת המפתח והמשך"
         onBusyChange={onBusyChange}

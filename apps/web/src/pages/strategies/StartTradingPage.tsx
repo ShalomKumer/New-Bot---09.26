@@ -23,8 +23,22 @@ const TITLE = 'התחלת מסחר';
  * active, or that the person already runs, gets a sentence and no flow. The heading is one element in every state.
  */
 export const StartTradingPage = () => {
-  const { id, load, retry, exchange, step, mode, setMode, pickExchange, chooseExchange, goToStep } =
-    useStartTradingPage();
+  const {
+    id,
+    load,
+    retry,
+    exchange,
+    step,
+    mode,
+    setMode,
+    network,
+    networkOffered,
+    setNetwork,
+    decided,
+    pickExchange,
+    chooseExchange,
+    goToStep,
+  } = useStartTradingPage();
 
   if (id === undefined || load.status === 'not-found') return <NotFoundPage />;
 
@@ -77,15 +91,30 @@ export const StartTradingPage = () => {
                   onScreen={goToStep}
                   onLeave={chooseExchange}
                   modeStep={{
-                    chosen: mode !== null,
+                    chosen: decided,
                     render: ({ next, back }) => (
-                      <ModeChoice value={mode} onChoose={setMode} onNext={next} onBack={back} />
+                      <ModeChoice
+                        value={mode}
+                        onChoose={setMode}
+                        networkOffered={networkOffered}
+                        network={network}
+                        onChooseNetwork={setNetwork}
+                        onNext={next}
+                        onBack={back}
+                      />
                     ),
                   }}
                   keyStep={(props) =>
-                    // The flow shows the key's screen only once a mode is chosen; without one there is nothing to start a bot with.
-                    mode === null ? null : (
-                      <StartKeyStep bot={ready.bot} exchange={exchange} mode={mode} {...props} />
+                    // The flow shows the key's screen only once the mode - and, where the real market is open, the money - is chosen;
+                    // without them there is nothing to start a bot with.
+                    mode === null || network === null ? null : (
+                      <StartKeyStep
+                        bot={ready.bot}
+                        exchange={exchange}
+                        mode={mode}
+                        network={network}
+                        {...props}
+                      />
                     )
                   }
                 />

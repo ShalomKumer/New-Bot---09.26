@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -18,11 +18,17 @@ const NAME_HINT = 'כך הוא יופיע ברשימת הבוטים שלכם.';
 const NOTE_HINT =
   'הערה לעצמכם, למשל השם שנתתם לתת-החשבון בבורסה. האתר מזהה את התת-חשבון לפי המפתח ולא לפי מה שכתוב כאן.';
 
-const renderForm = (mode: 'auto' | 'manual' = 'manual') => {
+const renderForm = (
+  mode: 'auto' | 'manual' = 'manual',
+  network: 'testnet' | 'mainnet' = 'testnet',
+) => {
   const client = createFakeBotsClient();
   renderApp(
     <Routes>
-      <Route path="/" element={<StartBotForm botId="bot-1" exchange="binance" mode={mode} />} />
+      <Route
+        path="/"
+        element={<StartBotForm botId="bot-1" exchange="binance" mode={mode} network={network} />}
+      />
       <Route path="/bots" element={<BotsProbe />} />
       <Route path="/verify-email" element={<p>verify page</p>} />
     </Routes>,
@@ -94,6 +100,149 @@ describe('StartBotForm', () => {
     await submit();
 
     expect(client.createConnection).toHaveBeenCalledWith(expect.objectContaining({ mode: 'auto' }));
+  });
+
+  it('sends no network and no proof on play money: a password is never sent where it is not needed', async () => {
+    const client = renderForm('manual', 'testnet');
+    client.createConnection.mockResolvedValue(sampleConnection());
+
+    expect(screen.queryByLabelText('סיסמה נוכחית')).not.toBeInTheDocument();
+    await fill();
+    await submit();
+
+    const sent = client.createConnection.mock.calls[0]?.[0];
+    expect(sent).not.toHaveProperty('network');
+    expect(sent).not.toHaveProperty('currentPassword');
+    expect(sent).not.toHaveProperty('twoFactorCode');
+  });
+
+  describe('on the real exchange', () => {
+    const fillProof = async (code = '123 456') => {
+      await userEvent.type(screen.getByLabelText('סיסמה נוכחית'), 'correct horse battery staple');
+      await userEvent.type(screen.getByLabelText('קוד אימות'), code);
+    };
+
+    it('asks for the password and the code under the key, before the risk box', () => {
+      renderForm('auto', 'mainnet');
+
+      const password = screen.getByLabelText('סיסמה נוכחית');
+      const secret = screen.getByLabelText('סוד API');
+      const box = screen.getByRole('checkbox');
+      expect(
+        secret.compareDocumentPosition(password) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(password.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(
+        screen.getByRole('group', { name: 'אישור זהות לחיבור בכסף אמיתי' }),
+      ).toBeInTheDocument();
+    });
+
+    it('sends the real exchange by name with the password and the code in the same request, the code without its space', async () => {
+      const client = renderForm('auto', 'mainnet');
+      client.createConnection.mockResolvedValue(sampleConnection());
+
+      await fill();
+      await fillProof('123 456');
+      await submit();
+
+      expect(client.createConnection).toHaveBeenCalledTimes(1);
+      expect(client.createConnection).toHaveBeenCalledWith({
+        botId: 'bot-1',
+        exchange: 'binance',
+        label: 'חשבון בוט BTC',
+        subAccountRef: 'sub-1',
+        apiKey: 'a-valid-looking-key',
+        apiSecret: 'a-valid-looking-secret',
+        riskAccepted: CURRENT_LEGAL_VERSIONS.risk,
+        mode: 'auto',
+        network: 'mainnet',
+        currentPassword: 'correct horse battery staple',
+        twoFactorCode: '123456',
+      });
+    });
+
+    it('does not send anything without both, says what is missing under each field and puts the focus on the first', async () => {
+      const client = renderForm('auto', 'mainnet');
+
+      await fill();
+      await submit();
+
+      expect(client.createConnection).not.toHaveBeenCalled();
+      const password = screen.getByLabelText('סיסמה נוכחית');
+      expect(password).toHaveFocus();
+      expect(password).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByLabelText('קוד אימות')).toHaveAttribute('aria-invalid', 'true');
+    });
+
+    it('does not send a code that is not six digits', async () => {
+      const client = renderForm('auto', 'mainnet');
+
+      await fill();
+      await fillProof('12345');
+      await submit();
+
+      expect(client.createConnection).not.toHaveBeenCalled();
+      expect(screen.getByLabelText('קוד אימות')).toHaveFocus();
+      expect(screen.getByLabelText('קוד אימות')).toHaveAccessibleDescription('הקוד הוא בן 6 ספרות');
+    });
+
+    it('takes a backup code when the person switches to one', async () => {
+      const client = renderForm('auto', 'mainnet');
+      client.createConnection.mockResolvedValue(sampleConnection());
+
+      await fill();
+      await userEvent.type(screen.getByLabelText('סיסמה נוכחית'), 'correct horse battery staple');
+      await userEvent.click(screen.getByRole('button', { name: /קוד גיבוי/ }));
+      await userEvent.type(screen.getByLabelText('קוד גיבוי'), 'abcde-fghjk');
+      await submit();
+
+      expect(client.createConnection).toHaveBeenCalledWith(
+        expect.objectContaining({ twoFactorCode: 'abcde-fghjk', network: 'mainnet' }),
+      );
+    });
+
+    it('says a wrong password under the password, drops both from memory and keeps the key for another try', async () => {
+      const client = renderForm('auto', 'mainnet');
+      client.createConnection.mockRejectedValue(new ApiError(401, 'INCORRECT_PASSWORD', 'x'));
+
+      await fill();
+      await fillProof();
+      await submit();
+
+      const password = await screen.findByLabelText('סיסמה נוכחית');
+      await waitFor(() => expect(password).toHaveAttribute('aria-invalid', 'true'));
+      expect(password).toHaveValue('');
+      expect(screen.getByLabelText('קוד אימות')).toHaveValue('');
+      expect(screen.getByLabelText('מפתח API')).toHaveValue('a-valid-looking-key');
+      expect(screen.getByLabelText('סוד API')).toHaveValue('a-valid-looking-secret');
+      expect(screen.queryByText('my bots page')).not.toBeInTheDocument();
+    });
+
+    it('says a wrong code under the code, never on top of the form', async () => {
+      const client = renderForm('auto', 'mainnet');
+      client.createConnection.mockRejectedValue(new ApiError(401, 'INVALID_TWO_FACTOR_CODE', 'x'));
+
+      await fill();
+      await fillProof();
+      await submit();
+
+      const code = await screen.findByLabelText('קוד אימות');
+      await waitFor(() => expect(code).toHaveAttribute('aria-invalid', 'true'));
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('shows the way to two-factor, not a new refusal, when the server says it is off', async () => {
+      const client = renderForm('auto', 'mainnet');
+      client.createConnection.mockRejectedValue(
+        new ApiError(403, 'REAL_MONEY_TWO_FACTOR_REQUIRED', 'x'),
+      );
+
+      await fill();
+      await fillProof();
+      await submit();
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('להפעיל קודם אימות דו-שלבי');
+    });
   });
 
   describe('the risk disclosure', () => {
