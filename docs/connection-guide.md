@@ -25,6 +25,19 @@ shows a confirmation (`?exchange=binance&step=confirm`); only the confirmation w
 (`PUT /api/connections/:id/account`). The key and the secret stay in the page's memory - never in the
 address - so a refresh at the confirmation lands on the key form, with nothing saved.
 
+## The fields of the key form
+
+Four fields end the guide (`AccountKeyForm`, one form for starting a bot and for moving it): **שם התת-חשבון** (`label`, what the person's own list
+of bots shows: "Binance · <name>"), **השם של התת-חשבון בבורסה** (`subAccountRef`), the API key and the API secret.
+
+`subAccountRef` is a note of the person's own, up to 200 characters, and nothing is decided from it: the sub-account is identified by the
+exchange's own id, read when the key is verified and never shown (`docs/binance-adapter.md`, "One sub-account, one connection"). It was called
+"מזהה חשבון המשנה" until 2026-12-09, and a first user read that as an id to look up at the exchange and typed what the site could not use; the name
+and the hint under it now say it is a note (for example the name given to the sub-account at the exchange; never an address, which the site does not need) and that the site identifies the sub-account by
+the key. The page does not show it after the connection (it is in the person's copy of their data, `docs/personal-data.md`), so no text may promise
+that it will appear. It is written left to right or right to left by what is typed (`dir="auto"`). Removing the field is a decision for the branch of the real
+exchange (`feature/web-mainnet`): it changes the API and the privacy policy's version.
+
 ## Exchanges
 
 `EXCHANGE_NAMES`, `SUPPORTED_EXCHANGES` and `isSupportedExchange` in `packages/shared` are the

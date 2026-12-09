@@ -17,12 +17,12 @@ export const validateLabel = (label: string): string | undefined => {
   return undefined;
 };
 
-/** The id of the sub-account at the exchange: typed, and not too long. */
+/** The person's own note of the sub-account at the exchange (not the exchange's id): typed, and not too long. */
 export const validateSubAccountRef = (value: string): string | undefined => {
   const length = value.trim().length;
-  if (length === 0) return 'נא להזין את מזהה חשבון המשנה';
+  if (length === 0) return 'נא להזין את השם של התת-חשבון בבורסה';
   if (length > SUB_ACCOUNT_REF_MAX_LENGTH) {
-    return `המזהה יכול להכיל עד ${SUB_ACCOUNT_REF_MAX_LENGTH} תווים`;
+    return `הטקסט יכול להכיל עד ${SUB_ACCOUNT_REF_MAX_LENGTH} תווים`;
   }
   return undefined;
 };
