@@ -52,6 +52,7 @@ const requestsAt = (occurredAt: Date): Record<string, MailRequest> => ({
     reason: 'too_old',
     occurredAt,
   },
+  contact_waiting: { kind: 'contact_waiting', userId: user, occurredAt },
 });
 
 describe('enqueueMail', () => {
@@ -101,6 +102,28 @@ describe('enqueueMail', () => {
     expect(await MailOutboxModel.find({}).lean()).toMatchObject([
       { kind: 'order_unconfirmed', reason: 'possible_trade', subjectId: subject, occurredAt: T0 },
     ]);
+  });
+
+  it('the inbox mail is limited by the clock hour: one per admin in it, another admin is another mail, the next hour is a new one', async () => {
+    const { logger } = fakeLogger();
+    const at = (time: string): Date => new Date(`2026-12-03T${time}Z`);
+    const mail = (userId: Types.ObjectId, time: string): MailRequest => ({
+      kind: 'contact_waiting',
+      userId,
+      occurredAt: at(time),
+    });
+    const other = new Types.ObjectId();
+
+    expect(await enqueueMail(mail(user, '10:00:00'), { logger })).toBe('queued');
+    expect(await enqueueMail(mail(user, '10:59:59'), { logger })).toBe('duplicate');
+    expect(await enqueueMail(mail(other, '10:30:00'), { logger })).toBe('queued');
+    expect(await enqueueMail(mail(user, '11:00:00'), { logger })).toBe('queued');
+    // Two minutes apart across the hour are still two mails: the window is the clock's hour, not a sliding one.
+    expect(await MailOutboxModel.countDocuments({ kind: 'contact_waiting' })).toBe(3);
+    // The row points at the admin, never at a message.
+    expect(await MailOutboxModel.countDocuments({ kind: 'contact_waiting', subjectId: user })).toBe(
+      2,
+    );
   });
 
   it('one subject for two people is two mails: the key names the person too', async () => {

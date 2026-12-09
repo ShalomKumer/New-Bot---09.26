@@ -7,6 +7,7 @@ import { UserModel } from '../../users/user.model.js';
 import { ContactMessageModel } from '../contact-message.model.js';
 import { ContactReplyModel } from '../contact-reply.model.js';
 import { MessageLooksLikeSecretError } from '../contact.service.js';
+import type { SupportNotifier } from '../notify/support-notifier.js';
 import type { ThreadEntry } from './threads.service.js';
 
 /**
@@ -40,7 +41,11 @@ export interface PersonReplyResult {
  * The reply is stored first and the message moved after it, and both are taken back if the message or the account went in between.
  */
 export const writePersonReply = async (
-  deps: { readonly audit: AuditService; readonly now: () => Date },
+  deps: {
+    readonly audit: AuditService;
+    readonly notifier: SupportNotifier;
+    readonly now: () => Date;
+  },
   userId: string,
   id: string,
   text: string,
@@ -90,7 +95,7 @@ export const writePersonReply = async (
     ],
     { updatePipeline: true, returnDocument: 'before' },
   )
-    .select('state')
+    .select('state lastReplyBy')
     .lean();
   if (before === null) {
     // The message went between the two writes (the account was deleted): the reply goes too.
@@ -105,6 +110,9 @@ export const writePersonReply = async (
   }
 
   const reopened = before.state === 'handled';
+  // The turn is the support's again - after its own answer, or a handled conversation opened again - so the admins are told. A second reply
+  // in a row changes nobody's turn: the first already said that something waits. Only now, when the reply is certain to stay.
+  if (reopened || before.lastReplyBy === 'support') await deps.notifier.waiting(at);
   // Which conversation and whether it opened it again - never the text: the log is kept for years.
   deps.audit.record({
     action: 'contact.reply_sent',

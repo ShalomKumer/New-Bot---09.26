@@ -7,6 +7,7 @@ import type { RequestMeta } from '../auth/auth.service.js';
 import { UserModel } from '../users/user.model.js';
 import { ContactMessageModel } from './contact-message.model.js';
 import type { AccountMessageInput, VisitorMessageInput } from './contact.schemas.js';
+import type { SupportNotifier } from './notify/support-notifier.js';
 
 /**
  * The most messages one ACCOUNT can leave in a day. Not for a visitor: the address a visitor types is not proof of
@@ -34,6 +35,8 @@ export interface ContactService {
 
 export interface ContactDependencies {
   readonly logger: Logger;
+  /** Tells the admins that a message waits; never rejects. */
+  readonly notifier: SupportNotifier;
   /** Replaceable in a test; the real clock otherwise. */
   readonly now?: () => Date;
 }
@@ -41,6 +44,7 @@ export interface ContactDependencies {
 /** Builds the contact service: one write for both senders, a key-shaped text refused, an account held to its daily limit. */
 export const createContactService = ({
   logger,
+  notifier,
   now = () => new Date(),
 }: ContactDependencies): ContactService => {
   const audit = createAuditService(logger);
@@ -82,6 +86,9 @@ export const createContactService = ({
       await ContactMessageModel.deleteOne({ _id: created._id });
       throw new UnauthorizedError();
     }
+
+    // Only now, when the message is certain to stay: the admins are told that something waits (a mail with no word of it).
+    await notifier.waiting(created.activityAt);
 
     // The topic and who it came from, never the text or the address: the log is kept for years.
     audit.record({

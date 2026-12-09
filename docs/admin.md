@@ -261,8 +261,11 @@ operator never sees a number the person does not.
 ## The inbox
 
 What people wrote from the contact page (`/contact`, open to everyone - the people who most need to write are the
-ones who cannot sign in). The operator reads it here; there is **no mail to the operator** per message (it needs a real mail
-provider, stage 7). A **visitor** is answered from the operator's own mail program (`mailto:`), to the address shown; an
+ones who cannot sign in). The operator reads it here. **A mail tells every active, verified admin that something waits** (stage 7, `feature/mail-production`,
+row 27 of `docs/design/emails.md`, through the outbox of ADR-8): a new message, an account's answer after the support's, or a handled conversation opened
+again; the support's own answer and a second answer in a row send nothing. It says THAT something waits and never WHAT - no text, topic, name or address of the
+sender - so nothing a person wrote reaches the operator's mail provider (the privacy policy still leaves that provider blank). It is limited to one per admin in
+each clock hour, it is built when it is sent from the inbox as it is then (nothing waits any more: nothing is sent), and its button leads here. A **visitor** is answered from the operator's own mail program (`mailto:`), to the address shown; an
 **account** is answered inside the site, in the conversation of its message ([below](#the-conversation)), and the site sends
 no mail about it either (the notice by mail of a new answer waits for stage 7).
 

@@ -12,6 +12,7 @@ import {
   type MessageState,
 } from '../contact-message.model.js';
 import { ContactReplyModel } from '../contact-reply.model.js';
+import type { SupportNotifier } from '../notify/support-notifier.js';
 import { lastRepliesOf } from './last-replies.js';
 import { writePersonReply, type PersonReplyResult } from './person-reply.js';
 import { PERSON_REPLY_PROJECTION, PERSON_THREAD_PROJECTION } from './threads.projection.js';
@@ -73,6 +74,8 @@ export interface ThreadsService {
 
 export interface ThreadsDependencies {
   readonly logger: Logger;
+  /** Tells the admins that a conversation waits for the support again; never rejects. */
+  readonly notifier: SupportNotifier;
   /** Replaceable in a test; the real clock otherwise. */
   readonly now?: () => Date;
 }
@@ -111,6 +114,7 @@ const newToPersonOf = (row: ThreadRow): boolean =>
 /** Builds the person's side of the conversation: their own conversations only, an allowlisted answer, nothing of the operator. */
 export const createThreadsService = ({
   logger,
+  notifier,
   now = () => new Date(),
 }: ThreadsDependencies): ThreadsService => {
   const audit = createAuditService(logger);
@@ -183,7 +187,8 @@ export const createThreadsService = ({
     },
 
     /** The person's next line: `person-reply.ts`. */
-    reply: (userId, id, text, meta) => writePersonReply({ audit, now }, userId, id, text, meta),
+    reply: (userId, id, text, meta) =>
+      writePersonReply({ audit, notifier, now }, userId, id, text, meta),
 
     /**
      * Read up to what the page showed - never later than now, so a time in the future cannot hide the answers still to come. It never

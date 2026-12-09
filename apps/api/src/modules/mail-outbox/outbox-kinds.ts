@@ -14,8 +14,16 @@ export const MAIL_KINDS = [
   'buy_failed_no_funds',
   'order_held',
   'order_unconfirmed',
+  'contact_waiting',
 ] as const;
 export type MailKind = (typeof MAIL_KINDS)[number];
+
+/**
+ * The window of the mail that tells an admin something waits in the inbox: one clock hour, and one mail per admin in it (the unique key
+ * of the row is the limit). A message that comes in the same hour is not mailed - the first mail said the inbox holds one, and the inbox
+ * shows them all - so a burst at the contact form cannot fill the operator's mailbox.
+ */
+export const CONTACT_WAITING_WINDOW_MS = 60 * 60_000;
 
 /**
  * Why an order waits for its owner: the same closed list as the order's stored `heldReason` (`HELD_ORDER_REASONS` of `@app/shared`) - the four of
@@ -81,6 +89,13 @@ export type MailRequest =
       readonly orderId: Types.ObjectId;
       readonly reason: OrderUnconfirmedReason;
       readonly occurredAt: Date;
+    }
+  | {
+      readonly kind: 'contact_waiting';
+      /** An active admin. The mail names no message, no sender and no text: the inbox is where they are read. */
+      readonly userId: Types.ObjectId;
+      /** When the message (or the reply that gave the support the turn) was written. */
+      readonly occurredAt: Date;
     };
 
 /** What a request is about: the one id the letter is built from. */
@@ -96,6 +111,9 @@ export const subjectOf = (request: MailRequest): Types.ObjectId => {
     case 'order_held':
     case 'order_unconfirmed':
       return request.orderId;
+    case 'contact_waiting':
+      // The admin themself: the letter is built from the inbox as it is when the mail is sent, so the row never points at a visitor's message.
+      return request.userId;
   }
 };
 
@@ -112,6 +130,9 @@ export const mailKeyOf = (request: MailRequest): string => {
     case 'buy_failed_no_funds':
     case 'order_unconfirmed':
       return `${request.kind}:${subject}`;
+    case 'contact_waiting':
+      // The hour is the limit: the same admin in the same clock hour is the same key, whatever the moment of the message inside it.
+      return `${request.kind}:${who}:${Math.floor(request.occurredAt.getTime() / CONTACT_WAITING_WINDOW_MS)}`;
     default:
       return `${request.kind}:${subject}:${who}:${at}`;
   }
