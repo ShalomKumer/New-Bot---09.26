@@ -57,7 +57,12 @@ export const GuideEditor = (props: GuideEditorProps) => {
   /** What a failed write says, and the way to the guide as it is now; stands by the save of the open step, or under the list. */
   const writeError = (
     <>
-      {error !== null && <Alert tone="error">{error}</Alert>}
+      {error !== null && (
+        // After a conflict the save is held, and this is the reason, tied to the button.
+        <div id={conflict ? 'guide-conflict-note' : undefined}>
+          <Alert tone="error">{error}</Alert>
+        </div>
+      )}
       {conflict && (
         <div>
           <Button variant="outline" onClick={onReload}>
@@ -101,6 +106,7 @@ export const GuideEditor = (props: GuideEditorProps) => {
         <Button
           loading={writing}
           disabled={uploading !== null || conflict}
+          aria-describedby={conflict ? 'guide-conflict-note' : undefined}
           onClick={() => void editor.saveStep()}
         >
           {SAVE_STEP}

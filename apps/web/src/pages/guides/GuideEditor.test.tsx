@@ -909,6 +909,10 @@ describe('GuideEditor', () => {
       // Their work is still on screen until they choose to drop it, and a save now would only meet the same conflict.
       expect(screen.getByLabelText('כותרת שלב 1')).toHaveValue('פתיחת תת-חשבון (ערוך)');
       expectUnavailable(screen.getByRole('button', { name: 'שמירת השלב' }));
+      // The held save says why: the words of the alert above it are its description.
+      expect(screen.getByRole('button', { name: 'שמירת השלב' })).toHaveAccessibleDescription(
+        /שונה בינתיים על ידי מישהו אחר/,
+      );
 
       client.getGuide.mockResolvedValue(
         sampleGuide({ version: 2, steps: [{ id: 's9', title: 'גרסה של מישהו אחר', blocks: [] }] }),

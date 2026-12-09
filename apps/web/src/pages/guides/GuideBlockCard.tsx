@@ -83,11 +83,12 @@ export const GuideBlockCard = ({
         />
       ) : (
         <div className="flex flex-col gap-3">
-          <div className="relative">
+          {/* The box is the picture's own size, so the trash sits on the picture's corner and not on a frame's far edge. */}
+          <div className="relative mx-auto w-fit max-w-full">
             <img
               src={imageUrl(block.imageId)}
               alt={block.alt}
-              className="max-h-64 w-full rounded-field border border-line object-contain"
+              className="block max-h-64 w-auto max-w-full rounded-field border border-line object-contain"
             />
             <ImageRemoveButton label={removeImageLabel(where)} busy={busy} onRemove={onRemove} />
           </div>
