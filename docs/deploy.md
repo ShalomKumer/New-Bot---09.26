@@ -204,10 +204,66 @@ A backup nobody has restored is not yet a backup, and a restore whose keys do no
    backup and the key do not belong together). `2`: the database holds no key, so nothing was proven - make a bot first.
 4. Write the date in `docs/compliance.md`, row S8, and delete the new cluster.
 
+### 13. The outside monitor (optional; recommended before real money)
+
+What it is for is in "Monitoring" below: it is the one thing that tells when the whole machine, or the API itself, is down.
+
+1. Pick a service that expects a request every few minutes and alerts when none comes. Healthchecks.io was looked at on 2026-12-08: a free plan
+   ("Hobbyist", 20 checks), which its own "About" page describes as free for hobby use, open source and non-profits - **read its terms before the site is a
+   business**; a paid plan starts at 20 dollars a month. It records requests from the server's address, and nothing about a visitor.
+2. Make one check there that expects a request every 5 minutes, with a few minutes of grace, and its alert to your email.
+3. In `deploy/api.env`: `OPS_HEARTBEAT_URL=https://<the check's address>` (a secret: whoever holds it can say the site is well). Then
+   `bash deploy/update.sh`.
+4. Try it once, before real money is on: `bash deploy/compose.sh stop worker`, wait for the site's mail (about six minutes) and for the service's
+   own alert, then `bash deploy/compose.sh up -d worker`. No order is sent while the worker is stopped.
+
+## Monitoring (ADR-14, `feature/ops-monitoring`, approved 2026-12-08)
+
+**Context.** One machine and one worker, and nothing noticed a worker that hung. The health routes are closed behind the gate. The engine's mails are
+sent by the worker, so a mail about a dead worker cannot go through its outbox.
+
+**Decision.**
+
+- **A pulse for each loop of the worker** (`modules/ops/heartbeat/`): engine, account monitor, balance reader and mail. After a pass that did not
+  throw it stores a row, at most once in 30 seconds. The engine loop also writes a file in `/tmp`, and the worker container's health check
+  (`apps/api/dist/scripts/worker-health.js`) reads its age: `update.sh` waits for it and goes back when it never comes.
+- **A watch in the API**, once a minute (`modules/ops/watch/`), so that what it watches is not what runs it:
+
+  | What                                                 | When it is a problem               |
+  | ---------------------------------------------------- | ---------------------------------- |
+  | A loop of the worker without a pulse                 | engine: 5 minutes; the others: 15  |
+  | A signal still `pending` or `processing`             | 5 minutes after it arrived         |
+  | A mail the outbox gave up on                         | for 24 hours after it was given up |
+  | An exchange that is `down` (`docs/engine.md`, ADR-7) | after 30 minutes                   |
+
+  Only the markets that are switched on are watched: the state of a market that was switched off is never asked about again, so an
+  open problem about it ends at the next look.
+
+- **A mail to every active, verified admin** when a problem starts and when it ends, sent straight through the letter mailer
+  (`docs/design/emails.md`, rows 25 and 26). One row for each problem (`opsproblems`); a pass claims it before it sends, so two passes send once; a mail
+  that did not leave is tried on the next pass; a start of the same problem waits an hour after the last one.
+- **A sign of life outside** (`OPS_HEARTBEAT_URL`, optional, https): asked every 5 minutes, only while no problem is open. **The user decided on
+  2026-12-08 that any open problem stops it**, so an exchange that is down for over half an hour (the testnet too) or a mail that was given up (for a
+  day) also raises the outside service's alert.
+
+**Rejected:** opening the health routes to a prober outside (the gate stays shut, and no new address exists); reporting through the outbox.
+
+**Limits, said plainly.**
+
+- The watch lives in the API: when the API or the machine is down, only the outside service tells, and without `OPS_HEARTBEAT_URL` nobody does.
+- A look that cannot read the database changes nothing and sends no sign of life.
+- After a restart of the API a silent loop is judged again only after its whole limit; a problem that is open stays open meanwhile.
+- A pass whose own stage failed (logged, and the pass goes on) still counts as a pulse: a stuck signal is what shows it.
+- Mails sent directly (a verification, a password reset) are not in the outbox, so a failure of theirs is not counted.
+- While the mail provider is in its sandbox the mails reach verified addresses only; a site with no admin tells nobody.
+
 ## Updating, and what never to do
 
 - Update: `git pull`, `bash deploy/update.sh`. A release that adds only a new collection or new indexes over new fields (the one that brought an exchange that does not answer, `feature/engine-connectivity`, is one) needs nothing more: the index step makes them, and the API and the worker refuse to start until it ran. The balance reader (`feature/engine-bot-balance`) is the same kind: two new indexes over fields no row has yet (`account.balanceDueAt`, `account.balanceClaimedAt`), no backfill - a bot with no stamp is simply due at once - so the usual `update.sh` is enough. The history of a strategy's signals (`feature/web-strategy-history`) is the same kind again: one new index on the signals (`{ botId, receivedAt, _id }`), over fields every signal already has, so the usual `update.sh` is enough. So is the list of a bot's trades (`feature/web-bot-trades`): one new index on the orders (`{ connectionId, signalReceivedAt, _id }`), over fields every order already has, no backfill. **A release that adds a field that an index reads** (the one that brought the network is the first) is deployed as `STOP_BEFORE_INDEX=1 bash deploy/update.sh`: the images are built while the old stack still serves, and the API and the worker are stopped only just before the index step (the alerts that arrive until the new stack is up are lost - TradingView does not retry reliably - so pick a quiet hour, or pause the alerts). The index step writes the field into old rows and makes the index while the OLD code, which does not know the field, would still be serving: it could write a row with none (one bot or one order that the new rules read as another account) or, by moving a bot, wipe the field it had just been given. A server that was never deployed before this release has no old code and needs none of this. Logs: `bash deploy/compose.sh logs -f api` (the compose file keeps five files of 10 MB per service:
   a log is kept for days, not for ever; the retention period is the lawyer's to set).
+- **The monitoring (`feature/ops-monitoring`)** adds two new collections with their indexes, so the usual `update.sh` is enough. It also gives the worker a
+  health check that the image before it does not have: **if this one release is rolled back**, `update.sh` prints that the last good deploy did not start
+  either, although its worker runs - look at `bash deploy/compose.sh ps` and the log before doing anything.
 - **Never release the static IP.** **Never lose `ENCRYPTION_KEY`.** Never open Atlas to `0.0.0.0/0`. Never put a real exchange key in a `.env` of a machine that
   is not the server. Never publish a port of a service but Caddy's.
 - **Pinning:** the base images are floating tags (`node:22-bookworm-slim`, `caddy:2-alpine`). Pin them by digest from the machine that builds them once
@@ -224,7 +280,7 @@ A backup nobody has restored is not yet a backup, and a restore whose keys do no
 - The gate is HTTP basic authentication: a password guess is not counted by anything at Caddy, and each one costs a bcrypt (cost 14 by default, about a second of one
   CPU), so a flood of guesses from someone who knows the host name - it is public in the certificate logs - can slow the machine that also runs the worker. Use a long random
   password. A hash of a lower cost made by another tool works the same (Caddy accepts any bcrypt hash); a real limit needs an edge in front of the site (a later step).
-- One machine, one instance, no monitoring and no alert: the owner watches the site. The connectivity monitor and the durable mail are the last two branches of stage 5.
+- One machine, one instance. What watches it, and what it cannot see, is "Monitoring" above; the worker's health check and the monitoring's mails have not run on a server yet.
 - HSTS is sent with `preload`, but the site is not submitted to the browsers' preload list: that is permanent for the domain and the user's decision.
 - **The privacy policy still has blanks** for the hosting provider, the mail provider and the region (`[שם ספק האחסון - למילוי]`, ...). They are filled, with a new
   version of the policy (everyone is asked again), when the accounts exist and the facts are true - not before (iron rule H1). Likewise the operator's own details (L11).

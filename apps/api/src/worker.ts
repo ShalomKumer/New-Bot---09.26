@@ -11,6 +11,8 @@ import { MAIL_TICK_MS } from './modules/mail-outbox/outbox.constants.js';
 import { sendDueMails } from './modules/mail-outbox/send-due-mails.js';
 import { BALANCE_TICK_MS, MONITOR_TICK_MS } from './modules/engine/engine.constants.js';
 import { createEngineLoop, runTick } from './modules/engine/worker-loop.js';
+import { beating, createBeat } from './modules/ops/heartbeat/beat.js';
+import { writeHealthFile } from './modules/ops/heartbeat/health-file.js';
 import { loadEncryptionKey } from './platform/crypto/secret-box.js';
 import { connectToDatabase, disconnectFromDatabase } from './platform/db/connection.js';
 import { assertIndexesAtBoot } from './platform/db/indexes.js';
@@ -64,24 +66,40 @@ const start = async (): Promise<void> => {
     now,
     notifyKeyRejected,
   };
-  const loop = createEngineLoop({ tick: () => runTick(deps), logger });
+  // Each loop says it finished a pass (docs/deploy.md, "Monitoring"): the API's watch reads it, and the engine's also keeps the file the
+  // container's health check reads.
+  const loop = createEngineLoop({
+    tick: beating(
+      () => runTick(deps),
+      createBeat({ loop: 'engine', logger, now, alsoWrite: writeHealthFile }),
+    ),
+    logger,
+  });
   loop.start();
   const monitorLoop = createEngineLoop({
-    tick: () =>
-      runAccountMonitor({ adapters, encryptionKey, logger, audit, now, notifyKeyRejected }),
+    tick: beating(
+      () => runAccountMonitor({ adapters, encryptionKey, logger, audit, now, notifyKeyRejected }),
+      createBeat({ loop: 'account_monitor', logger, now }),
+    ),
     intervalMs: MONITOR_TICK_MS,
     logger,
   });
   monitorLoop.start();
   // The balance of each bot's sub-account, read after its orders and once a day (ADR-13): a loop of its own, so no order waits for a reading.
   const balanceLoop = createEngineLoop({
-    tick: () => runBalanceReader({ adapters, encryptionKey, logger, now }),
+    tick: beating(
+      () => runBalanceReader({ adapters, encryptionKey, logger, now }),
+      createBeat({ loop: 'balance', logger, now }),
+    ),
     intervalMs: BALANCE_TICK_MS,
     logger,
   });
   balanceLoop.start();
   const mailLoop = createEngineLoop({
-    tick: () => sendDueMails({ mailer: letters, logger, webAppUrl: env.WEB_APP_URL, now }),
+    tick: beating(
+      () => sendDueMails({ mailer: letters, logger, webAppUrl: env.WEB_APP_URL, now }),
+      createBeat({ loop: 'mail', logger, now }),
+    ),
     intervalMs: MAIL_TICK_MS,
     logger,
   });

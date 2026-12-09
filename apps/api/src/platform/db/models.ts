@@ -72,3 +72,8 @@ export {
 } from '../../modules/contact/contact-message.model.js';
 export { ContactReplyModel, type ContactReply } from '../../modules/contact/contact-reply.model.js';
 export { MailOutboxModel, type MailOutbox } from '../../modules/mail-outbox/outbox.model.js';
+export {
+  OpsHeartbeatModel,
+  type OpsHeartbeat,
+} from '../../modules/ops/heartbeat/heartbeat.model.js';
+export { OpsProblemModel, type OpsProblem } from '../../modules/ops/watch/problem.model.js';

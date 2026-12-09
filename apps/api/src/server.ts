@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { createApp } from './app.js';
 import { configuredExchangeAdapters } from './exchanges/configured-adapters.js';
+import { startOpsWatch } from './modules/ops/start-ops-watch.js';
 import { parseEnv } from './platform/env.js';
 import { createLogger } from './platform/logger.js';
 import {
@@ -58,6 +59,9 @@ const start = async (): Promise<void> => {
     logger.info({ port: env.PORT, nodeEnv: env.NODE_ENV }, 'API listening');
   });
 
+  // The monitoring looks from here: the worker is one of the things it watches.
+  const opsWatch = startOpsWatch({ env, logger, adapters: exchangeAdapters });
+
   let shuttingDown = false;
   const shutdown = (signal: string): void => {
     if (shuttingDown) return;
@@ -77,6 +81,8 @@ const start = async (): Promise<void> => {
           logger.error({ err: closeError }, 'Error while closing server');
         }
         try {
+          // The look in progress finishes before the database goes away.
+          await opsWatch.stop();
           await disconnectFromDatabase();
         } catch (error) {
           logger.error({ err: error }, 'Error while closing database connection');

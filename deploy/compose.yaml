@@ -58,6 +58,14 @@ services:
     # Docker's default ten seconds could cut a send in half. After this it is killed, and the order is safe all the same - the
     # next worker reads the exchange for it before it sends it again.
     stop_grace_period: 90s
+    # The engine loop writes a file after a pass (docs/deploy.md, "Monitoring"); a worker that starts and does not work never writes it,
+    # so `up --wait` fails and update.sh goes back.
+    healthcheck:
+      test: ['CMD', 'node', 'apps/api/dist/scripts/worker-health.js']
+      interval: 10s
+      timeout: 5s
+      retries: 4
+      start_period: 60s
     depends_on:
       api:
         condition: service_healthy

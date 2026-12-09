@@ -54,6 +54,20 @@ describe('parseEnv', () => {
     expect(env.LOG_LEVEL).toBe('info');
   });
 
+  it('takes the outside monitor only as an https address, and none by default', () => {
+    expect(parseEnv({ ...valid }).OPS_HEARTBEAT_URL).toBeUndefined();
+    expect(
+      parseEnv({ ...valid, OPS_HEARTBEAT_URL: 'https://monitor.example.test/ping/a' })
+        .OPS_HEARTBEAT_URL,
+    ).toBe('https://monitor.example.test/ping/a');
+    for (const bad of ['http://monitor.example.test/ping/a', 'monitor', '']) {
+      expect(() => parseEnv({ ...valid, OPS_HEARTBEAT_URL: bad })).toThrow(/OPS_HEARTBEAT_URL/);
+    }
+    expect(() =>
+      parseEnv({ ...valid, OPS_HEARTBEAT_URL: 'http://monitor.example.test/a' }),
+    ).toThrow('OPS_HEARTBEAT_URL: must be an https address');
+  });
+
   it('parses a list of allowed origins', () => {
     const env = parseEnv({
       ...valid,
