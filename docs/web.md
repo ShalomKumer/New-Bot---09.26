@@ -243,6 +243,13 @@ It also counts (`sessionEpoch`) the changes that end every other sign-in and giv
 changed or added, two-factor turned on or off, "sign out all others" - so what was loaded about the account's
 sign-ins (the devices card) knows it is out of date.
 
+The three public forms (registration, the password-reset request, the visitor's contact form) carry a bot check (`docs/bot-check.md`).
+`api/botCheckClient.ts` asks `GET /api/bot-check` for the public key of Cloudflare's widget (`null` means the check is off); `lib/botCheck/`
+loads Cloudflare's script only when one of those forms is on the screen and holds the proof (`useBotCheck`); `dna/form/BotCheckBox.tsx` is the
+widget's place and the notice under the form; the proof travels in the `x-bot-check` header (`HttpRequestOptions.headers`, built by
+`api/botCheckHeader.ts`), as an optional last argument of `register`, `requestPasswordReset` and `sendAsVisitor`. In tests `test/fakeTurnstile.ts`
+stands in for Cloudflare's script and `test/fakeBotCheckClient.ts` is a client whose key is `null`, so a page test shows no widget unless it says so.
+
 ### Sign-out and a change of person
 
 Iron rule S9 (`docs/compliance.md`): when the person at the screen changes, nothing of the one who left stays.
