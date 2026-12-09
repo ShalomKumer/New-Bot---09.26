@@ -31,6 +31,7 @@ export const AUDIT_ACTIONS = [
   'admin.message_replied',
   'admin.message_view',
   'admin.messages_list',
+  'admin.role_revoked',
   'admin.two_factor_reset',
   'admin.user_view',
   'admin.users_list',

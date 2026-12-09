@@ -13,6 +13,7 @@
     "db:indexes": "tsx src/scripts/db-indexes.ts",
     "db:migrate:bot-owns-account": "tsx src/scripts/db-migrate-bot-owns-account.ts",
     "admin:grant": "tsx src/scripts/grant-admin.ts",
+    "admin:revoke": "tsx src/scripts/revoke-admin.ts",
     "admin:finish-deletions": "tsx src/scripts/finish-deletions.ts",
     "admin:reset-2fa": "tsx src/scripts/reset-2fa.ts",
     "signal:send": "tsx src/scripts/send-signal.ts",

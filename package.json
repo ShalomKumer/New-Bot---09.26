@@ -24,6 +24,7 @@
     "db:ping": "pnpm --filter @app/api db:ping",
     "db:indexes": "pnpm --filter @app/api db:indexes",
     "admin:grant": "pnpm --filter @app/api admin:grant",
+    "admin:revoke": "pnpm --filter @app/api admin:revoke",
     "admin:finish-deletions": "pnpm --filter @app/api admin:finish-deletions",
     "admin:reset-2fa": "pnpm --filter @app/api admin:reset-2fa",
     "signal:send": "pnpm --filter @app/api signal:send",

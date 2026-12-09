@@ -31,6 +31,7 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<AuditAction, string>> = {
   'admin.message_replied': 'תשובה בפנייה',
   'admin.message_view': 'צפייה בפנייה',
   'admin.messages_list': 'צפייה בתיבת הפניות',
+  'admin.role_revoked': 'הסרת הרשאת מנהל על ידי המפעיל',
   'admin.two_factor_reset': 'איפוס אימות דו-שלבי על ידי המפעיל',
   'admin.user_view': 'צפייה בדף של משתמש',
   'admin.users_list': 'צפייה ברשימת המשתמשים',
