@@ -124,6 +124,9 @@ own reference asks, and no other host anywhere. `scripts/deploy-files.test.mjs` 
   strictly necessary, a consent step comes first (iron rule 2) and the widget waits for it.
 - `Referrer-Policy: no-referrer` was in force in that walk. With a real key the hostname Cloudflare reports is also checked by the API, so
   a widget whose hostname list lacks the site's name makes every proof `refused`.
+- **A visitor who cannot pass the check at all** (a blocker that cannot be switched off, a browser too old for the widget) cannot register, ask for
+  a reset or write as a visitor. The page says why in words and to try another browser or network; there is no human alternative yet, because the
+  operator's contact address is still a placeholder (L11). The visible step Cloudflare may ask for is one box to tick, not a puzzle.
 - When Cloudflare is down the three forms answer `503`. The sign-in, the signed-in contact form and every other route are unaffected.
 - Adding a form: add its action to `BOT_CHECK_ACTIONS` in `@app/shared`, put `botCheck.gate('<action>')` after its `validateBody`, call
   `useBotCheck('<action>')` in the page's hook and render `BotCheckBox` in each view that holds the button, then add the route to
