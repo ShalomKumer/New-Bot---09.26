@@ -321,6 +321,19 @@ describe('the deploy script and the examples', () => {
     assert.match(update, /--wait/);
   });
 
+  it('refuses a hidden character in a setting before it builds anything', () => {
+    const check = update.indexOf('bash check-env.sh');
+
+    assert.ok(check > 0, 'update.sh runs the check of the environment files');
+    assert.ok(check > update.indexOf('api.env is missing'), 'the files are known to be there');
+    assert.ok(
+      check < update.indexOf('compose build'),
+      'nothing is built from a file that is refused',
+    );
+    // It runs with the repository's own files, from the folder of update.sh, and reads every file it is given as plain bytes.
+    assert.doesNotMatch(read('deploy/check-env.sh'), /^\s*(grep|sed|awk)\s/m);
+  });
+
   it('stops the API and the worker AFTER the build and BEFORE the index step, only when the release asks for it', () => {
     const stop = update.indexOf('stop api worker');
 

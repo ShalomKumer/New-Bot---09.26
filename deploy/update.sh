@@ -12,6 +12,8 @@ cd "$(dirname "$0")"
 
 [ -f stack.env ] || { echo "stack.env is missing: copy stack.env.example and fill it in." >&2; exit 1; }
 [ -f api.env ] || { echo "api.env is missing: copy api.env.example and fill it in." >&2; exit 1; }
+# A hidden character in a setting (a direction mark typed on a Hebrew keyboard) cannot be seen and costs a deploy, or a certificate: refuse it first.
+bash check-env.sh
 if [ -n "$(git status --porcelain)" ]; then
   echo "The working tree is not clean: deploy a commit, not a state of the files." >&2
   exit 1
