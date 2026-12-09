@@ -20,15 +20,15 @@ internet ──443──▶ Caddy ──▶ the web build (files)
                                        worker ──▶ MongoDB Atlas, and the exchange (testnet)
 ```
 
-| Part     | What it is                                                                                  | Where it is written                                   |
-| -------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| Caddy    | The certificate, http to https, the gate, the security headers, the web build, `/api` proxy | `deploy/caddy/Caddyfile`                              |
-| API      | The Express app, the same image as the worker, no published port                            | `deploy/Dockerfile` (target `api`)                    |
-| Worker   | Claims signals, fans them out, sends orders; its own process (ADR-3 of `docs/engine.md`)    | `deploy/compose.yaml`                                 |
-| Database | MongoDB Atlas, outside the machine                                                          | `docs/database.md`                                    |
-| Mail     | Amazon SES, through `platform/mail/ses-mailer.ts`                                           | `docs/email-verification.md`                          |
-| Update   | Build by commit, index step, start, wait for healthy, go back if not                        | `deploy/update.sh`                                    |
-| Checks   | Step zero of a server; a rehearsal in CI; a smoke test from outside                         | `check-server.sh`, `rehearse.sh`, `scripts/smoke.mjs` |
+| Part     | What it is                                                                                  | Where it is written                                                   |
+| -------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Caddy    | The certificate, http to https, the gate, the security headers, the web build, `/api` proxy | `deploy/caddy/Caddyfile`                                              |
+| API      | The Express app, the same image as the worker, no published port                            | `deploy/Dockerfile` (target `api`)                                    |
+| Worker   | Claims signals, fans them out, sends orders; its own process (ADR-3 of `docs/engine.md`)    | `deploy/compose.yaml`                                                 |
+| Database | MongoDB Atlas, outside the machine                                                          | `docs/database.md`                                                    |
+| Mail     | Amazon SES, through `platform/mail/ses-mailer.ts`                                           | `docs/email-verification.md`                                          |
+| Update   | Build by commit, index step, start, wait for healthy, go back if not                        | `deploy/update.sh`                                                    |
+| Checks   | Step zero of a server; a rehearsal in CI; a smoke test from outside                         | `check-server.sh`, `check-env.sh`, `rehearse.sh`, `scripts/smoke.mjs` |
 
 ## Decisions (ADR-6)
 
@@ -70,9 +70,23 @@ Run on this machine (Windows, no Docker) with the real files:
 - The built site in a browser under the real policy: the page, the fonts and `theme.js` load, the saved dark theme is applied before the first paint,
   no violation is reported.
 
-**Not run:** the images. There is no Docker on this machine, so `deploy/Dockerfile` and `deploy/compose.yaml` have not been built or started, and
-`deploy/update.sh`, `compose.sh`, `check-server.sh` and `rehearse.sh` have only been syntax-checked. The first run of all of it is CI's job `images, boot and
-smoke` (`deploy/rehearse.sh`: the real compose file with a database added by `compose.rehearsal.yaml`, and the real `update.sh`, then the smoke test), then the server's. Nothing was sent by SES (it needs the domain and the key). No real exchange key was used.
+**Not run on that machine:** the images. There was no Docker there, so `deploy/Dockerfile` and `deploy/compose.yaml` were not built or started, and
+`deploy/update.sh`, `compose.sh`, `check-server.sh` and `rehearse.sh` were only syntax-checked. Their first run was CI's job `images, boot and
+smoke` (`deploy/rehearse.sh`: the real compose file with a database added by `compose.rehearsal.yaml`, and the real `update.sh`, then the smoke test), then the server's.
+
+**Run on the server since** (`chore/server-first-run` records it, 2026-12-09):
+
+- **2026-12-07.** `check-server.sh` passed on the Lightsail machine. The first `update.sh` built the images (their first build outside CI) and ended with `Deployed 8751ed337d97`, the API, the worker and Caddy healthy.
+  The certificate was refused at first: an invisible direction mark, typed with the Hebrew keyboard, sat before the address in `ACME_EMAIL`, so both certificate authorities refused the contact. It was found in Caddy's log
+  (`bash deploy/compose.sh logs caddy`) and removed; `deploy/check-env.sh` now refuses such a character before anything is built. After that the site was live over HTTPS, checked from outside: a Let's Encrypt
+  certificate valid to 2027-03-07, TLS 1.3, `308` from http to https, the gate's `401` with the security headers, and the stranger's half of the smoke test (13 checks, the dot segment `401`).
+- **2026-12-08.** The first account registered, a verification mail from SES arrived, the first admin (with two-factor on) was made. The first real TradingView alert reached the route and was refused as `symbol_mismatch` (a mistyped pair: the
+  exchange is asked about it now, `feature/strategy-symbol-check`); the next one was recorded as a signal, so the route works from outside, through the gate's exception and the address allowlist, into the database.
+- **2026-12-09.** The update to `133c71f` (the monitoring) ended with `Deployed 133c71f357fa`, the three services healthy and the two new collections' indexes made; the worker's new health check passed on a real server for the first time
+  (reported from the deploy log by the session that helped the user, not run by this branch). From outside the same day: the certificate verifies, http gives `308`, HSTS is sent.
+
+**Still not run:** a rollback (`update.sh`'s way back), a monitoring mail from the real server (SES is in its sandbox: only a verified address receives mail), the operator's half of the smoke test, one restore (step 12), a real
+exchange key (`live-check`). Nothing has been sent to the real exchange.
 
 ## What the person who sets the server up does
 
@@ -108,7 +122,8 @@ Prices and terms change: check them on the provider's page at the time.
 2. The firewall of the provider: 22 from the user's own address only, 80 and 443 from anywhere. No other port. Switch IPv6 off for the instance.
 3. Install Docker with Compose and git. Clone the repository.
 4. `bash deploy/check-server.sh` - **step zero.** It prints the address Binance sees, whether the testnet and the real exchange answer from it
-   (a `451` means the place is refused: choose another), the clock difference from the exchange, and the tools. Do not go on with a `FAIL`.
+   (a `451` means the place is refused: choose another), the clock difference from the exchange, the tools and the firewall. `ufw status` answers only to root, so it is asked through `sudo -n` (no
+   password prompt); when that is not possible the line says what to run, and prints no error. On Lightsail the provider's own firewall is the one that counts. Do not go on with a `FAIL`.
 
 ### 3. The name
 
@@ -140,10 +155,12 @@ password is a long random one; its hash is made with `docker run --rm -it caddy:
 
 ### 8. Deploy
 
-`bash deploy/update.sh`. It refuses a working tree that is not clean, builds the images tagged with the commit, runs the index step on the database
+`bash deploy/update.sh`. It first runs `deploy/check-env.sh` over `stack.env` and `api.env`, which refuses a setting with a character that is not plain ASCII (an invisible direction mark from the Hebrew
+keyboard, a tab, a carriage return from a Windows editor, a byte-order mark) and names the file, the line and the setting, never its value: type that setting again on the server. It refuses a working tree that is not clean, builds the images tagged with the commit, runs the index step on the database
 (the server and the worker refuse to start in production until the indexes exist), starts the stack, waits until every service is healthy, and
 records the commit as the last good one. When the new stack does not become healthy it starts the last good one again and exits with a failure.
-Do not remove the last good images.
+Do not remove the last good images. When the site answers no HTTPS after a deploy, read Caddy's log first (`bash deploy/compose.sh logs caddy`): a certificate refused for its contact address, or for a
+host name that does not point at this machine, is written there.
 
 ### 9. The first admin
 
@@ -156,8 +173,17 @@ bash deploy/compose.sh run --rm --no-deps api node apps/api/dist/scripts/grant-a
 `deploy/compose.sh` is `docker compose` for the stack that is deployed: the same files and `stack.env`, and the tag of the last good deploy. The compose file refuses to
 start without `IMAGE_TAG`, so a bare `docker compose` in a fresh shell stops at once; every command of this guide goes through the wrapper (it needs one finished deploy).
 
-(Scripts run as `node apps/api/dist/scripts/<name>.js` - the image has no `tsx`. The same for `reset-2fa.js` and `finish-deletions.js`.) An admin needs
+(Scripts run as `node apps/api/dist/scripts/<name>.js` - the image has no `tsx`. The same for `reset-2fa.js`, `finish-deletions.js` and `revoke-admin.js`.) An admin needs
 two-factor on, and a Google-only account must add a password first.
+
+To turn an admin back into a person - an account made an admin by mistake - never edit the database by hand; run the other half:
+
+```bash
+bash deploy/compose.sh run --rm --no-deps api node apps/api/dist/scripts/revoke-admin.js <email>
+```
+
+It refuses to take the role from the last admin who can act (active, with two-factor on): make another account an admin first. Nothing else about the account changes (its sessions, bots and two-factor stay as
+a person's), and the change is written to the security log as `admin.role_revoked` under that account, with no address.
 
 ### 10. The smoke test, from the user's own machine
 
@@ -266,12 +292,14 @@ sent by the worker, so a mail about a dead worker cannot go through its outbox.
   either, although its worker runs - look at `bash deploy/compose.sh ps` and the log before doing anything.
 - **Never release the static IP.** **Never lose `ENCRYPTION_KEY`.** Never open Atlas to `0.0.0.0/0`. Never put a real exchange key in a `.env` of a machine that
   is not the server. Never publish a port of a service but Caddy's.
-- **Pinning:** the base images are floating tags (`node:22-bookworm-slim`, `caddy:2-alpine`). Pin them by digest from the machine that builds them once
-  the first build has been seen to work, and update the digests on purpose.
+- **Pinning (2026-12-09):** the base images of `deploy/Dockerfile` are pinned as `tag@sha256:<digest>` (`node:22-bookworm-slim` for the build and the API, `caddy:2-alpine`), and a tripwire in `scripts/deploy-files.test.mjs` fails for a `FROM` that is not.
+  The caddy digest is the one the server already ran; the node one is the registry's digest of the tag on the day it was pinned (the server keeps no local copy of it), and CI's rehearsal is the first build that used it. Both are the digest of the
+  multi-platform index, the one `docker buildx imagetools inspect <tag>` or the registry's `Docker-Content-Digest` header gives. **Moving to a newer image is a decision:** look up the new digest, change it in the Dockerfile, let CI build it, then deploy. A
+  security fix of Debian or Alpine does not reach the site until that is done, so look at it now and then. Not pinned: `mongo:7` of the CI rehearsal and the `caddy:2-alpine` of the rehearsal's own hash command - play data, thrown away with the run.
 
 ## Known limits, said plainly
 
-- The images, the compose file, `update.sh` and the rehearsal have not run (above). The first CI run may find faults in them.
+- The images, the compose file, `update.sh` and the rehearsal have run, in CI and on the server (above). What has not run is the way back, in the next two points.
 - **A release that changes a declared index** and then fails its health check is rolled back by `update.sh` after the old image has put the old indexes back (the new index step
   dropped what the new code no longer declares, and the old code refuses to start without its own). That path has never run; look at the log before trusting it.
 - **No cap on an order, on purpose** (the user, 2026-11-25): a bot of the real market buys with all the free USDT of its sub-account and sells all of its coin, whatever the amount. What is left of the guards: the owner gate, the key's own permissions and its IP lock, the unique indexes, and the question to the exchange before anything is sent twice. A main-account key pasted by mistake would be traded in full.
@@ -282,6 +310,6 @@ sent by the worker, so a mail about a dead worker cannot go through its outbox.
   password. A hash of a lower cost made by another tool works the same (Caddy accepts any bcrypt hash); a real limit needs an edge in front of the site (a later step).
 - One machine, one instance. What watches it, and what it cannot see, is "Monitoring" above; the worker's health check and the monitoring's mails have not run on a server yet.
 - HSTS is sent with `preload`, but the site is not submitted to the browsers' preload list: that is permanent for the domain and the user's decision.
-- **The privacy policy still has blanks** for the hosting provider, the mail provider and the region (`[שם ספק האחסון - למילוי]`, ...). They are filled, with a new
-  version of the policy (everyone is asked again), when the accounts exist and the facts are true - not before (iron rule H1). Likewise the operator's own details (L11).
+- **The privacy policy names the hosting provider (Amazon Web Services, Lightsail), the database (MongoDB Atlas) and the mail provider (Amazon SES), all in Frankfurt, since 2026-12-09** (version `2026-12-09`; everyone was asked again
+  - the owner's was the only account). Still blanks, and not to be guessed (iron rule H1): the operator's own details (L11), the provider of the inbox the operator answers from, the transfer mechanism (the lawyer's) and the days to answer a right.
 - Not decided here: whether trading the owner's own account alone is enough in law. That is the lawyer's call (`docs/legal.md`, "Before launch").

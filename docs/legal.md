@@ -188,7 +188,10 @@ None of this is code, and none of it is decided here. It is the operator's to cl
 real user (`docs/roadmap.md`):
 
 - A lawyer reviews the three texts and fills the `[placeholders]` (the operator's name, address and privacy contact,
-  the hosting region, the retention periods, the limit of liability, the court).
+  the retention periods, the limit of liability, the court). **Filled on 2026-12-09** (`chore/server-first-run`, privacy version
+  `2026-12-09`, everyone asked again): the hosting provider (Amazon Web Services, Lightsail), the database provider (MongoDB Atlas),
+  the mail provider (Amazon SES) and the region (Frankfurt), once the accounts existed and the facts were true (iron rule H1). Still
+  blank: the provider of the inbox the operator answers from, and the transfer mechanism, which is the lawyer's.
 - **Licensing:** whether a service that copies trading signals into other people's accounts is a regulated activity -
   portfolio management (Israel Securities Authority), a financial-asset service provider (Capital Market Authority),
   MiCA if there are users in the EU. The texts say "no advice" and "no custody"; they do not answer this.
