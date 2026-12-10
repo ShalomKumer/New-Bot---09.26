@@ -8,7 +8,7 @@ import { TALL } from './boardLayout.js';
 import { ExchangeTags } from './ExchangeTag.js';
 
 /** The width of the words under a square tile, centred on it. */
-const WORD_WIDTH = 80;
+const WORD_WIDTH = 72;
 
 /**
  * The tall drawing of the board, below 1024 px: the strategy as a square on top, the site under it, and the four bots in one row of

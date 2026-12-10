@@ -24,7 +24,7 @@ const ThemeRow = () => {
 };
 
 /**
- * The menu of a narrow screen: the sections of the page, and (under 400 px, where the bar has no room for its button) the theme
+ * The menu of a narrow screen: the sections of the page, and (under 360 px, where the bar has no room for its button) the theme
  * switch. Sign-in and register are in the bar at every width, so they are not here. The caller opens and closes it and jumps.
  */
 export const VisitorBarMenu = ({
@@ -44,7 +44,7 @@ export const VisitorBarMenu = ({
         </a>
       </li>
     ))}
-    <li className="mt-1 border-t border-line pt-2 min-[400px]:hidden">
+    <li className="mt-1 border-t border-line pt-2 min-[360px]:hidden">
       <ThemeRow />
     </li>
   </ul>

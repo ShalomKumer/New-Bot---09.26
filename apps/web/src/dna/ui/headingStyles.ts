@@ -6,7 +6,8 @@ export const CARD_HEADING = 'text-field font-semibold';
 
 /**
  * What a heading needs to be a place a link lands (the visitor's bar, `jumpToSection`): the focus can reach it without making it a
- * tab stop (the heading also carries `tabIndex={-1}`), no outline is drawn on a heading, and the floating bar - 64 px and the 14 px
- * above it - does not cover it once it is scrolled to the top of the screen.
+ * tab stop (the heading also carries `tabIndex={-1}`), no outline is drawn on a heading, and the floating bar - 66 px and the 14 px
+ * above it, so its lower edge is 80 px down - does not cover it once it is scrolled to the top of the screen. The page already keeps
+ * 72 px (`scroll-padding-top`, `globals.css`) and this adds 32: the heading stops 104 px down, 24 px under the bar.
  */
-export const JUMP_TARGET = 'scroll-mt-28 outline-none';
+export const JUMP_TARGET = 'scroll-mt-8 outline-none';

@@ -20,7 +20,7 @@ import { VisitorBarMenu } from './VisitorBarMenu.js';
 const SECTIONS_IN_BAR = 'min-[880px]';
 
 // "התחברות" is a word of the bar, not a pill with a fill: 44 px high, and narrower below 400 px so the mark, the two ways in and the
-// menu button fit at 320 px (the theme switch is in the menu there).
+// menu button fit at 320 px (the theme switch is in the menu there, under 360 px).
 const signInLink =
   'press-motion inline-flex min-h-11 shrink-0 items-center rounded-full px-3 text-label font-semibold text-ink hover:bg-surface-2 min-[400px]:px-4';
 
@@ -71,7 +71,7 @@ export const VisitorBar = () => {
             <Link to="/register" className={buttonClassName('primary', 'shrink-0', 'compact')}>
               {HOME_BAR_WORDS.register}
             </Link>
-            <div className="max-[399px]:hidden">
+            <div className="max-[359px]:hidden">
               <ThemeButton />
             </div>
             <button

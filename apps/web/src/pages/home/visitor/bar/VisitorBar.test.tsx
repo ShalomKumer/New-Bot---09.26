@@ -103,12 +103,12 @@ describe('VisitorBar (docs/design/home.md, "The opening of 2026-12-10")', () => 
     );
   });
 
-  it('turns the theme with its button in the bar, which leaves the bar under 400 px', async () => {
+  it('turns the theme with its button in the bar, which leaves the bar under 360 px', async () => {
     renderBar();
     const nav = within(screen.getByRole('navigation', { name: 'ראשי' }));
 
     const button = nav.getByRole('button', { name: 'מצב כהה' });
-    expect(button.parentElement).toHaveClass('max-[399px]:hidden');
+    expect(button.parentElement).toHaveClass('max-[359px]:hidden');
     await userEvent.click(button);
     expect(document.documentElement).toHaveClass('dark');
   });
@@ -132,13 +132,13 @@ describe('VisitorBar (docs/design/home.md, "The opening of 2026-12-10")', () => 
     );
   });
 
-  it('holds the theme switch in the menu as a row that shows only under 400 px, and it turns the theme too', async () => {
+  it('holds the theme switch in the menu as a row that shows only under 360 px, and it turns the theme too', async () => {
     renderBar();
     await userEvent.click(menuButton());
     const menu = within(document.getElementById('visitor-menu') as HTMLElement);
 
     const row = menu.getByRole('button', { name: 'מצב כהה' });
-    expect(row.closest('li')).toHaveClass('min-[400px]:hidden');
+    expect(row.closest('li')).toHaveClass('min-[360px]:hidden');
     await userEvent.click(row);
     expect(document.documentElement).toHaveClass('dark');
     expect(menu.getByRole('button', { name: 'מצב בהיר' })).toHaveAttribute('aria-pressed', 'true');

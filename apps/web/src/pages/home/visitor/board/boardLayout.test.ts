@@ -18,7 +18,8 @@ describe('the layout of the board (docs/design/home.md, "The opening of 2026-12-
   it('draws the wide board in a box that fits the page’s column from 1024 px, and never scales it', () => {
     // `PageShell`'s main is 1024 px with 16 px on each side: 992 px of room at the width where the wide board starts.
     expect(WIDE.width).toBeLessThanOrEqual(992);
-    expect(TALL.width).toBeLessThanOrEqual(340);
+    // ...and the tall one fits a 320 px screen: 16 px of the page on each side leaves 288.
+    expect(TALL.width).toBeLessThanOrEqual(288);
   });
 
   it.each(SHAPES)('keeps every box of the %s board inside it', (_name, shape) => {

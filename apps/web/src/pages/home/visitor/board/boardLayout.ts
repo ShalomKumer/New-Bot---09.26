@@ -57,22 +57,23 @@ export const WIDE: BoardShape = {
 
 /**
  * The tall drawing, below 1024 px: the strategy on top, the site under it, and the four bots in one row of square tiles, the first at
- * the right. The words under the tiles are short (`HOME_BOARD.targets[].short`).
+ * the right. It is 288 px wide, the room a 320 px screen leaves (the page's 16 px on each side), so nothing is scaled or squeezed and no
+ * screen needs a sideways scroll (WCAG 1.4.10). The words under the tiles are short (`HOME_BOARD.targets[].short`).
  */
 export const TALL: BoardShape = {
-  width: 340,
+  width: 288,
   height: 510,
-  strategy: { left: 134, top: 0, width: 72, height: 72 },
-  signalWire: 'M170 122 C160 140 160 156 170 170',
-  signalWord: { left: 184, top: 136 },
-  hub: { left: 106, top: 178, width: 128, height: 128 },
+  strategy: { left: 108, top: 0, width: 72, height: 72 },
+  signalWire: 'M144 122 C134 140 134 156 144 170',
+  signalWord: { left: 158, top: 136 },
+  hub: { left: 80, top: 178, width: 128, height: 128 },
   targets: [
-    { left: 276, top: 370, width: 64, height: 64, wire: 'M184 312 C200 340 300 334 308 362' },
-    { left: 184, top: 370, width: 64, height: 64, wire: 'M176 312 C182 336 212 340 216 362' },
-    { left: 92, top: 370, width: 64, height: 64, wire: 'M164 312 C158 336 128 340 124 362' },
-    { left: 0, top: 370, width: 64, height: 64, wire: 'M156 312 C140 340 40 334 32 362' },
+    { left: 228, top: 370, width: 60, height: 60, wire: 'M158 312 C174 340 252 334 258 362' },
+    { left: 152, top: 370, width: 60, height: 60, wire: 'M150 312 C156 336 178 340 182 362' },
+    { left: 76, top: 370, width: 60, height: 60, wire: 'M138 312 C132 336 110 340 106 362' },
+    { left: 0, top: 370, width: 60, height: 60, wire: 'M130 312 C114 340 36 334 30 362' },
   ],
-  exchange: { left: 0, top: 476, width: 340 },
+  exchange: { left: 0, top: 476, width: 288 },
 };
 
 /** How far a wire stops short of the tile it ends at, so its arrow head is seen and not hidden under the tile's border. */
