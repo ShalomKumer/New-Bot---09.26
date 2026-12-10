@@ -8,6 +8,11 @@ describe('a spot account', () => {
     expect(isSpotAccount({ permissions: ['MARGIN', 'SPOT'], accountType: 'SPOT' })).toBe(true);
   });
 
+  it('is one that lists SPOT whatever odd type it names: the type only ever adds a way in', () => {
+    expect(isSpotAccount({ permissions: ['SPOT'], accountType: null })).toBe(true);
+    expect(isSpotAccount({ permissions: ['SPOT'], accountType: 7 })).toBe(true);
+  });
+
   it('is one of type SPOT in a trade group, which lists the group and not SPOT: the reply of a real sub-account on 2026-12-10', () => {
     expect(isSpotAccount({ permissions: ['TRD_GRP_082'], accountType: 'SPOT' })).toBe(true);
     expect(
@@ -27,6 +32,13 @@ describe('not a spot account', () => {
     expect(isSpotAccount({ permissions: ['TRD_GRP_082'], accountType: 'MARGIN' })).toBe(false);
     expect(isSpotAccount({ permissions: ['TRD_GRP_082'], accountType: 'spot' })).toBe(false);
   });
+
+  it.each([null, 5, ['SPOT'], { type: 'SPOT' }])(
+    'is one in a trade group whose type is not the string SPOT but %j',
+    (odd) => {
+      expect(isSpotAccount({ permissions: ['TRD_GRP_082'], accountType: odd })).toBe(false);
+    },
+  );
 
   it.each([
     'TRD_GRP_',

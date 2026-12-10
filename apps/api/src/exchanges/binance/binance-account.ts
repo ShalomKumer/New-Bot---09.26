@@ -37,8 +37,9 @@ const accountSchema = z.object({
   canWithdraw: z.boolean(),
   uid: binanceId({ atLeast: 1n }),
   permissions: z.array(z.string()),
-  // Read only to tell a spot account in a trade group (`isSpotAccount`); a reply without it is not refused for that, it just is not one.
-  accountType: z.string().optional(),
+  // Read only as a sign of a spot account in a trade group (`isSpotAccount`): any value is taken, and only the exact "SPOT" counts, so an odd
+  // or missing type never turns a reply that was readable before into `unknown`.
+  accountType: z.unknown().optional(),
 });
 
 const decimalString = z.string().refine(isDecimalString, 'must be a plain decimal number');

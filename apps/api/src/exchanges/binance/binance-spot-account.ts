@@ -1,10 +1,13 @@
 /** A trade group of Binance's, the whole entry: `TRD_GRP_` and digits, nothing before or after. */
 const TRADE_GROUP = /^TRD_GRP_\d+$/;
 
-/** The two fields of `GET /api/v3/account` that say which market an account is on. */
+/**
+ * The two fields of `GET /api/v3/account` that say which market an account is on. The type is read as it comes: it is only ever a sign FOR a
+ * spot account, so a value that is missing, `null` or not a string just is not that sign - it never makes the whole reply unreadable.
+ */
 export interface AccountMarketFields {
   readonly permissions: readonly string[];
-  readonly accountType?: string | undefined;
+  readonly accountType?: unknown;
 }
 
 /**
