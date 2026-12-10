@@ -5,16 +5,16 @@ import { SITE_NAME } from '../../../lib/site.js';
 import { FactCards } from './FactCards.js';
 import { GateCard } from './GateCard.js';
 import { HelpSection } from './HelpSection.js';
-import { RiskNote } from './RiskNote.js';
 import { StepStickers } from './StepStickers.js';
 
-/** The column the notice and the risk share with the card above them: 640 px, in the middle. */
+/** The column the notice shares with the card below it: 640 px, in the middle. */
 const COLUMN = 'mx-auto w-full max-w-[640px]';
 
 /**
- * The home page of a visitor (docs/design/home.md, round 1): the notice that the service is still being built, the gate (Or over
- * the card with the site's name, the sentence and the way in), the risk straight under it, then how it works, what to know and where
- * to ask. The header and the footer are the shell's. The tab says the site's name.
+ * The home page of a visitor (docs/design/home.md, round 1): the service notice while its switch is on, the gate (Or over the card
+ * with the site's name, the sentence and the way in), then how it works, what to know and where to ask. The risk card that stood
+ * under the gate was taken off on 2026-12-10 (the owner's decision); the risk is still told in the facts, in the footer's link and
+ * in the document a person accepts when registering. The header and the footer are the shell's. The tab says the site's name.
  */
 export const VisitorHome = () => (
   <PageShell title={SITE_NAME}>
@@ -25,10 +25,6 @@ export const VisitorHome = () => (
         </div>
       )}
       <GateCard />
-      {/* Pulled up a little: the gap above is meant for the space between sections, and the risk belongs to the card. */}
-      <div className={`${COLUMN} -mt-3`}>
-        <RiskNote />
-      </div>
       <StepStickers />
       <FactCards />
       <HelpSection />

@@ -11,7 +11,6 @@ import {
   HOME_NOTICE,
   HOME_PENDING_LINK,
   HOME_PENDING_NOTICE,
-  HOME_RISK_LINK,
   HOME_STEPS,
 } from './content.js';
 
@@ -23,7 +22,6 @@ const allText = (): string[] => [
   ...Object.values(HOME_HEADINGS),
   ...Object.values(HOME_HELP_LINKS),
   HOME_HELP_TEXT,
-  HOME_RISK_LINK,
   HOME_PENDING_NOTICE,
   HOME_PENDING_LINK,
 ];
