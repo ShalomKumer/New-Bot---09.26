@@ -146,15 +146,18 @@ person and through the whole log. Two things answer that, apart from each other:
   `admin.audit_list`, `admin.messages_list` and `admin.message_view` in the security log (failures too - a run of misses on ids is what a walk through the
   accounts looks like; the consents report is not counted, it names nobody) and mails every active, verified admin (rows 25 and 26 of
   `docs/design/emails.md`). The problem holds a count and names nobody; the log says which account looked, and in what (`/admin/audit`, by account). It ends by
-  itself an hour after the last look. A look at the log with both an account and a person filter is written twice (one entry for each person it names), so it
-  counts twice. Because any open problem stops the sign of life to the outside service (ADR-14), an alarm raises that service's alert too.
+  itself when the last hour holds 60 looks or fewer. A look at the log with both an account and a person filter is written twice (one entry for each person it names), so it
+  counts twice. It is no fault of the site, so unlike a fault it does not stop the sign of life to the outside service (`docs/deploy.md`, ADR-14): the admins are mailed, and a real outage during the alarm is still reported.
 
 **Said plainly.** A page is 50 people, so 100 requests in 15 minutes still let a thief read thousands of people: the budget slows a stolen session, the alarm
 tells within a minute of the sixty-first look, and two-factor on every admin is what keeps it from being stolen at all. With one admin the thief and the owner
 share the budget, so a thief who spends it closes the owner's windows for up to 15 minutes; the way back - change the password and end every sign-in - is on the
 account page and outside the budget. Reading the log to investigate adds to the alarm's own count. The count is in this process's memory (one API instance,
 `docs/deploy.md`): a restart gives a fresh budget, while the alarm reads the log and does not forget. The owner's own very busy hour will mail every admin, the owner
-included: the mail is a question, and "it was me" is an answer.
+included: the mail is a question, and "it was me" is an answer. There is one alarm at a time: while it is open, a second account's looks, or a climb from 61 to 400
+looks, mail nobody again until the count falls to 60 or less - read the log. The budget is a fixed window, so across the edge of two windows up to about 200 requests
+can come close together, and a request it refused leaves no trace in the log. The support's two writes (a reply, marking handled) have no budget and no alarm of their
+own, only the server's global limit: a stolen session could write many replies signed "התמיכה" into conversations it has looked at, and that is the next thing to limit if it matters.
 
 ## The security log
 

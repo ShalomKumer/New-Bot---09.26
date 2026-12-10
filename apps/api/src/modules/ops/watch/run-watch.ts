@@ -22,7 +22,8 @@ export interface WatchDependencies {
 }
 
 /**
- * One look of the monitoring: what is wrong, written down and told. `healthy` says that no problem is open after it. A look that
+ * One look of the monitoring: what is wrong, written down and told. `healthy` says that no fault of the site is open after it (the alarm of an
+ * admin's looks is a problem to tell, not a fault). A look that
  * cannot read the database throws and changes nothing, so no problem is ever closed by a failure to see it.
  */
 export const runWatch = async ({
@@ -46,5 +47,10 @@ export const runWatch = async ({
   ];
   await recordProblems({ found: [...silent.found, ...rest], unsure: silent.unsure }, at);
   await tellProblems({ now: at, tell });
-  return { healthy: (await OpsProblemModel.exists({ open: true })) === null };
+  // A security alarm (an admin account's looks) is not a fault of the site: the admins are mailed, and the sign of life to the outside
+  // service goes on, so that a real outage during the alarm is still reported and the outside monitor is not made to cry wolf.
+  return {
+    healthy:
+      (await OpsProblemModel.exists({ open: true, kind: { $ne: 'admin_looks_heavy' } })) === null,
+  };
 };

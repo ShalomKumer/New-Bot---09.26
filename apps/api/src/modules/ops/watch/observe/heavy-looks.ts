@@ -8,8 +8,8 @@ import type { Problem } from '../problem.types.js';
 
 /**
  * The busiest admin account's looks at people in the last hour, read from the security log (every look is written there BEFORE it is
- * answered, so nothing is missed and nothing new is stored). More than `HEAVY_LOOKS_PER_HOUR` is a problem, and it ends by itself an
- * hour after the last of the looks. Failures count too: a run of misses on ids is what a walk through the accounts looks like. The
+ * answered, so nothing is missed and nothing new is stored). More than `HEAVY_LOOKS_PER_HOUR` is a problem, and it ends by itself when the
+ * last hour holds that many or fewer (looks spread over time end it sooner than an hour after the last one). Failures count too: a run of misses on ids is what a walk through the accounts looks like. The
  * problem holds the count and names nobody - the log says which account, and in what. A look at the log with both an account and a
  * person filter is written twice (one entry for each person it names), so such a look counts twice.
  */

@@ -9,8 +9,9 @@ import {
   useMemoryMongo,
 } from '../../test/helpers.js';
 import { AuditLogModel } from '../audit/audit-log.model.js';
+import { ContactMessageModel } from '../contact/contact-message.model.js';
 import { UserModel } from '../users/user.model.js';
-import { ADMIN_LOOK_BUDGET } from './admin-looks.constants.js';
+import { ADMIN_LOOK_BUDGET, COUNTED_LOOK_ACTIONS } from './admin-looks.constants.js';
 
 useMemoryMongo();
 
@@ -132,4 +133,33 @@ describe('the budget of the operator’s looks at people', () => {
     expect(waiting.status).toBe(200);
     expect(typeof waiting.body.count).toBe('number');
   }, 120_000);
+});
+
+describe('the looks the alarm counts', () => {
+  it('are exactly what the windows on people write to the security log: a new look cannot slip past the alarm', async () => {
+    const admin = await makeAdmin();
+    const message = await ContactMessageModel.create({
+      email: 'visitor@example.com',
+      topic: 'account',
+      message: 'לא קיבלתי את המייל לאימות הכתובת',
+    });
+    // One real look through every window, on the app whose limits are off.
+    for (const path of [
+      '/api/admin/users',
+      `/api/admin/users/${admin.userId}`,
+      `/api/admin/bot-numbers/${admin.userId}`,
+      '/api/admin/audit',
+      '/api/admin/consents',
+      '/api/admin/messages',
+      `/api/admin/messages/${message._id.toString()}`,
+    ]) {
+      const res = await request(setupApp).get(path).set('Cookie', admin.cookie);
+      expect(res.status, path).toBe(200);
+    }
+    const written = (await AuditLogModel.distinct('action', { actorUserId: admin.userId })).filter(
+      (action: string) => action.startsWith('admin.'),
+    );
+    // Every look is counted by the alarm, but the consents report, which holds counts and names nobody.
+    expect([...written].sort()).toEqual([...COUNTED_LOOK_ACTIONS, 'admin.consents_report'].sort());
+  }, 60_000);
 });

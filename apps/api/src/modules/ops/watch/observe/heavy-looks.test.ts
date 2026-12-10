@@ -94,6 +94,12 @@ describe('the admin looks that are too many for an hour', () => {
     expect(await observeHeavyLooks(NOW)).toEqual([{ kind: 'admin_looks_heavy', count: 61 }]);
   });
 
+  it('leaves a look of exactly 60 minutes ago out of the hour', async () => {
+    const admin = new Types.ObjectId();
+    await seed(admin, 'admin.users_list', 100, ago(60 * MINUTE));
+    expect(await observeHeavyLooks(NOW)).toEqual([]);
+  });
+
   it('ends by itself: the same looks an hour later are no problem', async () => {
     const admin = new Types.ObjectId();
     await seed(admin, 'admin.users_list', 80);

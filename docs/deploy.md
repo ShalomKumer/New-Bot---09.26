@@ -336,7 +336,7 @@ sent by the worker, so a mail about a dead worker cannot go through its outbox.
   that did not leave is tried on the next pass; a start of the same problem waits an hour after the last one.
 - **A sign of life outside** (`OPS_HEARTBEAT_URL`, optional, https): asked every 5 minutes, only while no problem is open. **The user decided on
   2026-12-08 that any open problem stops it**, so an exchange that is down for over half an hour (the testnet too) or a mail that was given up (for a
-  day) also raises the outside service's alert - and so does an alarm of the admin's looks (`docs/admin.md`, "A stolen admin session").
+  day) also raises the outside service's alert; an alarm of the admin's looks does not (it is no fault of the site: `docs/admin.md`, "A stolen admin session").
 
 **Rejected:** opening the health routes to a prober outside (the gate stays shut, and no new address exists); reporting through the outbox.
 
