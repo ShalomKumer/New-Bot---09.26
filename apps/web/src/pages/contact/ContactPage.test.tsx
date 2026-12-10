@@ -152,11 +152,10 @@ describe('ContactPage - a visitor', () => {
     await fill({ topic: 'accessibility' });
     await userEvent.click(submit());
     await waitFor(() => expect(client.sendAsVisitor).toHaveBeenCalledTimes(1));
-    expect(client.sendAsVisitor).toHaveBeenCalledWith({
-      email: 'dana@example.com',
-      topic: 'accessibility',
-      message: MESSAGE,
-    });
+    expect(client.sendAsVisitor).toHaveBeenCalledWith(
+      { email: 'dana@example.com', topic: 'accessibility', message: MESSAGE },
+      undefined,
+    );
   });
 
   it('refuses an empty form without calling the API, and puts focus on the first thing to fix', async () => {
@@ -219,11 +218,11 @@ describe('ContactPage - a visitor', () => {
     await userEvent.click(submit());
 
     await waitFor(() => expect(client.sendAsVisitor).toHaveBeenCalledTimes(1));
-    expect(client.sendAsVisitor).toHaveBeenCalledWith({
-      email: 'dana@example.com',
-      topic: 'exchange',
-      message: MESSAGE,
-    });
+    // The check is off in this test, so no proof goes with it.
+    expect(client.sendAsVisitor).toHaveBeenCalledWith(
+      { email: 'dana@example.com', topic: 'exchange', message: MESSAGE },
+      undefined,
+    );
     expect(client.sendAsAccount).not.toHaveBeenCalled();
   });
 

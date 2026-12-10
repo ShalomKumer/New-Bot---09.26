@@ -4,6 +4,7 @@ import type { Connection } from '../../api/botsClient.js';
 import { ApiError } from '../../api/http.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
+import { useRealMoneyProof } from '../../trading/realMoney/useRealMoneyProof.js';
 import type { SwitchFailure } from './SwitchConfirm.js';
 import type { Load, Checked } from './switchFlow.js';
 
@@ -23,6 +24,8 @@ export const useSwitchAccountPage = () => {
   const [failure, setFailure] = useState<SwitchFailure | null>(null);
   const [moved, setMoved] = useState<Connection | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // The password and the code a bot of the real exchange is moved with: typed on the confirmation, sent once, never kept.
+  const proof = useRealMoneyProof();
 
   // A check that was in flight when the user left must not carry them back into the flow.
   const alive = useRef(true);
@@ -84,6 +87,7 @@ export const useSwitchAccountPage = () => {
     setFailure,
     moved,
     setMoved,
+    proof,
     alive,
   };
 };

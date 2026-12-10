@@ -2,18 +2,22 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { invalidFieldsOf } from '../../api/fieldErrors.js';
 import { ApiError } from '../../api/http.js';
+import { isBotCheckError } from '../../api/botCheckErrors.js';
 import { describeError, SECRET_IN_MESSAGE } from '../../api/messages.js';
 import { useAnnounce } from '../../contexts/AnnouncerContext.js';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { CONTACT_SENT } from '../../contact/content.js';
 import { useContactClient } from '../../contexts/ContactClientContext.js';
 import { focusPageHeading } from '../../lib/focusPageHeading.js';
+import { useBotCheck } from '../../lib/botCheck/useBotCheck.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import { validateEmail } from '../../lib/validation/email.js';
 import { isTopic, validateMessage, validateTopic } from './validation.js';
 
 /** The limit per IP and the limit per account both answer 429, so the words do not say which, nor for how long. */
 const TOO_MANY = 'נשלחו יותר מדי פניות בזמן קצר. אפשר לנסות שוב מאוחר יותר';
+/** What follows the words of a failed bot check: a person with an account is never stopped by it, because their form has no check. */
+const BOT_CHECK_WAY_AROUND = 'אם יש לכם חשבון, אפשר להתחבר ולכתוב משם.';
 interface Errors {
   readonly email?: string | undefined;
   readonly topic?: string | undefined;
@@ -39,6 +43,8 @@ export const useContactPage = () => {
   const [sent, setSent] = useState(false);
   const [failures, setFailures] = useState(0);
   const { formRef, focusFirstInvalid } = useFocusFirstInvalid();
+  /** The check that keeps bots out of a visitor's form (docs/bot-check.md). A signed-in account's form has none: its place is not drawn. */
+  const botCheck = useBotCheck('contact');
 
   // The form is replaced by the confirmation: hand the focus to the page, not to nowhere.
   useEffect(() => {
@@ -66,8 +72,11 @@ export const useContactPage = () => {
     setSubmitting(true);
     try {
       const text = message.trim();
-      if (user === null) await client.sendAsVisitor({ email: email.trim(), topic, message: text });
-      else await client.sendAsAccount({ topic, message: text });
+      if (user === null) {
+        await botCheck.withProof((proof) =>
+          client.sendAsVisitor({ email: email.trim(), topic, message: text }, proof),
+        );
+      } else await client.sendAsAccount({ topic, message: text });
       setSent(true);
       announce(CONTACT_SENT.announcement);
     } catch (error) {
@@ -85,6 +94,8 @@ export const useContactPage = () => {
         focusFirstInvalid();
       } else if (error instanceof ApiError && error.status === 429) {
         setFormError(TOO_MANY);
+      } else if (isBotCheckError(error)) {
+        setFormError(`${describeError(error)}. ${BOT_CHECK_WAY_AROUND}`);
       } else {
         setFormError(describeError(error));
       }
@@ -115,6 +126,7 @@ export const useContactPage = () => {
     failed,
     failures,
     formRef,
+    botCheck,
     handleSubmit,
     clear,
   };

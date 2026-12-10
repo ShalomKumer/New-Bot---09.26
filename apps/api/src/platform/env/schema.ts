@@ -101,9 +101,9 @@ export const envSchema = z.object({
 
   /**
    * Switches the REAL Binance exchange on, production only (docs/engine.md, 2026-11-25). It makes the adapter of the real market exist: a bot of
-   * that market can be asked about and its submitted orders resolved. It does NOT say who may send an order there - that is
-   * `REAL_MONEY_OWNER_ID`, and unsetting that one is the kill switch (nothing new goes out, what was sent is still asked about). The testnet
-   * switch above stays: everyone but the owner is on the testnet.
+   * that market can be asked about and its submitted orders resolved. It does NOT say whether anyone may send an order there - that is
+   * `REAL_MONEY_OPEN` below, and turning that one off is the kill switch (nothing new goes out, what was sent is still asked about). The testnet
+   * switch above stays: a person who does not ask for the real exchange is on the testnet.
    */
   BINANCE_MAINNET: z
     .enum(['true', 'false'])
@@ -111,14 +111,22 @@ export const envSchema = z.object({
     .transform((value) => value === 'true'),
 
   /**
-   * The one account of the site that may connect a real key and have orders sent to the real exchange: its id (24 hexadecimal characters).
-   * Needs `BINANCE_MAINNET=true`. Unset means nobody may: orders of the real market are skipped, and what was already sent is still asked about.
+   * Opens the real exchange to every person of the site (docs/engine.md, "Decided with the user (2026-12-09, the plan of `feature/web-mainnet`)"):
+   * with it on, a person with two-factor turned on may connect a real key (the password and a code with each key) and have orders sent there.
+   * Needs `BINANCE_MAINNET=true`. Off - the default - is the kill switch: no key is accepted for the real market and every order of it that has
+   * not been sent is skipped, while what was already sent is still asked about. It replaces `REAL_MONEY_OWNER_ID`, which named ONE account.
    */
-  REAL_MONEY_OWNER_ID: z
-    .string()
-    .regex(/^[0-9a-fA-F]{24}$/)
-    .transform((value) => value.toLowerCase())
-    .optional(),
+  REAL_MONEY_OPEN: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+
+  /**
+   * RETIRED: the variable that named the one account that could use the real exchange. It is kept in the schema only so that a server whose
+   * environment file still holds it stops at boot with a message that names it (see the rules), instead of ignoring it in silence and leaving
+   * the person who wrote it believing the real exchange is open to them alone. Its value is never read and never written anywhere.
+   */
+  REAL_MONEY_OWNER_ID: z.string().optional(),
 
   /**
    * Lets a PUBLIC server run on the Binance testnet: `BINANCE_NETWORK=testnet` is refused in production unless this is `true`, so the
@@ -156,6 +164,21 @@ export const envSchema = z.object({
     .regex(/^[A-Z0-9]{16,128}$/)
     .optional(),
   SES_SECRET_ACCESS_KEY: z.string().min(20).optional(),
+
+  /**
+   * The check that keeps bots out of the public forms: Cloudflare Turnstile (docs/bot-check.md). Both or neither: a half-configured check
+   * must fail at boot, not at the first visitor. Required in production; elsewhere neither means the check is off, so a development
+   * machine and the tests need no Cloudflare account. The site key is public (the page asks for it); the secret key never leaves
+   * the server. Cloudflare publishes dummy pairs for trying it out; they are not secrets either.
+   */
+  TURNSTILE_SITE_KEY: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{20,100}$/)
+    .optional(),
+  TURNSTILE_SECRET_KEY: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{20,100}$/)
+    .optional(),
 
   /**
    * The addresses TradingView sends webhook alerts from (it publishes four; docs/engine.md, "The alert

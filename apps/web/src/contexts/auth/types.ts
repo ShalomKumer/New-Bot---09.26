@@ -28,7 +28,7 @@ export interface AuthContextValue {
   readonly googleSignInUrl: string;
   readonly googleAddPasswordUrl: string;
   /** The user it returns is the one in `user` from then on; `{ claimSent: true }` signs nobody in. */
-  readonly register: (input: RegisterInput) => Promise<RegisterResult>;
+  readonly register: (input: RegisterInput, proof?: string) => Promise<RegisterResult>;
   /** Takes over an address with the emailed link; the user it returns is the one in `user` from then on. */
   readonly claimAddress: (input: ClaimAddressInput) => Promise<User>;
   /** The user it returns (nothing left to accept) is the one in `user` from then on. */
@@ -47,7 +47,7 @@ export interface AuthContextValue {
   readonly verifyEmail: (token: string) => Promise<User>;
   readonly resendVerification: () => Promise<void>;
   readonly correctEmail: (email: string, currentPassword: string) => Promise<User>;
-  readonly requestPasswordReset: (email: string) => Promise<void>;
+  readonly requestPasswordReset: (email: string, proof?: string) => Promise<void>;
   readonly resetPassword: (
     token: string,
     password: string,

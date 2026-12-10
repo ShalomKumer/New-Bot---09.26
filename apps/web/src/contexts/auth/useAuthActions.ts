@@ -82,9 +82,9 @@ export const useAuthActions = ({
       signedOut,
       googleSignInUrl: client.googleSignInUrl,
       googleAddPasswordUrl: client.googleAddPasswordUrl,
-      register: (input) =>
+      register: (input, proof) =>
         client
-          .register(input)
+          .register(input, proof)
           .then((result) => (isClaimSent(result) ? result : signedInAs(result))),
       claimAddress: (input) => client.claimAddress(input).then(signedInAs),
       acceptLegal: (legal) => forgetUserOn401(client.acceptLegal(legal)).then(adopt),
@@ -118,7 +118,7 @@ export const useAuthActions = ({
       correctEmail: (email, currentPassword) =>
         forgetUserOn401(client.correctEmail(email, currentPassword)).then(adopt),
       // Public calls: a 401 here says nothing about the session, so nothing is forgotten.
-      requestPasswordReset: (email) => client.requestPasswordReset(email),
+      requestPasswordReset: (email, proof) => client.requestPasswordReset(email, proof),
       resetPassword: (...args) => client.resetPassword(...args),
       undoEmailChange: (...args) => client.undoEmailChange(...args),
       account: () => forgetUserOn401(client.account()),

@@ -14,6 +14,7 @@ import { SeriousNote } from '../../dna/ui/feedback/SeriousNote.js';
 import { Switch } from '../../dna/ui/fields/Switch.js';
 import { Card } from '../../dna/ui/surfaces/Card.js';
 import { BotStatePill } from '../../trading/BotStatePill.js';
+import { NetworkFlag } from '../../trading/realMoney/NetworkFlag.js';
 import { ReplaceKeyForm } from './ReplaceKeyForm.js';
 import {
   DELETE_BODY,
@@ -99,6 +100,7 @@ export const BotRow = (props: BotRowProps) => {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <BotStatePill state={state} />
+            <NetworkFlag network={account.network} />
             {proposalWaits && <Flag kind="notice">{WAITING_FLAG}</Flag>}
             {orderWaits && <Flag kind="notice">{HELD_FLAG}</Flag>}
           </div>
@@ -130,6 +132,7 @@ export const BotRow = (props: BotRowProps) => {
         {replacingKey && (
           <ReplaceKeyForm
             accountLabel={account.label}
+            requireProof={account.network === 'mainnet'}
             onReplace={handleReplaceKey}
             onCancel={() => setReplacingKey(false)}
           />

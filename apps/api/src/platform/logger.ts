@@ -8,6 +8,8 @@ import type { Env } from './env.js';
 const REDACTED_PATHS = [
   'req.headers.authorization',
   'req.headers.cookie',
+  // The proof of a bot check (docs/bot-check.md): good once, for a few minutes, and no business in a log.
+  'req.headers["x-bot-check"]',
   'res.headers["set-cookie"]',
   // A redirect's target: the start of a Google sign-in redirects to a URL that carries the state, the
   // nonce and the PKCE challenge of that sign-in.

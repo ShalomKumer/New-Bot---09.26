@@ -50,7 +50,7 @@ internet ──443──▶ Caddy ──▶ the web build (files)
 6. **No second copy of Mongo, no Docker socket, one published port pair.** Only Caddy has `ports:`; a port Docker publishes goes around a host
    firewall such as `ufw`. A test fails for any other service that has one.
 7. **A page under a content security policy.** Scripts, styles, fonts, images and requests from the site's own address only. The one script the
-   page needed before React, the saved theme, is `apps/web/public/theme.js` (a plain blocking script in the head); Vite writes no asset into the page.
+   page needed before React, the saved theme, is `apps/web/public/theme.js` (a plain blocking script in the head); Vite writes no asset into the page. **One host is let in since `feature/forms-turnstile`:** `challenges.cloudflare.com`, for `script-src` and `frame-src` only (Cloudflare's Turnstile on three forms, `docs/bot-check.md`); the Caddyfile and its tripwire test name it and no other.
 8. **One machine, one instance.** The rate limiters keep their counts in memory, so a second API instance needs a shared store first
    (`docs/compliance.md`, S3). Not built; not needed for one owner.
 
@@ -167,9 +167,25 @@ nothing else - never `0.0.0.0/0`** (`docs/database.md`). Copy the connection str
 A **separate** OAuth client for this address (`docs/google-oauth.md`): the authorised origin `https://<the host>` and the redirect
 `https://<the host>/api/auth/google/callback`.
 
+### 6b. The bot check (Cloudflare Turnstile, `feature/forms-turnstile`)
+
+The registration, the password-reset request and the visitor's contact form ask Cloudflare for a proof (`docs/bot-check.md`). The two keys
+must be in `api.env` **before the update that brings this release**: in production the API refuses to boot without them, so an update without
+them fails and `update.sh` starts the last good stack again.
+
+1. A free Cloudflare account (an email address and its confirmation). The site does not have to be on Cloudflare's network or use its DNS.
+2. In the dashboard, **Turnstile**, **Add widget**: a name; **Hostname**: the site's own host name exactly as it is in `WEB_APP_URL` (when the
+   final domain replaces this one, add the new host name to the same widget before the move: the API refuses a proof made on any other
+   host); **Widget mode: Managed**; pre-clearance: off.
+3. Copy the **Site Key** (public) and the **Secret Key** (secret: never in a chat, a screenshot or git).
+4. Put them in `api.env` on the server: `TURNSTILE_SITE_KEY=` and `TURNSTILE_SECRET_KEY=` (both, plain ASCII, no quotes).
+5. After the update, from a browser that has passed the gate: `https://<the host>/api/bot-check` answers `{"siteKey":"..."}` with the public key,
+   and each of the three forms is tried once. The first real proof is this walk. A form that answers "the check did not pass" for every
+   visitor usually means the widget's host name list does not hold the site's name.
+
 ### 7. The two files
 
-In `deploy/`: `stack.env` from `stack.env.example` and `api.env` from `api.env.example`. Both are ignored by git. Generate the secrets on the
+In `deploy/`: `stack.env` from `stack.env.example` and `api.env` from `api.env.example` (with the two Turnstile keys of 6b). Both are ignored by git. Generate the secrets on the
 server. **Keep a copy of `ENCRYPTION_KEY` somewhere that is not this machine**: without it every stored exchange key is unreadable. The gate's
 password is a long random one; its hash is made with `docker run --rm -it caddy:2-alpine caddy hash-password` and pasted **in single quotes**.
 
@@ -225,18 +241,18 @@ refuse production, on purpose: the first real alert is the first test of the rou
 
 ### 11b. The real exchange (`feature/exchange-mainnet`) - only after step 11, and only when the owner decides
 
-The server can hold both markets of Binance at once: the testnet for everyone, the real exchange for **one** account, the owner's. Nothing here is on until the owner writes it, and the rehearsal and the example file never switch it on (a test pins both).
+The server can hold both markets of Binance at once: the testnet and the real exchange. Since 2026-12-09 (the owner's decision, `docs/engine.md`) the real exchange is **every person's** who has two-factor on, behind one switch of the server; before that it was the owner's account alone. Nothing here is on until the owner writes it, and the rehearsal and the example file never switch it on (a test pins both).
 
 1. **The key, at Binance.** In the account of a **dedicated sub-account**, make an API key with **Enable Reading** and **Enable Spot & Margin Trading** and nothing else (no withdrawals, no transfers, no margin, no futures, no options), and **restrict it to the static IP of the server** (Binance gives an unrestricted HMAC key reading only, so a trading key is IP-locked anyway). The site checks all of this by what the key itself says (`GET /sapi/v1/account/apiRestrictions`) and refuses a key that can do more, or that is not locked to an address. **The site does not check that it is a sub-account's key** (the user's decision, 2026-11-25): a main-account key is the owner's own mistake, and the guide says so.
-2. **Look at the key first, on the server, without sending anything** (before step 3: the command switches the real exchange on for itself, with no owner named, which is the kill-switch state):
+2. **Look at the key first, on the server, without sending anything** (before step 3: the command switches the real market's adapter on for itself and never opens the switch `REAL_MONEY_OPEN`, which is the kill-switch state):
    Type the lines one at a time (pasted together, the first `read` would take the next lines as the key):
    `read -rs LIVE_CHECK_API_KEY; read -rs LIVE_CHECK_API_SECRET; export LIVE_CHECK_API_KEY LIVE_CHECK_API_SECRET`
    `bash deploy/compose.sh run --rm --no-deps -T -e BINANCE_MAINNET=true -e LIVE_CHECK_API_KEY -e LIVE_CHECK_API_SECRET api node apps/api/dist/scripts/live-check.js --symbol ADAUSDT`
    `unset LIVE_CHECK_API_KEY LIVE_CHECK_API_SECRET`
    (`read -rs` takes the two values without echoing them and without leaving them in the shell's history; never put them in an argument or in a file). It prints what the site would make of the key, the account's number at Binance (compare it with the page there), the free USDT that every buy would spend and the free coin every sell would sell, and **`Nothing was bought or sold.`** Exit `0`: the site would keep the key. `2`: it would refuse it, and says why by the names of the permissions. `1`: the exchange could not be asked (from another address the exchange answers "not accepted").
-3. **Switch it on, in `api.env`:** `BINANCE_MAINNET=true` and `REAL_MONEY_OWNER_ID=<the id of the owner's account on the site>` (24 hexadecimal characters; the owner's id is in the address of their person's page in the operator's window). Then `bash deploy/update.sh`. The log says `The REAL Binance exchange is switched on` on every start. The owner must have two-factor on. `BINANCE_NETWORK=testnet` and `ALLOW_TESTNET_IN_PRODUCTION=true` stay: everyone else is on the testnet.
-4. **Connect the bot** (until `feature/web-mainnet` there is no page for it: the API takes `network: "mainnet"` with the password and a two-factor code in the same request).
-5. **The kill switch:** delete the line `REAL_MONEY_OWNER_ID` from `api.env` and recreate the two processes that read it: `bash deploy/compose.sh up -d --force-recreate api worker` (a plain restart does not re-read the file; `update.sh` also works, but needs a clean tree and a full build). Nothing new goes to the real exchange (an order that has not been sent is skipped with the reason "real money is not open to this account"), and an order that was **already sent** is still asked about until the exchange answers - the adapter stays. `BINANCE_MAINNET=false` removes the adapter too, and orders already sent can then no longer be asked about: use it only when none is open.
+3. **Switch it on, in `api.env`:** `BINANCE_MAINNET=true` and `REAL_MONEY_OPEN=true` (the second needs the first, or the server refuses to start). **Delete any `REAL_MONEY_OWNER_ID` line first**: the old owner-only switch stops the boot now, and says what replaced it. Then `bash deploy/update.sh`. The log says `The REAL Binance exchange is switched on and OPEN` on every start (or `... but CLOSED` when only the first line is there: the adapter exists and nobody may trade). `BINANCE_NETWORK=testnet` and `ALLOW_TESTNET_IN_PRODUCTION=true` stay: a person chooses, on the step of the mode, between the trial network and real money. Every person who connects a real key needs two-factor on, and the password and a code in the same request; a person who turns two-factor off afterwards keeps the bot, which sends nothing until it is back on (the order is skipped as `two_factor_off`).
+4. **Connect the bot** on the site: "התחלת מסחר", the exchange, then the money - "כסף אמיתי" - and the mode; the key is the one of step 1 (a key of the trial network does not open the real exchange, and the other way round). **The first walk is the owner's, on a dedicated sub-account with a small amount**, after step 2 has said the site would keep the key.
+5. **The kill switch:** delete the line `REAL_MONEY_OPEN` from `api.env` and recreate the two processes that read it: `bash deploy/compose.sh up -d --force-recreate api worker` (a plain restart does not re-read the file; `update.sh` also works, but needs a clean tree and a full build). Nothing new goes to the real exchange for anyone (an order that has not been sent is skipped with the reason "real money is closed on the site"; a real bot cannot be connected, have its key replaced, be moved or be turned on, while pausing and deleting stay open), and an order that was **already sent** is still asked about until the exchange answers - the adapter stays. `BINANCE_MAINNET=false` removes the adapter too, and orders already sent can then no longer be asked about: use it only when none is open.
 6. **Rolling back past this release** is not clean once a bot of the real market exists: the old image's index step cannot rebuild the old unique index on a number that exists on both networks. Roll forward.
 
 ### 12. A restore, tried (iron rule S8)
@@ -308,6 +324,8 @@ sent by the worker, so a mail about a dead worker cannot go through its outbox.
 
 - Update: `git pull`, `bash deploy/update.sh`. A release that adds only a new collection or new indexes over new fields (the one that brought an exchange that does not answer, `feature/engine-connectivity`, is one) needs nothing more: the index step makes them, and the API and the worker refuse to start until it ran. The balance reader (`feature/engine-bot-balance`) is the same kind: two new indexes over fields no row has yet (`account.balanceDueAt`, `account.balanceClaimedAt`), no backfill - a bot with no stamp is simply due at once - so the usual `update.sh` is enough. The history of a strategy's signals (`feature/web-strategy-history`) is the same kind again: one new index on the signals (`{ botId, receivedAt, _id }`), over fields every signal already has, so the usual `update.sh` is enough. So is the list of a bot's trades (`feature/web-bot-trades`): one new index on the orders (`{ connectionId, signalReceivedAt, _id }`), over fields every order already has, no backfill. **A release that adds a field that an index reads** (the one that brought the network is the first) is deployed as `STOP_BEFORE_INDEX=1 bash deploy/update.sh`: the images are built while the old stack still serves, and the API and the worker are stopped only just before the index step (the alerts that arrive until the new stack is up are lost - TradingView does not retry reliably - so pick a quiet hour, or pause the alerts). The index step writes the field into old rows and makes the index while the OLD code, which does not know the field, would still be serving: it could write a row with none (one bot or one order that the new rules read as another account) or, by moving a bot, wipe the field it had just been given. A server that was never deployed before this release has no old code and needs none of this. Logs: `bash deploy/compose.sh logs -f api` (the compose file keeps five files of 10 MB per service:
   a log is kept for days, not for ever; the retention period is the lawyer's to set).
+- **The bot check (`feature/forms-turnstile`)** needs the two Turnstile keys in `api.env` first (step 6b): without them the API refuses to boot and the
+  update rolls back. It adds no collection and no index. The privacy policy moves to version 2026-12-10, so every account is asked to accept it again.
 - **The monitoring (`feature/ops-monitoring`)** adds two new collections with their indexes, so the usual `update.sh` is enough. It also gives the worker a
   health check that the image before it does not have: **if this one release is rolled back**, `update.sh` prints that the last good deploy did not start
   either, although its worker runs - look at `bash deploy/compose.sh ps` and the log before doing anything.

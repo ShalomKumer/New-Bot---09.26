@@ -6,6 +6,7 @@ import { RiskCheckbox } from '../dna/form/RiskCheckbox.js';
 import { Button } from '../dna/ui/buttons/Button.js';
 import { Alert } from '../dna/ui/feedback/Alert.js';
 import { Input } from '../dna/ui/fields/Input.js';
+import type { RealMoneyProofInput } from '../api/botsClient.js';
 import { useFocusFirstInvalid } from '../hooks/useFocusFirstInvalid.js';
 import { useRedirectOnEmailNotVerified } from '../hooks/useRedirectOnEmailNotVerified.js';
 import { API_KEY_FIELD_PROPS, API_SECRET_FIELD_PROPS } from '../lib/keyFieldProps.js';
@@ -15,6 +16,8 @@ import {
   validateLabel,
   validateSubAccountRef,
 } from './accountValidation.js';
+import { RealMoneyProofFields } from './realMoney/RealMoneyProofFields.js';
+import { useRealMoneyProof } from './realMoney/useRealMoneyProof.js';
 
 type Field = 'label' | 'subAccountRef' | 'apiKey' | 'apiSecret';
 
@@ -55,10 +58,18 @@ export interface AccountKeyFormProps {
    */
   readonly requireRisk?: boolean;
   /**
-   * Does what the form is for with the typed values. Resolves when it worked; rejects with the API's error otherwise, and the form then
-   * keeps what was typed for another try.
+   * Adds the password and the two-factor code under the key, for a key of the real exchange, and gives them to `onSubmit` as its second
+   * argument. They are dropped from memory whatever the answer was: a password is not kept for another try and a code is good once.
    */
-  readonly onSubmit: (values: AccountFormValues) => Promise<void>;
+  readonly requireProof?: boolean;
+  /**
+   * Does what the form is for with the typed values. Resolves when it worked; rejects with the API's error otherwise, and the form then
+   * keeps what was typed for another try (the key, not the proof).
+   */
+  readonly onSubmit: (
+    values: AccountFormValues,
+    proof: RealMoneyProofInput | undefined,
+  ) => Promise<void>;
   /** Says when the form starts sending and when it is done - and `false` when it goes away - so the page can hold what would leave it. */
   readonly onBusyChange?: ((busy: boolean) => void) | undefined;
 }
@@ -74,6 +85,7 @@ export const AccountKeyForm = ({
   submitLabel,
   initial = EMPTY,
   requireRisk = false,
+  requireProof = false,
   onSubmit,
   onBusyChange,
 }: AccountKeyFormProps) => {
@@ -86,6 +98,7 @@ export const AccountKeyForm = ({
   const [riskError, setRiskError] = useState<string | undefined>(undefined);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const proof = useRealMoneyProof();
 
   useEffect(() => {
     onBusyChange?.(submitting);
@@ -99,6 +112,8 @@ export const AccountKeyForm = ({
   };
 
   const showFailure = (error: unknown) => {
+    // The password and the code are the person's own fields: their refusal is said under them, not on top of the form.
+    if (requireProof && proof.showFailure(error)) return;
     const invalid = invalidFieldsOf(error);
     if (invalid.size > 0) {
       const next: Errors = {};
@@ -118,7 +133,9 @@ export const AccountKeyForm = ({
 
     const nextErrors = validate(values);
     const riskMissing = requireRisk && !riskTicked;
-    if (hasErrors(nextErrors) || riskMissing) {
+    const proofGiven = requireProof ? proof.check() : undefined;
+    const proofMissing = requireProof && proofGiven === undefined;
+    if (hasErrors(nextErrors) || riskMissing || proofMissing) {
       setErrors(nextErrors);
       setRiskError(riskMissing ? 'יש לאשר את גילוי הסיכונים כדי להתחיל' : undefined);
       focusFirstInvalid();
@@ -127,13 +144,17 @@ export const AccountKeyForm = ({
 
     setSubmitting(true);
     try {
-      await onSubmit({
-        label: values.label.trim(),
-        subAccountRef: values.subAccountRef.trim(),
-        apiKey: values.apiKey,
-        apiSecret: values.apiSecret,
-      });
+      await onSubmit(
+        {
+          label: values.label.trim(),
+          subAccountRef: values.subAccountRef.trim(),
+          apiKey: values.apiKey,
+          apiSecret: values.apiSecret,
+        },
+        proofGiven,
+      );
     } catch (error) {
+      proof.clear();
       if (!redirectOnUnverified(error)) {
         showFailure(error);
         focusFirstInvalid();
@@ -142,7 +163,8 @@ export const AccountKeyForm = ({
       return;
     }
 
-    // Done. The secret is no longer needed here: drop it.
+    // Done. The secret is no longer needed here: drop it, and the password and the code with it.
+    proof.clear();
     setValues(EMPTY);
     setSubmitting(false);
   };
@@ -199,6 +221,8 @@ export const AccountKeyForm = ({
         error={errors.apiSecret}
         readOnly={submitting}
       />
+
+      {requireProof && <RealMoneyProofFields proof={proof} readOnly={submitting} />}
 
       {requireRisk && (
         <RiskCheckbox

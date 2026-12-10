@@ -20,6 +20,9 @@ const production = {
   SES_REGION: 'eu-central-1',
   SES_ACCESS_KEY_ID: 'AKIAIOSFODNN7EXAMPLE',
   SES_SECRET_ACCESS_KEY: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
+  // Cloudflare's published dummy pair for Turnstile: production asks for the bot check, and these open nothing.
+  TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
+  TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
 } satisfies NodeJS.ProcessEnv;
 
 const marketsOf = (env: ReturnType<typeof parseEnv>) =>
@@ -58,11 +61,12 @@ describe('configuredExchangeAdapters', () => {
     ).toEqual(['binance:testnet', 'binance:mainnet']);
   });
 
-  it('does not depend on who the owner is: the adapter exists for asking, and who may SEND is the gate’s', () => {
+  it('does not depend on the switch of real money: the adapter exists for asking, and whether anything may be SENT is the gate’s', () => {
     expect(
-      marketsOf(
-        parseEnv({ ...production, BINANCE_MAINNET: 'true', REAL_MONEY_OWNER_ID: 'a'.repeat(24) }),
-      ),
+      marketsOf(parseEnv({ ...production, BINANCE_MAINNET: 'true', REAL_MONEY_OPEN: 'true' })),
     ).toEqual(['binance:mainnet']);
+    expect(marketsOf(parseEnv({ ...production, BINANCE_MAINNET: 'true' }))).toEqual([
+      'binance:mainnet',
+    ]);
   });
 });

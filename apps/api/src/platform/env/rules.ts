@@ -8,6 +8,7 @@ const MAIL_KEYS = [
   'SES_ACCESS_KEY_ID',
   'SES_SECRET_ACCESS_KEY',
 ] as const;
+const BOT_CHECK_KEYS = ['TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY'] as const;
 
 /** The origin (scheme, host and port) of a URL, or null when it is not a URL. */
 const originOf = (url: string): string | null => {
@@ -62,12 +63,21 @@ export const envSchemaWithRules = envSchema.superRefine((env, ctx) => {
         'is allowed only in production: the real exchange is never switched on anywhere else',
     });
   }
-  if (env.REAL_MONEY_OWNER_ID !== undefined && !env.BINANCE_MAINNET) {
+  if (env.REAL_MONEY_OPEN && !env.BINANCE_MAINNET) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['REAL_MONEY_OPEN'],
+      message: 'needs BINANCE_MAINNET=true: there is no real exchange to open otherwise',
+    });
+  }
+  // The variable that named ONE account was retired on 2026-12-09: a line left in a server's file would be ignored, and whoever wrote it
+  // would think the real exchange is the owner's alone. The boot says so instead, and the value is never printed.
+  if (env.REAL_MONEY_OWNER_ID !== undefined) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ['REAL_MONEY_OWNER_ID'],
       message:
-        'needs BINANCE_MAINNET=true: there is no real exchange for the owner to use otherwise',
+        'was replaced by REAL_MONEY_OPEN, which opens the real exchange to every person: delete this line',
     });
   }
 
@@ -135,6 +145,28 @@ export const envSchemaWithRules = envSchema.superRefine((env, ctx) => {
           code: z.ZodIssueCode.custom,
           path: [key],
           message: 'is required when any mail variable is set',
+        });
+      }
+    }
+  }
+
+  // The bot check: both keys or neither, and a public server never runs without it (iron rule S7).
+  const botCheckPresent = BOT_CHECK_KEYS.filter((key) => env[key] !== undefined);
+  if (botCheckPresent.length === 0 && env.NODE_ENV === 'production') {
+    for (const key of BOT_CHECK_KEYS) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [key],
+        message: 'is required in production',
+      });
+    }
+  } else if (botCheckPresent.length > 0 && botCheckPresent.length < BOT_CHECK_KEYS.length) {
+    for (const key of BOT_CHECK_KEYS) {
+      if (env[key] === undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [key],
+          message: 'is required when any TURNSTILE_* variable is set',
         });
       }
     }

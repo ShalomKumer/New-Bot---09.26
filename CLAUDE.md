@@ -89,7 +89,7 @@ The user's full Git standards (2026-11-02) are `docs/git.md`; read it when a tas
 - Exchange keys: AES-256-GCM via `platform/crypto/secret-box`, bound to their owner. Reject any
   key with withdrawal permission (the one exception: the testnet adapter ignores the flag the testnet reports for every
   account - the user's decision of 2026-11-22, `docs/binance-adapter.md`; mainnet checks the key's own restrictions). Dev talks to Binance **testnet only** (`BINANCE_NETWORK=testnet`;
-  production refuses to boot with it - unless `ALLOW_TESTNET_IN_PRODUCTION=true` is set too, which a public server on play money does, `docs/deploy.md`). The real exchange has its own switch, `BINANCE_MAINNET=true`, production only, and is the owner's alone: `REAL_MONEY_OWNER_ID`, two-factor, the password and a code with every key; the key's own permissions are read (spot trading, locked to an address, nothing else); a bot, an order and a proposal name their network; no cap on an order, by the user's decision (`docs/engine.md`, 2026-11-25).
+  production refuses to boot with it - unless `ALLOW_TESTNET_IN_PRODUCTION=true` is set too, which a public server on play money does, `docs/deploy.md`). The real exchange has its own switch, `BINANCE_MAINNET=true`, production only, and a second one that opens it, `REAL_MONEY_OPEN=true` (off by default, the kill switch; it replaced the owner-only `REAL_MONEY_OWNER_ID` on 2026-12-09 by the owner's decision, and a leftover owner line stops the boot): open, it is every person's who has two-factor ON, with the password and a code with every key put on a real bot, and the worker re-asks two-factor before every send (a person who turns it off keeps the bot, which sends nothing: skip reason `two_factor_off`); the key's own permissions are read (spot trading, locked to an address, nothing else); a bot, an order and a proposal name their network; no cap on an order, by the user's decision (`docs/engine.md`, 2026-11-25 and 2026-12-09). The web start path asks "which money" only where `GET /api/real-money` says the real market is open for the exchange, nothing preselected, and a real bot wears the sign "כסף אמיתי".
 - One exchange sub-account per bot; one order per signal per connection — enforced by unique
   indexes (run `db:indexes` on deploy). A key is verified through an `ExchangeAdapter` (empty
   registry unless `BINANCE_NETWORK` switches one on — 503 until then) and refused if it can
@@ -191,6 +191,14 @@ The user's full Git standards (2026-11-02) are `docs/git.md`; read it when a tas
   `cid`, one button with its link in full, the time in Israel time, the same footer, a plain-text twin; a button off the site is
   refused, and a test fails for a module that builds a raw mail or its HTML), then sent through `platform/mail/mailer.ts`; the
   console mailer refuses to run in production.
+- Bots at the public forms (iron rule S7, `docs/bot-check.md`): Cloudflare Turnstile on the registration, the password-reset request and the
+  visitor's contact form, and nowhere else - **never on the sign-in** (a person with a bot on real money must always be able to sign in and stop
+  it). The proof is the `x-bot-check` header, checked by `botCheck.gate(action)` AFTER the limiter and the body's validation (a typo costs no
+  proof and no call); a missing proof is `403 BOT_CHECK_FAILED`, Cloudflare unreachable or the key refused is `503 BOT_CHECK_UNAVAILABLE` (one
+  body for both, never "you failed"); in production both `TURNSTILE_*` keys are required to boot, and a proof must name the form's action and
+  the site's hostname. The site's CSP lets in `challenges.cloudflare.com` for `script-src` and `frame-src` and no other host (a test pins it), the
+  script loads only when one of the three forms is on the screen, and the policy says what Cloudflare receives but never that the check uses no
+  cookies (not verified). A new public form is checked the way `docs/bot-check.md` says.
 
 ## Iron rules (the user's, 2026-10-15 - for this project and every project after it)
 
@@ -346,6 +354,7 @@ Check the session's skill list at the start of every session for their exact ski
 - `docs/personal-data.md` — the map of the personal data the site holds (the base of data export and account deletion), the copy a person can download, and how an account is deleted.
 - `docs/web.md` — web app: dev proxy, routes and guards, API client, forms, test helpers.
 - `docs/design.md` — the approved DNA (palette with measured contrast, type, shape, the character, the rules), the look of the whole site; `docs/design/mascot.svg` is the character, and `docs/design/<area>.md` records each approved area (`auth.md`: the sign-in pages and the rules they set for the pages after them; `foundations.md`: how the DNA enters the code, stage 4).
+- `docs/bot-check.md` — the check that keeps bots out of the registration, the reset request and the visitor's contact form: Cloudflare Turnstile, the proof header, the outcomes (403, and one 503 for Cloudflare down or a key refused), why the sign-in is not checked, the CSP entry, the policy text, the dummy keys, and what was not verified.
 - `docs/deploy.md` — putting the site on a server (stage 7, pulled forward): the files of `deploy/`, ADR-6 (one site, the testnet allowed by two variables, the gate, IPv4 only), what was run and what was not, the steps the owner does in order, the restore that is tried, the known limits.
 - `docs/engine.md` — the engine (stage 5): the decisions of 2026-11-22, the alert contract, the path from a signal to an order, manual mode and its proposals, the rules every branch keeps, ADR-3 (the queue in MongoDB, the worker its own process) and the map of the stage's branches.
 - `docs/bots-connections.md` — strategies and users' bots (each with its own sub-account): routes, rules, the decision, error codes.

@@ -13,6 +13,7 @@ import type { BotNumbersClient } from '../api/botNumbersClient.js';
 import type { StrategySignalsClient } from '../api/strategySignalsClient.js';
 import type { BotTradesClient } from '../api/botTradesClient.js';
 import type { BotsClient } from '../api/botsClient.js';
+import type { BotCheckClient } from '../api/botCheckClient.js';
 import type { ContactClient } from '../api/contactClient.js';
 import type { ProposalsClient } from '../api/proposalsClient.js';
 import type { HeldOrdersClient } from '../api/heldOrdersClient.js';
@@ -30,6 +31,7 @@ import { BotNumbersClientProvider } from '../contexts/BotNumbersClientContext.js
 import { StrategySignalsClientProvider } from '../contexts/StrategySignalsClientContext.js';
 import { BotTradesClientProvider } from '../contexts/BotTradesClientContext.js';
 import { BotsClientProvider } from '../contexts/BotsClientContext.js';
+import { BotCheckClientProvider } from '../contexts/BotCheckClientContext.js';
 import { ContactClientProvider } from '../contexts/ContactClientContext.js';
 import { ProposalsClientProvider } from '../contexts/ProposalsClientContext.js';
 import { ThemeProvider } from '../contexts/ThemeContext.js';
@@ -50,6 +52,7 @@ import {
 import { createFakeStrategySignalsClient } from './fakeStrategySignalsClient.js';
 import { createFakeBotTradesClient } from './fakeBotTradesClient.js';
 import { createFakeBotsClient } from './fakeBotsClient.js';
+import { createFakeBotCheckClient } from './fakeBotCheckClient.js';
 import { createFakeContactClient } from './fakeContactClient.js';
 import { createFakeProposalsClient } from './fakeProposalsClient.js';
 import { createFakeHeldOrdersClient } from './fakeHeldOrdersClient.js';
@@ -65,6 +68,7 @@ export interface RenderAppOptions {
   readonly adminConsentsClient?: AdminConsentsClient;
   readonly adminMessagesClient?: AdminMessagesClient;
   readonly contactClient?: ContactClient;
+  readonly botCheckClient?: BotCheckClient;
   readonly threadsClient?: ThreadsClient;
   readonly proposalsClient?: ProposalsClient;
   readonly heldOrdersClient?: HeldOrdersClient;
@@ -89,6 +93,7 @@ export const renderApp = (
     adminConsentsClient = createFakeAdminConsentsClient(),
     adminMessagesClient = createFakeAdminMessagesClient(),
     contactClient = createFakeContactClient(),
+    botCheckClient = createFakeBotCheckClient(),
     threadsClient = createFakeThreadsClient(),
     proposalsClient = createFakeProposalsClient(),
     heldOrdersClient = createFakeHeldOrdersClient(),
@@ -109,27 +114,29 @@ export const renderApp = (
               <AdminConsentsClientProvider client={adminConsentsClient}>
                 <AdminMessagesClientProvider client={adminMessagesClient}>
                   <ContactClientProvider client={contactClient}>
-                    <ThreadsClientProvider client={threadsClient}>
-                      <ProposalsClientProvider client={proposalsClient}>
-                        <HeldOrdersClientProvider client={heldOrdersClient}>
-                          <ExchangeStatusClientProvider client={exchangeStatusClient}>
-                            <BotNumbersClientProvider client={botNumbersClient}>
-                              <AdminBotNumbersClientProvider client={adminBotNumbersClient}>
-                                <StrategySignalsClientProvider client={strategySignalsClient}>
-                                  <BotTradesClientProvider client={botTradesClient}>
-                                    <UnreadCountProvider>
-                                      <WaitingDecisionsProvider>
-                                        <AnnouncerProvider>{ui}</AnnouncerProvider>
-                                      </WaitingDecisionsProvider>
-                                    </UnreadCountProvider>
-                                  </BotTradesClientProvider>
-                                </StrategySignalsClientProvider>
-                              </AdminBotNumbersClientProvider>
-                            </BotNumbersClientProvider>
-                          </ExchangeStatusClientProvider>
-                        </HeldOrdersClientProvider>
-                      </ProposalsClientProvider>
-                    </ThreadsClientProvider>
+                    <BotCheckClientProvider client={botCheckClient}>
+                      <ThreadsClientProvider client={threadsClient}>
+                        <ProposalsClientProvider client={proposalsClient}>
+                          <HeldOrdersClientProvider client={heldOrdersClient}>
+                            <ExchangeStatusClientProvider client={exchangeStatusClient}>
+                              <BotNumbersClientProvider client={botNumbersClient}>
+                                <AdminBotNumbersClientProvider client={adminBotNumbersClient}>
+                                  <StrategySignalsClientProvider client={strategySignalsClient}>
+                                    <BotTradesClientProvider client={botTradesClient}>
+                                      <UnreadCountProvider>
+                                        <WaitingDecisionsProvider>
+                                          <AnnouncerProvider>{ui}</AnnouncerProvider>
+                                        </WaitingDecisionsProvider>
+                                      </UnreadCountProvider>
+                                    </BotTradesClientProvider>
+                                  </StrategySignalsClientProvider>
+                                </AdminBotNumbersClientProvider>
+                              </BotNumbersClientProvider>
+                            </ExchangeStatusClientProvider>
+                          </HeldOrdersClientProvider>
+                        </ProposalsClientProvider>
+                      </ThreadsClientProvider>
+                    </BotCheckClientProvider>
                   </ContactClientProvider>
                 </AdminMessagesClientProvider>
               </AdminConsentsClientProvider>

@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import type { ChangeEvent, FormEvent, KeyboardEvent } from 'react';
+import type { ReplaceConnectionKeyInput } from '../../api/botsClient.js';
 import { invalidFieldsOf } from '../../api/fieldErrors.js';
 import { describeError } from '../../api/messages.js';
 import { Button } from '../../dna/ui/buttons/Button.js';
@@ -10,6 +11,8 @@ import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
 import { API_KEY_FIELD_PROPS, API_SECRET_FIELD_PROPS } from '../../lib/keyFieldProps.js';
 import { validateApiKey, validateApiSecret } from '../../trading/accountValidation.js';
+import { RealMoneyProofFields } from '../../trading/realMoney/RealMoneyProofFields.js';
+import { useRealMoneyProof } from '../../trading/realMoney/useRealMoneyProof.js';
 
 type Field = 'apiKey' | 'apiSecret';
 type Values = Record<Field, string>;
@@ -23,8 +26,10 @@ const SERVER_FIELD_MESSAGES: Readonly<Record<Field, string>> = {
 export interface ReplaceKeyFormProps {
   /** What the sub-account is called, so the form says which one the key is for. */
   readonly accountLabel: string;
+  /** For a bot of the real exchange: adds the password and the code under the key, and sends them with it, in the same request. */
+  readonly requireProof?: boolean;
   /** Sends the key. Resolves when it was stored; rejects with the API's error otherwise. */
-  readonly onReplace: (input: { apiKey: string; apiSecret: string }) => Promise<void>;
+  readonly onReplace: (input: ReplaceConnectionKeyInput) => Promise<void>;
   readonly onCancel: () => void;
 }
 
@@ -34,7 +39,12 @@ export interface ReplaceKeyFormProps {
  * another sub-account; a refusal leaves the old key in place, and the form keeps what was typed for another try. The one filled button of
  * the card is not here: "החלפת מפתח" is an outline. The caller closes the form on success, which drops the secret from memory.
  */
-export const ReplaceKeyForm = ({ accountLabel, onReplace, onCancel }: ReplaceKeyFormProps) => {
+export const ReplaceKeyForm = ({
+  accountLabel,
+  requireProof = false,
+  onReplace,
+  onCancel,
+}: ReplaceKeyFormProps) => {
   const redirectOnUnverified = useRedirectOnEmailNotVerified();
   const { formRef, focusFirstInvalid } = useFocusFirstInvalid();
   const titleId = useId();
@@ -43,6 +53,7 @@ export const ReplaceKeyForm = ({ accountLabel, onReplace, onCancel }: ReplaceKey
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const proof = useRealMoneyProof();
 
   const update = (field: Field) => (event: ChangeEvent<HTMLInputElement>) => {
     const { value } = event.target;
@@ -51,6 +62,8 @@ export const ReplaceKeyForm = ({ accountLabel, onReplace, onCancel }: ReplaceKey
   };
 
   const showFailure = (error: unknown) => {
+    // The password and the code are the person's own fields: their refusal is said under them, not on top of the form.
+    if (requireProof && proof.showFailure(error)) return;
     const invalid = invalidFieldsOf(error);
     const next: Errors = {};
     if (invalid.has('apiKey')) next.apiKey = SERVER_FIELD_MESSAGES.apiKey;
@@ -71,7 +84,12 @@ export const ReplaceKeyForm = ({ accountLabel, onReplace, onCancel }: ReplaceKey
       apiKey: validateApiKey(values.apiKey),
       apiSecret: validateApiSecret(values.apiSecret),
     };
-    if (nextErrors.apiKey !== undefined || nextErrors.apiSecret !== undefined) {
+    const proofGiven = requireProof ? proof.check() : undefined;
+    if (
+      nextErrors.apiKey !== undefined ||
+      nextErrors.apiSecret !== undefined ||
+      (requireProof && proofGiven === undefined)
+    ) {
       setErrors(nextErrors);
       focusFirstInvalid();
       return;
@@ -79,8 +97,10 @@ export const ReplaceKeyForm = ({ accountLabel, onReplace, onCancel }: ReplaceKey
 
     setSubmitting(true);
     try {
-      await onReplace({ apiKey: values.apiKey, apiSecret: values.apiSecret });
+      await onReplace({ apiKey: values.apiKey, apiSecret: values.apiSecret, ...proofGiven });
     } catch (error) {
+      // A password does not stay for another try, and a code is good once: both go, whatever the answer was.
+      proof.clear();
       if (!redirectOnUnverified(error)) {
         showFailure(error);
         focusFirstInvalid();
@@ -141,6 +161,7 @@ export const ReplaceKeyForm = ({ accountLabel, onReplace, onCancel }: ReplaceKey
         error={errors.apiSecret}
         readOnly={submitting}
       />
+      {requireProof && <RealMoneyProofFields proof={proof} readOnly={submitting} />}
 
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" variant="outline" loading={submitting}>

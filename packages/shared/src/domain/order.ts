@@ -68,8 +68,10 @@ export const orderSkipReasonSchema = z.enum([
   'owner_inactive',
   /** A sell, and the account holds none of the coin (or less than the exchange will sell). */
   'nothing_to_sell',
-  /** An order of the REAL market, and its owner is not the account the site names for real money (none is named, or another is): nothing goes out. */
+  /** An order of the REAL market, and the site has the real exchange closed (`REAL_MONEY_OPEN` is off - the kill switch): nothing goes out. */
   'real_money_not_allowed',
+  /** An order of the REAL market, and its owner has turned two-factor off since the bot was connected: real money is not traded without it. */
+  'two_factor_off',
   /** It waited for the exchange (or for its owner) and a signal of the OTHER side arrived: the two cancel each other and neither is traded. */
   'cancelled_out',
   /** It waited for the exchange (or for its owner) and a newer signal of the SAME side took its place. */

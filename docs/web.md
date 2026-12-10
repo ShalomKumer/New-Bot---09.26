@@ -56,7 +56,7 @@ failure by its code, `useReplyBox`: a send that cannot start twice, the focus an
 `RouteFocus` yields. A test that builds its own providers and renders a page with the bar wraps it in `test/BarProviders.tsx`.
 
 The trading pages (`docs/design/trading.md`) keep what is not a page in `trading/`: the words (`content.ts`), the path that starts a bot and
-the path that moves one (`GuideFlow`, `ExchangeChoice`, `AccountKeyForm`, `useGuide`), the key's rules (`accountValidation.ts`), the state of a bot
+the path that moves one (`GuideFlow`, `ExchangeChoice`, `AccountKeyForm`, `useGuide`), the key's rules (`accountValidation.ts`), the real money (`realMoney/`: the question "which money", the sign on a bot, the note of the key, and the password and the code that a key of the real exchange travels with - `useRealMoneyProof` holds them and drops them after every answer), the state of a bot
 as a flag (`BotStatePill`) and the way to the guide's editor and back (`guideEdit.ts`: `?return=` follows only the two flow screens). The line
 of dots is `dna/flow/StepTimeline.tsx`; the tile and the chips are `dna/trading/`. The guide's editor is its own page, `/guides/:exchange/edit`,
 behind the admin guard, and is in the new look (`pages/guides/`, one step at a time: `GuideEditor` with a closed `GuideStepSummary` per step and one open `GuideStepCard` of `GuideBlockCard`s; `useGuideEditor` composes `useGuideWrite` (the baseline, one write at a time, the 409 and the 401), `useStepDraft` (the open step's draft), `useGuideUpload` and `useFocusTarget`; `guideSave.ts` replaces one step in the saved guide, `guideDraft.ts` is the pure list logic, `guideProblems.ts` says what is missing in one step, field by field); `?step=<id>` makes the page one step's own; leaving it with unsaved changes is held by `hooks/useLeaveGuard.ts`, which needs the data router (ADR-2) and never holds a signed-out person. The time frame of a strategy is a select of a list the operator keeps on the server (`trading/timeframes/`: the field, its two hooks, the words and the draft logic; the select and the editor of the list are `dna/trading/`), on the create page and in the operator's panel. `dna/form/ErrorSummary.tsx` is the list of links that ends a long form. A test that waits for a page to load uses `test/loading.ts` (the DNA's loading state has no name of its own). **The operator's pages** (`pages/admin/`, branch 9) are in the new look: a list with a panel is drawn from one place that knows the width (`hooks/useWideScreen.ts`, 900 px, read before the first paint; a test that wants the wide layout stubs it with `test/stubScreenWidth.ts`), the record the panel shows is `hooks/useListSelection.ts`, and `hooks/useKeepFocusAcrossSwitch.ts` keeps the focus on the same record when the window crosses the width. The pieces are `dna/admin/` (`RowsCard`, `PickRow`, `SplitView` and `SidePanel`, `NumberTile` and `ShareBar`, `SectionCard`, `RecordNote`, `PlainText`, `AdminPage`), `dna/ui/Facts.tsx` and `dna/ui/Moment.tsx`; the words the screens share for what an account holds are `pages/admin/labels.ts`.
@@ -242,6 +242,13 @@ once instead of racing two independent refreshes. `contexts/BotsClientContext`
 It also counts (`sessionEpoch`) the changes that end every other sign-in and give this browser a new one - a password
 changed or added, two-factor turned on or off, "sign out all others" - so what was loaded about the account's
 sign-ins (the devices card) knows it is out of date.
+
+The three public forms (registration, the password-reset request, the visitor's contact form) carry a bot check (`docs/bot-check.md`).
+`api/botCheckClient.ts` asks `GET /api/bot-check` for the public key of Cloudflare's widget (`null` means the check is off); `lib/botCheck/`
+loads Cloudflare's script only when one of those forms is on the screen and holds the proof (`useBotCheck`); `dna/form/BotCheckBox.tsx` is the
+widget's place and the notice under the form; the proof travels in the `x-bot-check` header (`HttpRequestOptions.headers`, built by
+`api/botCheckHeader.ts`), as an optional last argument of `register`, `requestPasswordReset` and `sendAsVisitor`. In tests `test/fakeTurnstile.ts`
+stands in for Cloudflare's script and `test/fakeBotCheckClient.ts` is a client whose key is `null`, so a page test shows no widget unless it says so.
 
 ### Sign-out and a change of person
 

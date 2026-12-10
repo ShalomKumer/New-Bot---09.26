@@ -47,6 +47,7 @@ export const SwitchAccountPage = () => {
     setFailure,
     moved,
     setMoved,
+    proof,
     alive,
   } = useSwitchAccountPage();
 
@@ -99,6 +100,8 @@ export const SwitchAccountPage = () => {
   };
 
   const leaveExchange = () => {
+    // The password and the code were typed for the move that is being left: they do not wait for another.
+    proof.clear();
     setChecked(null);
     setFailure(null);
     setSearchParams({});
@@ -142,6 +145,10 @@ export const SwitchAccountPage = () => {
 
   const handleConfirm = async () => {
     if (checked === null) return;
+    // A bot of the real exchange is moved only with the password and a code, typed on this step and sent in this request.
+    const real = connection.account.network === 'mainnet';
+    const proofGiven = real ? proof.check() : undefined;
+    if (real && proofGiven === undefined) return;
     setSubmitting(true);
     setFailure(null);
     try {
@@ -150,12 +157,18 @@ export const SwitchAccountPage = () => {
         ...checked.values,
         // Which account the person was shown: the move is refused if the bot is elsewhere by now.
         expectedAccount: connection.account.token,
+        ...proofGiven,
       });
-      // Moved. The secret is no longer needed on this page: drop it.
+      // Moved. The secret is no longer needed on this page: drop it, and the password and the code with it.
+      proof.clear();
       setChecked(null);
       setMoved(updated);
     } catch (error) {
+      // A password does not stay for another try, and a code is good once: both go, whatever the answer was.
+      proof.clear();
       if (redirectOnUnverified(error)) return;
+      // The refusal of the password or of the code is said under its own field, not as the failure of the move.
+      if (real && proof.showFailure(error)) return;
       setFailure(failureOf(error));
       if (error instanceof ApiError && error.code === 'ACCOUNT_CHANGED_CONCURRENTLY') {
         await showWhatIsConnected(checked);
@@ -211,6 +224,7 @@ export const SwitchAccountPage = () => {
                 {...props}
                 connectionId={connection.id}
                 exchange={exchange}
+                network={connection.account.network}
                 initial={checked?.exchange === exchange ? checked.values : undefined}
                 onChecked={(values) => handleChecked(exchange, values)}
               />
@@ -225,8 +239,11 @@ export const SwitchAccountPage = () => {
                     to={{ exchange: checked.exchange, label: checked.values.label }}
                     submitting={submitting}
                     failure={failure}
+                    {...(connection.account.network === 'mainnet' ? { proof } : {})}
                     onConfirm={() => void handleConfirm()}
                     onBack={() => {
+                      // Back to the key: what was typed for the confirmation is not kept, a password least of all.
+                      proof.clear();
                       setFailure(null);
                       goTo('connect');
                     }}

@@ -64,8 +64,8 @@ export const createCreateConnection =
         userAgent: meta.userAgent,
         metadata: { reason, exchange: input.exchange, network },
       });
-    // The first thing a request for the real exchange meets: whether this account may ask at all. It costs nothing and asks nothing.
-    realMoney.assertOwner({ network, userId, refuse });
+    // The first thing a request for the real exchange meets: whether the site has it open at all. It costs nothing and asks nothing.
+    realMoney.assertOpen({ network, refuse });
 
     // Everything that does not need the exchange is settled first: a request that cannot
     // succeed never sends the key anywhere. That includes the risk disclosure: a page that showed
@@ -83,9 +83,10 @@ export const createCreateConnection =
     }
     if (alreadyRunning !== null) throw alreadyConnectedToBot();
 
-    // The exchange of this market must exist here, and the owner proves it is them - the password and a code - BEFORE the key goes anywhere.
+    // The exchange of this market must exist here, and the person proves it is them - two-factor on, the password and a code - BEFORE the key
+    // goes anywhere.
     assertExchangeAvailable({ adapters, exchange: input.exchange, network });
-    await realMoney.assertOwnerWithProof({ network, userId, proof: input, refuse });
+    await realMoney.assertOpenWithProof({ network, userId, proof: input, refuse });
     let exchangeUid: string;
     try {
       ({ exchangeUid } = await verifyExchangeKey({

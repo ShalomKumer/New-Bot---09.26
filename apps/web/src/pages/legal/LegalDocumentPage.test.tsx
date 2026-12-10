@@ -78,7 +78,7 @@ describe.each(legalDocumentSchema.options)('LegalDocumentPage - %s', (document) 
     // new version moves its date here too.
     const readable: Record<typeof document, string> = {
       terms: '10 באוקטובר 2026',
-      privacy: '9 בדצמבר 2026',
+      privacy: '10 בדצמבר 2026',
       risk: '10 באוקטובר 2026',
     };
     const time = screen.getByText(readable[document]);

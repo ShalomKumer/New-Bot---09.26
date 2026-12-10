@@ -25,7 +25,7 @@ export interface AuthClient {
    * Makes the account and signs it in. For an address that an unverified account holds it makes nothing:
    * it resolves with `{ claimSent: true }` and a link goes to the address.
    */
-  register(input: RegisterInput): Promise<RegisterResult>;
+  register(input: RegisterInput, proof?: string): Promise<RegisterResult>;
   /**
    * Redeems the link mailed to an address that an unverified account held: that account is erased and a
    * verified one is made with the name and password given here, and signed in. Resolves with the user.
@@ -50,7 +50,7 @@ export interface AuthClient {
    */
   correctEmail(email: string, currentPassword: string): Promise<User>;
   /** Always resolves for a well-formed address: the API never says whether an account exists. */
-  requestPasswordReset(email: string): Promise<void>;
+  requestPasswordReset(email: string, proof?: string): Promise<void>;
   /**
    * Sets the new password with the emailed token. Signs nobody in: every session has ended. An
    * account with two-factor on also needs its code (`TWO_FACTOR_CODE_REQUIRED` when it is missing).

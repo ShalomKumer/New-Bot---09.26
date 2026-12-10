@@ -159,11 +159,17 @@ describe('the Caddyfile', () => {
 
     const policy = /Content-Security-Policy "([^"]+)"/.exec(caddyfile)?.[1] ?? '';
     assert.match(policy, /default-src 'self'/);
-    assert.match(policy, /script-src 'self'(;|$)/);
+    // The one host that is let in is Cloudflare's, for its script and its frame (docs/bot-check.md) - nothing else and nowhere else.
+    assert.match(policy, /script-src 'self' https:\/\/challenges\.cloudflare\.com(;|$)/);
+    assert.match(policy, /frame-src https:\/\/challenges\.cloudflare\.com(;|$)/);
     assert.match(policy, /frame-ancestors 'none'/);
     assert.match(policy, /object-src 'none'/);
     assert.match(policy, /base-uri 'self'/);
-    assert.doesNotMatch(policy, /unsafe-inline|unsafe-eval|\*|data:|blob:|https?:/);
+    assert.doesNotMatch(policy, /unsafe-inline|unsafe-eval|\*|data:|blob:/);
+    assert.deepEqual(policy.match(/https?:\/\/[^\s;]+/g), [
+      'https://challenges.cloudflare.com',
+      'https://challenges.cloudflare.com',
+    ]);
   });
 
   it('puts the security headers on error answers too, and last: the gate’s 401 and a proxy that cannot reach the API', () => {
@@ -186,6 +192,8 @@ describe('the Caddyfile', () => {
     assert.match(caddyfile, /request>uri regexp "\\\?\.\*" ""/);
     assert.match(caddyfile, /request>headers>Authorization delete/);
     assert.match(caddyfile, /request>headers>Cookie delete/);
+    // A live proof of the bot check (good once, for a few minutes) is not written to the access log either (docs/bot-check.md).
+    assert.match(caddyfile, /request>headers>X-Bot-Check delete/);
     assert.match(caddyfile, /resp_headers>Set-Cookie delete/);
   });
 
@@ -325,7 +333,7 @@ describe('the rehearsal that CI runs', () => {
 
   it('never switches the real exchange on: a rehearsal that anyone can run touches play money and nothing else', () => {
     assert.doesNotMatch(rehearse, /BINANCE_MAINNET/);
-    assert.doesNotMatch(rehearse, /REAL_MONEY_OWNER_ID/);
+    assert.doesNotMatch(rehearse, /REAL_MONEY_OPEN/);
   });
 });
 
@@ -414,6 +422,8 @@ describe('the deploy script and the examples', () => {
       'MAIL_FROM',
       'SES_ACCESS_KEY_ID',
       'SES_SECRET_ACCESS_KEY',
+      'TURNSTILE_SITE_KEY',
+      'TURNSTILE_SECRET_KEY',
     ]) {
       assert.match(apiEnvExample, new RegExp(`^${name}=$`, 'm'), `${name} must be empty`);
     }
@@ -425,10 +435,13 @@ describe('the deploy script and the examples', () => {
     assert.match(apiEnvExample, /^TRUST_PROXY_HOPS=1$/m);
     assert.match(apiEnvExample, /^BINANCE_NETWORK=testnet$/m);
     assert.match(apiEnvExample, /^ALLOW_TESTNET_IN_PRODUCTION=true$/m);
-    // The real exchange is described and never switched on in a file that is copied: it is the owner's own line, written on the server.
+    // The real exchange is described and never switched on in a file that is copied: both lines are the owner's own, written on the server.
     assert.match(apiEnvExample, /^# BINANCE_MAINNET=true$/m);
+    assert.match(apiEnvExample, /^# REAL_MONEY_OPEN=true$/m);
     assert.doesNotMatch(apiEnvExample, /^BINANCE_MAINNET=/m);
-    assert.doesNotMatch(apiEnvExample, /^REAL_MONEY_OWNER_ID=.+$/m);
+    assert.doesNotMatch(apiEnvExample, /^REAL_MONEY_OPEN=/m);
+    // The old owner-only switch is gone: a copied line of it would stop the server at boot.
+    assert.doesNotMatch(apiEnvExample, /^REAL_MONEY_OWNER_ID=/m);
     assert.match(
       apiEnvExample,
       /^TRADINGVIEW_WEBHOOK_IPS=(\d+\.\d+\.\d+\.\d+,){3}\d+\.\d+\.\d+\.\d+$/m,

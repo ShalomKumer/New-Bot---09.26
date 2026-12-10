@@ -192,6 +192,12 @@ real user (`docs/roadmap.md`):
   `2026-12-09`, everyone asked again): the hosting provider (Amazon Web Services, Lightsail), the database provider (MongoDB Atlas),
   the mail provider (Amazon SES) and the region (Frankfurt), once the accounts existed and the facts were true (iron rule H1). Still
   blank: the provider of the inbox the operator answers from, and the transfer mechanism, which is the lawyer's.
+- **Cloudflare's bot check (2026-12-10, `feature/forms-turnstile`, privacy version `2026-12-10`, everyone asked again):** the policy names
+  Cloudflare, Inc. (Turnstile) on the registration, the password-reset request and the visitor's contact form: what it receives (the visitor's
+  address and browser details), the purpose, that Cloudflare also uses it to improve its detection, and that the site keeps no result of it. It
+  does **not** say the check uses no cookies or storage, because that was not verified. For the lawyer: whether the check may be treated as
+  strictly necessary (no consent banner, the user's decision), the transfer mechanism for Cloudflare, and what its script stores in the browser.
+  `docs/bot-check.md`.
 - **Licensing:** whether a service that copies trading signals into other people's accounts is a regulated activity -
   portfolio management (Israel Securities Authority), a financial-asset service provider (Capital Market Authority),
   MiCA if there are users in the EU. The texts say "no advice" and "no custody"; they do not answer this.

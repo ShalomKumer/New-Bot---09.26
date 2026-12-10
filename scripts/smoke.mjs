@@ -31,7 +31,11 @@ const headerChecks = (label, response) => [
     `${label}: a content security policy without inline script or a wildcard`,
     (() => {
       const policy = response.headers.get('content-security-policy') ?? '';
-      return /script-src 'self'(;|$)/.test(policy) && !/unsafe-inline|unsafe-eval|\*/.test(policy);
+      // Scripts from the site, and from Cloudflare's Turnstile host (docs/bot-check.md) - no other host, no inline script.
+      return (
+        /script-src 'self'( https:\/\/challenges\.cloudflare\.com)?(;|$)/.test(policy) &&
+        !/unsafe-inline|unsafe-eval|\*/.test(policy)
+      );
     })(),
     response.headers.get('content-security-policy') ?? 'no header',
   ),

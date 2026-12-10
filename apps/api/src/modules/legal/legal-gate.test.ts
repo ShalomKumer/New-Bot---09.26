@@ -27,6 +27,8 @@ const MOUNTS: Readonly<Record<string, Gate>> = {
   '/api/account': 'open',
   '/api/legal': 'open',
   '/api/contact': 'open',
+  // The public key of the bot check, asked by the registration, reset and contact pages before anyone has an account: no session, nothing to accept.
+  '/api/bot-check': 'open',
   // The person's conversations with the support: the answer must be readable while a new privacy policy waits to be accepted.
   '/api/contact/me/threads': 'open',
   // TradingView's server calls it: no account, no session, no cookie - there is nobody whose acceptance could be asked.
@@ -37,6 +39,8 @@ const MOUNTS: Readonly<Record<string, Gate>> = {
   '/api/admin/bot-numbers': 'closed',
   // The list of a bot's trades is read after the documents in force are accepted, like its numbers.
   '/api/bot-trades': 'closed',
+  // On which exchanges the real market is open: it only serves the page that starts a bot, which is closed until the documents are accepted.
+  '/api/real-money': 'closed',
   // Seeing, approving and skipping what a manual bot is offered: an approved sell is the way out of a position, so it stays open (decided 2026-11-23).
   '/api/proposals': 'open',
   // Seeing, renewing and giving up an order that waits after its exchange did not answer: like a proposal, a waiting sell may be the way out

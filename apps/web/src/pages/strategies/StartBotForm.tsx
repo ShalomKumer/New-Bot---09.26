@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router';
-import type { ConnectionMode, ExchangeId } from '@app/shared';
+import type { ConnectionMode, ExchangeId, ExchangeNetwork } from '@app/shared';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
 import { LEGAL_DOCUMENTS } from '../../legal/documents.js';
 import { startedState } from '../my-bots/startedState.js';
@@ -11,6 +11,8 @@ export interface StartBotFormProps {
   readonly exchange: ExchangeId;
   /** How the bot will trade: required, so a bot cannot be started without the choice being made. */
   readonly mode: ConnectionMode;
+  /** The market of the key: `mainnet` adds the password and the code to the form and to the request, `testnet` sends neither. */
+  readonly network: ExchangeNetwork;
   /** Passed on to the form: it says when it is sending. */
   readonly onBusyChange?: ((busy: boolean) => void) | undefined;
 }
@@ -22,7 +24,13 @@ export interface StartBotFormProps {
  * form keeps what was typed for another try. It collects the four values and the tick on the risk
  * disclosure, which the API checks again and records for the bot that is started.
  */
-export const StartBotForm = ({ botId, exchange, mode, onBusyChange }: StartBotFormProps) => {
+export const StartBotForm = ({
+  botId,
+  exchange,
+  mode,
+  network,
+  onBusyChange,
+}: StartBotFormProps) => {
   const client = useBotsClient();
   const navigate = useNavigate();
 
@@ -30,12 +38,15 @@ export const StartBotForm = ({ botId, exchange, mode, onBusyChange }: StartBotFo
     <AccountKeyForm
       submitLabel="חיבור והתחלת מסחר"
       requireRisk
+      requireProof={network === 'mainnet'}
       onBusyChange={onBusyChange}
-      onSubmit={async (values) => {
+      onSubmit={async (values, proof) => {
         const connection = await client.createConnection({
           botId,
           exchange,
           mode,
+          // Play money names no network, as it always did: only the real exchange is asked for by name, with the proof in the same request.
+          ...(network === 'mainnet' && proof !== undefined ? { network, ...proof } : {}),
           ...values,
           // The version of the risk disclosure on this screen, which the box above was ticked for.
           riskAccepted: LEGAL_DOCUMENTS.risk.version,

@@ -12,6 +12,7 @@ export type {
   ConnectionAccount,
   Connection,
   CreateConnectionInput,
+  RealMoneyProofInput,
   ChangeConnectionModeInput,
   ReplaceConnectionKeyInput,
   CheckConnectionAccountInput,

@@ -30,11 +30,10 @@ export const createCheckAccount =
       meta,
       input.exchange,
     );
-    // Asking about a key of the real market is for the owner only, and nothing is asked of the exchange before that is settled. It writes
+    // Asking about a key of the real market needs the real exchange open, and nothing is asked of the exchange before that is settled. It writes
     // nothing, so it takes no password: what puts a real key on a bot is the move, which does.
-    realMoney.assertOwner({
+    realMoney.assertOpen({
       network: current.account.network as ExchangeNetwork,
-      userId,
       refuse: failure,
     });
     await verifyNewAccount(current, input, failure);

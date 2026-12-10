@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { EnvValidationError, googleOAuthConfig, parseEnv, sesConfig } from './env.js';
+import {
+  EnvValidationError,
+  botCheckSettings,
+  googleOAuthConfig,
+  parseEnv,
+  sesConfig,
+} from './env.js';
 
 const valid = {
   CORS_ORIGINS: 'http://localhost:5173',
@@ -36,6 +42,12 @@ const mail = {
   SES_SECRET_ACCESS_KEY: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
 } satisfies NodeJS.ProcessEnv;
 
+/** The bot check: Cloudflare's published dummy pair, which passes every proof and opens nothing. */
+const botCheck = {
+  TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
+  TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
+} satisfies NodeJS.ProcessEnv;
+
 /** A complete production environment: the others spread over it change one thing each. */
 const production = {
   ...valid,
@@ -43,6 +55,7 @@ const production = {
   ...tradingView,
   ...publicSite,
   ...mail,
+  ...botCheck,
   NODE_ENV: 'production',
 } satisfies NodeJS.ProcessEnv;
 
@@ -394,47 +407,45 @@ describe('the real exchange', () => {
     expect(both.BINANCE_NETWORK).toBe('testnet');
   });
 
-  it('names the owner by an id of 24 hexadecimal characters, only when the real exchange is on', () => {
-    const env = parseEnv({
-      ...production,
-      BINANCE_MAINNET: 'true',
-      REAL_MONEY_OWNER_ID: OWNER.toUpperCase(),
-    });
-    expect(env.REAL_MONEY_OWNER_ID).toBe(OWNER);
-
-    expect(() => parseEnv({ ...production, REAL_MONEY_OWNER_ID: OWNER })).toThrow(
-      /REAL_MONEY_OWNER_ID: needs BINANCE_MAINNET=true/,
-    );
-    expect(() => parseEnv({ ...valid, REAL_MONEY_OWNER_ID: OWNER })).toThrow(
-      /REAL_MONEY_OWNER_ID: needs BINANCE_MAINNET=true/,
-    );
-  });
-
-  it('leaves the owner unset by default, which is the kill switch: the real exchange is on and nobody may send', () => {
+  it('is open to nobody unless the server says so: the switch of real money is off by default, which is the kill switch', () => {
+    expect(parseEnv({ ...production }).REAL_MONEY_OPEN).toBe(false);
+    expect(parseEnv({ ...production, BINANCE_MAINNET: 'true' }).REAL_MONEY_OPEN).toBe(false);
     expect(
-      parseEnv({ ...production, BINANCE_MAINNET: 'true' }).REAL_MONEY_OWNER_ID,
-    ).toBeUndefined();
+      parseEnv({ ...production, BINANCE_MAINNET: 'true', REAL_MONEY_OPEN: 'true' }).REAL_MONEY_OPEN,
+    ).toBe(true);
   });
 
-  it('refuses an owner that is not an id, and never writes the value it was given', () => {
-    for (const value of [
-      '',
-      'owner@example.com',
-      OWNER.slice(1),
-      `${OWNER}0`,
-      `${OWNER.slice(1)}g`,
-    ]) {
+  it('reads the switch of real money as exactly true or false', () => {
+    for (const value of ['yes', '1', 'TRUE', ' true', '']) {
+      expect(
+        () => parseEnv({ ...production, BINANCE_MAINNET: 'true', REAL_MONEY_OPEN: value }),
+        value,
+      ).toThrow(/REAL_MONEY_OPEN: must be one of: true, false/);
+    }
+  });
+
+  it('opens the real exchange only where it is switched on: there is nothing to open without BINANCE_MAINNET', () => {
+    expect(() => parseEnv({ ...production, REAL_MONEY_OPEN: 'true' })).toThrow(
+      /REAL_MONEY_OPEN: needs BINANCE_MAINNET=true/,
+    );
+    expect(() => parseEnv({ ...valid, REAL_MONEY_OPEN: 'true' })).toThrow(
+      /REAL_MONEY_OPEN: needs BINANCE_MAINNET=true/,
+    );
+  });
+
+  it('stops at boot for the retired variable that named one account, says what replaced it, and never writes the value', () => {
+    for (const env of [production, { ...production, BINANCE_MAINNET: 'true' }, valid]) {
       const failure = (() => {
         try {
-          parseEnv({ ...production, BINANCE_MAINNET: 'true', REAL_MONEY_OWNER_ID: value });
+          parseEnv({ ...env, REAL_MONEY_OWNER_ID: OWNER });
           return null;
         } catch (error) {
           return error as Error;
         }
       })();
-      expect(failure, value).not.toBeNull();
-      expect(failure?.message).toMatch(/REAL_MONEY_OWNER_ID/);
-      if (value !== '') expect(failure?.message).not.toContain(value);
+      expect(failure).not.toBeNull();
+      expect(failure?.message).toMatch(/REAL_MONEY_OWNER_ID: was replaced by REAL_MONEY_OPEN/);
+      expect(failure?.message).not.toContain(OWNER);
     }
   });
 });
@@ -517,6 +528,72 @@ describe('the mail provider', () => {
     }
 
     expect(message).toMatch(/MAIL_FROM/);
+    expect(message.toLowerCase()).not.toContain('sentinel');
+  });
+});
+
+describe('the bot check', () => {
+  it('is off in development without the two keys: the forms need no Cloudflare account', () => {
+    expect(botCheckSettings(parseEnv({ ...valid }))).toBeNull();
+  });
+
+  it('reads the two keys together as one configuration, with no hostname to check outside production', () => {
+    expect(botCheckSettings(parseEnv({ ...valid, ...botCheck }))).toEqual({
+      siteKey: '1x00000000000000000000AA',
+      secretKey: '1x0000000000000000000000000000000AA',
+      expectedHostname: null,
+    });
+  });
+
+  it('in production expects the proof to have been made on the site’s own hostname', () => {
+    expect(botCheckSettings(parseEnv(production))?.expectedHostname).toBe('app.example.com');
+  });
+
+  it('refuses one key without the other, naming the one that is missing', () => {
+    expect(() => parseEnv({ ...valid, TURNSTILE_SITE_KEY: botCheck.TURNSTILE_SITE_KEY })).toThrow(
+      /TURNSTILE_SECRET_KEY: is required when any TURNSTILE_\* variable is set/,
+    );
+    expect(() =>
+      parseEnv({ ...valid, TURNSTILE_SECRET_KEY: botCheck.TURNSTILE_SECRET_KEY }),
+    ).toThrow(/TURNSTILE_SITE_KEY: is required when any TURNSTILE_\* variable is set/);
+  });
+
+  it('is required in production: a public server never runs with the forms open to bots', () => {
+    const without = {
+      ...production,
+      TURNSTILE_SITE_KEY: undefined,
+      TURNSTILE_SECRET_KEY: undefined,
+    };
+    for (const key of Object.keys(botCheck)) {
+      expect(() => parseEnv(without), key).toThrow(new RegExp(`${key}: is required in production`));
+    }
+    expect(parseEnv(production).NODE_ENV).toBe('production');
+  });
+
+  it('reads each key in the shape it has: letters, digits, "_" and "-", of a real length', () => {
+    for (const key of Object.keys(botCheck)) {
+      for (const bad of [
+        '',
+        'short',
+        'has spaces in it and is long enough',
+        `${'a'.repeat(20)}\u200f`,
+        'a'.repeat(101),
+      ]) {
+        expect(() => parseEnv({ ...valid, ...botCheck, [key]: bad }), `${key}=${bad}`).toThrow(
+          new RegExp(key),
+        );
+      }
+    }
+  });
+
+  it('never writes a value it refused: not the secret key', () => {
+    let message = '';
+    try {
+      parseEnv({ ...valid, ...botCheck, TURNSTILE_SECRET_KEY: 'SENTINEL secret with spaces' });
+    } catch (error) {
+      message = error instanceof Error ? error.message : '';
+    }
+    expect(message).toMatch(/TURNSTILE_SECRET_KEY/);
     expect(message.toLowerCase()).not.toContain('sentinel');
   });
 });
