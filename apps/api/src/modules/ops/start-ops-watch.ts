@@ -1,11 +1,11 @@
 import type { ExchangeKeyVerifier } from '../../exchanges/adapter.js';
-import type { Env } from '../../platform/env.js';
+import { backupSettings, type Env } from '../../platform/env.js';
 import type { Logger } from '../../platform/logger.js';
 import { createLetterMailer } from '../../platform/mail/letter/letter-mailer.js';
 import { resolveMailer } from '../../platform/mail/resolve-mailer.js';
 import { createEngineLoop, type EngineLoop } from '../engine/worker-loop.js';
 import { createTellAdmins } from './notify/tell-admins.js';
-import { WATCH_INTERVAL_MS } from './ops.constants.js';
+import { OPS_LOOPS, WATCH_INTERVAL_MS } from './ops.constants.js';
 import { createOutsidePing } from './ping/outside-ping.js';
 import { runWatch } from './watch/run-watch.js';
 
@@ -32,12 +32,14 @@ export const startOpsWatch = ({
   const ping = createOutsidePing({ url: env.OPS_HEARTBEAT_URL, logger, now });
   const watchingSince = now();
   const markets = adapters.map(({ id, network }) => ({ exchange: id, network }));
+  // The copy is watched only where one is made: a development machine with no BACKUP_* settings has no copy to be silent about.
+  const loops = OPS_LOOPS.filter((loop) => loop !== 'backup' || backupSettings(env) !== null);
 
   const loop = createEngineLoop({
     tick: async () => {
       // Caught here so the log names the monitoring: the loop's own message speaks of the worker.
       try {
-        const { healthy } = await runWatch({ now, watchingSince, markets, tell });
+        const { healthy } = await runWatch({ now, watchingSince, markets, tell, loops });
         if (healthy) await ping();
       } catch (error) {
         logger.error(

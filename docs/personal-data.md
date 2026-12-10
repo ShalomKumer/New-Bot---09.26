@@ -287,3 +287,17 @@ A row holds ids (the person, the bot, the strategy or the order), a closed kind,
 ## The monitoring (`feature/ops-monitoring`, 2026-12-08)
 
 `OpsHeartbeat` (when each loop of the worker last finished a pass) and `OpsProblem` (what the monitoring found wrong and whether the operator was told: kinds, counts, names of exchanges, moments) are the platform's own state and hold nothing about a person. The mails go to the admins' own addresses, read from their accounts when they are sent. The sign of life to the outside monitor is a request with no content of ours; that service sees the server's address, never a visitor's.
+
+## The second copy of the database (`chore/backup-second-copy`, 2026-12-10)
+
+Once a day the worker writes **every collection** of the database into one encrypted file outside Atlas (`docs/database.md`, ADR-15). It adds no collection and no field,
+so nothing needs classifying; it is a copy of what the map already classifies, **sealed to a public key whose private half is not on the server**: the server can write
+a copy and cannot read one. The copy is in no person's own export (it is not a collection) and is not touched by the erasure of an account.
+
+- **An erased account stays in the copies made before the erasure until they end** - about 30 days, a lifecycle rule of the bucket (`docs/deploy.md`, 12b). The privacy
+  policy says so (section "עותקי גיבוי", version 2026-12-11). This is the same kind of fact as "the consents and the security log are kept", and the lawyer's question
+  is the same: whether a copy that nobody opens except to restore the whole site is enough (`docs/legal.md`, "Before launch").
+- **A restore brings back an account erased after the copy was made.** The owner keeps the day of each erasure, and after a restore erases those accounts again before the
+  site is opened (`docs/database.md`, "Restoring a copy"). The restore does not bring back sign-ins or single-use links (`NOT_RESTORED`), so a link that was spent, or
+  a device that was signed out, after the copy cannot come back.
+- **`OpsHeartbeat`** gained the value `backup` for its `loop`: the moment the last copy reached the bucket. Platform state, nothing about a person.

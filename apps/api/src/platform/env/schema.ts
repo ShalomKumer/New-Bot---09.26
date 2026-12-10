@@ -181,6 +181,30 @@ export const envSchema = z.object({
     .optional(),
 
   /**
+   * The daily second copy of the database (docs/database.md, "Backups"): a bucket in Amazon S3, the IAM user that may only PUT into it, and the
+   * PUBLIC key of the age pair the copy is sealed to - the private half never reaches the server, so the server can write copies and never
+   * read one. All five or none; required in production; elsewhere none means no copy is made (a development machine and the tests).
+   * The bucket name has no dots (a dotted name breaks the https name of the bucket).
+   */
+  BACKUP_S3_BUCKET: z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/)
+    .optional(),
+  BACKUP_S3_REGION: z
+    .string()
+    .regex(/^[a-z]{2}(-[a-z]+)+-\d$/)
+    .optional(),
+  BACKUP_ACCESS_KEY_ID: z
+    .string()
+    .regex(/^[A-Z0-9]{16,128}$/)
+    .optional(),
+  BACKUP_SECRET_ACCESS_KEY: z.string().min(20).optional(),
+  BACKUP_AGE_RECIPIENT: z
+    .string()
+    .regex(/^age1[a-z0-9]{58}$/)
+    .optional(),
+
+  /**
    * The addresses TradingView sends webhook alerts from (it publishes four; docs/engine.md, "The alert
    * contract"), comma-separated. Only these may reach `/api/webhooks/tradingview`. Unset or empty switches
    * the check off, which only development and the tests may do: production refuses to boot without it.

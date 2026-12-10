@@ -8,6 +8,7 @@ export { EnvValidationError } from './env/errors.js';
 export { googleOAuthConfig, type GoogleOAuthConfig } from './env/google.js';
 export { sesConfig, type SesConfig } from './env/mail.js';
 export { botCheckSettings, type BotCheckSettings } from './env/bot-check.js';
+export { backupSettings, type BackupSettings } from './env/backup.js';
 
 /**
  * Validate raw environment values.

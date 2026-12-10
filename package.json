@@ -31,7 +31,8 @@
     "bot:auto": "pnpm --filter @app/api bot:auto",
     "bots:clear-test": "pnpm --filter @app/api bots:clear-test",
     "testnet:try": "pnpm --filter @app/api testnet:try",
-    "restore:check": "pnpm --filter @app/api restore:check"
+    "restore:check": "pnpm --filter @app/api restore:check",
+    "backup:restore": "pnpm --filter @app/api backup:restore"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",

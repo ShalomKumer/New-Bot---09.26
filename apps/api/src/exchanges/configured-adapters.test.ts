@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseEnv } from '../platform/env.js';
+import { TEST_BACKUP_SETTINGS } from '../test/backup-env.js';
 import { createTestEnv } from '../test/helpers.js';
 import { configuredExchangeAdapters } from './configured-adapters.js';
 
@@ -23,6 +24,7 @@ const production = {
   // Cloudflare's published dummy pair for Turnstile: production asks for the bot check, and these open nothing.
   TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
   TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
+  ...TEST_BACKUP_SETTINGS,
 } satisfies NodeJS.ProcessEnv;
 
 const marketsOf = (env: ReturnType<typeof parseEnv>) =>

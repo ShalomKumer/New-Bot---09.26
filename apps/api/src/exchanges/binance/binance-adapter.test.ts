@@ -172,6 +172,26 @@ describe('createBinanceAdapter', () => {
       await expect(adapter.verifyApiKey(credentials)).resolves.toMatchObject({ canTrade: true });
     });
 
+    it('accepts an account of type SPOT in a trade group, which lists the group and not SPOT', async () => {
+      const { adapter } = fakeBinance(jsonResponse(account({ permissions: ['TRD_GRP_082'] })));
+
+      await expect(adapter.verifyApiKey(credentials)).resolves.toMatchObject({ canTrade: true });
+    });
+
+    it('still reads a reply whose account type is null: the type is only a sign, never a reason to refuse the reply', async () => {
+      const { adapter } = fakeBinance(jsonResponse(account({ accountType: null })));
+
+      await expect(adapter.verifyApiKey(credentials)).resolves.toMatchObject({ canTrade: true });
+    });
+
+    it('does not count a trade group as spot when the account names no type', async () => {
+      const { adapter } = fakeBinance(
+        jsonResponse(account({ permissions: ['TRD_GRP_082'], accountType: undefined })),
+      );
+
+      await expect(adapter.verifyApiKey(credentials)).resolves.toMatchObject({ canTrade: false });
+    });
+
     it('ignores fields it does not know', async () => {
       const { adapter } = fakeBinance(jsonResponse(account({ somethingNew: { nested: [1] } })));
 

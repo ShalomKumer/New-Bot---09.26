@@ -1,6 +1,6 @@
 import type { Logger } from '../../../platform/logger.js';
 import { BEAT_EVERY_MS, type OpsLoop } from '../ops.constants.js';
-import { OpsHeartbeatModel } from './heartbeat.model.js';
+import { storePulse } from './pulse.js';
 
 export interface BeatDependencies {
   readonly loop: OpsLoop;
@@ -28,7 +28,7 @@ export const createBeat = ({
     const at = now();
     if (writtenAt !== undefined && at.getTime() - writtenAt < BEAT_EVERY_MS) return;
     try {
-      await OpsHeartbeatModel.updateOne({ loop }, { $set: { beatAt: at } }, { upsert: true });
+      await storePulse(loop, at);
       alsoWrite?.(at);
       writtenAt = at.getTime();
     } catch (error) {

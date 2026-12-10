@@ -2,6 +2,7 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose, { Types } from 'mongoose';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createLogger } from '../logger.js';
+import { TEST_BACKUP_SETTINGS } from '../../test/backup-env.js';
 import { createTestEnv } from '../../test/helpers.js';
 import { NetworkMissingError } from './backfill-network.js';
 import { connectToDatabase, disconnectFromDatabase } from './connection.js';
@@ -42,6 +43,7 @@ const productionEnv = (uri: string) =>
     // Cloudflare's published dummy pair for Turnstile: production asks for the bot check, and these open nothing.
     TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
     TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
+    ...TEST_BACKUP_SETTINGS,
     GOOGLE_CLIENT_ID: 'id',
     GOOGLE_CLIENT_SECRET: 'secret',
     GOOGLE_REDIRECT_URI: 'https://example.test/api/auth/google/callback',
