@@ -5,9 +5,12 @@
 export const iconButton =
   'press-motion flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-ink';
 
-/** A word of the bar that is a button: the sign-out. */
+/**
+ * A word of the bar that is a button: the sign-out. It has no display of its own: like a link of the bar, it sits where `PLACE` puts
+ * it (`PLACE[place].link`), so it leaves the bar for the menu at the width where the links do.
+ */
 export const barButton =
-  'press-motion inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-full px-3.5 text-label font-semibold text-muted hover:bg-surface-2 hover:text-ink aria-disabled:cursor-not-allowed aria-disabled:opacity-60';
+  'press-motion min-h-11 shrink-0 cursor-pointer items-center rounded-full px-3.5 text-label font-semibold text-muted hover:bg-surface-2 hover:text-ink aria-disabled:cursor-not-allowed aria-disabled:opacity-60';
 
 /** A link of the bar itself, as a pill. The current page is the dark one (`aria-current`). */
 export const barLink =
@@ -16,6 +19,9 @@ export const barLink =
 /** A row of the open menu on a narrow screen: 48 px, the current page the light fill and a heavier weight. */
 export const menuRow =
   'flex min-h-12 items-center rounded-alert px-4 text-field font-medium text-ink hover:bg-surface-2 aria-[current=page]:bg-surface-2 aria-[current=page]:font-semibold';
+
+/** The sign-out as the last row of the open menu: the look of a link's row, but a button - it does something, it goes nowhere. */
+export const menuButtonRow = `${menuRow} w-full cursor-pointer aria-disabled:cursor-not-allowed aria-disabled:opacity-60`;
 
 /**
  * Where the links leave the menu and sit in the bar, by how many there are. One link - an account that has not verified its address, which

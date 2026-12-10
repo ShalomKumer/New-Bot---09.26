@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HELP_NOTICE } from '../help/content.js';
+import { SERVICE_NOTICE } from '../notice.js';
 import { ASKS_FOR_SECRET, PRICE_WORDS, PROMISES } from '../test/words.js';
 import {
   HOME_FACTS,
@@ -10,7 +11,6 @@ import {
   HOME_NOTICE,
   HOME_PENDING_LINK,
   HOME_PENDING_NOTICE,
-  HOME_RISK_LINK,
   HOME_STEPS,
 } from './content.js';
 
@@ -22,7 +22,6 @@ const allText = (): string[] => [
   ...Object.values(HOME_HEADINGS),
   ...Object.values(HOME_HELP_LINKS),
   HOME_HELP_TEXT,
-  HOME_RISK_LINK,
   HOME_PENDING_NOTICE,
   HOME_PENDING_LINK,
 ];
@@ -103,10 +102,10 @@ describe('the home page text', () => {
     expect(HOME_STEPS.find((step) => step.id === 'signals')?.text).toContain('אמור');
   });
 
-  it('carries a notice while the service is being built', () => {
-    expect(HOME_NOTICE).not.toBeNull();
-    expect(HOME_NOTICE).toContain('בבנייה');
-    // The notice does not say whether the site trades real money: that is the server's switch, and the text must stay true either way.
-    expect(HOME_NOTICE).not.toContain('כסף אמיתי');
+  it('follows the one switch of the service notice, and a notice that is on still says the site is being built and claims nothing about real money', () => {
+    expect(HOME_NOTICE).toBe(SERVICE_NOTICE);
+    expect(HOME_NOTICE === null || HOME_NOTICE.includes('בבנייה')).toBe(true);
+    // Whether the site trades with real money is the server's switch, which a static page cannot know (iron rule H1).
+    expect(HOME_NOTICE === null || !HOME_NOTICE.includes('כסף אמיתי')).toBe(true);
   });
 });

@@ -128,12 +128,34 @@ describe('SiteHeader', () => {
       expect(await screen.findByText('home page')).toBeInTheDocument();
     });
 
-    it('stays in the bar at every width: nothing hides it', async () => {
-      renderHeader(clientOf({ emailVerified: true }));
+    // The owner, 2026-12-10: on a narrow screen the way out is in the menu, not in the bar.
+    it('sits in the bar only from the width where the links do - 720 px for one link, 900 px for a person’s three, 1040 px for an admin’s six - and the menu carries it below', async () => {
+      const bar = (overrides: Parameters<typeof sampleUser>[0]) =>
+        renderApp(
+          <Routes>
+            <Route path="/settings" element={<SiteHeader />} />
+          </Routes>,
+          { route: '/settings', client: clientOf(overrides) },
+        );
 
+      const admin = bar({ role: 'admin', emailVerified: true, twoFactorEnabled: true });
+      expect(await screen.findByRole('button', { name: 'התנתקות' })).toHaveClass(
+        'hidden',
+        'min-[1040px]:inline-flex',
+      );
+      admin.unmount();
+
+      const person = bar({ emailVerified: true });
+      expect(await screen.findByRole('button', { name: 'התנתקות' })).toHaveClass(
+        'hidden',
+        'min-[900px]:inline-flex',
+      );
+      person.unmount();
+
+      bar({ emailVerified: false });
       const button = await screen.findByRole('button', { name: 'התנתקות' });
-
-      expect(button.className).not.toMatch(/hidden|max-\[/);
+      expect(button).toHaveClass('hidden', 'min-[720px]:inline-flex');
+      expect(button).not.toHaveClass('min-[900px]:inline-flex');
     });
   });
 
@@ -391,6 +413,88 @@ describe('SiteHeader', () => {
       expect(within(menu).getByRole('link', { name: 'החשבון שלי' }).closest('li')).toHaveClass(
         'border-t',
       );
+    });
+
+    describe('the way out, its last row', () => {
+      const openMenu = async (client: ReturnType<typeof clientOf>) => {
+        renderApp(
+          <Routes>
+            <Route path="/" element={<p>home page</p>} />
+            <Route path="/settings" element={<SiteHeader />} />
+          </Routes>,
+          { route: '/settings', client },
+        );
+        await userEvent.click(await screen.findByRole('button', { name: 'תפריט' }));
+        const menu = document.getElementById('mobile-menu') as HTMLElement;
+        return { menu, signOut: within(menu).getByRole('button', { name: 'התנתקות' }) };
+      };
+
+      it('is a button at the end of the list, after a line, as tall as the other rows', async () => {
+        const { menu, signOut } = await openMenu(clientOf({ emailVerified: true }));
+
+        const rows = within(menu).getAllByRole('listitem');
+        expect(rows.at(-1)).toContainElement(signOut);
+        expect(rows.at(-1)).toHaveClass('border-t');
+        expect(signOut).toHaveClass('min-h-12', 'w-full');
+        expect(signOut).toHaveAttribute('type', 'button');
+      });
+
+      it('is there for someone who has not verified their address too: their menu holds the conversations and the way out', async () => {
+        const { menu } = await openMenu(clientOf({ emailVerified: false }));
+
+        expect(within(menu).getAllByRole('link')).toHaveLength(1);
+        expect(within(menu).getByRole('button', { name: 'התנתקות' })).toBeInTheDocument();
+      });
+
+      it('signs out to the home page, once', async () => {
+        const client = clientOf({ emailVerified: true });
+        const { signOut } = await openMenu(client);
+
+        await userEvent.click(signOut);
+
+        expect(client.logout).toHaveBeenCalledOnce();
+        expect(await screen.findByText('home page')).toBeInTheDocument();
+      });
+
+      // Iron rule S9: a sign-out that did not happen is never shown as done - and the menu does not close on it, so the person is not left guessing.
+      it('does not pretend to leave when the API cannot be reached: the menu stays open, the warning is under the bar, the focus stays, and it can try again', async () => {
+        const client = clientOf({ emailVerified: true });
+        client.logout.mockRejectedValueOnce(new NetworkError());
+        const { signOut } = await openMenu(client);
+
+        await userEvent.click(signOut);
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('לא הצלחנו להתנתק');
+        expect(screen.queryByText('home page')).not.toBeInTheDocument();
+        expect(document.getElementById('mobile-menu')).not.toBeNull();
+        expect(signOut).toHaveFocus();
+        expect(signOut).not.toHaveAttribute('aria-disabled');
+
+        await userEvent.click(signOut);
+
+        expect(await screen.findByText('home page')).toBeInTheDocument();
+        expect(client.logout).toHaveBeenCalledTimes(2);
+      });
+
+      it('is the same act as the bar’s button: while one sign-out is under way both are held with aria-disabled, never disabled', async () => {
+        const client = clientOf({ emailVerified: true });
+        let finish: () => void = () => undefined;
+        client.logout.mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)));
+        const { signOut } = await openMenu(client);
+
+        await userEvent.click(signOut);
+        await userEvent.click(signOut);
+
+        const buttons = screen.getAllByRole('button', { name: 'התנתקות' });
+        expect(buttons).toHaveLength(2);
+        for (const button of buttons) {
+          expect(button).toHaveAttribute('aria-disabled', 'true');
+          expect(button).not.toBeDisabled();
+        }
+        expect(client.logout).toHaveBeenCalledOnce();
+        finish();
+        expect(await screen.findByText('home page')).toBeInTheDocument();
+      });
     });
 
     it('closes on Escape and returns focus to its button', async () => {

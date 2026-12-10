@@ -353,7 +353,7 @@ export const everyLetter = (people: CatalogPeople = ORDINARY): readonly CatalogE
         { kind: 'loop_silent', loop: 'engine' },
         AT,
       ),
-      or: null,
+      or: 'calm',
       button: null,
       linkDies: false,
     },

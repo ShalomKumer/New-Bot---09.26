@@ -11,7 +11,7 @@ export interface OpsRecipient {
 
 const REASON = 'קיבלת את ההודעה כי החשבון שלך הוא חשבון מנהל באתר.';
 
-/** To every active admin when a problem starts (row 25 of `docs/design/emails.md`). No button and no Or, like the operator's mails. */
+/** To every active admin when a problem starts (row 25 of `docs/design/emails.md`). No button and no Or: a mail that something broke. */
 export const problemStartedLetter = (admin: OpsRecipient, problem: Problem, at: Date): Letter => {
   const sentence = sentenceOf(problem);
   return {
@@ -28,7 +28,11 @@ export const problemStartedLetter = (admin: OpsRecipient, problem: Problem, at: 
   };
 };
 
-/** To every active admin when it ends (row 26). */
+/**
+ * To every active admin when it ends (row 26). It carries Or with the calm face (the owner's decision of 2026-12-10, a change of the
+ * table of `docs/design/emails.md` only): the news is that things are back to normal, so the face is the calm one and never the
+ * happy one, which is the welcome's. The mail that a problem began (row 25) stays without Or. No button.
+ */
 export const problemEndedLetter = (admin: OpsRecipient, problem: Problem, at: Date): Letter => ({
   to: admin.email,
   subject: `התקלה נגמרה: ${titleOf(problem)}`,
@@ -39,5 +43,5 @@ export const problemEndedLetter = (admin: OpsRecipient, problem: Problem, at: Da
   after: [line('אם התקלה נגעה בפקודות, כדאי לבדוק בבורסה מה קרה בזמן הזה.')],
   times: [{ kind: 'done', verb: 'נגמרה', at }],
   reason: REASON,
-  or: null,
+  or: 'calm',
 });

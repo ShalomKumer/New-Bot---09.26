@@ -247,11 +247,13 @@ real user (`docs/roadmap.md`):
   the backups do not make. Deleting one visitor's message before its days run out is done by hand in the database
   today (the inbox has no button for it).
 - **The words of the public pages** (`apps/web/src/home/content.ts` for the home page, `help/content.ts` for the help page).
-  Both are drafts with a notice on top (one text and one switch, `src/notice.ts`) that is removed only when the engine
-  trades with real money AND the words are approved. They say what the site does today, and "is meant to" where the engine does not trade yet; a test pins that
-  they promise no result, carry no figure and name no price (free or paid is undecided). The home page puts the risk
-  disclosure's own summary directly under the sign-up button, not behind a link: the lawyer should confirm that this is the
-  right place and that the lead sentence ("a signal that is meant to be carried out in your own sub-account") is
+  Both are drafts. The notice that stood on top of them (one text and one switch, `src/notice.ts`) was switched off on 2026-12-10 by
+  the owner's decision, before the lawyer approved the words; the legal documents keep their own draft notice (`DRAFT_NOTICE`, another
+  switch), so the words that need the lawyer are still marked as drafts where they are read. They say what the site does today, and "is meant to"
+  where the engine does not trade yet; a test pins that they promise no result, carry no figure and name no price (free or paid is
+  undecided). The home page's box with the risk disclosure's own summary under the sign-up button was taken off on 2026-12-10 (the owner);
+  the risk stays in the facts of that page, in the footer's link and in the document accepted at registration. The lawyer should
+  confirm that this is enough and that the lead sentence ("a signal that is meant to be carried out in your own sub-account") is
   acceptable for a service that copies signals.
 - **The character and the artwork** (`docs/design.md`, "The character"). The site's mascot, a green candle, is original artwork
   drawn for this project with an AI tool. The lawyer says who holds the rights in such artwork, whether it can be registered

@@ -20,6 +20,7 @@ import {
 } from '../../../test/fakeBotNumbersClient.js';
 import { createFakeBotsClient } from '../../../test/fakeBotsClient.js';
 import { renderApp } from '../../../test/render.js';
+import { expectServiceNotice } from '../../../test/serviceNotice.js';
 import { PRICE_WORDS, PROMISES } from '../../../test/words.js';
 import { ControlPanel, type ControlPanelProps } from './ControlPanel.js';
 
@@ -83,7 +84,7 @@ describe('ControlPanel - the bots (docs/design/home.md, "The control panel", the
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('שלום, נועה');
     expect(summary()).toHaveTextContent('2 מתוך 3 הבוטים פעילים');
-    expect(main().getByText(HOME_NOTICE ?? '')).toBeVisible();
+    expectServiceNotice(HOME_NOTICE, main());
   });
 
   it('keeps the tab saying the site’s name: a greeting by name would stay in the history of a shared device (S9)', async () => {
