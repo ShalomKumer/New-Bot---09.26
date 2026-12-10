@@ -3,10 +3,18 @@
 
 export type ButtonVariant = 'primary' | 'outline' | 'outline-thick' | 'danger';
 
+/** `regular` is the button of the pages, 52 px; `compact` is for the bar at the top, 44 px (the least a target may be, rule 8), the label in the label size. */
+export type ButtonSize = 'regular' | 'compact';
+
+const sizes: Record<ButtonSize, string> = {
+  regular: 'min-h-(--h-button) px-6 py-2 text-field',
+  compact: 'min-h-11 px-5 py-1.5 text-label',
+};
+
 // A pill, 52 px high (a field is 50), the label in Rubik 16 px semibold. A filled button has a transparent border: in Windows'
 // forced-colours mode the shadow that draws its shelf is dropped and the fill is replaced, and the border is what keeps its edge.
 const base =
-  'press-motion inline-flex min-h-(--h-button) select-none items-center justify-center gap-2.5 rounded-full border px-6 py-2 text-field font-semibold no-underline';
+  'press-motion inline-flex select-none items-center justify-center gap-2.5 rounded-full border font-semibold no-underline';
 
 // Each variant pins its unavailable look against its own hover with a compound variant: a rule of two states that are both
 // true must not let the hover win (the unavailable control stays as it was, see Button).
@@ -39,8 +47,11 @@ const variants: Record<ButtonVariant, string> = {
 };
 
 /** The classes of a button, for a link that should look like one (`<Link className={buttonClassName()}>`). */
-export const buttonClassName = (variant: ButtonVariant = 'primary', className = ''): string =>
-  `${base} ${variants[variant]} ${className}`.trim();
+export const buttonClassName = (
+  variant: ButtonVariant = 'primary',
+  className = '',
+  size: ButtonSize = 'regular',
+): string => `${base} ${sizes[size]} ${variants[variant]} ${className}`.trim();
 
 export type TextActionTone = 'link' | 'danger';
 

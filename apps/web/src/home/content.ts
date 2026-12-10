@@ -71,7 +71,31 @@ export const HOME_FACTS: readonly HomeFact[] = [
 export const HOME_HEADINGS = {
   how: 'איך זה עובד',
   facts: 'מה חשוב לדעת',
+  faq: 'שאלות ותשובות',
   help: 'שאלות או בעיה?',
+} as const;
+
+/**
+ * The `id` of each section's heading, where the bar's links land (docs/design/home.md, "The opening of 2026-12-10"). One place, so the
+ * bar, the sections and their tests cannot drift apart.
+ */
+export const HOME_SECTION_IDS = {
+  how: 'home-how',
+  facts: 'home-facts',
+  faq: 'home-faq',
+  help: 'home-help',
+} as const;
+
+/** The sections the bar jumps to, in the order of the page: its links are named like the headings they land on. */
+export const HOME_BAR_SECTIONS = ['how', 'facts', 'faq'] as const;
+
+/** The words of the visitor's bar besides the section links (the owner's proposal, 2026-12-10). */
+export const HOME_BAR_WORDS = {
+  /** The name of the group of section links, for a screen reader. */
+  sections: 'חלקי הדף',
+  menu: 'תפריט',
+  signIn: 'התחברות',
+  register: 'הרשמה',
 } as const;
 
 /** For the people who cannot get in, or did not find what they wanted. The links are named differently from the footer's. */

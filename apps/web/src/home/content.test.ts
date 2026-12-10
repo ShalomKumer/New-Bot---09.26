@@ -3,6 +3,8 @@ import { HELP_NOTICE } from '../help/content.js';
 import { SERVICE_NOTICE } from '../notice.js';
 import { ASKS_FOR_SECRET, PRICE_WORDS, PROMISES } from '../test/words.js';
 import {
+  HOME_BAR_SECTIONS,
+  HOME_BAR_WORDS,
   HOME_FACTS,
   HOME_HEADINGS,
   HOME_HELP_LINKS,
@@ -11,6 +13,7 @@ import {
   HOME_NOTICE,
   HOME_PENDING_LINK,
   HOME_PENDING_NOTICE,
+  HOME_SECTION_IDS,
   HOME_STEPS,
 } from './content.js';
 
@@ -20,6 +23,7 @@ const allText = (): string[] => [
   ...HOME_STEPS.flatMap((step) => [step.title, step.text]),
   ...HOME_FACTS.flatMap((fact) => [fact.title, fact.text]),
   ...Object.values(HOME_HEADINGS),
+  ...Object.values(HOME_BAR_WORDS),
   ...Object.values(HOME_HELP_LINKS),
   HOME_HELP_TEXT,
   HOME_PENDING_NOTICE,
@@ -47,6 +51,15 @@ describe('the home page text', () => {
     const facts = HOME_FACTS.map((fact) => fact.id);
     expect(new Set(steps).size).toBe(steps.length);
     expect(new Set(facts).size).toBe(facts.length);
+  });
+
+  it('gives every section an id of its own, and the bar links only to sections that have a heading', () => {
+    const ids = Object.values(HOME_SECTION_IDS);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(Object.keys(HOME_SECTION_IDS)).toEqual(Object.keys(HOME_HEADINGS));
+    for (const section of HOME_BAR_SECTIONS) expect(HOME_HEADINGS[section]).toBeTruthy();
+    // The bar leads to what comes before the last section, which is the help card at the foot of the page.
+    expect(HOME_BAR_SECTIONS).not.toContain('help');
   });
 
   it('promises no profit, no safety and no figure that could be taken for a result', () => {

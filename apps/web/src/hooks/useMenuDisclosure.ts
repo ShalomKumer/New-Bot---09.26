@@ -41,6 +41,8 @@ export const useMenuDisclosure = () => {
   }, [open]);
 
   const toggle = () => setOpenAt(open ? null : location.key);
+  /** Shuts the menu without a navigation: a jump to a place on the same page does not change the location, so it asks for this. */
+  const close = () => setOpenAt(null);
 
-  return { open, toggle, barRef, buttonRef };
+  return { open, toggle, close, barRef, buttonRef };
 };

@@ -227,6 +227,17 @@ describe('Button (the DNA)', () => {
   });
 
   describe('buttonClassName (a link that looks like a button)', () => {
+    it('is a 44 px pill with the label size in the compact size, and the page button’s 52 px otherwise', () => {
+      const compact = buttonClassName('primary', '', 'compact').split(' ');
+      expect(compact).toEqual(expect.arrayContaining(['min-h-11', 'text-label', 'rounded-full']));
+      expect(compact).not.toContain('min-h-(--h-button)');
+      expect(compact).not.toContain('text-field');
+
+      const regular = buttonClassName('primary').split(' ');
+      expect(regular).toEqual(expect.arrayContaining(['min-h-(--h-button)', 'text-field']));
+      expect(regular).not.toContain('min-h-11');
+    });
+
     it('is the primary by default and takes a class of its own', () => {
       const classes = buttonClassName(undefined, 'w-full').split(' ');
 
