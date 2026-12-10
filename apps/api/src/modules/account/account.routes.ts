@@ -1,4 +1,5 @@
 import { Router, type RequestHandler } from 'express';
+import { updatePreferencesSchema, type UpdatePreferencesInput } from '@app/shared';
 import type { Env } from '../../platform/env.js';
 import { currentUser } from '../../platform/http/request-helpers.js';
 import { requireJsonBody, validateBody } from '../../platform/http/validate.js';
@@ -93,6 +94,20 @@ export const createAccountRouter = ({
     async (req, res) => {
       const { displayName } = req.body as UpdateAccountInput;
       const user = await service.rename(currentUser(req).id, displayName, metaOf(req));
+      res.json({ user });
+    },
+  );
+
+  router.patch(
+    '/preferences',
+    limiter(env, 60, 15),
+    requireJsonBody,
+    validateBody(updatePreferencesSchema),
+    async (req, res) => {
+      const user = await service.setPreferences(
+        currentUser(req).id,
+        req.body as UpdatePreferencesInput,
+      );
       res.json({ user });
     },
   );

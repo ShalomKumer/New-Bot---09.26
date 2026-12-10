@@ -10,6 +10,7 @@ export const sampleUser = (overrides: Partial<User> = {}): User => ({
   status: 'active',
   emailVerified: false,
   twoFactorEnabled: false,
+  hideAmounts: false,
   legalPending: [],
   createdAt: '2026-09-18T10:00:00.000Z',
   ...overrides,
@@ -43,6 +44,7 @@ export interface FakeAuthClient extends AuthClient {
   readonly undoEmailChange: ReturnType<typeof vi.fn<AuthClient['undoEmailChange']>>;
   readonly account: ReturnType<typeof vi.fn<AuthClient['account']>>;
   readonly updateDisplayName: ReturnType<typeof vi.fn<AuthClient['updateDisplayName']>>;
+  readonly setPreferences: ReturnType<typeof vi.fn<AuthClient['setPreferences']>>;
   readonly changePassword: ReturnType<typeof vi.fn<AuthClient['changePassword']>>;
   readonly requestEmailChange: ReturnType<typeof vi.fn<AuthClient['requestEmailChange']>>;
   readonly confirmEmailChange: ReturnType<typeof vi.fn<AuthClient['confirmEmailChange']>>;
@@ -84,6 +86,7 @@ export const createFakeAuthClient = (): FakeAuthClient => ({
     pendingEmail: null,
   }),
   updateDisplayName: vi.fn<AuthClient['updateDisplayName']>(),
+  setPreferences: vi.fn<AuthClient['setPreferences']>(),
   changePassword: vi.fn<AuthClient['changePassword']>().mockResolvedValue(undefined),
   requestEmailChange: vi.fn<AuthClient['requestEmailChange']>(),
   confirmEmailChange: vi.fn<AuthClient['confirmEmailChange']>(),

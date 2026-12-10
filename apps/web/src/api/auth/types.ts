@@ -9,6 +9,8 @@ export interface User {
   readonly status: UserStatus;
   readonly emailVerified: boolean;
   readonly twoFactorEnabled: boolean;
+  /** The person asked the site to hide the amounts of their money (the eye button of the bar): a display choice kept on the account. */
+  readonly hideAmounts: boolean;
   /** The documents still to be accepted. While any is listed the product is closed (`/legal/accept`). */
   readonly legalPending: readonly AccountLegalDocument[];
   readonly createdAt: string;

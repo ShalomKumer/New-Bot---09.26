@@ -150,6 +150,8 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
       email: yes,
       emailVerified: yes,
       displayName: yes,
+      // The eye button's choice (hide the amounts of money): the person's own setting, given back in their copy and erased with the account.
+      hideAmounts: yes,
       role: yes,
       status: yes,
       googleId: yes,

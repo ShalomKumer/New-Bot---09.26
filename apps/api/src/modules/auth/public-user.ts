@@ -10,6 +10,7 @@ export const toPublicUser = (user: UserLike): PublicUser => ({
   status: user.status,
   emailVerified: user.emailVerified,
   twoFactorEnabled: user.twoFactorEnabled,
+  hideAmounts: user.hideAmounts ?? false,
   legalPending: legalPendingOf(user),
   createdAt: user.createdAt ?? new Date(0),
 });

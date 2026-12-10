@@ -580,6 +580,7 @@ describe('what the file holds', () => {
         'emailVerified',
         'googleId',
         'hasPassword',
+        'hideAmounts',
         'id',
         'lastLoginAt',
         'privacyVersion',
