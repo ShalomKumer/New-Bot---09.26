@@ -65,6 +65,11 @@ const PUBLISHED: Readonly<Record<LegalDocument, readonly { version: string; sha2
       version: '2026-12-10',
       sha256: '52e39fcca20f37c5705fbcc64f3f14bd6491f96c96a3d59c869a15ac8ece41f8',
     },
+    // The daily encrypted copy of the whole database: where it goes (Amazon S3, Frankfurt), that the server cannot read it, that it is deleted after 30 days, and that an erased account stays in the copies made before until then - iron rules L1, L8, L9, H1. The version is the day after the one in force because 2026-12-10 may already have been published to a running server (the server is updated from `dev`).
+    {
+      version: '2026-12-11',
+      sha256: '69865577edc2432e70eddcd693d2a49a14ae207392cf5ab1291bb6efd2021c15',
+    },
   ],
   risk: [
     {
@@ -217,6 +222,38 @@ describe('the policy and the conversation’s page (iron rules L1, L5)', () => {
 
   it('ties the box’s limit to the shared constant, not a number of its own', () => {
     expect(PERSON_THREAD.hint).toContain(CONTACT_MESSAGE_MAX_LENGTH.toLocaleString('he-IL'));
+  });
+});
+
+describe('the privacy policy and the second copy of the database (iron rules L1, L9, H1)', () => {
+  const section = LEGAL_DOCUMENTS.privacy.content.sections.find(
+    (candidate) => candidate.heading === 'עותקי גיבוי',
+  );
+  const backups = section?.paragraphs.join('\n') ?? '';
+  const everything = LEGAL_DOCUMENTS.privacy.content.sections
+    .flatMap((candidate) => [...candidate.paragraphs, ...(candidate.bullets ?? [])])
+    .join('\n');
+
+  it('has its own section, names where the copies are kept, and says the server cannot read them', () => {
+    expect(section).toBeDefined();
+    expect(backups).toContain('העותק מוצפן לפני שהוא יוצא מהשרת');
+    expect(backups).toContain('ואינו יכול לקרוא אותו');
+    expect(backups).toContain('Amazon S3');
+    expect(backups).toContain('פרנקפורט שבגרמניה');
+    expect(everything).toContain('אחסון עותקי הגיבוי המוצפנים (Amazon S3)');
+  });
+
+  it('says that an erased account stays in the copies made before it until they end, and how long that is', () => {
+    // The 30 days are the lifecycle rule of the bucket (`docs/deploy.md`, 12b), the one place the number lives; the policy says "about".
+    expect(backups).toContain('נמחקים אוטומטית כ-30 יום אחרי שנוצרו');
+    expect(backups).toContain(
+      'ממשיכים להכיל אותו, מוצפן, עד שהם נמחקים אוטומטית, כלומר עד כ-30 יום',
+    );
+    expect(everything).toContain('עותקי הגיבוי נשמרים כ-30 יום');
+  });
+
+  it('claims nothing that has not happened: no restore is said to have been tried, no guarantee of recovery', () => {
+    expect(backups).not.toMatch(/נבדק|שוחזר|מובטח|מבטיח|בלי שום סיכון|אי אפשר לאבד/);
   });
 });
 
