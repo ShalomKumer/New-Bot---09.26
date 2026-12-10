@@ -1,7 +1,10 @@
 /** The numbers of the site's own monitoring (docs/deploy.md, "Monitoring"). */
 
-/** The four loops of the worker (`worker.ts`), each with a pulse of its own. */
-export const OPS_LOOPS = ['engine', 'account_monitor', 'balance', 'mail'] as const;
+/**
+ * The loops of the worker (`worker.ts`), each with a pulse of its own. The last, the daily copy of the database, is not a loop that
+ * passes all the time: its pulse is "the last copy that reached the bucket", written only after a copy succeeded.
+ */
+export const OPS_LOOPS = ['engine', 'account_monitor', 'balance', 'mail', 'backup'] as const;
 export type OpsLoop = (typeof OPS_LOOPS)[number];
 
 /** How long a loop may go without finishing a pass before it is silent. The engine is the one that moves money. */
@@ -10,7 +13,18 @@ export const LOOP_SILENT_AFTER_MS: Readonly<Record<OpsLoop, number>> = {
   account_monitor: 15 * 60_000,
   balance: 15 * 60_000,
   mail: 15 * 60_000,
+  // A copy a day, at 03:30 Israel time: the longest gap between two copies is 25 hours (the night the clocks go back), so 26 hours of
+  // silence is one copy missed, and the alarm is not a false one on the longest night.
+  backup: 26 * 60 * 60_000,
 };
+
+/**
+ * The loops whose silence is judged from their own last pulse alone. For the others a pulse that is missing or old is not judged until the
+ * watch has seen the whole silence itself (right after a start of the API the worker may not have beaten yet). The copy's pulse is written
+ * once a day and survives a restart of the API, so an old one is old whatever the API was doing - and a restart every few hours must not
+ * be able to keep the alarm quiet for ever.
+ */
+export const LOOPS_JUDGED_BY_THEIR_OWN_PULSE: readonly OpsLoop[] = ['backup'];
 
 /** A loop writes its pulse at most this often: the engine passes every second, and every write is a write to the database. */
 export const BEAT_EVERY_MS = 30_000;

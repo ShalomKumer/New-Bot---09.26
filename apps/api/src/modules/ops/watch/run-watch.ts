@@ -1,4 +1,5 @@
 import type { Market } from '../../exchange-health/exchange-health.js';
+import type { OpsLoop } from '../ops.constants.js';
 import { observeGivenUpMails } from './observe/given-up-mails.js';
 import { observeMarketsDown } from './observe/markets-down.js';
 import { observeLoops } from './observe/silent-loops.js';
@@ -15,6 +16,8 @@ export interface WatchDependencies {
   /** The markets this deployment has switched on: no other is watched. */
   readonly markets: readonly Market[];
   readonly tell: Tell;
+  /** The loops of the worker this deployment runs; every loop when it is not given. */
+  readonly loops?: readonly OpsLoop[];
 }
 
 /**
@@ -26,15 +29,20 @@ export const runWatch = async ({
   watchingSince,
   markets,
   tell,
+  loops,
 }: WatchDependencies): Promise<{ healthy: boolean }> => {
   const at = now();
-  const loops = await observeLoops({ now: at, watchingSince });
+  const silent = await observeLoops({
+    now: at,
+    watchingSince,
+    ...(loops === undefined ? {} : { loops }),
+  });
   const rest = [
     ...(await observeStuckSignals(at)),
     ...(await observeGivenUpMails(at)),
     ...(await observeMarketsDown(at, markets)),
   ];
-  await recordProblems({ found: [...loops.found, ...rest], unsure: loops.unsure }, at);
+  await recordProblems({ found: [...silent.found, ...rest], unsure: silent.unsure }, at);
   await tellProblems({ now: at, tell });
   return { healthy: (await OpsProblemModel.exists({ open: true })) === null };
 };

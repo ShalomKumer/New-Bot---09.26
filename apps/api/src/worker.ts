@@ -1,8 +1,12 @@
 import 'dotenv/config';
 import { hostname } from 'node:os';
+import mongoose from 'mongoose';
 import { createExchangeAdapterRegistry } from './exchanges/adapter.js';
 import { configuredExchangeAdapters } from './exchanges/configured-adapters.js';
 import { createAuditService } from './modules/audit/audit.service.js';
+import { BACKUP_TICK_MS } from './modules/backup/backup.constants.js';
+import { createBackupTick } from './modules/backup/run/backup-tick.js';
+import { createS3CopyStore } from './modules/backup/store/put-copy.js';
 import { createRealMoneyGate } from './modules/connections/network/real-money-gate.js';
 import { createKeyRejectedNotice } from './modules/engine/account-monitor/notify-key-rejected.js';
 import { runAccountMonitor } from './modules/engine/account-monitor/run-account-monitor.js';
@@ -17,7 +21,7 @@ import { loadEncryptionKey } from './platform/crypto/secret-box.js';
 import { connectToDatabase, disconnectFromDatabase } from './platform/db/connection.js';
 import { assertIndexesAtBoot } from './platform/db/indexes.js';
 import './platform/db/models.js';
-import { parseEnv } from './platform/env.js';
+import { backupSettings, parseEnv } from './platform/env.js';
 import { createLogger } from './platform/logger.js';
 import { createLetterMailer } from './platform/mail/letter/letter-mailer.js';
 import { resolveMailer } from './platform/mail/resolve-mailer.js';
@@ -29,7 +33,8 @@ import { resolveMailer } from './platform/mail/resolve-mailer.js';
  *
  * It also runs the account monitor (docs/engine.md, "The account monitor") in a loop of its own, so a slow check of a key never makes a signal
  * or an order wait, and the outbox of the engine's mails (ADR-8) in a third: the mails are written to the database by whoever changed something,
- * and only this loop talks to the mail provider. The loops stop together, each after the step it is in.
+ * and only this loop talks to the mail provider, and, in a loop of its own, the daily copy of the database (docs/database.md, "Backups"). The loops stop
+ * together, each after the step it is in.
  */
 const start = async (): Promise<void> => {
   const env = parseEnv(process.env);
@@ -115,6 +120,27 @@ const start = async (): Promise<void> => {
     logger,
   });
   mailLoop.start();
+  // The daily second copy of the database (docs/database.md, "Backups"), sealed to the owner's public key and put into the bucket. Its pulse is
+  // written by the tick itself after a copy reached the bucket, so it is not wrapped in `beating`. Production refuses to boot without the settings.
+  const backup = backupSettings(env);
+  const database = mongoose.connection.db;
+  let backupLoop: ReturnType<typeof createEngineLoop> | null = null;
+  if (backup !== null && database !== undefined) {
+    backupLoop = createEngineLoop({
+      tick: createBackupTick({
+        db: database,
+        settings: backup,
+        store: createS3CopyStore({ settings: backup }),
+        logger,
+        now,
+      }),
+      intervalMs: BACKUP_TICK_MS,
+      logger,
+    });
+    backupLoop.start();
+  } else {
+    logger.warn('No second copy of the database is configured (BACKUP_*): none is made');
+  }
   logger.info(
     {
       nodeEnv: env.NODE_ENV,
@@ -132,7 +158,13 @@ const start = async (): Promise<void> => {
     void (async () => {
       try {
         // The step in progress finishes first, so a shutdown never abandons a half-done send.
-        await Promise.all([loop.stop(), monitorLoop.stop(), balanceLoop.stop(), mailLoop.stop()]);
+        await Promise.all([
+          loop.stop(),
+          monitorLoop.stop(),
+          balanceLoop.stop(),
+          mailLoop.stop(),
+          backupLoop?.stop(),
+        ]);
         await disconnectFromDatabase();
       } catch (error) {
         logger.error(

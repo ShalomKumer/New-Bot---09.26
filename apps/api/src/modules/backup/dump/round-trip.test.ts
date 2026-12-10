@@ -6,7 +6,7 @@ import { BackupError } from '../backup.errors.js';
 import { collectionsToCopy, dumpDatabase } from './dump-database.js';
 import { assertTargetEmpty, inspectCopy, restoreDatabase } from '../restore/restore-database.js';
 import { openCopy, sealCopy } from '../seal/seal-copy.js';
-import { linesOf, streamOfBytes, streamOfChunks, lineBytes } from '../seal/streams.js';
+import { linesOf, lineBytes, streamOfBytes, streamOfLines } from '../seal/streams.js';
 
 const { BSON } = mongo;
 
@@ -77,15 +77,8 @@ const seed = async (): Promise<void> => {
   await source().createCollection('probe_empty');
 };
 
-const linesToStream = (lines: AsyncIterable<string>): ReadableStream<Uint8Array> =>
-  streamOfChunks(
-    (async function* () {
-      for await (const line of lines) yield lineBytes(line);
-    })(),
-  );
-
 const sealedCopy = async (): Promise<Uint8Array> =>
-  sealCopy({ lines: linesToStream(dumpDatabase({ db: source(), now: () => NOW })), recipient });
+  sealCopy({ lines: streamOfLines(dumpDatabase({ db: source(), now: () => NOW })), recipient });
 
 const openedLines = async (sealed: Uint8Array, key = identity): Promise<AsyncGenerator<string>> =>
   linesOf(await openCopy({ sealed, identity: key }));

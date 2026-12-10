@@ -27,6 +27,14 @@ export const streamOfChunks = (source: AsyncIterable<Uint8Array>): ReadableStrea
   });
 };
 
+/** The lines of a copy as a stream of bytes, one line (and its line end) at a time. */
+export const streamOfLines = (lines: AsyncIterable<string>): ReadableStream<Uint8Array> =>
+  streamOfChunks(
+    (async function* () {
+      for await (const line of lines) yield lineBytes(line);
+    })(),
+  );
+
 /** A stream that holds the given bytes and nothing else. */
 export const streamOfBytes = (bytes: Uint8Array): ReadableStream<Uint8Array> =>
   streamOfChunks(
