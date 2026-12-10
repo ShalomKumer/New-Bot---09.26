@@ -31,6 +31,11 @@ set for the sign-in cards), a card that stays in place (4: about one screen of s
 it is the same as 1 on a phone) and the facts behind a click (5: whoever does not open them does not read "no advice" and "no
 promise of a result").
 
+**Changed on 2026-12-10 (the owner):** the risk box under the card was taken off the visitor's page (the component and its heading are gone;
+the page has three sections). The risk is still told in the facts ("trading carries a risk of loss", a past result says nothing about a
+future one), in the footer's link to the disclosure and in the document a person accepts when registering. A test pins that the box is gone
+and that the facts still say it.
+
 Found while measuring the five layouts (all fixed in the sketch, to build in stage 4):
 
 - A link inside the risk note and the footer's short links were under 44 px: the risk link is `min-height: 44px`, the footer's
@@ -123,14 +128,16 @@ the links do not fit, the menu button.
 - The links sit in the bar from 720 px wide (an admin's six from 1040 px); below that they are in the menu. Every target is at
   least 44 px, so the bar is wider than the one in the code today. The name leaves the bar below 720 px and is "החשבון שלי" in the
   menu.
-- "התנתקות" stays in the bar at every width (the decision of the sign-in branch). A sign-out that failed is an alert under the bar,
+- "התנתקות" sits in the bar from the width where the links do, and below it is the last row of the menu, after a line (changed on
+  2026-12-10, the owner; the decision of the sign-in branch had kept it in the bar at every width). It is one act with two buttons, so
+  a press on either holds both (`aria-disabled`, never `disabled`). A sign-out that failed leaves the menu open and is an alert under the bar,
   never shown as done (S9).
 - The current page is a dark pill with `aria-current="page"` (a hover is the light fill, so the two never look alike); in the menu
   it is the light fill and a heavier weight.
-- The menu: rows of 48 px, a line before the admin links and before the account row. Escape, and a tap outside the bar, close it
+- The menu: rows of 48 px, a line before the admin links, before the account row and before the sign-out. Escape, and a tap outside the bar, close it
   and the focus goes back to its button; any navigation closes it (as in the code).
-- Under 440 px the site's name is hidden from the eye (the link keeps its accessible name) and Or's mark stays, so the word
-  "התנתקות", the theme button and the menu fit at 375 px and at 320 px; under 360 px the same holds for the visitor's header.
+- Under 440 px the site's name is hidden from the eye (the link keeps its accessible name) and Or's mark stays, so the theme
+  button and the menu button fit at 375 px and at 320 px (the sign-out is in the menu there); under 360 px the same holds for the visitor's header.
 
 ### The rules these pages set
 
@@ -182,7 +189,7 @@ The header and the footer are the ones branch 2 built, and the signed-in header 
 | Piece                 | File                                    | What it is                                                                                                                                                                                                                                  |
 | --------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Which page            | `pages/home/HomePage.tsx`               | The check of who is signed in (the loading screen of the system pages), the visitor's page, the way to verify, or the control panel. It only chooses.                                                                                       |
-| The visitor's page    | `pages/home/visitor/`                   | `VisitorHome` (the notice, the gate, the risk, the steps, the facts, the help), `GateCard`, `RiskNote`, `StepStickers`, `FactCards`, `HelpSection`.                                                                                         |
+| The visitor's page    | `pages/home/visitor/`                   | `VisitorHome` (the notice while its switch is on, the gate, the steps, the facts, the help), `GateCard`, `StepStickers`, `FactCards`, `HelpSection`.                                                                                        |
 | The gate              | `dna/shell/SignInCard.tsx`, prop `size` | `form` (the sign-in pages, unchanged) or `gate`: 640 px wide and the heading in display size, moved together so they cannot be set apart. A test pins the default.                                                                          |
 | The control panel     | `pages/home/panel/`                     | `ControlPanel` (the page), `useControlPanel` (the one request), `panelCounts`, `PanelNotes`, `PanelStats`, `BotsSection`, `BotList`, `PanelBotRow`, `BotStatePill`, `EmptyBots`.                                                            |
 | What a bot is         | `lib/bots/botState.ts`, `botWords.ts`   | `botStateOf` names exactly one of five states (running, off, strategy off, no link, disabled); the words and the three sentences the bots page and the panel both say. The bots page uses them too, so the two cannot disagree about a bot. |
@@ -207,7 +214,8 @@ The header and the footer are the ones branch 2 built, and the signed-in header 
 5. **The step cards are the DNA's `Sticker`**: white paper in both themes (the DNA rule: a sticker's fill never follows the theme),
    leaning at most 1.2 degrees, alternating, with a sky tape. The sketch gave each card its own angle and used the theme's surface in
    dark. The facts and the risk stay straight (rule 1).
-6. **The risk is the DNA's serious note** (`SeriousNote`) inside a region of its own; its link is 44 px. "בתת-החשבון" never breaks at its
+6. **(The visitor's page no longer has this note, the owner's decision of 2026-12-10; the rule stands wherever a note of the risk is
+   shown, as on the strategies' pages.)** **The risk is the DNA's serious note** (`SeriousNote`) inside a region of its own; its link is 44 px. "בתת-החשבון" never breaks at its
    hyphen: the span is made in the component, because `content.ts` stays plain text.
 7. **The "בוטים" statistic had no icon** in branch 5: the sketch drew Tabler's robot, which was not among the DNA's icons. Branch 6 added it
    (the user said yes to the download, 2026-11-18: `robot.svg` in `dna/icons/tabler/`, with its SHA-256 in `SOURCE.md`, and `RobotIcon`). The numbers use the title size (1.62 rem), a token,

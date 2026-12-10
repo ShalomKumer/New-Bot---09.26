@@ -89,7 +89,8 @@ link that is not valid or has expired, a new link sent (and the 60-second wait),
 - **The fix opens inside the same card**, under a thin line: the character hops once, looks at the field and shuts its
   eyes for the password; Escape or "ביטול" closes it and focus goes back to "הכתובת שגויה?".
 - **The header of someone signed in but not verified**: the name (plain text, not a link, hidden on a phone) and "התנתקות",
-  with no links into the product. A sign-out that failed is shown as an alert under the header, never as done (S9).
+  with no links into the product. A sign-out that failed is shown as an alert under the header, never as done (S9). **Since 2026-12-10**
+  the sign-out leaves the bar on a narrow screen and is the last row of the menu (`docs/design/home.md`, "The signed-in header").
 
 ### 2. The two-factor code at sign-in (`/login/2fa`, approved 2026-10-18)
 
