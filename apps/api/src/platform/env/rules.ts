@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isAgeRecipient } from './backup.js';
 import { envSchema } from './schema.js';
 
 const GOOGLE_KEYS = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REDIRECT_URI'] as const;
@@ -9,6 +10,13 @@ const MAIL_KEYS = [
   'SES_SECRET_ACCESS_KEY',
 ] as const;
 const BOT_CHECK_KEYS = ['TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY'] as const;
+const BACKUP_KEYS = [
+  'BACKUP_S3_BUCKET',
+  'BACKUP_S3_REGION',
+  'BACKUP_ACCESS_KEY_ID',
+  'BACKUP_SECRET_ACCESS_KEY',
+  'BACKUP_AGE_RECIPIENT',
+] as const;
 
 /** The origin (scheme, host and port) of a URL, or null when it is not a URL. */
 const originOf = (url: string): string | null => {
@@ -170,6 +178,36 @@ export const envSchemaWithRules = envSchema.superRefine((env, ctx) => {
         });
       }
     }
+  }
+
+  // The second copy of the database: all five or none, and a public server never runs without it (iron rule S8).
+  const backupPresent = BACKUP_KEYS.filter((key) => env[key] !== undefined);
+  if (backupPresent.length === 0 && env.NODE_ENV === 'production') {
+    for (const key of BACKUP_KEYS) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [key],
+        message: 'is required in production',
+      });
+    }
+  } else if (backupPresent.length > 0 && backupPresent.length < BACKUP_KEYS.length) {
+    for (const key of BACKUP_KEYS) {
+      if (env[key] === undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [key],
+          message: 'is required when any BACKUP_* variable is set',
+        });
+      }
+    }
+  }
+
+  if (env.BACKUP_AGE_RECIPIENT !== undefined && !isAgeRecipient(env.BACKUP_AGE_RECIPIENT)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['BACKUP_AGE_RECIPIENT'],
+      message: 'is not a valid age public key (its checksum does not match)',
+    });
   }
 
   const present = GOOGLE_KEYS.filter((key) => env[key] !== undefined);

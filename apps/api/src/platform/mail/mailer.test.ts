@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { TEST_BACKUP_SETTINGS } from '../../test/backup-env.js';
 import { createTestEnv } from '../../test/helpers.js';
 import type { Logger } from '../logger.js';
 import { createConsoleMailer, createMemoryMailer, type OutgoingEmail } from './mailer.js';
@@ -45,6 +46,7 @@ describe('console mailer', () => {
       // Cloudflare's published dummy pair for Turnstile: production asks for the bot check, and these open nothing.
       TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
       TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
+      ...TEST_BACKUP_SETTINGS,
     });
 
     expect(() => createConsoleMailer({ env, logger })).toThrow(/production/);
