@@ -1,6 +1,7 @@
 import type { Market } from '../../exchange-health/exchange-health.js';
 import type { OpsLoop } from '../ops.constants.js';
 import { observeGivenUpMails } from './observe/given-up-mails.js';
+import { observeHeavyLooks } from './observe/heavy-looks.js';
 import { observeMarketsDown } from './observe/markets-down.js';
 import { observeLoops } from './observe/silent-loops.js';
 import { observeStuckSignals } from './observe/stuck-signals.js';
@@ -41,6 +42,7 @@ export const runWatch = async ({
     ...(await observeStuckSignals(at)),
     ...(await observeGivenUpMails(at)),
     ...(await observeMarketsDown(at, markets)),
+    ...(await observeHeavyLooks(at)),
   ];
   await recordProblems({ found: [...silent.found, ...rest], unsure: silent.unsure }, at);
   await tellProblems({ now: at, tell });
