@@ -45,6 +45,7 @@ export const problemOfRow = (row: OpsProblem): Problem | null => {
         : null;
     case 'signals_stuck':
     case 'mails_given_up':
+    case 'admin_looks_heavy':
       return { kind: row.kind, count: row.count ?? 0 };
   }
 };

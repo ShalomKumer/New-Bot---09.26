@@ -1,4 +1,5 @@
 import type { ExchangeId, ExchangeNetwork } from '@app/shared';
+import { HEAVY_LOOKS_PER_HOUR } from '../../admin-looks/admin-looks.constants.js';
 import {
   LOOP_SILENT_AFTER_MS,
   MARKET_DOWN_AFTER_MS,
@@ -64,6 +65,8 @@ export const titleOf = (problem: Problem): string => {
       return 'מיילים לא נשלחו';
     case 'market_down':
       return 'בורסה לא עונה';
+    case 'admin_looks_heavy':
+      return 'צפיות רבות בנתוני אנשים';
   }
 };
 
@@ -78,5 +81,36 @@ export const sentenceOf = (problem: Problem): string => {
       return `ביממה האחרונה האתר ויתר על מיילים ולא שלח אותם: ${String(problem.count)}`;
     case 'market_down':
       return `הבורסה ${EXCHANGE_NAMES[problem.exchange]} (${NETWORK_NAMES[problem.network]}) לא עונה יותר מ-${minutes(MARKET_DOWN_AFTER_MS)} דקות.`;
+    case 'admin_looks_heavy':
+      // The words the user approved on 2026-12-10 with the plan of `feature/admin-look-limits`. The count is the busiest account's; no name.
+      return `בשעה האחרונה חשבון מנהל אחד צפה בנתוני אנשים וביומן האבטחה ${String(problem.count)} פעמים, יותר מ-${String(HEAVY_LOOKS_PER_HOUR)} הפעמים שהאתר מצפה להן.`;
   }
 };
+
+/**
+ * A security alarm is not a fault of the site: the mail says so in its subject and its lines (the words approved with the plan of
+ * `feature/admin-look-limits`, 2026-12-10), and carries no Or, since the character never stands next to the operator's data.
+ */
+export const isSecurityAlarm = (problem: Problem): boolean => problem.kind === 'admin_looks_heavy';
+
+/** The subject of the mail that a problem began. */
+export const startedSubjectOf = (problem: Problem): string =>
+  `${isSecurityAlarm(problem) ? 'התראת אבטחה' : 'תקלה באתר'}: ${titleOf(problem)}`;
+
+/** The subject of the mail that it ended. */
+export const endedSubjectOf = (problem: Problem): string =>
+  `${isSecurityAlarm(problem) ? 'ההתראה נגמרה' : 'התקלה נגמרה'}: ${titleOf(problem)}`;
+
+/** The quieter line after the mail of the start: what to do about an alarm, and that a mail will say when a fault is over. */
+export const startedAfterOf = (problem: Problem): string =>
+  isSecurityAlarm(problem)
+    ? 'אם הצפיות האלה לא שלך, כדאי להחליף סיסמה ולסיים את כל החיבורים בעמוד החשבון. ביומן האבטחה רואים איזה חשבון צפה ובמה.'
+    : 'מייל נוסף יישלח כשהתקלה תיגמר.';
+
+/** The sentence of the mail that it ended (also its preheader). */
+export const endedSentenceOf = (problem: Problem): string =>
+  isSecurityAlarm(problem) ? 'מספר הצפיות בשעה האחרונה חזר לרגיל.' : 'המצב חזר לתקינות.';
+
+/** The quieter line after the mail of the end; an alarm has none, and the line about orders is for faults only. */
+export const endedAfterOf = (problem: Problem): string | null =>
+  isSecurityAlarm(problem) ? null : 'אם התקלה נגעה בפקודות, כדאי לבדוק בבורסה מה קרה בזמן הזה.';
