@@ -9,6 +9,8 @@ import type { AdminAuditService } from './admin-audit.service.js';
 export interface AdminAuditRouterDependencies {
   readonly service: AdminAuditService;
   readonly requireAuth: RequestHandler;
+  /** The one budget of the operator's looks (`admin-looks/look-limit.ts`), shared by every window on people. */
+  readonly lookLimit: RequestHandler;
 }
 
 /**
@@ -19,9 +21,10 @@ export interface AdminAuditRouterDependencies {
 export const createAdminAuditRouter = ({
   service,
   requireAuth,
+  lookLimit,
 }: AdminAuditRouterDependencies): Router => {
   const router = Router();
-  router.use(requireAuth, requireRole('admin'));
+  router.use(requireAuth, requireRole('admin'), lookLimit);
   router.use((_req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();

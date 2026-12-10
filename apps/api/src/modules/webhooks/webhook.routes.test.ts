@@ -121,6 +121,18 @@ describe('POST /api/webhooks/tradingview - an alert that is accepted', () => {
     expect((await send(alertBody({ time: isoAt(30_000) }))).status).toBe(200);
   });
 
+  it('accepts the strategy’s coin priced in another kind of dollar, and the signal keeps the strategy’s own pair', async () => {
+    await makeStrategy(env);
+    const body = alertBody({ ticker: 'ADAUSDD' });
+
+    expect((await send(body)).status).toBe(200);
+
+    const signal = (await SignalModel.findOne({}))!;
+    expect(signal.symbol).toBe('ADAUSDT');
+    // What TradingView wrote is kept for a dispute, as it came.
+    expect(signal.rawPayload).toMatchObject({ ticker: 'ADAUSDD' });
+  });
+
   it('is accepted when the message the site shows is pasted into TradingView and TradingView fills it in', async () => {
     await makeStrategy(env);
     // What the create page and the rotation show, with what TradingView writes for each placeholder at the close of a candle.
@@ -176,6 +188,16 @@ describe('POST /api/webhooks/tradingview - an alert that is refused', () => {
       'a ticker that is not the strategy’s',
       'symbol_mismatch',
       () => send(alertBody({ ticker: 'BTCUSDT' })),
+    ],
+    [
+      'the strategy’s coin priced in something that is not a dollar',
+      'symbol_mismatch',
+      () => send(alertBody({ ticker: 'ADAEUR' })),
+    ],
+    [
+      'another coin whose name starts with the strategy’s',
+      'symbol_mismatch',
+      () => send(alertBody({ ticker: 'ADAXUSDT' })),
     ],
     [
       'an alert older than five minutes',

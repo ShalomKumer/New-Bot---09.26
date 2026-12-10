@@ -9,6 +9,8 @@ import type { AdminConsentsService } from './admin-consents.service.js';
 export interface AdminConsentsRouterDependencies {
   readonly service: AdminConsentsService;
   readonly requireAuth: RequestHandler;
+  /** The one budget of the operator's looks (`admin-looks/look-limit.ts`), shared by every window on people. */
+  readonly lookLimit: RequestHandler;
 }
 
 /**
@@ -19,9 +21,10 @@ export interface AdminConsentsRouterDependencies {
 export const createAdminConsentsRouter = ({
   service,
   requireAuth,
+  lookLimit,
 }: AdminConsentsRouterDependencies): Router => {
   const router = Router();
-  router.use(requireAuth, requireRole('admin'));
+  router.use(requireAuth, requireRole('admin'), lookLimit);
   router.use((_req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();

@@ -43,6 +43,8 @@ routes.
 | `POST /api/admin/messages/:id/handled` | Marks one message handled. One of the two writes in the operator's window, and it changes the message alone.                                                                                                                           |
 | `/admin/messages` (web)                | The inbox (nav "פניות"): open and handled, who wrote each and whether that address is proven, "mark handled", "reply by mail".                                                                                                         |
 
+Every `GET` above except `/api/admin/messages/waiting` spends one budget of the admin account that asks (100 in 15 minutes; [below](#a-stolen-admin-session-the-budget-and-the-alarm)).
+
 The list answers `{ users, nextCursor }`; the cursor is the id of the last person, and the next page is what is
 older than it. A person has `{ id, email, displayName, role, status, emailVerified, twoFactorEnabled, signIn:
 { password, google }, termsVersion, privacyVersion, legalCurrent, botCount, createdAt, lastLoginAt }`;
@@ -126,6 +128,36 @@ Every look is written to the security log under the **admin's** account, **befor
 The pages say so. Because `targetId` now names another person, the personal-data map keeps it out of an admin's
 own copy and says why (`AuditLog.targetId`); whether the person should be told who looked at their account is a
 question for the lawyer (below).
+
+## A stolen admin session: the budget and the alarm
+
+(Stage 7, `feature/admin-look-limits`, decided 2026-12-10; iron rules S3, S4, L8.) An admin account whose session was taken could page through every
+person and through the whole log. Two things answer that, apart from each other: one slows it, the other tells.
+
+- **The budget: 100 requests in 15 minutes for each admin account, ONE count for every window on people** - the list, a person, the numbers of a
+  person's bots, the log, the consents report, the inbox's list and one conversation. It is made once (`modules/admin-looks/look-limit.ts`, `adminLookLimit` in
+  `app.ts`) and handed to the five routers, so switching from one window to another gains nothing. It is kept for the ACCOUNT, never the address, and it
+  comes AFTER the role and two-factor gate, so a request the gate refuses is never counted and nobody can spend an admin's budget but the admin. Outside it:
+  the bar's count of what waits (`/messages/waiting`, asked on every navigation, names nobody), the support's two writes (each follows a look that was
+  counted) and the strategy, guide and time-frame routes (they read no person). The numbers of a person's bots keep their own 60 in 15 minutes on top.
+  A refusal is `429 TOO_MANY_REQUESTS`: a code, nothing recorded, and the page words it by the code ("too many requests, try again in a few minutes").
+- **The alarm: more than 60 looks in the last hour by one admin account** is a problem of the monitoring (`admin_looks_heavy`, `docs/deploy.md`,
+  "Monitoring"): once a minute the API counts the busiest account's entries `admin.users_list`, `admin.user_view`, `admin.bot_numbers`,
+  `admin.audit_list`, `admin.messages_list` and `admin.message_view` in the security log (failures too - a run of misses on ids is what a walk through the
+  accounts looks like; the consents report is not counted, it names nobody) and mails every active, verified admin (rows 25 and 26 of
+  `docs/design/emails.md`). The problem holds a count and names nobody; the log says which account looked, and in what (`/admin/audit`, by account). It ends by
+  itself when the last hour holds 60 looks or fewer. A look at the log with both an account and a person filter is written twice (one entry for each person it names), so it
+  counts twice. It is no fault of the site, so unlike a fault it does not stop the sign of life to the outside service (`docs/deploy.md`, ADR-14): the admins are mailed, and a real outage during the alarm is still reported.
+
+**Said plainly.** A page is 50 people, so 100 requests in 15 minutes still let a thief read thousands of people: the budget slows a stolen session, the alarm
+tells within a minute of the sixty-first look, and two-factor on every admin is what keeps it from being stolen at all. With one admin the thief and the owner
+share the budget, so a thief who spends it closes the owner's windows for up to 15 minutes; the way back - change the password and end every sign-in - is on the
+account page and outside the budget. Reading the log to investigate adds to the alarm's own count. The count is in this process's memory (one API instance,
+`docs/deploy.md`): a restart gives a fresh budget, while the alarm reads the log and does not forget. The owner's own very busy hour will mail every admin, the owner
+included: the mail is a question, and "it was me" is an answer. There is one alarm at a time: while it is open, a second account's looks, or a climb from 61 to 400
+looks, mail nobody again until the count falls to 60 or less - read the log. The budget is a fixed window, so across the edge of two windows up to about 200 requests
+can come close together, and a request it refused leaves no trace in the log. The support's two writes (a reply, marking handled) have no budget and no alarm of their
+own, only the server's global limit: a stolen session could write many replies signed "התמיכה" into conversations it has looked at, and that is the next thing to limit if it matters.
 
 ## The security log
 
@@ -393,7 +425,7 @@ It counts every open message whose last word is not the support's, a visitor's t
 `429 CONTACT_DAILY_LIMIT`, a code of its own, so the box can say "the limit of today" - the limit per IP answers `TOO_MANY_REQUESTS`), apart from the
 five new messages a day, counted in the database and not atomic (a burst may leave a few above it); the reply route is also held
 per IP (20 in 10 minutes), and "read" too (120 in 10 minutes). The operator has no daily limit: an admin with two-factor, every answer in the log, under the server's
-own limit.
+own limit - and, for the list and one conversation, under the budget of the looks ([A stolen admin session](#a-stolen-admin-session-the-budget-and-the-alarm)).
 
 **The time of the last message only moves forward.** Both writers move it with `$max`, and decide who wrote last against the
 time as it was: when two replies are written at once and their writes land in the reverse order of their times, the later one
@@ -496,9 +528,9 @@ never stored, and hidden when it cannot be read.
   a visitor message that nobody read expires after 180 days without a trace: with no mail per message (stage 7) the operator
   is expected to look at the inbox well within that.
 - **A message of only invisible characters** (zero-width spaces) passes the minimum length. It costs the operator a glance.
-- **No rate limit of its own** (only the global one): an admin account that is taken over could page through
-  every person, and through the whole log. Two-factor on every admin is the protection; a limit and an alert on
-  `admin.users_list` / `admin.audit_list` volume belong to "Ready for real money" (stage 7).
+- **A taken-over admin account is slowed and reported, not stopped.** Since `feature/admin-look-limits` every look at people spends one budget of 100 requests
+  in 15 minutes and more than 60 looks in an hour mail every admin, but a page is 50 people, so an account that is taken over can still read thousands before it
+  is cut off. Two-factor on every admin is the protection; the budget and the alarm are what makes a theft visible and slow ([above](#a-stolen-admin-session-the-budget-and-the-alarm)).
 
 ## For the lawyer (also in [roadmap](roadmap.md), "Before launch")
 
