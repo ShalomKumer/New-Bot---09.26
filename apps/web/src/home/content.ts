@@ -87,6 +87,20 @@ export const HOME_SECTION_IDS = {
   help: 'home-help',
 } as const;
 
+/**
+ * The questions of the help page that the home page repeats, by their ids (`help/content.ts`): the text of each is the help page's own,
+ * so the two cannot drift apart. Questions only: what speaks of money, risk and stopping is in the four facts above them, open, and
+ * the answers that wear the serious zone's mark stay on the help page, where nothing is behind a click.
+ */
+export const HOME_FAQ_IDS = [
+  'what',
+  'connect',
+  'permission',
+  'verify-mail',
+  'forgot',
+  'data',
+] as const;
+
 /** The sections the bar jumps to, in the order of the page: its links are named like the headings they land on. */
 export const HOME_BAR_SECTIONS = ['how', 'facts', 'faq'] as const;
 
