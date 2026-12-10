@@ -39,7 +39,7 @@ HMAC-SHA256 signature (`sign.ts`, tested against the vector in Binance's documen
 
 | It returns / throws                    | When                                                                                                                                                                                       |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `{ accountId, canTrade, canWithdraw }` | `accountId` is the account's `uid`; `canTrade` also needs the `SPOT` permission.                                                                                                           |
+| `{ accountId, canTrade, canWithdraw }` | `accountId` is the account's `uid`; `canTrade` also needs a spot account (below, "A spot account").                                                                                        |
 | `invalid_credentials`                  | Binance codes `-2015`, `-2014`, `-2008`, `-1022`, a bare `401`, or a key that is not 16-128 letters and digits (refused **before** any request, so nothing can be injected into a header). |
 | `unreachable` (worth retrying)         | Network error, timeout, a redirect (never followed), `429`, `418`, `403`, `451`, any `5xx`, a reply that stalls while being read, or our clock still wrong after one retry.                |
 | `unknown`                              | Any other reply, or a `200` whose fields we rely on are missing or of the wrong type. A missing `canWithdraw` is **never** read as `false`.                                                |
@@ -148,6 +148,29 @@ with the same text, and is written to the audit log (`connection.create`,
 
 The uid is not returned to clients. An adapter that returns an empty id is treated as a failed
 verification (`422`), because the whole rule rests on it.
+
+## A spot account (`bugfix/real-account-spot-check`, 2026-12-10)
+
+`canTrade` is true only for an account that may trade (`canTrade` of `GET /api/v3/account`) and is a **spot account**
+(`binance-spot-account.ts`, `isSpotAccount`, used by the testnet's check and the real market's; on the real market the key's own
+spot-trading permission is required on top). A spot account is one of two replies:
+
+- **`permissions` lists `SPOT`** - the classic reply, and the testnet's.
+- **`accountType` is `"SPOT"` and `permissions` lists a trade group** (an entry that is exactly `TRD_GRP_` and digits). Binance puts
+  some accounts in a trade group and then lists the group, not the word `SPOT`. **Seen on 2026-12-10**, on the owner's real sub-account,
+  through `live-check`: `canTrade: true`, `accountType: "SPOT"`, `permissions: ["TRD_GRP_082"]`; the key was right in every other way
+  (locked to the server's address, spot trading on, nothing that moves money) and the old check, which wanted `SPOT` in the list, refused it.
+
+Nothing wider, on purpose: a type of `SPOT` whose list holds only `MARGIN`, a trade group without the type, a lookalike of a group
+(`TRD_GRP_`, `trd_grp_082`, `TRD_GRP_082X`) or a type in another case is **not** a spot account. The type is read as it comes and only
+the exact string `"SPOT"` counts, so a missing, `null` or odd type only closes the trade-group way in and never makes a reply unreadable.
+
+**Which symbol a trade group may trade is the exchange's to say.** A symbol's `permissionSets` (`GET /api/v3/exchangeInfo`) is an AND
+of OR-sets, and the account needs one permission in each set; checked on 2026-12-10, the one set of `ADAUSDT` holds both `SPOT` and
+`TRD_GRP_082`. The site does not check this when a bot is connected: Binance refuses an order on a symbol that is not open to the account
+with `-2010` ("This symbol is not permitted for this account", Binance's error-codes page), which `binance-errors.ts` already reads as a
+plain refusal - the order is known not to exist, and nothing moved. A check of the symbol at the moment a bot is connected is a possible
+later step, not built.
 
 ## Why the real exchange needs more than the testnet
 
