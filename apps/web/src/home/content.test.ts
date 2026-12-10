@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { HELP_NOTICE } from '../help/content.js';
 import { SERVICE_NOTICE } from '../notice.js';
 import { ASKS_FOR_SECRET, PRICE_WORDS, PROMISES } from '../test/words.js';
+import { MODE_WORDS } from '../lib/bots/modeWords.js';
 import {
   HOME_BAR_SECTIONS,
   HOME_BAR_WORDS,
+  HOME_BOARD,
   HOME_FACTS,
   HOME_HEADINGS,
   HOME_HELP_LINKS,
@@ -15,6 +17,7 @@ import {
   HOME_PENDING_NOTICE,
   HOME_SECTION_IDS,
   HOME_STEPS,
+  homeBoardLabel,
 } from './content.js';
 
 const allText = (): string[] => [
@@ -24,6 +27,12 @@ const allText = (): string[] => [
   ...HOME_FACTS.flatMap((fact) => [fact.title, fact.text]),
   ...Object.values(HOME_HEADINGS),
   ...Object.values(HOME_BAR_WORDS),
+  HOME_BOARD.strategy.title,
+  HOME_BOARD.strategy.text,
+  HOME_BOARD.signal,
+  HOME_BOARD.note,
+  ...HOME_BOARD.targets.flatMap((target) => [target.title, target.text, target.short]),
+  homeBoardLabel('X'),
   ...Object.values(HOME_HELP_LINKS),
   HOME_HELP_TEXT,
   HOME_PENDING_NOTICE,
@@ -60,6 +69,26 @@ describe('the home page text', () => {
     for (const section of HOME_BAR_SECTIONS) expect(HOME_HEADINGS[section]).toBeTruthy();
     // The bar leads to what comes before the last section, which is the help card at the foot of the page.
     expect(HOME_BAR_SECTIONS).not.toContain('help');
+  });
+
+  it('draws four bots on the board, each with its own id, and the manual one in the site’s own words for the mode', () => {
+    const ids = HOME_BOARD.targets.map((target) => target.id);
+    expect(ids).toHaveLength(4);
+    expect(new Set(ids).size).toBe(4);
+    const manual = HOME_BOARD.targets.find((target) => target.id === 'manual');
+    expect(manual?.title).toContain(MODE_WORDS.manual);
+    expect(manual?.short).toBe(MODE_WORDS.manual);
+    expect(manual?.text).toContain('הצעה');
+    for (const target of HOME_BOARD.targets) expect(target.short.length).toBeLessThanOrEqual(12);
+  });
+
+  it('names no exchange in the board’s own words: the exchanges come from the list of those wired up (H1)', () => {
+    const words = [
+      ...allText().filter((text) => text !== homeBoardLabel('X')),
+      homeBoardLabel(''),
+    ].join(' ');
+    expect(words).not.toMatch(/binance|bybit|kraken|coinbase|kucoin|crypto.com|interactive/i);
+    expect(homeBoardLabel('Binance')).toContain('Binance');
   });
 
   it('promises no profit, no safety and no figure that could be taken for a result', () => {

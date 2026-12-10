@@ -1,3 +1,4 @@
+import { MODE_WORDS } from '../lib/bots/modeWords.js';
 import { SERVICE_NOTICE } from '../notice.js';
 
 /** One step of "how it works". Plain text: no markup, no figure that could be taken for a result - `content.test.ts` pins it. */
@@ -97,6 +98,50 @@ export const HOME_BAR_WORDS = {
   signIn: 'התחברות',
   register: 'הרשמה',
 } as const;
+
+/** One tile of a bot on the board of the signal. */
+export interface HomeBoardTarget {
+  readonly id: 'mine' | 'other-first' | 'other-second' | 'manual';
+  /** On the wide board, with `text` under it. */
+  readonly title: string;
+  readonly text: string;
+  /** On the tall board, under a square tile. */
+  readonly short: string;
+}
+
+/**
+ * The words of the board that draws the way of a signal (docs/design/home.md, "The opening of 2026-12-10"). They say what the engine does
+ * and no more: the strategy sends a signal, the site passes it to every bot connected to the strategy, each to a sub-account of its own,
+ * and a bot in manual mode gets a proposal to approve in place of an order. The exchange is not named here: it comes from the list of
+ * the exchanges that are wired up today (`SUPPORTED_EXCHANGES`), so the picture never says more than the start path offers. A bot "of
+ * another" is the picture of the fan-out, not a claim about who uses the site.
+ */
+export const HOME_BOARD = {
+  strategy: { title: 'TradingView', text: 'האסטרטגיה שולחת איתות' },
+  signal: 'איתות',
+  targets: [
+    { id: 'mine', title: 'הבוט שלכם', text: 'תת-חשבון משלו', short: 'הבוט שלכם' },
+    { id: 'other-first', title: 'בוט אחר', text: 'תת-חשבון משלו', short: 'בוט אחר' },
+    { id: 'other-second', title: 'בוט אחר', text: 'תת-חשבון משלו', short: 'בוט אחר' },
+    {
+      id: 'manual',
+      title: `בוט ב${MODE_WORDS.manual}`,
+      text: 'מקבל הצעה לאישור',
+      short: MODE_WORDS.manual,
+    },
+  ],
+  /** Under the tall board, before the name of the exchange. */
+  note: 'כל בוט בתת-חשבון משלו',
+} as const satisfies {
+  readonly strategy: { readonly title: string; readonly text: string };
+  readonly signal: string;
+  readonly targets: readonly HomeBoardTarget[];
+  readonly note: string;
+};
+
+/** What a screen reader hears for the whole picture; `exchanges` is the names of the exchanges that are wired up, joined. */
+export const homeBoardLabel = (exchanges: string): string =>
+  `הדרך של איתות: האסטרטגיה שולחת אותו, האתר מעביר אותו לתת-החשבון של כל בוט שחובר אליה, ב-${exchanges}. בוט במסחר ידני מקבל במקומו הצעה לאישור.`;
 
 /** For the people who cannot get in, or did not find what they wanted. The links are named differently from the footer's. */
 export const HOME_HELP_TEXT =
