@@ -220,7 +220,7 @@ describe('AuthProvider', () => {
     await userEvent.click(screen.getByRole('button', { name: 'forgot' }));
     await userEvent.click(screen.getByRole('button', { name: 'reset' }));
 
-    expect(client.requestPasswordReset).toHaveBeenCalledWith('dana@example.com');
+    expect(client.requestPasswordReset).toHaveBeenCalledWith('dana@example.com', undefined);
     expect(client.resetPassword).toHaveBeenCalledWith('token', 'a brand new passphrase');
     // These calls are public: a 401 says nothing about the session.
     expect(state()).toHaveTextContent('dana@example.com');

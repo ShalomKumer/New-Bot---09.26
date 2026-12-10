@@ -50,7 +50,7 @@ internet ──443──▶ Caddy ──▶ the web build (files)
 6. **No second copy of Mongo, no Docker socket, one published port pair.** Only Caddy has `ports:`; a port Docker publishes goes around a host
    firewall such as `ufw`. A test fails for any other service that has one.
 7. **A page under a content security policy.** Scripts, styles, fonts, images and requests from the site's own address only. The one script the
-   page needed before React, the saved theme, is `apps/web/public/theme.js` (a plain blocking script in the head); Vite writes no asset into the page.
+   page needed before React, the saved theme, is `apps/web/public/theme.js` (a plain blocking script in the head); Vite writes no asset into the page. **One host is let in since `feature/forms-turnstile`:** `challenges.cloudflare.com`, for `script-src` and `frame-src` only (Cloudflare's Turnstile on three forms, `docs/bot-check.md`); the Caddyfile and its tripwire test name it and no other.
 8. **One machine, one instance.** The rate limiters keep their counts in memory, so a second API instance needs a shared store first
    (`docs/compliance.md`, S3). Not built; not needed for one owner.
 
@@ -167,9 +167,25 @@ nothing else - never `0.0.0.0/0`** (`docs/database.md`). Copy the connection str
 A **separate** OAuth client for this address (`docs/google-oauth.md`): the authorised origin `https://<the host>` and the redirect
 `https://<the host>/api/auth/google/callback`.
 
+### 6b. The bot check (Cloudflare Turnstile, `feature/forms-turnstile`)
+
+The registration, the password-reset request and the visitor's contact form ask Cloudflare for a proof (`docs/bot-check.md`). The two keys
+must be in `api.env` **before the update that brings this release**: in production the API refuses to boot without them, so an update without
+them fails and `update.sh` starts the last good stack again.
+
+1. A free Cloudflare account (an email address and its confirmation). The site does not have to be on Cloudflare's network or use its DNS.
+2. In the dashboard, **Turnstile**, **Add widget**: a name; **Hostname**: the site's own host name exactly as it is in `WEB_APP_URL` (when the
+   final domain replaces this one, add the new host name to the same widget before the move: the API refuses a proof made on any other
+   host); **Widget mode: Managed**; pre-clearance: off.
+3. Copy the **Site Key** (public) and the **Secret Key** (secret: never in a chat, a screenshot or git).
+4. Put them in `api.env` on the server: `TURNSTILE_SITE_KEY=` and `TURNSTILE_SECRET_KEY=` (both, plain ASCII, no quotes).
+5. After the update, from a browser that has passed the gate: `https://<the host>/api/bot-check` answers `{"siteKey":"..."}` with the public key,
+   and each of the three forms is tried once. The first real proof is this walk. A form that answers "the check did not pass" for every
+   visitor usually means the widget's host name list does not hold the site's name.
+
 ### 7. The two files
 
-In `deploy/`: `stack.env` from `stack.env.example` and `api.env` from `api.env.example`. Both are ignored by git. Generate the secrets on the
+In `deploy/`: `stack.env` from `stack.env.example` and `api.env` from `api.env.example` (with the two Turnstile keys of 6b). Both are ignored by git. Generate the secrets on the
 server. **Keep a copy of `ENCRYPTION_KEY` somewhere that is not this machine**: without it every stored exchange key is unreadable. The gate's
 password is a long random one; its hash is made with `docker run --rm -it caddy:2-alpine caddy hash-password` and pasted **in single quotes**.
 
@@ -308,6 +324,8 @@ sent by the worker, so a mail about a dead worker cannot go through its outbox.
 
 - Update: `git pull`, `bash deploy/update.sh`. A release that adds only a new collection or new indexes over new fields (the one that brought an exchange that does not answer, `feature/engine-connectivity`, is one) needs nothing more: the index step makes them, and the API and the worker refuse to start until it ran. The balance reader (`feature/engine-bot-balance`) is the same kind: two new indexes over fields no row has yet (`account.balanceDueAt`, `account.balanceClaimedAt`), no backfill - a bot with no stamp is simply due at once - so the usual `update.sh` is enough. The history of a strategy's signals (`feature/web-strategy-history`) is the same kind again: one new index on the signals (`{ botId, receivedAt, _id }`), over fields every signal already has, so the usual `update.sh` is enough. So is the list of a bot's trades (`feature/web-bot-trades`): one new index on the orders (`{ connectionId, signalReceivedAt, _id }`), over fields every order already has, no backfill. **A release that adds a field that an index reads** (the one that brought the network is the first) is deployed as `STOP_BEFORE_INDEX=1 bash deploy/update.sh`: the images are built while the old stack still serves, and the API and the worker are stopped only just before the index step (the alerts that arrive until the new stack is up are lost - TradingView does not retry reliably - so pick a quiet hour, or pause the alerts). The index step writes the field into old rows and makes the index while the OLD code, which does not know the field, would still be serving: it could write a row with none (one bot or one order that the new rules read as another account) or, by moving a bot, wipe the field it had just been given. A server that was never deployed before this release has no old code and needs none of this. Logs: `bash deploy/compose.sh logs -f api` (the compose file keeps five files of 10 MB per service:
   a log is kept for days, not for ever; the retention period is the lawyer's to set).
+- **The bot check (`feature/forms-turnstile`)** needs the two Turnstile keys in `api.env` first (step 6b): without them the API refuses to boot and the
+  update rolls back. It adds no collection and no index. The privacy policy moves to version 2026-12-10, so every account is asked to accept it again.
 - **The monitoring (`feature/ops-monitoring`)** adds two new collections with their indexes, so the usual `update.sh` is enough. It also gives the worker a
   health check that the image before it does not have: **if this one release is rolled back**, `update.sh` prints that the last good deploy did not start
   either, although its worker runs - look at `bash deploy/compose.sh ps` and the log before doing anything.

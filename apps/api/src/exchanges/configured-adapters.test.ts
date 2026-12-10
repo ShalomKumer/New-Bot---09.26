@@ -20,6 +20,9 @@ const production = {
   SES_REGION: 'eu-central-1',
   SES_ACCESS_KEY_ID: 'AKIAIOSFODNN7EXAMPLE',
   SES_SECRET_ACCESS_KEY: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
+  // Cloudflare's published dummy pair for Turnstile: production asks for the bot check, and these open nothing.
+  TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
+  TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
 } satisfies NodeJS.ProcessEnv;
 
 const marketsOf = (env: ReturnType<typeof parseEnv>) =>

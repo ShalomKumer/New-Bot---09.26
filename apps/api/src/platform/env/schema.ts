@@ -166,6 +166,21 @@ export const envSchema = z.object({
   SES_SECRET_ACCESS_KEY: z.string().min(20).optional(),
 
   /**
+   * The check that keeps bots out of the public forms: Cloudflare Turnstile (docs/bot-check.md). Both or neither: a half-configured check
+   * must fail at boot, not at the first visitor. Required in production; elsewhere neither means the check is off, so a development
+   * machine and the tests need no Cloudflare account. The site key is public (the page asks for it); the secret key never leaves
+   * the server. Cloudflare publishes dummy pairs for trying it out; they are not secrets either.
+   */
+  TURNSTILE_SITE_KEY: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{20,100}$/)
+    .optional(),
+  TURNSTILE_SECRET_KEY: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{20,100}$/)
+    .optional(),
+
+  /**
    * The addresses TradingView sends webhook alerts from (it publishes four; docs/engine.md, "The alert
    * contract"), comma-separated. Only these may reach `/api/webhooks/tradingview`. Unset or empty switches
    * the check off, which only development and the tests may do: production refuses to boot without it.

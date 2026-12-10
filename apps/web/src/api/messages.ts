@@ -1,3 +1,4 @@
+import { BotCheckUnreachableError } from './botCheckErrors.js';
 import { ApiError, NetworkError } from './http.js';
 
 /** A message to the operator that holds something shaped like a key: the page says so before it sends, and so does the API's answer. */
@@ -118,6 +119,11 @@ const byCode: Readonly<Record<string, string>> = {
   MODE_CHANGE_NOT_RECORDED:
     'המצב לא שונה, כי אי אפשר היה לרשום את השינוי ביומן האבטחה. אפשר לנסות שוב',
 
+  // The check that keeps bots out of the public forms (docs/bot-check.md). A server that could not ask Cloudflare says the same words
+  // whatever the cause, and never that the person failed.
+  BOT_CHECK_FAILED: 'בדיקת האבטחה לא עברה. נסו שוב',
+  BOT_CHECK_UNAVAILABLE: 'בדיקת האבטחה לא זמינה כרגע. נסו שוב בעוד כמה דקות',
+
   // connection guide
   GUIDE_VERSION_CONFLICT: 'המדריך שונה בינתיים על ידי מישהו אחר. טענו אותו מחדש ונסו שוב',
   GUIDE_IMAGE_UNKNOWN: 'אחת התמונות במדריך כבר לא קיימת. הוסיפו אותה מחדש',
@@ -129,10 +135,14 @@ export const GENERIC_ERROR_MESSAGE = 'משהו השתבש. נסו שוב';
 /** The operator asked for a person who is not there (a mistyped id, or an account that was deleted since). */
 export const ADMIN_USER_NOT_FOUND_MESSAGE = 'המשתמש לא נמצא. ייתכן שהחשבון נמחק';
 export const NETWORK_ERROR_MESSAGE = 'אין חיבור לשרת. בדקו את החיבור ונסו שוב';
+/** The check could not run in this browser at all: nothing was sent. A blocker or the network is the likeliest reason, so the words say so. */
+export const BOT_CHECK_UNREACHABLE_MESSAGE =
+  'לא הצלחנו להפעיל את בדיקת האבטחה. ייתכן שתוסף בדפדפן או הרשת חוסמים אותה. נסו שוב';
 
 /** A Hebrew sentence for whatever the API client threw. Never echoes server text. */
 export const describeError = (error: unknown): string => {
   if (error instanceof NetworkError) return NETWORK_ERROR_MESSAGE;
+  if (error instanceof BotCheckUnreachableError) return BOT_CHECK_UNREACHABLE_MESSAGE;
   if (error instanceof ApiError) return byCode[error.code] ?? GENERIC_ERROR_MESSAGE;
   return GENERIC_ERROR_MESSAGE;
 };

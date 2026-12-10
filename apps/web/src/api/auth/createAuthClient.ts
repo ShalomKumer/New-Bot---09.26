@@ -1,3 +1,4 @@
+import { botCheckHeaders } from '../botCheckHeader.js';
 import { createHttpClient, type HttpClient } from '../http.js';
 import type {
   User,
@@ -39,11 +40,12 @@ export const createAuthClient = (options: AuthClientOptions): AuthClient => {
     googleSignInUrl: `${apiBaseUrl}/api/auth/google`,
     googleAddPasswordUrl: `${apiBaseUrl}/api/auth/google/add-password`,
 
-    register: (input) =>
+    register: (input, proof) =>
       request<{ user: User } | AddressClaimSent>('/api/auth/register', {
         method: 'POST',
         body: input,
         refreshOnUnauthorized: false,
+        headers: botCheckHeaders(proof),
       }).then((payload) => ('claimSent' in payload ? { claimSent: true } : payload.user)),
 
     claimAddress: (input) =>
@@ -93,11 +95,12 @@ export const createAuthClient = (options: AuthClientOptions): AuthClient => {
         body: { email, currentPassword },
       }).then(userOf),
 
-    requestPasswordReset: (email) =>
+    requestPasswordReset: (email, proof) =>
       request<{ ok: true }>('/api/auth/password-reset/request', {
         method: 'POST',
         body: { email },
         refreshOnUnauthorized: false,
+        headers: botCheckHeaders(proof),
       }).then(() => undefined),
 
     resetPassword: (token, password, twoFactorCode) =>

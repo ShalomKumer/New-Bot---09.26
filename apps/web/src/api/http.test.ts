@@ -35,6 +35,26 @@ describe('createHttpClient', () => {
     for (const [, init] of fetchImpl.mock.calls) expect(init?.cache).toBe('no-store');
   });
 
+  it('sends the extra headers of one request, and never loses its own', async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(json(200, { ok: true }));
+    const http = createHttpClient({ baseUrl: 'https://api.test', fetchImpl });
+
+    await http.request('/api/form', {
+      method: 'POST',
+      body: { a: 1 },
+      headers: { 'x-bot-check': 'proof-1' },
+    });
+    await http.request('/api/form', { method: 'POST', body: { a: 1 }, headers: undefined });
+
+    const [first, second] = fetchImpl.mock.calls.map(([, init]) => init?.headers);
+    expect(first).toMatchObject({
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      'x-bot-check': 'proof-1',
+    });
+    expect(second).not.toHaveProperty('x-bot-check');
+  });
+
   // Two tabs that present the same refresh token at once look like a thief to the API, which ends the whole
   // sign-in: the refresh is made one tab at a time where the browser can say so (Web Locks).
   it('refreshes under a lock shared by the tabs of the browser, and sends the request inside it', async () => {
