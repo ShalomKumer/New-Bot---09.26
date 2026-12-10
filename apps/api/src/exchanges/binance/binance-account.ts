@@ -9,6 +9,7 @@ import { binanceId } from './binance-id.js';
 import { readKeyRestrictions, scopeOf } from './binance-key-restrictions.js';
 import { readSigned } from './binance-reads.js';
 import { BINANCE_TESTNET_BASE_URL, type BinanceHttp } from './binance-http.js';
+import { isSpotAccount } from './binance-spot-account.js';
 
 /** One whole key check - including a clock retry - gives up after this, however the calls add up. */
 const VERIFICATION_DEADLINE_MS = 15_000;
@@ -36,6 +37,8 @@ const accountSchema = z.object({
   canWithdraw: z.boolean(),
   uid: binanceId({ atLeast: 1n }),
   permissions: z.array(z.string()),
+  // Read only to tell a spot account in a trade group (`isSpotAccount`); a reply without it is not refused for that, it just is not one.
+  accountType: z.string().optional(),
 });
 
 const decimalString = z.string().refine(isDecimalString, 'must be a plain decimal number');
@@ -73,8 +76,8 @@ export const verifyKey = async (
 
   return {
     accountId: account.data.uid,
-    // A key that may not use the spot market cannot run a spot strategy.
-    canTrade: account.data.canTrade && account.data.permissions.includes('SPOT'),
+    // An account that may not use the spot market cannot run a spot strategy.
+    canTrade: account.data.canTrade && isSpotAccount(account.data),
     canWithdraw: accountCanWithdraw(account.data.canWithdraw, http.baseUrl),
   };
 };
@@ -106,10 +109,7 @@ export const verifyRealKey = async (
   return {
     accountId: account.data.uid,
     // The account must trade on the spot market AND the key must be allowed to.
-    canTrade:
-      account.data.canTrade &&
-      account.data.permissions.includes('SPOT') &&
-      restrictions.spotTrading,
+    canTrade: account.data.canTrade && isSpotAccount(account.data) && restrictions.spotTrading,
     canWithdraw: restrictions.movesFunds.length > 0,
     keyScope: scopeOf(restrictions),
   };
