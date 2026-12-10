@@ -25,6 +25,7 @@ the look is the approved DNA of `docs/design.md` (a clean product with stickers 
 - `pnpm bots:clear-test` — development only (testnet, never production): shows the bots made before a mode existed, with their orders, and `-- --confirm` deletes them.
 - `pnpm db:ping` / `pnpm db:indexes` — verify the DB connection / create the money-safety indexes (production's server and worker refuse to start without them; on a server it runs as `node apps/api/dist/scripts/db-indexes.js`, `docs/deploy.md`).
 - `node apps/api/dist/scripts/live-check.js` (on the server, `docs/deploy.md` 11b) — a look at the owner's real Binance key: what the site would make of it and what a bot would find in the account; asks and never sends.
+- `pnpm backup:restore -- --copy <file> --identity <age key file>` — on the OWNER's machine, never the server (`docs/database.md`, "Restoring a copy"): opens a sealed daily copy with the private key's FILE (never its text), checks its counts, and loads it into an EMPTY database; leaves sign-ins and single-use links out (S9); builds no index (`db:indexes`, then `restore:check`, come after).
 - `pnpm restore:check` — read only: counts the documents of a restored database and opens every stored exchange key with `ENCRYPTION_KEY` (numbers only); how a restore is tried (iron rule S8).
 - `node scripts/smoke.mjs https://<the site>` — what a stranger and the operator see of a running site: the gate, the headers, the variants of the alert address (`docs/deploy.md`, 10); its tests and the tripwire tests over `deploy/` run in `pnpm verify`.
 - `pnpm admin:grant -- <email>` — the only way an account becomes an admin (nothing in the product does it).
@@ -94,6 +95,11 @@ The user's full Git standards (2026-11-02) are `docs/git.md`; read it when a tas
   indexes (run `db:indexes` on deploy). A key is verified through an `ExchangeAdapter` (empty
   registry unless `BINANCE_NETWORK` switches one on — 503 until then) and refused if it can
   withdraw, before anything is ever stored (see `docs/bots-connections.md`).
+- The second copy of the database (iron rule S8, `docs/database.md`, ADR-15): once a day the worker seals every collection with age to the owner's PUBLIC key (`BACKUP_AGE_RECIPIENT`)
+  and puts it into a versioned S3 bucket in Frankfurt through an **upload-only** key, so the server can write a copy and cannot read, list or delete one; the private key is the owner's
+  and is never on the server, in an env variable or on a command line (the restore takes a FILE path). Five `BACKUP_*` settings, all or none, required in production; 26 hours without
+  a copy is a monitoring problem mailed to the admins; copies are deleted by the bucket's lifecycle rule after about 30 days, which the privacy policy says. A restore fills an
+  EMPTY database only and leaves `NOT_RESTORED` (sign-ins, single-use links) out. Nothing about a copy - a document, a key, a line - is ever logged: codes and counts only.
 - Auth: httpOnly SameSite=Lax cookies, rotating refresh tokens with reuse detection,
   `requireAuth` reloads the user from the DB (never trust the token's role) and compares the token's
   `sv` with the user's `sessionVersion`, so a password reset - or a password change from the account
@@ -342,7 +348,7 @@ Check the session's skill list at the start of every session for their exact ski
 
 ## Docs
 
-- `docs/database.md` — Atlas setup, indexes, backups (required before real users).
+- `docs/database.md` — Atlas setup, indexes, backups: Atlas's snapshots and the daily encrypted second copy outside Atlas (ADR-15), how a copy is restored (required before real users).
 - `docs/google-oauth.md` — Google sign-in flow, error codes, console setup.
 - `docs/email-verification.md` — verification flow, rules, error codes, mail setup, fixing a mistyped address, and taking over an address an unverified account holds.
 - `docs/password-reset.md` — password reset: the link, the sessions it ends, the rules, the error codes.

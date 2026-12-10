@@ -198,6 +198,11 @@ real user (`docs/roadmap.md`):
   does **not** say the check uses no cookies or storage, because that was not verified. For the lawyer: whether the check may be treated as
   strictly necessary (no consent banner, the user's decision), the transfer mechanism for Cloudflare, and what its script stores in the browser.
   `docs/bot-check.md`.
+- **The second copy of the database (2026-12-10, `chore/backup-second-copy`, privacy version `2026-12-11`, everyone asked again; `2026-12-10` may already have been
+  published to the running server, so the version moved a day):** a new section "עותקי גיבוי" (a daily encrypted copy of the whole database, outside Atlas, in Amazon S3 in
+  Frankfurt, that the server cannot read, deleted about 30 days after it is made, and that an erased account stays in the copies made before it until then), Amazon S3 among
+  the providers, a pointer from the retention section. It says nothing about a restore having been tried (none has). Blank, for the lawyer: how long Atlas keeps its own
+  snapshots, and what is done about an account erased after the copy that a restore is made from. `docs/database.md`, ADR-15.
 - **Licensing:** whether a service that copies trading signals into other people's accounts is a regulated activity -
   portfolio management (Israel Securities Authority), a financial-asset service provider (Capital Market Authority),
   MiCA if there are users in the EU. The texts say "no advice" and "no custody"; they do not answer this.

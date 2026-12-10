@@ -266,6 +266,29 @@ A backup nobody has restored is not yet a backup, and a restore whose keys do no
    backup and the key do not belong together). `2`: the database holds no key, so nothing was proven - make a bot first.
 4. Write the date in `docs/compliance.md`, row S8, and delete the new cluster.
 
+### 12b. The second copy, outside Atlas (`chore/backup-second-copy`, ADR-15 of `docs/database.md`)
+
+A daily encrypted copy of the whole database in a bucket Atlas cannot reach. The five settings must be in `api.env` **before the update that brings this
+release**: in production the API and the worker refuse to boot without them, so an update without them fails and `update.sh` starts the last good stack again.
+
+1. **The bucket** (the AWS account of step 1, a region next to the server): S3, Frankfurt (`eu-central-1`), a name of your own, **Block all public access** on,
+   **Bucket Versioning** on, default encryption on. A **lifecycle rule** on the prefix `copies/`: expire current versions after **29 days**, permanently delete
+   noncurrent versions **1 day** after they become noncurrent, remove expired delete markers, abort incomplete multipart uploads after 1 day. That is what the
+   privacy policy calls about 30 days; S3 applies a rule once a day, so a copy can stay a day longer.
+2. **The upload-only key:** an IAM user with no console access and one inline policy, `s3:PutObject` on `arn:aws:s3:::<the bucket>/copies/*` and nothing else (no
+   get, list or delete), then one access key for it. A stolen server can then add a file and read or delete none.
+3. **The key pair of the copies, on your own machine, never on the server:** `age-keygen -o skm-backup.key` (age, <https://github.com/FiloSottile/age>, BSD-3). The
+   file holds the private key; the line `# public key: age1...` is the public one. Keep the private file in **two places away from the server** (a password manager
+   and an offline copy), **next to the copy of `ENCRYPTION_KEY`**: without it no copy can be read.
+4. **In `api.env`** (plain ASCII, no quotes): `BACKUP_S3_BUCKET=`, `BACKUP_S3_REGION=eu-central-1`, `BACKUP_ACCESS_KEY_ID=`, `BACKUP_SECRET_ACCESS_KEY=` (secret: never in a
+   chat, a screenshot or git) and `BACKUP_AGE_RECIPIENT=` (the `age1...` public key). Then `bash deploy/update.sh`.
+5. **The first copy** is made by the worker at its first look after it starts (a few minutes), and then every day at 03:30 Israel time. See it: the worker's log
+   (`bash deploy/compose.sh logs worker`) says "The daily copy of the database was made" with the key and the size, never a document; the object is in the bucket.
+   A refusal is logged by its code and its HTTP status (a 403 is the key or the policy), and tried again after an hour.
+6. **The restore that is tried** (the point of the branch): download that object with your own AWS access, load it into an empty cluster with `pnpm backup:restore`
+   (`docs/database.md`, "Restoring a copy"), then `pnpm db:indexes` and `pnpm restore:check`. **Write the date in `docs/compliance.md`, row S8**, and delete the
+   cluster. Until then S8 is _Partial_ and the copies are a hope.
+
 ### 13. The outside monitor (optional; recommended before real money)
 
 What it is for is in "Monitoring" below: it is the one thing that tells when the whole machine, or the API itself, is down.
@@ -286,14 +309,15 @@ sent by the worker, so a mail about a dead worker cannot go through its outbox.
 
 **Decision.**
 
-- **A pulse for each loop of the worker** (`modules/ops/heartbeat/`): engine, account monitor, balance reader and mail. After a pass that did not
-  throw it stores a row, at most once in 30 seconds. The engine loop also writes a file in `/tmp`, and the worker container's health check
+- **A pulse for each loop of the worker** (`modules/ops/heartbeat/`): engine, account monitor, balance reader, mail and (`chore/backup-second-copy`) the copy of
+  the database. After a pass that did not throw it stores a row, at most once in 30 seconds; the copy's pulse is stored only after a copy reached the bucket. The engine loop also writes a file in `/tmp`, and the worker container's health check
   (`apps/api/dist/scripts/worker-health.js`) reads its age: `update.sh` waits for it and goes back when it never comes.
 - **A watch in the API**, once a minute (`modules/ops/watch/`), so that what it watches is not what runs it:
 
   | What                                                 | When it is a problem               |
   | ---------------------------------------------------- | ---------------------------------- |
   | A loop of the worker without a pulse                 | engine: 5 minutes; the others: 15  |
+  | The daily copy of the database without a pulse       | 26 hours (`docs/database.md`)      |
   | A signal still `pending` or `processing`             | 5 minutes after it arrived         |
   | A mail the outbox gave up on                         | for 24 hours after it was given up |
   | An exchange that is `down` (`docs/engine.md`, ADR-7) | after 30 minutes                   |
@@ -326,6 +350,9 @@ sent by the worker, so a mail about a dead worker cannot go through its outbox.
   a log is kept for days, not for ever; the retention period is the lawyer's to set).
 - **The bot check (`feature/forms-turnstile`)** needs the two Turnstile keys in `api.env` first (step 6b): without them the API refuses to boot and the
   update rolls back. It adds no collection and no index. The privacy policy moves to version 2026-12-10, so every account is asked to accept it again.
+- **The second copy (`chore/backup-second-copy`)** needs the five `BACKUP_*` settings in `api.env` first (step 12b): without them the API and the worker refuse to boot
+  and the update rolls back. It adds no collection and no index (the pulse is a row of the existing `opsheartbeats`, its `loop` now also `backup`). The privacy
+  policy moves to version 2026-12-11, so every account is asked to accept it again. Until step 12b's last point is done, row S8 stays _Partial_.
 - **The monitoring (`feature/ops-monitoring`)** adds two new collections with their indexes, so the usual `update.sh` is enough. It also gives the worker a
   health check that the image before it does not have: **if this one release is rolled back**, `update.sh` prints that the last good deploy did not start
   either, although its worker runs - look at `bash deploy/compose.sh ps` and the log before doing anything.

@@ -104,18 +104,104 @@ cause the process to be killed and restarted.
 
 ## Backups
 
-The plan (`docs/deploy.md`, 12):
+Two copies that cannot take each other down (iron rule S8, `docs/compliance.md`):
 
-- **Atlas Flex** (decided 2026-11-25): automatic daily snapshots, the last 8 kept, restorable to a new Flex cluster or an M10+ cluster; no on-demand
-  snapshot. The free M0 has no Atlas backup at all, so it is not used for a site with real users.
-- **A restore, tried:** `pnpm restore:check` against a cluster restored from a snapshot, with the production `ENCRYPTION_KEY`: it counts the
+- **Atlas Flex's own snapshots** (decided 2026-11-25): automatic daily snapshots, the last 8 kept, restorable to a new Flex cluster or an M10+ cluster; no on-demand
+  snapshot. The free M0 has no Atlas backup at all, so it is not used for a site with real users. They live inside Atlas: a lost Atlas account or a dropped
+  cluster takes them with the database.
+- **The daily second copy, outside Atlas** (`chore/backup-second-copy`, ADR-15 below): the worker makes one encrypted file of the whole database every day and puts
+  it in an S3 bucket of its own in Frankfurt. The server can write a copy and cannot read one; the key that opens it is the owner's and is not on the server.
+- **A restore, tried:** `pnpm restore:check` against a database restored from a copy (or from a snapshot), with the production `ENCRYPTION_KEY`: it counts the
   documents of every collection and opens every stored exchange key (numbers only; exit 0 means every key opened). The date of the first one goes
   in `docs/compliance.md`, row S8.
-- A scheduled `mongodump` exported to Google Drive as an independent second copy, so a problem inside Atlas cannot take the backups with it - **not
-  built**; a second copy of the key (`ENCRYPTION_KEY`) kept away from the server is, for now, the owner's.
+- **Two keys kept away from the server, the owner's:** the `ENCRYPTION_KEY` (without it the stored exchange keys cannot be opened after a restore) and the **private
+  age key** of the copies (without it no copy can be read, and nothing can be done about that).
 
 > **Do not run with real users until a restore has been tried.** Losing the database
 > without a backup is what ended the previous version of this project.
+
+## The second copy (ADR-15, `chore/backup-second-copy`, approved 2026-12-10)
+
+**Context.** The snapshots of Atlas Flex are in Atlas. An Atlas account that is lost or locked, a cluster dropped by a mistake, or bad data written through
+a faulty release are one event for the database and its snapshots alike. Iron rule 25 asks for a backup of the customers' data that is automatic and was
+restored once. And what the server writes somewhere else must not be something the server can read back: a stolen server must not open every person's data
+and every sealed exchange key.
+
+**Decision.**
+
+- **A loop in the worker** (`modules/backup/run/`), looking every 5 minutes at the clock of Israel: a copy is due when none was made since the latest 03:30 Israel
+  time (so a server that was down makes the copy when it is back, and a new server makes the first one at once). A failed copy is tried again after an hour,
+  never at every look; the reason is logged by its code only.
+- **One file of lines** (`copy-format.ts`): a header (format, layout version, the moment, the database), one line per document in canonical Extended JSON
+  read with `promoteValues:false` (so an Int32, a Double, a Long, a Decimal128, a date and a binary all come back as the type they were), and a last line with the
+  count of every collection. A restore that does not find that last line, or whose counts differ, loads nothing.
+- **Sealed to the owner's PUBLIC key** (`seal/`): gzip, then age (`age-encryption`, X25519) to `BACKUP_AGE_RECIPIENT`, an `age1...` string whose checksum is checked
+  at boot. The server holds no key that opens a copy.
+- **One signed PUT to S3** (`store/put-copy.ts`, `aws4fetch`): the payload hash is the real one (S3 refuses bytes that were damaged on the way), three tries with
+  pauses of 1 and 5 seconds for a timeout, a 429 or a 5xx, none for a refusal (a 403 is not helped by a retry). The key of a copy carries its own moment
+  (`copies/YYYY/MM/skm-<moment>.jsonl.gz.age`): no copy overwrites another.
+- **An upload-only key** (`BACKUP_ACCESS_KEY_ID`, `BACKUP_SECRET_ACCESS_KEY`): an IAM user that may `s3:PutObject` under `copies/` and nothing else, so even a stolen
+  server cannot read, list or delete a copy. The bucket is versioned, public access blocked, and a lifecycle rule ends every copy about 30 days after it was made
+  (`docs/deploy.md`, 12b). The privacy policy says so (version 2026-12-11).
+- **The loop's pulse is stored only after the PUT succeeded** and is NOT wrapped in the "beat" of the other loops: a look that finds nothing due is not a copy.
+  The API's watch (ADR-14) judges it on its own last pulse: **26 hours without one is a problem** (the longest regular gap is 25 hours, on the night the clocks go
+  back), mailed to every active admin (`docs/design/emails.md`, rows 25 and 26: "עותק הגיבוי לא נוצר"). It is watched only where the settings exist.
+- **A restore script for the owner's machine** (`pnpm backup:restore`, "Restoring a copy" below). It fills an EMPTY database only, reads the whole copy and checks
+  its counts before it writes anything, and leaves sign-ins and single-use links out.
+- **Required in production:** all five `BACKUP_*` settings or none (a half set stops the boot in any environment); production refuses to boot without them, so
+  the update that brings this release fails until they are in `api.env`, and `update.sh` starts the last good stack again.
+
+**Options considered.**
+
+| Option                                                      | Why not                                                                                                                                                                                                          |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mongodump` to Google Drive (the first plan of this doc)    | A Drive token on the server can read and delete every file of the account, not only add one; the binary has to be in the image; the file lands on the server's disk before it is sent; no encryption of its own. |
+| Atlas's own export of snapshots to a bucket                 | Not checked for Flex (a feature of dedicated clusters as far as known), and it is still Atlas that makes and holds the copy: the same failure for both.                                                          |
+| Multipart upload / the dump streamed straight to the bucket | S3 signs a single PUT over a known length, so the sealed file is held in memory (cap below). Multipart lifts the cap; it is a later branch, taken when a copy gets near it.                                      |
+| The same, with the private key on the server                | Would let a stolen server read every copy. The public-key seal is what makes the upload-only key worth having.                                                                                                   |
+
+**Consequences.** A third host (Amazon S3) enters the privacy policy; an erased account stays in the copies already made until they end (about 30 days), said in
+the policy and in `docs/personal-data.md`; the monitoring has a fifth loop; the owner holds a private key whose loss makes the copies unreadable.
+
+**Limits, said plainly.**
+
+- **The copy is not a snapshot of one instant.** The collections are read one after another while the site runs, so a copy can hold an order whose signal changed
+  a moment after the signal was read. After a restore the exchange is the truth about the money: stop the worker, compare, then start it (below).
+- **A sealed copy over 200 MiB fails** (`MAX_SEALED_COPY_BYTES`, code `copy-too-large`) and the 26-hour alarm says so. The answer is the multipart branch; the
+  number is far above what the database holds with the first users.
+- **Never run against a real bucket, Atlas cluster or the real server by this branch.** It was tried against the in-memory MongoDB of the tests: the sealed round
+  trip with every BSON type, the real restore script against a throwaway database (loads, then refuses a second run), the schedule over the change of clocks.
+  Row S8 stays _Partial_ until the owner's first restore from a real copy (`docs/deploy.md`, 12b).
+- **The last 24 hours can be missing** from a restore of the newest copy: what happened after it exists only on the exchange and in the mails.
+- **The first copy is not a restored one.** Until the owner has opened one with the private key and loaded it, the copies are a hope, not a backup.
+
+## Restoring a copy
+
+On the owner's machine (the private key never goes to the server), with the repository checked out and a `.env` that parses:
+
+1. Download the newest object under `copies/` from the bucket with the owner's own AWS access (the upload-only key cannot read).
+2. Make an **empty** target: a new Atlas cluster or database. The script refuses a database that holds anything (`target-not-empty`).
+3. Load it, naming the files, never the key's text:
+
+   ```powershell
+   $env:MONGODB_URI = '<the empty database>'
+   pnpm backup:restore -- --copy C:\path\skm-<moment>.jsonl.gz.age --identity C:\path\skm-backup.key
+   ```
+
+   It prints how many documents it loaded per collection and the collections it left out, and nothing of the copy. It builds no index.
+
+4. With the same `MONGODB_URI`: `pnpm db:indexes`, then `pnpm restore:check` with the production `ENCRYPTION_KEY` (every stored exchange key must open).
+5. **What a restore does not bring back, on purpose:** every sign-in (`RefreshSession`) and every single-use link or step (`TwoFactorChallenge`, `AddPasswordGrant`,
+   `EmailVerificationToken`, `PasswordResetToken`, `EmailChangeToken`, `EmailChangeUndoToken`, `DataExportToken`, `DeleteAccountToken`, `AddressClaim`): one that was
+   ended or spent after the copy must not come back (iron rule S9). Everyone signs in again and asks for a new link. The list is `NOT_RESTORED`
+   (`modules/backup/restore/not-restored.ts`); a test ties each name to a model.
+6. **Before the site is pointed at the restored database:**
+   - Keep the worker **stopped** and compare what the bots show with the exchange: an order sent after the copy is not in it, and a signal that was handled
+     twice must not be sent twice. The exchange is the truth.
+   - The mail outbox is restored: a mail that went out after the copy can go out again.
+   - **An account erased after the copy is back.** Erase it again (the person's request is in no copy made before it): the owner keeps the day of each erasure
+     and does it again after a restore (`docs/personal-data.md`).
+   - The sealed copy of the keys of the exchange opens with the same `ENCRYPTION_KEY` and with no other.
 
 ## On a database with nothing in it
 
