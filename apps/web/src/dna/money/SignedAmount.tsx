@@ -1,7 +1,9 @@
 import { ArrowDownIcon, ArrowUpIcon } from '../icons/icons.js';
 import { CANNOT_SHOW_AMOUNT, MINUS_SIGN, RESULT_WORDS } from '../../lib/money/amountWords.js';
 import { digitsForCoin } from '../../lib/money/coinDigits.js';
+import { useAmounts } from '../../contexts/amounts/AmountsContext.js';
 import { formatAmount } from '../../lib/money/displayAmount.js';
+import { HiddenAmount } from './HiddenAmount.js';
 
 export interface SignedAmountProps {
   /** A decimal string as the API sends it, with a minus in front of a loss. */
@@ -17,6 +19,10 @@ export interface SignedAmountProps {
  * Text that is not an amount shows words and no number.
  */
 export const SignedAmount = ({ value, asset }: SignedAmountProps) => {
+  const { hidden } = useAmounts();
+  // Hidden, the amount shows neither its figure nor whether it is a gain or a loss.
+  if (hidden) return <HiddenAmount asset={asset} />;
+
   const amount = formatAmount(value, digitsForCoin(asset));
   if (amount === null) return <span className="text-muted">{CANNOT_SHOW_AMOUNT}</span>;
 

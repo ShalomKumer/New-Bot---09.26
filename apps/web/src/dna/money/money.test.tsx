@@ -1,5 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
+import { AmountsContext } from '../../contexts/amounts/AmountsContext.js';
 import { AssetAmount } from './AssetAmount.js';
 import { CardValue, NotYet } from './CardValue.js';
 import { NumberCard } from './NumberCard.js';
@@ -196,5 +198,81 @@ describe('NumberCard and NumberCards (rule 25 of docs/design/data-pages.md)', ()
       </NumberCards>,
     );
     expect(four.container.firstElementChild).toHaveClass('min-[720px]:grid-cols-4');
+  });
+});
+
+/** A page whose person asked the site to hide their amounts. */
+const Hidden = ({ children }: { readonly children: ReactNode }) => (
+  <AmountsContext.Provider value={{ hidden: true, notSaved: false, toggle: () => undefined }}>
+    {children}
+  </AmountsContext.Provider>
+);
+
+describe('when the person hid the amounts (the eye button of the bar)', () => {
+  it('an amount is dots and its coin: the figure is not in the page at all, and a screen reader hears that it is hidden', () => {
+    const { container } = render(
+      <Hidden>
+        <AssetAmount value="1234.56" asset="USDT" />
+      </Hidden>,
+    );
+
+    expect(container.textContent).not.toMatch(/\d/);
+    expect(container).toHaveTextContent('USDT');
+    expect(screen.getByText('סכום מוסתר')).toHaveClass('sr-only');
+    expect(container.querySelector('[aria-hidden="true"]')).toHaveTextContent('•••••');
+  });
+
+  it('is the same dots for every value, so the size of an amount does not show', () => {
+    const small = render(
+      <Hidden>
+        <AssetAmount value="0.5" asset="USDT" />
+      </Hidden>,
+    );
+    const smallText = small.container.textContent;
+    small.unmount();
+    const large = render(
+      <Hidden>
+        <AssetAmount value="98765432.1" asset="USDT" />
+      </Hidden>,
+    );
+
+    expect(large.container.textContent).toBe(smallText);
+  });
+
+  it('a quantity of a coin is hidden too, with its own coin', () => {
+    const { container } = render(
+      <Hidden>
+        <AssetAmount value="0.12345678" asset="ETH" quantity />
+      </Hidden>,
+    );
+
+    expect(container.textContent).not.toMatch(/\d/);
+    expect(container).toHaveTextContent('ETH');
+  });
+
+  it('a result shows neither its figure nor its arrow, its sign or its word: nothing says whether it is a gain or a loss', () => {
+    const loss = render(
+      <Hidden>
+        <SignedAmount value="-3.2" asset="USDT" />
+      </Hidden>,
+    );
+
+    expect(loss.container.textContent).not.toMatch(/[\d+−]/);
+    expect(loss.container.querySelector('.text-up, .text-down')).toBeNull();
+    expect(loss.container.querySelector('svg')).toBeNull();
+    expect(loss.container.textContent).not.toContain('הפסד');
+    expect(loss.container).toHaveTextContent('USDT');
+    expect(screen.getByText('סכום מוסתר')).toBeInTheDocument();
+  });
+
+  it('text that is not an amount is hidden the same way: nothing about the value reaches the page', () => {
+    const { container } = render(
+      <Hidden>
+        <AssetAmount value="not a number" asset="USDT" />
+      </Hidden>,
+    );
+
+    expect(container.textContent).not.toContain('לא ניתן להציג');
+    expect(screen.getByText('סכום מוסתר')).toBeInTheDocument();
   });
 });

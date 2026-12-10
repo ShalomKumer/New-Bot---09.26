@@ -124,6 +124,7 @@ export const useAuthActions = ({
       account: () => forgetUserOn401(client.account()),
       updateDisplayName: (displayName) =>
         forgetUserOn401(client.updateDisplayName(displayName)).then(adopt),
+      setHideAmounts: (hide) => forgetUserOn401(client.setPreferences(hide)).then(adopt),
       changePassword: (...args) =>
         forgetUserOn401(client.changePassword(...args)).then(sessionRenewed),
       requestEmailChange: (...args) => forgetUserOn401(client.requestEmailChange(...args)),

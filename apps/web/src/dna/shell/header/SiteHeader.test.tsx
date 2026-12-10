@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useNavigate } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -72,6 +72,66 @@ describe('SiteHeader', () => {
       expect(screen.getByRole('navigation', { name: 'ראשי' })).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'מסחר אוטומטי' })).toHaveClass('min-h-11');
       expect(screen.getByRole('button', { name: 'מצב כהה' })).toHaveClass('size-11');
+    });
+  });
+
+  describe('the eye that hides the amounts', () => {
+    it('is in the bar of a verified person, before the theme button, and nowhere for a visitor or for an address not verified yet', async () => {
+      const visitor = renderHeader();
+      await waitFor(() => expect(visitor.me).toHaveBeenCalled());
+      expect(screen.queryByRole('button', { name: 'הסתרת הסכומים' })).not.toBeInTheDocument();
+      cleanup();
+
+      renderHeader(clientOf({ emailVerified: false }));
+      await screen.findByRole('button', { name: 'מצב כהה' });
+      expect(screen.queryByRole('button', { name: 'הסתרת הסכומים' })).not.toBeInTheDocument();
+      cleanup();
+
+      renderHeader(clientOf({ emailVerified: true }));
+      const eye = await screen.findByRole('button', { name: 'הסתרת הסכומים' });
+      const theme = screen.getByRole('button', { name: 'מצב כהה' });
+      expect(eye.compareDocumentPosition(theme) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('presses at once, keeps its one label, and writes the account', async () => {
+      const client = clientOf({ emailVerified: true, hideAmounts: false });
+      client.setPreferences.mockResolvedValue(
+        sampleUser({ emailVerified: true, hideAmounts: true }),
+      );
+      renderHeader(client);
+
+      const eye = await screen.findByRole('button', { name: 'הסתרת הסכומים' });
+      expect(eye).toHaveAttribute('aria-pressed', 'false');
+      await userEvent.click(eye);
+
+      expect(screen.getByRole('button', { name: 'הסתרת הסכומים' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      expect(client.setPreferences).toHaveBeenCalledWith(true);
+    });
+
+    it('starts pressed for a person who hid their amounts before', async () => {
+      renderHeader(clientOf({ emailVerified: true, hideAmounts: true }));
+
+      expect(await screen.findByRole('button', { name: 'הסתרת הסכומים' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+    });
+
+    it('says when a press could not be saved, and the amounts stay hidden', async () => {
+      const client = clientOf({ emailVerified: true, hideAmounts: false });
+      client.setPreferences.mockRejectedValue(new NetworkError());
+      renderHeader(client);
+
+      await userEvent.click(await screen.findByRole('button', { name: 'הסתרת הסכומים' }));
+
+      expect(await screen.findByText(/הבחירה לא נשמרה בחשבון/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'הסתרת הסכומים' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
     });
   });
 

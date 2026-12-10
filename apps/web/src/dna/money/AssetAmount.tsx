@@ -1,6 +1,8 @@
+import { useAmounts } from '../../contexts/amounts/AmountsContext.js';
 import { digitsForCoin, QUANTITY_DIGITS } from '../../lib/money/coinDigits.js';
 import { CANNOT_SHOW_AMOUNT, LESS_THAN } from '../../lib/money/amountWords.js';
 import { formatAmount } from '../../lib/money/displayAmount.js';
+import { HiddenAmount } from './HiddenAmount.js';
 
 export interface AssetAmountProps {
   /** A decimal string as the API sends it. */
@@ -16,6 +18,10 @@ export interface AssetAmountProps {
  * digit says "less than" and never shows 0; text that is not an amount shows words and no number, never a guess.
  */
 export const AssetAmount = ({ value, asset, quantity = false }: AssetAmountProps) => {
+  const { hidden } = useAmounts();
+  // The person asked to hide their amounts: nothing of the figure is computed, so nothing of it can reach the page.
+  if (hidden) return <HiddenAmount asset={asset} />;
+
   const digits = quantity ? QUANTITY_DIGITS : digitsForCoin(asset);
   const amount = formatAmount(value, digits, { trim: digits === QUANTITY_DIGITS });
   // A balance, a quantity or a cost has no minus: a minus here is not an amount this page understands, and dropping it would show a loss as a sum.

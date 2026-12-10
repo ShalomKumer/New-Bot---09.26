@@ -25,6 +25,7 @@ import { AdminBotNumbersClientProvider } from '../contexts/AdminBotNumbersClient
 import { AdminConsentsClientProvider } from '../contexts/AdminConsentsClientContext.js';
 import { AdminMessagesClientProvider } from '../contexts/AdminMessagesClientContext.js';
 import { AdminUsersClientProvider } from '../contexts/AdminUsersClientContext.js';
+import { AmountsProvider } from '../contexts/amounts/AmountsContext.js';
 import { AnnouncerProvider } from '../contexts/AnnouncerContext.js';
 import { AuthProvider } from '../contexts/AuthContext.js';
 import { BotNumbersClientProvider } from '../contexts/BotNumbersClientContext.js';
@@ -125,7 +126,9 @@ export const renderApp = (
                                     <BotTradesClientProvider client={botTradesClient}>
                                       <UnreadCountProvider>
                                         <WaitingDecisionsProvider>
-                                          <AnnouncerProvider>{ui}</AnnouncerProvider>
+                                          <AmountsProvider>
+                                            <AnnouncerProvider>{ui}</AnnouncerProvider>
+                                          </AmountsProvider>
                                         </WaitingDecisionsProvider>
                                       </UnreadCountProvider>
                                     </BotTradesClientProvider>
