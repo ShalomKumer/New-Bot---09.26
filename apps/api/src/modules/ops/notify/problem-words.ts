@@ -11,14 +11,36 @@ import type { Problem } from '../watch/problem.types.js';
 
 const minutes = (ms: number): string => String(ms / 60_000);
 
-const LOOP_WORDS: Readonly<Record<OpsLoop, { title: string; subject: string }>> = {
+/** What a loop's problem is called, and the sentence that says what is wrong, given how long it may be silent. */
+interface LoopWords {
+  readonly title: string;
+  readonly sentence: (silentAfterMs: number) => string;
+}
+
+const hours = (ms: number): string => String(ms / 3_600_000);
+
+/** The sentence of a loop that passes all the time: it did not finish a pass for so many minutes. */
+const noPass =
+  (subject: string): LoopWords['sentence'] =>
+  (ms) =>
+    `${subject} סבב יותר מ-${minutes(ms)} דקות.`;
+
+const LOOP_WORDS: Readonly<Record<OpsLoop, LoopWords>> = {
   engine: {
     title: 'הפקודות לא מתקדמות',
-    subject: 'התהליך ששולח את הפקודות לבורסה לא סיים',
+    sentence: noPass('התהליך ששולח את הפקודות לבורסה לא סיים'),
   },
-  account_monitor: { title: 'בדיקת המפתחות נעצרה', subject: 'בדיקת מפתחות הבורסה לא סיימה' },
-  balance: { title: 'קריאת היתרות נעצרה', subject: 'קריאת היתרות לא סיימה' },
-  mail: { title: 'שליחת המיילים נעצרה', subject: 'תור המיילים לא סיים' },
+  account_monitor: {
+    title: 'בדיקת המפתחות נעצרה',
+    sentence: noPass('בדיקת מפתחות הבורסה לא סיימה'),
+  },
+  balance: { title: 'קריאת היתרות נעצרה', sentence: noPass('קריאת היתרות לא סיימה') },
+  mail: { title: 'שליחת המיילים נעצרה', sentence: noPass('תור המיילים לא סיים') },
+  // The words the user approved on 2026-12-10 (docs/design/emails.md, row 25).
+  backup: {
+    title: 'עותק הגיבוי לא נוצר',
+    sentence: (ms) => `לא נוצר עותק של מסד הנתונים כבר יותר מ-${hours(ms)} שעות.`,
+  },
 };
 
 const EXCHANGE_NAMES: Readonly<Record<ExchangeId, string>> = {
@@ -49,7 +71,7 @@ export const titleOf = (problem: Problem): string => {
 export const sentenceOf = (problem: Problem): string => {
   switch (problem.kind) {
     case 'loop_silent':
-      return `${LOOP_WORDS[problem.loop].subject} סבב יותר מ-${minutes(LOOP_SILENT_AFTER_MS[problem.loop])} דקות.`;
+      return LOOP_WORDS[problem.loop].sentence(LOOP_SILENT_AFTER_MS[problem.loop]);
     case 'signals_stuck':
       return `איתותים שהגיעו לפני יותר מ-${minutes(SIGNAL_STUCK_AFTER_MS)} דקות עדיין לא טופלו: ${String(problem.count)}`;
     case 'mails_given_up':

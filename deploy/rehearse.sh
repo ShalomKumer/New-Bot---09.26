@@ -82,6 +82,13 @@ SES_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
 # Cloudflare's own published dummy pair for Turnstile: it passes every proof and opens nothing (docs/bot-check.md). Nothing in the smoke test posts a form.
 TURNSTILE_SITE_KEY=1x00000000000000000000AA
 TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+# Settings that open nothing (AWS's own documentation example key, a bucket that does not exist, the public half of an age pair whose private half was
+# thrown away): the rehearsal only has to boot, and a copy it tries to make is refused by AWS (docs/database.md, "Backups"). The key is checked at boot.
+BACKUP_S3_BUCKET=rehearsal-no-such-bucket
+BACKUP_S3_REGION=eu-central-1
+BACKUP_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE
+BACKUP_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
+BACKUP_AGE_RECIPIENT=age12lxngk4tgpl4g7m0rkrn0ggntcq9tr7u3rv548udec8vnz9gz5ts8002nu
 EOF
 
 echo "== The compose files, merged, and the images"

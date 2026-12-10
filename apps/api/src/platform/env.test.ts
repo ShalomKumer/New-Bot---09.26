@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   EnvValidationError,
+  backupSettings,
   botCheckSettings,
   googleOAuthConfig,
   parseEnv,
@@ -48,6 +49,15 @@ const botCheck = {
   TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
 } satisfies NodeJS.ProcessEnv;
 
+/** The second copy of the database: a bucket, the key that may only put into it (AWS's own documentation example) and a public age key. */
+const backup = {
+  BACKUP_S3_BUCKET: 'skm-backups-frankfurt',
+  BACKUP_S3_REGION: 'eu-central-1',
+  BACKUP_ACCESS_KEY_ID: 'AKIAIOSFODNN7EXAMPLE',
+  BACKUP_SECRET_ACCESS_KEY: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
+  BACKUP_AGE_RECIPIENT: 'age12lxngk4tgpl4g7m0rkrn0ggntcq9tr7u3rv548udec8vnz9gz5ts8002nu',
+} satisfies NodeJS.ProcessEnv;
+
 /** A complete production environment: the others spread over it change one thing each. */
 const production = {
   ...valid,
@@ -56,6 +66,7 @@ const production = {
   ...publicSite,
   ...mail,
   ...botCheck,
+  ...backup,
   NODE_ENV: 'production',
 } satisfies NodeJS.ProcessEnv;
 
@@ -595,6 +606,86 @@ describe('the bot check', () => {
     }
     expect(message).toMatch(/TURNSTILE_SECRET_KEY/);
     expect(message.toLowerCase()).not.toContain('sentinel');
+  });
+});
+
+describe('the second copy of the database', () => {
+  it('is off on a development machine without the five settings: no copy is made', () => {
+    expect(backupSettings(parseEnv({ ...valid }))).toBeNull();
+  });
+
+  it('reads the five settings together as one configuration', () => {
+    expect(backupSettings(parseEnv({ ...valid, ...backup }))).toEqual({
+      bucket: 'skm-backups-frankfurt',
+      region: 'eu-central-1',
+      accessKeyId: 'AKIAIOSFODNN7EXAMPLE',
+      secretAccessKey: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
+      recipient: 'age12lxngk4tgpl4g7m0rkrn0ggntcq9tr7u3rv548udec8vnz9gz5ts8002nu',
+    });
+  });
+
+  it('refuses a part of the five without the rest, naming each one that is missing', () => {
+    for (const key of Object.keys(backup)) {
+      const others = { ...backup, [key]: undefined };
+      expect(() => parseEnv({ ...valid, ...others }), key).toThrow(
+        new RegExp(`${key}: is required when any BACKUP_[*] variable is set`),
+      );
+    }
+  });
+
+  it('is required in production: a public server never runs without its second copy', () => {
+    const without = Object.fromEntries(Object.keys(backup).map((key) => [key, undefined]));
+    for (const key of Object.keys(backup)) {
+      expect(() => parseEnv({ ...production, ...without }), key).toThrow(
+        new RegExp(`${key}: is required in production`),
+      );
+    }
+    expect(parseEnv(production).NODE_ENV).toBe('production');
+  });
+
+  it('reads each setting in the shape it has: a bucket name without dots, a region, an age public key', () => {
+    const bad: ReadonlyArray<readonly [string, string]> = [
+      ['BACKUP_S3_BUCKET', 'has.dots.in.it'],
+      ['BACKUP_S3_BUCKET', 'UPPER-case-bucket'],
+      ['BACKUP_S3_BUCKET', 'ab'],
+      ['BACKUP_S3_BUCKET', `-starts-with-a-dash`],
+      ['BACKUP_S3_REGION', 'europe'],
+      ['BACKUP_S3_REGION', 'EU-CENTRAL-1'],
+      ['BACKUP_ACCESS_KEY_ID', 'akiaiosfodnn7example'],
+      ['BACKUP_SECRET_ACCESS_KEY', 'too-short'],
+      // The private half of an age pair must never be accepted where the public one goes.
+      ['BACKUP_AGE_RECIPIENT', `AGE-SECRET-KEY-1${'Q'.repeat(58)}`],
+      ['BACKUP_AGE_RECIPIENT', `age1${'q'.repeat(57)}`],
+      ['BACKUP_AGE_RECIPIENT', `age1${'Q'.repeat(58)}`],
+      ['BACKUP_AGE_RECIPIENT', `${'q'.repeat(62)}`],
+      // The right shape and a wrong checksum: a mistyped letter is found at boot, not by the first night's copy.
+      ['BACKUP_AGE_RECIPIENT', `age1${'q'.repeat(58)}`],
+      [
+        'BACKUP_AGE_RECIPIENT',
+        `${'age12lxngk4tgpl4g7m0rkrn0ggntcq9tr7u3rv548udec8vnz9gz5ts8002nu'.slice(0, -1)}q`,
+      ],
+    ];
+    for (const [key, value] of bad) {
+      expect(() => parseEnv({ ...valid, ...backup, [key]: value }), `${key}=${value}`).toThrow(
+        new RegExp(key),
+      );
+    }
+  });
+
+  it('never writes a value it refused: not the secret key, not a private age key pasted by mistake', () => {
+    for (const [key, secret] of [
+      ['BACKUP_SECRET_ACCESS_KEY', 'SENTINEL short'],
+      ['BACKUP_AGE_RECIPIENT', 'AGE-SECRET-KEY-1SENTINELSENTINEL'],
+    ] as const) {
+      let message = '';
+      try {
+        parseEnv({ ...valid, ...backup, [key]: secret });
+      } catch (error) {
+        message = error instanceof Error ? error.message : '';
+      }
+      expect(message).toMatch(new RegExp(key));
+      expect(message.toLowerCase()).not.toContain('sentinel');
+    }
   });
 });
 

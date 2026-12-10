@@ -424,6 +424,10 @@ describe('the deploy script and the examples', () => {
       'SES_SECRET_ACCESS_KEY',
       'TURNSTILE_SITE_KEY',
       'TURNSTILE_SECRET_KEY',
+      'BACKUP_S3_BUCKET',
+      'BACKUP_ACCESS_KEY_ID',
+      'BACKUP_SECRET_ACCESS_KEY',
+      'BACKUP_AGE_RECIPIENT',
     ]) {
       assert.match(apiEnvExample, new RegExp(`^${name}=$`, 'm'), `${name} must be empty`);
     }
