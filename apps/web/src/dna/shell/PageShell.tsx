@@ -11,6 +11,8 @@ export interface PageShellProps {
    * device after the person signed out (iron rule S9).
    */
   readonly documentTitle?: string | undefined;
+  /** The bar at the top, when the page brings its own (the visitor's home page); every other page wears the shell's `SiteHeader`. */
+  readonly bar?: ReactNode;
   readonly children: ReactNode;
 }
 
@@ -18,7 +20,7 @@ export interface PageShellProps {
  * The frame of every page: a skip link, the bar, the one `main`, and the foot. The page puts its
  * heading inside `main` (the skip link and `RouteFocus` land on `main h1`).
  */
-export const PageShell = ({ title, documentTitle, children }: PageShellProps) => {
+export const PageShell = ({ title, documentTitle, bar, children }: PageShellProps) => {
   const main = useRef<HTMLElement>(null);
   useDocumentTitle(title, documentTitle);
 
@@ -36,7 +38,7 @@ export const PageShell = ({ title, documentTitle, children }: PageShellProps) =>
       >
         דלג לתוכן
       </a>
-      <SiteHeader />
+      {bar ?? <SiteHeader />}
       {/* Focusable so the skip link has somewhere to land. */}
       <main
         ref={main}

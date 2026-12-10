@@ -34,6 +34,26 @@ describe('PageShell', () => {
     expect(screen.getByRole('main')).toHaveTextContent('the page');
   });
 
+  it('wears the shell’s bar unless the page brings its own, and then the page’s bar is the one banner', () => {
+    renderApp(
+      <Routes>
+        <Route
+          path="/"
+          element={
+            <PageShell title="בית" bar={<header>הסרגל של הדף</header>}>
+              <h1 tabIndex={-1}>בית</h1>
+            </PageShell>
+          }
+        />
+      </Routes>,
+    );
+
+    expect(screen.getAllByRole('banner')).toHaveLength(1);
+    expect(screen.getByRole('banner')).toHaveTextContent('הסרגל של הדף');
+    // The shell's own bar is not drawn beside it: no theme button of the usual bar, no second brand link.
+    expect(screen.queryByRole('link', { name: 'מסחר אוטומטי' })).not.toBeInTheDocument();
+  });
+
   it('keeps the page’s own heading inside main, where the skip link and the route focus land', () => {
     renderShell();
 
