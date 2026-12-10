@@ -45,6 +45,7 @@ import {
   createGoogleOAuthClient,
   type GoogleOAuthClient,
 } from './modules/auth/google/google-client.js';
+import { createAdminLookLimit } from './modules/admin-looks/look-limit.js';
 import { createAdminAuditRouter } from './modules/admin-audit/admin-audit.routes.js';
 import { createAdminAuditService } from './modules/admin-audit/admin-audit.service.js';
 import { createAdminConsentsRouter } from './modules/admin-consents/admin-consents.routes.js';
@@ -308,12 +309,16 @@ export const createApp = ({
     }),
   );
 
+  // One budget for every look of the operator at people (iron rule S3): made once, so the list, a person, the numbers, the log and the
+  // inbox spend the same count, kept per admin account.
+  const adminLookLimit = createAdminLookLimit(env);
   // The operator's window on the people who have an account. Admin with two-factor only, read only.
   app.use(
     '/api/admin/users',
     createAdminUsersRouter({
       service: createAdminUsersService({ logger }),
       requireAuth: requireProductAuth,
+      lookLimit: adminLookLimit,
     }),
   );
   // The numbers of a person's bots, read by the operator. The same gate, read only, every look recorded before it is answered.
@@ -323,6 +328,7 @@ export const createApp = ({
       env,
       service: createAdminBotNumbersService({ logger }),
       requireAuth: requireProductAuth,
+      lookLimit: adminLookLimit,
     }),
   );
   // The security log, read by the operator. The same gate, read only.
@@ -331,6 +337,7 @@ export const createApp = ({
     createAdminAuditRouter({
       service: createAdminAuditService({ logger }),
       requireAuth: requireProductAuth,
+      lookLimit: adminLookLimit,
     }),
   );
   // How many accepted the documents in force, and who has not. The same gate, read only, counts only.
@@ -339,6 +346,7 @@ export const createApp = ({
     createAdminConsentsRouter({
       service: createAdminConsentsService({ logger }),
       requireAuth: requireProductAuth,
+      lookLimit: adminLookLimit,
     }),
   );
 
@@ -350,6 +358,7 @@ export const createApp = ({
       service: createAdminMessagesService({ logger }),
       threads: createAdminThreadService({ logger }),
       requireAuth: requireProductAuth,
+      lookLimit: adminLookLimit,
     }),
   );
 

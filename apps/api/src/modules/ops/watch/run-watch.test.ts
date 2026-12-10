@@ -4,9 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { useMemoryMongo } from '../../../test/helpers.js';
 import type { Market } from '../../exchange-health/exchange-health.js';
 import { ExchangeHealthModel } from '../../exchange-health/exchange-health.model.js';
+import { AuditLogModel } from '../../audit/audit-log.model.js';
 import { MailOutboxModel } from '../../mail-outbox/outbox.model.js';
 import { SignalModel } from '../../signals/signal.model.js';
 import { OpsHeartbeatModel } from '../heartbeat/heartbeat.model.js';
+import { OpsProblemModel } from './problem.model.js';
 import { OPS_LOOPS, type OpsLoop } from '../ops.constants.js';
 import type { Problem } from './problem.types.js';
 import { runWatch } from './run-watch.js';
@@ -152,6 +154,70 @@ describe('a loop of the worker', () => {
 
     expect((await s.look()).healthy).toBe(false);
     expect(s.told.map((t) => t.moment)).toEqual(['started']);
+  });
+});
+
+/** `count` looks of one admin account in the security log, written a minute ago. */
+const looks = (admin: Types.ObjectId, count: number, at: Date) =>
+  AuditLogModel.insertMany(
+    Array.from({ length: count }, () => ({
+      actorUserId: admin,
+      action: 'admin.users_list',
+      outcome: 'success' as const,
+      createdAt: at,
+    })),
+  );
+
+describe('the looks of an admin at people', () => {
+  it('start an alarm above 60 an hour, with the count and no name, and end it an hour after the last look', async () => {
+    const s = scene();
+    await s.beatAll();
+    await looks(new Types.ObjectId(), 61, s.ago(MINUTE));
+
+    // The alarm is told, and it is no fault of the site: the sign of life to the outside service goes on.
+    expect((await s.look()).healthy).toBe(true);
+    expect(s.told.map((t) => [t.problem, t.moment])).toEqual([
+      [{ kind: 'admin_looks_heavy', count: 61 }, 'started'],
+    ]);
+    expect(await OpsProblemModel.countDocuments({ open: true, kind: 'admin_looks_heavy' })).toBe(1);
+
+    // Still inside the hour: still open, and not told again.
+    s.pass(30 * MINUTE);
+    await s.beatAll();
+    await s.look();
+    expect(await OpsProblemModel.countDocuments({ open: true, kind: 'admin_looks_heavy' })).toBe(1);
+    expect(s.told).toHaveLength(1);
+
+    // An hour after the looks: over, and told once.
+    s.pass(31 * MINUTE);
+    await s.beatAll();
+    expect((await s.look()).healthy).toBe(true);
+    expect(await OpsProblemModel.countDocuments({ open: true, kind: 'admin_looks_heavy' })).toBe(0);
+    s.pass(MINUTE);
+    await s.beatAll();
+    await s.look();
+    expect(s.told.map((t) => t.moment)).toEqual(['started', 'ended']);
+  });
+
+  it('do not hide a fault of the site that opens while the alarm is open: that one is not healthy', async () => {
+    const s = scene();
+    await s.beatAll();
+    await looks(new Types.ObjectId(), 61, s.ago(MINUTE));
+    expect((await s.look()).healthy).toBe(true);
+
+    await signal(s.ago(6 * MINUTE));
+    s.pass(MINUTE);
+    await s.beatAll();
+    await looks(new Types.ObjectId(), 61, s.ago(MINUTE));
+    expect((await s.look()).healthy).toBe(false);
+  });
+
+  it('are no alarm at 60', async () => {
+    const s = scene();
+    await s.beatAll();
+    await looks(new Types.ObjectId(), 60, s.ago(MINUTE));
+    expect((await s.look()).healthy).toBe(true);
+    expect(s.told).toEqual([]);
   });
 });
 

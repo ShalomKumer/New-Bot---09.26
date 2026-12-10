@@ -326,6 +326,7 @@ sent by the worker, so a mail about a dead worker cannot go through its outbox.
   | A signal still `pending` or `processing`             | 5 minutes after it arrived         |
   | A mail the outbox gave up on                         | for 24 hours after it was given up |
   | An exchange that is `down` (`docs/engine.md`, ADR-7) | after 30 minutes                   |
+  | One admin account's looks at people                  | more than 60 in the last hour      |
 
   Only the markets that are switched on are watched: the state of a market that was switched off is never asked about again, so an
   open problem about it ends at the next look.
@@ -335,7 +336,7 @@ sent by the worker, so a mail about a dead worker cannot go through its outbox.
   that did not leave is tried on the next pass; a start of the same problem waits an hour after the last one.
 - **A sign of life outside** (`OPS_HEARTBEAT_URL`, optional, https): asked every 5 minutes, only while no problem is open. **The user decided on
   2026-12-08 that any open problem stops it**, so an exchange that is down for over half an hour (the testnet too) or a mail that was given up (for a
-  day) also raises the outside service's alert.
+  day) also raises the outside service's alert; an alarm of the admin's looks does not (it is no fault of the site: `docs/admin.md`, "A stolen admin session").
 
 **Rejected:** opening the health routes to a prober outside (the gate stays shut, and no new address exists); reporting through the outbox.
 

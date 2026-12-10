@@ -19,6 +19,8 @@ export interface AdminMessagesRouterDependencies {
   /** One message with its conversation, the support's reply, and the count of what waits. */
   readonly threads: AdminThreadService;
   readonly requireAuth: RequestHandler;
+  /** The one budget of the operator's looks (`admin-looks/look-limit.ts`), shared by every window on people. */
+  readonly lookLimit: RequestHandler;
 }
 
 /** The id in the path; one that is not an id the database makes is a message that is not there, not a malformed request. */
@@ -31,12 +33,16 @@ const messageIdOf = (req: Parameters<typeof idParam>[0]): string => {
 /**
  * Mounted at `/api/admin/messages`: the operator's inbox. An admin without two-factor is refused by
  * `requireRole`, and every answer carries what strangers wrote, so none is kept by any cache. The two writes
- * are the support's reply in a conversation and marking a message handled; nothing here changes a person.
+ * are the support's reply in a conversation and marking a message handled; nothing here changes a person. The shared budget of the
+ * looks is on the two reads of what people wrote (the list and one conversation), per route and not for the whole router: the count
+ * of what waits (`/waiting`) is asked by the bar on every navigation, names nobody and is not a look, and the two writes are the
+ * support's own work, each of them after a look that was counted.
  */
 export const createAdminMessagesRouter = ({
   service,
   threads,
   requireAuth,
+  lookLimit,
 }: AdminMessagesRouterDependencies): Router => {
   const router = Router();
   router.use(requireAuth, requireRole('admin'));
@@ -45,7 +51,7 @@ export const createAdminMessagesRouter = ({
     next();
   });
 
-  router.get('/', async (req, res) => {
+  router.get('/', lookLimit, async (req, res) => {
     const query = parseQuery(listMessagesQuerySchema, req.query);
     res.json(await service.list(currentUser(req).id, query, metaOf(req)));
   });
@@ -55,7 +61,7 @@ export const createAdminMessagesRouter = ({
     res.json({ count: await threads.waitingCount() });
   });
 
-  router.get('/:id', async (req, res) => {
+  router.get('/:id', lookLimit, async (req, res) => {
     res.json(await threads.thread(currentUser(req).id, messageIdOf(req), metaOf(req)));
   });
 
