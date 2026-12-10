@@ -4,7 +4,7 @@ import { useUnreadCount } from '../../../contexts/UnreadCountContext.js';
 import { useWaitingDecisions } from '../../../contexts/WaitingDecisionsContext.js';
 import { useBarLinks } from '../../../hooks/useBarLinks.js';
 import { useMenuDisclosure } from '../../../hooks/useMenuDisclosure.js';
-import { SIGN_OUT_FAILED_MESSAGE } from '../../../hooks/useSignOut.js';
+import { SIGN_OUT_FAILED_MESSAGE, useSignOut } from '../../../hooks/useSignOut.js';
 import { waitingSignWords } from '../../../lib/bots/decisionWords.js';
 import { signWords } from '../../../lib/signWords.js';
 import { Menu2Icon, XIcon } from '../../icons/icons.js';
@@ -14,16 +14,18 @@ import { BrandLink } from './BrandLink.js';
 import { CountBadge } from './CountSign.js';
 import { HeaderLinks, type BarSigns } from './HeaderLinks.js';
 import { HeaderMenu } from './HeaderMenu.js';
-import { iconButton, PLACE, placeOf } from './headerStyles.js';
+import { barButton, iconButton, PLACE, placeOf } from './headerStyles.js';
 import { SignOutButton } from './SignOutButton.js';
 import { ThemeButton } from './ThemeButton.js';
 
 /**
  * The bar at the top of every page of the new look (docs/design/home.md): Or's mark and the site's name, the product links (only for
- * an account that can use them), the person's name, the way out, the theme button, and the menu that carries the links on a narrow
- * screen. A visitor gets the mark, the name and the theme button; someone signed in but not verified gets no links into the product,
- * only their conversations with the support. The link of the conversations carries the bar's number (`CountSign`; on a narrow screen a
- * badge on the menu button). A sign-out that failed is an alert under the bar, never shown as done (S9).
+ * an account that can use them), the person's name, the way out, the theme button, and the menu that carries the links - and the way
+ * out - on a narrow screen. A visitor gets the mark, the name and the theme button; someone signed in but not verified gets no links
+ * into the product, only their conversations with the support. The link of the conversations carries the bar's number (`CountSign`;
+ * on a narrow screen a badge on the menu button). The sign-out is one act (`useSignOut`) with two buttons: the bar's, from the width
+ * where the links are in the bar, and the menu's last row below it. A sign-out that failed is an alert under the bar, never shown as
+ * done (S9).
  */
 export const SiteHeader = () => {
   const links = useBarLinks();
@@ -45,6 +47,7 @@ export const SiteHeader = () => {
   const place = links === null ? 'regular' : placeOf(links.length);
   const { open, toggle, barRef, buttonRef } = useMenuDisclosure();
   const [signOutFailed, setSignOutFailed] = useState(false);
+  const { leaving, signOut } = useSignOut(setSignOutFailed);
 
   return (
     <header className="sticky top-0 z-10 border-b border-line bg-surface/90 backdrop-blur">
@@ -54,7 +57,11 @@ export const SiteHeader = () => {
           <div className="flex min-w-0 items-center gap-1">
             {links !== null && <HeaderLinks links={links} place={place} signs={signs} />}
             <AccountLink place={place} />
-            <SignOutButton onFailed={setSignOutFailed} />
+            <SignOutButton
+              leaving={leaving}
+              onSignOut={signOut}
+              className={`${barButton} ${PLACE[place].link}`}
+            />
             <ThemeButton />
             {links !== null && (
               <button
@@ -83,6 +90,8 @@ export const SiteHeader = () => {
             place={place}
             signs={signs}
             withAccount={user?.emailVerified === true}
+            leaving={leaving}
+            onSignOut={signOut}
           />
         )}
       </nav>
