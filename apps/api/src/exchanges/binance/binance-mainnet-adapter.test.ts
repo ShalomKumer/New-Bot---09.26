@@ -116,6 +116,17 @@ describe('a good key of the real market', () => {
     });
   });
 
+  it('is verified for an account in a trade group: the reply of a real sub-account on 2026-12-10, which lists TRD_GRP_082 and not SPOT', async () => {
+    const { adapter } = fakeRealBinance(goodRoutes({}, { permissions: ['TRD_GRP_082'] }));
+
+    await expect(adapter.verifyApiKey(credentials)).resolves.toEqual({
+      accountId: '354937868',
+      canTrade: true,
+      canWithdraw: false,
+      keyScope: 'verified',
+    });
+  });
+
   it('reads an account id of 19 digits digit for digit, as it does on the testnet', async () => {
     const { adapter } = fakeRealBinance({
       ...goodRoutes(),
@@ -204,6 +215,28 @@ describe('a key of the real market that must not be kept', () => {
 
     expect((await adapter.verifyApiKey(credentials)).canTrade).toBe(false);
   });
+
+  it.each([
+    ['the account may not trade', {}, { permissions: ['TRD_GRP_082'], canTrade: false }],
+    [
+      'the key may not trade on the spot market',
+      { enableSpotAndMarginTrading: false },
+      { permissions: ['TRD_GRP_082'] },
+    ],
+    ['the account names no type', {}, { permissions: ['TRD_GRP_082'], accountType: undefined }],
+    [
+      'the account is not of type SPOT',
+      {},
+      { permissions: ['TRD_GRP_082'], accountType: 'MARGIN' },
+    ],
+  ])(
+    'cannot trade, for an account in a trade group, when %s',
+    async (_why, keyOverrides, accountOverrides) => {
+      const { adapter } = fakeRealBinance(goodRoutes(keyOverrides, accountOverrides));
+
+      expect((await adapter.verifyApiKey(credentials)).canTrade).toBe(false);
+    },
+  );
 });
 
 describe('a key of the real market that cannot be read', () => {
