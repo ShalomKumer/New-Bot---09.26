@@ -195,7 +195,7 @@ Each was decided on one page and holds for every sign-in page, and for any later
   `aria-hidden` beside words, the character hidden from assistive technology and still under reduced motion.
 - **Fixed in this branch**: on the verify page the signed-in header did not fit at 320 px (the site's name, "התנתקות" and
   the theme button). Under 360 px the site's name is now hidden from the eye only (the link keeps its accessible name); the
-  mark stays and the word "התנתקות" never goes.
+  mark stays and the word "התנתקות" never goes. (Superseded on 2026-12-10: below the width where the links sit in the bar, the sign-out is the last row of the menu; `docs/design/home.md`, "The signed-in header".)
 - **For stage 4, when the pages are built** (no design change):
   - One information alert for the whole site; on the drawings the verify page and the new-password page styled it
     differently.
