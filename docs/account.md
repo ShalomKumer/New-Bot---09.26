@@ -379,7 +379,6 @@ positions or cancels keys at the exchange**: the page and the last email say so.
 "this was not me" link of an address change is live. The whole flow, the rules, the codes and what is kept are in
 `docs/personal-data.md`, "Deleting an account".
 
-
 ## Display preferences
 
 `PATCH /api/account/preferences` `{ hideAmounts: boolean }` (`feature/web-home-dashboard`, 2026-12-10): saves how the site shows the signed-in person's own money - today one

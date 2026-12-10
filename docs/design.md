@@ -209,6 +209,9 @@ The approved values (2026-10-18, each one approved on its own in the sign-in bra
     real, L11).
 34. **The big heading is the visitor's home page's** and nothing else's (see "Type"): two sizes, as tokens.
 35. **A floating bar keeps the page 104 px clear above what it scrolls to** (`docs/design/home.md`, "The opening of 2026-12-10"): `html:has([data-visitor-bar])` sets `scroll-padding-top`, so a jump, a Tab and the skip link never end under it, and a link to a section also puts the focus on the heading. Its orange "הרשמה" is the page's one filled button (rule 9) because the opening has none.
+36. **Hidden amounts are dots, and the figure is not in the page** (`docs/design/home.md`, "The signed-in home and the foot of 2026-12-10"): the eye of the bar, one constant label with `aria-pressed`, percentages and counts stay, a failure never shows them again.
+37. **A chart only where it says something:** the ring of the balance by bot needs two bots on one coin; its meaning is in its legend, never in its colours alone; no dollar total (no price source).
+38. **The foot is a band of the site's own tokens**, no mark and no character near its risk sentence, and no placeholder in place of the operator's details (L11).
 
 ### The serious zone
 

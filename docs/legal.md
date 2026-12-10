@@ -198,6 +198,7 @@ real user (`docs/roadmap.md`):
   does **not** say the check uses no cookies or storage, because that was not verified. For the lawyer: whether the check may be treated as
   strictly necessary (no consent banner, the user's decision), the transfer mechanism for Cloudflare, and what its script stores in the browser.
   `docs/bot-check.md`.
+- **The display choice (2026-12-10, `feature/web-home-dashboard`, privacy version `2026-12-12`, everyone asked again):** one clause in the bullet "פרטי חשבון": whether the person chose to hide the amounts of their money on the pages of the site (the eye button of the bar) - it affects only what is shown to them, and it is kept on the account so that it follows them to every device. The theme's line ("נשמרת בדפדפן שלכם בלבד") is unchanged: the site still keeps nothing on a device but the theme. The version is a day after `2026-12-11` (the copy of the database took it a day ahead of its date), so two policies never share a version (`documents.test.ts` holds the fingerprint).
 - **The second copy of the database (2026-12-10, `chore/backup-second-copy`, privacy version `2026-12-11`, everyone asked again; `2026-12-10` may already have been
   published to the running server, so the version moved a day):** a new section "עותקי גיבוי" (a daily encrypted copy of the whole database, outside Atlas, in Amazon S3 in
   Frankfurt, that the server cannot read, deleted about 30 days after it is made, and that an erased account stays in the copies made before it until then), Amazon S3 among
