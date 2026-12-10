@@ -68,6 +68,8 @@ describe('VisitorBar (docs/design/home.md, "The opening of 2026-12-10")', () => 
     renderBar();
 
     expect(screen.getByRole('banner')).toHaveClass('sticky', 'top-0');
+    // The mark that makes the page keep 104 px above what it scrolls to (`globals.css`), so a focused element is never under the bar.
+    expect(screen.getByRole('banner')).toHaveAttribute('data-visitor-bar');
     expect(screen.getByRole('navigation', { name: 'ראשי' })).toHaveClass(
       'rounded-dialog',
       'border',

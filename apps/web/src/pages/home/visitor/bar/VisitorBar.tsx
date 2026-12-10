@@ -39,7 +39,7 @@ export const VisitorBar = () => {
   };
 
   return (
-    <header className="sticky top-0 z-10 px-2 pt-3.5 min-[400px]:px-4">
+    <header data-visitor-bar="" className="sticky top-0 z-10 px-2 pt-3.5 min-[400px]:px-4">
       <nav
         ref={barRef}
         aria-label="ראשי"

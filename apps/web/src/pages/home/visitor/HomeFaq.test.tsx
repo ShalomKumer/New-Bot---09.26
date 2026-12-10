@@ -27,7 +27,7 @@ describe('HomeFaq (docs/design/home.md, "The opening of 2026-12-10")', () => {
     const heading = within(region).getByRole('heading', { level: 2 });
     expect(heading).toHaveAttribute('id', HOME_SECTION_IDS.faq);
     expect(heading).toHaveAttribute('tabindex', '-1');
-    expect(heading).toHaveClass('scroll-mt-8');
+    expect(heading).toHaveClass('outline-none');
   });
 
   it('asks the help page’s own questions, in the order of the ids, with the help page’s own words', () => {
