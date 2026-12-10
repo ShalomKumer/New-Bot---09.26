@@ -351,6 +351,7 @@ Check the session's skill list at the start of every session for their exact ski
 - `docs/bots-connections.md` — strategies and users' bots (each with its own sub-account): routes, rules, the decision, error codes.
 - `docs/connection-guide.md` — start-trading flow, per-exchange guide and screenshots, adding an exchange.
 - `docs/binance-adapter.md` — the Binance testnet adapter, `BINANCE_NETWORK`, one connection per sub-account, why testnet only.
+- `docs/exchanges.md` — the exchanges beyond Binance (2026-12-10): each venue measured against the real-market key rules, the order decided (Bybit, then Kraken) and why the others wait.
 - `docs/git.md` — the user's Git and version-control standards: branch names, when a commit is allowed, push and PR rules, the dangerous operations that need an explicit yes (and "never delete a branch"), secrets, and the assistant's own rules.
 - `docs/restructure.md` — the code restructure between stages 3 and 4: the audit of 2026-11-03 (what is too big or mixed, and why), the rules every restructure branch keeps (a move or a split, tests unchanged but for paths), the target folders, and the four branches in order.
 - `docs/roadmap.md` — the stages, what's committed next (`/new-feature` checks it before branching), and "Where we stopped", the snapshot a new session reads first.

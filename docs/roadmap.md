@@ -199,8 +199,8 @@ docs commit of every feature, together with the stage report. Last update: 2026-
   green (api 3516 tests, web 2971, shared 168), the QA agent ran once (its one major finding, neutral words, is fixed), both reviews found nothing that blocks. The design is
   `docs/engine.md`, ADR-10. **Decided by the user on 2026-12-04:** ship as it is - the privacy policy's line about an order that waits still names only the exchange not
   answering (L1, open on purpose, below). Not walked on the testnet (the dev stack has no worker).
-- **Next, only on the user's yes, each with its own plan on Opus:** nothing of stage 6 is left (it is closed); stage 7, "Ready for real money", only on the user's explicit yes, with its own plan on Opus first; `feature/web-mainnet` (only after the owner's real walk with `live-check`); `feature/exchange-bybit` and
-  `feature/exchange-interactive-brokers`; a direct mail from the operator to a user; a limit on NEW contact threads (15 in 24 hours, 30 in 48, 50 a week). The list with
+- **Next, only on the user's yes, each with its own plan on Opus:** nothing of stage 6 is left (it is closed); stage 7, "Ready for real money", only on the user's explicit yes, with its own plan on Opus first; `feature/web-mainnet` (only after the owner's real walk with `live-check`); `feature/exchange-bybit`, then
+  `feature/exchange-kraken` (decided 2026-12-10, `docs/exchanges.md`; Interactive Brokers, Coinbase, KuCoin and Crypto.com left out for now); a direct mail from the operator to a user; a limit on NEW contact threads (15 in 24 hours, 30 in 48, 50 a week). The list with
   its details is "Committed next", below.
 - **Closed by this branch (L1):** the privacy policy's line about an order that waits now names the refused key as well as an exchange that does not answer, in the same version
   (`2026-12-05`) that names the numbers of a bot; everyone is asked to accept it once, and the lawyer's pass over the texts is still ahead (`apps/web/src/legal/privacy.ts`,
@@ -530,7 +530,7 @@ rules and the decisions are `docs/engine.md`; each is planned and approved on it
     `chore/staging-environment` (PR #98), `feature/exchange-mainnet` (PR #99), `feature/engine-unknown-outcome` (PR #105), `feature/engine-key-held-order` (PR #106) and `feature/engine-proposal-no-expiry` (PR #107).
     Then, in this order: `feature/strategy-symbol-check` (2, added on 2026-12-08, merged, PR #114); `feature/ops-monitoring` (3, merged, PR #117); `chore/server-first-run` (2, built on 2026-12-09); `feature/web-mainnet` (2, only after the owner's `live-check`);
     `feature/mail-production` (2); `feature/forms-turnstile` (3); `feature/admin-look-limits` (2); `feature/scheduled-cleanup` (2); `chore/backup-second-copy` (2). Perhaps `chore/final-domain` (1).
-    Not in stage 7: Bybit, Interactive Brokers, the operator's direct mail, the limit on new contact threads, suspending a user, an edge in front of the site, billing (stage 8).
+    Not in stage 7: Bybit and Kraken (decided 2026-12-10, below), the operator's direct mail, the limit on new contact threads, suspending a user, an edge in front of the site, billing (stage 8).
 
 **Added by the user on 2026-11-25.** Each needs its own plan on Opus and the user's yes; the order among them, and against 7 to 9, is not decided:
 
@@ -544,12 +544,19 @@ rules and the decisions are `docs/engine.md`; each is planned and approved on it
   the meantime deletes both actions, and an order that was sent with a lost answer is asked about by our id first, as today. This replaces "skipped as stale after 10 minutes" (2026-11-23). **The engine and the API of it are built**
   (`feature/engine-connectivity`, `docs/engine.md`, ADR-7; the pages are `feature/web-connectivity`, the mails `feature/engine-durable-mail`). The user knows that an automatic buy may then run up to a day after its alert, at another price.
 - **The statistics of every bot, for every user** (stage 6, opened 2026-12-04): the map is item 10 above, the decisions are "A bot's own numbers", below.
-- **`feature/exchange-bybit`** (points in its own plan): the Bybit adapter and its guide. `bybit` is in `exchangeIdSchema` with no adapter. It has a testnet and, apart from it, a demo trading service: the plan
-  chooses one and checks that spot market orders work on it.
-- **`feature/exchange-interactive-brokers`** (points in its own plan, after a planning talk of its own): shares and dollars instead of coins and USDT, market hours, and a sign-in that does not go by a
-  simple API key (the Web API goes through the Client Portal Gateway, and the paper account needs a live IBKR Pro account that is open and funded). Not in `exchangeIdSchema` yet.
-- **Recommended, not decided:** Binance to the end first (the testnet, then real money on the owner's own account), then Bybit, then Interactive Brokers; and three checks for every platform, in this order: play
-  money, real money on the owner's own account only (a small deposit, from the real server), and only then opening it to users, when the user decides.
+- **More exchanges, decided by the user on 2026-12-10** (asked for Interactive Brokers, Coinbase, Bybit, KuCoin, Crypto.com and Kraken; each was measured against the real-market key rules from its
+  official API documentation, `docs/exchanges.md`). After Binance, in this order, each with its own plan on Opus, the QA agent and the user's yes, none before the branches open on 2026-12-10 are merged;
+  where they sit in the stage map is settled when the first is planned:
+  1. **`feature/exchange-bybit`** (points in its own plan): the Bybit adapter and its guide. `bybit` is in `exchangeIdSchema` with no adapter. One request (`GET /v5/user/query-api`) gives the key's
+     permissions, its bound addresses and the account's id, and there are sub-accounts with their own keys. It has a testnet and, apart from it, a demo trading service: the plan chooses one and
+     checks that spot market orders and the key endpoint work on it.
+  2. **`feature/exchange-kraken`** (points in its own plan): `GetApiKeyInfo` gives the permissions, the address allowlist and the account's id, but sub-accounts are for institutional clients only, so
+     a person runs one bot per Kraken account; no spot sandbox, so it is tried with a small real order from the owner's own account.
+  - **Left out for now:** Coinbase and KuCoin (the address a key is locked to cannot be read, and the user kept the rule rather than relax it), Crypto.com (no way to read a key's permissions; retail
+    sub-accounts not for third parties), and Interactive Brokers (no API key for an individual, months of compliance approval for a third party, a regulator's registration expected, and a question for
+    the lawyer before any code). `feature/exchange-interactive-brokers` is dropped from the list with it.
+  - **Three checks for every exchange, in this order:** play money (a testnet or a demo, where one exists), real money on the owner's own account only (a small deposit, from the real server), and only
+    then opening it to users, when the user decides. No venue says in its own words that it serves residents of Israel: the owner checks it with the lawyer before it opens (L12).
 - **Confirmed by the user, and already built:** a sell is 100% of the strategy's own coin and of no other, and every order is a market order with no price limit.
 
 The user's direction (2026-10-07): everything that needs a **real** exchange connection - the signal worker, the
