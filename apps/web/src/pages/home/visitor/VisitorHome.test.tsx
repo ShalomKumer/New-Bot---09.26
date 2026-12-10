@@ -10,6 +10,7 @@ import {
 import { RISK } from '../../../legal/risk.js';
 import { LEGAL_PATHS } from '../../../lib/legalPaths.js';
 import { renderApp } from '../../../test/render.js';
+import { expectServiceNotice } from '../../../test/serviceNotice.js';
 import { PRICE_WORDS, PROMISES } from '../../../test/words.js';
 import { VisitorHome } from './VisitorHome.js';
 
@@ -62,17 +63,16 @@ describe('VisitorHome (docs/design/home.md, round 1: "שער" with the taped ste
     expect(card.textContent).toContain(HOME_LEAD);
   });
 
-  it('says the service is being built, before anything else is promised', async () => {
+  it('shows the service notice only while its switch holds a text, and then above everything that invites a visitor in', async () => {
     await renderVisitor();
 
-    expect(HOME_NOTICE).not.toBeNull();
-    const notice = within(screen.getByRole('main')).getByText(HOME_NOTICE ?? '');
-    expect(notice).toBeVisible();
+    expectServiceNotice(HOME_NOTICE, within(screen.getByRole('main')));
+    if (HOME_NOTICE === null) return;
 
-    // Above the lead, the buttons and the risk: a visitor reads it before anything invites them in.
+    // Above the lead and the buttons: a visitor reads it before anything invites them in.
+    const notice = screen.getByText(HOME_NOTICE);
     const register = screen.getByRole('link', { name: 'הרשמה' });
-    const risk = screen.getByRole('region', { name: HOME_HEADINGS.risk });
-    for (const later of [lead(), register, risk]) {
+    for (const later of [lead(), register]) {
       expect(notice.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
   });

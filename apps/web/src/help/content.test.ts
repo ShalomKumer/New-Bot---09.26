@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SERVICE_NOTICE } from '../notice.js';
 import { ASKS_FOR_SECRET, PRICE_WORDS, PROMISES } from '../test/words.js';
 import { HELP_GROUPS, HELP_ITEMS, HELP_NOTICE, HELP_SERIOUS_IDS, HELP_STOP } from './content.js';
 
@@ -133,8 +134,8 @@ describe('the help text', () => {
     for (const text of allText()) expect(text).not.toMatch(ASKS_FOR_SECRET);
   });
 
-  it('carries a notice while the service is being built', () => {
-    expect(HELP_NOTICE).not.toBeNull();
-    expect(HELP_NOTICE).toContain('בבנייה');
+  it('follows the one switch of the service notice, and a notice that is on still says the site is being built', () => {
+    expect(HELP_NOTICE).toBe(SERVICE_NOTICE);
+    expect(HELP_NOTICE === null || HELP_NOTICE.includes('בבנייה')).toBe(true);
   });
 });

@@ -1,7 +1,7 @@
 /**
- * Shown above the public pages (the home page, the help page) while the service is being built and the words are a
- * draft. ONE text and one switch: set it to null when the engine trades with real money AND a lawyer approved the
- * words - not before - and every page that shows it follows.
+ * Shown above the public pages (the home page, the help page) while it holds a text: ONE text and one switch, and every
+ * page that shows it follows. It is OFF (null) since 2026-12-10, the owner's decision. The legal pages keep their own
+ * draft notice (`DRAFT_NOTICE`, another switch). To show a notice again, give it a text that is true on the day it is
+ * shown (iron rule H1); the last text is in git history.
  */
-export const SERVICE_NOTICE: string | null =
-  'האתר עדיין בבנייה: המסחר האוטומטי עוד לא פועל בכסף אמיתי, והנוסח כאן טיוטה לבדיקת עורך דין. הוא אינו ייעוץ משפטי או פיננסי.';
+export const SERVICE_NOTICE: string | null = null;
