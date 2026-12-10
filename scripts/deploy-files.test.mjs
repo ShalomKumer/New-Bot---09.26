@@ -333,7 +333,7 @@ describe('the rehearsal that CI runs', () => {
 
   it('never switches the real exchange on: a rehearsal that anyone can run touches play money and nothing else', () => {
     assert.doesNotMatch(rehearse, /BINANCE_MAINNET/);
-    assert.doesNotMatch(rehearse, /REAL_MONEY_OWNER_ID/);
+    assert.doesNotMatch(rehearse, /REAL_MONEY_OPEN/);
   });
 });
 
@@ -435,10 +435,13 @@ describe('the deploy script and the examples', () => {
     assert.match(apiEnvExample, /^TRUST_PROXY_HOPS=1$/m);
     assert.match(apiEnvExample, /^BINANCE_NETWORK=testnet$/m);
     assert.match(apiEnvExample, /^ALLOW_TESTNET_IN_PRODUCTION=true$/m);
-    // The real exchange is described and never switched on in a file that is copied: it is the owner's own line, written on the server.
+    // The real exchange is described and never switched on in a file that is copied: both lines are the owner's own, written on the server.
     assert.match(apiEnvExample, /^# BINANCE_MAINNET=true$/m);
+    assert.match(apiEnvExample, /^# REAL_MONEY_OPEN=true$/m);
     assert.doesNotMatch(apiEnvExample, /^BINANCE_MAINNET=/m);
-    assert.doesNotMatch(apiEnvExample, /^REAL_MONEY_OWNER_ID=.+$/m);
+    assert.doesNotMatch(apiEnvExample, /^REAL_MONEY_OPEN=/m);
+    // The old owner-only switch is gone: a copied line of it would stop the server at boot.
+    assert.doesNotMatch(apiEnvExample, /^REAL_MONEY_OWNER_ID=/m);
     assert.match(
       apiEnvExample,
       /^TRADINGVIEW_WEBHOOK_IPS=(\d+\.\d+\.\d+\.\d+,){3}\d+\.\d+\.\d+\.\d+$/m,

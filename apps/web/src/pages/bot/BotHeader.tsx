@@ -10,6 +10,7 @@ import { botStateOf } from '../../lib/bots/botState.js';
 import { UNKNOWN_STRATEGY_NAME } from '../../lib/bots/botWords.js';
 import { MODE_CHANGE_LINK, modeWordsOf } from '../../lib/bots/modeWords.js';
 import { BotStatePill } from '../../trading/BotStatePill.js';
+import { NetworkFlag } from '../../trading/realMoney/NetworkFlag.js';
 import { CRUMB, CRUMB_LABEL } from './botPageWords.js';
 
 export interface BotHeaderProps {
@@ -49,6 +50,7 @@ export const BotHeader = forwardRef<HTMLSpanElement, BotHeaderProps>(
         </p>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <BotStatePill state={botStateOf(connection)} />
+          <NetworkFlag network={account.network} />
           <span ref={modeFlag} tabIndex={-1} className="outline-none">
             <Flag kind="quiet">{modeWordsOf(connection.mode)}</Flag>
           </span>

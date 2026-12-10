@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { exchangeIdSchema, isSupportedExchange } from '@app/shared';
-import type { ConnectionMode, ExchangeId } from '@app/shared';
+import type { ConnectionMode, ExchangeId, ExchangeNetwork } from '@app/shared';
 import type { CatalogBot, Connection } from '../../api/botsClient.js';
 import { ApiError } from '../../api/http.js';
 import { useBotsClient } from '../../contexts/BotsClientContext.js';
@@ -16,6 +16,8 @@ type Load =
       readonly status: 'ready';
       readonly bot: CatalogBot;
       readonly connections: readonly Connection[];
+      /** The exchanges on which the real market is open for everyone right now: what `GET /api/real-money` answered, empty when it could not be read. */
+      readonly realMoney: readonly ExchangeId[];
     };
 
 /**
@@ -37,19 +39,31 @@ export const useStartTradingPage = () => {
   // the same page instance came to show it.
   const [chosen, setChosen] = useState<{
     readonly for: string | undefined;
-    readonly mode: ConnectionMode;
+    readonly mode: ConnectionMode | null;
+    readonly network: ExchangeNetwork | null;
   } | null>(null);
   const mode = chosen !== null && chosen.for === id ? chosen.mode : null;
-  const setMode = (picked: ConnectionMode) => setChosen({ for: id, mode: picked });
+  const pickedNetwork = chosen !== null && chosen.for === id ? chosen.network : null;
+  const setMode = (picked: ConnectionMode) =>
+    setChosen((current) => ({
+      for: id,
+      mode: picked,
+      network: current !== null && current.for === id ? current.network : null,
+    }));
 
   useEffect(() => {
     if (id === undefined) return;
     let cancelled = false;
 
-    Promise.all([client.getBot(id), client.listConnections()])
-      .then(([bot, connections]) => {
+    Promise.all([
+      client.getBot(id),
+      client.listConnections(),
+      // The real market is an offer, not a need: when it cannot be read, nothing is offered and the bot is on play money, as it always was.
+      client.realMoneyExchanges().catch((): readonly ExchangeId[] => []),
+    ])
+      .then(([bot, connections, realMoney]) => {
         if (cancelled) return;
-        setLoad({ status: 'ready', bot, connections });
+        setLoad({ status: 'ready', bot, connections, realMoney });
       })
       .catch((error: unknown) => {
         if (cancelled || redirectOnUnverified(error)) return;
@@ -82,9 +96,21 @@ export const useStartTradingPage = () => {
       : null;
   // The step after the exchange is the mode, and until one is chosen it is the ONLY screen: whatever step the address names, the person
   // is at the mode, and the address is brought back to say so (below) - so choosing a card does not move them on before they press "הבא".
+  // The question "which money" is asked only where the real market is open for this exchange. Where it is not, the bot is on play money
+  // and nothing is asked; where it is, the answer is the person's and is never preselected.
+  const networkOffered =
+    exchange !== null && load.status === 'ready' && load.realMoney.includes(exchange);
+  const network: ExchangeNetwork | null = networkOffered ? pickedNetwork : 'testnet';
+  const setNetwork = (picked: ExchangeNetwork) =>
+    setChosen((current) => ({
+      for: id,
+      mode: current !== null && current.for === id ? current.mode : null,
+      network: picked,
+    }));
+  const decided = mode !== null && network !== null;
   const rawStep = searchParams.get('step');
-  const step: WizardStep = mode === null ? 'mode' : (parseWizardStep(rawStep, true) ?? 'mode');
-  const mustShowMode = exchange !== null && mode === null && rawStep !== 'mode';
+  const step: WizardStep = !decided ? 'mode' : (parseWizardStep(rawStep, true) ?? 'mode');
+  const mustShowMode = exchange !== null && !decided && rawStep !== 'mode';
   useEffect(() => {
     if (mustShowMode && exchange !== null)
       setSearchParams({ exchange, step: 'mode' }, { replace: true });
@@ -98,5 +124,20 @@ export const useStartTradingPage = () => {
     }
   };
 
-  return { id, load, retry, exchange, step, mode, setMode, pickExchange, chooseExchange, goToStep };
+  return {
+    id,
+    load,
+    retry,
+    exchange,
+    step,
+    mode,
+    setMode,
+    network,
+    networkOffered,
+    setNetwork,
+    decided,
+    pickExchange,
+    chooseExchange,
+    goToStep,
+  };
 };

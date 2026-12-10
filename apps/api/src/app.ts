@@ -76,6 +76,9 @@ import { createBotNumbersService } from './modules/bot-numbers/bot-numbers.servi
 import { createBotTradesRouter } from './modules/bot-trades/bot-trades.routes.js';
 import { createBotTradesService } from './modules/bot-trades/bot-trades.service.js';
 import { createConnectionsRouter } from './modules/connections/connection.routes.js';
+import { createRealMoneyGate } from './modules/connections/network/real-money-gate.js';
+import { realMoneyExchanges } from './modules/connections/network/real-money-status.js';
+import { createRealMoneyStatusRouter } from './modules/connections/network/real-money-status.routes.js';
 import { createConnectionService } from './modules/connections/connection.service.js';
 import { createProposalsRouter } from './modules/proposals/proposal.routes.js';
 import { createProposalService } from './modules/proposals/proposal.service.js';
@@ -396,6 +399,19 @@ export const createApp = ({
       // closes what starts a bot or changes where it trades.
       requireAuth: requireVerifiedAuth,
       requireLegal: requireLegalConsent,
+    }),
+  );
+
+  // On which exchanges the real market is open right now: what the page that starts a bot needs to decide whether to offer real money.
+  // A read of the server's own switch, the same for everyone. Closed to an account that has not accepted the newest documents, like every
+  // route of the product: the page it serves is the start of a bot, which is closed to such an account anyway.
+  const exchangeRegistry = createExchangeAdapterRegistry(exchangeAdapters);
+  const realMoneyGate = createRealMoneyGate({ open: env.REAL_MONEY_OPEN });
+  app.use(
+    '/api/real-money',
+    createRealMoneyStatusRouter({
+      openExchanges: () => realMoneyExchanges({ gate: realMoneyGate, adapters: exchangeRegistry }),
+      requireAuth: requireProductAuth,
     }),
   );
 

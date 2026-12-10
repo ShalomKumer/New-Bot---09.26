@@ -18,8 +18,11 @@ import {
 import { createFakeExchange } from './fake-exchange.js';
 import { createTestEnv } from './helpers.js';
 
-/** A site that names no owner of real money: the testnet is the only market anything is sent to. */
-export const NO_REAL_MONEY = createRealMoneyGate({ ownerId: undefined });
+/** A site whose real exchange is closed (the kill switch): the testnet is the only market anything is sent to. */
+export const NO_REAL_MONEY = createRealMoneyGate({ open: false });
+
+/** A site whose real exchange is open to every person. */
+export const OPEN_REAL_MONEY = createRealMoneyGate({ open: true });
 
 /** The notice to an owner whose bot was stopped for its key, for a test that does not look at it. */
 export const NO_KEY_NOTICE = (): Promise<void> => Promise.resolve();
@@ -67,7 +70,8 @@ export const createEngineHarness = () => {
   } = {}) => {
     const exchange = createFakeExchange(balances, network, now);
     const strategy = await seedStrategy();
-    const user = await seedUser();
+    // A person on the real market has two-factor on, as they had to have to connect the key (the worker asks it again before every send).
+    const user = await seedUser(network === 'mainnet' ? { twoFactorEnabled: true } : {});
     const bot = await seedBot({
       userId: user._id,
       strategyId: strategy._id,
@@ -86,11 +90,8 @@ export const createEngineHarness = () => {
       encryptionKey: testEncryptionKey(),
       logger,
       audit,
-      // The bot's owner is the owner of real money when the scene is of the real market: the gate has its own tests.
-      realMoney:
-        network === 'mainnet'
-          ? createRealMoneyGate({ ownerId: user._id.toString() })
-          : NO_REAL_MONEY,
+      // The real exchange is open when the scene is of the real market: the gate has its own tests.
+      realMoney: network === 'mainnet' ? OPEN_REAL_MONEY : NO_REAL_MONEY,
       now,
       notifyKeyRejected,
     };

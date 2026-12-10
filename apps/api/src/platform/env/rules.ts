@@ -63,12 +63,21 @@ export const envSchemaWithRules = envSchema.superRefine((env, ctx) => {
         'is allowed only in production: the real exchange is never switched on anywhere else',
     });
   }
-  if (env.REAL_MONEY_OWNER_ID !== undefined && !env.BINANCE_MAINNET) {
+  if (env.REAL_MONEY_OPEN && !env.BINANCE_MAINNET) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['REAL_MONEY_OPEN'],
+      message: 'needs BINANCE_MAINNET=true: there is no real exchange to open otherwise',
+    });
+  }
+  // The variable that named ONE account was retired on 2026-12-09: a line left in a server's file would be ignored, and whoever wrote it
+  // would think the real exchange is the owner's alone. The boot says so instead, and the value is never printed.
+  if (env.REAL_MONEY_OWNER_ID !== undefined) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ['REAL_MONEY_OWNER_ID'],
       message:
-        'needs BINANCE_MAINNET=true: there is no real exchange for the owner to use otherwise',
+        'was replaced by REAL_MONEY_OPEN, which opens the real exchange to every person: delete this line',
     });
   }
 

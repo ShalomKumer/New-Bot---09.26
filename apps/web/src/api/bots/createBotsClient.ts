@@ -1,4 +1,4 @@
-import { guideImagePath } from '@app/shared';
+import { guideImagePath, type ExchangeId } from '@app/shared';
 import type { HttpClient } from '../http.js';
 import type {
   CatalogBot,
@@ -77,6 +77,11 @@ export const createBotsClient = ({ http }: BotsClientOptions): BotsClient => {
     getGuide: (exchange) =>
       request<{ guide: Guide }>(`/api/guides/${exchange}`, { method: 'GET' }).then((p) => p.guide),
     guideImageUrl: (imageId) => `${http.baseUrl}${guideImagePath(imageId)}`,
+
+    realMoneyExchanges: () =>
+      request<{ exchanges: readonly ExchangeId[] }>('/api/real-money', { method: 'GET' }).then(
+        (p) => p.exchanges,
+      ),
 
     listConnections: () =>
       request<{ connections: readonly Connection[] }>('/api/connections', { method: 'GET' }).then(

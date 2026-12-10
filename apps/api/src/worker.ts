@@ -46,6 +46,17 @@ const start = async (): Promise<void> => {
     );
   }
 
+  if (env.BINANCE_MAINNET) {
+    // The worker is the one that SENDS, and it reads the switch once, at boot, like the API: said here too, so that an operator who recreated
+    // only one of the two processes can see in the logs which one still holds the old value (docs/deploy.md, 11b, the kill switch).
+    logger.warn(
+      { open: env.REAL_MONEY_OPEN },
+      env.REAL_MONEY_OPEN
+        ? 'The REAL Binance exchange is switched on and OPEN: orders of the real market are sent for people with two-factor on'
+        : 'The REAL Binance exchange is switched on but CLOSED (REAL_MONEY_OPEN is off): no order of the real market is sent',
+    );
+  }
+
   const now = (): Date => new Date();
   // The mails of the engine leave from here and only from here: the same mailer and the same letter as the site's (docs/design/emails.md).
   const letters = createLetterMailer({
@@ -61,7 +72,7 @@ const start = async (): Promise<void> => {
     encryptionKey,
     logger,
     audit,
-    realMoney: createRealMoneyGate({ ownerId: env.REAL_MONEY_OWNER_ID }),
+    realMoney: createRealMoneyGate({ open: env.REAL_MONEY_OPEN }),
     workerId: `${hostname()}-${String(process.pid)}`,
     now,
     notifyKeyRejected,

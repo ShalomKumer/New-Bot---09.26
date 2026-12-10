@@ -7,6 +7,8 @@ import { buttonClassName, textActionClassName } from '../../dna/ui/buttons/butto
 import { Alert } from '../../dna/ui/feedback/Alert.js';
 import { SeriousNote } from '../../dna/ui/feedback/SeriousNote.js';
 import { useFocusOnMount } from '../../hooks/useFocusOnMount.js';
+import { RealMoneyProofFields } from '../../trading/realMoney/RealMoneyProofFields.js';
+import type { RealMoneyProofState } from '../../trading/realMoney/useRealMoneyProof.js';
 
 /** The exchange and the name the person gave the sub-account: how the site names it everywhere. */
 type AccountName = Pick<ConnectionAccount, 'exchange' | 'label'>;
@@ -25,6 +27,8 @@ export interface SwitchConfirmProps {
   readonly to: AccountName;
   readonly submitting: boolean;
   readonly failure: SwitchFailure | null;
+  /** Given for a bot of the real exchange: the password and the code are typed here, under the three points, and travel with the move. */
+  readonly proof?: RealMoneyProofState;
   readonly onConfirm: () => void;
   readonly onBack: () => void;
 }
@@ -41,9 +45,11 @@ export const SwitchConfirm = ({
   to,
   submitting,
   failure,
+  proof,
   onConfirm,
   onBack,
 }: SwitchConfirmProps) => {
+  const root = useRef<HTMLDivElement>(null);
   // When the answer is "wait" or "no", the next thing to do is to press the button again: put the person back on it. (`Button` keeps
   // its own focus while busy, but a browser that does not focus a button on click - Safari - would leave a mouse user's focus on the page.)
   const confirmRef = useRef<HTMLButtonElement>(null);
@@ -51,8 +57,15 @@ export const SwitchConfirm = ({
     if (failure !== null && !submitting) confirmRef.current?.focus();
   }, [failure, submitting]);
 
+  // A refusal of the password or of the code, or one that was never typed: the focus goes to the field that needs fixing, as in every form.
+  const proofErrors = `${proof?.errors.currentPassword ?? ''}|${proof?.errors.twoFactorCode ?? ''}`;
+  useEffect(() => {
+    if (proofErrors === '|') return;
+    root.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [proofErrors]);
+
   return (
-    <div className="flex max-w-lg flex-col gap-(--sp-stack)">
+    <div ref={root} className="flex max-w-lg flex-col gap-(--sp-stack)">
       <p className="text-muted">המפתח נבדק מול הבורסה ואושר. שום דבר עדיין לא נשמר.</p>
 
       <dl className="flex flex-col gap-3 rounded-alert border border-line bg-surface-2 p-4">
@@ -83,6 +96,8 @@ export const SwitchConfirm = ({
           </li>
         </ul>
       </SeriousNote>
+
+      {proof !== undefined && <RealMoneyProofFields proof={proof} readOnly={submitting} />}
 
       {failure !== null &&
         (failure.waitingForSignal ? (

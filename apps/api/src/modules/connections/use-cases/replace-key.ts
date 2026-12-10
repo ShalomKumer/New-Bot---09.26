@@ -63,10 +63,10 @@ export const createReplaceKey =
 
     const failure = failureRecorder('connection.key_replace', current, userId, meta, exchange);
 
-    // A bot of the real market takes a new key from its owner only, with the password and a code, before the key goes anywhere - and only when
-    // this server has an adapter for the market, so nothing is spent on a request that could not succeed. The owner is asked about first: anyone
-    // else hears the same refusal whether or not the market is switched on.
-    realMoney.assertOwner({ network, userId, refuse: failure });
+    // A bot of the real market takes a new key only while the site has the real exchange open, with two-factor on and the password and a code,
+    // before the key goes anywhere - and only when this server has an adapter for the market, so nothing is spent on a request that could not
+    // succeed. Whether the site has it open is asked about first.
+    realMoney.assertOpen({ network, refuse: failure });
     assertExchangeAvailable({ adapters, exchange, network });
     // A signal in flight goes first, and the key goes nowhere for it: a refusal that needs nothing from the exchange is decided before the
     // owner is asked for a code. The write's filter decides it again, atomically.
@@ -74,7 +74,7 @@ export const createReplaceKey =
       failure('signal_in_progress');
       throw new SignalInProgressError();
     }
-    await realMoney.assertOwnerWithProof({ network, userId, proof: input, refuse: failure });
+    await realMoney.assertOpenWithProof({ network, userId, proof: input, refuse: failure });
 
     // The same check as starting a bot, withdrawal rule included: there is one door for keys.
     let exchangeUid: string;

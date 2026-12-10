@@ -46,6 +46,9 @@ export interface BotsClient {
   /** Where an uploaded guide screenshot is served from. */
   guideImageUrl(imageId: string): string;
 
+  /** The exchanges on which the real market is open right now: the same answer for everyone, empty while the switch of the server is off. */
+  realMoneyExchanges(): Promise<readonly ExchangeId[]>;
+
   // The caller's own bots. Each carries its exchange sub-account.
   listConnections(): Promise<readonly Connection[]>;
   getConnection(id: string): Promise<Connection>;

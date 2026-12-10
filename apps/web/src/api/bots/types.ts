@@ -4,6 +4,7 @@ import type {
   ConnectionPauseReason,
   ConnectionStatus,
   ExchangeId,
+  ExchangeNetwork,
   GuideImageContentType,
   GuideStep,
 } from '@app/shared';
@@ -75,6 +76,8 @@ export interface ConnectionAccount {
   readonly label: string;
   readonly subAccountRef: string;
   readonly isUsable: boolean;
+  /** The market the bot is on: play money (`testnet`) or the real exchange (`mainnet`). Never changes for a bot. */
+  readonly network: ExchangeNetwork;
   /**
    * An opaque tag of which sub-account this is. It changes when the bot is moved, not when a key is
    * replaced or the account renamed, and is handed back with a move to say which account was shown.
@@ -100,6 +103,15 @@ export interface Connection {
   readonly updatedAt: string;
 }
 
+/**
+ * What a person types to prove they are at the keyboard, for everything that puts a real key or a real account on a bot of the real
+ * exchange: the password and a two-factor code. It travels in the same request as the key and is never kept.
+ */
+export interface RealMoneyProofInput {
+  readonly currentPassword: string;
+  readonly twoFactorCode: string;
+}
+
 /** Starting a bot: the strategy, and the sub-account it runs on with its key. One request. */
 export interface CreateConnectionInput {
   readonly botId: string;
@@ -112,6 +124,10 @@ export interface CreateConnectionInput {
   readonly riskAccepted: string;
   /** How the bot trades: chosen by the person, never preselected, and never absent. */
   readonly mode: ConnectionMode;
+  /** The market: left out for play money. `mainnet` (the real exchange) needs the proof below, and the testnet refuses it. */
+  readonly network?: ExchangeNetwork;
+  readonly currentPassword?: string;
+  readonly twoFactorCode?: string;
 }
 
 /**
@@ -133,6 +149,9 @@ export type ChangeConnectionModeInput =
 export interface ReplaceConnectionKeyInput {
   readonly apiKey: string;
   readonly apiSecret: string;
+  /** Only for a bot of the real exchange: the password and a code, in this request. */
+  readonly currentPassword?: string;
+  readonly twoFactorCode?: string;
 }
 
 /**
@@ -151,6 +170,9 @@ export interface SwitchConnectionAccountInput extends CheckConnectionAccountInpu
   readonly subAccountRef: string;
   /** The `token` of the account the user was shown: the move is refused if the bot is elsewhere by now. */
   readonly expectedAccount: string;
+  /** Only for a bot of the real exchange: the password and a code, in this request. */
+  readonly currentPassword?: string;
+  readonly twoFactorCode?: string;
 }
 
 /** The connection guide of one exchange. `version` 0 means nobody has written it yet. */

@@ -58,6 +58,7 @@ const connection: Connection = {
     label: 'BTC sub-account',
     subAccountRef: 'sub-1',
     isUsable: true,
+    network: 'testnet',
     token: '0123456789abcdef0123456789abcdef',
   },
   status: 'active',

@@ -37,6 +37,7 @@ export const sampleConnectionAccount = (
   label: 'חשבון בוט BTC',
   subAccountRef: 'sub-1',
   isUsable: true,
+  network: 'testnet',
   token: '0123456789abcdef0123456789abcdef',
   ...overrides,
 });
@@ -94,6 +95,7 @@ export interface FakeBotsClient extends BotsClient {
   };
   readonly getGuide: ReturnType<typeof vi.fn<BotsClient['getGuide']>>;
   readonly guideImageUrl: ReturnType<typeof vi.fn<BotsClient['guideImageUrl']>>;
+  readonly realMoneyExchanges: ReturnType<typeof vi.fn<BotsClient['realMoneyExchanges']>>;
   readonly listConnections: ReturnType<typeof vi.fn<BotsClient['listConnections']>>;
   readonly getConnection: ReturnType<typeof vi.fn<BotsClient['getConnection']>>;
   readonly createConnection: ReturnType<typeof vi.fn<BotsClient['createConnection']>>;
@@ -144,6 +146,7 @@ export const createFakeBotsClient = (): FakeBotsClient => ({
     .fn<BotsClient['guideImageUrl']>()
     .mockImplementation((imageId) => `https://api.test/api/guide-images/${imageId}`),
 
+  realMoneyExchanges: vi.fn<BotsClient['realMoneyExchanges']>().mockResolvedValue([]),
   listConnections: vi.fn<BotsClient['listConnections']>().mockResolvedValue([]),
   getConnection: vi.fn<BotsClient['getConnection']>(),
   createConnection: vi.fn<BotsClient['createConnection']>(),
