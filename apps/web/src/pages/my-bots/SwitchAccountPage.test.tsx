@@ -249,6 +249,9 @@ describe('SwitchAccountPage', () => {
       expect(screen.getByLabelText('השם של התת-חשבון בבורסה')).toHaveValue('');
       expect(screen.getByLabelText('מפתח API')).toHaveValue('');
       expect(screen.getByLabelText('סוד API')).toHaveAttribute('type', 'password');
+      // The saved e-mail and password of this site never land in a key: the secret is a "new password" for the browser.
+      expect(screen.getByLabelText('מפתח API')).toHaveAttribute('autocomplete', 'off');
+      expect(screen.getByLabelText('סוד API')).toHaveAttribute('autocomplete', 'new-password');
       expect(screen.getByText(/המדריך לבורסה הזו עדיין לא נכתב/)).toBeInTheDocument();
     });
 

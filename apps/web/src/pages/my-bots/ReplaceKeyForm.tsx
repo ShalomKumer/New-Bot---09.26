@@ -8,6 +8,7 @@ import { Alert } from '../../dna/ui/feedback/Alert.js';
 import { Input } from '../../dna/ui/fields/Input.js';
 import { useFocusFirstInvalid } from '../../hooks/useFocusFirstInvalid.js';
 import { useRedirectOnEmailNotVerified } from '../../hooks/useRedirectOnEmailNotVerified.js';
+import { API_KEY_FIELD_PROPS, API_SECRET_FIELD_PROPS } from '../../lib/keyFieldProps.js';
 import { validateApiKey, validateApiSecret } from '../../trading/accountValidation.js';
 
 type Field = 'apiKey' | 'apiSecret';
@@ -121,7 +122,7 @@ export const ReplaceKeyForm = ({ accountLabel, onReplace, onCancel }: ReplaceKey
         label="מפתח API חדש"
         name="apiKey"
         dir="ltr"
-        autoComplete="off"
+        {...API_KEY_FIELD_PROPS}
         // Focus lands here: the rules for the key are read with it, after any error.
         aria-describedby={hintId}
         value={values.apiKey}
@@ -134,7 +135,7 @@ export const ReplaceKeyForm = ({ accountLabel, onReplace, onCancel }: ReplaceKey
         label="סוד API חדש"
         type="password"
         name="apiSecret"
-        autoComplete="off"
+        {...API_SECRET_FIELD_PROPS}
         value={values.apiSecret}
         onChange={update('apiSecret')}
         error={errors.apiSecret}
