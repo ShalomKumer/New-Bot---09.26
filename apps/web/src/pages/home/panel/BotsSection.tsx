@@ -5,10 +5,14 @@ import { PANEL_BOTS_HEADING } from '../../../home/panelContent.js';
 import { SECTION_HEADING } from '../../../dna/ui/headingStyles.js';
 import { BotList } from './BotList.js';
 import { EmptyBots } from './EmptyBots.js';
+import type { HomeNumbersLoad } from './useHomeNumbers.js';
 import type { BotsLoad } from './useControlPanel.js';
 
 export interface BotsSectionProps {
+  /** The person's bots on the real exchange (the page filters them), or where their load stands. */
   readonly load: BotsLoad;
+  /** The numbers of the bots, asked for apart: the rows never wait for them. */
+  readonly numbers: HomeNumbersLoad;
   readonly documentsPending: boolean;
   /** The retry of an error: asks again and puts focus on the heading, because the button that was pressed leaves with the error. */
   readonly onRetry: () => void;
@@ -25,6 +29,7 @@ export interface BotsSectionProps {
  */
 export const BotsSection = ({
   load,
+  numbers,
   documentsPending,
   onRetry,
   onRefresh,
@@ -48,7 +53,7 @@ export const BotsSection = ({
       <EmptyBots documentsPending={documentsPending} />
     )}
     {load.status === 'ready' && load.connections.length > 0 && (
-      <BotList connections={load.connections} />
+      <BotList connections={load.connections} numbers={numbers} />
     )}
   </section>
 );

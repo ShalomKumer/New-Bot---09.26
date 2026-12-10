@@ -1,14 +1,18 @@
 import type { Connection } from '../../../api/botsClient.js';
-import { PanelBotRow } from './PanelBotRow.js';
+import { BotCards } from './BotCards.js';
+import { BotsTable } from './BotsTable.js';
+import type { HomeNumbersLoad } from './useHomeNumbers.js';
 
-/** The person's bots as the rows of one card: the same shape for one bot and for twenty, and the same on a phone (the rows stack). */
-export const BotList = ({ connections }: { readonly connections: readonly Connection[] }) => (
-  <ul
-    role="list"
-    className="overflow-hidden rounded-card border border-line bg-surface shadow-(--sh-card)"
-  >
-    {connections.map((connection) => (
-      <PanelBotRow key={connection.id} connection={connection} />
-    ))}
-  </ul>
+/** The person's bots on the real exchange: a table from 720 px and cards below it - the same facts, and only one of the two is on the screen. */
+export const BotList = ({
+  connections,
+  numbers,
+}: {
+  readonly connections: readonly Connection[];
+  readonly numbers: HomeNumbersLoad;
+}) => (
+  <>
+    <BotsTable connections={connections} numbers={numbers} />
+    <BotCards connections={connections} numbers={numbers} />
+  </>
 );

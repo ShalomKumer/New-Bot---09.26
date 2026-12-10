@@ -20,10 +20,14 @@ import {
 export const BalanceSumCard = ({
   balances,
   botsWithoutBalance,
-}: Pick<NetworkTotals, 'balances' | 'botsWithoutBalance'>) => {
+  label = BALANCES_LABEL,
+}: Pick<NetworkTotals, 'balances' | 'botsWithoutBalance'> & {
+  /** The card's name; the home names it by the bot or the number of bots, the operator's page keeps the usual one. */
+  readonly label?: string;
+}) => {
   if (balances.length === 0) {
     return (
-      <NumberCard label={BALANCES_LABEL} notes={[BALANCES_NONE_READ]}>
+      <NumberCard label={label} notes={[BALANCES_NONE_READ]}>
         <NotYet />
       </NumberCard>
     );
@@ -43,7 +47,7 @@ export const BalanceSumCard = ({
   ];
 
   return (
-    <NumberCard label={BALANCES_LABEL} attention={partial} notes={notes}>
+    <NumberCard label={label} attention={partial} notes={notes}>
       {balances.map((sum) => (
         <CardValue key={sum.asset}>
           <AssetAmount value={sum.free} asset={sum.asset} />
