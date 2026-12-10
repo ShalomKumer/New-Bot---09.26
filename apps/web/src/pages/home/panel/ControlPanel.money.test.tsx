@@ -256,6 +256,34 @@ describe('ControlPanel - the cards of the sums', () => {
     expect(card).toHaveTextContent('שווי המטבע היום אינו מוצג');
   });
 
+  it('keeps two coins apart in the sum of what is held: each is a figure of its own, and each line of the note names its coin', async () => {
+    const usdc = (symbol: string, cost: string) => ({
+      symbol,
+      baseAsset: 'BTC',
+      quoteAsset: 'USDC',
+      quantity: '0.1',
+      cost,
+    });
+    await renderPanel({
+      numbers: {
+        ...TWO_BOTS,
+        bots: [
+          TWO_BOTS.bots[0]!,
+          {
+            connectionId: 'c2',
+            numbers: { ...TWO_BOTS.bots[1]!.numbers, openPositions: [usdc('BTCUSDC', '10.5')] },
+          },
+        ],
+      },
+    });
+
+    const card = cardOf('בפוזיציות פתוחות');
+    expect(within(card).getByText('412.80 USDT')).toBeVisible();
+    expect(within(card).getByText('10.50 USDC')).toBeVisible();
+    expect(card).toHaveTextContent('USDT: פוזיציה אחת.');
+    expect(card).toHaveTextContent('USDC: פוזיציה אחת.');
+  });
+
   it('says "not yet" with its reason when no bot holds a coin, and never a zero', async () => {
     await renderPanel({
       numbers: {
@@ -458,6 +486,14 @@ describe('ControlPanel - the table of the bots', () => {
     const btc = rowOf('BTC מגמה');
     expect(within(btc).getByText('−6.15 USDT')).toBeVisible();
     expect(within(btc).getByText('הפסד')).toBeVisible();
+  });
+
+  it('sits in a box that can be reached from the keyboard, because it scrolls sideways when the screen is narrow', async () => {
+    await renderPanel();
+
+    const box = screen.getByRole('region', { name: /הבוטים שלי בכסף אמיתי/ });
+    expect(box).toHaveAttribute('tabindex', '0');
+    expect(within(box).getByRole('table')).toBeInTheDocument();
   });
 
   it('is a real table: a caption, column headers, the bot as the header of its row, and a link that names the bot', async () => {

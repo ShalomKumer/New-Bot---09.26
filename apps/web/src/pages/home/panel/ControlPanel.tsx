@@ -22,11 +22,12 @@ export interface ControlPanelProps {
 
 /**
  * The home page of a signed-in person with a verified address: a control panel built only from the data that exists today
- * (docs/design/home.md, "The signed-in home" and "The control panel"). Top to bottom: the site's notice; the greeting (the page's one
- * heading) with "N of M bots are running" under it; the notes; the four statistics; the money row (the totals of the bots, for a person who has
- * bots and has accepted the documents); the section of the bots. The tab says the site's
- * name, not the greeting. What comes from the bots - the line under the greeting, the notes, the statistics - waits for them, and is
- * not shown when they could not be loaded: never "0 of 0".
+ * (docs/design/home.md, "The signed-in home and the foot of 2026-12-10"). Top to bottom: the site's notice; the greeting (the page's one
+ * heading) with "N of M bots are running" under it; the notes (about every bot); the money of the bots on the REAL exchange - the cards of the
+ * sums, the balance by bot and the state of the bots - for a person who has such bots (and, for the sums, has accepted the documents); the
+ * section of the bots, a table or cards. Only real money is counted, listed and summed. The tab says the site's name, not the greeting. What
+ * comes from the bots - the line under the greeting, the notes, the state - waits for them, and is not shown when they could not be loaded:
+ * never "0 of 0".
  */
 export const ControlPanel = ({ displayName, documentsPending }: ControlPanelProps) => {
   const { load, retry } = useControlPanel();

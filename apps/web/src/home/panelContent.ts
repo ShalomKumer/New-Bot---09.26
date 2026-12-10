@@ -13,7 +13,6 @@ export const PANEL_BOTS_HEADING = 'הבוטים שלי';
 export const PANEL_SUMMARY = { of: 'מתוך', rest: 'הבוטים פעילים' } as const;
 
 /** The label of the row of statistics, for a screen reader (the site's words from the sketch). */
-export const PANEL_STATS_LABEL = 'סיכום הבוטים';
 
 /** The four counts (written by this design). */
 export const PANEL_STAT_LABELS = {
@@ -116,3 +115,7 @@ export const CELL_WORDS = {
   none: '—',
   balanceMaybeOld: 'ייתכן שהסכום ישן',
 } as const;
+
+/** What the money of the home is as of: said once for the whole section, because a page left open does not update itself. */
+export const HOME_MONEY_AS_OF =
+  'המספרים נטענו כשהדף נפתח. הסכומים מעוגלים לתצוגה בלבד, והחישוב עצמו מדויק. הפירוט של כל בוט בדף שלו.';

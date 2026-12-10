@@ -26,7 +26,14 @@ export const PositionSumCard = ({ sums }: { readonly sums: readonly PositionSum[
   return (
     <NumberCard
       label={POSITIONS_SUM_LABEL}
-      notes={[...sums.map((sum) => positionsSumNote(sum.positions)), POSITION_COST_INCLUDES_FEES]}
+      notes={[
+        ...sums.map((sum) =>
+          sums.length > 1
+            ? `${sum.asset}: ${positionsSumNote(sum.positions)}`
+            : positionsSumNote(sum.positions),
+        ),
+        POSITION_COST_INCLUDES_FEES,
+      ]}
     >
       {sums.map((sum) => (
         <CardValue key={sum.asset}>

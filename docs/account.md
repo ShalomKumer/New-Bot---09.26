@@ -379,6 +379,17 @@ positions or cancels keys at the exchange**: the page and the last email say so.
 "this was not me" link of an address change is live. The whole flow, the rules, the codes and what is kept are in
 `docs/personal-data.md`, "Deleting an account".
 
+
+## Display preferences
+
+`PATCH /api/account/preferences` `{ hideAmounts: boolean }` (`feature/web-home-dashboard`, 2026-12-10): saves how the site shows the signed-in person's own money - today one
+thing, whether the amounts are drawn as dots (the eye button of the bar) - and answers `{ user }` like a rename. It is on the account router, so it has the sign-in
+guard; the body is `.strict()` (a missing value, a word, a number, `null` or any other field is `400 VALIDATION_ERROR` and changes nothing); a request limit; and the
+account is matched on its id **and** `status: active`. It writes **no audit entry** (the security log is for acts that change who can do what) and ends no session.
+`users.hideAmounts` defaults to `false`, and a document made before it reads as `false` (`toPublicUser`). It is kept on the account, not on the device, so that it
+follows the person (the web app keeps nothing on a device but the theme, S9); it is classified in the personal-data map (given back in the copy, erased with the
+account, `docs/personal-data.md`), named in the privacy policy (version `2026-12-12`), and not shown to the operator. It is a screen preference and nothing more: the API still sends every figure, so hiding is for whoever looks at the screen, not a way to keep the data from the browser. Tests: `account/preferences/preferences.routes.test.ts`.
+
 ## Error codes
 
 | Code                                                   | Status | Meaning                                                                                                                                                                 |

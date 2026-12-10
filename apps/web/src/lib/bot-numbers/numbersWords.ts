@@ -106,8 +106,6 @@ export const ordersLeftOutNote = (count: number): string =>
 
 // ---- The home: the totals of all the bots ----
 
-export const HOME_NUMBERS_HEADING = 'המספרים של הבוטים';
-
 /**
  * Every network is its own block and is never added to another (testnet is play money): the heading says which one and how many bots are on
  * it.
@@ -118,10 +116,6 @@ export const networkHeading = (network: ExchangeNetwork, bots: number): string =
 /** The name of the list of cards of one network, for a screen reader. */
 export const networkListLabel = (network: ExchangeNetwork): string =>
   `יתרה, תוצאה סגורה ועסקאות - ${NETWORK_WORDS[network]}`;
-
-/** What the totals are as of, and that the networks are apart. Said once for the whole section: a page left open does not update itself. */
-export const HOME_NUMBERS_AS_OF =
-  'המספרים נטענו כשהדף נפתח, ומחולקים לפי הרשת שכל בוט פועל בה עכשיו: רשת ניסיון וכסף אמיתי לא נספרים יחד. הסכומים מעוגלים לתצוגה בלבד, והחישוב עצמו מדויק. הפירוט של כל בוט בדף שלו.';
 
 export const BALANCES_LABEL = 'יתרה בתת־החשבונות';
 

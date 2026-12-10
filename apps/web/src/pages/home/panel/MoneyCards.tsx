@@ -1,7 +1,11 @@
 import type { BotNumbersEntry, NetworkTotals } from '@app/shared';
 import type { Connection } from '../../../api/botsClient.js';
 import { NumberCards } from '../../../dna/money/NumberCards.js';
-import { balanceCardLabel, HOME_MONEY_LIST_LABEL } from '../../../home/panelContent.js';
+import {
+  balanceCardLabel,
+  HOME_MONEY_AS_OF,
+  HOME_MONEY_LIST_LABEL,
+} from '../../../home/panelContent.js';
 import { UNKNOWN_STRATEGY_NAME } from '../../../lib/bots/botWords.js';
 import { BalanceSumCard } from '../../../trading/numbers/BalanceSumCard.js';
 import { NumbersNotes } from '../../../trading/numbers/NumbersNotes.js';
@@ -47,7 +51,7 @@ export const MoneyCards = ({
         <ResultCard results={totals.results} describedBy={describedBy} />
         <TradesCard trades={totals.trades} />
       </NumberCards>
-      <NumbersNotes numbers={totals} noticeId={UNCONFIRMED_ID} />
+      <NumbersNotes numbers={totals} noticeId={UNCONFIRMED_ID} asOf={HOME_MONEY_AS_OF} />
     </div>
   );
 };

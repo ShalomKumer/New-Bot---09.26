@@ -1,3 +1,4 @@
+import type { BotNumbers } from '@app/shared';
 import { Link } from 'react-router';
 import type { Connection } from '../../../api/botsClient.js';
 import { textActionClassName } from '../../../dna/ui/buttons/buttonStyles.js';
@@ -41,7 +42,8 @@ export const BotCards = ({
   readonly connections: readonly Connection[];
   readonly numbers: HomeNumbersLoad;
 }) => {
-  const byId = numbers.status === 'ready' ? numbersById(numbers.numbers.bots) : new Map();
+  const byId =
+    numbers.status === 'ready' ? numbersById(numbers.numbers.bots) : new Map<string, BotNumbers>();
 
   return (
     <ul role="list" className="flex flex-col gap-3 min-[720px]:hidden">

@@ -1,3 +1,4 @@
+import type { BotNumbers } from '@app/shared';
 import { Link } from 'react-router';
 import type { Connection } from '../../../api/botsClient.js';
 import { textActionClassName } from '../../../dna/ui/buttons/buttonStyles.js';
@@ -38,10 +39,17 @@ export const BotsTable = ({
   readonly connections: readonly Connection[];
   readonly numbers: HomeNumbersLoad;
 }) => {
-  const byId = numbers.status === 'ready' ? numbersById(numbers.numbers.bots) : new Map();
+  const byId =
+    numbers.status === 'ready' ? numbersById(numbers.numbers.bots) : new Map<string, BotNumbers>();
 
   return (
-    <div className="hidden overflow-x-auto rounded-card border border-line bg-surface shadow-(--sh-card) min-[720px]:block">
+    <div
+      role="region"
+      aria-label={BOTS_TABLE_CAPTION}
+      // A box that can scroll sideways is reached from the keyboard (WCAG 2.1.1): it takes focus and says what it holds.
+      tabIndex={0}
+      className="hidden overflow-x-auto rounded-card border border-line bg-surface shadow-(--sh-card) min-[720px]:block"
+    >
       <table className="w-full min-w-[720px] border-separate border-spacing-0 text-field">
         <caption className="sr-only">{BOTS_TABLE_CAPTION}</caption>
         <thead>
