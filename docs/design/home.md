@@ -31,6 +31,8 @@ set for the sign-in cards), a card that stays in place (4: about one screen of s
 it is the same as 1 on a phone) and the facts behind a click (5: whoever does not open them does not read "no advice" and "no
 promise of a result").
 
+**Replaced on 2026-12-10 (the owner):** the gate card itself is gone; the visitor's page is the opening described at the end of this file ("The opening of 2026-12-10"), which keeps this round's step cards, straight facts and help, and takes Or from the gate to the help card.
+
 **Changed on 2026-12-10 (the owner):** the risk box under the card was taken off the visitor's page (the component and its heading are gone;
 the page has three sections). The risk is still told in the facts ("trading carries a risk of loss", a past result says nothing about a
 future one), in the footer's link to the disclosure and in the document a person accepts when registering. A test pins that the box is gone
@@ -195,6 +197,8 @@ The header and the footer are the ones branch 2 built, and the signed-in header 
 | What a bot is         | `lib/bots/botState.ts`, `botWords.ts`   | `botStateOf` names exactly one of five states (running, off, strategy off, no link, disabled); the words and the three sentences the bots page and the panel both say. The bots page uses them too, so the two cannot disagree about a bot. |
 | The panel's own words | `home/panelContent.ts`                  | The greeting, the heading of the section, the labels of the four counts, the empty state. The notice and the pending-documents note stay in `home/content.ts`.                                                                              |
 
+_Since 2026-12-10 the visitor's page is the opening described at the end of this file: `GateCard` and the `gate` size of `SignInCard` are deleted, and `pages/home/visitor/` also holds `HeroTitle`, `HomeFaq`, `FaqItem`, `faqItems.ts`, `bar/` and `board/`._
+
 **What I decided, for the user to know**
 
 1. **One stable section for the bots, with its heading in every state.** Loading, failed, empty and full all show the same `h2` "הבוטים
@@ -260,3 +264,81 @@ column), and the quiet link of a note sat in the middle of it (the base class of
 
 **Rule 9 for the pages after them:** a page whose body changes with its state keeps, in every state, the heading that a retry moves focus
 to; and a refresh whose button stays does not move focus.
+
+## The opening of 2026-12-10 (`feature/web-visitor-home`)
+
+The owner asked for the visitor's page to take inspiration from another trading site's home page: a bar at the top with the sections and the
+way in, one big heading, a picture of how a signal travels, an explanation, questions and answers. Five versions and a sixth (a mix of
+two) were drawn on a design canvas (https://claude.ai/artifact/9Lqx67gsp3jESEsgG2iMG3), and the owner chose **version 1 with the opening
+of the reference** (page 7 of that canvas): the shape of round 1 below the opening, the reference's floating bar, big heading and board of
+the signal above it. The owner decided three things on the way: **no buttons in the opening** (the bar carries the way in), **the board
+must be drawn on a phone too, as square tiles in one row**, and the big heading's size, which is a new token.
+
+### What the page is, top to bottom
+
+1. **The bar** (`bar/VisitorBar.tsx`): a card that floats and stays at the top (`sticky`), 64 px high with 14 px above it: Or's mark and
+   the name (the name leaves the eye under 440 px), the three sections as links from **880 px** (below it a menu button, the same
+   disclosure as the signed-in header's: `useMenuDisclosure`, which gained `close`), "התחברות" (a word of the bar), the orange "הרשמה"
+   (44 px: `buttonClassName('primary', …, 'compact')`), and the theme button, which moves into the menu as a row **under 360 px**
+   (at 320 px the mark, the two ways in and the menu button fill 268 of the 278 px the bar has). **The bar's "הרשמה" is the page's one
+   filled button** (rule 9 of `docs/design.md`): the opening has none, so there is no second orange. The other pages of a visitor keep
+   the usual bar (`PageShell` takes the bar as a prop and falls back to `SiteHeader`).
+2. **The opening** (`HeroTitle.tsx`): the site's name as the one `h1`, in the big size - **46 px, and 88 px from 720 px** (two tokens,
+   `--text-hero-sm` and `--text-hero`, never a `clamp()`; a test pins both) - and the one sentence under it, with "בתת-החשבון" kept
+   whole. No card and no button. Only this heading uses the two sizes.
+3. **The board of the signal** (`board/`): the strategy sends a signal, the site passes it to every bot connected to the strategy, each to
+   a sub-account of its own, and a bot in manual mode gets a proposal to approve instead of an order. Drawn twice from pixel positions
+   (`boardLayout.ts`), one name for each (`role="img"`, so the name carries every word): **wide from 1024 px, 960 px wide** (the page's
+   column is 992 there) and **tall below it, 288 px wide** (what a 320 px screen leaves), four square tiles in one row. It is made of the
+   site's own shapes: no logo of another company, and not Or. The strategy is named "TradingView" in words (the alert comes from it, and
+   the terms and the strategy pages already say so). The exchange tag comes from `SUPPORTED_EXCHANGES` in `@app/shared`, the list the start
+   path reads, so the picture never names an exchange the product does not offer; a test pins that the unsupported ones are absent. The
+   words of the bots are "הבוט שלכם", "בוט אחר", "בוט אחר" and "בוט במסחר ידני" (the site's own word for the mode, `MODE_WORDS`): "אחר",
+   and not "של משתמש אחר", because the picture shows the fan-out and does not claim who uses the site (H2).
+4. **How it works**: the three taped step cards of round 1, unchanged.
+5. **What to know**: the four facts, open and straight, unchanged (never behind a click: round 1 rejected version 5 for that).
+6. **Questions and answers** (`HomeFaq.tsx`): six of the help page's own questions, picked by id (`HOME_FAQ_IDS`), so the words cannot drift:
+   what the site does, how to connect a bot, which permission, the mail that did not come, the forgotten password and the data. Each is
+   a button in a heading with `aria-expanded` and `aria-controls`, the answer a `region` that is `hidden` while shut; the first is open and
+   each opens on its own. **No question that speaks of money, risk or stopping is in the list** (they are the four facts, open, and the
+   serious answers stay on the help page where nothing is behind a click). An answer keeps only the links a visitor can open
+   (`faqItems.ts`): "איפוס סיסמה" and the privacy policy, not the strategies and the account that are behind the sign-in.
+7. **The help card** (`HelpSection.tsx`): the card of the help page's end, with **Or peeking over it - the only place the character is on
+   this page**, a sentence and two quiet links.
+
+### The rules this opening sets
+
+34. **The big heading is the visitor's home page's and nothing else's**: two sizes, 46 px and 88 px from 720 px, in Suez One, as tokens.
+35. **A page with a floating bar keeps 104 px above whatever is scrolled to** (`html:has([data-visitor-bar])`, `globals.css`): a link of the
+    bar, a Tab and the skip link all land with the element 24 px under the bar's lower edge (80 px), never under it (WCAG 2.4.11). A link
+    to a section is a real `#` link that also scrolls the heading and puts the focus on it (`jumpToSection`; a click with a modifier key
+    keeps the browser's own meaning), and shuts the menu, which a jump on the same page would not.
+
+### What was not taken from the reference, and why
+
+A price and a trial (no billing and no refund policy: H4, H5), the ratings and the logo of a review site and the testimonials (H2: no
+invented or unsourced review, no user count), the founder's block (real business details, L11, are the owner's), the trend radar, the
+AI agent, the strategy lab and the stocks (products the site does not have: H1), the other exchanges' logos (a trademark: C3, and only
+one exchange is wired up), and the claims that cannot be backed ("no security incident to date", "beats the market": H1).
+
+### The walk and the reviews (2026-12-10)
+
+Measured in the Browser pane against the running dev server (a visitor, so the 401 of the "who am I" request is the page's normal state):
+at 1024 px (the viewport is wider than the pane, so the page was shown with `zoom` on `body` to see all of it), 375 px and 320 px, in light
+and dark. **Held:** no sideways scroll at 1024, 375 and 320; the bar's targets 44 px and its items inside the card at 320 (13 and 12 px of
+air); a jump from the bar and from the menu lands the heading 104 px down with the focus on it and the menu shut; the Tab order is skip
+link, the mark, the three sections, sign-in, registration, theme, then the first question; the focus ring is 2.4 px on all of them; Enter
+opens a question and its region says which button names it; the contrast of **every** visible text (63 text nodes, computed from the
+styles) is **5.07:1 at the lowest in light** (the orange button's label) and **7.36:1 in dark**; the wires are the `ink` token in both themes.
+**The walk found three things the tests could not, all fixed and pinned:** the tall board was 340 px and overflowed a 320 px screen by
+52 px (it is 288 now, and `boardLayout.test.ts` holds both widths to their columns); the theme switch left the bar at 400 px though it
+fits from 360; and a jump stopped 184 px down because the page already keeps 72 px (the headings' own margin was added to it; the page
+now keeps 104 px while the bar is there).
+
+`accessibility-review` and `design-critique` (done as the checklists say, against this file and `docs/design.md`): no critical or major
+finding open. **Minor and left on purpose:** (1) between 720 and 1023 px the tall board (288 px) sits small in the middle of a wide
+screen - a third, medium drawing is possible later; (2) the lead sentence is small (18 px) beside an 88 px heading, as in the reference;
+(3) "תת-חשבון משלו" is said three times on the wide board, on purpose: it is the picture's point; (4) `aria-controls` of the menu button
+names an element that exists only while the menu is open, as in the signed-in header. **Not measured, and said so:** axe (not installed,
+and a script from another host is refused in the pane: A1 and A5), a real screen reader (how the board's one long name is read), forced
+colours, a real phone, and a production build.

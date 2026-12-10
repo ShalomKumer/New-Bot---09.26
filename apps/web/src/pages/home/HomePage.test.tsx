@@ -13,14 +13,15 @@ import { HomePage } from './HomePage.js';
 // `panel/ControlPanel.test.tsx`; here only the choice between them, and the screens on the way.
 
 describe('HomePage - a visitor', () => {
-  it('shows a visitor the welcome: the site’s name, the way in and the notice', async () => {
+  it('shows a visitor the welcome: the site’s name, the way in (in the bar) and the notice', async () => {
     renderApp(<HomePage />);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'מסחר אוטומטי' })).toBeVisible();
-    const main = within(screen.getByRole('main'));
-    expect(main.getByRole('link', { name: 'הרשמה' })).toHaveAttribute('href', '/register');
-    expect(main.getByRole('link', { name: 'התחברות' })).toHaveAttribute('href', '/login');
-    expectServiceNotice(HOME_NOTICE, main);
+    // The way in is in the visitor's own bar, which floats at the top of the page (docs/design/home.md, "The opening of 2026-12-10").
+    const bar = within(screen.getByRole('banner'));
+    expect(bar.getByRole('link', { name: 'הרשמה' })).toHaveAttribute('href', '/register');
+    expect(bar.getByRole('link', { name: 'התחברות' })).toHaveAttribute('href', '/login');
+    expectServiceNotice(HOME_NOTICE, within(screen.getByRole('main')));
     // The title is set in an effect, a moment after the heading is in the page.
     await waitFor(() => expect(document.title).toBe('מסחר אוטומטי'));
   });

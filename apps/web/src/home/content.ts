@@ -1,3 +1,4 @@
+import { MODE_WORDS } from '../lib/bots/modeWords.js';
 import { SERVICE_NOTICE } from '../notice.js';
 
 /** One step of "how it works". Plain text: no markup, no figure that could be taken for a result - `content.test.ts` pins it. */
@@ -71,8 +72,90 @@ export const HOME_FACTS: readonly HomeFact[] = [
 export const HOME_HEADINGS = {
   how: 'איך זה עובד',
   facts: 'מה חשוב לדעת',
+  faq: 'שאלות ותשובות',
   help: 'שאלות או בעיה?',
 } as const;
+
+/**
+ * The `id` of each section's heading, where the bar's links land (docs/design/home.md, "The opening of 2026-12-10"). One place, so the
+ * bar, the sections and their tests cannot drift apart.
+ */
+export const HOME_SECTION_IDS = {
+  how: 'home-how',
+  facts: 'home-facts',
+  faq: 'home-faq',
+  help: 'home-help',
+} as const;
+
+/**
+ * The questions of the help page that the home page repeats, by their ids (`help/content.ts`): the text of each is the help page's own,
+ * so the two cannot drift apart. Questions only: what speaks of money, risk and stopping is in the four facts above them, open, and
+ * the answers that wear the serious zone's mark stay on the help page, where nothing is behind a click.
+ */
+export const HOME_FAQ_IDS = [
+  'what',
+  'connect',
+  'permission',
+  'verify-mail',
+  'forgot',
+  'data',
+] as const;
+
+/** The sections the bar jumps to, in the order of the page: its links are named like the headings they land on. */
+export const HOME_BAR_SECTIONS = ['how', 'facts', 'faq'] as const;
+
+/** The words of the visitor's bar besides the section links (the owner's proposal, 2026-12-10). */
+export const HOME_BAR_WORDS = {
+  /** The name of the group of section links, for a screen reader. */
+  sections: 'חלקי הדף',
+  menu: 'תפריט',
+  signIn: 'התחברות',
+  register: 'הרשמה',
+} as const;
+
+/** One tile of a bot on the board of the signal. */
+export interface HomeBoardTarget {
+  readonly id: 'mine' | 'other-first' | 'other-second' | 'manual';
+  /** On the wide board, with `text` under it. */
+  readonly title: string;
+  readonly text: string;
+  /** On the tall board, under a square tile. */
+  readonly short: string;
+}
+
+/**
+ * The words of the board that draws the way of a signal (docs/design/home.md, "The opening of 2026-12-10"). They say what the engine does
+ * and no more: the strategy sends a signal, the site passes it to every bot connected to the strategy, each to a sub-account of its own,
+ * and a bot in manual mode gets a proposal to approve in place of an order. The exchange is not named here: it comes from the list of
+ * the exchanges that are wired up today (`SUPPORTED_EXCHANGES`), so the picture never says more than the start path offers. A bot "of
+ * another" is the picture of the fan-out, not a claim about who uses the site.
+ */
+export const HOME_BOARD = {
+  strategy: { title: 'TradingView', text: 'האסטרטגיה שולחת איתות' },
+  signal: 'איתות',
+  targets: [
+    { id: 'mine', title: 'הבוט שלכם', text: 'תת-חשבון משלו', short: 'הבוט שלכם' },
+    { id: 'other-first', title: 'בוט אחר', text: 'תת-חשבון משלו', short: 'בוט אחר' },
+    { id: 'other-second', title: 'בוט אחר', text: 'תת-חשבון משלו', short: 'בוט אחר' },
+    {
+      id: 'manual',
+      title: `בוט ב${MODE_WORDS.manual}`,
+      text: 'מקבל הצעה לאישור',
+      short: MODE_WORDS.manual,
+    },
+  ],
+  /** Under the tall board, before the name of the exchange. */
+  note: 'כל בוט בתת-חשבון משלו',
+} as const satisfies {
+  readonly strategy: { readonly title: string; readonly text: string };
+  readonly signal: string;
+  readonly targets: readonly HomeBoardTarget[];
+  readonly note: string;
+};
+
+/** What a screen reader hears for the whole picture; `exchanges` is the names of the exchanges that are wired up, joined. */
+export const homeBoardLabel = (exchanges: string): string =>
+  `הדרך של איתות: האסטרטגיה שולחת אותו, האתר מעביר אותו לתת-החשבון של כל בוט שחובר אליה, ב-${exchanges}. בוט במסחר ידני מקבל במקומו הצעה לאישור.`;
 
 /** For the people who cannot get in, or did not find what they wanted. The links are named differently from the footer's. */
 export const HOME_HELP_TEXT =

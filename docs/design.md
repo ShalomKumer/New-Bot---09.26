@@ -96,6 +96,7 @@ Placement rules the measurement forced:
   them, never from a font CDN**. The mock-up loaded them from Google Fonts for preview only. Each font's own licence
   file was read when it was downloaded (2026-11-11) and is kept beside it, with the size and the SHA-256 of every file
   (`apps/web/src/dna/fonts/SOURCE.md`; `docs/compliance.md`, row C1).
+- **The big heading of the visitor's home page** (the owner, 2026-12-10, `docs/design/home.md`) is outside the scale: **46 px, and 88 px from 720 px**, Suez One, tokens `--text-hero-sm` and `--text-hero`, two sizes and never a `clamp()`. No other heading uses them.
 - **Numbers** are always left-to-right and isolated in the Hebrew text (`direction: ltr; unicode-bidi: isolate`), with
   tabular figures where they line up.
 - **The type scale is approved (2026-10-18), option A, "צפוף"** (based on 15 px, ratio 1.2): Suez One for the display at 31 px, a page title at 26 px, a section heading at 21.6 px; the lead at 18 px; running text at 15 px with a line height of 1.55 (and 1.7, `--lh-read`, for the text of a document: the user left it to my judgment on 2026-10-19, `docs/design/legal.md`); a label at 14 px; small text at 13.5 px; a caption at 12.5 px. Text in a field is 16 px, so a phone does not zoom in on it. The decision was made in the sign-in branch, `feature/design-auth` (`docs/design/auth.md`); the user chose A over the recommended B.
@@ -206,6 +207,8 @@ The approved values (2026-10-18, each one approved on its own in the sign-in bra
 32. **A mail says when in absolute time, in Israel time with the label** (until when a link works, or when the thing happened), in `ink`, 14 px, bold; never a countdown (rule 27).
 33. **Every mail has one heading, in the words of the act, and the same footer:** why you got it, that we never ask for a password, a code or an exchange key by email, the privacy policy and contact, and the operator (in brackets until
     real, L11).
+34. **The big heading is the visitor's home page's** and nothing else's (see "Type"): two sizes, as tokens.
+35. **A floating bar keeps the page 104 px clear above what it scrolls to** (`docs/design/home.md`, "The opening of 2026-12-10"): `html:has([data-visitor-bar])` sets `scroll-padding-top`, so a jump, a Tab and the skip link never end under it, and a link to a section also puts the focus on the heading. Its orange "הרשמה" is the page's one filled button (rule 9) because the opening has none.
 
 ### The serious zone
 

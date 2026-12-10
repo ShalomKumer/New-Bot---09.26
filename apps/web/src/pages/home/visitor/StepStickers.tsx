@@ -1,7 +1,7 @@
-import { HOME_HEADINGS, HOME_STEPS } from '../../../home/content.js';
+import { HOME_HEADINGS, HOME_SECTION_IDS, HOME_STEPS } from '../../../home/content.js';
 import { Num } from '../../../dna/ui/Num.js';
 import { Sticker } from '../../../dna/ui/surfaces/Sticker.js';
-import { CARD_HEADING, SECTION_HEADING } from '../../../dna/ui/headingStyles.js';
+import { CARD_HEADING, JUMP_TARGET, SECTION_HEADING } from '../../../dna/ui/headingStyles.js';
 
 /**
  * How it works, in three cards on white paper with a strip of tape, leaning a little (at most 1.2 degrees) and straightening when the
@@ -10,8 +10,8 @@ import { CARD_HEADING, SECTION_HEADING } from '../../../dna/ui/headingStyles.js'
  * beside the words; from 720 px the three stand side by side with the number above.
  */
 export const StepStickers = () => (
-  <section aria-labelledby="home-how" className="flex flex-col gap-4">
-    <h2 id="home-how" className={SECTION_HEADING}>
+  <section aria-labelledby={HOME_SECTION_IDS.how} className="flex flex-col gap-4">
+    <h2 id={HOME_SECTION_IDS.how} tabIndex={-1} className={`${SECTION_HEADING} ${JUMP_TARGET}`}>
       {HOME_HEADINGS.how}
     </h2>
     {/* Tailwind's reset removes the markers, and with them the list for Safari's screen reader: the role puts it back. The padding

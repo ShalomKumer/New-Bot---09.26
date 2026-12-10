@@ -1,10 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import {
+  HOME_BAR_SECTIONS,
   HOME_FACTS,
   HOME_HEADINGS,
   HOME_LEAD,
   HOME_NOTICE,
+  HOME_SECTION_IDS,
   HOME_STEPS,
 } from '../../../home/content.js';
 import { LEGAL_PATHS } from '../../../lib/legalPaths.js';
@@ -17,6 +19,7 @@ import { VisitorHome } from './VisitorHome.js';
 const OPEN_TO_A_VISITOR = [
   '/register',
   '/login',
+  '/forgot-password',
   '/help',
   '/contact',
   ...Object.values(LEGAL_PATHS),
@@ -34,44 +37,58 @@ const lead = () =>
     (_content, element) => element?.tagName === 'P' && element.textContent === HOME_LEAD,
   );
 
-describe('VisitorHome (docs/design/home.md, round 1: "שער" with the taped step cards)', () => {
-  it('invites a visitor to register or sign in, with one orange button', async () => {
+describe('VisitorHome (docs/design/home.md, "The opening of 2026-12-10")', () => {
+  it('invites a visitor to register or sign in from the bar, with one orange button on the whole page', async () => {
     await renderVisitor();
 
-    const main = within(screen.getByRole('main'));
-    const register = main.getByRole('link', { name: 'הרשמה' });
+    const bar = within(screen.getByRole('banner'));
+    const register = bar.getByRole('link', { name: 'הרשמה' });
     expect(register).toHaveAttribute('href', '/register');
-    expect(main.getByRole('link', { name: 'התחברות' })).toHaveAttribute('href', '/login');
-    // One filled button on the screen (rule 9 of docs/design.md): the way in is the orange one, the other is an outline.
+    expect(bar.getByRole('link', { name: 'התחברות' })).toHaveAttribute('href', '/login');
+    // One filled button on the screen (rule 9 of docs/design.md): the bar's registration. The opening has none of its own.
     expect(register).toHaveClass('bg-cta');
-    expect(main.getByRole('link', { name: 'התחברות' })).not.toHaveClass('bg-cta');
+    expect(document.querySelectorAll('.bg-cta')).toHaveLength(1);
+    const main = within(screen.getByRole('main'));
+    expect(main.queryByRole('link', { name: 'הרשמה' })).not.toBeInTheDocument();
+    expect(main.queryByRole('link', { name: 'התחברות' })).not.toBeInTheDocument();
     // The title is set in an effect, a moment after the heading is in the page.
     await waitFor(() => expect(document.title).toBe('מסחר אוטומטי'));
   });
 
-  it('puts the site’s name in the one h1, in the card with Or over it', async () => {
+  it('puts the site’s name in the one h1, in the big size, with the sentence under it and no card round them', async () => {
     await renderVisitor();
 
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     const heading = screen.getByRole('heading', { level: 1, name: 'מסחר אוטומטי' });
-    expect(heading).toHaveClass('font-display', 'text-display');
-    expect(document.querySelectorAll('[data-or="peek"]')).toHaveLength(1);
-    // The sentence and the way in are in the same card as the name.
-    const card = heading.parentElement as HTMLElement;
-    expect(within(card).getByRole('link', { name: 'הרשמה' })).toBeInTheDocument();
-    expect(card.textContent).toContain(HOME_LEAD);
+    expect(heading).toHaveClass('font-display', 'text-hero-sm', 'min-[720px]:text-hero');
+    expect(heading).toHaveAttribute('tabindex', '-1');
+    expect(heading.closest('[class*="rounded-card"]')).toBeNull();
+    expect(heading.parentElement).toContainElement(lead());
   });
 
-  it('shows the service notice only while its switch holds a text, and then above everything that invites a visitor in', async () => {
+  it('has Or once, peeking over the help card at the foot of the page, and nowhere near the opening, the facts or the questions', async () => {
+    await renderVisitor();
+
+    const peeks = document.querySelectorAll('[data-or="peek"]');
+    expect(peeks).toHaveLength(1);
+    const help = screen.getByRole('region', { name: HOME_HEADINGS.help });
+    expect(help).toContainElement(peeks[0] as HTMLElement);
+    for (const heading of [HOME_HEADINGS.facts, HOME_HEADINGS.faq]) {
+      expect(screen.getByRole('region', { name: heading })).not.toContainElement(
+        peeks[0] as HTMLElement,
+      );
+    }
+  });
+
+  it('shows the service notice only while its switch holds a text, and then above the opening, the board and everything below it', async () => {
     await renderVisitor();
 
     expectServiceNotice(HOME_NOTICE, within(screen.getByRole('main')));
     if (HOME_NOTICE === null) return;
 
-    // Above the lead and the buttons: a visitor reads it before anything invites them in.
+    // Above the lead: a visitor reads it before the page says what the site is. (The bar above it is the site's own, not the page's.)
     const notice = screen.getByText(HOME_NOTICE);
-    const register = screen.getByRole('link', { name: 'הרשמה' });
-    for (const later of [lead(), register]) {
+    for (const later of [lead(), screen.getByRole('region', { name: HOME_HEADINGS.how })]) {
       expect(notice.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
   });
@@ -86,13 +103,27 @@ describe('VisitorHome (docs/design/home.md, round 1: "שער" with the taped ste
   });
 
   // The owner took the risk card off this page on 2026-12-10; the risk is still told here, in the facts, and in the footer's link.
-  it('has no risk card under the way in, and the facts still say that trading carries a risk of loss', async () => {
+  it('has no risk card, and the facts still say that trading carries a risk of loss', async () => {
     await renderVisitor();
 
     expect(screen.queryByRole('region', { name: 'הסיכון' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'לגילוי הסיכונים המלא' })).not.toBeInTheDocument();
     const facts = within(screen.getByRole('region', { name: HOME_HEADINGS.facts }));
     expect(facts.getByText(/כרוך בסיכון להפסד/)).toBeVisible();
+  });
+
+  it('draws the board of the signal between the opening and the steps', async () => {
+    await renderVisitor();
+
+    const figures = screen.getAllByRole('img', { name: /הדרך של איתות/ });
+    expect(figures).toHaveLength(2);
+    const how = screen.getByRole('region', { name: HOME_HEADINGS.how });
+    for (const figure of figures) {
+      expect(
+        lead().compareDocumentPosition(figure) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(figure.compareDocumentPosition(how) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
   });
 
   it('explains how it works in exactly three numbered steps, on taped cards that lean a little', async () => {
@@ -120,7 +151,7 @@ describe('VisitorHome (docs/design/home.md, round 1: "שער" with the taped ste
     });
   });
 
-  it('lists what a person should know in straight cards: the money, stopping, advice and the lack of a promise', async () => {
+  it('lists what a person should know in straight cards, all open: the money, stopping, advice and the lack of a promise', async () => {
     await renderVisitor();
 
     const facts = screen.getByRole('region', { name: HOME_HEADINGS.facts });
@@ -131,10 +162,28 @@ describe('VisitorHome (docs/design/home.md, round 1: "שער" with the taped ste
       expect(item.className).not.toMatch(/rotate|before:/);
       expect(item.querySelector('[class*="rotate"], [class*="before:"]')).toBeNull();
     }
+    // Nothing of it is behind a click: whoever does not open a question must still read "no advice" and "no promise of a result".
+    expect(facts.querySelector('button, [aria-expanded], [hidden]')).toBeNull();
     for (const fact of HOME_FACTS) {
       expect(within(facts).getByRole('heading', { level: 3, name: fact.title })).toBeVisible();
       expect(within(facts).getByText(fact.text)).toBeVisible();
     }
+  });
+
+  it('puts the questions and answers after the facts, and the help card last', async () => {
+    await renderVisitor();
+
+    const regions = HOME_BAR_SECTIONS.map((section) =>
+      screen.getByRole('region', { name: HOME_HEADINGS[section] }),
+    );
+    const help = screen.getByRole('region', { name: HOME_HEADINGS.help });
+    const ordered = [...regions, help];
+    ordered.slice(1).forEach((region, index) => {
+      const before = ordered[index] as HTMLElement;
+      expect(
+        before.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
   });
 
   it('points whoever cannot get in, or has a question, to the help page and to writing to the operator', async () => {
@@ -151,22 +200,46 @@ describe('VisitorHome (docs/design/home.md, round 1: "שער" with the taped ste
     );
   });
 
-  it('links only to pages a visitor can open, and not once to a page behind the sign-in', async () => {
+  it('links only to pages a visitor can open, and not once to a page behind the sign-in, closed answers included', async () => {
     await renderVisitor();
 
     const hrefs = within(screen.getByRole('main'))
-      .getAllByRole('link')
+      .getAllByRole('link', { hidden: true })
       .map((link) => link.getAttribute('href'));
     expect(hrefs.length).toBeGreaterThan(0);
     for (const href of hrefs) expect(OPEN_TO_A_VISITOR, String(href)).toContain(href);
   });
 
-  it('has one h1 and three h2 sections, each labelled by its heading, and every list says it is a list', async () => {
+  it('is reached from the bar: every section it links to is a heading of the page, a place the focus can land on', async () => {
+    await renderVisitor();
+
+    const bar = within(screen.getByRole('banner'));
+    const sections = bar
+      .getAllByRole('link')
+      .filter((link) => link.getAttribute('href')?.startsWith('#'));
+    expect(sections.map((link) => link.getAttribute('href'))).toEqual(
+      HOME_BAR_SECTIONS.map((section) => `#${HOME_SECTION_IDS[section]}`),
+    );
+    for (const link of sections) {
+      const target = document.getElementById(link.getAttribute('href')?.slice(1) ?? '');
+      expect(target?.tagName).toBe('H2');
+      expect(target).toHaveAttribute('tabindex', '-1');
+      expect(screen.getByRole('main')).toContainElement(target);
+      expect(target?.textContent).toBe(link.textContent);
+    }
+  });
+
+  it('has one h1 and four h2 sections, each labelled by its heading, and every list says it is a list', async () => {
     await renderVisitor();
 
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    expect(headings).toEqual([HOME_HEADINGS.how, HOME_HEADINGS.facts, HOME_HEADINGS.help]);
+    expect(headings).toEqual([
+      HOME_HEADINGS.how,
+      HOME_HEADINGS.facts,
+      HOME_HEADINGS.faq,
+      HOME_HEADINGS.help,
+    ]);
     for (const name of headings) {
       expect(screen.getByRole('region', { name: name ?? '' })).toBeInTheDocument();
     }
@@ -178,8 +251,18 @@ describe('VisitorHome (docs/design/home.md, round 1: "שער" with the taped ste
   it('promises nothing and names no price anywhere on the page, wherever the words come from', async () => {
     await renderVisitor();
 
-    const text = screen.getByRole('main').textContent;
+    const text = `${screen.getByRole('banner').textContent} ${screen.getByRole('main').textContent}`;
     expect(text).not.toMatch(PROMISES);
     expect(text).not.toMatch(PRICE_WORDS);
+  });
+
+  it('names only the exchanges that are wired up, and no other company’s logo or mark is on the page', async () => {
+    await renderVisitor();
+
+    const main = screen.getByRole('main');
+    expect(main.querySelectorAll('img, picture, canvas, video, iframe')).toHaveLength(0);
+    expect(main.textContent).not.toMatch(
+      /bybit|kraken|coinbase|kucoin|okx|bitget|interactive brokers/i,
+    );
   });
 });

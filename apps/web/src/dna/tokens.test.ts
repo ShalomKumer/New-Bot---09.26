@@ -214,6 +214,20 @@ describe('the rest of the approved values (docs/design/auth.md, "Round 2")', () 
     ]);
   });
 
+  // The opening of the visitor's home page (docs/design/home.md, "The opening of 2026-12-10"): two sizes the owner approved, one for a
+  // narrow screen and one from 720 px, never a `clamp()` that would make sizes in between that nobody saw. Only the home page's
+  // heading uses them: every other heading stays on the scale above.
+  it('has the two sizes of the home page’s big heading, set apart from the scale', () => {
+    const [wide, narrow] = ['hero', 'hero-sm'].map((key) =>
+      px(property(dna, theme, `--text-${key}`)),
+    );
+
+    expect([wide, narrow]).toEqual([88, 46]);
+    expect(property(dna, theme, '--text-hero--line-height')).toBe('1.04');
+    expect(property(dna, theme, '--text-hero-sm--line-height')).toBe('1.08');
+    expect(dna).not.toMatch(/--text-hero[^;]*clamp\(/);
+  });
+
   it('has the corner radii of option A', () => {
     const radii = ['field', 'card', 'sticker', 'dialog', 'alert', 'check'].map((key) =>
       px(property(dna, theme, `--radius-${key}`)),

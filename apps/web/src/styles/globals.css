@@ -14,6 +14,13 @@
     scroll-padding-top: 4.5rem;
   }
 
+  /* The visitor's home page has a bar that floats at the top, 80 px down at its lower edge: while it is there the page keeps 104 px
+     above whatever the browser scrolls to - a jump from the bar's links, a Tab, the skip link - so that a focused element is
+     never under it (WCAG 2.4.11). */
+  html:has([data-visitor-bar]) {
+    scroll-padding-top: 6.5rem;
+  }
+
   /* The page's own colour, font and focus ring are in dna/tokens.css, in the same layer. */
   body {
     @apply min-h-dvh;

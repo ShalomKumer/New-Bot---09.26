@@ -57,6 +57,12 @@
   --font-display: 'Suez One', Georgia, serif;
   --text-display: 1.944rem;
   --text-display--line-height: 1.1;
+  /* The big heading of the visitor's home page and nothing else (the owner, 2026-12-10, docs/design/home.md): 46 px on a narrow screen
+     and 88 px from 720 px, two sizes and no `clamp()` between them. It is set apart from the scale above on purpose. */
+  --text-hero: 5.5rem;
+  --text-hero--line-height: 1.04;
+  --text-hero-sm: 2.875rem;
+  --text-hero-sm--line-height: 1.08;
   --text-title: 1.62rem;
   --text-title--line-height: 1.2;
   --text-section: 1.35rem;
