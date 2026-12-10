@@ -7,6 +7,7 @@ import { HELP_END, HELP_INDEX_LABEL } from '../../help/pageContent.js';
 import { createFakeAuthClient, sampleUser, unauthorized } from '../../test/fakeAuthClient.js';
 import { crossing, FakeObserver } from '../../test/fakeObserver.js';
 import { renderApp } from '../../test/render.js';
+import { expectServiceNotice } from '../../test/serviceNotice.js';
 import { HelpPage } from './HelpPage.js';
 
 const renderPage = (client = createFakeAuthClient()) =>
@@ -31,12 +32,12 @@ afterEach(() => {
 });
 
 describe('HelpPage: the head and the stop box (docs/design/help-contact.md, round 1)', () => {
-  it('has one heading of the first level, the title, and the notice about the draft', () => {
+  it('has one heading of the first level, the title, and the service notice while its switch is on', () => {
     renderPage();
 
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('heading', { level: 1, name: 'עזרה' })).toBeInTheDocument();
-    expect(screen.getByText(HELP_NOTICE ?? '')).toBeInTheDocument();
+    expectServiceNotice(HELP_NOTICE);
   });
 
   it('puts the answer for when everything goes wrong first, in a region named by its question, with its words whole', () => {

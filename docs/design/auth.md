@@ -89,7 +89,8 @@ link that is not valid or has expired, a new link sent (and the 60-second wait),
 - **The fix opens inside the same card**, under a thin line: the character hops once, looks at the field and shuts its
   eyes for the password; Escape or "ביטול" closes it and focus goes back to "הכתובת שגויה?".
 - **The header of someone signed in but not verified**: the name (plain text, not a link, hidden on a phone) and "התנתקות",
-  with no links into the product. A sign-out that failed is shown as an alert under the header, never as done (S9).
+  with no links into the product. A sign-out that failed is shown as an alert under the header, never as done (S9). **Since 2026-12-10**
+  the sign-out leaves the bar on a narrow screen and is the last row of the menu (`docs/design/home.md`, "The signed-in header").
 
 ### 2. The two-factor code at sign-in (`/login/2fa`, approved 2026-10-18)
 
@@ -194,7 +195,7 @@ Each was decided on one page and holds for every sign-in page, and for any later
   `aria-hidden` beside words, the character hidden from assistive technology and still under reduced motion.
 - **Fixed in this branch**: on the verify page the signed-in header did not fit at 320 px (the site's name, "התנתקות" and
   the theme button). Under 360 px the site's name is now hidden from the eye only (the link keeps its accessible name); the
-  mark stays and the word "התנתקות" never goes.
+  mark stays and the word "התנתקות" never goes. (Superseded on 2026-12-10: below the width where the links sit in the bar, the sign-out is the last row of the menu; `docs/design/home.md`, "The signed-in header".)
 - **For stage 4, when the pages are built** (no design change):
   - One information alert for the whole site; on the drawings the verify page and the new-password page styled it
     differently.

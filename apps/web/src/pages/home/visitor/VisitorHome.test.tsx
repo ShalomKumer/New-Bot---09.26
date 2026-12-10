@@ -7,9 +7,9 @@ import {
   HOME_NOTICE,
   HOME_STEPS,
 } from '../../../home/content.js';
-import { RISK } from '../../../legal/risk.js';
 import { LEGAL_PATHS } from '../../../lib/legalPaths.js';
 import { renderApp } from '../../../test/render.js';
+import { expectServiceNotice } from '../../../test/serviceNotice.js';
 import { PRICE_WORDS, PROMISES } from '../../../test/words.js';
 import { VisitorHome } from './VisitorHome.js';
 
@@ -62,17 +62,16 @@ describe('VisitorHome (docs/design/home.md, round 1: "שער" with the taped ste
     expect(card.textContent).toContain(HOME_LEAD);
   });
 
-  it('says the service is being built, before anything else is promised', async () => {
+  it('shows the service notice only while its switch holds a text, and then above everything that invites a visitor in', async () => {
     await renderVisitor();
 
-    expect(HOME_NOTICE).not.toBeNull();
-    const notice = within(screen.getByRole('main')).getByText(HOME_NOTICE ?? '');
-    expect(notice).toBeVisible();
+    expectServiceNotice(HOME_NOTICE, within(screen.getByRole('main')));
+    if (HOME_NOTICE === null) return;
 
-    // Above the lead, the buttons and the risk: a visitor reads it before anything invites them in.
+    // Above the lead and the buttons: a visitor reads it before anything invites them in.
+    const notice = screen.getByText(HOME_NOTICE);
     const register = screen.getByRole('link', { name: 'הרשמה' });
-    const risk = screen.getByRole('region', { name: HOME_HEADINGS.risk });
-    for (const later of [lead(), register, risk]) {
+    for (const later of [lead(), register]) {
       expect(notice.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
   });
@@ -86,24 +85,14 @@ describe('VisitorHome (docs/design/home.md, round 1: "שער" with the taped ste
     expect(sentence.textContent).toBe(HOME_LEAD);
   });
 
-  it('shows the risk disclosure’s own summary in a straight serious note, linked to the whole text, between the way in and the explanation', async () => {
+  // The owner took the risk card off this page on 2026-12-10; the risk is still told here, in the facts, and in the footer's link.
+  it('has no risk card under the way in, and the facts still say that trading carries a risk of loss', async () => {
     await renderVisitor();
 
-    const risk = screen.getByRole('region', { name: HOME_HEADINGS.risk });
-    expect(within(risk).getByText(RISK.summary)).toBeVisible();
-    const link = within(risk).getByRole('link', { name: 'לגילוי הסיכונים המלא' });
-    expect(link).toHaveAttribute('href', '/legal/risk');
-    // The target is at least 44 px (rule 8 of docs/design.md).
-    expect(link).toHaveClass('min-h-11');
-    // The serious zone: a note with a warning icon and no character, no sticker, no tilt, no tape.
-    const note = within(risk).getByRole('note');
-    expect(note.className).not.toMatch(/rotate|before:/);
-
-    // The order a reader meets it in: the buttons, then the risk, then how it works.
-    const register = screen.getByRole('link', { name: 'הרשמה' });
-    const how = screen.getByRole('heading', { level: 2, name: HOME_HEADINGS.how });
-    expect(register.compareDocumentPosition(risk) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(risk.compareDocumentPosition(how) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'הסיכון' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'לגילוי הסיכונים המלא' })).not.toBeInTheDocument();
+    const facts = within(screen.getByRole('region', { name: HOME_HEADINGS.facts }));
+    expect(facts.getByText(/כרוך בסיכון להפסד/)).toBeVisible();
   });
 
   it('explains how it works in exactly three numbered steps, on taped cards that lean a little', async () => {
@@ -172,17 +161,12 @@ describe('VisitorHome (docs/design/home.md, round 1: "שער" with the taped ste
     for (const href of hrefs) expect(OPEN_TO_A_VISITOR, String(href)).toContain(href);
   });
 
-  it('has one h1 and four h2 sections, each labelled by its heading, and every list says it is a list', async () => {
+  it('has one h1 and three h2 sections, each labelled by its heading, and every list says it is a list', async () => {
     await renderVisitor();
 
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    expect(headings).toEqual([
-      HOME_HEADINGS.risk,
-      HOME_HEADINGS.how,
-      HOME_HEADINGS.facts,
-      HOME_HEADINGS.help,
-    ]);
+    expect(headings).toEqual([HOME_HEADINGS.how, HOME_HEADINGS.facts, HOME_HEADINGS.help]);
     for (const name of headings) {
       expect(screen.getByRole('region', { name: name ?? '' })).toBeInTheDocument();
     }

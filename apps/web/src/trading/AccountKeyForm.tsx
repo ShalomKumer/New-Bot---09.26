@@ -9,6 +9,7 @@ import { Input } from '../dna/ui/fields/Input.js';
 import type { RealMoneyProofInput } from '../api/botsClient.js';
 import { useFocusFirstInvalid } from '../hooks/useFocusFirstInvalid.js';
 import { useRedirectOnEmailNotVerified } from '../hooks/useRedirectOnEmailNotVerified.js';
+import { API_KEY_FIELD_PROPS, API_SECRET_FIELD_PROPS } from '../lib/keyFieldProps.js';
 import {
   validateApiKey,
   validateApiSecret,
@@ -204,7 +205,7 @@ export const AccountKeyForm = ({
         label="מפתח API"
         name="apiKey"
         dir="ltr"
-        autoComplete="off"
+        {...API_KEY_FIELD_PROPS}
         value={values.apiKey}
         onChange={update('apiKey')}
         error={errors.apiKey}
@@ -214,7 +215,7 @@ export const AccountKeyForm = ({
         label="סוד API"
         type="password"
         name="apiSecret"
-        autoComplete="off"
+        {...API_SECRET_FIELD_PROPS}
         value={values.apiSecret}
         onChange={update('apiSecret')}
         error={errors.apiSecret}
