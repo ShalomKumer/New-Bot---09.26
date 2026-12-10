@@ -43,7 +43,7 @@ describe('SiteFooter', () => {
   it('makes every link 44 px high, so it can be pressed and its neighbours do not overlap (rule 8)', () => {
     renderApp(<SiteFooter />);
 
-    for (const link of screen.getAllByRole('link')) expect(link).toHaveClass('min-h-11', 'px-3');
+    for (const link of screen.getAllByRole('link')) expect(link).toHaveClass('min-h-11');
   });
 
   it('ends with the year, as a number inside the Hebrew text, and the name of the site', () => {

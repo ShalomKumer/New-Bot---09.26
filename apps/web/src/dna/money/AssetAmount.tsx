@@ -30,7 +30,7 @@ export const AssetAmount = ({ value, asset, quantity = false }: AssetAmountProps
   return (
     <span>
       {amount.belowLastDigit && <>{LESS_THAN}</>}
-      <bdi className="num">
+      <bdi className="num whitespace-nowrap">
         {amount.text} {asset}
       </bdi>
     </span>

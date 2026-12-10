@@ -12,7 +12,7 @@ export interface HiddenAmountProps {
  */
 export const HiddenAmount = ({ asset }: HiddenAmountProps) => (
   <span>
-    <bdi className="num">
+    <bdi className="num whitespace-nowrap">
       <span aria-hidden="true">•••••</span> {asset}
     </bdi>
     <span className="sr-only">{AMOUNT_HIDDEN}</span>

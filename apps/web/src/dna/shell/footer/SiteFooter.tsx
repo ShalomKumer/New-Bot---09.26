@@ -15,10 +15,10 @@ const LEGAL_LINKS = [
   [ACCESSIBILITY_PATH, 'הצהרת נגישות'],
 ] as const;
 
-// Each link is 44 px high and its neighbours do not overlap (rule 8 of docs/design.md). The words are the foot's `text` token: `ink` on the
+// Each link is 44 px high and its neighbours are above and below it in a column, never beside it (rule 8 of docs/design.md). The words are the foot's `text` token: `ink` on the
 // light page, and on the dark band the band's own paper - so the contrast is that of the band in each theme and no tint is mixed in.
 const link =
-  'press-motion inline-flex min-h-11 items-center rounded-full px-3 underline underline-offset-4 hover:bg-surface-2/60 dark:hover:bg-paper/10';
+  'press-motion inline-flex min-h-11 items-center underline decoration-1 underline-offset-4 hover:decoration-2';
 
 /** A column of links under its name. The navigation carries the name for a screen reader; the name is plain text, so no page gains headings from its foot. */
 const LinkColumn = ({

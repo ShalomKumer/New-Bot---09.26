@@ -29,7 +29,7 @@ export const SignedAmount = ({ value, asset }: SignedAmountProps) => {
   if (amount.sign === 'zero') {
     return (
       <span className="inline-flex flex-wrap items-baseline gap-x-2">
-        <bdi className="num">
+        <bdi className="num whitespace-nowrap">
           {amount.text} {asset}
         </bdi>
         <span className="text-small font-medium text-muted">{RESULT_WORDS.zero}</span>
@@ -50,7 +50,7 @@ export const SignedAmount = ({ value, asset }: SignedAmountProps) => {
         <span className="text-small font-medium">
           {gain ? RESULT_WORDS.gainBelow : RESULT_WORDS.lossBelow}
         </span>
-        <bdi className="num">
+        <bdi className="num whitespace-nowrap">
           {amount.text} {asset}
         </bdi>
       </span>
@@ -60,7 +60,7 @@ export const SignedAmount = ({ value, asset }: SignedAmountProps) => {
   return (
     <span className={`inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 ${tone}`}>
       <Arrow className="size-[1em]" />
-      <bdi className="num">
+      <bdi className="num whitespace-nowrap">
         {gain ? '+' : MINUS_SIGN}
         {amount.text} {asset}
       </bdi>

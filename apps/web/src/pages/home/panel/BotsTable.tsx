@@ -22,8 +22,8 @@ import { numbersById } from './homeMoney.js';
 import type { HomeNumbersLoad } from './useHomeNumbers.js';
 
 const HEAD =
-  'border-b border-line bg-surface-2 px-4 py-3 text-start text-small font-semibold text-muted';
-const CELL = 'border-b border-line px-4 py-3.5 text-start align-top group-last:border-b-0';
+  'border-b border-line bg-surface-2 px-3 py-3 text-start text-small font-semibold text-muted';
+const CELL = 'border-b border-line px-3 py-3.5 text-start align-top group-last:border-b-0';
 
 /**
  * The bots on the real exchange as a TABLE, from 720 px (docs/design/home.md, the home of 2026-12-10): one row of the same shape for one bot
@@ -78,7 +78,7 @@ export const BotsTable = ({
                 <th scope="row" className={`${CELL} font-normal`}>
                   <BotIdentity connection={connection} title="span" />
                 </th>
-                <td className={CELL}>
+                <td className={`${CELL} whitespace-nowrap`}>
                   <BotStatePill state={botStateOf(connection)} />
                 </td>
                 <td className={CELL}>
