@@ -10,6 +10,7 @@ import type { Env } from '../../platform/env.js';
 import type { Logger } from '../../platform/logger.js';
 import { webhookSecretContext } from '../bots/bot.helpers.js';
 import { BotModel } from '../bots/bot.model.js';
+import { alertNamesStrategyPair } from './alert-ticker.js';
 import { secretsMatch, spendComparison } from './secret-check.js';
 import { recordSignal } from './signal-writer.js';
 import { WebhookRefusal } from './webhook-refusal.js';
@@ -83,7 +84,9 @@ export const createWebhookService = ({
       if (!botAcceptsSignals(strategy.status as BotStatus)) {
         throw new WebhookRefusal('strategy_not_active', named);
       }
-      if (alert.ticker !== strategy.symbol) throw new WebhookRefusal('symbol_mismatch', named);
+      if (!alertNamesStrategyPair(alert.ticker, strategy.symbol)) {
+        throw new WebhookRefusal('symbol_mismatch', named);
+      }
 
       const receivedAt = now();
       const freshness = checkAlertFreshness(new Date(alert.time), receivedAt);
