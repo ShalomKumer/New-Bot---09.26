@@ -70,7 +70,10 @@ describe('ForgotPasswordPage', () => {
 
     await sendFor('  dana@example.com ');
 
-    expect(client.requestPasswordReset).toHaveBeenCalledExactlyOnceWith('dana@example.com');
+    expect(client.requestPasswordReset).toHaveBeenCalledExactlyOnceWith(
+      'dana@example.com',
+      undefined,
+    );
     expect(await inPage().findByText(/אם יש חשבון עם הכתובת/)).toHaveTextContent(
       'אם יש חשבון עם הכתובת dana@example.com, שלחנו אליה קישור לאיפוס הסיסמה.',
     );
@@ -101,7 +104,7 @@ describe('ForgotPasswordPage', () => {
 
     await userEvent.click(resendButton());
     expect(client.requestPasswordReset).toHaveBeenCalledTimes(2);
-    expect(client.requestPasswordReset).toHaveBeenLastCalledWith('dana@example.com');
+    expect(client.requestPasswordReset).toHaveBeenLastCalledWith('dana@example.com', undefined);
     expectUnavailable(resendButton());
   });
 
@@ -238,7 +241,7 @@ describe('ForgotPasswordPage - the card of the new look (docs/design/auth.md, pa
     await userEvent.click(submit());
 
     await inPage().findByText('dana@example.com');
-    expect(client.requestPasswordReset).toHaveBeenLastCalledWith('dana@example.com');
+    expect(client.requestPasswordReset).toHaveBeenLastCalledWith('dana@example.com', undefined);
   });
 
   it('has Or sad when the address is refused or the server cannot be reached, and the submit is the one orange button', async () => {

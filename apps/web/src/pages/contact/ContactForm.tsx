@@ -7,6 +7,7 @@ import { Alert } from '../../dna/ui/feedback/Alert.js';
 import { Input } from '../../dna/ui/fields/Input.js';
 import { Select } from '../../dna/ui/fields/Select.js';
 import { Textarea } from '../../dna/ui/fields/Textarea.js';
+import { BotCheckBox } from '../../dna/form/BotCheckBox.js';
 import { LegalLink } from '../../dna/form/LegalLink.js';
 import { Num } from '../../dna/ui/Num.js';
 import {
@@ -54,6 +55,7 @@ export type ContactFormProps = Pick<
   | 'formError'
   | 'submitting'
   | 'formRef'
+  | 'botCheck'
   | 'handleSubmit'
   | 'setEmail'
   | 'setTopic'
@@ -70,6 +72,7 @@ export const ContactForm = ({
   formError,
   submitting,
   formRef,
+  botCheck,
   handleSubmit,
   setEmail,
   setTopic,
@@ -153,6 +156,8 @@ export const ContactForm = ({
       />
 
       <Notice visitor={user === null} />
+
+      {user === null && <BotCheckBox control={botCheck} />}
 
       <Button type="submit" loading={submitting} className="w-full">
         {CONTACT_FIELDS.submit}

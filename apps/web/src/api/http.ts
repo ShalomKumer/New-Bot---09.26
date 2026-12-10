@@ -81,6 +81,8 @@ export interface HttpRequestOptions {
   readonly rawBody?: HttpRawBody;
   /** Sign-in routes answer 401 on their own terms; a refresh there would be noise. */
   readonly refreshOnUnauthorized?: boolean;
+  /** Extra headers of this one request: the proof of a public form's bot check is the only one in use. */
+  readonly headers?: Readonly<Record<string, string>> | undefined;
 }
 
 /**
@@ -110,7 +112,7 @@ export const createHttpClient = ({
 
   const send = async (
     path: string,
-    { method, body, rawBody }: HttpRequestOptions,
+    { method, body, rawBody, headers }: HttpRequestOptions,
   ): Promise<Response> => {
     try {
       return await fetchImpl(`${baseUrl}${path}`, {
@@ -121,6 +123,7 @@ export const createHttpClient = ({
         cache: 'no-store',
         headers: {
           Accept: 'application/json',
+          ...headers,
           ...(rawBody !== undefined
             ? { 'Content-Type': rawBody.contentType }
             : body !== undefined

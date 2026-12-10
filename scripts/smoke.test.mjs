@@ -166,6 +166,27 @@ describe('the smoke test of a running site', () => {
     assert.deepEqual(failures(checks), [
       'the gate’s refusal: a content security policy without inline script or a wildcard',
     ]);
+
+    // Cloudflare's Turnstile host is let in (docs/bot-check.md); any other host in `script-src` is not.
+    const withHost = (host) => () =>
+      new Response(null, {
+        status: 401,
+        headers: {
+          ...SECURITY,
+          'www-authenticate': 'Basic realm="site"',
+          'content-security-policy': `default-src 'self'; script-src 'self' ${host}; frame-ancestors 'none'`,
+        },
+      });
+    const run = (host) =>
+      runSmoke({
+        base: 'https://site.test',
+        fetchImpl: site({ 'GET https:///': withHost(host) }),
+        gate: null,
+      });
+    assert.deepEqual(failures(await run('https://challenges.cloudflare.com')), []);
+    assert.deepEqual(failures(await run('https://cdn.example.com')), [
+      'the gate’s refusal: a content security policy without inline script or a wildcard',
+    ]);
   });
 
   it('fails when the server names itself', async () => {

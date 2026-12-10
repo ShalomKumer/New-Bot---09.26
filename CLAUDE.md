@@ -191,6 +191,14 @@ The user's full Git standards (2026-11-02) are `docs/git.md`; read it when a tas
   `cid`, one button with its link in full, the time in Israel time, the same footer, a plain-text twin; a button off the site is
   refused, and a test fails for a module that builds a raw mail or its HTML), then sent through `platform/mail/mailer.ts`; the
   console mailer refuses to run in production.
+- Bots at the public forms (iron rule S7, `docs/bot-check.md`): Cloudflare Turnstile on the registration, the password-reset request and the
+  visitor's contact form, and nowhere else - **never on the sign-in** (a person with a bot on real money must always be able to sign in and stop
+  it). The proof is the `x-bot-check` header, checked by `botCheck.gate(action)` AFTER the limiter and the body's validation (a typo costs no
+  proof and no call); a missing proof is `403 BOT_CHECK_FAILED`, Cloudflare unreachable or the key refused is `503 BOT_CHECK_UNAVAILABLE` (one
+  body for both, never "you failed"); in production both `TURNSTILE_*` keys are required to boot, and a proof must name the form's action and
+  the site's hostname. The site's CSP lets in `challenges.cloudflare.com` for `script-src` and `frame-src` and no other host (a test pins it), the
+  script loads only when one of the three forms is on the screen, and the policy says what Cloudflare receives but never that the check uses no
+  cookies (not verified). A new public form is checked the way `docs/bot-check.md` says.
 
 ## Iron rules (the user's, 2026-10-15 - for this project and every project after it)
 
@@ -346,6 +354,7 @@ Check the session's skill list at the start of every session for their exact ski
 - `docs/personal-data.md` — the map of the personal data the site holds (the base of data export and account deletion), the copy a person can download, and how an account is deleted.
 - `docs/web.md` — web app: dev proxy, routes and guards, API client, forms, test helpers.
 - `docs/design.md` — the approved DNA (palette with measured contrast, type, shape, the character, the rules), the look of the whole site; `docs/design/mascot.svg` is the character, and `docs/design/<area>.md` records each approved area (`auth.md`: the sign-in pages and the rules they set for the pages after them; `foundations.md`: how the DNA enters the code, stage 4).
+- `docs/bot-check.md` — the check that keeps bots out of the registration, the reset request and the visitor's contact form: Cloudflare Turnstile, the proof header, the outcomes (403, and one 503 for Cloudflare down or a key refused), why the sign-in is not checked, the CSP entry, the policy text, the dummy keys, and what was not verified.
 - `docs/deploy.md` — putting the site on a server (stage 7, pulled forward): the files of `deploy/`, ADR-6 (one site, the testnet allowed by two variables, the gate, IPv4 only), what was run and what was not, the steps the owner does in order, the restore that is tried, the known limits.
 - `docs/engine.md` — the engine (stage 5): the decisions of 2026-11-22, the alert contract, the path from a signal to an order, manual mode and its proposals, the rules every branch keeps, ADR-3 (the queue in MongoDB, the worker its own process) and the map of the stage's branches.
 - `docs/bots-connections.md` — strategies and users' bots (each with its own sub-account): routes, rules, the decision, error codes.

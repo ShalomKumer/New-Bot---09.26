@@ -60,6 +60,11 @@ const PUBLISHED: Readonly<Record<LegalDocument, readonly { version: string; sha2
       version: '2026-12-09',
       sha256: 'cd69a1fd40a5f41b29a92b9d6c9c80159c2bb4e2ced96ea3fd2dc5339a23621f',
     },
+    // Cloudflare's Turnstile on the registration, the reset request and the visitor's contact form: what it receives, why, that the site keeps no result of it, and what is not known of its browser storage - iron rules L1, L3, L6, H1. The version is the day after the one in force because 2026-12-09 was already published to a running server.
+    {
+      version: '2026-12-10',
+      sha256: '52e39fcca20f37c5705fbcc64f3f14bd6491f96c96a3d59c869a15ac8ece41f8',
+    },
   ],
   risk: [
     {

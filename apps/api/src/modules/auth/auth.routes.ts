@@ -2,6 +2,7 @@ import { Router } from 'express';
 import type { Env } from '../../platform/env.js';
 import type { Logger } from '../../platform/logger.js';
 import type { LetterMailer } from '../../platform/mail/letter/letter-mailer.js';
+import type { BotCheck } from '../../platform/security/bot-check/bot-check.js';
 import { requireJsonBody, validateBody } from '../../platform/http/validate.js';
 import {
   loginSchema,
@@ -42,6 +43,8 @@ export interface AuthRouterDependencies {
   readonly mailer: LetterMailer;
   /** Absent when Google sign-in is not configured: its routes then simply do not exist. */
   readonly googleClient?: GoogleOAuthClient | undefined;
+  /** The bot check in front of the two public forms of this router: registering and asking for a password reset (never signing in). */
+  readonly botCheck: BotCheck;
 }
 
 /** Builds the router of `/api/auth`: registering, signing in and out, renewing, and the flows that hang off them. */
@@ -50,6 +53,7 @@ export const createAuthRouter = ({
   logger,
   mailer,
   googleClient,
+  botCheck,
 }: AuthRouterDependencies): Router => {
   const service = createAuthService({ env, logger });
   const verification = createEmailVerificationService({ env, logger, mailer });
@@ -86,7 +90,10 @@ export const createAuthRouter = ({
     createEmailVerificationRouter({ env, service: verification, requireAuth }),
   );
 
-  router.use('/password-reset', createPasswordResetRouter({ env, logger, service: passwordReset }));
+  router.use(
+    '/password-reset',
+    createPasswordResetRouter({ env, logger, service: passwordReset, botCheck }),
+  );
 
   router.use(
     '/2fa',
@@ -98,6 +105,8 @@ export const createAuthRouter = ({
     limiter(env, 5, 60),
     requireJsonBody,
     validateBody(registerSchema),
+    // After the shape is checked, so a typo costs the visitor no proof; before anything is looked up or made.
+    botCheck.gate('register'),
     async (req, res) => {
       const meta = metaOf(req);
       const input = req.body as RegisterInput;

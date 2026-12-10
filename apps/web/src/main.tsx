@@ -11,6 +11,7 @@ import { createBotNumbersClient } from './api/botNumbersClient.js';
 import { createStrategySignalsClient } from './api/strategySignalsClient.js';
 import { createBotTradesClient } from './api/botTradesClient.js';
 import { createBotsClient } from './api/botsClient.js';
+import { createBotCheckClient } from './api/botCheckClient.js';
 import { createContactClient } from './api/contactClient.js';
 import { createHttpClient } from './api/http.js';
 import { createProposalsClient } from './api/proposalsClient.js';
@@ -34,6 +35,7 @@ const adminAuditClient = createAdminAuditClient({ http });
 const adminConsentsClient = createAdminConsentsClient({ http });
 const adminMessagesClient = createAdminMessagesClient({ http });
 const contactClient = createContactClient({ http });
+const botCheckClient = createBotCheckClient({ http });
 const threadsClient = createThreadsClient({ http });
 const proposalsClient = createProposalsClient({ http });
 const heldOrdersClient = createHeldOrdersClient({ http });
@@ -52,6 +54,7 @@ const router = createAppRouter({
   adminConsentsClient,
   adminMessagesClient,
   contactClient,
+  botCheckClient,
   threadsClient,
   proposalsClient,
   heldOrdersClient,
