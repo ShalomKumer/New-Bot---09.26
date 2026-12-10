@@ -210,7 +210,8 @@ the alert:
 2. **Every refusal looks the same from outside.** An unknown key, a wrong secret and a strategy that is not `active` get the same answer
    (one status, one code). The reason is written to the security log only. The secret is decrypted and compared in constant time.
 3. **The values must match the strategy and the clock:**
-   - `ticker` must be the strategy's own symbol;
+   - `ticker` must name the strategy's pair: its own symbol, or - for a strategy priced in USDT - its coin followed by any kind of dollar
+     (below, "The alert's dollar");
    - `action` is `buy` or `sell`;
    - `price` is a decimal string above zero (it stays a string);
    - `time` is no older than a few minutes and not in the future beyond a small clock skew (the constant is set in the intake's plan).
@@ -234,6 +235,26 @@ the alert:
 12. **The local sender** (a `pnpm` script, named in the intake's plan) builds the same body from the shared schema. It reads the secret
     from an environment variable, never from an argument, because arguments stay in the shell's history. It refuses to run in
     production.
+
+### The alert's dollar (`feature/alert-usd-ticker`, 2026-12-10)
+
+**The owner's decision (2026-12-10):** one coin per strategy, every strategy trades its coin against USDT, and the kind of dollar the
+alert's chart is priced in does not matter - his alerts may say `ADAUSDY`, `BNBUSDC`, `DOGEUSDF` or `SOLUSDD`. He chose this over an alert
+that names the coin itself (one strategy buying whatever coin the alert asks for), which would have mixed coins in one sub-account,
+broken the rule that a buy waiting and a sell arriving cancel each other, and let a leaked alert secret make every follower's bot buy any
+coin.
+
+- **The rule** (`modules/webhooks/alert-ticker.ts`, `alertNamesStrategyPair`): the strategy's own symbol, always; and for a strategy whose
+  symbol ends in `USDT`, its coin followed by `USD` and at most one letter or digit (`USD`, `USDT`, `USDC`, `USDD`, `USDY`, `USDF`, `USDS`,
+  `USD1`, ...). A strategy priced in anything else keeps the exact match.
+- **Refused as before (`symbol_mismatch`):** another coin; a coin whose name only starts with the strategy's (`ETHFIUSDT` for `ETHUSDT`,
+  `BTCDOMUSD` for `BTCUSDT`); a price in anything that is not a dollar (`BTCEUR`, `BTCTRY`, `ETHBTC`); a longer ending (`BTCUSDTT`,
+  `BTCFDUSD`). The ending is closed on purpose: "any letters" would let another coin through.
+- **A check, nothing more.** The signal keeps the strategy's own symbol and `rawPayload` keeps the alert as it came; the order's pair, its
+  size and the balance it reads come from the exchange's rules for the strategy's symbol (`getSymbolRules`), never from the alert's letters.
+- **Known limits:** the alert's `price` is the price of the chart it came from, so a manual proposal's card and the signal history show a
+  dollar price that can differ a little from Binance's (the order itself is a market order at Binance's price). Two alerts of the same
+  strategy, action and moment from two charts (`BTCUSD` and `BTCUSDT`) are one signal: the `dedupeKey` holds no ticker.
 
 ### What `feature/engine-intake` built (2026-11-22)
 

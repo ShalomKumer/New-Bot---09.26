@@ -99,7 +99,8 @@ Everything with a password, a payment or a verification code is done by the user
   path is singular, and the message has `strategyKey`, `symbol` and `timestamp`). Before that name is pointed at this server, decide what happens
   to the old site, and to the alerts that still hold its address. An alert of this platform is different in three ways: the path
   (`/api/webhooks/tradingview`), the fields (`key`, `ticker`, `time`, `price`, `action`, `secret`) and the secret; the create page of a strategy shows
-  the exact message to paste. The `ticker` must be the strategy's own symbol, so an alert on a `ADAUSD` chart does not fit an `ADAUSDT` strategy.
+  the exact message to paste. The `ticker` must name the strategy's pair: since `feature/alert-usd-ticker` (2026-12-10) an alert on an `ADAUSD`
+  or `ADAUSDC` chart fits an `ADAUSDT` strategy, and one on `ADAEUR` or another coin does not (`docs/engine.md`, "The alert's dollar").
   The old alert's message in the screenshot held a secret in full: if it is still valid on the old server, replace it there.
 
 ### 1. Accounts
