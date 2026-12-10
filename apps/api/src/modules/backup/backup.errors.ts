@@ -6,7 +6,9 @@ export type BackupErrorCode =
   | 'counts-differ'
   | 'target-not-empty'
   | 'copy-too-large'
-  | 'upload-failed';
+  | 'upload-failed'
+  | 'bad-key-file'
+  | 'bad-arguments';
 
 /** The facts of a refused upload that are safe to log: the HTTP status and S3's own short error code, never the headers or the body. */
 export interface UploadDetail {
