@@ -86,14 +86,14 @@ const rendered = (entry: CatalogEntry) => ({ entry, email: renderLetter(entry.le
 describe('the twenty-seven mails, as the table of docs/design/emails.md has them', () => {
   const all = everyLetter().map(rendered);
 
-  it('are twenty-seven, one per row, with one happy Or, thirteen calm and thirteen without', () => {
+  it('are twenty-seven, one per row, with one happy Or, fourteen calm and twelve without', () => {
     expect(all.map(({ entry }) => entry.row)).toEqual(
       Array.from({ length: 27 }, (_, at) => at + 1),
     );
     const faces = all.map(({ entry }) => entry.or);
     expect(faces.filter((face) => face === 'happy')).toHaveLength(1);
-    expect(faces.filter((face) => face === 'calm')).toHaveLength(13);
-    expect(faces.filter((face) => face === null)).toHaveLength(13);
+    expect(faces.filter((face) => face === 'calm')).toHaveLength(14);
+    expect(faces.filter((face) => face === null)).toHaveLength(12);
   });
 
   describe.each(all)('row $entry.row: $entry.name', ({ entry, email }) => {

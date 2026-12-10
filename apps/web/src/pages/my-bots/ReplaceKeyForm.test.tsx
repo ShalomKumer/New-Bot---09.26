@@ -51,6 +51,20 @@ describe('ReplaceKeyForm', () => {
     expect(description).toHaveAccessibleDescription(/המפתח הישן יישאר תקף בבורסה/);
   });
 
+  // A browser must not put the saved login of this site into an exchange key: the secret says it is a new password.
+  it('keeps the browser and the password managers from filling the saved e-mail and password into the key and the secret', () => {
+    renderForm();
+
+    const key = screen.getByLabelText('מפתח API חדש');
+    const secret = screen.getByLabelText('סוד API חדש');
+    expect(key).toHaveAttribute('autocomplete', 'off');
+    expect(secret).toHaveAttribute('autocomplete', 'new-password');
+    for (const field of [key, secret]) {
+      expect(field).toHaveAttribute('data-1p-ignore');
+      expect(field).toHaveAttribute('data-lpignore', 'true');
+    }
+  });
+
   it('puts focus on the key field, and keeps the secret masked', () => {
     renderForm();
 

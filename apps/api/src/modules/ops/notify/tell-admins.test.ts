@@ -124,11 +124,16 @@ describe('the two letters', () => {
     expect(problemEndedLetter(admin, problem, AT).subject).toBe(`התקלה נגמרה: ${title}`);
   });
 
-  it('carry no button and no Or', () => {
+  it('carry no button', () => {
     for (const build of [problemStartedLetter, problemEndedLetter]) {
-      const letter = build(admin, ENGINE, AT);
-      expect(letter.action).toBeUndefined();
-      expect(letter.or).toBeNull();
+      expect(build(admin, ENGINE, AT).action).toBeUndefined();
     }
+  });
+
+  // The owner, 2026-12-10: Or in the mail that says it is over - the calm face, never the happy one (the welcome's) - and none in
+  // the mail that says it began.
+  it('put Or, calm, in the mail that a problem is over, and no Or in the mail that it began', () => {
+    expect(problemStartedLetter(admin, ENGINE, AT).or).toBeNull();
+    expect(problemEndedLetter(admin, ENGINE, AT).or).toBe('calm');
   });
 });

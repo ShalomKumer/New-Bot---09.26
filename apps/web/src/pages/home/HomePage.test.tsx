@@ -6,6 +6,7 @@ import { botOf } from '../../test/everyBot.js';
 import { createFakeAuthClient, sampleUser } from '../../test/fakeAuthClient.js';
 import { createFakeBotsClient } from '../../test/fakeBotsClient.js';
 import { renderApp } from '../../test/render.js';
+import { expectServiceNotice } from '../../test/serviceNotice.js';
 import { HomePage } from './HomePage.js';
 
 // Which page a person gets. The visitor's page is tested in `visitor/VisitorHome.test.tsx` and the control panel in
@@ -19,7 +20,7 @@ describe('HomePage - a visitor', () => {
     const main = within(screen.getByRole('main'));
     expect(main.getByRole('link', { name: 'הרשמה' })).toHaveAttribute('href', '/register');
     expect(main.getByRole('link', { name: 'התחברות' })).toHaveAttribute('href', '/login');
-    expect(main.getByText(HOME_NOTICE ?? '')).toBeVisible();
+    expectServiceNotice(HOME_NOTICE, main);
     // The title is set in an effect, a moment after the heading is in the page.
     await waitFor(() => expect(document.title).toBe('מסחר אוטומטי'));
   });
@@ -65,7 +66,7 @@ describe('HomePage - a signed-in person', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'שלום, דנה' })).toBeVisible();
     const main = within(screen.getByRole('main'));
     expect(await main.findByRole('heading', { level: 3 })).toBeVisible();
-    expect(main.getByText(HOME_NOTICE ?? '')).toBeVisible();
+    expectServiceNotice(HOME_NOTICE, main);
     expect(main.queryByRole('link', { name: 'הרשמה' })).not.toBeInTheDocument();
     expect(main.queryByRole('heading', { name: 'איך זה עובד' })).not.toBeInTheDocument();
     expect(botsClient.listConnections).toHaveBeenCalledTimes(1);
