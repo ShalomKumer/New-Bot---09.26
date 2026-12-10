@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { useMemoryMongo } from '../../../../test/helpers.js';
-import { storePulse } from '../../heartbeat/pulse.js';
+import { armPulse, storePulse } from '../../heartbeat/pulse.js';
 import { LOOP_SILENT_AFTER_MS, OPS_LOOPS } from '../../ops.constants.js';
 import { observeLoops } from './silent-loops.js';
 
@@ -47,6 +47,31 @@ describe('the copy of the database, in the loops that are watched', () => {
     expect(unsureBackup(young)).toBe(true);
     const old = await observeLoops({ now: NOW, watchingSince: ago(26 * HOUR + 1) });
     expect(silentBackup(old)).toBe(true);
+  });
+
+  it('with no copy ever, counts the silence from the moment the loop first ran, so a restart of the API cannot keep it quiet', async () => {
+    await othersWell();
+    await armPulse('backup', ago(27 * HOUR));
+    // The API was restarted a minute ago: the watch is young, but the copy has been missing for 27 hours.
+    const result = await observeLoops({ now: NOW, watchingSince: ago(60_000) });
+    expect(silentBackup(result)).toBe(true);
+  });
+
+  it('with no copy ever and the loop armed less than 26 hours ago: not yet, and unsure rather than well', async () => {
+    await othersWell();
+    await armPulse('backup', ago(2 * HOUR));
+    const result = await observeLoops({ now: NOW, watchingSince: ago(30 * HOUR) });
+    expect(silentBackup(result)).toBe(false);
+    expect(unsureBackup(result)).toBe(true);
+  });
+
+  it('is well when a copy came after the loop was armed, however long ago it was armed', async () => {
+    await othersWell();
+    await armPulse('backup', ago(100 * HOUR));
+    await storePulse('backup', ago(HOUR));
+    const result = await observeLoops({ now: NOW, watchingSince: ago(60_000) });
+    expect(silentBackup(result)).toBe(false);
+    expect(unsureBackup(result)).toBe(false);
   });
 
   it('is judged exactly at the limit: 26 hours is still well', async () => {

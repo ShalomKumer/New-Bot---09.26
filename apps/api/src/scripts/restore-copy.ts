@@ -8,6 +8,7 @@ import { identityFromFileText } from '../modules/backup/restore/read-identity.js
 import { runRestore } from '../modules/backup/restore/run-restore.js';
 import { connectToDatabase, disconnectFromDatabase } from '../platform/db/connection.js';
 import { parseEnv } from '../platform/env.js';
+import { EnvValidationError } from '../platform/env/errors.js';
 import { createLogger } from '../platform/logger.js';
 
 /**
@@ -57,12 +58,24 @@ const main = async (): Promise<number> => {
   }
 };
 
+/**
+ * What is printed when the restore stops: a code and a fixed sentence for our own errors, the names-only message of a bad environment, and
+ * for anything else the error's name and the system's short code (ENOENT, ECONNREFUSED) - enough to tell a mistyped path from a database that
+ * cannot be reached, and never a line of the copy or the key.
+ */
+const describeStop = (error: unknown): string => {
+  if (error instanceof BackupError) return `${error.code}: ${error.message}`;
+  if (error instanceof EnvValidationError) return error.message;
+  if (error instanceof Error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    return `The restore stopped: ${error.name}${typeof code === 'string' ? ` (${code})` : ''}`;
+  }
+  return 'The restore stopped.';
+};
+
 main()
   .then((code) => process.exit(code))
   .catch((error: unknown) => {
-    // A code and a fixed sentence: never a line of the copy, never the key.
-    console.error(
-      error instanceof BackupError ? `${error.code}: ${error.message}` : 'The restore stopped.',
-    );
+    console.error(describeStop(error));
     process.exit(1);
   });

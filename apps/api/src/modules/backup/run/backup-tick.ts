@@ -1,7 +1,7 @@
 import type { mongo } from 'mongoose';
 import type { BackupSettings } from '../../../platform/env.js';
 import type { Logger } from '../../../platform/logger.js';
-import { readPulse, storePulse } from '../../ops/heartbeat/pulse.js';
+import { armPulse, readPulse, storePulse } from '../../ops/heartbeat/pulse.js';
 import { BACKUP_RETRY_AFTER_FAILURE_MS } from '../backup.constants.js';
 import { BackupError } from '../backup.errors.js';
 import type { CopyStore } from '../store/put-copy.js';
@@ -43,6 +43,8 @@ export const createBackupTick = ({
     const at = now();
     if (failedAt !== null && at.getTime() - failedAt < BACKUP_RETRY_AFTER_FAILURE_MS) return;
     try {
+      // The first look writes down that a copy is expected from now on, so a copy that never comes is counted from here.
+      await armPulse('backup', at);
       if (!isCopyDue({ now: at, lastCopyAt: await readPulse('backup') })) return;
       const { key, bytes } = await makeCopy({ db, settings, store, now });
       await storePulse('backup', now());

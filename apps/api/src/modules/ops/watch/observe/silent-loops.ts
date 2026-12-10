@@ -28,12 +28,15 @@ export const observeLoops = async ({
 
   for (const loop of loops) {
     const limit = LOOP_SILENT_AFTER_MS[loop];
-    const beatAt = rows.find((row) => row.loop === loop)?.beatAt.getTime();
+    const row = rows.find((candidate) => candidate.loop === loop);
+    const beatAt = row?.beatAt?.getTime();
     if (beatAt !== undefined && now.getTime() - beatAt <= limit) continue;
 
-    // The copy's pulse is judged on its own; with none at all, the silence starts when the watch did (a first deploy is not an alarm).
+    // The copy's pulse is judged on its own; with none at all, the silence starts when the loop first ran (`armedAt`, kept in the database, so
+    // that restarting the API every few hours cannot keep it quiet), and only when even that is missing, when this watch started (a first
+    // deploy is not an alarm).
     const quietSince = LOOPS_JUDGED_BY_THEIR_OWN_PULSE.includes(loop)
-      ? (beatAt ?? watchingSince.getTime())
+      ? (beatAt ?? row?.armedAt?.getTime() ?? watchingSince.getTime())
       : Math.max(beatAt ?? 0, watchingSince.getTime());
     const problem: Problem = { kind: 'loop_silent', loop };
     if (now.getTime() - quietSince > limit) found.push(problem);

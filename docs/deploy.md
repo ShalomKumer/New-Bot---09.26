@@ -272,9 +272,11 @@ A daily encrypted copy of the whole database in a bucket Atlas cannot reach. The
 release**: in production the API and the worker refuse to boot without them, so an update without them fails and `update.sh` starts the last good stack again.
 
 1. **The bucket** (the AWS account of step 1, a region next to the server): S3, Frankfurt (`eu-central-1`), a name of your own, **Block all public access** on,
-   **Bucket Versioning** on, default encryption on. A **lifecycle rule** on the prefix `copies/`: expire current versions after **29 days**, permanently delete
+   **Bucket Versioning** on, default encryption on, and **Object Lock** on **at creation**, with a **default retention of 30 days in Governance mode** (it is what keeps a
+   stolen server from overwriting a copy and having the lifecycle rule delete the real one; the upload-only key has no right to bypass it, you have). A **lifecycle rule** on the prefix `copies/`: expire current versions after **29 days**, permanently delete
    noncurrent versions **1 day** after they become noncurrent, remove expired delete markers, abort incomplete multipart uploads after 1 day. That is what the
-   privacy policy calls about 30 days; S3 applies a rule once a day, so a copy can stay a day longer.
+   privacy policy calls about 30 days; S3 applies a rule once a day, so a copy can stay a day longer. **Look after a month** that the oldest object is about 30 days old: the
+   policy's words rest on this rule and nothing in the code checks it.
 2. **The upload-only key:** an IAM user with no console access and one inline policy, `s3:PutObject` on `arn:aws:s3:::<the bucket>/copies/*` and nothing else (no
    get, list or delete), then one access key for it. A stolen server can then add a file and read or delete none.
 3. **The key pair of the copies, on your own machine, never on the server:** `age-keygen -o skm-backup.key` (age, <https://github.com/FiloSottile/age>, BSD-3). The
@@ -284,7 +286,10 @@ release**: in production the API and the worker refuse to boot without them, so 
    chat, a screenshot or git) and `BACKUP_AGE_RECIPIENT=` (the `age1...` public key). Then `bash deploy/update.sh`.
 5. **The first copy** is made by the worker at its first look after it starts (a few minutes), and then every day at 03:30 Israel time. See it: the worker's log
    (`bash deploy/compose.sh logs worker`) says "The daily copy of the database was made" with the key and the size, never a document; the object is in the bucket.
-   A refusal is logged by its code and its HTTP status (a 403 is the key or the policy), and tried again after an hour.
+   A refusal is logged by its code and its HTTP status (a 403 is the key or the policy), and tried again after an hour. If no copy ever reaches the bucket, every admin is
+   mailed about 26 hours after the worker's first start ("עותק הגיבוי לא נוצר"), whatever restarts happen meanwhile. **Do not wait for that mail the first time:** the upload
+   was never run against a real bucket with Object Lock, so look at the log a few minutes after the update, and if it says `upload-failed` with a status (a 400 or a 403),
+   fix the bucket or the policy at once. Then look at the object once with `aws s3api list-object-versions --bucket <the bucket> --prefix copies/`: one object, one version.
 6. **The restore that is tried** (the point of the branch): download that object with your own AWS access, load it into an empty cluster with `pnpm backup:restore`
    (`docs/database.md`, "Restoring a copy"), then `pnpm db:indexes` and `pnpm restore:check`. **Write the date in `docs/compliance.md`, row S8**, and delete the
    cluster. Until then S8 is _Partial_ and the copies are a hope.

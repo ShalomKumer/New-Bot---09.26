@@ -68,7 +68,7 @@ const PUBLISHED: Readonly<Record<LegalDocument, readonly { version: string; sha2
     // The daily encrypted copy of the whole database: where it goes (Amazon S3, Frankfurt), that the server cannot read it, that it is deleted after 30 days, and that an erased account stays in the copies made before until then - iron rules L1, L8, L9, H1. The version is the day after the one in force because 2026-12-10 may already have been published to a running server (the server is updated from `dev`).
     {
       version: '2026-12-11',
-      sha256: '69865577edc2432e70eddcd693d2a49a14ae207392cf5ab1291bb6efd2021c15',
+      sha256: 'dcffb2a91a7a7936d76da46b5a5370c47eb3be8967883dd4e66e689f394623a3',
     },
   ],
   risk: [

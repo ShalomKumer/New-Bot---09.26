@@ -21,7 +21,7 @@ const clock = () => {
 };
 
 const beatAtOf = async (loop: OpsLoop) =>
-  (await OpsHeartbeatModel.findOne({ loop }).lean())?.beatAt.getTime();
+  (await OpsHeartbeatModel.findOne({ loop }).lean())?.beatAt?.getTime();
 
 describe('the pulse of a loop', () => {
   it('is stored with the moment of the pass, one row per loop', async () => {

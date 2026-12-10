@@ -3,6 +3,7 @@ import mongoose, { mongo } from 'mongoose';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Logger } from '../../../platform/logger.js';
 import { useMemoryMongo } from '../../../test/helpers.js';
+import { OpsHeartbeatModel } from '../../ops/heartbeat/heartbeat.model.js';
 import { readPulse, storePulse } from '../../ops/heartbeat/pulse.js';
 import { BACKUP_RETRY_AFTER_FAILURE_MS } from '../backup.constants.js';
 import { BackupError } from '../backup.errors.js';
@@ -92,6 +93,18 @@ describe('the tick of the daily copy', () => {
     expect(opened.counts.probe_rows).toBe(1);
     expect(await readPulse('backup')).toEqual(new Date('2026-12-10T10:00:00Z'));
     expect(s.info).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes down the first moment a copy was expected, once, whether or not the first copy works', async () => {
+    const s = scene('2026-12-10T10:00:00Z');
+    s.failWith(new BackupError('upload-failed', 'x', { status: 403, s3Code: 'AccessDenied' }));
+    await s.tick();
+    s.works();
+    s.pass(BACKUP_RETRY_AFTER_FAILURE_MS);
+    await s.tick();
+    const row = await OpsHeartbeatModel.findOne({ loop: 'backup' }).lean();
+    expect(row?.armedAt).toEqual(new Date('2026-12-10T10:00:00Z'));
+    expect(row?.beatAt).toEqual(new Date('2026-12-10T11:00:00Z'));
   });
 
   it('makes nothing while the copy of the day is made, however many times it looks', async () => {

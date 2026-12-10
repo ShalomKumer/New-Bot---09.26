@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import type { BackupSettings } from '../../../platform/env.js';
-import { UPLOAD_PAUSES_MS } from '../backup.constants.js';
+import { UPLOAD_PAUSES_MS, UPLOAD_TIMEOUT_MS } from '../backup.constants.js';
 import { BackupError } from '../backup.errors.js';
 import { createS3CopyStore } from './put-copy.js';
 
@@ -43,12 +43,25 @@ describe('the S3 store', () => {
     expect(request.headers.get('content-type')).toBe('application/octet-stream');
   });
 
+  it('gives every try a time limit, so a connection that hangs cannot hold the copy loop for ever', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const { store, seen } = storeWith([new Response('', { status: 200 })]);
+    await store.put('copies/a.age', body);
+    expect(timeout).toHaveBeenCalledWith(UPLOAD_TIMEOUT_MS);
+    expect((seen[0] as Request).signal.aborted).toBe(false);
+    timeout.mockRestore();
+  });
+
   it('signs with the hash of the bytes, so S3 itself checks that they arrived whole', async () => {
     const { store, seen } = storeWith([new Response('', { status: 200 })]);
     await store.put('copies/a.age', body);
     const request = seen[0] as Request;
     expect(request.headers.get('x-amz-content-sha256')).toBe(
       createHash('sha256').update(body).digest('hex'),
+    );
+    // A bucket with Object Lock wants Content-MD5 (or a checksum header) on every upload; S3 checks the bytes against it.
+    expect(request.headers.get('content-md5')).toBe(
+      createHash('md5').update(body).digest('base64'),
     );
     const authorization = request.headers.get('authorization') ?? '';
     expect(authorization).toMatch(

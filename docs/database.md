@@ -141,11 +141,15 @@ and every sealed exchange key.
   pauses of 1 and 5 seconds for a timeout, a 429 or a 5xx, none for a refusal (a 403 is not helped by a retry). The key of a copy carries its own moment
   (`copies/YYYY/MM/skm-<moment>.jsonl.gz.age`): no copy overwrites another.
 - **An upload-only key** (`BACKUP_ACCESS_KEY_ID`, `BACKUP_SECRET_ACCESS_KEY`): an IAM user that may `s3:PutObject` under `copies/` and nothing else, so even a stolen
-  server cannot read, list or delete a copy. The bucket is versioned, public access blocked, and a lifecycle rule ends every copy about 30 days after it was made
-  (`docs/deploy.md`, 12b). The privacy policy says so (version 2026-12-11).
+  server cannot read, list or delete a copy. A PUT to a key that exists is also a write, so the bucket has **Object Lock** (Governance mode, a default retention of 30
+  days): whatever is written over a copy, every version of it stays 30 days and the upload-only key cannot shorten that (found by the QA read of this branch: without it
+  a stolen server could overwrite yesterday's copy and let the lifecycle rule delete the real one the next day). The bucket is versioned, public access blocked, and a
+  lifecycle rule ends every copy about 30 days after it was made (`docs/deploy.md`, 12b). The privacy policy says so (version 2026-12-11).
 - **The loop's pulse is stored only after the PUT succeeded** and is NOT wrapped in the "beat" of the other loops: a look that finds nothing due is not a copy.
   The API's watch (ADR-14) judges it on its own last pulse: **26 hours without one is a problem** (the longest regular gap is 25 hours, on the night the clocks go
-  back), mailed to every active admin (`docs/design/emails.md`, rows 25 and 26: "עותק הגיבוי לא נוצר"). It is watched only where the settings exist.
+  back), mailed to every active admin (`docs/design/emails.md`, rows 25 and 26: "עותק הגיבוי לא נוצר"). It is watched only where the settings exist. **With no copy
+  ever**, the 26 hours count from the first moment the loop ran (`OpsHeartbeat.armedAt`, written once by the first look and kept in the database): a copy that never
+  works - a wrong policy, region or bucket - is mailed about a day after the first start however often the API is restarted meanwhile.
 - **A restore script for the owner's machine** (`pnpm backup:restore`, "Restoring a copy" below). It fills an EMPTY database only, reads the whole copy and checks
   its counts before it writes anything, and leaves sign-ins and single-use links out.
 - **Required in production:** all five `BACKUP_*` settings or none (a half set stops the boot in any environment); production refuses to boot without them, so
@@ -167,8 +171,23 @@ the policy and in `docs/personal-data.md`; the monitoring has a fifth loop; the 
 
 - **The copy is not a snapshot of one instant.** The collections are read one after another while the site runs, so a copy can hold an order whose signal changed
   a moment after the signal was read. After a restore the exchange is the truth about the money: stop the worker, compare, then start it (below).
-- **A sealed copy over 200 MiB fails** (`MAX_SEALED_COPY_BYTES`, code `copy-too-large`) and the 26-hour alarm says so. The answer is the multipart branch; the
-  number is far above what the database holds with the first users.
+- **A sealed copy over 100 MiB fails** (`MAX_SEALED_COPY_BYTES`, code `copy-too-large`) and the 26-hour alarm says so. The copy is held in memory (S3 signs one PUT over a
+  known length) and the peak is two to three times its size on the machine that also runs the API, which is why the number is not higher. The answer is the multipart
+  branch; 100 MiB is far above what the database holds with the first users. One try of the upload gives up after 10 minutes.
+- **A copy that fails after the dump** (a refused key, a missing bucket, a copy over the cap) reads the whole database again at every try, once an hour, until the cause is
+  fixed or the worker is restarted (the wait is in memory). The alarm tells within about a day; the log has the code of the refusal.
+- **A stolen server can add copies, and a copy does not say who sealed it** (age does not sign): the upload-only key can put a validly sealed file under a new name, or
+  over an old one - an overwrite adds a **version** to that name, the real copy stays under it as an older version (Object Lock) and the junk becomes the current one. It
+  cannot take a copy away. The log of the worker names every copy it made, with its size; a normal day has **one object, with one version**, under `copies/`
+  (`aws s3api list-object-versions --bucket <the bucket> --prefix copies/`). A second object on a day, a name the log never showed, or a name with a second version is a
+  reason to stop before restoring: restore from the older version of that name, whose size and date match the log.
+- **If an update is rolled back to code without this branch** while a backup problem is open, the old code has no words for it: the monitoring logs an error every minute
+  and the mail "the problem is over" is never sent. Nothing crashes; close the problem by hand or deploy forward.
+- **The PUT carries `Content-MD5`** because a bucket with a default retention (Object Lock) asks every upload for it or for a checksum header, and S3 checks the bytes against
+  it. **Not run against a real lock-enabled bucket**: if S3 refuses (a 400 is not retried), the log says `upload-failed` with its status and code and the alarm comes after
+  26 hours - the first copy of `docs/deploy.md`, 12b, step 5, is the test, so look at the log the first morning.
+- **What the privacy policy says rests on the owner's settings** (Frankfurt, about 30 days, Object Lock): nothing in the code checks the bucket. `docs/deploy.md`, 12b, says
+  how to look.
 - **Never run against a real bucket, Atlas cluster or the real server by this branch.** It was tried against the in-memory MongoDB of the tests: the sealed round
   trip with every BSON type, the real restore script against a throwaway database (loads, then refuses a second run), the schedule over the change of clocks.
   Row S8 stays _Partial_ until the owner's first restore from a real copy (`docs/deploy.md`, 12b).
@@ -179,7 +198,9 @@ the policy and in `docs/personal-data.md`; the monitoring has a fifth loop; the 
 
 On the owner's machine (the private key never goes to the server), with the repository checked out and a `.env` that parses:
 
-1. Download the newest object under `copies/` from the bucket with the owner's own AWS access (the upload-only key cannot read).
+1. Download the newest object under `copies/` from the bucket with the owner's own AWS access (the upload-only key cannot read). Before trusting "newest", check that
+   the bucket holds one object, with one version, for that day and that its name is one the worker's log showed; the script prints the moment and the database name the copy says it is
+   from, and they must match the object's own date.
 2. Make an **empty** target: a new Atlas cluster or database. The script refuses a database that holds anything (`target-not-empty`).
 3. Load it, naming the files, never the key's text:
 
@@ -189,6 +210,8 @@ On the owner's machine (the private key never goes to the server), with the repo
    ```
 
    It prints how many documents it loaded per collection and the collections it left out, and nothing of the copy. It builds no index.
+
+   `pnpm` runs the script from `apps/api`, so give both paths in full (`C:\...`).
 
 4. With the same `MONGODB_URI`: `pnpm db:indexes`, then `pnpm restore:check` with the production `ENCRYPTION_KEY` (every stored exchange key must open).
 5. **What a restore does not bring back, on purpose:** every sign-in (`RefreshSession`) and every single-use link or step (`TwoFactorChallenge`, `AddPasswordGrant`,
@@ -201,6 +224,8 @@ On the owner's machine (the private key never goes to the server), with the repo
    - The mail outbox is restored: a mail that went out after the copy can go out again.
    - **An account erased after the copy is back.** Erase it again (the person's request is in no copy made before it): the owner keeps the day of each erasure
      and does it again after a restore (`docs/personal-data.md`).
+   - **What a person changed after the copy is back as it was**: a password, a two-factor setting, an email address. The sign-ins are gone anyway, so each person
+     signs in with what the copy holds (the old password), or uses "forgot my password".
    - The sealed copy of the keys of the exchange opens with the same `ENCRYPTION_KEY` and with no other.
 
 ## On a database with nothing in it

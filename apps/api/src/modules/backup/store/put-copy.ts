@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { AwsClient } from 'aws4fetch';
 import type { BackupSettings } from '../../../platform/env.js';
-import { UPLOAD_PAUSES_MS } from '../backup.constants.js';
+import { UPLOAD_PAUSES_MS, UPLOAD_TIMEOUT_MS } from '../backup.constants.js';
 import { BackupError, type UploadDetail } from '../backup.errors.js';
 
 /** Where a sealed copy is put. The only thing the worker can do to the store: it can write a copy and it cannot read, list or delete one. */
@@ -58,6 +58,9 @@ export const createS3CopyStore = ({
         .map(encodeURIComponent)
         .join('/')}`;
       const sha256 = createHash('sha256').update(body).digest('hex');
+      // A bucket with a default retention (Object Lock, docs/database.md, ADR-15) asks every upload for Content-MD5 or a checksum header, and S3
+      // refuses bytes that do not match it; the md5 is an integrity check here, not a secret or a signature.
+      const md5 = createHash('md5').update(body).digest('base64');
       let detail: UploadDetail = { status: null, s3Code: null };
 
       for (let attempt = 0; attempt <= UPLOAD_PAUSES_MS.length; attempt += 1) {
@@ -67,7 +70,12 @@ export const createS3CopyStore = ({
           const request = await client.sign(url, {
             method: 'PUT',
             body,
-            headers: { 'Content-Type': 'application/octet-stream', 'X-Amz-Content-Sha256': sha256 },
+            headers: {
+              'Content-Type': 'application/octet-stream',
+              'Content-MD5': md5,
+              'X-Amz-Content-Sha256': sha256,
+            },
+            signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
           });
           response = await fetchImpl(request);
         } catch {

@@ -553,7 +553,7 @@ export const PERSONAL_DATA_MAP: Readonly<Record<string, CollectionRule>> = {
   },
   OpsHeartbeat: {
     kind: 'operator',
-    why: "the platform's own state: when each loop of the worker last finished a pass; nothing about a person",
+    why: "the platform's own state: when each loop of the worker last finished a pass and when the daily copy was first expected; nothing about a person",
     authoredBy: [],
   },
   OpsProblem: {

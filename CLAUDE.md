@@ -96,7 +96,7 @@ The user's full Git standards (2026-11-02) are `docs/git.md`; read it when a tas
   registry unless `BINANCE_NETWORK` switches one on — 503 until then) and refused if it can
   withdraw, before anything is ever stored (see `docs/bots-connections.md`).
 - The second copy of the database (iron rule S8, `docs/database.md`, ADR-15): once a day the worker seals every collection with age to the owner's PUBLIC key (`BACKUP_AGE_RECIPIENT`)
-  and puts it into a versioned S3 bucket in Frankfurt through an **upload-only** key, so the server can write a copy and cannot read, list or delete one; the private key is the owner's
+  and puts it into a versioned S3 bucket in Frankfurt (Object Lock, 30 days) through an **upload-only** key, so the server can write a copy and cannot read, list, delete or overwrite one; the private key is the owner's
   and is never on the server, in an env variable or on a command line (the restore takes a FILE path). Five `BACKUP_*` settings, all or none, required in production; 26 hours without
   a copy is a monitoring problem mailed to the admins; copies are deleted by the bucket's lifecycle rule after about 30 days, which the privacy policy says. A restore fills an
   EMPTY database only and leaves `NOT_RESTORED` (sign-ins, single-use links) out. Nothing about a copy - a document, a key, a line - is ever logged: codes and counts only.
