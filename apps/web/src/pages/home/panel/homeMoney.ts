@@ -74,9 +74,10 @@ export interface BalanceShare {
 }
 
 /**
- * How the free balance is divided between the bots - only where it says something: two bots or more that hold the SAME coin and have
- * had their balance read. One bot, a mix of coins, or nothing read is `null` and the page says why instead of drawing a ring of one
- * piece. The shares are tenths of a percent by the largest remainder, so they always add up to 100.
+ * How the free balance is divided between the bots - only where it says something: bots that hold the SAME coin and have had their
+ * balance read. ONE bot is a whole ring, 100%, as the owner asked on 2026-12-11 ("data from one bot too") - but only when it is the person's
+ * only bot: with several bots and one balance read, "100%" would claim a whole that is not known. A mix of coins, nothing read or no money
+ * is `null` and the page says why. The shares are tenths of a percent by the largest remainder, so they always add up to 100.
  */
 export const balanceShares = (
   bots: readonly Connection[],
@@ -92,7 +93,9 @@ export const balanceShares = (
   }
 
   const first = read[0];
-  if (first === undefined || read.length < 2) return null;
+  if (first === undefined) return null;
+  // One piece is the whole only when the bot is the only one the person has.
+  if (read.length < 2 && bots.length > 1) return null;
   if (read.some((entry) => entry.balance.asset !== first.balance.asset)) return null;
   const total = read.reduce((sum, entry) => sum + entry.value, 0);
   if (total <= 0) return null;

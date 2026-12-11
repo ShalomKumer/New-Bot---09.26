@@ -86,8 +86,13 @@ export const positionsSumNote = (positions: number): string =>
   positions === 1 ? 'פוזיציה אחת.' : `${String(positions)} פוזיציות.`;
 
 export const BY_BOT_HEADING = 'היתרה לפי בוט';
-export const BY_BOT_NEEDS_TWO =
-  'כל היתרה בבוט אחד, או שיתרת הבוטים עוד לא נקראה, או שהיא ביותר ממטבע אחד. כשיהיו שני בוטים או יותר עם יתרה באותו מטבע, כאן יופיע כמה יש בכל אחד.';
+/** Said where there is no ring yet: the balance was not read, or it is in more than one coin, or it is nothing. */
+export const BY_BOT_NOT_YET =
+  'כאן תופיע החלוקה של היתרה בין הבוטים, אחרי שהיתרה נקראת מהבורסה ורק כשהיא באותו מטבע בכל הבוטים.';
+/** Said under a ring of one bot (the owner, 2026-12-11: data from one bot too). */
+export const BY_BOT_ONLY_ONE = 'כל היתרה כרגע בבוט אחד. כשיתווסף בוט, הטבעת תתחלק ביניהם.';
+/** Said in the empty card of a person with no bots yet. */
+export const BY_BOT_EMPTY = 'כאן יופיע כמה כסף יש בכל בוט, כבר מהבוט הראשון.';
 /** What a screen reader says of the ring: the shares, in words and percentages - the figures themselves are never in it. */
 export const byBotRingLabel = (parts: readonly string[]): string =>
   `היתרה לפי בוט: ${parts.join(', ')}`;

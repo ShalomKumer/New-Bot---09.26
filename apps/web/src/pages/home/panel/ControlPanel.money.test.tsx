@@ -440,7 +440,8 @@ describe('ControlPanel - the balance by bot', () => {
     expect(ring.textContent).not.toMatch(/\d/);
   });
 
-  it('draws no ring for one bot: a circle of one piece says nothing, and the card says when it will appear', async () => {
+  // The owner, 2026-12-11: "data from one bot too".
+  it('draws a whole ring for one bot, 100%, with the bot and its balance beside it and a line that says why it is whole', async () => {
     await renderPanel({
       bots: [ETH],
       numbers: {
@@ -450,8 +451,33 @@ describe('ControlPanel - the balance by bot', () => {
     });
 
     const section = await screen.findByRole('region', { name: 'היתרה לפי בוט' });
+    const ring = within(section).getByRole('img');
+    expect(ring).toHaveAccessibleName('היתרה לפי בוט: ETH סווינג 100.0%');
+    // The track and one piece, with no gap in it: a notch at the top would say "two pieces".
+    const circles = [...ring.querySelectorAll('circle')];
+    expect(circles).toHaveLength(2);
+    expect(circles[1]?.getAttribute('stroke-dasharray')).toMatch(/ 0$/);
+    const [only] = within(section).getAllByRole('listitem');
+    expect(only).toHaveTextContent('ETH סווינג');
+    expect(only).toHaveTextContent('512.40 USDT');
+    expect(only).toHaveTextContent('100.0%');
+    expect(section).toHaveTextContent('כל היתרה כרגע בבוט אחד');
+  });
+
+  it('draws no ring, and says when it will appear, when the only bot has no balance read yet', async () => {
+    await renderPanel({
+      bots: [ETH],
+      numbers: {
+        totals: TWO_BOTS.totals,
+        bots: [
+          { connectionId: 'c1', numbers: sampleBotNumbers({ network: 'mainnet', balance: null }) },
+        ],
+      },
+    });
+
+    const section = await screen.findByRole('region', { name: 'היתרה לפי בוט' });
     expect(within(section).queryByRole('img')).not.toBeInTheDocument();
-    expect(section).toHaveTextContent('כשיהיו שני בוטים או יותר עם יתרה באותו מטבע');
+    expect(section).toHaveTextContent('אחרי שהיתרה נקראת מהבורסה');
   });
 });
 
