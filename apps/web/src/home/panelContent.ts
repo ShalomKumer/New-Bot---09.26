@@ -13,7 +13,6 @@ export const PANEL_BOTS_HEADING = 'הבוטים שלי';
 export const PANEL_SUMMARY = { of: 'מתוך', rest: 'הבוטים פעילים' } as const;
 
 /** The label of the row of statistics, for a screen reader (the site's words from the sketch). */
-export const PANEL_STATS_LABEL = 'סיכום הבוטים';
 
 /** The four counts (written by this design). */
 export const PANEL_STAT_LABELS = {
@@ -65,3 +64,58 @@ export const GROUPED_OFF = {
   andMore: (more: number): string => (more === 1 ? ' ועוד בוט אחד' : ` ועוד ${more} בוטים`),
   end: '.',
 } as const;
+
+// The money of the signed-in home (2026-12-10, `feature/web-home-dashboard`, the owner chose version 1 of the design canvas: cards of the sums, the
+// balance by bot, the state of the bots, and a table). Real money only. What the site already said about a figure keeps its place in
+// `lib/bot-numbers/numbersWords.ts`; what is written here is a proposal the owner approved with the design.
+
+/** The heading of the money of the bots (the page's second, after the greeting). */
+export const HOME_MONEY_HEADING = 'הכסף בבוטים';
+
+export const HOME_MONEY_LIST_LABEL = 'יתרה, פוזיציות פתוחות, תוצאה סגורה ועסקאות';
+
+/** The first card: with one bot it is that bot's balance by its name, with more it is the balance in all of them. */
+export const balanceCardLabel = (bots: number, name: string | null): string =>
+  bots === 1 && name !== null ? `יתרה בבוט "${name}"` : `יתרה ב־${String(bots)} בוטים`;
+
+/** The cost of what the bots hold and have not sold, summed per coin; the value of the coin today is never shown. */
+export const POSITIONS_SUM_LABEL = 'בפוזיציות פתוחות';
+export const POSITIONS_SUM_NONE = 'אין';
+export const POSITIONS_SUM_NONE_NOTE = 'אף בוט לא מחזיק מטבע שקנה ועוד לא מכר.';
+export const positionsSumNote = (positions: number): string =>
+  positions === 1 ? 'פוזיציה אחת.' : `${String(positions)} פוזיציות.`;
+
+export const BY_BOT_HEADING = 'היתרה לפי בוט';
+export const BY_BOT_NEEDS_TWO =
+  'כל היתרה בבוט אחד, או שיתרת הבוטים עוד לא נקראה, או שהיא ביותר ממטבע אחד. כשיהיו שני בוטים או יותר עם יתרה באותו מטבע, כאן יופיע כמה יש בכל אחד.';
+/** What a screen reader says of the ring: the shares, in words and percentages - the figures themselves are never in it. */
+export const byBotRingLabel = (parts: readonly string[]): string =>
+  `היתרה לפי בוט: ${parts.join(', ')}`;
+export const percentWords = (permille: number): string =>
+  `${(permille / 10).toLocaleString('he-IL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+
+export const STATUS_HEADING = 'מצב הבוטים';
+
+/** The table of the bots, and the words of its columns. */
+export const BOTS_TABLE_CAPTION =
+  'הבוטים שלי בכסף אמיתי: מצב, יתרה, פוזיציה פתוחה, תוצאה סגורה ועסקאות';
+export const TABLE_HEADS = {
+  bot: 'בוט',
+  state: 'מצב',
+  balance: 'יתרה פנויה',
+  position: 'פוזיציה פתוחה, עלות',
+  result: 'תוצאה סגורה',
+  trades: 'עסקאות',
+} as const;
+
+/** What a figure of a bot's row says while it is not there. */
+export const CELL_WORDS = {
+  loading: 'נטען…',
+  failed: 'לא נטען',
+  none: '—',
+  balanceMaybeOld: 'ייתכן שהסכום ישן',
+} as const;
+
+/** What the money of the home is as of: said once for the whole section, because a page left open does not update itself. */
+export const HOME_MONEY_AS_OF =
+  'המספרים נטענו כשהדף נפתח. הסכומים מעוגלים לתצוגה בלבד, והחישוב עצמו מדויק. הפירוט של כל בוט בדף שלו.';

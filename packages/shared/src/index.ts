@@ -8,6 +8,7 @@ export * from './domain/held-order.js';
 export * from './domain/exchange-status.js';
 export * from './domain/proposal.js';
 export * from './domain/user.js';
+export * from './domain/account-preferences.js';
 export * from './domain/bot.js';
 export * from './domain/bot-check.js';
 export * from './domain/guide.js';

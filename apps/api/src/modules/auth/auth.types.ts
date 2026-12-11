@@ -12,6 +12,8 @@ export interface PublicUser {
   readonly status: UserStatus;
   readonly emailVerified: boolean;
   readonly twoFactorEnabled: boolean;
+  /** Whether the person asked the site to hide the amounts of their money (a display choice kept on the account). */
+  readonly hideAmounts: boolean;
   /** The documents this account still has to accept: while any is listed, the product is closed. */
   readonly legalPending: readonly AccountLegalDocument[];
   readonly createdAt: Date;
@@ -85,6 +87,8 @@ export interface UserLike {
   status: UserStatus;
   emailVerified: boolean;
   twoFactorEnabled: boolean;
+  /** Optional: a plain object built by a test or a lean read may not carry it, and an older document has none - it reads as false. */
+  hideAmounts?: boolean | undefined;
   sessionVersion: number;
   termsVersion?: string | null | undefined;
   privacyVersion?: string | null | undefined;

@@ -342,3 +342,60 @@ screen - a third, medium drawing is possible later; (2) the lead sentence is sma
 names an element that exists only while the menu is open, as in the signed-in header. **Not measured, and said so:** axe (not installed,
 and a script from another host is refused in the pane: A1 and A5), a real screen reader (how the board's one long name is read), forced
 colours, a real phone, and a production build.
+
+## The signed-in home and the foot of 2026-12-10 (`feature/web-home-dashboard`)
+
+The owner asked to sharpen the signed-in home and showed a screenshot of the page as it was and three of another trading platform's dashboard
+(a total net worth, a pie of the funds by asset, a table of the funds by asset, a table of the spot assets of each bot with the exchange's logo
+and the state, a pie of the funds by exchange, a switch for dust and a refresh button). Five versions were drawn on a design canvas
+(https://claude.ai/artifact/UNLJ5XsmhRNZg7nbWQupxh, with the page of the foot as page 6): **1** the board of the reference (cards of the sums, a
+ring, a card of the state, a table), **2** one band for each network and a table with a row of totals, **3** the bots with a column of money
+beside them, **4** a card for each bot, **5** one big number. The owner chose **version 1**, and by comments on the canvas decided what the
+page does not show: **nothing that is not real money** ("כל מה שקשור למסחר לא עם כסף אמיתי - כרגע לא יופיע באתר"), so no network tag and no
+play-market block; **a button in the bar that hides the amounts of money** and leaves the percentages; the name of the first card; and **the foot,
+version 4**, which also has a light form.
+
+### What the page is, top to bottom
+
+1. The site's notice, the greeting (the page's `h1`) and "N מתוך M הבוטים פעילים" - counted over the bots on the real exchange.
+2. The notes (what a bot needs, what waits for a decision): about **every** bot, the play market's too - nothing that is wrong is hidden.
+3. **"הכסף בבוטים"** (`HomeMoneySection`; `h2`), for a person with a bot on the real exchange and accepted documents:
+   - **four cards** (`MoneyCards`): the balance, named `יתרה בבוט "<name>"` with one bot and `יתרה ב־N בוטים` with several; the cost of what the bots
+     hold and have not sold; the closed result; the trades. The balance, the result and the trades are the totals the server computed, with every
+     qualifier they had (the unconfirmed order and its notice, what was sold beyond what was recorded, fees left out, orders left out, bots not read,
+     the oldest reading); the cost of the positions is the one sum the page makes (`addDecimals`, exact, per coin: a coin is never added to another)
+     and carries "the cost includes fees; the value of the coin today is not shown" (H1: the site reads no live price);
+   - beside each other, **the balance by bot** (a ring and a legend of each bot, its balance and its share in percent) and **the state of the bots**
+     (one card of four tiles instead of the row of four cards; the one that needs attention keeps its red edge and its warning above zero).
+4. **"הבוטים שלי"**: a **table** from 720 px (the bot as the row header, its state, balance, what it holds, its closed result, its trades and the way
+   to the bot) and **cards** below it - the same facts; one of the two is on the screen and the other is not in the page. The figures wait for their
+   numbers, which are asked for apart: the rows never wait, and say "נטען…" or "לא נטען" instead of a figure. A bot with a proposal or an order that
+   waits for the person keeps its flag in both forms.
+
+### The rules this page sets
+
+36. **Hidden amounts are dots and the figure is not in the page.** `HiddenAmount`: "•••••" (the same for every value, so the size does not show) and
+    the coin, with "סכום מוסתר" for a screen reader; no figure behind a style, none in the text a person copies. A hidden result shows neither its
+    arrow nor its word (nothing says whether it is a gain or a loss). Percentages and counts stay. The eye of the bar has ONE label that never changes
+    ("הסתרת הסכומים") and its state in `aria-pressed`. A press hides at once; if it cannot be saved the page keeps what was pressed and says so, and a hidden
+    amount is never shown again by a failure.
+37. **A chart is drawn only where it says something.** The ring of the balance by bot needs two bots or more that hold the same coin and have had their
+    balance read; with one bot, with a mix of coins or with nothing read the card says when it will appear. Its meaning is in the legend (words and
+    percentages): the light pieces on white reach 1.4:1 and are never what the page relies on. No pie of one piece, and no dollar total: the site reads
+    no price, so a "net worth" would be a number it cannot back (H1).
+38. **The foot is a band of the site's own tokens.** The dark theme: `fixed-ink` with `paper` text; the light one: the page's own shade (`bg`) with a line
+    above it. The risk sentence is the home's own (`RISK_LINE`), the name of the site is plain text, and **no mark and no character stand near the risk**.
+    The operator's business details are not written until they are real (L11 is still a gap): no placeholder.
+
+### What was not taken from the reference, and why
+
+The total net worth in dollars and any value in dollars (the site has no price source: H1), the pies of one asset and of one exchange (a circle of one
+piece), "show dust" and the refresh button (the numbers are read when the page opens and the page says so), the exchange's logo (a trademark, C3), and a
+table of the funds by asset (the site holds one coin for each bot, so it is the balance card).
+
+### Iron rules this branch touched
+
+L1 (the privacy text and its version), L8 and L9 (the new field is classified, given back and erased), S9 (the choice lives on the account, nothing on the device),
+A1, A3, A4, A5 (the new pieces: contrast, keyboard, labels), H1 (no dollar value; every qualifier of a figure kept) and L11 (still a gap: the foot writes no details until they
+are real). The rows of `docs/compliance.md` keep their status and the way each is met; the facts that moved are in `docs/legal.md` (the version), `docs/personal-data.md`
+and `docs/account.md` (the field and the route).

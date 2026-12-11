@@ -70,6 +70,11 @@ const PUBLISHED: Readonly<Record<LegalDocument, readonly { version: string; sha2
       version: '2026-12-11',
       sha256: 'dcffb2a91a7a7936d76da46b5a5370c47eb3be8967883dd4e66e689f394623a3',
     },
+    // The person's display choice (hide the amounts of money, the eye button of the bar), kept on the account so that it follows them to every device - iron rule L1.
+    {
+      version: '2026-12-12',
+      sha256: '2f2b25fae4edbf7bc1be17cabb27e5729da7748e96925257bc9b47419e9be991',
+    },
   ],
   risk: [
     {

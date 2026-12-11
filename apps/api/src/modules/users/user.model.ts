@@ -24,6 +24,13 @@ const userSchema = new Schema(
 
     displayName: { type: String, required: true, trim: true, maxlength: 80 },
 
+    /**
+     * How the person wants the site to show their own money: hidden behind dots, or not (the eye button of the bar). A display
+     * choice only - nothing a bot, an order or an exchange does reads it. Kept here, not in the browser, because the web app keeps
+     * nothing on a device but the theme (iron rule 30). An older document without it reads as false.
+     */
+    hideAmounts: { type: Boolean, required: true, default: false },
+
     /** Argon2id hash. Absent for accounts that only ever sign in with Google. */
     passwordHash: { type: String, select: false },
 

@@ -6,12 +6,13 @@ import { HOME_NOTICE } from '../../../home/content.js';
 import { greeting, PANEL_SUMMARY } from '../../../home/panelContent.js';
 import { SITE_NAME } from '../../../lib/site.js';
 import { BotsSection } from './BotsSection.js';
-import { MoneyRow } from './MoneyRow.js';
+import { HomeMoneySection } from './HomeMoneySection.js';
+import { realBotsOf } from './homeMoney.js';
 import { PANEL_COLUMN } from './panelLayout.js';
 import { countBots } from './panelCounts.js';
 import { PanelNotes } from './PanelNotes.js';
-import { PanelStats } from './PanelStats.js';
-import { useControlPanel } from './useControlPanel.js';
+import { useControlPanel, type BotsLoad } from './useControlPanel.js';
+import { useHomeNumbers } from './useHomeNumbers.js';
 
 export interface ControlPanelProps {
   readonly displayName: string;
@@ -21,17 +22,24 @@ export interface ControlPanelProps {
 
 /**
  * The home page of a signed-in person with a verified address: a control panel built only from the data that exists today
- * (docs/design/home.md, "The signed-in home" and "The control panel"). Top to bottom: the site's notice; the greeting (the page's one
- * heading) with "N of M bots are running" under it; the notes; the four statistics; the money row (the totals of the bots, for a person who has
- * bots and has accepted the documents); the section of the bots. The tab says the site's
- * name, not the greeting. What comes from the bots - the line under the greeting, the notes, the statistics - waits for them, and is
- * not shown when they could not be loaded: never "0 of 0".
+ * (docs/design/home.md, "The signed-in home and the foot of 2026-12-10"). Top to bottom: the site's notice; the greeting (the page's one
+ * heading) with "N of M bots are running" under it; the notes (about every bot); the money of the bots on the REAL exchange - the cards of the
+ * sums, the balance by bot and the state of the bots - for a person who has such bots (and, for the sums, has accepted the documents); the
+ * section of the bots, a table or cards. Only real money is counted, listed and summed. The tab says the site's name, not the greeting. What
+ * comes from the bots - the line under the greeting, the notes, the state - waits for them, and is not shown when they could not be loaded:
+ * never "0 of 0".
  */
 export const ControlPanel = ({ displayName, documentsPending }: ControlPanelProps) => {
   const { load, retry } = useControlPanel();
   const botsHeading = useRef<HTMLHeadingElement>(null);
   const connections = load.status === 'ready' ? load.connections : null;
-  const counts = connections === null ? null : countBots(connections);
+  // The money of this page is real money only: a bot on the play market is not counted, listed or summed here, but a note about ANY bot still shows.
+  const realBots = connections === null ? null : realBotsOf(connections);
+  const counts = realBots === null ? null : countBots(realBots);
+  const hasRealBots = realBots !== null && realBots.length > 0;
+  const { load: numbers, retry: retryNumbers } = useHomeNumbers(hasRealBots && !documentsPending);
+  const botsLoad: BotsLoad =
+    load.status === 'ready' ? { status: 'ready', connections: realBots ?? [] } : load;
 
   /** The button that was pressed leaves with the error: focus goes to the heading of the section, which stays (rule 8 of docs/design/system-pages.md). */
   const retryAndKeepFocus = () => {
@@ -56,10 +64,17 @@ export const ControlPanel = ({ displayName, documentsPending }: ControlPanelProp
           )}
         </div>
         <PanelNotes documentsPending={documentsPending} connections={connections} />
-        {counts !== null && counts.total > 0 && <PanelStats counts={counts} />}
-        {counts !== null && counts.total > 0 && !documentsPending && <MoneyRow />}
+        {counts !== null && hasRealBots && (
+          <HomeMoneySection
+            numbers={numbers}
+            bots={realBots ?? []}
+            counts={counts}
+            onRetry={retryNumbers}
+          />
+        )}
         <BotsSection
-          load={load}
+          load={botsLoad}
+          numbers={numbers}
           documentsPending={documentsPending}
           onRetry={retryAndKeepFocus}
           onRefresh={retry}

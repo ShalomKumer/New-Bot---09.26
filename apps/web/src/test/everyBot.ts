@@ -34,3 +34,10 @@ export const EVERY_BOT: readonly Connection[] = STATUSES.flatMap((status) =>
     LINKS.flatMap((usable) => REASONS.map((reason) => botOf(status, strategy, usable, reason))),
   ),
 );
+
+/**
+ * The same bots on the real exchange: the signed-in home shows real money only (2026-12-10), so a test of that page puts its bots on the
+ * real market, and a test of what the page leaves out keeps one on the play market.
+ */
+export const realMoney = (bots: readonly Connection[]): Connection[] =>
+  bots.map((bot) => ({ ...bot, account: { ...bot.account, network: 'mainnet' } }));

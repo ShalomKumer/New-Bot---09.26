@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { HOME_NOTICE, HOME_PENDING_NOTICE } from '../../home/content.js';
-import { botOf } from '../../test/everyBot.js';
+import { botOf, realMoney } from '../../test/everyBot.js';
 import { createFakeAuthClient, sampleUser } from '../../test/fakeAuthClient.js';
 import { createFakeBotsClient } from '../../test/fakeBotsClient.js';
 import { renderApp } from '../../test/render.js';
@@ -60,13 +60,15 @@ describe('HomePage - a signed-in person', () => {
     const client = createFakeAuthClient();
     client.me.mockResolvedValue(sampleUser({ displayName: 'דנה', emailVerified: true }));
     const botsClient = createFakeBotsClient();
-    botsClient.listConnections.mockResolvedValue([botOf('active', 'active', true)]);
+    botsClient.listConnections.mockResolvedValue(realMoney([botOf('active', 'active', true)]));
 
     renderApp(<HomePage />, { client, botsClient });
 
     expect(await screen.findByRole('heading', { level: 1, name: 'שלום, דנה' })).toBeVisible();
     const main = within(screen.getByRole('main'));
-    expect(await main.findByRole('heading', { level: 3 })).toBeVisible();
+    expect(
+      await main.findByRole('heading', { level: 3, name: 'BTC 1D · אסטרטגיה 1' }),
+    ).toBeVisible();
     expectServiceNotice(HOME_NOTICE, main);
     expect(main.queryByRole('link', { name: 'הרשמה' })).not.toBeInTheDocument();
     expect(main.queryByRole('heading', { name: 'איך זה עובד' })).not.toBeInTheDocument();

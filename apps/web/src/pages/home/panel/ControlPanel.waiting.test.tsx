@@ -4,7 +4,7 @@ import type { Connection } from '../../../api/botsClient.js';
 import type { ExchangeOutageView } from '../../../api/exchangeStatusClient.js';
 import type { HeldOrderView } from '../../../api/heldOrdersClient.js';
 import { ApiError } from '../../../api/http.js';
-import { botOf } from '../../../test/everyBot.js';
+import { botOf, realMoney } from '../../../test/everyBot.js';
 import { createFakeAuthClient, sampleUser } from '../../../test/fakeAuthClient.js';
 import { createFakeBotsClient } from '../../../test/fakeBotsClient.js';
 import {
@@ -36,7 +36,9 @@ const renderPanel = ({
   outageError?: unknown;
 } = {}) => {
   const botsClient = createFakeBotsClient();
-  botsClient.listConnections.mockResolvedValue([bot('c1', 'בוט ראשון'), bot('c2', 'בוט שני')]);
+  botsClient.listConnections.mockResolvedValue(
+    realMoney([bot('c1', 'בוט ראשון'), bot('c2', 'בוט שני')]),
+  );
   const heldOrdersClient = createFakeHeldOrdersClient();
   heldOrdersClient.list.mockResolvedValue(held);
   const proposalsClient = createFakeProposalsClient();

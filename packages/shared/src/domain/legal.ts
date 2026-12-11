@@ -22,7 +22,7 @@ export const legalVersionSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'must 
  */
 export const CURRENT_LEGAL_VERSIONS: Readonly<Record<LegalDocument, string>> = {
   terms: '2026-10-10',
-  privacy: '2026-12-11',
+  privacy: '2026-12-12',
   risk: '2026-10-10',
 };
 

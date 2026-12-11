@@ -1,3 +1,4 @@
+import type { UpdatePreferencesInput } from '@app/shared';
 import { UnauthorizedError, ValidationError } from '../../platform/http/errors.js';
 import type { Logger } from '../../platform/logger.js';
 import type { LetterMailer } from '../../platform/mail/letter/letter-mailer.js';
@@ -23,6 +24,7 @@ import {
 } from '../auth/two-factor/two-factor.service.js';
 import type { ChangePasswordInput } from './account.schemas.js';
 import { proveCurrentPassword } from '../auth/password/current-password.js';
+import { setPreferences } from './preferences/set-preferences.js';
 
 export interface AccountSummary {
   readonly user: PublicUser;
@@ -37,6 +39,8 @@ export interface AccountSummary {
 export interface AccountService {
   get(userId: string): Promise<AccountSummary>;
   rename(userId: string, displayName: string, meta: RequestMeta): Promise<PublicUser>;
+  /** The display choices of the account (today: hide the amounts of money); answers with the person, like a rename. */
+  setPreferences(userId: string, input: UpdatePreferencesInput): Promise<PublicUser>;
   /**
    * Checks the current password, sets the new one, and ends every session of the account - this
    * browser's too. It returns a FRESH session for this browser, so whoever changed the password
@@ -106,6 +110,8 @@ export const createAccountService = ({
       });
       return toPublicUser(user);
     },
+
+    setPreferences,
 
     async changePassword(userId, input, meta) {
       const fail = (reason: string, extra: Record<string, unknown> = {}): void => {

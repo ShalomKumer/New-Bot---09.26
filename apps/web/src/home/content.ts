@@ -1,5 +1,6 @@
 import { MODE_WORDS } from '../lib/bots/modeWords.js';
 import { SERVICE_NOTICE } from '../notice.js';
+import { RISK_LINE } from '../lib/riskLine.js';
 
 /** One step of "how it works". Plain text: no markup, no figure that could be taken for a result - `content.test.ts` pins it. */
 export interface HomeStep {
@@ -64,7 +65,7 @@ export const HOME_FACTS: readonly HomeFact[] = [
   {
     id: 'result',
     title: 'אין התחייבות לתוצאה',
-    text: 'מסחר בנכסים דיגיטליים כרוך בסיכון להפסד, ובחשבון שמאפשר מינוף ההפסד עלול לעלות על הסכום שהפקדתם. תוצאות בעבר אינן מעידות על העתיד.',
+    text: RISK_LINE,
   },
 ];
 

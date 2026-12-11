@@ -301,3 +301,10 @@ a copy and cannot read one. The copy is in no person's own export (it is not a c
   site is opened (`docs/database.md`, "Restoring a copy"). The restore does not bring back sign-ins or single-use links (`NOT_RESTORED`), so a link that was spent, or
   a device that was signed out, after the copy cannot come back.
 - **`OpsHeartbeat`** gained the value `backup` for its `loop`: the moment the last copy reached the bucket. Platform state, nothing about a person.
+
+## The display choice (`feature/web-home-dashboard`, 2026-12-10)
+
+`User.hideAmounts` (the eye button of the bar: the amounts of money are shown as dots, or not): the person's own display setting, **classified `yes`** - it is in
+the copy of their data ("account") and erased with the account like every other field of `User`. It changes nothing a bot, an order or an exchange does. It is
+kept on the account and not on the device because the web app keeps nothing on a device but the theme (rule S9). The privacy policy names it (version `2026-12-12`,
+everyone asked again), and the operator's window does not show it (L8: not needed there).

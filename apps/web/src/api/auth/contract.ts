@@ -64,6 +64,8 @@ export interface AuthClient {
   undoEmailChange(token: string, password: string, twoFactorCode?: string): Promise<void>;
   account(): Promise<AccountSummary>;
   updateDisplayName(displayName: string): Promise<User>;
+  /** Saves how the site shows the person's own money (hidden behind dots or not) and answers with the person. */
+  setPreferences(hideAmounts: boolean): Promise<User>;
   /**
    * Needs the current password. Every other session of the account ends; this browser gets a fresh
    * one (the API sets its cookies), so the user stays signed in here. An account with two-factor

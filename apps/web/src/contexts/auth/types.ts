@@ -61,6 +61,8 @@ export interface AuthContextValue {
   readonly account: () => Promise<AccountSummary>;
   /** The new name is also the one in `user` from then on. */
   readonly updateDisplayName: (displayName: string) => Promise<User>;
+  /** Saves the eye button's choice on the account (the amounts of money hidden or not); the person it answers with is adopted. */
+  readonly setHideAmounts: (hide: boolean) => Promise<User>;
   readonly changePassword: (
     currentPassword: string,
     newPassword: string,

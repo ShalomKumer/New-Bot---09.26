@@ -24,6 +24,7 @@ import {
 import { RouteFocus } from './routing/RouteFocus.js';
 import type { SessionSync } from './lib/sessionSync.js';
 import { ACCESSIBILITY_PATH } from './lib/legalPaths.js';
+import { AmountsProvider } from './contexts/amounts/AmountsContext.js';
 import { AnnouncerProvider } from './contexts/AnnouncerContext.js';
 import { AdminAuditClientProvider } from './contexts/AdminAuditClientContext.js';
 import { AdminConsentsClientProvider } from './contexts/AdminConsentsClientContext.js';
@@ -152,182 +153,187 @@ export const App = ({
                                   <BotTradesClientProvider client={botTradesClient}>
                                     <UnreadCountProvider>
                                       <WaitingDecisionsProvider>
-                                        <AnnouncerProvider>
-                                          <RouteErrorBoundary>
-                                            <Routes>
-                                              <Route path="/" element={<HomePage />} />
-                                              <Route element={<RequireGuest />}>
+                                        <AmountsProvider>
+                                          <AnnouncerProvider>
+                                            <RouteErrorBoundary>
+                                              <Routes>
+                                                <Route path="/" element={<HomePage />} />
+                                                <Route element={<RequireGuest />}>
+                                                  <Route
+                                                    path="/register"
+                                                    element={<RegisterPage />}
+                                                  />
+                                                  <Route path="/login" element={<LoginPage />} />
+                                                  <Route
+                                                    path="/login/2fa"
+                                                    element={<TwoFactorLoginPage />}
+                                                  />
+                                                  <Route
+                                                    path="/forgot-password"
+                                                    element={<ForgotPasswordPage />}
+                                                  />
+                                                </Route>
+                                                {/* Open to everyone: the emailed link must work for whoever holds it, signed in or not. */}
                                                 <Route
-                                                  path="/register"
-                                                  element={<RegisterPage />}
-                                                />
-                                                <Route path="/login" element={<LoginPage />} />
-                                                <Route
-                                                  path="/login/2fa"
-                                                  element={<TwoFactorLoginPage />}
+                                                  path="/reset-password"
+                                                  element={<ResetPasswordPage />}
                                                 />
                                                 <Route
-                                                  path="/forgot-password"
-                                                  element={<ForgotPasswordPage />}
+                                                  path="/undo-email-change"
+                                                  element={<UndoEmailChangePage />}
                                                 />
-                                              </Route>
-                                              {/* Open to everyone: the emailed link must work for whoever holds it, signed in or not. */}
-                                              <Route
-                                                path="/reset-password"
-                                                element={<ResetPasswordPage />}
-                                              />
-                                              <Route
-                                                path="/undo-email-change"
-                                                element={<UndoEmailChangePage />}
-                                              />
-                                              {/* The link for an address that an unverified account holds: whoever has the inbox opens an account on it. */}
-                                              <Route
-                                                path="/claim-address"
-                                                element={<ClaimAddressPage />}
-                                              />
-                                              {/* Where a deleted account lands: public, there is nothing left to sign in to. */}
-                                              <Route
-                                                path="/account-deleted"
-                                                element={<AccountDeletedPage />}
-                                              />
-                                              {/* Open to everyone: the people who most need help are the ones who cannot sign in. */}
-                                              <Route path="/help" element={<HelpPage />} />
-                                              <Route path="/contact" element={<ContactPage />} />
-                                              {/* Open to everyone: the documents are read before signing up, and from the footer. */}
-                                              <Route
-                                                path="/legal/terms"
-                                                element={<LegalDocumentPage document="terms" />}
-                                              />
-                                              <Route
-                                                path="/legal/privacy"
-                                                element={<LegalDocumentPage document="privacy" />}
-                                              />
-                                              <Route
-                                                path="/legal/risk"
-                                                element={<LegalDocumentPage document="risk" />}
-                                              />
-                                              {/* Open to everyone, signed in or not: iron rule A6, linked from every foot. */}
-                                              <Route
-                                                path={ACCESSIBILITY_PATH}
-                                                element={<AccessibilityPage />}
-                                              />
-                                              {/* Signed in is all these ask: the page that collects the answer to new documents, and the person's own
+                                                {/* The link for an address that an unverified account holds: whoever has the inbox opens an account on it. */}
+                                                <Route
+                                                  path="/claim-address"
+                                                  element={<ClaimAddressPage />}
+                                                />
+                                                {/* Where a deleted account lands: public, there is nothing left to sign in to. */}
+                                                <Route
+                                                  path="/account-deleted"
+                                                  element={<AccountDeletedPage />}
+                                                />
+                                                {/* Open to everyone: the people who most need help are the ones who cannot sign in. */}
+                                                <Route path="/help" element={<HelpPage />} />
+                                                <Route path="/contact" element={<ContactPage />} />
+                                                {/* Open to everyone: the documents are read before signing up, and from the footer. */}
+                                                <Route
+                                                  path="/legal/terms"
+                                                  element={<LegalDocumentPage document="terms" />}
+                                                />
+                                                <Route
+                                                  path="/legal/privacy"
+                                                  element={<LegalDocumentPage document="privacy" />}
+                                                />
+                                                <Route
+                                                  path="/legal/risk"
+                                                  element={<LegalDocumentPage document="risk" />}
+                                                />
+                                                {/* Open to everyone, signed in or not: iron rule A6, linked from every foot. */}
+                                                <Route
+                                                  path={ACCESSIBILITY_PATH}
+                                                  element={<AccessibilityPage />}
+                                                />
+                                                {/* Signed in is all these ask: the page that collects the answer to new documents, and the person's own
                                 conversations with the support. The API asks for a session and nothing else for the conversations, so a
                                 person who has not verified the address or accepted the new policy can still read an answer and write back. */}
-                                              <Route element={<RequireAuth />}>
-                                                <Route
-                                                  path="/legal/accept"
-                                                  element={<AcceptLegalPage />}
-                                                />
-                                                <Route
-                                                  path="/messages"
-                                                  element={<MessagesPage />}
-                                                />
-                                                <Route
-                                                  path="/messages/:id"
-                                                  element={<ThreadPage />}
-                                                />
-                                              </Route>
-                                              <Route element={<RequireAccepted />}>
-                                                <Route
-                                                  path="/verify-email"
-                                                  element={<VerifyEmailPage />}
-                                                />
-                                              </Route>
-                                              <Route element={<RequireVerified />}>
-                                                <Route
-                                                  path="/strategies"
-                                                  element={<StrategiesPage />}
-                                                />
-                                                <Route
-                                                  path="/strategies/:id"
-                                                  element={<StrategyDetailPage />}
-                                                />
-                                                <Route
-                                                  path="/strategies/:id/start"
-                                                  element={<StartTradingPage />}
-                                                />
-                                                <Route
-                                                  path="/bots/:id/switch-account"
-                                                  element={<SwitchAccountPage />}
-                                                />
-                                                <Route
-                                                  path="/account/add-password"
-                                                  element={<AddPasswordPage />}
-                                                />
-                                                <Route
-                                                  path="/account/confirm-email"
-                                                  element={<ConfirmEmailChangePage />}
-                                                />
-                                              </Route>
-                                              {/* Open to an account that has not accepted the documents in force: its bots (to stop them)
+                                                <Route element={<RequireAuth />}>
+                                                  <Route
+                                                    path="/legal/accept"
+                                                    element={<AcceptLegalPage />}
+                                                  />
+                                                  <Route
+                                                    path="/messages"
+                                                    element={<MessagesPage />}
+                                                  />
+                                                  <Route
+                                                    path="/messages/:id"
+                                                    element={<ThreadPage />}
+                                                  />
+                                                </Route>
+                                                <Route element={<RequireAccepted />}>
+                                                  <Route
+                                                    path="/verify-email"
+                                                    element={<VerifyEmailPage />}
+                                                  />
+                                                </Route>
+                                                <Route element={<RequireVerified />}>
+                                                  <Route
+                                                    path="/strategies"
+                                                    element={<StrategiesPage />}
+                                                  />
+                                                  <Route
+                                                    path="/strategies/:id"
+                                                    element={<StrategyDetailPage />}
+                                                  />
+                                                  <Route
+                                                    path="/strategies/:id/start"
+                                                    element={<StartTradingPage />}
+                                                  />
+                                                  <Route
+                                                    path="/bots/:id/switch-account"
+                                                    element={<SwitchAccountPage />}
+                                                  />
+                                                  <Route
+                                                    path="/account/add-password"
+                                                    element={<AddPasswordPage />}
+                                                  />
+                                                  <Route
+                                                    path="/account/confirm-email"
+                                                    element={<ConfirmEmailChangePage />}
+                                                  />
+                                                </Route>
+                                                {/* Open to an account that has not accepted the documents in force: its bots (to stop them)
                 and its account. The API closes what starts or moves a bot. */}
-                                              <Route
-                                                element={<RequireVerified allowUnacceptedLegal />}
-                                              >
-                                                <Route path="/bots" element={<MyBotsPage />} />
-                                                <Route path="/bots/:id" element={<BotPage />} />
-                                                <Route path="/account" element={<AccountPage />} />
-                                                {/* The link from the data-export email: a right of the person, not a part of the product. */}
                                                 <Route
-                                                  path="/account/export"
-                                                  element={<DataExportPage />}
-                                                />
-                                                {/* The link from the deletion email: also a right of the person (even with documents to accept). */}
-                                                <Route
-                                                  path="/account/delete"
-                                                  element={<DeleteAccountPage />}
-                                                />
-                                              </Route>
-                                              <Route element={<RequireAdmin />}>
-                                                <Route
-                                                  path="/strategies/new"
-                                                  element={<StrategyCreatePage />}
-                                                />
-                                                <Route
-                                                  path="/guides/:exchange/edit"
-                                                  element={<GuideEditPage />}
-                                                />
-                                                <Route
-                                                  path="/admin/users"
-                                                  element={<AdminUsersPage />}
-                                                />
-                                                <Route
-                                                  path="/admin/users/:id"
-                                                  element={<AdminUserPage />}
-                                                />
-                                                <Route
-                                                  path="/admin/audit"
-                                                  element={<AdminAuditPage />}
-                                                />
-                                                <Route
-                                                  path="/admin/consents"
-                                                  element={<AdminConsentsPage />}
-                                                />
-                                                <Route
-                                                  path="/admin/messages"
-                                                  element={<AdminMessagesPage />}
-                                                />
-                                                <Route
-                                                  path="/admin/messages/:id"
-                                                  element={<AdminThreadPage />}
-                                                />
-                                              </Route>
-                                              {DnaGallery !== null && (
-                                                <Route
-                                                  path="/dev/dna"
-                                                  element={
-                                                    <Suspense fallback={null}>
-                                                      <DnaGallery />
-                                                    </Suspense>
-                                                  }
-                                                />
-                                              )}
-                                              <Route path="*" element={<NotFoundPage />} />
-                                            </Routes>
-                                          </RouteErrorBoundary>
-                                          <RouteFocus />
-                                        </AnnouncerProvider>
+                                                  element={<RequireVerified allowUnacceptedLegal />}
+                                                >
+                                                  <Route path="/bots" element={<MyBotsPage />} />
+                                                  <Route path="/bots/:id" element={<BotPage />} />
+                                                  <Route
+                                                    path="/account"
+                                                    element={<AccountPage />}
+                                                  />
+                                                  {/* The link from the data-export email: a right of the person, not a part of the product. */}
+                                                  <Route
+                                                    path="/account/export"
+                                                    element={<DataExportPage />}
+                                                  />
+                                                  {/* The link from the deletion email: also a right of the person (even with documents to accept). */}
+                                                  <Route
+                                                    path="/account/delete"
+                                                    element={<DeleteAccountPage />}
+                                                  />
+                                                </Route>
+                                                <Route element={<RequireAdmin />}>
+                                                  <Route
+                                                    path="/strategies/new"
+                                                    element={<StrategyCreatePage />}
+                                                  />
+                                                  <Route
+                                                    path="/guides/:exchange/edit"
+                                                    element={<GuideEditPage />}
+                                                  />
+                                                  <Route
+                                                    path="/admin/users"
+                                                    element={<AdminUsersPage />}
+                                                  />
+                                                  <Route
+                                                    path="/admin/users/:id"
+                                                    element={<AdminUserPage />}
+                                                  />
+                                                  <Route
+                                                    path="/admin/audit"
+                                                    element={<AdminAuditPage />}
+                                                  />
+                                                  <Route
+                                                    path="/admin/consents"
+                                                    element={<AdminConsentsPage />}
+                                                  />
+                                                  <Route
+                                                    path="/admin/messages"
+                                                    element={<AdminMessagesPage />}
+                                                  />
+                                                  <Route
+                                                    path="/admin/messages/:id"
+                                                    element={<AdminThreadPage />}
+                                                  />
+                                                </Route>
+                                                {DnaGallery !== null && (
+                                                  <Route
+                                                    path="/dev/dna"
+                                                    element={
+                                                      <Suspense fallback={null}>
+                                                        <DnaGallery />
+                                                      </Suspense>
+                                                    }
+                                                  />
+                                                )}
+                                                <Route path="*" element={<NotFoundPage />} />
+                                              </Routes>
+                                            </RouteErrorBoundary>
+                                            <RouteFocus />
+                                          </AnnouncerProvider>
+                                        </AmountsProvider>
                                       </WaitingDecisionsProvider>
                                     </UnreadCountProvider>
                                   </BotTradesClientProvider>

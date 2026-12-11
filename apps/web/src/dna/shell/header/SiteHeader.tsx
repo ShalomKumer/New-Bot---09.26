@@ -1,10 +1,12 @@
 import { useState } from 'react';
+import { useAmounts } from '../../../contexts/amounts/AmountsContext.js';
 import { useAuth } from '../../../contexts/AuthContext.js';
 import { useUnreadCount } from '../../../contexts/UnreadCountContext.js';
 import { useWaitingDecisions } from '../../../contexts/WaitingDecisionsContext.js';
 import { useBarLinks } from '../../../hooks/useBarLinks.js';
 import { useMenuDisclosure } from '../../../hooks/useMenuDisclosure.js';
 import { SIGN_OUT_FAILED_MESSAGE, useSignOut } from '../../../hooks/useSignOut.js';
+import { AMOUNTS_NOT_SAVED } from '../../../lib/money/amountWords.js';
 import { waitingSignWords } from '../../../lib/bots/decisionWords.js';
 import { signWords } from '../../../lib/signWords.js';
 import { Menu2Icon, XIcon } from '../../icons/icons.js';
@@ -14,6 +16,7 @@ import { BrandLink } from './BrandLink.js';
 import { CountBadge } from './CountSign.js';
 import { HeaderLinks, type BarSigns } from './HeaderLinks.js';
 import { HeaderMenu } from './HeaderMenu.js';
+import { HideAmountsButton } from './HideAmountsButton.js';
 import { barButton, iconButton, PLACE, placeOf } from './headerStyles.js';
 import { SignOutButton } from './SignOutButton.js';
 import { ThemeButton } from './ThemeButton.js';
@@ -30,6 +33,7 @@ import { ThemeButton } from './ThemeButton.js';
 export const SiteHeader = () => {
   const links = useBarLinks();
   const { user } = useAuth();
+  const { notSaved } = useAmounts();
   const { count, kind } = useUnreadCount();
   const waiting = useWaitingDecisions();
   const signs: BarSigns = {
@@ -62,6 +66,7 @@ export const SiteHeader = () => {
               onSignOut={signOut}
               className={`${barButton} ${PLACE[place].link}`}
             />
+            {user?.emailVerified === true && <HideAmountsButton />}
             <ThemeButton />
             {links !== null && (
               <button
@@ -79,6 +84,11 @@ export const SiteHeader = () => {
             )}
           </div>
         </div>
+        {notSaved && (
+          <div className="pb-3">
+            <Alert tone="info">{AMOUNTS_NOT_SAVED}</Alert>
+          </div>
+        )}
         {signOutFailed && (
           <div className="pb-3">
             <Alert tone="error">{SIGN_OUT_FAILED_MESSAGE}</Alert>

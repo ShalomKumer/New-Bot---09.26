@@ -259,6 +259,18 @@ describe('createAuthClient', () => {
       expect(JSON.parse(String(init.body))).toEqual({ displayName: 'דנה כהן' });
     });
 
+    it('saves the choice to hide the amounts with a PATCH, and answers with the person', async () => {
+      const user = sampleUser({ hideAmounts: true });
+      const { client, fetchImpl } = setup(json(200, { user }));
+
+      await expect(client.setPreferences(true)).resolves.toEqual(user);
+
+      const { url, init } = callOf(fetchImpl, 0);
+      expect(url).toBe('https://api.test/api/account/preferences');
+      expect(init.method).toBe('PATCH');
+      expect(JSON.parse(String(init.body))).toEqual({ hideAmounts: true });
+    });
+
     it('changes the password with both passwords in the body, never in the address', async () => {
       const { client, fetchImpl } = setup(json(200, { ok: true }));
 

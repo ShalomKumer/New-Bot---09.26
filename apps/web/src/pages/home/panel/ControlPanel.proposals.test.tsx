@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { Connection } from '../../../api/botsClient.js';
-import { botOf } from '../../../test/everyBot.js';
+import { botOf, realMoney } from '../../../test/everyBot.js';
 import { createFakeAuthClient, sampleUser } from '../../../test/fakeAuthClient.js';
 import { createFakeBotsClient } from '../../../test/fakeBotsClient.js';
 import { createFakeProposalsClient, sampleProposal } from '../../../test/fakeProposalsClient.js';
@@ -23,7 +23,7 @@ const bot = (id: string, name: string, mode?: 'auto' | 'manual'): Connection => 
 
 const renderPanel = (bots: readonly Connection[], waitingFor: readonly string[]) => {
   const botsClient = createFakeBotsClient();
-  botsClient.listConnections.mockResolvedValue([...bots]);
+  botsClient.listConnections.mockResolvedValue(realMoney(bots));
   const proposalsClient = createFakeProposalsClient();
   proposalsClient.listWaiting.mockResolvedValue(
     waitingFor.map((connectionId) => sampleProposal({ id: `p-${connectionId}`, connectionId })),

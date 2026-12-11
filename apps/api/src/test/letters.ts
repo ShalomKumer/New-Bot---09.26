@@ -83,6 +83,7 @@ export const everyLetter = (people: CatalogPeople = ORDINARY): readonly CatalogE
     status: 'active',
     emailVerified: false,
     twoFactorEnabled: false,
+    hideAmounts: false,
     legalPending: [],
     createdAt: AT,
   };

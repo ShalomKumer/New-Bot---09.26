@@ -124,6 +124,12 @@ export const createAuthClient = (options: AuthClientOptions): AuthClient => {
         userOf,
       ),
 
+    setPreferences: (hideAmounts) =>
+      request<{ user: User }>('/api/account/preferences', {
+        method: 'PATCH',
+        body: { hideAmounts },
+      }).then(userOf),
+
     changePassword: (currentPassword, newPassword, twoFactorCode) =>
       request<{ ok: true }>('/api/account/password', {
         method: 'POST',

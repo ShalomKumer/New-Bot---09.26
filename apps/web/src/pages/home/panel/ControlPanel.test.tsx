@@ -5,17 +5,16 @@ import type { Connection } from '../../../api/botsClient.js';
 import { ApiError, NetworkError } from '../../../api/http.js';
 import { NETWORK_ERROR_MESSAGE } from '../../../api/messages.js';
 import { HOME_NOTICE, HOME_PENDING_NOTICE } from '../../../home/content.js';
+import { TABLE_HEADS } from '../../../home/panelContent.js';
 import {
   LOST_LINK_SUMMARY,
   STRATEGY_BACK_SUMMARY,
   STRATEGY_OFF_NOTE,
 } from '../../../lib/bots/botWords.js';
 import { SITE_NAME } from '../../../lib/site.js';
-import { botOf } from '../../../test/everyBot.js';
+import { botOf, realMoney } from '../../../test/everyBot.js';
 import {
   createFakeBotNumbersClient,
-  sampleNetworkTotals,
-  samplePersonNumbers,
   type FakeBotNumbersClient,
 } from '../../../test/fakeBotNumbersClient.js';
 import { createFakeBotsClient } from '../../../test/fakeBotsClient.js';
@@ -46,7 +45,7 @@ const renderPanel = (
 ) => {
   const botsClient = createFakeBotsClient();
   if (bots === 'never') botsClient.listConnections.mockReturnValue(new Promise(() => undefined));
-  else botsClient.listConnections.mockResolvedValue([...bots]);
+  else botsClient.listConnections.mockResolvedValue(realMoney(bots));
   renderApp(<ControlPanel displayName="נועה" documentsPending={false} {...props} />, {
     botsClient,
     botNumbersClient,
@@ -56,9 +55,13 @@ const renderPanel = (
 
 const main = () => within(screen.getByRole('main'));
 
+/** The list of the card of the state of the bots: its four tiles. */
+const statusList = () =>
+  within(screen.getByRole('region', { name: 'מצב הבוטים' })).getByRole('list');
+
 /** The four statistics as `{label: count}`. */
 const stats = () => {
-  const list = main().getByRole('list', { name: 'סיכום הבוטים' });
+  const list = statusList();
   return Object.fromEntries(
     within(list)
       .getAllByRole('listitem')
@@ -101,7 +104,7 @@ describe('ControlPanel - the bots (docs/design/home.md, "The control panel", the
     await screen.findByRole('heading', { level: 3, name: 'ETH סווינג' });
     expect(stats()).toEqual({ בוטים: '3', פעילים: '2', 'לא פעילים': '1', 'דורשים טיפול': '0' });
     // No problem, so no red edge and no warning on the card that counts them.
-    const list = main().getByRole('list', { name: 'סיכום הבוטים' });
+    const list = statusList();
     const attention = within(list).getAllByRole('listitem')[3] as HTMLElement;
     expect(attention.className).not.toMatch(/border-down/);
     expect(attention.querySelector('svg')).toBeNull();
@@ -111,7 +114,7 @@ describe('ControlPanel - the bots (docs/design/home.md, "The control panel", the
     renderPanel([RUNNING, OFF]);
 
     await screen.findByRole('heading', { level: 3, name: 'ETH סווינג' });
-    const list = main().getByRole('list', { name: 'סיכום הבוטים' });
+    const list = statusList();
     const cards = within(list).getAllByRole('listitem');
     // The first card holds the robot (Tabler: a rectangle for the head, an antenna, a body and two eyes drawn as dots).
     expect(cards[0]?.querySelectorAll('svg')).toHaveLength(1);
@@ -144,19 +147,15 @@ describe('ControlPanel - the bots (docs/design/home.md, "The control panel", the
     expect(off.querySelector('svg')).not.toBeNull();
   });
 
-  it('has one h1, one h2 for each section (the numbers and the bots), one h3 for each network and each bot, and no level skipped', async () => {
-    const botNumbersClient = createFakeBotNumbersClient();
-    botNumbersClient.forPerson.mockResolvedValue(
-      samplePersonNumbers({ totals: { networks: [sampleNetworkTotals({ bots: 3 })] } }),
-    );
-    renderPanel([RUNNING, OFF, RUNNING_TOO], {}, botNumbersClient);
+  it('has one h1, one h2 for each section (the money and the bots), one h3 for each card of the money and each bot, and no level skipped', async () => {
+    renderPanel([RUNNING, OFF, RUNNING_TOO]);
 
     await screen.findByRole('heading', { level: 3, name: 'ETH סווינג' });
-    await screen.findByRole('heading', { level: 3, name: /3 בוטים/ });
+    await screen.findByRole('heading', { level: 3, name: 'היתרה לפי בוט' });
     const levels = within(screen.getByRole('main'))
       .getAllByRole('heading')
       .map((heading) => heading.tagName);
-    expect(levels).toEqual(['H1', 'H2', 'H3', 'H2', 'H3', 'H3', 'H3']);
+    expect(levels).toEqual(['H1', 'H2', 'H3', 'H3', 'H2', 'H3', 'H3', 'H3']);
     expect(screen.getByRole('region', { name: 'הבוטים שלי' })).toBeInTheDocument();
   });
 
@@ -175,7 +174,9 @@ describe('ControlPanel - the bots (docs/design/home.md, "The control panel", the
     renderPanel([RUNNING, OFF, RUNNING_TOO]);
 
     await screen.findByRole('heading', { level: 3, name: 'ETH סווינג' });
-    const text = screen.getByRole('main').textContent;
+    // The word of a column, "פוזיציה פתוחה, עלות" - what a bot paid for the coin it holds - is the cost of a position, not a price of the site: it is
+    // taken out before the list of price words is applied (the site's own claim of free or paid is what that list guards).
+    const text = (screen.getByRole('main').textContent ?? '').split(TABLE_HEADS.position).join('');
     expect(text).not.toMatch(PROMISES);
     expect(text).not.toMatch(PRICE_WORDS);
     expect(text).not.toMatch(/[$₪€%]/);
@@ -206,10 +207,8 @@ describe('ControlPanel - a bot that needs attention', () => {
     expect(main().getAllByText(LOST_LINK_SUMMARY)).toHaveLength(1);
     // The row links to the bot's own page and its note to the bots page, each naming the bot.
     expect(main().getAllByRole('link', { name: 'ניהול הבוט ETH סווינג' })).toHaveLength(1);
-    expect(main().getByRole('link', { name: 'פרטים על הבוט ETH סווינג' })).toHaveAttribute(
-      'href',
-      '/bots/c4',
-    );
+    for (const link of main().getAllByRole('link', { name: 'פרטים על הבוט ETH סווינג' }))
+      expect(link).toHaveAttribute('href', '/bots/c4');
   });
 
   it('says it in the pill too, in words: "האסטרטגיה הושבתה" and "אין קישוריות", never "פעיל"', async () => {
@@ -232,7 +231,7 @@ describe('ControlPanel - a bot that needs attention', () => {
 
     await screen.findByRole('heading', { level: 3, name: 'ETH סווינג' });
     expect(stats()).toEqual({ בוטים: '3', פעילים: '1', 'לא פעילים': '0', 'דורשים טיפול': '2' });
-    const list = main().getByRole('list', { name: 'סיכום הבוטים' });
+    const list = statusList();
     const attention = within(list).getAllByRole('listitem')[3] as HTMLElement;
     expect(attention.className).toMatch(/border-down/);
     expect(attention.querySelector('svg')).not.toBeNull();
@@ -357,7 +356,7 @@ describe('ControlPanel - several strategies switched off, said once', () => {
     renderPanel([stopped('a', 'A'), stopped('b', 'B'), RUNNING_TOO]);
 
     await groupedNote();
-    expect(screen.getAllByText('האסטרטגיה הושבתה')).toHaveLength(2);
+    expect(within(screen.getByRole('table')).getAllByText('האסטרטגיה הושבתה')).toHaveLength(2);
     expect(stats()).toEqual({ בוטים: '3', פעילים: '1', 'לא פעילים': '0', 'דורשים טיפול': '2' });
   });
 });
@@ -495,7 +494,7 @@ describe('ControlPanel - while the bots load, and when they could not be loaded'
     const user = userEvent.setup();
     const botsClient = createFakeBotsClient();
     botsClient.listConnections.mockRejectedValueOnce(new NetworkError());
-    botsClient.listConnections.mockResolvedValue([RUNNING]);
+    botsClient.listConnections.mockResolvedValue(realMoney([RUNNING]));
     renderApp(<ControlPanel displayName="נועה" documentsPending={false} />, { botsClient });
 
     await user.click(await screen.findByRole('button', { name: 'נסו שוב' }));
@@ -521,15 +520,15 @@ describe('ControlPanel - while the bots load, and when they could not be loaded'
 
 // What the browser walk of 2026-11-17 found, pinned so that it does not come back.
 describe('ControlPanel - two things the walk found', () => {
-  it('keeps the state pill as small as its words on a phone: a grid item is stretched across its column, so the pill sits in a box that shrinks to it', async () => {
+  it('keeps the state pill as small as its words on a phone: in a card it sits beside the name in a flex row and is never stretched', async () => {
     renderPanel([RUNNING]);
 
-    const row = (await screen.findByRole('heading', { level: 3, name: 'ETH סווינג' })).closest(
+    const card = (await screen.findByRole('heading', { level: 3, name: 'ETH סווינג' })).closest(
       'li',
     ) as HTMLElement;
-    const pill = within(row).getByText('פעיל').closest('span') as HTMLElement;
-    expect(pill.parentElement?.parentElement).toBe(row);
-    expect(pill.parentElement).toHaveClass('justify-self-start');
+    const pill = within(card).getByText('פעיל').closest('span') as HTMLElement;
+    expect(pill.parentElement).toHaveClass('flex', 'justify-between');
+    expect(pill.className).not.toMatch(/\bw-full\b|\bflex-1\b/);
   });
 
   it('starts the link of a note at the start of the line: the base class of a text action centres itself in a flex column, so the link is not a child of one', async () => {
