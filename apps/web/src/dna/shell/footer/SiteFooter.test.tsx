@@ -46,6 +46,22 @@ describe('SiteFooter', () => {
     for (const link of screen.getAllByRole('link')) expect(link).toHaveClass('min-h-11');
   });
 
+  // The owner's comment of 2026-12-11: the foot a quarter lower, on a phone too. Measured in the browser against the foot of version 4: 346 to 246 px at
+  // 1280, 477 to 341 at 375 and 621 to 341 at 320. The classes are the contract here, as jsdom has no layout.
+  it('sets the legal documents two by two, with room between the two links of a row, and keeps the help links in one column', () => {
+    renderApp(<SiteFooter />);
+
+    const legal = within(screen.getByRole('navigation', { name: 'מסמכים משפטיים' })).getByRole(
+      'list',
+    );
+    expect(legal.className).toContain('grid-cols-[repeat(2,max-content)]');
+    // 24 px between the columns, so two targets of 44 px never touch.
+    expect(legal).toHaveClass('grid', 'gap-x-6');
+    const help = within(screen.getByRole('navigation', { name: 'עזרה' })).getByRole('list');
+    expect(help).toHaveClass('flex', 'flex-col');
+    expect(help).not.toHaveClass('grid');
+  });
+
   it('ends with the year, as a number inside the Hebrew text, and the name of the site', () => {
     const { container } = renderApp(<SiteFooter />);
 

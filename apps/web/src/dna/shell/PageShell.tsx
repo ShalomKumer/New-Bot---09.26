@@ -3,6 +3,14 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 import { SiteFooter } from './footer/SiteFooter.js';
 import { SiteHeader } from './header/SiteHeader.js';
 
+/**
+ * The page is at least one screen tall, so the foot always begins under the first screen, however short the page (the owner's decision of
+ * 2026-12-11, frame "א" of the design canvas). The 4.1rem is the bar's own height (`SiteHeader`: 64 px and its 1 px line). The large unit - the
+ * screen with the browser's bars drawn away - holds still while a phone's bars come and go, where the dynamic one would move the foot under the
+ * thumb. It is a minimum on `main`, not a box around the bar and `main`: the bar is `sticky` and would let go of the page where that box ends.
+ */
+const FIRST_SCREEN = 'min-h-[calc(100lvh-4.1rem)]';
+
 export interface PageShellProps {
   /** What the tab, the history and a screen reader say; the page's own heading is its business. */
   readonly title: string;
@@ -44,7 +52,7 @@ export const PageShell = ({ title, documentTitle, bar, children }: PageShellProp
         ref={main}
         id="content"
         tabIndex={-1}
-        className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 py-(--sp-section) outline-none"
+        className={`mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 py-(--sp-section) outline-none ${FIRST_SCREEN}`}
       >
         {children}
       </main>
