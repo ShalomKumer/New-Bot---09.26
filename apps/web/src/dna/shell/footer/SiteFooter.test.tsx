@@ -54,7 +54,8 @@ describe('SiteFooter', () => {
     const legal = within(screen.getByRole('navigation', { name: 'מסמכים משפטיים' })).getByRole(
       'list',
     );
-    expect(legal.className).toContain('grid-cols-[repeat(2,max-content)]');
+    // The columns may shrink below their words, so a larger text size wraps a link instead of pushing the page sideways.
+    expect(legal.className).toContain('grid-cols-[repeat(2,minmax(0,max-content))]');
     // 24 px between the columns, so two targets of 44 px never touch.
     expect(legal).toHaveClass('grid', 'gap-x-6');
     const help = within(screen.getByRole('navigation', { name: 'עזרה' })).getByRole('list');

@@ -16,7 +16,8 @@ const LEGAL_LINKS = [
 ] as const;
 
 // Each link is 44 px high (rule 8 of docs/design.md). Two links stand side by side only in the list of the legal documents, with 24 px of room between
-// them, so no two targets touch. The words are the foot's `text` token: `ink` on the light page, and on the dark band the band's own paper - so the
+// them, so no two targets touch; the columns may shrink below their words (`minmax(0, max-content)`), so a larger text size wraps a link and never pushes
+// the page sideways. The words are the foot's `text` token: `ink` on the light page, and on the dark band the band's own paper - so the
 // contrast is that of the band in each theme and no tint is mixed in.
 const link =
   'press-motion inline-flex min-h-11 items-center underline decoration-1 underline-offset-4 hover:decoration-2';
@@ -38,7 +39,9 @@ const LinkColumn = ({
     <p className="text-small font-semibold">{heading}</p>
     <ul
       role="list"
-      className={twoColumns ? 'grid grid-cols-[repeat(2,max-content)] gap-x-6' : 'flex flex-col'}
+      className={
+        twoColumns ? 'grid grid-cols-[repeat(2,minmax(0,max-content))] gap-x-6' : 'flex flex-col'
+      }
     >
       {links.map(([to, label]) => (
         <li key={to}>
@@ -63,7 +66,7 @@ export const SiteFooter = () => (
   <footer className="mt-4 w-full border-t border-line bg-bg text-ink dark:bg-fixed-ink dark:text-paper">
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-7 min-[720px]:gap-6 min-[720px]:py-9">
       <div className="flex flex-wrap gap-x-12 gap-y-5">
-        <div className="flex min-w-60 flex-[2_1_16rem] flex-col gap-2 min-[720px]:gap-3">
+        <div className="flex min-w-0 flex-[2_1_16rem] flex-col gap-2 min-[720px]:gap-3">
           <p className="font-display text-section">{SITE_NAME}</p>
           <p className="max-w-sm text-small">{RISK_LINE}</p>
         </div>
