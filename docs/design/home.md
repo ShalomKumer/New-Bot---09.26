@@ -435,6 +435,21 @@ money only, rule 36's decision).
     where that box ends. The legal documents are two by two with 24 px between the columns (every link still 44 px). Measured in the browser against version 4: 346 to 246 px
     at 1280, 477 to 341 at 375, 621 to 341 at 320; the foot's top is under the first screen at all three.
 
+### The walk and the reviews (2026-12-11)
+
+Walked in the browser pane on a stand-in API (none, one and three bots), light and dark, at 320, 375, 1024 and 1280 px: no sideways scroll at any of them; both buttons 52 px
+high and one filled button for each state; the focus ring of the orange button is 2.4 px solid `ink`; the bar stays `sticky` to the end of the page. The foot, measured before
+and after: **346 to 246 px at 1280, 477 to 341 at 375, 621 to 341 at 320**; its top is under the first screen at 640, 720, 768 and 812 px of height. Contrast (computed from the tokens):
+`muted` on `surface` 6.47:1 light and 7.36:1 dark, on `surface-2` 5.85:1 and 6.51:1; the foot's `ink` on `bg` 13.69:1 and `paper` on `fixed-ink` 11.10:1; the label of the orange button
+5.07:1 light and 7.92:1 dark; the outlined button's edge 3.84:1 and 3.96:1 on `surface`.
+
+`design-critique`: the order of the eye is the greeting, the one orange button, then the empty money; the button is on the first screen on a phone and on a laptop (the reason version 2
+was picked over version 1, whose button was about 860 px down). Two links with one name and one place ("התחברות לאסטרטגיה", by the greeting and in the table) are allowed (WCAG 2.4.4: the same
+words, the same destination). `accessibility-review`: one finding, **fixed in the branch** - with the text at 150% or 200% on a 320 px screen the name block (`min-w-60`) and the legal
+list (`max-content` columns) pushed out of the foot; the columns now shrink below their words (`minmax(0, max-content)`) and a link wraps. Found and **not** a regression: at 200% text on a
+320 px screen the bar (`SiteHeader`) also leaves its box; WCAG 1.4.10 is tested by zoom, which narrows the screen as well, and at 320 px by zoom nothing overflows. The
+`modern-web-guidance` tool could not be run on this machine (`npx` and `pnpm dlx` both failed on the folder's name), so no guide was applied; the viewport unit was chosen by hand (`lvh`).
+
 ### Iron rules this branch touched
 
 H1 (no figure invented: dashes and "אין עדיין"; the ring of one bot says why it is whole), A1 (the dash and the empty ring are `muted` / `surface-2` tokens, as before), A3 and A4 (the
