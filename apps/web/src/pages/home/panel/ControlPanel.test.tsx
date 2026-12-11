@@ -5,7 +5,13 @@ import type { Connection } from '../../../api/botsClient.js';
 import { ApiError, NetworkError } from '../../../api/http.js';
 import { NETWORK_ERROR_MESSAGE } from '../../../api/messages.js';
 import { HOME_NOTICE, HOME_PENDING_NOTICE } from '../../../home/content.js';
-import { TABLE_HEADS } from '../../../home/panelContent.js';
+import {
+  EMPTY_FIGURE_LABELS,
+  EMPTY_FIGURES_NOTE,
+  EMPTY_TABLE_NOTE,
+  HOME_EMPTY_LINE,
+  TABLE_HEADS,
+} from '../../../home/panelContent.js';
 import {
   LOST_LINK_SUMMARY,
   STRATEGY_BACK_SUMMARY,
@@ -373,35 +379,104 @@ describe('ControlPanel - documents waiting and no bots yet', () => {
       .getAllByRole('link')
       .filter((link) => /\bbg-cta\b/.test(link.className));
     expect(orange).toEqual([accept]);
-    expect(main().queryByRole('link', { name: 'לאסטרטגיות' })).not.toBeInTheDocument();
+    expect(main().queryByRole('link', { name: 'התחברות לאסטרטגיה' })).not.toBeInTheDocument();
   });
 
-  it('shows the first step to a person with no bots: no statistics, no "0 of 0", and "לאסטרטגיות" as the one orange button', async () => {
+  // Version 2 of the design canvas of 2026-12-11, chosen by the owner: the home with no bots looks like the home with bots, empty, and the first
+  // step is the orange button by the greeting.
+  it('shows the first step to a person with no bots: the line under the greeting, and "התחברות לאסטרטגיה" as the one orange button, by the greeting', async () => {
     renderPanel([]);
 
-    expect(await screen.findByText('עדיין אין לך בוטים.')).toBeVisible();
-    expect(main().getByText(/החשבון מוכן/)).toBeVisible();
-    const toStrategies = main().getByRole('link', { name: 'לאסטרטגיות' });
-    expect(toStrategies).toHaveAttribute('href', '/strategies');
+    expect(await screen.findByText(HOME_EMPTY_LINE)).toBeVisible();
+    const orange = main()
+      .getAllByRole('link')
+      .filter((link) => /\bbg-cta\b/.test(link.className));
+    expect(orange).toHaveLength(1);
+    expect(orange[0]).toHaveAccessibleName('התחברות לאסטרטגיה');
+    expect(orange[0]).toHaveAttribute('href', '/strategies');
+    // It stands in the row of the greeting, after the heading.
+    expect(orange[0]?.parentElement).toContainElement(screen.getByRole('heading', { level: 1 }));
+    // No "0 of 0" under the greeting.
+    expect(summary()).toBeNull();
+    expect(main().queryByRole('list', { name: 'סיכום הבוטים' })).not.toBeInTheDocument();
+  });
+
+  it('puts the same way into the empty table too, outlined and not orange: one filled button for a screen', async () => {
+    renderPanel([]);
+
+    await screen.findByText(HOME_EMPTY_LINE);
+    const section = within(screen.getByRole('region', { name: 'הבוטים שלי' }));
+    expect(section.getByText(EMPTY_TABLE_NOTE)).toBeVisible();
+    const link = section.getByRole('link', { name: 'התחברות לאסטרטגיה' });
+    expect(link).toHaveAttribute('href', '/strategies');
+    expect(link.className).not.toMatch(/\bbg-cta\b/);
+    expect(link.className).toContain('border-line-strong');
+    // The heads are a drawing: no table with nothing in it.
+    expect(section.queryByRole('table')).toBeNull();
+  });
+
+  it('draws the money of the home empty: the heading, four figures that say "אין עדיין", the empty balance by bot, and the state of the bots as zero', async () => {
+    const numbersClient = createFakeBotNumbersClient();
+    renderPanel([], {}, numbersClient);
+
+    await screen.findByText(HOME_EMPTY_LINE);
+    expect(screen.getByRole('heading', { level: 2, name: 'הכסף בבוטים' })).toBeVisible();
+    const figures = within(
+      screen.getByRole('list', { name: 'יתרה, פוזיציות פתוחות, תוצאה סגורה ועסקאות' }),
+    ).getAllByRole('listitem');
+    expect(figures).toHaveLength(4);
+    EMPTY_FIGURE_LABELS.forEach((label, index) => {
+      expect(figures[index]).toHaveTextContent(label);
+      // The dash is for the eyes; what is said is "אין עדיין", and no figure is invented - not even a zero.
+      expect(figures[index]?.querySelector('[aria-hidden="true"]')).toHaveTextContent('—');
+      expect(figures[index]).toHaveTextContent('אין עדיין');
+      expect(figures[index]?.textContent).not.toMatch(/\d/);
+    });
+    expect(main().getByText(EMPTY_FIGURES_NOTE)).toBeVisible();
+    const byBot = screen.getByRole('region', { name: 'היתרה לפי בוט' });
+    expect(byBot).toHaveTextContent('כבר מהבוט הראשון');
+    expect(within(byBot).queryByRole('img')).toBeNull();
+    // The state of the bots is the real count: zero of each.
+    expect(stats()).toEqual({ בוטים: '0', פעילים: '0', 'לא פעילים': '0', 'דורשים טיפול': '0' });
+    // There is no bot to ask about: the numbers are never asked for.
+    expect(numbersClient.forPerson).not.toHaveBeenCalled();
+  });
+
+  it('keeps the heading levels of the page with bots: one h1, the money as an h2 with two h3 cards, and the bots as an h2', async () => {
+    renderPanel([]);
+
+    await screen.findByText(HOME_EMPTY_LINE);
+    const levels = within(screen.getByRole('main'))
+      .getAllByRole('heading')
+      .map((heading) => heading.tagName);
+    expect(levels).toEqual(['H1', 'H2', 'H3', 'H3', 'H2']);
+  });
+
+  it('leaves out the way to a door that is shut: documents waiting and no bots shows only the documents’ button, and the empty home all the same', async () => {
+    renderPanel([], { documentsPending: true });
+
+    expect(await screen.findByText(HOME_EMPTY_LINE)).toBeVisible();
+    expect(main().getByRole('link', { name: 'לאישור המסמכים' })).toBeVisible();
+    expect(main().queryByRole('link', { name: 'התחברות לאסטרטגיה' })).not.toBeInTheDocument();
+    // The documents' button is the one orange one.
     expect(
       main()
         .getAllByRole('link')
         .filter((link) => /\bbg-cta\b/.test(link.className)),
-    ).toEqual([toStrategies]);
-    expect(main().queryByRole('list', { name: 'סיכום הבוטים' })).not.toBeInTheDocument();
-    expect(summary()).toBeNull();
-    // The heading of the section is there, with the card inside the section.
-    const section = screen.getByRole('region', { name: 'הבוטים שלי' });
-    expect(within(section).getByText('עדיין אין לך בוטים.')).toBeVisible();
+    ).toHaveLength(1);
+    expect(main().getByText(EMPTY_TABLE_NOTE)).toBeVisible();
+    expect(screen.getByRole('heading', { level: 2, name: 'הכסף בבוטים' })).toBeVisible();
   });
 
-  it('leaves out the way to a door that is shut: documents waiting and no bots shows only the documents’ button', async () => {
-    renderPanel([], { documentsPending: true });
+  it('treats a person with only play-market bots as a person with no bots: the home shows real money only', async () => {
+    const playOnly = botOf('active', 'active', true);
+    const botsClient = createFakeBotsClient();
+    botsClient.listConnections.mockResolvedValue([playOnly]);
+    renderApp(<ControlPanel displayName="נועה" documentsPending={false} />, { botsClient });
 
-    expect(await screen.findByText('עדיין אין לך בוטים.')).toBeVisible();
-    expect(main().getByRole('link', { name: 'לאישור המסמכים' })).toBeVisible();
-    expect(main().queryByRole('link', { name: 'לאסטרטגיות' })).not.toBeInTheDocument();
-    expect(main().queryByText(/החשבון מוכן/)).not.toBeInTheDocument();
+    expect(await screen.findByText(HOME_EMPTY_LINE)).toBeVisible();
+    expect(main().getAllByRole('link', { name: 'התחברות לאסטרטגיה' })).toHaveLength(2);
+    expect(stats()).toEqual({ בוטים: '0', פעילים: '0', 'לא פעילים': '0', 'דורשים טיפול': '0' });
   });
 });
 
@@ -414,6 +489,12 @@ describe('ControlPanel - while the bots load, and when they could not be loaded'
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('שלום, נועה');
     expect(summary()).toBeNull();
     expect(main().queryByRole('list', { name: 'סיכום הבוטים' })).not.toBeInTheDocument();
+    // While the bots load nothing says there are none: no line, no button, no empty money.
+    expect(main().queryByText(HOME_EMPTY_LINE)).not.toBeInTheDocument();
+    expect(main().queryByRole('link', { name: 'התחברות לאסטרטגיה' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { level: 2, name: 'הכסף בבוטים' }),
+    ).not.toBeInTheDocument();
     // What does not depend on the bots is already there.
     expect(main().getByText(HOME_PENDING_NOTICE)).toBeVisible();
   });
@@ -425,6 +506,11 @@ describe('ControlPanel - while the bots load, and when they could not be loaded'
 
     expect(await screen.findByText(NETWORK_ERROR_MESSAGE)).toBeVisible();
     expect(screen.getByRole('button', { name: 'נסו שוב' })).toBeVisible();
+    // A failure is not "no bots": no button to the strategies, so the retry is the page's one orange button.
+    expect(main().queryByRole('link', { name: 'התחברות לאסטרטגיה' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { level: 2, name: 'הכסף בבוטים' }),
+    ).not.toBeInTheDocument();
   });
 
   it('shows no summary, no statistics and no note about bots after a failure: never "0 of 0" and never "no problems"', async () => {
@@ -436,7 +522,7 @@ describe('ControlPanel - while the bots load, and when they could not be loaded'
     expect(summary()).toBeNull();
     expect(main().queryByRole('list', { name: 'סיכום הבוטים' })).not.toBeInTheDocument();
     expect(main().queryByText(LOST_LINK_SUMMARY)).not.toBeInTheDocument();
-    expect(main().queryByText('עדיין אין לך בוטים.')).not.toBeInTheDocument();
+    expect(main().queryByText(HOME_EMPTY_LINE)).not.toBeInTheDocument();
     // The note about documents does not depend on the bots, so it stays.
     expect(main().getByText(HOME_PENDING_NOTICE)).toBeVisible();
   });
@@ -452,7 +538,7 @@ describe('ControlPanel - while the bots load, and when they could not be loaded'
 
     const heading = screen.getByRole('heading', { level: 2, name: 'הבוטים שלי' });
     expect(heading).toHaveFocus();
-    expect(await screen.findByText('עדיין אין לך בוטים.')).toBeVisible();
+    expect(await screen.findByText(HOME_EMPTY_LINE)).toBeVisible();
     expect(screen.queryByRole('button', { name: 'נסו שוב' })).not.toBeInTheDocument();
     // The same heading, never replaced, so focus did not fall to the top of the document.
     expect(screen.getByRole('heading', { level: 2, name: 'הבוטים שלי' })).toBe(heading);

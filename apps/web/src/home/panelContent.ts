@@ -124,3 +124,27 @@ export const CELL_WORDS = {
 /** What the money of the home is as of: said once for the whole section, because a page left open does not update itself. */
 export const HOME_MONEY_AS_OF =
   'המספרים נטענו כשהדף נפתח. הסכומים מעוגלים לתצוגה בלבד, והחישוב עצמו מדויק. הפירוט של כל בוט בדף שלו.';
+
+// The home of a person with no bots yet (2026-12-11, `feature/web-home-empty-state`: version 2 of the design canvas, chosen by the owner). It looks
+// like the home with bots, empty: the first step is a button by the greeting, the money is four empty figures, and the table of the bots is its
+// frame with a note. Written by this design; no figure and no promise (H1).
+
+/** The button to the strategies: the orange one by the greeting, and the outlined one inside the empty table. */
+export const HOME_START = 'התחברות לאסטרטגיה';
+
+/** The line under the greeting of a person with no bots. */
+export const HOME_EMPTY_LINE = `${PANEL_EMPTY.none} הבוט הראשון מתחיל מאסטרטגיה.`;
+
+/** The four figures of the money, empty: what each will be. A screen reader hears `EMPTY_FIGURE_NONE` where a dash is drawn. */
+export const EMPTY_FIGURE_LABELS = [
+  'יתרה בבוטים',
+  POSITIONS_SUM_LABEL,
+  TABLE_HEADS.result,
+  TABLE_HEADS.trades,
+] as const;
+export const EMPTY_FIGURE_NONE = 'אין עדיין';
+export const EMPTY_FIGURES_NOTE = 'המספרים יופיעו כאן אחרי שתחברו את הבוט הראשון.';
+
+/** What the table of the bots says while there is no bot to list. */
+export const EMPTY_TABLE_NOTE =
+  'כאן תופיע רשימת הבוטים שלך: היתרה, הפוזיציה, התוצאה, העסקאות והמצב של כל אחד.';

@@ -16,6 +16,7 @@ import {
 import { createFakeBotsClient } from '../../../test/fakeBotsClient.js';
 import { waitForLoaded } from '../../../test/loading.js';
 import { renderApp } from '../../../test/render.js';
+import { HOME_EMPTY_LINE } from '../../../home/panelContent.js';
 import { ControlPanel, type ControlPanelProps } from './ControlPanel.js';
 
 // The money of the signed-in home (2026-12-10, `docs/design/home.md`): real money only, the cards of the sums, the balance by bot, the
@@ -131,11 +132,12 @@ const cardOf = (label: string | RegExp): HTMLElement =>
   screen.getByText(label, { selector: 'p' }).closest('li') as HTMLElement;
 
 describe('ControlPanel - the money of the home: who gets it', () => {
-  it('shows no money and asks for nothing when the person has no bots', async () => {
+  it('shows no money and asks for nothing when the person has no bots: the money heading is there with four empty figures, and no numbers are asked for', async () => {
     const { botNumbersClient } = await renderPanel({ bots: [] });
 
     await screen.findByRole('heading', { level: 2, name: 'הבוטים שלי' });
-    expect(screen.queryByRole('heading', MONEY_HEADING)).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', MONEY_HEADING)).toBeVisible();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
     expect(botNumbersClient.forPerson).not.toHaveBeenCalled();
   });
 
@@ -146,9 +148,11 @@ describe('ControlPanel - the money of the home: who gets it', () => {
     };
     const { botNumbersClient } = await renderPanel({ bots: [play] });
 
-    expect(await screen.findByText('עדיין אין לך בוטים.')).toBeVisible();
-    expect(screen.queryByRole('heading', MONEY_HEADING)).not.toBeInTheDocument();
+    expect(await screen.findByText(HOME_EMPTY_LINE)).toBeVisible();
+    // The empty home: the money drawn empty, no table of bots, and nothing asked of the server.
+    expect(screen.getByRole('heading', MONEY_HEADING)).toBeVisible();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.queryByText('בוט משחק')).not.toBeInTheDocument();
     expect(botNumbersClient.forPerson).not.toHaveBeenCalled();
   });
 

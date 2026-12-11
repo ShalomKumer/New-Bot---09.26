@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { HOME_NOTICE, HOME_PENDING_NOTICE } from '../../home/content.js';
+import { HOME_EMPTY_LINE } from '../../home/panelContent.js';
 import { botOf, realMoney } from '../../test/everyBot.js';
 import { createFakeAuthClient, sampleUser } from '../../test/fakeAuthClient.js';
 import { createFakeBotsClient } from '../../test/fakeBotsClient.js';
@@ -87,7 +88,7 @@ describe('HomePage - a signed-in person', () => {
       'href',
       '/legal/accept',
     );
-    expect(await main.findByText('עדיין אין לך בוטים.')).toBeVisible();
-    expect(main.queryByRole('link', { name: 'לאסטרטגיות' })).not.toBeInTheDocument();
+    expect(await main.findByText(HOME_EMPTY_LINE)).toBeVisible();
+    expect(main.queryByRole('link', { name: 'התחברות לאסטרטגיה' })).not.toBeInTheDocument();
   });
 });
