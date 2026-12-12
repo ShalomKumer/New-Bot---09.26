@@ -105,8 +105,8 @@ so a name never stays in the history of a shared device, S9) and under it "N of 
 mini statistics; the bots. The states:
 
 - _Bots running and one off_: no note; statistics 3 / 2 / 1 / 0.
-- _No bots yet_: no statistics. A card with "עדיין אין לך בוטים.", the site's "החשבון מוכן..." and the one orange button
-  "לאסטרטגיות" (the person's first step).
+- _No bots yet_: **replaced on 2026-12-11** by the empty home of "The empty home and the lower foot" below (the button now reads
+  "התחברות לאסטרטגיה" and stands by the greeting; the money and the table are drawn empty).
 - _Problems_: a note for each case in the words of `MyBotsPage` (the strategy an admin switched off, with its bot's name; the lost
   link to the sub-account), red border and a warning icon; in the list the bot's pill says "האסטרטגיה הושבתה" or "אין קישוריות".
 - _Documents waiting_: the site's note (`HOME_PENDING_NOTICE`) with the orange button "לאישור המסמכים" inside it; the bots stay.
@@ -379,9 +379,11 @@ version 4**, which also has a light form.
     arrow nor its word (nothing says whether it is a gain or a loss). Percentages and counts stay. The eye of the bar has ONE label that never changes
     ("הסתרת הסכומים") and its state in `aria-pressed`. A press hides at once; if it cannot be saved the page keeps what was pressed and says so, and a hidden
     amount is never shown again by a failure.
-37. **A chart is drawn only where it says something.** The ring of the balance by bot needs two bots or more that hold the same coin and have had their
-    balance read; with one bot, with a mix of coins or with nothing read the card says when it will appear. Its meaning is in the legend (words and
-    percentages): the light pieces on white reach 1.4:1 and are never what the page relies on. No pie of one piece, and no dollar total: the site reads
+37. **A chart is drawn only where it says something.** The ring of the balance by bot needs bots that hold the same coin and have had their balance
+    read - **one bot is a whole ring, 100%** (changed on 2026-12-11 by the owner's comment: "data from one bot too"), but only when it is the person's only
+    bot: with several bots and one balance read, "100%" would claim a whole that is not known. With a mix of coins or with nothing read the card says when it
+    will appear. Its meaning is in the legend (words and
+    percentages): the light pieces on white reach 1.4:1 and are never what the page relies on. No ring with a gap in it for one piece, and no dollar total: the site reads
     no price, so a "net worth" would be a number it cannot back (H1).
 38. **The foot is a band of the site's own tokens.** The dark theme: `fixed-ink` with `paper` text; the light one: the page's own shade (`bg`) with a line
     above it. The risk sentence is the home's own (`RISK_LINE`), the name of the site is plain text, and **no mark and no character stand near the risk**.
@@ -399,3 +401,57 @@ L1 (the privacy text and its version), L8 and L9 (the new field is classified, g
 A1, A3, A4, A5 (the new pieces: contrast, keyboard, labels), H1 (no dollar value; every qualifier of a figure kept) and L11 (still a gap: the foot writes no details until they
 are real). The rows of `docs/compliance.md` keep their status and the way each is met; the facts that moved are in `docs/legal.md` (the version), `docs/personal-data.md`
 and `docs/account.md` (the field and the route).
+
+## The empty home and the lower foot of 2026-12-11 (`feature/web-home-empty-state`)
+
+The owner asked for two things on the signed-in home: **the foot much lower on the page**, and **the page of a person with no bots to look almost like the page
+with bots, without content, plus a button "התחברות לאסטרטגיה"**. Five versions were drawn on a design canvas
+(https://claude.ai/artifact/HqCnSKPaiGUmBML3nEMYtk; the foot as page 6): **1** the same board, empty, with the button inside the empty table, **2** the button by the
+greeting, **3** three steps in place of the figures, **4** a column to start, **5** outlines of the board. The owner chose **version 2** and **foot "א"**, and by
+comments on the canvas decided three more things: the balance by bot shows its data from **one** bot (desktop and phone), the foot is **25% lower on a phone too**,
+and version 2 gets **the way to the strategies inside the empty table too** (outlined: the orange stays by the greeting).
+
+### What the empty home is, top to bottom
+
+1. The greeting (`h1`), the line "עדיין אין לך בוטים. הבוט הראשון מתחיל מאסטרטגיה." under it, and **the orange button "התחברות לאסטרטגיה"** at the end of the row (a column on
+   a phone, full width) - `PanelGreeting`, `StartLink`. It is the page's one filled button.
+2. The notes, as on every home (the documents' note, with its own orange button, when documents wait).
+3. **"הכסף בבוטים"** drawn empty (`EmptyMoneySection`): ONE card of the four figures - each a dash for the eyes and "אין עדיין" for a screen reader, under one line that says
+   when they will come - then the empty balance by bot (an empty ring and "כאן יופיע כמה כסף יש בכל בוט, כבר מהבוט הראשון.") beside the real state of the bots, zero of each.
+4. **"הבוטים שלי"** as the frame of the table (its heads from 720 px, a drawing and not a table) with a note and the same way, outlined (`EmptyBots`).
+
+The page asks the server for nothing about money: there is no real bot to ask about. A person with only play-market bots has the same empty home (the home shows real
+money only, rule 36's decision).
+
+### The rules this page sets
+
+39. **The empty home has the shape of the full one, and ONE orange button.** The button shows only when the bots were loaded, there is no real bot and no documents wait.
+    While they load nothing says there are none; when they could not be loaded the retry is the orange one; while documents wait their button is. The second way (in the
+    table) is outlined (rule 9: one filled button for a screen).
+40. **Empty is not zero.** A figure that has no bot behind it is a dash for the eyes and "אין עדיין" for a screen reader - never a `0` or a `0.00`, which would say the bots hold
+    nothing. A count of the person's own bots is real and may be zero ("מצב הבוטים").
+41. **The foot begins under the first screen, on every page, and is a quarter lower than version 4.** `main` is at least `100lvh - 4.1rem` tall (the bar's own height; the large unit
+    holds still while a phone's bars come and go) and it is a MINIMUM on `main`, not a box around the bar and `main`: the bar is `sticky` and would let go of the page
+    where that box ends. The legal documents are two by two with 24 px between the columns (every link still 44 px). Measured in the browser against version 4: 346 to 246 px
+    at 1280, 477 to 341 at 375, 621 to 341 at 320; the foot's top is under the first screen at all three.
+
+### The walk and the reviews (2026-12-11)
+
+Walked in the browser pane on a stand-in API (none, one and three bots), light and dark, at 320, 375, 1024 and 1280 px: no sideways scroll at any of them; both buttons 52 px
+high and one filled button for each state; the focus ring of the orange button is 2.4 px solid `ink`; the bar stays `sticky` to the end of the page. The foot, measured before
+and after: **346 to 246 px at 1280, 477 to 341 at 375, 621 to 341 at 320**; its top is under the first screen at 640, 720, 768 and 812 px of height. Contrast (computed from the tokens):
+`muted` on `surface` 6.47:1 light and 7.36:1 dark, on `surface-2` 5.85:1 and 6.51:1; the foot's `ink` on `bg` 13.69:1 and `paper` on `fixed-ink` 11.10:1; the label of the orange button
+5.07:1 light and 7.92:1 dark; the outlined button's edge 3.84:1 and 3.96:1 on `surface`.
+
+`design-critique`: the order of the eye is the greeting, the one orange button, then the empty money; the button is on the first screen on a phone and on a laptop (the reason version 2
+was picked over version 1, whose button was about 860 px down). Two links with one name and one place ("התחברות לאסטרטגיה", by the greeting and in the table) are allowed (WCAG 2.4.4: the same
+words, the same destination). `accessibility-review`: one finding, **fixed in the branch** - with the text at 150% or 200% on a 320 px screen the name block (`min-w-60`) and the legal
+list (`max-content` columns) pushed out of the foot; the columns now shrink below their words (`minmax(0, max-content)`) and a link wraps. Found and **not** a regression: at 200% text on a
+320 px screen the bar (`SiteHeader`) also leaves its box; WCAG 1.4.10 is tested by zoom, which narrows the screen as well, and at 320 px by zoom nothing overflows. The
+`modern-web-guidance` tool could not be run on this machine (`npx` and `pnpm dlx` both failed on the folder's name), so no guide was applied; the viewport unit was chosen by hand (`lvh`).
+
+### Iron rules this branch touched
+
+H1 (no figure invented: dashes and "אין עדיין"; the ring of one bot says why it is whole), A1 (the dash and the empty ring are `muted` / `surface-2` tokens, as before), A3 and A4 (the
+button is a link with its words; no tab stop for an empty table), A5 (accessibility is fixed in the branch that finds it) and A6 (the accessibility statement is still linked from the foot).
+The rows of `docs/compliance.md` keep their status. L11 is still a gap: the foot writes no details.

@@ -127,11 +127,26 @@ describe('balanceShares', () => {
     expect(shares?.map((share) => share.permille).sort()).toEqual([333, 333, 334]);
   });
 
-  it('says nothing for one bot: a ring of one piece is a circle and tells nothing', () => {
-    expect(balanceShares([real('a')], numbers([['a', '50']]))).toBeNull();
+  // The owner, 2026-12-11: "data from one bot too". One bot is the whole ring.
+  it('gives the only bot of the person the whole ring: 100%', () => {
+    const shares = balanceShares([real('a')], numbers([['a', '50']]));
+
+    expect(shares).toHaveLength(1);
+    expect(shares?.[0]).toMatchObject({
+      connectionId: 'a',
+      asset: 'USDT',
+      free: '50',
+      permille: 1000,
+    });
   });
 
-  it('leaves out a bot whose balance was never read, and says nothing when fewer than two were', () => {
+  it('says nothing for one bot whose balance was never read, or that holds nothing', () => {
+    expect(balanceShares([real('a')], numbers([['a', null]]))).toBeNull();
+    expect(balanceShares([real('a')], numbers([['a', '0']]))).toBeNull();
+    expect(balanceShares([], numbers([]))).toBeNull();
+  });
+
+  it('leaves out a bot whose balance was never read, and says nothing when only one of several bots was read: "100%" would claim a whole that is not known', () => {
     const bots = [real('a'), real('b')];
 
     expect(

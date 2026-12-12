@@ -210,8 +210,11 @@ The approved values (2026-10-18, each one approved on its own in the sign-in bra
 34. **The big heading is the visitor's home page's** and nothing else's (see "Type"): two sizes, as tokens.
 35. **A floating bar keeps the page 104 px clear above what it scrolls to** (`docs/design/home.md`, "The opening of 2026-12-10"): `html:has([data-visitor-bar])` sets `scroll-padding-top`, so a jump, a Tab and the skip link never end under it, and a link to a section also puts the focus on the heading. Its orange "הרשמה" is the page's one filled button (rule 9) because the opening has none.
 36. **Hidden amounts are dots, and the figure is not in the page** (`docs/design/home.md`, "The signed-in home and the foot of 2026-12-10"): the eye of the bar, one constant label with `aria-pressed`, percentages and counts stay, a failure never shows them again.
-37. **A chart only where it says something:** the ring of the balance by bot needs two bots on one coin; its meaning is in its legend, never in its colours alone; no dollar total (no price source).
+37. **A chart only where it says something:** the ring of the balance by bot needs bots on one coin with their balance read, and one bot is a whole ring (2026-12-11); its meaning is in its legend, never in its colours alone; no dollar total (no price source).
 38. **The foot is a band of the site's own tokens**, no mark and no character near its risk sentence, and no placeholder in place of the operator's details (L11).
+39. **The empty home has the shape of the full one and ONE orange button** (`docs/design/home.md`, "The empty home and the lower foot of 2026-12-11"): it shows only once the bots were loaded, with no real bot and no documents waiting; the second way is outlined.
+40. **Empty is not zero:** a figure with no bot behind it is a dash and "אין עדיין", never a `0`; the ring of the balance by bot is whole from one bot (changed from rule 37's "two bots").
+41. **The foot begins under the first screen on every page** (a minimum on `main`, never a box around the sticky bar) and is a quarter lower than version 4: the legal links two by two, 24 px between the columns, every link 44 px.
 
 ### The serious zone
 

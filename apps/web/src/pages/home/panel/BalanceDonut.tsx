@@ -2,7 +2,7 @@ import type { BalanceShare } from './homeMoney.js';
 
 const RADIUS = 70;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
-/** A little of every piece is left as a gap in the surface's colour, so two pieces never melt into one. */
+/** A little of every piece is left as a gap in the surface's colour, so two pieces never melt into one. A ring of one piece is whole: no gap. */
 const GAP = 2.4;
 
 /** The colours of the pieces: tokens only, in an order that keeps neighbours apart in lightness. */
@@ -43,7 +43,7 @@ export const BalanceDonut = ({
       />
       {shares.map((share, index) => {
         const length = (CIRCUMFERENCE * share.permille) / 1000;
-        const dash = Math.max(length - GAP, 0);
+        const dash = Math.max(length - (shares.length > 1 ? GAP : 0), 0);
         const offset = -((CIRCUMFERENCE * (starts[index] ?? 0)) / 1000);
         const colour = PIECE_COLOURS[index % PIECE_COLOURS.length] ?? 'brand';
         return (

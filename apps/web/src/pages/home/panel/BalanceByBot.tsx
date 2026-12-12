@@ -3,7 +3,8 @@ import { Num } from '../../../dna/ui/Num.js';
 import { CARD_HEADING } from '../../../dna/ui/headingStyles.js';
 import {
   BY_BOT_HEADING,
-  BY_BOT_NEEDS_TWO,
+  BY_BOT_NOT_YET,
+  BY_BOT_ONLY_ONE,
   byBotRingLabel,
   percentWords,
 } from '../../../home/panelContent.js';
@@ -20,8 +21,8 @@ const SWATCHES: Record<(typeof PIECE_COLOURS)[number], string> = {
 
 /**
  * How the free balance is divided between the bots, as a card: a ring and, beside it, the legend - each bot, its balance and its share in
- * percent. The legend is the meaning; the ring only shows it. With fewer than two bots on one coin there is nothing to divide, so the card
- * says when it will appear instead of drawing a circle of one piece (the same circle as the reference's, saying nothing).
+ * percent. The legend is the meaning; the ring only shows it. One bot is a whole ring, 100% (the owner, 2026-12-11), with a line that says why it
+ * is whole. With nothing to show - the balance not read, or in more than one coin - the card says when the ring will appear.
  */
 export const BalanceByBot = ({ shares }: { readonly shares: readonly BalanceShare[] | null }) => (
   <section
@@ -32,7 +33,7 @@ export const BalanceByBot = ({ shares }: { readonly shares: readonly BalanceShar
       {BY_BOT_HEADING}
     </h3>
     {shares === null ? (
-      <p className="text-small text-muted">{BY_BOT_NEEDS_TWO}</p>
+      <p className="text-small text-muted">{BY_BOT_NOT_YET}</p>
     ) : (
       <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
         <BalanceDonut
@@ -59,6 +60,9 @@ export const BalanceByBot = ({ shares }: { readonly shares: readonly BalanceShar
           ))}
         </ul>
       </div>
+    )}
+    {shares !== null && shares.length === 1 && (
+      <p className="text-small text-muted">{BY_BOT_ONLY_ONE}</p>
     )}
   </section>
 );

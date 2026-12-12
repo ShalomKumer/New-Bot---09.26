@@ -66,6 +66,17 @@ describe('PageShell', () => {
     expect(container.firstElementChild).toHaveClass('min-h-dvh');
   });
 
+  // The owner's decision of 2026-12-11 (frame "א" of the design canvas): the foot begins under the first screen on every page, however short. The bar is
+  // `sticky`, so the minimum is on `main` and the bar, `main` and the foot are siblings: a box around the first two would let the bar go where it ends.
+  it('keeps the foot under the first screen: main is at least a screen tall, less the bar, and the bar, main and foot are siblings', () => {
+    renderShell();
+
+    const main = screen.getByRole('main');
+    expect(main).toHaveClass('min-h-[calc(100lvh-4.1rem)]');
+    expect(screen.getByRole('banner').parentElement).toBe(main.parentElement);
+    expect(screen.getByRole('contentinfo').parentElement).toBe(main.parentElement);
+  });
+
   // Rule 6 of docs/design/legal.md: the link is a target of 44 px when it shows - the line (21 px) and 12 px above and below it. The classes are the
   // contract here, as jsdom has no layout.
   it('makes the skip link a target of 44 px when it shows', () => {
